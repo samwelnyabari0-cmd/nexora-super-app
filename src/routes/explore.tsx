@@ -163,24 +163,6 @@ function Explore() {
             </div>
           </section>
         )}
-        {show("Watch") && titles.length > 0 && (
-          <section>
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-              Watch <DemoBadge />
-            </h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {titles.map((t) => (
-                <Link key={t.id} to="/watch" className="overflow-hidden rounded-lg border bg-card">
-                  <img src={t.image} alt={t.title} className="aspect-video w-full object-cover" />
-                  <div className="p-3">
-                    <p className="font-semibold">{t.title}</p>
-                    <p className="text-xs text-muted-foreground">{t.genre} · sample catalog</p>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
         {show("Posts") && r.length > 0 && (
           <section>
             <h2 className="mb-3 text-lg font-semibold">Posts</h2>
