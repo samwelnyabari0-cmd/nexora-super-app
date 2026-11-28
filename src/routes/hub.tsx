@@ -33,10 +33,12 @@ import {
   type ModuleAccent,
 } from "@/features/hub/logic";
 import { useHub, newId, type HubData } from "@/features/hub/useHub";
+import { Tasks } from "@/features/hub/Tasks";
 
 export const Route = createFileRoute("/hub")({
   validateSearch: (search: Record<string, unknown>) => ({
     module: typeof search.module === "string" ? search.module : undefined,
+    note: typeof search.note === "string" ? search.note : undefined,
   }),
   head: () => ({
     meta: [
@@ -144,39 +146,30 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      {moduleId === "notes" ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
-              ← Mini-App Store
-            </Link>
-            <div className="flex items-center gap-2">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-500/15 text-xl">📝</span>
-              <div><h1 className="font-semibold leading-tight">MindGrid</h1><p className="text-xs text-muted-foreground">Notes</p></div>
-            </div>
+      {moduleId === "notes" || moduleId === "tasks" ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
+          <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
+          <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
+            <Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link>
+            <Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button type="button" onClick={async () => {
               const result = await hub.syncNow();
               if (result.ok) toast.success(result.message);
               else toast.error(result.message);
-            }} title={hub.syncMessage || "Sync notes with your Nexora account"} className="rounded-full border px-3 py-2 text-xs font-medium hover:bg-muted" aria-label="Sync notes now">
-              <span className={hub.cloud === "error" ? "mr-1 text-red-400" : "mr-1 text-emerald-400"}>●</span>
-              {hubSyncLabel(hub.cloud)}
+            }} title={hub.syncMessage || "Sync MindGrid with your Nexora account"} aria-label="Sync MindGrid now" className="rounded-full border px-2.5 py-1.5 text-[11px] hover:bg-muted">
+              <span className={hub.cloud === "error" ? "mr-1 text-rose-400" : hub.cloud === "synced" ? "mr-1 text-emerald-400" : "mr-1 text-amber-400"}>●</span>
+              {hub.cloud === "synced" ? "Synced" : hub.cloud === "syncing" ? "Syncing" : hub.cloud === "error" ? "Issue" : "Device"}
             </button>
-            <Button size="icon" variant="ghost" aria-label="Search notes" onClick={() => setSearchOpen((v) => !v)}>
-              {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-            </Button>
+            {moduleId === "notes" && <Button size="icon" variant="ghost" aria-label="Search notes" onClick={() => setSearchOpen((v) => !v)}>{searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}</Button>}
           </div>
-          {hub.syncMessage && <p role="status" className={`w-full text-right text-[11px] ${hub.cloud === "error" ? "text-red-400" : "text-muted-foreground"}`}>{hub.syncMessage}</p>}
-          {hub.lastSyncedAt > 0 && <p className="w-full text-right text-[11px] text-muted-foreground">Last synced {new Date(hub.lastSyncedAt).toLocaleString()}</p>}
+          {hub.syncMessage && <p role="status" className={`w-full text-right text-[10px] ${hub.cloud === "error" ? "text-rose-400" : "text-muted-foreground"}`}>{hub.syncMessage}</p>}
         </div>
       ) : (
         <>
           <div className="mb-4 flex items-center justify-between gap-3">
-            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
-              ← Mini-App Store
-            </Link>
+            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">← Mini-App Store</Link>
             <DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>
           </div>
           <div className="mb-4 rounded-2xl border bg-card p-4">
@@ -221,70 +214,6 @@ function Title({
   );
 }
 
-function Tasks({ data, update }: { data: HubData; update: Update }) {
-  const [t, setT] = useState("");
-  const add = () => {
-    if (!t.trim()) return;
-    update((d) => ({ ...d, tasks: [{ id: newId(), text: t.trim(), done: false }, ...d.tasks] }));
-    setT("");
-  };
-  return (
-    <>
-      <Title brandId="tasks">Tasks</Title>
-      <form
-        className="mb-2 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <input
-          aria-label="New task"
-          value={t}
-          onChange={(e) => setT(e.target.value)}
-          placeholder="Add a task"
-          className={input}
-        />
-        <Button type="submit">Add</Button>
-      </form>
-      {data.tasks.length ? (
-        <ul>
-          {data.tasks.map((x) => (
-            <li key={x.id} className="flex items-center gap-2 py-1 text-sm">
-              <input
-                type="checkbox"
-                aria-label={`Done: ${x.text}`}
-                checked={x.done}
-                onChange={() =>
-                  update((d) => ({
-                    ...d,
-                    tasks: d.tasks.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)),
-                  }))
-                }
-              />
-              <span className={`flex-1 transition-colors motion-reduce:transition-none ${x.done ? "line-through text-muted-foreground" : ""}`}>
-                {x.text}
-              </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Delete task"
-                onClick={() =>
-                  update((d) => ({ ...d, tasks: d.tasks.filter((y) => y.id !== x.id) }))
-                }
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">No tasks yet.</p>
-      )}
-    </>
-  );
-}
-
 function Notes({
   data,
   update,
@@ -302,6 +231,8 @@ function Notes({
   const [selected, setSelected] = useState<string[]>([]);
   const [showTemplates, setShowTemplates] = useState(false);
   const [openedNoteId, setOpenedNoteId] = useState<string | null>(null);
+  const requestedNoteId = Route.useSearch().note;
+  useEffect(() => { if (requestedNoteId) setOpenedNoteId(requestedNoteId); }, [requestedNoteId]);
   const items = extractTasks(t);
   const tags = extractTags(t);
   const allTags = [...new Set(data.notes.flatMap((note) => extractTags(note.text)))].sort();
@@ -372,7 +303,7 @@ function Notes({
     if (!tasks.length) return;
     update((d) => ({
       ...d,
-      tasks: [...tasks.map((text) => ({ id: newId(), text, done: false })), ...d.tasks],
+      tasks: [...tasks.map((text) => ({ id: newId(), text, done: false, sourceNoteId: editingId ?? undefined, sourceNoteTitle: editingId ? (data.notes.find((note) => note.id === editingId)?.title ?? title) : undefined })), ...d.tasks],
     }));
     toast.success(`${tasks.length} tasks added to MindGrid Tasks`);
     setSelected([]);
