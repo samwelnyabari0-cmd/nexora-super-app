@@ -486,10 +486,10 @@ function Notes({
               )}
               <div className="whitespace-pre-wrap break-words rounded-xl bg-muted/30 p-3 text-sm leading-relaxed">
                 {note.text.split("\n").map((line, index) => {
-                  const match = line.match(/^\\s*[-*]\\s*\\[([ xX])\\]\\s*(.*)$/);
-                  if (!match) return <p key={index}>{line || "\\u00a0"}</p>;
+                  const match = line.match(/^\s*[-*]\s*\[([ xX])\]\s*(.*)$/);
+                  if (!match) return <p key={index}>{line || "\u00a0"}</p>;
                   return <label key={index} className="flex items-start gap-2 py-0.5">
-                    <input type="checkbox" checked={match[1].toLowerCase() === "x"} onChange={() => toggleChecklist(note.id, note.text.split("\n").slice(0, index + 1).filter((row) => /^\\s*[-*]\\s*\\[[ xX]\\]/.test(row)).length - 1)} className="mt-1" />
+                    <input type="checkbox" checked={match[1].toLowerCase() === "x"} onChange={() => toggleChecklist(note.id, note.text.split("\n").slice(0, index + 1).filter((row) => /^\s*[-*]\s*\[[ xX]\]/.test(row)).length - 1)} className="mt-1" />
                     <span className={match[1].toLowerCase() === "x" ? "text-muted-foreground line-through" : ""}>{match[2]}</span>
                   </label>;
                 })}
