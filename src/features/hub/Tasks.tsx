@@ -27,7 +27,8 @@ const tomorrow = () => {
 
 function parseTask(raw: string) {
   let text = raw.trim();
-  let dueDate: string | undefined;\n  let dueTime: string | undefined;
+  let dueDate: string | undefined;
+  let dueTime: string | undefined;
   const priorityMatch = text.match(/!(high|medium|low)\b/i);
   const priority = (priorityMatch?.[1]?.toLowerCase() as Priority | undefined) ?? "medium";
   if (priorityMatch) text = text.replace(priorityMatch[0], "").trim();
