@@ -102,4 +102,12 @@ describe("DeepPulse timer progress", () => {
     expect(focusProgress(2000)).toBe(0);
     expect(focusProgress(10, 0)).toBe(0);
   });
+  it("extracts checklist lines as clean task text", () => {
+    expect(extractTasks("- [ ] Send the proposal\n- [x] Already done\n* Review the draft")).toEqual([
+      "Send the proposal",
+      "Already done",
+      "Review the draft",
+    ]);
+  });
+
 });
