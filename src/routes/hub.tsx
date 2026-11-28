@@ -54,7 +54,7 @@ type Update = (fn: (d: HubData) => HubData) => void;
 
 function HubPage() {
   const hub = useHub();
-  const { data, update } = hub;
+  const { data } = hub;
   const visible = data.modules.filter((m) => !data.hidden.includes(m));
 
 
@@ -84,7 +84,6 @@ function HubPage() {
       </div>
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
         {visible.map((id) => {
-          const item = allModules.find((module) => module.id === id)!;
           const brand = moduleBranding[id];
           const icon: Record<ModuleId, string> = {
             tasks: "☑️", notes: "📝", budget: "💰", deals: "🤝",
