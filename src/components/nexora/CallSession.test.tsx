@@ -5,10 +5,11 @@ import { CallSession, type CallInvite } from "./CallSession";
 const mocks = vi.hoisted(() => ({
   getUserMedia: vi.fn(),
   from: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: mocks.from },
+  supabase: { from: mocks.from, rpc: mocks.rpc },
 }));
 
 vi.mock("peerjs", () => ({
@@ -32,6 +33,7 @@ describe("CallSession incoming media consent", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.rpc.mockResolvedValue({ data: null, error: null });
     previousMediaDevices = navigator.mediaDevices;
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
