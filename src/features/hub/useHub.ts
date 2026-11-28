@@ -4,7 +4,7 @@ import { allModules } from "./logic";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUser } from "@/lib/session";
 
-export type Task = { id: string; text: string; done: boolean };
+export type Task = { id: string; text: string; done: boolean; priority?: "high" | "medium" | "low"; dueDate?: string; tag?: string; pinned?: boolean; sourceNoteId?: string; sourceNoteTitle?: string; subtasks?: { id: string; text: string; done: boolean }[] };
 export type Note = { id: string; text: string; at: number; title?: string; pinned?: boolean; archived?: boolean; draft?: boolean };
 export type Sub = { id: string; name: string; amount: number; cycle: Cycle; start: string };
 export type HubData = {
@@ -41,7 +41,21 @@ export function sanitizeHub(value: unknown): HubData | null {
   const tasks = arr(v.tasks).flatMap((t) => {
     const o = t as Partial<Task> | null;
     return o && typeof o.text === "string"
-      ? [{ id: String(o.id ?? Math.random().toString(36).slice(2, 10)), text: o.text, done: !!o.done }]
+      ? [{
+          id: String(o.id ?? Math.random().toString(36).slice(2, 10)),
+          text: o.text,
+          done: !!o.done,
+          priority: o.priority === "high" || o.priority === "low" ? o.priority : "medium",
+          dueDate: typeof o.dueDate === "string" ? o.dueDate : undefined,
+          tag: typeof o.tag === "string" ? o.tag : undefined,
+          pinned: !!o.pinned,
+          sourceNoteId: typeof o.sourceNoteId === "string" ? o.sourceNoteId : undefined,
+          sourceNoteTitle: typeof o.sourceNoteTitle === "string" ? o.sourceNoteTitle : undefined,
+          subtasks: Array.isArray(o.subtasks) ? o.subtasks.flatMap((item) => {
+            const sub = item as { id?: unknown; text?: unknown; done?: unknown } | null;
+            return sub && typeof sub.text === "string" ? [{ id: String(sub.id ?? Math.random().toString(36).slice(2, 10)), text: sub.text, done: !!sub.done }] : [];
+          }) : [],
+        }]
       : [];
   });
   const notes = arr(v.notes).flatMap((n) => {
