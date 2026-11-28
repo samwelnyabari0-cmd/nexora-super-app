@@ -259,19 +259,25 @@ Deno.serve(async (request: Request) => {
         windowStart = windowEnd;
       }
   
-      const matchRows = matches
+      const normalizedMatchRows = matches
         .map((match) => normalizeMatch(match, updatedAt))
         .filter((row): row is NonNullable<typeof row> => row !== null);
+      // Date windows are inclusive at some provider boundaries and can return
+      // the same fixture twice. Postgres rejects duplicate conflict keys in one
+      // INSERT ... ON CONFLICT statement, so keep the newest row per fixture.
+      const uniqueMatchRows = [...new Map(
+        normalizedMatchRows.map((row) => [row.provider_id, row]),
+      ).values()];
   
-      if (matchRows.length) {
+      if (uniqueMatchRows.length) {
         await restRequest("football_matches?on_conflict=provider,provider_id", serviceKey, {
           method: "POST",
           headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-          body: JSON.stringify(matchRows),
+          body: JSON.stringify(uniqueMatchRows),
         });
       }
   
-      fixturesAndResultsUpdated = matchRows.length;
+      fixturesAndResultsUpdated = uniqueMatchRows.length;
     }
 
     let standingsUpdated = 0;
