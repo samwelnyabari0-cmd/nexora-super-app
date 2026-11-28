@@ -16,6 +16,7 @@ import { TechnologyVideoShelf } from "@/components/nexora/TechnologyVideoFeed";
 import { NewsStream } from "@/components/nexora/NewsStream";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
+import { ComedyVideoShelf } from "@/components/nexora/ComedyVideoShelf";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
