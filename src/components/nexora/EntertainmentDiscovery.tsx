@@ -31,6 +31,30 @@ export function EntertainmentDiscovery({ compact = false }: { compact?: boolean 
   const [playing, setPlaying] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sourceNote, setSourceNote] = useState("");
+  const [trailerNotice, setTrailerNotice] = useState("");
+  const [trailerUrls, setTrailerUrls] = useState<Record<string, string>>({});
+
+  async function playTrailer(item: EntertainmentItem) {
+    const knownUrl = trailerUrls[item.id] || item.trailerUrl;
+    if (knownUrl) { setTrailerNotice(""); setPlaying(item.id); return; }
+    const tmdbKey = import.meta.env.VITE_TMDB_API_KEY;
+    const match = item.id.match(/^tmdb-(movie|tv)-(\\d+)$/);
+    if (tmdbKey && match) {
+      try {
+        const response = await fetch("https://api.themoviedb.org/3/" + match[1] + "/" + match[2] + "/videos?api_key=" + encodeURIComponent(tmdbKey));
+        const payload = response.ok ? await response.json() : { results: [] };
+        const trailer = (payload.results ?? []).find((video: { site?: string; type?: string; official?: boolean; key?: string }) => video.site === "YouTube" && video.type === "Trailer" && video.key && video.official !== false);
+        if (trailer?.key) {
+          const url = "https://www.youtube.com/watch?v=" + trailer.key;
+          setTrailerUrls(current => ({ ...current, [item.id]: url }));
+          setPlaying(item.id);
+          setTrailerNotice("");
+          return;
+        }
+      } catch { /* Show the no-trailer message below. */ }
+    }
+    setTrailerNotice("No playable official trailer is available for " + item.title + " yet. Open Details to view its listing.");
+  }
 
   useEffect(() => {
     let active = true;
@@ -128,14 +152,15 @@ export function EntertainmentDiscovery({ compact = false }: { compact?: boolean 
         {(["All", "Movies", "Series & Shows", "Anime"] as Tab[]).map(value => <button key={value} type="button" onClick={() => setTab(value)} aria-pressed={tab === value} className={"shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold " + (tab === value ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>{value}</button>)}
       </div>
       {loading && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Loading free entertainment listings…</p>}
+      {trailerNotice && <p role="status" className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">{trailerNotice}</p>}
       {!loading && !visible.length && <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">No titles are available in this category right now.</p>}
       <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3">
         {visible.slice(0, limit).map(item => {
-          const embed = youtubeEmbed(item.trailerUrl);
+          const embed = youtubeEmbed(trailerUrls[item.id] || item.trailerUrl);
           return <article key={item.id} className="min-w-0 overflow-hidden rounded-xl border bg-card">
             <div className="relative aspect-[2/3] bg-muted">
               {playing === item.id && embed ? <iframe title={item.title + " trailer"} src={embed} loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="h-full w-full" /> : item.image ? <img src={item.image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-muted-foreground">{item.kind === "show" ? <Tv className="h-10 w-10" /> : <Film className="h-10 w-10" />}</div>}
-              {embed && playing !== item.id && <button type="button" onClick={() => setPlaying(item.id)} aria-label={"Play trailer for " + item.title} className="absolute inset-0 grid place-items-center bg-black/15"><span className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg"><Play className="h-5 w-5 fill-current" /></span></button>}
+              {playing !== item.id && <button type="button" onClick={() => void playTrailer(item)} aria-label={"Play trailer for " + item.title} className="absolute inset-0 grid place-items-center bg-black/15"><span className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg"><Play className="h-5 w-5 fill-current" /></span></button>}
             </div>
             <div className="space-y-1.5 p-2.5">
               <h3 className="line-clamp-2 text-xs font-bold">{item.title}</h3>
