@@ -96,7 +96,7 @@ export function useHub() {
   const [ghost, setGhost] = useState<HubData | null>(null);
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState<CloudStatus>("off");
-  const [lastSyncedAt, setLastSyncedAt] = useState(() => Number(localStorage.getItem(SYNC_KEY) ?? 0));
+  const [lastSyncedAt, setLastSyncedAt] = useState(() => typeof window === "undefined" ? 0 : Number(localStorage.getItem(SYNC_KEY) ?? 0));
   const pulledFor = useRef<string | null>(null);
   const pullReadyRef = useRef(false);
   const editedDuringPull = useRef(false);
