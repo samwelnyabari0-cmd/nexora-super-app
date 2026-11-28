@@ -146,19 +146,18 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      {moduleId === "notes" || moduleId === "tasks" ? (
+      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
           <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
-            <Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link>
-            <Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link>
+            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={async () => {
               const result = await hub.syncNow();
               if (result.ok) toast.success(result.message);
               else toast.error(result.message);
-            }} title={hub.syncMessage || "Sync MindGrid with your Nexora account"} aria-label="Sync MindGrid now" className="rounded-full border px-2.5 py-1.5 text-[11px] hover:bg-muted">
+            }} title={hub.syncMessage || "Sync MindGrid with your Nexora account"} aria-label={`Sync ${brand.name} now`} className="rounded-full border px-2.5 py-1.5 text-[11px] hover:bg-muted">
               <span className={hub.cloud === "error" ? "mr-1 text-rose-400" : hub.cloud === "synced" ? "mr-1 text-emerald-400" : "mr-1 text-amber-400"}>●</span>
               {hub.cloud === "synced" ? "Synced" : hub.cloud === "syncing" ? "Syncing" : hub.cloud === "error" ? "Issue" : "Device"}
             </button>
@@ -457,133 +456,88 @@ function Notes({
 }
 
 function Budget({ data, update }: { data: HubData; update: Update }) {
-  const [name, setName] = useState("");
-  const [amt, setAmt] = useState("");
-  const [cycle, setCycle] = useState<Cycle>("monthly");
-  const [start, setStart] = useState("");
-  const [total, setTotal] = useState("");
-  const [people, setPeople] = useState("2");
+  const [tab, setTab] = useState<"subscriptions" | "split" | "history">("subscriptions");
+  const [formOpen, setFormOpen] = useState(false);
+  const [name, setName] = useState(""); const [amt, setAmt] = useState("");
+  const [cycle, setCycle] = useState<Cycle>("monthly"); const [start, setStart] = useState("");
+  const [category, setCategory] = useState("other"); const [trial, setTrial] = useState(false);
+  const [receipt, setReceipt] = useState(""); const [pasteOpen, setPasteOpen] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null); const [annual, setAnnual] = useState(false);
+  const [total, setTotal] = useState(""); const [tip, setTip] = useState("0"); const [fee, setFee] = useState("0");
+  const [names, setNames] = useState("Person 1, Person 2"); const [customShares, setCustomShares] = useState("");
+  const [shareMode, setShareMode] = useState<"equal" | "custom">("equal");
   const [today, setToday] = useState<Date | null>(null);
   useEffect(() => setToday(new Date()), []);
-  const shares = splitBill(Number(total), Number(people));
+  type RichSub = typeof data.subs[number] & { category?: string; paused?: boolean; trial?: boolean; trialChargeDate?: string };
+  const subs = data.subs as RichSub[];
+  const active = subs.filter((s) => !s.paused);
+  const monthly = active.reduce((sum, s) => sum + monthlyCost(s.amount, s.cycle), 0);
+  const yearly = monthly * 12;
+  const dueItems = today ? active.map((s) => ({ sub: s, date: nextRenewal(s.trial && s.trialChargeDate ? s.trialChargeDate : s.start, s.cycle, today) })).sort((a, b) => a.date.getTime() - b.date.getTime()) : [];
+  const nextDays = dueItems.length && today ? daysUntil(dueItems[0].date, today) : null;
+  const dueSoon = dueItems.filter((x) => daysUntil(x.date, today!) <= (x.sub.trial ? 1 : 3));
+  const categoryTotals = active.reduce<Record<string, number>>((a, s) => { const k = s.category || "other"; a[k] = (a[k] || 0) + monthlyCost(s.amount, s.cycle); return a; }, {});
+  const categoryMeta: Record<string, { icon: string; color: string; label: string }> = {
+    fitness: { icon: "🏋️", color: "bg-emerald-500/15 text-emerald-300", label: "Fitness" },
+    education: { icon: "🎓", color: "bg-violet-500/15 text-violet-300", label: "Education" },
+    streaming: { icon: "🎬", color: "bg-rose-500/15 text-rose-300", label: "Streaming" },
+    utilities: { icon: "⚡", color: "bg-amber-500/15 text-amber-300", label: "Utilities" },
+    other: { icon: "🔁", color: "bg-slate-500/15 text-slate-300", label: "Other" },
+  };
+  const save = (e: React.FormEvent) => {
+    e.preventDefault(); const amount = Number(amt);
+    if (!name.trim() || !(amount > 0) || !start) { toast.error("Enter a name, amount and next billing date."); return; }
+    update((d) => ({ ...d, subs: [...d.subs, { id: newId(), name: name.trim(), amount, cycle, start, category, paused: false, trial, trialChargeDate: trial ? start : undefined }] }));
+    setName(""); setAmt(""); setStart(""); setCategory("other"); setTrial(false); setFormOpen(false); toast.success("Subscription added");
+  };
+  const parseReceipt = () => {
+    const amount = receipt.match(/(?:KES|KSh)\s?([\d,]+(?:\.\d{1,2})?)/i) || receipt.match(/([\d,]+(?:\.\d{1,2})?)\s?(?:KES|KSh)/i);
+    const merchant = receipt.match(/(?:to|at|paid to|merchant)\s+([A-Za-z0-9 &.'-]{2,40})/i);
+    const date = receipt.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+    if (amount) setAmt(amount[1].replace(/,/g, ""));
+    if (merchant) setName(merchant[1].trim());
+    if (date) setStart(date[1]);
+    if (amount || merchant) toast.success("Extracted details — review them before saving."); else toast.error("No amount or merchant detected.");
+    setPasteOpen(false);
+  };
+  const markPaid = (s: RichSub) => {
+    if (!today) return;
+    const next = nextRenewal(s.trial && s.trialChargeDate ? s.trialChargeDate : s.start, s.cycle, today);
+    if (s.cycle === "weekly") next.setDate(next.getDate() + 7); else if (s.cycle === "monthly") next.setMonth(next.getMonth() + 1); else next.setFullYear(next.getFullYear() + 1);
+    const date = next.getFullYear() + "-" + String(next.getMonth() + 1).padStart(2, "0") + "-" + String(next.getDate()).padStart(2, "0");
+    update((d) => ({ ...d, subs: d.subs.map((x) => x.id === s.id ? { ...x, start: date, trialChargeDate: s.trial ? date : x.trialChargeDate } : x), paymentHistory: [...(d.paymentHistory || []), { id: newId(), subscriptionId: s.id, name: s.name, amount: s.amount, paidAt: new Date().toISOString() }] }));
+    toast.success(s.name + " marked paid. Next cycle scheduled.");
+  };
+  const splitTotal = Number(total) * (1 + (Number(tip) + Number(fee)) / 100);
+  const splitNames = names.split(",").map((x) => x.trim()).filter(Boolean);
+  const shares = splitBill(splitTotal, Math.max(1, splitNames.length));
+  const manual = customShares.split(",").map((x) => Number(x.trim())).filter(Number.isFinite);
+  const valid = shareMode === "equal" ? shares.length > 0 : manual.length > 0 && Math.abs(manual.reduce((a, b) => a + b, 0) - splitTotal) < .011;
+  const shareText = "Nexora bill split: Total " + fmtKES(splitTotal) + ". " + (shareMode === "equal" ? shares.map((v, i) => (splitNames[i] || ("Person " + (i + 1))) + ": " + fmtKES(v)).join(" · ") : manual.map((v, i) => (splitNames[i] || ("Person " + (i + 1))) + ": " + fmtKES(v)).join(" · ")) + " — Pay via M-Pesa.";
+  const copySplit = async () => { try { await navigator.clipboard.writeText(shareText); toast.success("Split copied. Share it in Nexora Messages."); } catch { toast.error("Copy isn't available here."); } };
   return (
-    <>
-      <Title brandId="budget" badge="Manual entries">Subscriptions & bills</Title>
-      <form
-        className="grid grid-cols-2 gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const a = Number(amt);
-          if (!name.trim() || !(a > 0) || !start) {
-            toast.error("Enter a name, amount and start date");
-            return;
-          }
-          update((d) => ({
-            ...d,
-            subs: [...d.subs, { id: newId(), name: name.trim(), amount: a, cycle, start }],
-          }));
-          setName("");
-          setAmt("");
-        }}
-      >
-        <input
-          aria-label="Subscription name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Gym"
-          className={input}
-        />
-        <input
-          aria-label="Amount KES"
-          inputMode="decimal"
-          value={amt}
-          onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ""))}
-          placeholder="KES"
-          className={input}
-        />
-        <select
-          aria-label="Billing cycle"
-          value={cycle}
-          onChange={(e) => setCycle(e.target.value as Cycle)}
-          className={input}
-        >
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-          <option value="yearly">Yearly</option>
-        </select>
-        <input
-          aria-label="Start date"
-          type="date"
-          value={start}
-          onChange={(e) => setStart(e.target.value)}
-          className={input}
-        />
-        <Button type="submit" className="col-span-2">
-          Add subscription
-        </Button>
-      </form>
-      <ul className="mt-2 text-sm">
-        {today &&
-          data.subs.map((s) => {
-            const n = nextRenewal(s.start, s.cycle, today);
-            const days = daysUntil(n, today);
-            return (
-              <li key={s.id} className="flex items-center gap-2 border-b py-1.5">
-                <span className="flex-1">
-                  {s.name} · {fmtKES(s.amount)}/{s.cycle.replace("ly", "")}
-                </span>
-                <span className={days <= 3 ? "text-warning" : "text-muted-foreground"}>
-                  {days === 0 ? "due today" : `in ${days}d`}
-                </span>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Delete ${s.name}`}
-                  onClick={() =>
-                    update((d) => ({ ...d, subs: d.subs.filter((x) => x.id !== s.id) }))
-                  }
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </li>
-            );
-          })}
-      </ul>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Reminders show here when renewals are 3 days away. No bank is connected.
-      </p>
-      <div className="mt-4 border-t pt-3">
-        <p className="mb-2 text-sm font-semibold">
-          Split a bill{" "}
-          <span className="text-xs text-warning">(calculator only — no money moves)</span>
-        </p>
-        <div className="flex gap-2">
-          <input
-            aria-label="Bill total"
-            inputMode="decimal"
-            value={total}
-            onChange={(e) => setTotal(e.target.value.replace(/[^\d.]/g, ""))}
-            placeholder="Total KES"
-            className={input}
-          />
-          <input
-            aria-label="People"
-            type="number"
-            min={1}
-            max={50}
-            value={people}
-            onChange={(e) => setPeople(e.target.value)}
-            className={`${input} w-20`}
-          />
-        </div>
-        {shares.length > 0 && (
-          <p className="mt-2 text-sm">Each pays: {[...new Set(shares)].map(fmtKES).join(" or ")}</p>
-        )}
-      </div>
-    </>
+    <div className="space-y-3">
+      <section className="overflow-hidden rounded-2xl border border-emerald-900/40 bg-gradient-to-br from-[#064E3B] to-[#111827] p-4 text-white shadow-lg">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-semibold uppercase tracking-[.16em] text-emerald-100/70">Monthly recurring</p><p className="mt-1 text-2xl font-bold tabular-nums">{fmtKES(annual ? yearly : monthly)}<span className="ml-1 text-xs font-medium text-emerald-100/70">/{annual ? "yr" : "mo"}</span></p><button type="button" onClick={() => setAnnual((v) => !v)} className="mt-1 text-[11px] text-emerald-100 underline">{annual ? "Show monthly" : "Show yearly cost"}</button></div><Button size="sm" className="shrink-0 bg-emerald-300 text-emerald-950 hover:bg-emerald-200" onClick={() => setFormOpen(true)}>＋ Add</Button></div>
+        <div className="mt-3 flex items-center justify-between border-t border-white/15 pt-2"><span className="text-xs text-emerald-50/80">Next up</span><span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold">{nextDays === null ? "No upcoming bills" : nextDays === 0 ? "Due today" : "Next bill in " + nextDays + " days"}</span></div>
+        <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-white/15">{Object.entries(categoryTotals).map(([k, v]) => <span key={k} className={k === "fitness" ? "bg-emerald-400" : k === "education" ? "bg-violet-400" : k === "streaming" ? "bg-rose-400" : k === "utilities" ? "bg-amber-400" : "bg-slate-400"} style={{ width: (monthly ? v / monthly * 100 : 0) + "%" }} />)}</div>
+        <p className="mt-1 text-right text-[10px] text-emerald-100/65">{active.length} active recurring item{active.length === 1 ? "" : "s"}</p>
+      </section>
+      {dueSoon.length > 0 && <section className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3"><p className="mb-2 text-xs font-semibold text-amber-300">⚠ Payment coming up</p>{dueSoon.map(({ sub, date }) => <div key={sub.id} className="flex flex-wrap items-center gap-2 border-t border-amber-500/15 py-2 first:border-0"><span className="min-w-0 flex-1 text-xs">{sub.name} · {daysUntil(date, today!) === 0 ? "Due today" : sub.trial ? "Trial charge tomorrow" : "Due in " + daysUntil(date, today!) + "d"}</span><Button size="sm" className="h-7" onClick={() => markPaid(sub)}>Mark paid</Button><Button size="sm" variant="ghost" className="h-7 text-amber-200" onClick={() => update((d) => ({ ...d, subs: d.subs.map((x) => x.id === sub.id ? { ...x, start: date.getFullYear() + "-" + String(date.getMonth()+1).padStart(2,"0") + "-" + String(date.getDate()+1).padStart(2,"0") } : x) }))}>Snooze 1 day</Button></div>)}</section>}
+      <div className="flex rounded-full bg-muted/70 p-1">{([["subscriptions", "Subscriptions (" + subs.length + ")"], ["split", "Split Bill"], ["history", "History"]] as const).map(([id, label]) => <button key={id} type="button" onClick={() => setTab(id)} className={"flex-1 rounded-full px-2 py-2 text-xs font-semibold " + (tab === id ? "bg-background text-foreground shadow" : "text-muted-foreground")}>{label}</button>)}</div>
+      {tab === "subscriptions" && <div className="space-y-2">{subs.map((s) => {
+        const meta = categoryMeta[s.category || "other"] || categoryMeta.other; const due = today ? nextRenewal(s.trial && s.trialChargeDate ? s.trialChargeDate : s.start, s.cycle, today) : null; const days = due && today ? daysUntil(due, today) : 99;
+        const countdown = days <= 3 ? "bg-amber-500/15 text-amber-300" : days <= 14 ? "bg-violet-500/15 text-violet-300" : "bg-slate-500/15 text-slate-300";
+        return <article key={s.id} className={"rounded-xl border p-3 " + (s.paused ? "opacity-60" : "bg-card")}><div className="flex items-center gap-3"><span className={"grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg " + meta.color}>{meta.icon}</span><button type="button" onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-semibold">{s.name}</span><span className="block text-[11px] text-muted-foreground">{fmtKES(s.amount)} / {s.cycle} · {meta.label}{s.trial ? " · Free trial" : ""}</span></button><span className={"shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold " + countdown}>{s.paused ? "Paused" : due ? days === 0 ? "Today" : "in " + days + "d" : "—"}</span><button type="button" aria-label={"More actions for " + s.name} onClick={() => setExpanded(expanded === s.id ? null : s.id)} className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted">⋮</button></div>
+          {expanded === s.id && <div className="mt-3 flex flex-wrap gap-2 border-t pt-2">{!s.paused && <Button size="sm" onClick={() => markPaid(s)}>✓ Mark paid</Button>}<Button size="sm" variant="outline" onClick={() => update((d) => ({ ...d, subs: d.subs.map((x) => x.id === s.id ? { ...x, paused: !x.paused } : x) }))}>{s.paused ? "Resume" : "Pause"}</Button><Button size="sm" variant="outline" onClick={() => { setName(s.name); setAmt(String(s.amount)); setCycle(s.cycle); setStart(s.start); setCategory(s.category || "other"); setTrial(!!s.trial); update((d) => ({ ...d, subs: d.subs.filter((x) => x.id !== s.id) })); setFormOpen(true); }}>Edit</Button><Button size="sm" variant="ghost" className="text-rose-400" onClick={() => update((d) => ({ ...d, subs: d.subs.filter((x) => x.id !== s.id) }))}>Delete</Button></div>}
+        </article>;
+      })}{!subs.length && <div className="rounded-xl border border-dashed p-6 text-center"><p className="text-sm font-semibold">No subscriptions yet</p><p className="mt-1 text-xs text-muted-foreground">Add your first recurring bill to see your monthly spend.</p><Button size="sm" className="mt-3" onClick={() => setFormOpen(true)}>＋ Add subscription</Button></div>}</div>}
+      {tab === "split" && <section className="space-y-3 rounded-xl border bg-card p-3"><div><h2 className="text-sm font-semibold">Split a bill fairly</h2><p className="text-xs text-muted-foreground">Calculator only — no money moves.</p></div><label className="block text-xs font-medium">Bill total (KES)<input aria-label="Bill total in KES" inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 2,500" className={input + " mt-1"} /></label><div className="grid grid-cols-2 gap-2"><label className="text-xs font-medium">Tip (%)<input aria-label="Tip percent" type="number" min="0" value={tip} onChange={(e) => setTip(e.target.value)} className={input + " mt-1"} /></label><label className="text-xs font-medium">Fee (%)<input aria-label="Fee percent" type="number" min="0" value={fee} onChange={(e) => setFee(e.target.value)} className={input + " mt-1"} /></label></div><label className="block text-xs font-medium">People (names separated by commas)<input aria-label="Participant names" value={names} onChange={(e) => setNames(e.target.value)} className={input + " mt-1"} /></label><div className="flex gap-2"><Button size="sm" variant={shareMode === "equal" ? "default" : "outline"} onClick={() => setShareMode("equal")}>Equal split</Button><Button size="sm" variant={shareMode === "custom" ? "default" : "outline"} onClick={() => setShareMode("custom")}>Custom shares</Button></div>{shareMode === "custom" && <label className="block text-xs font-medium">Custom shares in KES (comma separated)<input aria-label="Custom shares" value={customShares} onChange={(e) => setCustomShares(e.target.value)} placeholder="1000, 1500" className={input + " mt-1"} /></label>}{Number(total) > 0 && <div className="rounded-lg bg-muted/60 p-3"><p className="text-xs text-muted-foreground">Total including tip and fee</p><p className="text-xl font-bold">{fmtKES(splitTotal)}</p>{valid ? (shareMode === "equal" ? shares : manual).map((v, i) => <p key={i} className="flex justify-between border-t py-1 text-xs"><span>{splitNames[i] || "Person " + (i+1)}</span><strong>{fmtKES(v)}</strong></p>) : <p className="mt-2 text-xs text-amber-400">Custom shares must add up to the total.</p>}</div>}<div className="flex flex-wrap gap-2"><Button size="sm" disabled={!valid || !(Number(total) > 0)} onClick={() => void copySplit()}>Copy split</Button><Button size="sm" variant="outline" disabled={!valid || !(Number(total) > 0)} onClick={() => { if (navigator.share) void navigator.share({ title: "Nexora bill split", text: shareText }).catch(() => undefined); else void copySplit(); }}>Share</Button><Link to="/messages" className="inline-flex h-9 items-center rounded-md border px-3 text-xs font-medium hover:bg-muted">Open Nexora Messages</Link></div></section>}
+      {tab === "history" && <div className="space-y-2">{(data.paymentHistory || []).slice().reverse().map((p) => <div key={p.id} className="flex items-center justify-between rounded-xl border p-3"><div><p className="text-sm font-medium">{p.name}</p><p className="text-[11px] text-muted-foreground">{new Date(p.paidAt).toLocaleDateString()}</p></div><strong className="text-sm">{fmtKES(p.amount)}</strong></div>)}{!(data.paymentHistory || []).length && <p className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">Payments marked paid appear here.</p>}</div>}
+      {formOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setFormOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="pesavault-add-title" className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border bg-background p-4 shadow-2xl sm:rounded-2xl"><div className="mb-3 flex items-center justify-between"><div><h2 id="pesavault-add-title" className="font-semibold">Add recurring bill</h2><p className="text-xs text-muted-foreground">Add details only when needed.</p></div><Button size="icon" variant="ghost" aria-label="Close form" onClick={() => setFormOpen(false)}>×</Button></div><form onSubmit={save} className="grid grid-cols-2 gap-3"><label className="col-span-2 text-xs font-medium">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Gym membership" className={input + " mt-1"} /></label><label className="text-xs font-medium">Amount (KES)<input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ""))} placeholder="1,000" className={input + " mt-1"} /></label><label className="text-xs font-medium">Cycle<select value={cycle} onChange={(e) => setCycle(e.target.value as Cycle)} className={input + " mt-1"}><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label><label className="text-xs font-medium">Category<select value={category} onChange={(e) => setCategory(e.target.value)} className={input + " mt-1"}><option value="other">Other</option><option value="fitness">Fitness</option><option value="education">Education</option><option value="streaming">Streaming</option><option value="utilities">Utilities</option></select></label><label className="text-xs font-medium">Next billing date<input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={input + " mt-1"} /></label><label className="col-span-2 flex items-center gap-2 text-xs"><input type="checkbox" checked={trial} onChange={(e) => setTrial(e.target.checked)} />Free trial (warning one day before charge)</label><div className="col-span-2 rounded-xl border border-dashed p-3"><button type="button" className="text-xs font-semibold text-emerald-400" onClick={() => setPasteOpen((v) => !v)}>＋ Paste M-Pesa / receipt SMS</button>{pasteOpen && <div className="mt-2 space-y-2"><textarea value={receipt} onChange={(e) => setReceipt(e.target.value)} rows={3} placeholder="Paste M-Pesa confirmation SMS" className={input} /><Button type="button" size="sm" variant="outline" onClick={parseReceipt}>Extract details</Button><p className="text-[10px] text-muted-foreground">Review before saving. Nothing is sent to M-Pesa.</p></div>}</div><div className="col-span-2 flex gap-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setFormOpen(false)}>Cancel</Button><Button type="submit" className="flex-1">Save subscription</Button></div></form></section></div>}
+    </div>
   );
 }
-
 const deals = [
   { name: "Two-for-one coffee", place: "Java House", city: "Nairobi" },
   { name: "Phone screen repair -15%", place: "FixIt Westlands", city: "Nairobi" },
