@@ -6,13 +6,15 @@ import { currentUser } from "@/lib/session";
 
 export type Task = { id: string; text: string; done: boolean; priority?: "high" | "medium" | "low"; dueDate?: string; dueTime?: string; tag?: string; pinned?: boolean; sourceNoteId?: string; sourceNoteTitle?: string; subtasks?: { id: string; text: string; done: boolean }[] };
 export type Note = { id: string; text: string; at: number; title?: string; pinned?: boolean; archived?: boolean; draft?: boolean };
-export type Sub = { id: string; name: string; amount: number; cycle: Cycle; start: string };
+export type Sub = { id: string; name: string; amount: number; cycle: Cycle; start: string; category?: string; paused?: boolean; trial?: boolean; trialChargeDate?: string };
+export type PaymentRecord = { id: string; subscriptionId: string; name: string; amount: number; paidAt: string };
 export type HubData = {
   modules: ModuleId[];
   hidden: ModuleId[];
   tasks: Task[];
   notes: Note[];
   subs: Sub[];
+  paymentHistory: PaymentRecord[];
   focusMinutes: number;
   city: string;
 };
@@ -25,6 +27,7 @@ const empty: HubData = {
   tasks: [],
   notes: [],
   subs: [],
+  paymentHistory: [],
   focusMinutes: 0,
   city: "Nairobi",
 };
@@ -76,6 +79,10 @@ export function sanitizeHub(value: unknown): HubData | null {
         amount: o.amount,
         cycle,
         start: typeof o.start === "string" ? o.start : "2026-01-01",
+        category: typeof o.category === "string" ? o.category : "other",
+        paused: !!o.paused,
+        trial: !!o.trial,
+        trialChargeDate: typeof o.trialChargeDate === "string" ? o.trialChargeDate : undefined,
       },
     ];
   });
@@ -85,6 +92,12 @@ export function sanitizeHub(value: unknown): HubData | null {
     tasks,
     notes,
     subs,
+    paymentHistory: arr(v.paymentHistory).flatMap((p) => {
+      const o = p as Partial<PaymentRecord> | null;
+      return o && typeof o.name === "string" && typeof o.amount === "number" && typeof o.paidAt === "string"
+        ? [{ id: String(o.id ?? Math.random().toString(36).slice(2, 10)), subscriptionId: String(o.subscriptionId ?? ""), name: o.name, amount: o.amount, paidAt: o.paidAt }]
+        : [];
+    }),
     focusMinutes: typeof v.focusMinutes === "number" ? v.focusMinutes : 0,
     city: typeof v.city === "string" ? v.city : "Nairobi",
   };
