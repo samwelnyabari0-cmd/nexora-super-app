@@ -16,7 +16,6 @@ import { TechnologyVideoShelf } from "@/components/nexora/TechnologyVideoFeed";
 import { NewsStream } from "@/components/nexora/NewsStream";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
-import { ComedyVideoShelf } from "@/components/nexora/ComedyVideoShelf";
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
     post: typeof search.post === "string" ? search.post : "",
@@ -82,6 +81,7 @@ function Explore() {
     (show("Creators") ? people.length : 0) +
     (show("Places") ? locations.length : 0) +
     (show("News") ? 1 : 0) +
+    (show("Comedy") ? 1 : 0) +
     (strictMediaTab ? 1 : 0) +
     (show("Education") ? 1 : 0);
   return (
@@ -99,7 +99,7 @@ function Explore() {
         />
       </label>
       <div className="mb-6 flex flex-wrap gap-2">
-        {["All", "Education", "News", "Posts", "Reels", "Videos", "Collabs", "Creators", "Places"].map((t) => (
+        {["All", "Education", "News", "Comedy", "Posts", "Reels", "Videos", "Collabs", "Creators", "Places"].map((t) => (
           <Button
             key={t}
             variant={tab === t ? "default" : "outline"}
@@ -113,8 +113,9 @@ function Explore() {
       <div className="space-y-7" aria-live="polite">
         {show("Education") && <EducationDiscovery />}
         {show("News") && <NewsStream limit={36} showFilters />}
-        {show("Reels") && <><section><h2 className="mb-3 text-lg font-semibold">Reels · vertical videos</h2><StrictMediaGrid contentType="reel" /></section><ComedyVideoStream limit={8} title="Comedian reels and shorts" /></>}
-        {show("Videos") && <><section><h2 className="mb-3 text-lg font-semibold">Videos · widescreen</h2><StrictMediaGrid contentType="video" /></section><TechnologyVideoShelf limit={4} /><ComedyVideoStream limit={8} title="Latest comedian videos" /></>}
+        {show("Reels") && <section><h2 className="mb-3 text-lg font-semibold">Reels · vertical videos</h2><StrictMediaGrid contentType="reel" /></section>}
+        {show("Videos") && <><section><h2 className="mb-3 text-lg font-semibold">Videos · widescreen</h2><StrictMediaGrid contentType="video" /></section><TechnologyVideoShelf limit={4} /></>}
+        {show("Comedy") && <ComedyVideoStream limit={24} title="Latest comedian videos" />}
         {show("Collabs") && <section><h2 className="mb-3 text-lg font-semibold">Collabs</h2><StrictMediaGrid contentType="collab" /></section>}
         {show("Creators") && (
           <section>
@@ -200,7 +201,6 @@ function Explore() {
             </div>
           </section>
         )}
-        {(tab === "All" || tab === "Videos" || tab === "Reels") && <ComedyVideoShelf title="Comedy creators to discover" compact />}
         <Dialog open={Boolean(selectedPost)} onOpenChange={(open) => { if (!open) setSelectedPost(null); }}>
           <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
             <DialogTitle className="sr-only">Post details</DialogTitle>
