@@ -146,11 +146,11 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" ? (
+      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
           <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
-            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
+            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={async () => {
@@ -538,71 +538,93 @@ function Budget({ data, update }: { data: HubData; update: Update }) {
     </div>
   );
 }
-const deals = [
-  { name: "Two-for-one coffee", place: "Java House", city: "Nairobi" },
-  { name: "Phone screen repair -15%", place: "FixIt Westlands", city: "Nairobi" },
-  { name: "Ferry-side lunch special", place: "Old Town Café", city: "Mombasa" },
-  { name: "Verified plumber callout", place: "PipePro", city: "Kisumu" },
-  { name: "Matatu art tour", place: "Nakuru Walks", city: "Nakuru" },
+const starterDeals: TrustListing[] = [
+  { id: "sample-java-coffee", title: "Two-for-one coffee", provider: "Java House", city: "Nairobi", area: "CBD", category: "Food & Deals", price: "KES 450", offer: "2 FOR 1", label: "sample", description: "Sample offer card. Confirm availability and terms with the provider before visiting." },
+  { id: "sample-fixit-screen", title: "Phone screen repair", provider: "FixIt Westlands", city: "Nairobi", area: "Westlands", category: "Tech & Repair", price: "From KES 1,500", offer: "15% OFF", label: "sample", description: "Sample repair listing. Price and offer are illustrative and have not been confirmed." },
+  { id: "sample-ferry-lunch", title: "Ferry-side lunch special", provider: "Old Town Café", city: "Mombasa", area: "Old Town / Ferry side", category: "Food & Deals", price: "KES 350", offer: "LUNCH DEAL", label: "sample", description: "Sample lunch offer. Ask the café to confirm current availability, hours and terms." },
+  { id: "sample-pipepro", title: "Plumber callout service", provider: "PipePro", city: "Kisumu", area: "Kisumu Central", category: "Home Services", price: "Contact for quote", offer: "SERVICE", label: "sample", description: "Sample home-service listing. Provider identity and service coverage have not been checked." },
+  { id: "sample-nakuru-walks", title: "Local art walk", provider: "Nakuru Walks", city: "Nakuru", area: "Nakuru Town", category: "Student & Local", price: "KES 500", offer: "LOCAL PICK", label: "sample", description: "Sample community activity. Confirm dates, meeting point and price before making plans." },
 ];
+const trustCategories = ["All", "Food & Deals", "Tech & Repair", "Home Services", "Student & Local"] as const;
+
 function Deals({ data, update }: { data: HubData; update: Update }) {
-  const [status, setStatus] = useState("");
+  const [category, setCategory] = useState<string>("All");
+  const [query, setQuery] = useState("");
+  const [hideSamples, setHideSamples] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [details, setDetails] = useState<TrustListing | null>(null);
+  const [postOpen, setPostOpen] = useState(false);
+  const [locationStatus, setLocationStatus] = useState("");
+  const [form, setForm] = useState({ title: "", provider: "", city: data.city, area: "", category: "Food & Deals", price: "", offer: "", description: "" });
+  const listings = data.trustListings?.length ? data.trustListings : starterDeals;
+  const savedIds = data.savedTrustListings ?? [];
+  const filtered = listings.filter((item) => item.city === data.city && (category === "All" || item.category === category) && (!hideSamples || item.label !== "sample") && (!savedOnly || savedIds.includes(item.id)) && (!query.trim() || [item.title, item.provider, item.area, item.category].join(" ").toLowerCase().includes(query.trim().toLowerCase())));
+  const saveListing = (id: string) => update((d) => ({ ...d, savedTrustListings: (d.savedTrustListings ?? []).includes(id) ? (d.savedTrustListings ?? []).filter((saved) => saved !== id) : [...(d.savedTrustListings ?? []), id] }));
+  const shareListing = async (item: TrustListing) => {
+    const message = `${item.title} — ${item.provider}\n${item.city} · ${item.area}\n${item.offer || item.price}\nTrustSpot: ${item.label === "sample" ? "DEMO LISTING" : "COMMUNITY POSTED"}`;
+    try {
+      if (navigator.share) await navigator.share({ title: item.title, text: message });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(message); toast.success("Listing details copied to share"); }
+      else toast.error("Sharing isn't available in this browser.");
+    } catch (error) { if (error instanceof Error && error.name !== "AbortError") toast.error("Could not share this listing."); }
+  };
   const locate = () => {
-    if (!navigator.geolocation) {
-      setStatus("Location isn't supported here — pick a city.");
-      return;
-    }
-    setStatus("Asking for permission…");
+    if (!navigator.geolocation) { setLocationStatus("Location isn't supported here. Choose your town from the list."); return; }
+    setLocationStatus("Updating nearby listings…");
     navigator.geolocation.getCurrentPosition(
-      (p) =>
-        setStatus(
-          `Location received (${p.coords.latitude.toFixed(2)}, ${p.coords.longitude.toFixed(2)}). Sample listings aren't geo-matched yet — pick your city.`,
-        ),
-      (e) =>
-        setStatus(
-          e.code === 1
-            ? "Location permission denied — pick a city instead."
-            : "Couldn't get location — pick a city.",
-        ),
-      { timeout: 8000 },
+      () => setLocationStatus("Location received. Choose the closest town below to browse listings."),
+      (error) => setLocationStatus(error.code === 1 ? "Location permission was declined. You can still choose a town." : "Couldn't get your location. Choose a town instead."),
+      { timeout: 8000, maximumAge: 60000 },
     );
   };
+  const submitListing = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form.title.trim() || !form.provider.trim() || !form.area.trim()) return;
+    const item: TrustListing = { id: newId(), title: form.title.trim(), provider: form.provider.trim(), city: form.city, area: form.area.trim(), category: form.category, price: form.price.trim() || "Ask provider", offer: form.offer.trim(), label: "community", description: form.description.trim() || "Community-posted listing. Details have not been independently verified.", createdAt: new Date().toISOString() };
+    update((d) => ({ ...d, trustListings: [item, ...(d.trustListings ?? starterDeals)] }));
+    setPostOpen(false);
+    setForm({ title: "", provider: "", city: data.city, area: "", category: "Food & Deals", price: "", offer: "", description: "" });
+    toast.success("Community listing posted. It is not verified.");
+  };
+
   return (
-    <>
-      <Title brandId="deals" badge="Sample listings">Deals & services</Title>
-      <div className="flex gap-2">
-        <select
-          aria-label="City"
-          value={data.city}
-          onChange={(e) => update((d) => ({ ...d, city: e.target.value }))}
-          className={input}
-        >
-          {["Nairobi", "Mombasa", "Kisumu", "Nakuru"].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <Button variant="outline" onClick={locate}>
-          <MapPin className="h-4 w-4" /> Use location
-        </Button>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border bg-background px-3 py-2"><MapPin className="h-4 w-4 shrink-0 text-amber-400" /><span className="sr-only">Town or city</span><select aria-label="Town or city" value={data.city} onChange={(e) => update((d) => ({ ...d, city: e.target.value }))} className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none">{["Nairobi", "Mombasa", "Machakos", "Kisumu", "Nakuru", "Eldoret", "Thika", "Nyeri", "Meru", "Kakamega", "Malindi", "Kitale"].map((city) => <option key={city}>{city}</option>)}</select></label>
+        <Button type="button" size="sm" variant="outline" onClick={locate}><MapPin className="mr-1 h-4 w-4" />Use GPS</Button>
+        <Button type="button" size="sm" onClick={() => { setForm((f) => ({ ...f, city: data.city })); setPostOpen(true); }}>+ Post</Button>
       </div>
-      {status && (
-        <p role="status" className="mt-2 text-xs text-muted-foreground">
-          {status}
-        </p>
-      )}
-      <ul className="mt-2 text-sm">
-        {deals
-          .filter((d) => d.city === data.city)
-          .map((d) => (
-            <li key={d.name} className="border-b py-1.5">
-              {d.name} · <span className="text-muted-foreground">{d.place}</span>
-            </li>
-          ))}
-      </ul>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Sample data; "verified" is not checked by anyone yet.
-      </p>
-    </>
+      {locationStatus && <p role="status" className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">{locationStatus}</p>}
+      <label className="flex items-center gap-2 rounded-xl border bg-background px-3 py-2"><Search className="h-4 w-4 text-muted-foreground" /><span className="sr-only">Search local listings</span><input aria-label="Search local listings" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search food, repair, tech, services…" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />{query && <button type="button" onClick={() => setQuery("")} className="text-xs text-muted-foreground">Clear</button>}</label>
+      <div className="flex gap-2 overflow-x-auto pb-1">{trustCategories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${category === item ? "border-amber-400 bg-amber-400/10 text-amber-300" : "text-muted-foreground hover:bg-muted"}`}>{item}</button>)}</div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <button type="button" onClick={() => setHideSamples((v) => !v)} className={hideSamples ? "font-semibold text-amber-300" : "text-muted-foreground"}>{hideSamples ? "✓ Hiding demo listings" : "Hide demo listings"}</button>
+        <button type="button" onClick={() => setSavedOnly((v) => !v)} className={savedOnly ? "font-semibold text-amber-300" : "text-muted-foreground"}>{savedOnly ? "★ Saved listings" : "☆ Saved"}</button>
+        <button type="button" onClick={() => setDetails({ id: "trust-labels", title: "How trust labels work", provider: "TrustSpot", city: data.city, area: "Nexora", category: "Information", price: "", offer: "", label: "sample", description: "DEMO LISTING: illustrative content used to preview the interface. COMMUNITY POSTED: submitted by a Nexora user; not independently checked. BUSINESS CLAIMED: a business has requested control of its listing, but the claim alone is not proof of identity or offer accuracy. VERIFIED DEAL: only use this label after Nexora has completed and recorded its defined verification checks." })} className="ml-auto inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">ⓘ How trust labels work</button>
+      </div>
+      <div className="space-y-2">
+        {filtered.map((item) => <article key={item.id} className="rounded-2xl border bg-card p-3 shadow-sm">
+          <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-400/10 text-xl">{item.category === "Food & Deals" ? "🍽️" : item.category === "Tech & Repair" ? "🛠️" : item.category === "Home Services" ? "🏠" : "🎓"}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold leading-snug">{item.title}</h3>{(item.offer || item.price) && <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400">{item.offer || item.price}</span>}</div><p className="mt-1 text-sm text-muted-foreground">{item.provider} · {item.area}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${item.label === "sample" ? "border-amber-500/40 bg-amber-500/10 text-amber-300" : "border-slate-400/40 bg-slate-400/10 text-slate-300"}`}>{item.label === "sample" ? "DEMO LISTING" : "COMMUNITY POSTED"}</span><span className="text-[10px] text-muted-foreground">{item.city} · {item.category}</span></div></div></div>
+          <div className="mt-3 flex items-center justify-between border-t pt-2"><button type="button" onClick={() => saveListing(item.id)} className="rounded-lg px-2 py-1.5 text-xs hover:bg-muted" aria-pressed={savedIds.includes(item.id)}>{savedIds.includes(item.id) ? "★ Saved" : "☆ Save"}</button><button type="button" onClick={() => void shareListing(item)} className="rounded-lg px-2 py-1.5 text-xs hover:bg-muted">↗ Share</button><button type="button" onClick={() => setDetails(item)} className="rounded-lg px-2 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-400/10">View details →</button></div>
+        </article>)}
+        {!filtered.length && <div className="rounded-2xl border border-dashed p-5 text-center"><p className="font-semibold">No listings match this view yet</p><p className="mt-1 text-xs text-muted-foreground">Try another town or category, or add a local listing to help the community.</p><div className="mt-3 flex justify-center gap-2"><Button size="sm" variant="outline" onClick={() => { setCategory("All"); setQuery(""); setHideSamples(false); setSavedOnly(false); }}>Reset filters</Button><Button size="sm" onClick={() => { setForm((f) => ({ ...f, city: data.city })); setPostOpen(true); }}>Submit listing</Button></div></div>}
+      </div>
+      {details && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setDetails(null); }}><section role="dialog" aria-modal="true" aria-labelledby="trustspot-detail-title" className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border bg-card p-4 shadow-xl"><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">TrustSpot listing details</p><h3 id="trustspot-detail-title" className="mt-1 text-lg font-bold">{details.title}</h3></div><button type="button" onClick={() => setDetails(null)} className="rounded-lg border px-2 py-1 text-sm">Close</button></div><p className="mt-2 text-sm text-muted-foreground">{details.provider} · {details.area} · {details.city}</p><p className="mt-3 text-sm leading-relaxed">{details.description}</p><div className="mt-3 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground"><p className="font-semibold text-foreground">Trust status</p><p className="mt-1">{details.label === "sample" ? "Demo listing — illustrative information only." : "Community posted — not independently verified."}</p></div>{details.id !== "trust-labels" && <Button type="button" variant="outline" className="mt-3 w-full" onClick={() => { toast("Report received locally. Moderation review is not connected yet."); setDetails(null); }}>Report outdated or inaccurate</Button>}</section></div>}
+      {postOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setPostOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="trustspot-post-title" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border bg-card p-4 shadow-xl"><div className="mb-3 flex items-center justify-between"><div><p className="text-xs text-muted-foreground">Help people discover local places</p><h3 id="trustspot-post-title" className="text-lg font-bold">Post a local listing</h3></div><button type="button" onClick={() => setPostOpen(false)} className="rounded-lg border px-2 py-1 text-sm">Close</button></div>
+        <form onSubmit={submitListing} className="grid grid-cols-2 gap-3">
+          <label className="col-span-2 space-y-1 text-xs font-medium">Listing title<input required maxLength={90} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className={input} placeholder="e.g. Laptop repair service" /></label>
+          <label className="col-span-2 space-y-1 text-xs font-medium">Business / provider<input required maxLength={80} value={form.provider} onChange={(e) => setForm((f) => ({ ...f, provider: e.target.value }))} className={input} placeholder="Provider name" /></label>
+          <label className="space-y-1 text-xs font-medium">Town<select value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} className={input}>{["Nairobi", "Mombasa", "Machakos", "Kisumu", "Nakuru", "Eldoret", "Thika", "Nyeri", "Meru", "Kakamega", "Malindi", "Kitale"].map((city) => <option key={city}>{city}</option>)}</select></label>
+          <label className="space-y-1 text-xs font-medium">Area / neighbourhood<input required maxLength={80} value={form.area} onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))} className={input} placeholder="e.g. CBD" /></label>
+          <label className="col-span-2 space-y-1 text-xs font-medium">Category<select value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} className={input}>{trustCategories.slice(1).map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label className="space-y-1 text-xs font-medium">Price<input maxLength={40} value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} className={input} placeholder="e.g. KES 500" /></label>
+          <label className="space-y-1 text-xs font-medium">Offer<input maxLength={40} value={form.offer} onChange={(e) => setForm((f) => ({ ...f, offer: e.target.value }))} className={input} placeholder="e.g. 10% OFF" /></label>
+          <label className="col-span-2 space-y-1 text-xs font-medium">Details / terms<textarea rows={3} maxLength={500} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className={input} placeholder="Describe the service, offer and any conditions." /></label>
+          <p className="col-span-2 rounded-lg bg-amber-500/10 p-2 text-xs text-amber-300">This will be labelled COMMUNITY POSTED. It will not be shown as verified.</p>
+          <div className="col-span-2 flex gap-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setPostOpen(false)}>Cancel</Button><Button type="submit" className="flex-1">Post listing</Button></div>
+        </form>
+      </section></div>}
+    </div>
   );
 }
 
