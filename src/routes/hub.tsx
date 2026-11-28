@@ -11,7 +11,6 @@ import {
   Archive,
   Pencil,
   X,
-  Check,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -414,13 +413,20 @@ function Notes({
           aria-label="Note"
           value={t}
           onChange={(e) => {
-            const value = e.target.value;
-            setT(value);
-            const command = value.split("\n").at(-1) ?? "";
-            if (command.startsWith("/")) applyCommand(command);
+            setT(e.target.value);
           }}
           rows={5}
           placeholder="Write a thought… use #tags, @mentions, - bullets or - [ ] checklists."
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              const command = t.split("\n").at(-1) ?? "";
+              if (command.startsWith("/")) {
+                e.preventDefault();
+                setT((current) => current.split("\n").slice(0, -1).join("\n"));
+                applyCommand(command);
+              }
+            }
+          }}
           className={input + " resize-y"}
         />
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -431,7 +437,12 @@ function Notes({
         {t && (
           <div className="mt-2 rounded-xl bg-muted/40 p-2 text-xs">
             <div className="flex flex-wrap gap-1">{tags.map((tag) => <span key={tag} className="rounded-full bg-background px-2 py-1">#{tag}</span>)}</div>
-            {items.length > 0 && <p className="mt-1 text-muted-foreground">{items.length} possible action items detected · rule-based extraction</p>}
+            {items.length > 0 && (
+              <div className="mt-2 space-y-1">
+                <p className="text-muted-foreground">{items.length} possible action items detected · choose what to send</p>
+                {items.map((item) => <label key={item} className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(item)} onChange={() => toggleSelected(item)} /><span>{item}</span></label>)}
+              </div>
+            )}
           </div>
         )}
         <div className="mt-3 flex flex-wrap gap-2">
@@ -454,7 +465,6 @@ function Notes({
       <div className="space-y-3">
         {activeNotes.map((note) => {
           const actions = extractTasks(note.text);
-          const checklist = note.text.split("\n").filter((line) => /^\s*[-*]\s*\[[ xX]\]/.test(line));
           const noteTags = extractTags(note.text);
           return (
             <article key={note.id} className="rounded-2xl border bg-card p-3 shadow-sm">
