@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ type Update = (fn: (d: HubData) => HubData) => void;
 type Priority = "high" | "medium" | "low";
 type RichTask = Task & {
   priority?: Priority;
-  dueDate?: string;
+  dueDate?: string;\n  dueTime?: string;
   tag?: string;
   pinned?: boolean;
   sourceNoteId?: string;
@@ -26,7 +26,7 @@ const tomorrow = () => {
 
 function parseTask(raw: string) {
   let text = raw.trim();
-  let dueDate: string | undefined;
+  let dueDate: string | undefined;\n  let dueTime: string | undefined;
   const priorityMatch = text.match(/!(high|medium|low)\b/i);
   const priority = (priorityMatch?.[1]?.toLowerCase() as Priority | undefined) ?? "medium";
   if (priorityMatch) text = text.replace(priorityMatch[0], "").trim();
@@ -57,7 +57,7 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "today" | "notes" | "done">("all");
   const [completedOpen, setCompletedOpen] = useState(false);
-  const [subtaskDraft, setSubtaskDraft] = useState("");
+  const [subtaskDraft, setSubtaskDraft] = useState("");\n  const touchStartX = useRef<number | null>(null);
   const tasks = data.tasks as RichTask[];
   const selected = tasks.find((task) => task.id === selectedId);
   const doneCount = tasks.filter((task) => task.done).length;
@@ -132,7 +132,7 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-xs text-muted-foreground">Due <input aria-label="Task due date" type="date" value={selected.dueDate ?? ""} onChange={(event) => updateTask(selected.id, { dueDate: event.target.value || undefined })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs" /></label>
-            <label className="text-xs text-muted-foreground">Priority <select aria-label="Task priority" value={selected.priority ?? "medium"} onChange={(event) => updateTask(selected.id, { priority: event.target.value as Priority })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+            <label className="text-xs text-muted-foreground">Time <input aria-label="Task due time" type="time" value={selected.dueTime ?? ""} onChange={(event) => updateTask(selected.id, { dueTime: event.target.value || undefined })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs" /></label>\n          <label className="text-xs text-muted-foreground">Priority <select aria-label="Task priority" value={selected.priority ?? "medium"} onChange={(event) => updateTask(selected.id, { priority: event.target.value as Priority })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
             <label className="text-xs text-muted-foreground">Tag <input aria-label="Task tag" value={selected.tag ?? ""} onChange={(event) => updateTask(selected.id, { tag: event.target.value.replace(/^#/, "") || undefined })} placeholder="tag" className="ml-1 w-24 rounded-md border bg-background px-2 py-1 text-xs" /></label>
             <Button size="sm" variant="outline" onClick={() => pinTask(selected)}>{selected.pinned ? "Unpin" : "Pin to Focus Today"}</Button>
           </div>
@@ -151,13 +151,13 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
             const border = priority === "high" ? "border-l-rose-400" : priority === "low" ? "border-l-slate-500" : "border-l-purple-500";
             const due = dueLabel(task.dueDate);
             const subDone = (task.subtasks ?? []).filter((item) => item.done).length;
-            return <div key={task.id} className={`flex items-center gap-2 rounded-lg border border-white/[0.06] border-l-[3px] ${border} bg-[#16161e] px-2.5 py-2 transition-opacity ${task.done ? "opacity-55" : ""}`}>
+            return <div key={task.id} onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const start = touchStartX.current; touchStartX.current = null; if (start === null) return; const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (delta < -65) deleteTask(task); else if (delta > 65) pinTask(task); }} className={`flex items-center gap-2 rounded-lg border border-white/[0.06] border-l-[3px] ${border} bg-[#16161e] px-2.5 py-2 transition-opacity ${task.done ? "opacity-55" : ""}`}>
               <input type="checkbox" aria-label={`Complete ${task.text}`} checked={task.done} onChange={() => toggleDone(task.id)} className="accent-violet-500" />
               <button type="button" onClick={() => setSelectedId(task.id)} className="min-w-0 flex-1 text-left">
                 <span className={`block truncate text-sm font-medium ${task.done ? "text-muted-foreground line-through" : ""}`}>{index + 1}. {task.text}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
                   <span className={`rounded-full px-1.5 py-0.5 ${priority === "high" ? "bg-rose-500/15 text-rose-300" : priority === "low" ? "bg-slate-500/20 text-slate-300" : "bg-purple-500/15 text-purple-300"}`}>{priority}</span>
-                  {due && <span className={`rounded-full px-1.5 py-0.5 ${due.style}`}>{due.label}</span>}
+                  {due && <span className={`rounded-full px-1.5 py-0.5 ${due.style}`}>{due.label}{task.dueTime ? ` · ${task.dueTime}` : ""}</span>}
                   {task.tag && <span className="rounded-full bg-muted px-1.5 py-0.5">#{task.tag}</span>}
                   {task.sourceNoteId && <span className="rounded-full bg-violet-500/10 px-1.5 py-0.5 text-violet-300">📝 From Note</span>}
                   {(task.subtasks ?? []).length > 0 && <span>{subDone}/{task.subtasks!.length} steps</span>}
@@ -176,7 +176,7 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
         <button type="button" onClick={() => setCompletedOpen((value) => !value)} className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold"><span>Completed ({doneCount})</span><span>{completedOpen ? "▴" : "▾"}</span></button>
         {completedOpen && <div className="max-h-40 space-y-1 overflow-y-auto border-t p-2">{tasks.filter((task) => task.done).map((task) => <div key={task.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-2 py-1.5 text-xs"><button type="button" onClick={() => toggleDone(task.id)} aria-label="Reopen task">✓</button><button type="button" onClick={() => setSelectedId(task.id)} className="min-w-0 flex-1 truncate text-left line-through text-muted-foreground">{task.text}</button><button type="button" onClick={() => deleteTask(task)} className="px-1 text-muted-foreground" aria-label="Delete completed task">×</button></div>)}</div>}
       </div>
-      <p className="text-center text-[10px] text-muted-foreground">Swipe left on a task to delete · swipe right to pin it · use the date control to reschedule.</p>
+      <p className="text-center text-[10px] text-muted-foreground">Swipe left to delete (Undo) · swipe right to pin · set due date and time in task details.</p>
     </div>
   );
 }
