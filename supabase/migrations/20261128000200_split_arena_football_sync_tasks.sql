@@ -25,8 +25,6 @@ BEGIN
           timeout_milliseconds := 120000
         ) as request_id;
       $job$,
-      database := current_database(),
-      username := current_user,
       active := true
     );
   END IF;
