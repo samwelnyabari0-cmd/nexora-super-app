@@ -157,7 +157,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
               const result = await hub.syncNow();
               if (result.ok) toast.success(result.message);
               else toast.error(result.message);
-            }} title={hub.syncMessage || "Sync MindGrid with your Nexora account"} aria-label={`Sync ${brand.name} now`} className="rounded-full border px-2.5 py-1.5 text-[11px] hover:bg-muted">
+            }} title={hub.syncMessage || ("Sync " + brand.name + " with your Nexora account")} aria-label={`Sync ${brand.name} now`} className="rounded-full border px-2.5 py-1.5 text-[11px] hover:bg-muted">
               <span className={hub.cloud === "error" ? "mr-1 text-rose-400" : hub.cloud === "synced" ? "mr-1 text-emerald-400" : "mr-1 text-amber-400"}>●</span>
               {hub.cloud === "synced" ? "Synced" : hub.cloud === "syncing" ? "Syncing" : hub.cloud === "error" ? "Issue" : "Device"}
             </button>
