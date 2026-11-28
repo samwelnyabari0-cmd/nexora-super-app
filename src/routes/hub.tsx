@@ -301,6 +301,7 @@ function Notes({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [openedNoteId, setOpenedNoteId] = useState<string | null>(null);
   const items = extractTasks(t);
   const tags = extractTags(t);
   const allTags = [...new Set(data.notes.flatMap((note) => extractTags(note.text)))].sort();
@@ -464,50 +465,61 @@ function Notes({
       {allTags.length > 0 && <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{allTags.map((tag) => <button key={tag} type="button" onClick={() => { setQuery(`#${tag}`); }} className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs">#{tag}</button>)}</div>}
 
       <div className="max-h-[50vh] overflow-y-auto overscroll-contain rounded-2xl border p-2 sm:p-3">
-        <div className="space-y-3">
-        {activeNotes.map((note) => {
-          const actions = extractTasks(note.text);
-          const noteTags = extractTags(note.text);
+        {openedNoteId ? (() => {
+          const note = activeNotes.find((item) => item.id === openedNoteId);
+          if (!note) return (
+            <div className="space-y-3">
+              <Button size="sm" variant="outline" onClick={() => setOpenedNoteId(null)}>← All notes</Button>
+              <p className="text-sm text-muted-foreground">This note is no longer in the current list.</p>
+            </div>
+          );
           return (
-            <article key={note.id} className="rounded-2xl border bg-card p-3 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h3 className="font-semibold">{note.title || note.text.split("\n")[0].slice(0, 72) || "Untitled note"}</h3>
-                  <p className="mt-1 text-[11px] text-muted-foreground">{new Date(note.at).toLocaleString()}</p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button size="icon" variant="ghost" aria-label={note.pinned ? "Unpin note" : "Pin note"} onClick={() => update((d) => ({ ...d, notes: d.notes.map((n) => n.id === note.id ? { ...n, pinned: !n.pinned } : n) }))}><Pin className={`h-4 w-4 ${note.pinned ? "fill-current text-amber-400" : ""}`} /></Button>
-                  <Button size="icon" variant="ghost" aria-label={note.archived ? "Restore note" : "Archive note"} onClick={() => update((d) => ({ ...d, notes: d.notes.map((n) => n.id === note.id ? { ...n, archived: !n.archived } : n) }))}><Archive className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="ghost" aria-label="Edit note" onClick={() => editNote(note)}><Pencil className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="ghost" aria-label="Delete note" onClick={() => {
-                    update((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== note.id) }));
-                    toast("Note deleted", { action: { label: "Undo", onClick: () => update((d) => ({ ...d, notes: [note, ...d.notes] })) } });
-                  }}><Trash2 className="h-4 w-4" /></Button>
-                </div>
+            <article className="space-y-3">
+              <Button size="sm" variant="outline" onClick={() => setOpenedNoteId(null)}>← All notes</Button>
+              <div>
+                <p className="text-xs text-muted-foreground">Note details</p>
+                <h3 className="mt-1 text-lg font-semibold">{note.title || note.text.split("\n")[0].slice(0, 72) || "Untitled note"}</h3>
+                <p className="mt-1 text-[11px] text-muted-foreground">{new Date(note.at).toLocaleString()}</p>
               </div>
-              {noteTags.length > 0 && <div className="my-2 flex flex-wrap gap-1">{noteTags.map((tag) => <span key={tag} className="rounded-full bg-muted px-2 py-0.5 text-[10px]">#{tag}</span>)}</div>}
-              <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+              {extractTags(note.text).length > 0 && (
+                <div className="flex flex-wrap gap-1">{extractTags(note.text).map((tag) => <span key={tag} className="rounded-full bg-muted px-2 py-0.5 text-[10px]">#{tag}</span>)}</div>
+              )}
+              <div className="whitespace-pre-wrap break-words rounded-xl bg-muted/30 p-3 text-sm leading-relaxed">
                 {note.text.split("\n").map((line, index) => {
                   const match = line.match(/^\s*[-*]\s*\[([ xX])\]\s*(.*)$/);
-                  if (!match) return <p key={index}>{line}</p>;
-                  return <label key={index} className="flex items-start gap-2 py-0.5"><input type="checkbox" checked={match[1].toLowerCase() === "x"} onChange={() => toggleChecklist(note.id, note.text.split("\n").slice(0, index + 1).filter((row) => /^\s*[-*]\s*\[[ xX]\]/.test(row)).length - 1)} className="mt-1" /><span className={match[1].toLowerCase() === "x" ? "text-muted-foreground line-through" : ""}>{match[2]}</span></label>;
+                  if (!match) return <p key={index}>{line || "\u00a0"}</p>;
+                  return <label key={index} className="flex items-start gap-2 py-0.5">
+                    <input type="checkbox" checked={match[1].toLowerCase() === "x"} onChange={() => toggleChecklist(note.id, note.text.split("\n").slice(0, index + 1).filter((row) => /^\s*[-*]\s*\[[ xX]\]/.test(row)).length - 1)} className="mt-1" />
+                    <span className={match[1].toLowerCase() === "x" ? "text-muted-foreground line-through" : ""}>{match[2]}</span>
+                  </label>;
                 })}
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-                <span className="text-xs text-muted-foreground">{actions.length ? `${actions.length} action items` : "No open actions"}</span>
-                <div className="flex items-center gap-2">
-                  {actions.length > 0 && <Button size="sm" variant="outline" onClick={() => {
-                    update((d) => ({ ...d, tasks: [...actions.map((text) => ({ id: newId(), text, done: false })), ...d.tasks] }));
-                    toast.success(`${actions.length} tasks sent to Tasks`);
-                  }}>Convert to Tasks</Button>}
-                  <Link to="/hub" search={{ module: "tasks" }} className="text-xs font-medium text-primary underline underline-offset-4">Open Tasks →</Link>
-                </div>
+              <div className="flex flex-wrap gap-2 border-t pt-3">
+                <Button size="sm" onClick={() => { editNote(note); setOpenedNoteId(null); }}> <Pencil className="mr-1 h-4 w-4" /> Edit note</Button>
+                <Button size="sm" variant="outline" onClick={() => update((d) => ({ ...d, notes: d.notes.map((n) => n.id === note.id ? { ...n, pinned: !n.pinned } : n) }))}>{note.pinned ? "Unpin" : "Pin"} note</Button>
               </div>
             </article>
           );
-        })}
-        {!activeNotes.length && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No notes in this view yet. Capture your first thought above.</p>}
-        </div>
+        })() : (
+          <div className="space-y-2">
+            <p className="px-1 pb-1 text-xs text-muted-foreground">Saved notes · select a numbered title to open it</p>
+            {activeNotes.map((note, index) => (
+              <div key={note.id} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-3">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-semibold tabular-nums text-primary">{index + 1}</span>
+                <button type="button" onClick={() => setOpenedNoteId(note.id)} className="min-w-0 flex-1 text-left text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">
+                  <span className="block truncate">{note.title || note.text.split("\n")[0].slice(0, 72) || "Untitled note"}</span>
+                  <span className="mt-1 block text-[11px] font-normal text-muted-foreground">{new Date(note.at).toLocaleString()}{note.pinned ? " · 📌 Pinned" : ""}</span>
+                </button>
+                <Button size="icon" variant="ghost" aria-label={`Edit ${note.title || "note"}`} onClick={() => editNote(note)}><Pencil className="h-4 w-4" /></Button>
+                <Button size="icon" variant="ghost" aria-label={`Delete ${note.title || "note"}`} onClick={() => {
+                  update((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== note.id) }));
+                  toast("Note deleted", { action: { label: "Undo", onClick: () => update((d) => ({ ...d, notes: [note, ...d.notes] })) } });
+                }}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            ))}
+            {!activeNotes.length && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No notes in this view yet. Capture your first thought above.</p>}
+          </div>
+        )}
       </div>
     </>
   );
