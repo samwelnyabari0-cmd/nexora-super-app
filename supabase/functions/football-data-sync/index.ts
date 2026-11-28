@@ -234,8 +234,6 @@ Deno.serve(async (request: Request) => {
     let fixturesAndResultsUpdated = 0;
     if (task === "matches") {
       const matches: FootballDataMatch[] = [];
-      const syncWarnings: string[] = [];
-      let matchWindowsSucceeded = 0;
       let windowStart = dateFrom;
   
       // The provider limits match date-range queries. Fetch the requested 59-day
@@ -279,7 +277,6 @@ Deno.serve(async (request: Request) => {
     let standingsUpdated = 0;
     let standingsCompetitionsSucceeded = 0;
     if (task === "standings") {
-      let standingsCompetitionsSucceeded = 0;
       for (let index = 0; index < COMPETITIONS.length; index += 1) {
         const competition = COMPETITIONS[index];
         try {
@@ -311,8 +308,6 @@ Deno.serve(async (request: Request) => {
     let scorerRowsUpdated = 0;
     let scorerCompetitionsRefreshed = 0;
     if (task === "scorers") {
-      let scorerRowsUpdated = 0;
-      let scorerCompetitionsRefreshed = 0;
       for (const competition of COMPETITIONS) {
         const cached = await restRequest("football_scorer_sync_runs?select=attempted_at&competition_code=eq." + encodeURIComponent(competition.code) + "&limit=1", serviceKey);
         const cachedRows = await cached.json() as Array<{ attempted_at: string }>;
