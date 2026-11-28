@@ -37,22 +37,6 @@ export function EntertainmentDiscovery({ compact = false }: { compact?: boolean 
   async function playTrailer(item: EntertainmentItem) {
     const knownUrl = trailerUrls[item.id] || item.trailerUrl;
     if (knownUrl) { setTrailerNotice(""); setPlaying(item.id); return; }
-    const tmdbKey = import.meta.env.VITE_TMDB_API_KEY;
-    const match = item.id.match(/^tmdb-(movie|tv)-(\\d+)$/);
-    if (tmdbKey && match) {
-      try {
-        const response = await fetch("https://api.themoviedb.org/3/" + match[1] + "/" + match[2] + "/videos?api_key=" + encodeURIComponent(tmdbKey));
-        const payload = response.ok ? await response.json() : { results: [] };
-        const trailer = (payload.results ?? []).find((video: { site?: string; type?: string; official?: boolean; key?: string }) => video.site === "YouTube" && video.type === "Trailer" && video.key && video.official !== false);
-        if (trailer?.key) {
-          const url = "https://www.youtube.com/watch?v=" + trailer.key;
-          setTrailerUrls(current => ({ ...current, [item.id]: url }));
-          setPlaying(item.id);
-          setTrailerNotice("");
-          return;
-        }
-      } catch { /* Show the no-trailer message below. */ }
-    }
     setTrailerNotice("No playable official trailer is available for " + item.title + " yet. Open Details to view its listing.");
   }
 
@@ -108,32 +92,9 @@ export function EntertainmentDiscovery({ compact = false }: { compact?: boolean 
         });
       }
 
-      const tmdbKey = import.meta.env.VITE_TMDB_API_KEY;
-      if (tmdbKey) {
-        const tmdbResults = await Promise.allSettled([
-          fetch("https://api.themoviedb.org/3/trending/movie/week?api_key=" + encodeURIComponent(tmdbKey)).then(r => r.ok ? r.json() : { results: [] }),
-          fetch("https://api.themoviedb.org/3/trending/tv/week?api_key=" + encodeURIComponent(tmdbKey)).then(r => r.ok ? r.json() : { results: [] }),
-        ]);
-        if (!active) return;
-        for (const [index, result] of tmdbResults.entries()) {
-          const rows = result.status === "fulfilled" ? result.value?.results ?? [] : [];
-          for (const row of rows.slice(0, 10)) {
-            const isMovie = index === 0;
-            next.unshift({
-              id: "tmdb-" + (isMovie ? "movie-" : "tv-") + row.id,
-              title: row.title || row.name || "Untitled",
-              description: row.overview || "Trending " + (isMovie ? "movie" : "series"),
-              image: row.poster_path ? "https://image.tmdb.org/t/p/w500" + row.poster_path : null,
-              year: (row.release_date || row.first_air_date || "").slice(0, 4),
-              kind: isMovie ? "movie" : "show",
-              externalUrl: "https://www.themoviedb.org/" + (isMovie ? "movie/" : "tv/") + row.id,
-            });
-          }
-        }
-      }
       const unique = Array.from(new Map(next.map(item => [item.id, item])).values());
       setItems(unique);
-      setSourceNote(tmdbKey ? "Free public feeds · TMDB trending + TVmaze + Jikan" : "Free public feeds · TVmaze + Jikan anime. Add VITE_TMDB_API_KEY for mainstream movie and TV discovery.");
+      setSourceNote("Free public feeds · TVmaze series and shows + Jikan anime and animated films.");
       setLoading(false);
     };
     void load().catch(() => { if (active) { setSourceNote("Entertainment feeds are temporarily unavailable."); setLoading(false); } });
