@@ -16,6 +16,7 @@ import { TechnologyVideoShelf } from "@/components/nexora/TechnologyVideoFeed";
 import { NewsStream } from "@/components/nexora/NewsStream";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
+import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
     post: typeof search.post === "string" ? search.post : "",
@@ -113,6 +114,7 @@ function Explore() {
       </div>
       <div className="space-y-7" aria-live="polite">
         {show("Education") && <EducationDiscovery />}
+        {show("Watch") && <EntertainmentDiscovery />
         {show("News") && <NewsStream limit={36} showFilters />}
         {show("Reels") && <><section><h2 className="mb-3 text-lg font-semibold">Reels · vertical videos</h2><StrictMediaGrid contentType="reel" /></section><ComedyVideoStream limit={8} title="Comedian reels and shorts" /></>}
         {show("Videos") && <><section><h2 className="mb-3 text-lg font-semibold">Videos · widescreen</h2><StrictMediaGrid contentType="video" /></section><TechnologyVideoShelf limit={4} /><ComedyVideoStream limit={8} title="Latest comedian videos" /></>}
