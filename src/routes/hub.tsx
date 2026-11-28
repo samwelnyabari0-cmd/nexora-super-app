@@ -743,6 +743,7 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
   const [running, setRunning] = useState(false);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [round, setRound] = useState(1);
+  const [longBreak, setLongBreak] = useState(false);
   const [sound, setSound] = useState<"off" | "rain" | "brown" | "lofi">("off");
   const [volume, setVolume] = useState(22);
   const [selectedTask, setSelectedTask] = useState("");
@@ -750,15 +751,16 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
   const audioRef = useRef<{ context: AudioContext; source: AudioBufferSourceNode; gain: GainNode } | null>(null);
   const wakeRef = useRef<{ release: () => Promise<void> } | null>(null);
   const durations: Record<Exclude<Mode, "custom">, number> = { focus: 25, break: 5, deep: 50 };
-  const duration = mode === "custom" ? customMinutes : durations[mode];
+  const duration = mode === "custom" ? customMinutes : mode === "break" && longBreak ? 15 : durations[mode];
   const isBreak = mode === "break";
   const completed = Math.max(0, Math.min(100, Math.round((1 - left / (duration * 60)) * 100)));
   const task = data.tasks.find((item) => item.id === selectedTask);
   const todayKey = new Date().toLocaleDateString("en-CA");
-  const todaySessions = data.focusSessions.filter((item) => item.completedAt.slice(0, 10) === todayKey);
+  const dayKey = (value: string) => new Date(value).toLocaleDateString("en-CA");
+  const todaySessions = data.focusSessions.filter((item) => dayKey(item.completedAt) === todayKey);
   const todayMinutes = todaySessions.reduce((sum, item) => sum + item.minutes, 0);
   const streak = (() => {
-    const days = new Set(data.focusSessions.map((item) => item.completedAt.slice(0, 10)));
+    const days = new Set(data.focusSessions.map((item) => dayKey(item.completedAt)));
     let count = 0; const date = new Date();
     if (!days.has(todayKey)) date.setDate(date.getDate() - 1);
     for (;;) { const key = date.toLocaleDateString("en-CA"); if (!days.has(key)) break; count += 1; date.setDate(date.getDate() - 1); }
@@ -766,7 +768,7 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
   })();
   const week = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(); date.setDate(date.getDate() - (6 - index)); const key = date.toLocaleDateString("en-CA");
-    return { key, label: date.toLocaleDateString(undefined, { weekday: "short" }), minutes: data.focusSessions.filter((item) => item.completedAt.slice(0, 10) === key).reduce((sum, item) => sum + item.minutes, 0) };
+    return { key, label: date.toLocaleDateString(undefined, { weekday: "short" }), minutes: data.focusSessions.filter((item) => dayKey(item.completedAt) === key).reduce((sum, item) => sum + item.minutes, 0) };
   });
   const stopAudio = () => { try { audioRef.current?.source.stop(); audioRef.current?.context.close(); } catch {} audioRef.current = null; };
   const startAudio = (kind: typeof sound) => {
@@ -786,7 +788,7 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
     try { const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.setValueAtTime(0.12, context.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.7); oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.7); oscillator.onended = () => void context.close(); } catch {}
     if ("vibrate" in navigator) navigator.vibrate([120, 70, 120]);
   };
-  const switchMode = (next: Mode) => { setRunning(false); setDeadline(null); setMode(next); setLeft((next === "custom" ? customMinutes : durations[next]) * 60); };
+  const switchMode = (next: Mode) => { setRunning(false); setDeadline(null); setMode(next); setLeft((next === "custom" ? customMinutes : next === "break" && longBreak ? 15 : durations[next]) * 60); };
   const finish = () => {
     setRunning(false); setDeadline(null); setLeft(0); chime();
     if (mode !== "break") {
@@ -794,8 +796,8 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
       update((d) => ({ ...d, focusMinutes: d.focusMinutes + duration, focusSessions: [record, ...d.focusSessions].slice(0, 500) }));
       toast.success(duration + " focus minutes saved to your Nexora account.");
       if (task && window.confirm("Focus session complete. Mark " + task.text + " as done?")) update((d) => ({ ...d, tasks: d.tasks.map((item) => item.id === task.id ? { ...item, done: true } : item) }));
-      const nextRound = round >= 4 ? 1 : round + 1; setRound(nextRound); switchMode("break");
-    } else { switchMode("focus"); }
+      const isLongBreak = round >= 4; const nextRound = isLongBreak ? 1 : round + 1; setRound(nextRound); setLongBreak(isLongBreak); switchMode("break");
+    } else { setLongBreak(false); switchMode("focus"); }
   };
   useEffect(() => {
     if (!running || deadline === null) return;
@@ -812,9 +814,9 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
   useEffect(() => () => { stopAudio(); void wakeRef.current?.release(); }, []);
   const start = () => { if (running) { setRunning(false); setDeadline(null); } else { setDeadline(Date.now() + left * 1000); setRunning(true); } };
   const reset = () => { setRunning(false); setDeadline(null); setLeft(duration * 60); };
-  const skip = () => { setRunning(false); setDeadline(null); if (isBreak) switchMode("focus"); else { if (mode !== "break") setRound((value) => value >= 4 ? 1 : value + 1); switchMode("break"); } };
+  const skip = () => { setRunning(false); setDeadline(null); if (isBreak) { setLongBreak(false); switchMode("focus"); } else { if (mode !== "break") { const isLongBreak = round >= 4; setRound((value) => value >= 4 ? 1 : value + 1); setLongBreak(isLongBreak); } switchMode("break"); } };
   const circumference = 2 * Math.PI * 54; const progress = completed / 100; const phaseColor = isBreak ? "#10B981" : "#6366F1";
-  const modes: { id: Mode; label: string }[] = [{ id: "focus", label: "Focus · 25m" }, { id: "break", label: "Break · 5m" }, { id: "deep", label: "Deep · 50m" }, { id: "custom", label: "Custom" }];
+  const modes: { id: Mode; label: string }[] = [{ id: "focus", label: "Focus · 25m" }, { id: "break", label: longBreak ? "Long Break · 15m" : "Break · 5m" }, { id: "deep", label: "Deep · 50m" }, { id: "custom", label: "Custom" }];
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
