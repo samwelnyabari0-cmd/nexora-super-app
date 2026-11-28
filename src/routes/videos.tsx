@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark,
   Download, Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
-  ListVideo, Gamepad2, GraduationCap, Newspaper, Cpu, Laugh, MessageCircle,
+  ListVideo, Gamepad2, GraduationCap, Newspaper, Cpu, Laugh, MessageCircle, ShieldCheck, Sparkles, UsersRound,
 } from "lucide-react";
 import { useStrictMediaItems } from "@/components/nexora/StrictMediaFeed";
 import { useSession } from "@/lib/session";
@@ -52,6 +52,7 @@ function Videos() {
   const [searchText, setSearchText] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
   const [category, setCategory] = useState<string>("Home");
+  const [entertainmentMode, setEntertainmentMode] = useState<"discovery" | "library" | null>(null);
   const [liked, setLiked] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [reposted, setReposted] = useState<string[]>([]);
@@ -263,15 +264,32 @@ function Videos() {
           <button type="submit" aria-label="Search videos" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-muted/80"><Search className="h-4 w-4" /></button>
         </form>
       </header>
+      <section aria-label="Entertainment sections" className="grid gap-3 sm:grid-cols-3">
+        <button type="button" onClick={() => { setCategory("Series & Shows"); setEntertainmentMode(null); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse series and shows uploaded by NEXORA users">
+          <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-violet-500/15 text-violet-500"><UsersRound className="h-6 w-6" /></span>
+          <span className="block text-sm font-bold">Series & Shows</span>
+          <span className="mt-1 block text-xs text-muted-foreground">Uploaded by NEXORA users</span>
+        </button>
+        <button type="button" onClick={() => setEntertainmentMode("discovery")} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Discover movies, series and shows">
+          <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-sky-500/15 text-sky-500"><Sparkles className="h-6 w-6" /></span>
+          <span className="block text-sm font-bold">Movies, Series & Shows</span>
+          <span className="mt-1 block text-xs text-muted-foreground">Watch something new</span>
+        </button>
+        <button type="button" onClick={() => setEntertainmentMode("library")} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse full movies and episodes with checked rights">
+          <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-emerald-500/15 text-emerald-500"><ShieldCheck className="h-6 w-6" /></span>
+          <span className="block text-sm font-bold">Full Movies & Episodes</span>
+          <span className="mt-1 block text-xs text-muted-foreground">Free to watch · rights checked</span>
+        </button>
+      </section>
       <nav aria-label="Video categories" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-        {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => setCategory(label)} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
+        {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { setCategory(label); setEntertainmentMode(null); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
         <Link to="/live" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-semibold hover:bg-muted/80"><Radio className="h-4 w-4 text-red-500" /> Live</Link>
       </nav>
-      {category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
+      {entertainmentMode === "discovery" ? <EntertainmentDiscovery /> : entertainmentMode === "library" ? <FreeEntertainmentLibrary /> : category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
       {category === "Sports" && <MultiSportHub />}
       {(category === "Movies" || category === "Series & Shows") && <><FreeEntertainmentLibrary key={category} initialCategory={category === "Movies" ? "Movies" : "Episodes"} /><EntertainmentDiscovery /></>}
       {category === "Technology" && <TechnologyHub />}
-      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category === "Series & Shows" ? "NEXORA creator series & shows" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
       {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
         {filteredItems.map((item) => <button key={item.id} type="button" onClick={() => void openVideo(item.id)} className="group min-w-0 text-left">
           <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
