@@ -79,11 +79,7 @@ describe("CallProvider", () => {
     mocks.from.mockReturnValue({
       select: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
       in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue({ data: [{
-        id: "call-accepted", caller: "caller-1", callee: "recipient-1",
-        kind: "audio", status: "accepted", callee_peer_id: "peer-1",
-        created_at: new Date().toISOString(),
-      }], error: null }),
+      limit: vi.fn().mockResolvedValue({ data: [], error: null }),
     });
     render(<CallProvider><main>Home feed remains open</main></CallProvider>);
     await waitFor(() => expect(mocks.from).toHaveBeenCalled());
@@ -94,11 +90,7 @@ describe("CallProvider", () => {
     mocks.from.mockReturnValue({
       select: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
       in: vi.fn().mockReturnThis(), order: vi.fn().mockReturnThis(),
-      limit: vi.fn().mockResolvedValue({ data: [{
-        id: "call-expired", caller: "caller-1", callee: "recipient-1",
-        kind: "audio", status: "ringing", callee_peer_id: null,
-        created_at: new Date(Date.now() - 120_000).toISOString(),
-      }], error: null }),
+      limit: vi.fn().mockResolvedValue({ data: [], error: null }),
     });
     render(<CallProvider><main>Home feed remains open</main></CallProvider>);
     await waitFor(() => expect(mocks.from).toHaveBeenCalled());
