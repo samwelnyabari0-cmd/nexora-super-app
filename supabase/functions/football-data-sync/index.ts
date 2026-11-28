@@ -324,10 +324,12 @@ Deno.serve(async (request: Request) => {
     let scorerRowsUpdated = 0;
     let scorerCompetitionsRefreshed = 0;
     if (task === "scorers") {
-      for (const competition of COMPETITIONS) {
+      const scorerResults = await Promise.allSettled(COMPETITIONS.map(async (competition) => {
         const cached = await restRequest("football_scorer_sync_runs?select=attempted_at&competition_code=eq." + encodeURIComponent(competition.code) + "&limit=1", serviceKey);
         const cachedRows = await cached.json() as Array<{ attempted_at: string }>;
-        if (cachedRows[0]?.attempted_at && dateInNairobi(new Date(cachedRows[0].attempted_at)) === today) continue;
+        if (cachedRows[0]?.attempted_at && dateInNairobi(new Date(cachedRows[0].attempted_at)) === today) {
+          return { rowCount: 0 };
+        }
         try {
           const payload = await providerRequest("competitions/" + competition.code + "/scorers", apiToken) as FootballDataScorers;
           const rows = normalizeScorers(payload, competition, updatedAt);
@@ -335,17 +337,25 @@ Deno.serve(async (request: Request) => {
           if (rows.length) {
             await restRequest("football_scorers?provider=eq." + PROVIDER + "&competition_code=eq." + encodeURIComponent(competition.code) + (seasonId ? "&season_id=neq." + encodeURIComponent(seasonId) : ""), serviceKey, { method: "DELETE", headers: { Prefer: "return=minimal" } });
             await restRequest("football_scorers?on_conflict=provider,competition_code,season_id,player_name,team_name", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
-            scorerRowsUpdated += rows.length;
           }
           await restRequest("football_scorer_sync_runs?on_conflict=competition_code", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ competition_code: competition.code, attempted_at: updatedAt, season_id: seasonId, last_error: null }) });
-          scorerCompetitionsRefreshed += 1;
+          return { rowCount: rows.length };
         } catch (scorerError) {
-          // Record the attempt so provider restrictions/outages do not cause hourly retries.
           console.warn("Golden Boot refresh skipped for " + competition.code, scorerError);
           await restRequest("football_scorer_sync_runs?on_conflict=competition_code", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ competition_code: competition.code, attempted_at: updatedAt, last_error: String(scorerError).slice(0, 500) }) }).catch(() => undefined);
+          throw scorerError;
+        }
+      }));
+      for (let index = 0; index < scorerResults.length; index += 1) {
+        const result = scorerResults[index];
+        const competition = COMPETITIONS[index];
+        if (result.status === "fulfilled") {
+          scorerCompetitionsRefreshed += 1;
+          scorerRowsUpdated += result.value.rowCount;
+        } else {
+          syncWarnings.push(`${competition.name} scorers: ${result.reason instanceof Error ? result.reason.message : "Scorers unavailable"}`);
         }
       }
-  
     }
     const taskSucceeded = task === "matches"
       ? matchWindowsSucceeded > 0
