@@ -33,7 +33,8 @@ The Arena Fixtures / Results / Tables panel reads normalized cache rows from `fo
 
 - The server-side `football-data-sync` Edge Function fetches fixtures and results for six free-tier competitions: Premier League (`PL`), Champions League (`CL`), La Liga (`PD`), Bundesliga (`BL1`), Serie A (`SA`) and Ligue 1 (`FL1`).
 - It fetches the current total/home/away standings for each competition and writes normalized rows to `football_standings`.
-- Each sync uses one combined fixtures/results request plus six standings requests, staying below the provider's free-plan limit of 10 calls per minute when run once at a time.
+- The sync is split into bounded tasks to stay within the Edge Function runtime and the provider's free-plan limit: fixtures/results run hourly, standings refresh every six hours, and top scorers refresh once per Nairobi day.
+- Fixture date windows are normalized and deduplicated by provider fixture ID before upsert, preventing inclusive date-window boundaries from causing duplicate conflict keys.
 - The browser reads the cache only. It refreshes the local view every five minutes; that does not trigger provider requests.
 - Football-Data.org's free plan provides fixtures, schedules, league tables and delayed scores. It is not a real-time live-score source. Keep SportScore as the separate live ticker and goal-alert feed.
 - FKF Premier League is not included in this provider's free competition coverage. The existing FKF/API-Football path remains separate.
@@ -47,7 +48,7 @@ Before deploying `football-data-sync`, configure these Edge Function secrets in 
 - `ARENA_FOOTBALL_SYNC_SECRET` — generate a long random secret used to authorize sync requests.
 - `SUPABASE_SERVICE_ROLE_KEY` — use the existing project service-role secret; never place it in browser code or commit it.
 
-Deploy the `football-data-sync` function after the secrets are present. Invoke it with a POST request and `Authorization: Bearer <ARENA_FOOTBALL_SYNC_SECRET>`. Configure a server-side schedule no more frequently than every six hours; keep the sync secret in Supabase Vault if the schedule is managed through `pg_cron`. Do not expose either provider token or sync secret to the client.
+Deploy the `football-data-sync` function after the secrets are present. Invoke it with a POST request and `Authorization: Bearer <ARENA_FOOTBALL_SYNC_SECRET>`. The request body accepts one task: `{"task":"matches"}`, `{"task":"standings"}`, or `{"task":"scorers"}`. The repository migration schedules these independently through `pg_cron` using the existing Vault-backed project URL, publishable key, and sync secret. Do not expose either provider token or sync secret to the client.
 
 The database cache table and client UI can exist before a provider token is configured; the panel will show an empty-state message until the first successful sync.
 

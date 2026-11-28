@@ -67,6 +67,7 @@ type SingleResult<T> = { data: T | null; error: { message: string } | null };
 type QueryBuilder<T> = PromiseLike<QueryResult<T>> & {
   select: (columns: string) => QueryBuilder<T>;
   eq: (column: string, value: unknown) => QueryBuilder<T>;
+  in: (column: string, values: unknown[]) => QueryBuilder<T>;
   gte: (column: string, value: unknown) => QueryBuilder<T>;
   lte: (column: string, value: unknown) => QueryBuilder<T>;
   order: (column: string, options?: { ascending?: boolean }) => QueryBuilder<T>;
@@ -190,6 +191,7 @@ export function useMatchCenter() {
         table<MatchRow>("football_matches")
           .select("*")
           .eq("is_published", true)
+          .in("provider", ["football-data", "api-football", "sportscore"])
           .gte("kickoff_at", new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString())
           .lte("kickoff_at", new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString())
           .order("kickoff_at", { ascending: true })
@@ -203,6 +205,7 @@ export function useMatchCenter() {
         table<HighlightRow>("football_highlights")
           .select("*")
           .eq("is_published", true)
+          .eq("provider", "youtube-official")
           .order("published_at", { ascending: false })
           .limit(8),
         favoriteQuery,

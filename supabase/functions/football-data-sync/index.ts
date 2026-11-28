@@ -216,6 +216,11 @@ Deno.serve(async (request: Request) => {
   if (request.headers.get("authorization") !== `Bearer ${syncSecret}`) {
     return json({ error: "Unauthorized" }, 401);
   }
+  const requestBody = await request.json().catch(() => ({}));
+  const task = requestBody && typeof requestBody.task === "string" ? requestBody.task : "matches";
+  if (!["matches", "standings", "scorers"].includes(task)) {
+    return json({ error: "Unknown football sync task." }, 400);
+  }
 
   try {
     const now = new Date();
@@ -224,103 +229,147 @@ Deno.serve(async (request: Request) => {
     const dateFrom = shiftDate(today, -14);
     const dateTo = shiftDate(today, 45);
     const codes = COMPETITIONS.map((competition) => competition.code).join(",");
-    const matches: FootballDataMatch[] = [];
     const syncWarnings: string[] = [];
     let matchWindowsSucceeded = 0;
-    let windowStart = dateFrom;
+    let fixturesAndResultsUpdated = 0;
+    if (task === "matches") {
+      const matches: FootballDataMatch[] = [];
+      const windows: Array<{ start: string; end: string }> = [];
+      let windowStart = dateFrom;
 
-    // The provider limits match date-range queries. Fetch the requested 59-day
-    // window in non-overlapping chunks of at most 10 days (dateTo is exclusive).
-    while (windowStart < dateTo) {
-      const windowEnd = [shiftDate(windowStart, 10), dateTo].sort()[0];
-      const matchParams = new URLSearchParams({
-        dateFrom: windowStart,
-        dateTo: windowEnd,
-        competitions: codes,
-      });
-      try {
-        const matchPayload = await providerRequest(`matches?${matchParams.toString()}`, apiToken);
-        if (Array.isArray(matchPayload?.matches)) {
-          matches.push(...matchPayload.matches as FootballDataMatch[]);
-        }
-        matchWindowsSucceeded += 1;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Match window unavailable";
-        syncWarnings.push(`Fixtures ${windowStart} to ${windowEnd}: ${message}`);
-        console.warn("Football fixtures window skipped", windowStart, windowEnd, error);
+      // The provider allows up to 10 calls/minute. Fetch these six independent
+      // date windows together (six requests total) to stay within the quota and
+      // keep this Edge Function below its runtime limit if an upstream call stalls.
+      while (windowStart < dateTo) {
+        const windowEnd = [shiftDate(windowStart, 10), dateTo].sort()[0];
+        windows.push({ start: windowStart, end: windowEnd });
+        windowStart = windowEnd;
       }
-      windowStart = windowEnd;
-    }
-
-    const matchRows = matches
-      .map((match) => normalizeMatch(match, updatedAt))
-      .filter((row): row is NonNullable<typeof row> => row !== null);
-
-    if (matchRows.length) {
-      await restRequest("football_matches?on_conflict=provider,provider_id", serviceKey, {
-        method: "POST",
-        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-        body: JSON.stringify(matchRows),
-      });
+      const windowResults = await Promise.allSettled(windows.map(async (window) => {
+        const matchParams = new URLSearchParams({
+          dateFrom: window.start,
+          dateTo: window.end,
+          competitions: codes,
+        });
+        const matchPayload = await providerRequest(`matches?${matchParams.toString()}`, apiToken);
+        return { window, matchPayload };
+      }));
+      for (const result of windowResults) {
+        if (result.status === "fulfilled") {
+          const rows = result.value.matchPayload?.matches;
+          if (Array.isArray(rows)) matches.push(...rows as FootballDataMatch[]);
+          matchWindowsSucceeded += 1;
+        } else {
+          const message = result.reason instanceof Error ? result.reason.message : "Match window unavailable";
+          syncWarnings.push(`Fixtures window: ${message}`);
+          console.warn("Football fixtures window skipped", result.reason);
+        }
+      }
+  
+      const normalizedMatchRows = matches
+        .map((match) => normalizeMatch(match, updatedAt))
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+      // Date windows are inclusive at some provider boundaries and can return
+      // the same fixture twice. Postgres rejects duplicate conflict keys in one
+      // INSERT ... ON CONFLICT statement, so keep the newest row per fixture.
+      const uniqueMatchRows = [...new Map(
+        normalizedMatchRows.map((row) => [row.provider_id, row]),
+      ).values()];
+  
+      if (uniqueMatchRows.length) {
+        await restRequest("football_matches?on_conflict=provider,provider_id", serviceKey, {
+          method: "POST",
+          headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify(uniqueMatchRows),
+        });
+      }
+  
+      fixturesAndResultsUpdated = uniqueMatchRows.length;
     }
 
     let standingsUpdated = 0;
     let standingsCompetitionsSucceeded = 0;
-    for (let index = 0; index < COMPETITIONS.length; index += 1) {
-      const competition = COMPETITIONS[index];
-      try {
+    if (task === "standings") {
+      const standingsResults = await Promise.allSettled(COMPETITIONS.map(async (competition) => {
         const payload = await providerRequest(`competitions/${competition.code}/standings`, apiToken) as FootballDataStandings;
-        standingsCompetitionsSucceeded += 1;
         const rows = normalizeStandings(payload, competition, updatedAt);
-        if (!rows.length) continue;
-        await restRequest(
-          "football_standings?on_conflict=provider,competition_code,season_id,standing_type,group_name,position",
-          serviceKey,
-          {
-            method: "POST",
-            headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-            body: JSON.stringify(rows),
-          },
-        );
-        standingsUpdated += rows.length;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Standings unavailable";
-        syncWarnings.push(`${competition.name} table: ${message}`);
-        console.warn("Football standings refresh skipped for " + competition.code, error);
+        if (rows.length) {
+          await restRequest(
+            "football_standings?on_conflict=provider,competition_code,season_id,standing_type,group_name,position",
+            serviceKey,
+            {
+              method: "POST",
+              headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+              body: JSON.stringify(rows),
+            },
+          );
+        }
+        return { rowCount: rows.length };
+      }));
+      for (let index = 0; index < standingsResults.length; index += 1) {
+        const result = standingsResults[index];
+        const competition = COMPETITIONS[index];
+        if (result.status === "fulfilled") {
+          standingsCompetitionsSucceeded += 1;
+          standingsUpdated += result.value.rowCount;
+        } else {
+          const message = result.reason instanceof Error ? result.reason.message : "Standings unavailable";
+          syncWarnings.push(`${competition.name} table: ${message}`);
+          console.warn("Football standings refresh skipped for " + competition.code, result.reason);
+        }
       }
     }
 
     // Refresh scorer endpoints at most once per Nairobi calendar day per competition.
     let scorerRowsUpdated = 0;
     let scorerCompetitionsRefreshed = 0;
-    for (const competition of COMPETITIONS) {
-      const cached = await restRequest("football_scorer_sync_runs?select=attempted_at&competition_code=eq." + encodeURIComponent(competition.code) + "&limit=1", serviceKey);
-      const cachedRows = await cached.json() as Array<{ attempted_at: string }>;
-      if (cachedRows[0]?.attempted_at && dateInNairobi(new Date(cachedRows[0].attempted_at)) === today) continue;
-      try {
-        const payload = await providerRequest("competitions/" + competition.code + "/scorers", apiToken) as FootballDataScorers;
-        const rows = normalizeScorers(payload, competition, updatedAt);
-        const seasonId = rows[0]?.season_id ?? (payload.season?.id ? String(payload.season.id) : null);
-        if (rows.length) {
-          await restRequest("football_scorers?provider=eq." + PROVIDER + "&competition_code=eq." + encodeURIComponent(competition.code) + (seasonId ? "&season_id=neq." + encodeURIComponent(seasonId) : ""), serviceKey, { method: "DELETE", headers: { Prefer: "return=minimal" } });
-          await restRequest("football_scorers?on_conflict=provider,competition_code,season_id,player_name,team_name", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
-          scorerRowsUpdated += rows.length;
+    if (task === "scorers") {
+      const scorerResults = await Promise.allSettled(COMPETITIONS.map(async (competition) => {
+        const cached = await restRequest("football_scorer_sync_runs?select=attempted_at&competition_code=eq." + encodeURIComponent(competition.code) + "&limit=1", serviceKey);
+        const cachedRows = await cached.json() as Array<{ attempted_at: string }>;
+        if (cachedRows[0]?.attempted_at && dateInNairobi(new Date(cachedRows[0].attempted_at)) === today) {
+          return { rowCount: 0 };
         }
-        await restRequest("football_scorer_sync_runs?on_conflict=competition_code", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ competition_code: competition.code, attempted_at: updatedAt, season_id: seasonId, last_error: null }) });
-        scorerCompetitionsRefreshed += 1;
-      } catch (scorerError) {
-        // Record the attempt so provider restrictions/outages do not cause hourly retries.
-        console.warn("Golden Boot refresh skipped for " + competition.code, scorerError);
-        await restRequest("football_scorer_sync_runs?on_conflict=competition_code", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ competition_code: competition.code, attempted_at: updatedAt, last_error: String(scorerError).slice(0, 500) }) }).catch(() => undefined);
+        try {
+          const payload = await providerRequest("competitions/" + competition.code + "/scorers", apiToken) as FootballDataScorers;
+          const rows = normalizeScorers(payload, competition, updatedAt);
+          const seasonId = rows[0]?.season_id ?? (payload.season?.id ? String(payload.season.id) : null);
+          if (rows.length) {
+            await restRequest("football_scorers?provider=eq." + PROVIDER + "&competition_code=eq." + encodeURIComponent(competition.code) + (seasonId ? "&season_id=neq." + encodeURIComponent(seasonId) : ""), serviceKey, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+            await restRequest("football_scorers?on_conflict=provider,competition_code,season_id,player_name,team_name", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+          }
+          await restRequest("football_scorer_sync_runs?on_conflict=competition_code", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ competition_code: competition.code, attempted_at: updatedAt, season_id: seasonId, last_error: null }) });
+          return { rowCount: rows.length };
+        } catch (scorerError) {
+          console.warn("Golden Boot refresh skipped for " + competition.code, scorerError);
+          await restRequest("football_scorer_sync_runs?on_conflict=competition_code", serviceKey, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ competition_code: competition.code, attempted_at: updatedAt, last_error: String(scorerError).slice(0, 500) }) }).catch(() => undefined);
+          throw scorerError;
+        }
+      }));
+      for (let index = 0; index < scorerResults.length; index += 1) {
+        const result = scorerResults[index];
+        const competition = COMPETITIONS[index];
+        if (result.status === "fulfilled") {
+          scorerCompetitionsRefreshed += 1;
+          scorerRowsUpdated += result.value.rowCount;
+        } else {
+          syncWarnings.push(`${competition.name} scorers: ${result.reason instanceof Error ? result.reason.message : "Scorers unavailable"}`);
+        }
       }
     }
-    if (matchWindowsSucceeded === 0 && standingsCompetitionsSucceeded === 0 && scorerCompetitionsRefreshed === 0) {
-      return json({ ok: false, error: "All football data requests failed; previously cached data was left unchanged.", warnings: syncWarnings }, 502);
+    const taskSucceeded = task === "matches"
+      ? matchWindowsSucceeded > 0
+      : task === "standings"
+        ? standingsCompetitionsSucceeded > 0
+        : scorerCompetitionsRefreshed > 0;
+    if (!taskSucceeded) {
+      return json({ ok: false, task, error: "All football data requests failed; previously cached data was left unchanged.", warnings: syncWarnings }, 502);
     }
     return json({
       ok: true,
+      task,
       provider: PROVIDER,
-      fixturesAndResultsUpdated: matchRows.length,
+      fixturesAndResultsUpdated,
       matchWindowsSucceeded,
       standingsRowsUpdated: standingsUpdated,
       standingsCompetitionsSucceeded,

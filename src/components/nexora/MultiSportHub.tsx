@@ -190,7 +190,9 @@ export function MultiSportHub() {
   const selected = SPORTS.find((sport) => sport.key === activeSport) ?? SPORTS[0];
   const filteredNews = useMemo(() => activeSport === "all"
     ? news
-    : news.filter((item) => selected.terms.test(item.headline + " " + item.summary)), [activeSport, news, selected]);
+    : activeSport === "football"
+      ? news.filter((item) => item.provider === "sky-sports-rss")
+      : news.filter((item) => selected.terms.test(item.headline + " " + item.summary)), [activeSport, news, selected]);
   const filteredMatches = useMemo(() => {
     const provider = activeSport === "all" ? null : activeSport === "football" ? "football-data"
       : activeSport === "nba" ? "espn-nba"
@@ -232,7 +234,6 @@ export function MultiSportHub() {
         </article>)}
       </div> : <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{loading ? "Loading cached scores…" : activeSport === "tennis" ? "No tennis matches are live right now, or the tennis feed key has not been connected yet." : "No cached fixtures or live scores are available right now."}</p>}
     </div>
-    {activeSport === "football" && <FootballCentre />}
     {activeSport === "football" && <FootballCentre />}
     {activeSport === "f1" && <section aria-label="Formula 1 championship centre" className="space-y-3 rounded-xl border bg-background p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
