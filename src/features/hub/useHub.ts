@@ -8,6 +8,7 @@ export type Task = { id: string; text: string; done: boolean; priority?: "high" 
 export type Note = { id: string; text: string; at: number; title?: string; pinned?: boolean; archived?: boolean; draft?: boolean };
 export type Sub = { id: string; name: string; amount: number; cycle: Cycle; start: string; category?: string; paused?: boolean; trial?: boolean; trialChargeDate?: string };
 export type PaymentRecord = { id: string; subscriptionId: string; name: string; amount: number; paidAt: string };
+export type TrustListing = { id: string; title: string; provider: string; city: string; area: string; category: string; price: string; offer: string; label: "sample" | "community"; description: string; createdAt?: string; expiresAt?: string };
 export type HubData = {
   modules: ModuleId[];
   hidden: ModuleId[];
@@ -17,6 +18,8 @@ export type HubData = {
   paymentHistory: PaymentRecord[];
   focusMinutes: number;
   city: string;
+  trustListings: TrustListing[];
+  savedTrustListings: string[];
 };
 
 const KEY = "nexora.hub.v1";
@@ -30,6 +33,8 @@ const empty: HubData = {
   paymentHistory: [],
   focusMinutes: 0,
   city: "Nairobi",
+  trustListings: [],
+  savedTrustListings: [],
 };
 
 export type CloudStatus = "off" | "syncing" | "synced" | "error";
@@ -100,6 +105,13 @@ export function sanitizeHub(value: unknown): HubData | null {
     }),
     focusMinutes: typeof v.focusMinutes === "number" ? v.focusMinutes : 0,
     city: typeof v.city === "string" ? v.city : "Nairobi",
+    trustListings: arr(v.trustListings).flatMap((item) => {
+      const o = item as Partial<TrustListing> | null;
+      return o && typeof o.id === "string" && typeof o.title === "string" && typeof o.provider === "string"
+        ? [{ id: o.id, title: o.title, provider: o.provider, city: typeof o.city === "string" ? o.city : "Nairobi", area: typeof o.area === "string" ? o.area : "", category: typeof o.category === "string" ? o.category : "Student & Local", price: typeof o.price === "string" ? o.price : "Ask provider", offer: typeof o.offer === "string" ? o.offer : "", label: o.label === "community" ? "community" as const : "sample" as const, description: typeof o.description === "string" ? o.description : "", createdAt: typeof o.createdAt === "string" ? o.createdAt : undefined, expiresAt: typeof o.expiresAt === "string" ? o.expiresAt : undefined }]
+        : [];
+    }),
+    savedTrustListings: arr(v.savedTrustListings).filter((id): id is string => typeof id === "string"),
   };
 }
 
