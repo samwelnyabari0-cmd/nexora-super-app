@@ -1,0 +1,55 @@
+export type LicensedEntertainmentTitle = {
+  id: string;
+  title: string;
+  synopsis: string | null;
+  content_type: "movie" | "episode";
+  series_title: string | null;
+  season_number: number | null;
+  episode_number: number | null;
+  release_year: number | null;
+  genres: string[];
+  poster_url: string | null;
+  playback_url: string;
+  playback_type: "video" | "embed";
+  provider_name: string;
+  provider_url: string;
+  subtitle_url: string | null;
+  subtitle_language: string | null;
+  duration_seconds: number | null;
+  license_name: string;
+  license_url: string;
+  rights_evidence_url: string;
+  commercial_use_allowed: boolean;
+  rights_verified_at: string | null;
+  is_published: boolean;
+};
+
+function isHttpsUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Defense-in-depth check before a catalog row is allowed into the player.
+ * The database RLS policy applies the same publication and rights gates.
+ */
+export function isPlayableCommercialTitle(
+  value: Partial<LicensedEntertainmentTitle> | null | undefined,
+): value is LicensedEntertainmentTitle {
+  return Boolean(
+    value &&
+      value.is_published === true &&
+      value.commercial_use_allowed === true &&
+      value.rights_verified_at &&
+      value.title?.trim() &&
+      value.license_name?.trim() &&
+      isHttpsUrl(value.playback_url) &&
+      isHttpsUrl(value.provider_url) &&
+      isHttpsUrl(value.license_url) &&
+      isHttpsUrl(value.rights_evidence_url),
+  );
+}
