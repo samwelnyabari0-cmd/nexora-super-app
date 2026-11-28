@@ -44,7 +44,7 @@ function parseTask(raw: string) {
     dueDate = today();
     text = text.replace(/\btoday\b/i, "").trim();
   }
-  return { text: text.replace(/\s+/g, " ").trim(), dueDate, priority, tag };
+  return { text: text.replace(/\s+/g, " ").trim(), dueDate, dueTime, priority, tag };
 }
 
 function dueLabel(value?: string) {
