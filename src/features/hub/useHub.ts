@@ -4,7 +4,7 @@ import { allModules } from "./logic";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUser } from "@/lib/session";
 
-export type Task = { id: string; text: string; done: boolean; priority?: "high" | "medium" | "low"; dueDate?: string; tag?: string; pinned?: boolean; sourceNoteId?: string; sourceNoteTitle?: string; subtasks?: { id: string; text: string; done: boolean }[] };
+export type Task = { id: string; text: string; done: boolean; priority?: "high" | "medium" | "low"; dueDate?: string; dueTime?: string; tag?: string; pinned?: boolean; sourceNoteId?: string; sourceNoteTitle?: string; subtasks?: { id: string; text: string; done: boolean }[] };
 export type Note = { id: string; text: string; at: number; title?: string; pinned?: boolean; archived?: boolean; draft?: boolean };
 export type Sub = { id: string; name: string; amount: number; cycle: Cycle; start: string };
 export type HubData = {
@@ -46,7 +46,7 @@ export function sanitizeHub(value: unknown): HubData | null {
           text: o.text,
           done: !!o.done,
           priority: o.priority === "high" || o.priority === "low" ? o.priority : "medium",
-          dueDate: typeof o.dueDate === "string" ? o.dueDate : undefined,
+          dueDate: typeof o.dueDate === "string" ? o.dueDate : undefined,\n          dueTime: typeof o.dueTime === "string" ? o.dueTime : undefined,
           tag: typeof o.tag === "string" ? o.tag : undefined,
           pinned: !!o.pinned,
           sourceNoteId: typeof o.sourceNoteId === "string" ? o.sourceNoteId : undefined,
