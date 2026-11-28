@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactElement } from "react";
 import {
   Mic,
   MapPin,
@@ -32,7 +32,7 @@ import {
   hubSyncLabel,
   type ModuleAccent,
 } from "@/features/hub/logic";
-import { useHub, newId, type HubData } from "@/features/hub/useHub";
+import { useHub, newId, type HubData, type TrustListing } from "@/features/hub/useHub";
 import { Tasks } from "@/features/hub/Tasks";
 
 export const Route = createFileRoute("/hub")({
@@ -577,7 +577,7 @@ function Deals({ data, update }: { data: HubData; update: Update }) {
       { timeout: 8000, maximumAge: 60000 },
     );
   };
-  const submitListing = (event: React.FormEvent<HTMLFormElement>) => {
+  const submitListing = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!form.title.trim() || !form.provider.trim() || !form.area.trim()) return;
     const item: TrustListing = { id: newId(), title: form.title.trim(), provider: form.provider.trim(), city: form.city, area: form.area.trim(), category: form.category, price: form.price.trim() || "Ask provider", offer: form.offer.trim(), label: "community", description: form.description.trim() || "Community-posted listing. Details have not been independently verified.", createdAt: new Date().toISOString() };
