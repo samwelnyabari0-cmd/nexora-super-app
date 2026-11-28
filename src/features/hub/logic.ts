@@ -143,7 +143,7 @@ export function extractTasks(text: string): string[] {
   return text
     .split(/\n|(?<=[.!?])\s+/)
     .map((l) => l.trim())
-    .map((l) => l.replace(/^([-*•]|\[ ?\]|todo:?)\s*/i, (m) => (m ? "\u0000" : "")))
+    .map((l) => l.replace(/^\s*(?:[-*•]\s*(?:\[[ xX]\]\s*)?|\[ ?\]\s*|todo:?\s*)/i, (m) => (m ? "\u0000" : "")))
     .filter((l) => l.startsWith("\u0000") || verbs.test(l))
     .map((l) => l.replace("\u0000", "").trim())
     .filter(Boolean);
