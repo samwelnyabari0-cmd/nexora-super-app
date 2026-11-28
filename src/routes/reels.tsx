@@ -264,6 +264,7 @@ function Reels() {
         <Link to="/create" className="rounded-full bg-black/50 px-3 py-2 text-xs font-semibold">＋ Create</Link>
       </div>
       <div ref={feedRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain">
+        <section className="min-h-[100svh] snap-start bg-background p-4 pt-20 text-foreground"><EntertainmentDiscovery compact /></section>
         {ordered.map((item) => (
           <article key={item.id} data-reel-id={item.id} className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-black">
             {item.mediaSrc ? (
