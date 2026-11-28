@@ -8,6 +8,7 @@ export type Task = { id: string; text: string; done: boolean; priority?: "high" 
 export type Note = { id: string; text: string; at: number; title?: string; pinned?: boolean; archived?: boolean; draft?: boolean };
 export type Sub = { id: string; name: string; amount: number; cycle: Cycle; start: string; category?: string; paused?: boolean; trial?: boolean; trialChargeDate?: string };
 export type PaymentRecord = { id: string; subscriptionId: string; name: string; amount: number; paidAt: string };
+export type FocusSession = { id: string; completedAt: string; minutes: number; mode: "focus" | "deep"; taskId?: string; taskText?: string };
 export type TrustListing = { id: string; title: string; provider: string; city: string; area: string; category: string; price: string; offer: string; label: "sample" | "community"; description: string; createdAt?: string; expiresAt?: string };
 export type HubData = {
   modules: ModuleId[];
@@ -17,6 +18,7 @@ export type HubData = {
   subs: Sub[];
   paymentHistory: PaymentRecord[];
   focusMinutes: number;
+  focusSessions: FocusSession[];
   city: string;
   trustListings: TrustListing[];
   savedTrustListings: string[];
@@ -32,6 +34,7 @@ const empty: HubData = {
   subs: [],
   paymentHistory: [],
   focusMinutes: 0,
+  focusSessions: [],
   city: "Nairobi",
   trustListings: [],
   savedTrustListings: [],
@@ -104,6 +107,7 @@ export function sanitizeHub(value: unknown): HubData | null {
         : [];
     }),
     focusMinutes: typeof v.focusMinutes === "number" ? v.focusMinutes : 0,
+    focusSessions: arr(v.focusSessions).flatMap((item) => { const o = item as Partial<FocusSession> | null; return o && typeof o.completedAt === "string" && typeof o.minutes === "number" ? [{ id: String(o.id ?? Math.random().toString(36).slice(2, 10)), completedAt: o.completedAt, minutes: Math.max(0, Math.round(o.minutes)), mode: o.mode === "deep" ? "deep" as const : "focus" as const, taskId: typeof o.taskId === "string" ? o.taskId : undefined, taskText: typeof o.taskText === "string" ? o.taskText : undefined }] : []; }),
     city: typeof v.city === "string" ? v.city : "Nairobi",
     trustListings: arr(v.trustListings).flatMap((item) => {
       const o = item as Partial<TrustListing> | null;
