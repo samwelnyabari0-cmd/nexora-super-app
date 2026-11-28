@@ -9,7 +9,8 @@ type Update = (fn: (d: HubData) => HubData) => void;
 type Priority = "high" | "medium" | "low";
 type RichTask = Task & {
   priority?: Priority;
-  dueDate?: string;\n  dueTime?: string;
+  dueDate?: string;
+  dueTime?: string;
   tag?: string;
   pinned?: boolean;
   sourceNoteId?: string;
@@ -30,6 +31,8 @@ function parseTask(raw: string) {
   const priorityMatch = text.match(/!(high|medium|low)\b/i);
   const priority = (priorityMatch?.[1]?.toLowerCase() as Priority | undefined) ?? "medium";
   if (priorityMatch) text = text.replace(priorityMatch[0], "").trim();
+  const timeMatch = text.match(/\\b(1[0-2]|[1-9])(?::([0-5]\\d))?\\s*(am|pm)\\b/i);
+  if (timeMatch) { let hour = Number(timeMatch[1]) % 12; if (timeMatch[3].toLowerCase() === "pm") hour += 12; dueTime = `${String(hour).padStart(2, "0")}:${timeMatch[2] ?? "00"}`; text = text.replace(timeMatch[0], "").trim(); }
   const tagMatch = text.match(/#([\p{L}\d_-]+)/u);
   const tag = tagMatch?.[1]?.toLowerCase();
   if (tagMatch) text = text.replace(tagMatch[0], "").trim();
@@ -57,7 +60,8 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "today" | "notes" | "done">("all");
   const [completedOpen, setCompletedOpen] = useState(false);
-  const [subtaskDraft, setSubtaskDraft] = useState("");\n  const touchStartX = useRef<number | null>(null);
+  const [subtaskDraft, setSubtaskDraft] = useState("");
+  const touchStartX = useRef<number | null>(null);
   const tasks = data.tasks as RichTask[];
   const selected = tasks.find((task) => task.id === selectedId);
   const doneCount = tasks.filter((task) => task.done).length;
@@ -132,7 +136,8 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-xs text-muted-foreground">Due <input aria-label="Task due date" type="date" value={selected.dueDate ?? ""} onChange={(event) => updateTask(selected.id, { dueDate: event.target.value || undefined })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs" /></label>
-            <label className="text-xs text-muted-foreground">Time <input aria-label="Task due time" type="time" value={selected.dueTime ?? ""} onChange={(event) => updateTask(selected.id, { dueTime: event.target.value || undefined })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs" /></label>\n          <label className="text-xs text-muted-foreground">Priority <select aria-label="Task priority" value={selected.priority ?? "medium"} onChange={(event) => updateTask(selected.id, { priority: event.target.value as Priority })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
+            <label className="text-xs text-muted-foreground">Time <input aria-label="Task due time" type="time" value={selected.dueTime ?? ""} onChange={(event) => updateTask(selected.id, { dueTime: event.target.value || undefined })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs" /></label>
+          <label className="text-xs text-muted-foreground">Priority <select aria-label="Task priority" value={selected.priority ?? "medium"} onChange={(event) => updateTask(selected.id, { priority: event.target.value as Priority })} className="ml-1 rounded-md border bg-background px-2 py-1 text-xs"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
             <label className="text-xs text-muted-foreground">Tag <input aria-label="Task tag" value={selected.tag ?? ""} onChange={(event) => updateTask(selected.id, { tag: event.target.value.replace(/^#/, "") || undefined })} placeholder="tag" className="ml-1 w-24 rounded-md border bg-background px-2 py-1 text-xs" /></label>
             <Button size="sm" variant="outline" onClick={() => pinTask(selected)}>{selected.pinned ? "Unpin" : "Pin to Focus Today"}</Button>
           </div>
