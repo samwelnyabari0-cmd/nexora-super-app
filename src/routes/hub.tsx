@@ -11,23 +11,19 @@ import { toast } from "sonner";
 import { PageHeader, DemoBadge, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { fmtKES } from "@/features/core/data";
-import { useApp } from "@/features/core/store";
 import {
   allModules,
   splitBill,
   monthlyCost,
   nextRenewal,
   daysUntil,
-  greeting,
   extractTasks,
   extractTags,
   type Cycle,
   type ModuleId,
   moduleBranding,
-  taskCompletion,
   focusProgress,
   hubSyncLabel,
-  subscriptionBreakdown,
   type ModuleAccent,
 } from "@/features/hub/logic";
 import { useHub, newId, type HubData } from "@/features/hub/useHub";
@@ -59,32 +55,8 @@ type Update = (fn: (d: HubData) => HubData) => void;
 function HubPage() {
   const hub = useHub();
   const { data, update } = hub;
-  const { passport, online } = useApp();
-  const [hour, setHour] = useState<number | null>(null);
-  const [query, setQuery] = useState("");
-  useEffect(() => setHour(new Date().getHours()), []);
   const visible = data.modules.filter((m) => !data.hidden.includes(m));
-  const move = (id: ModuleId, dir: -1 | 1) =>
-    update((d) => {
-      const a = [...d.modules];
-      const i = a.indexOf(id),
-        j = i + dir;
-      if (j < 0 || j >= a.length) return d;
-      [a[i], a[j]] = [a[j], a[i]];
-      return { ...d, modules: a };
-    });
-  const toggle = (id: ModuleId) =>
-    update((d) => ({
-      ...d,
-      hidden: d.hidden.includes(id) ? d.hidden.filter((x) => x !== id) : [...d.hidden, id],
-    }));
-  const q = query.toLowerCase();
-  const results = q
-    ? [
-        ...data.tasks.map((t) => ({ k: "Task", t: t.text })),
-        ...data.notes.map((n) => ({ k: "Note", t: n.text })),
-      ].filter((r) => r.t.toLowerCase().includes(q))
-    : [];
+
 
   return (
     <div className="mx-auto max-w-5xl">
