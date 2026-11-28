@@ -32,7 +32,7 @@ function parseTask(raw: string) {
   const priorityMatch = text.match(/!(high|medium|low)\b/i);
   const priority = (priorityMatch?.[1]?.toLowerCase() as Priority | undefined) ?? "medium";
   if (priorityMatch) text = text.replace(priorityMatch[0], "").trim();
-  const timeMatch = text.match(/\\b(1[0-2]|[1-9])(?::([0-5]\\d))?\\s*(am|pm)\\b/i);
+  const timeMatch = text.match(/\b(1[0-2]|[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i);
   if (timeMatch) { let hour = Number(timeMatch[1]) % 12; if (timeMatch[3].toLowerCase() === "pm") hour += 12; dueTime = `${String(hour).padStart(2, "0")}:${timeMatch[2] ?? "00"}`; text = text.replace(timeMatch[0], "").trim(); }
   const tagMatch = text.match(/#([\p{L}\d_-]+)/u);
   const tag = tagMatch?.[1]?.toLowerCase();
