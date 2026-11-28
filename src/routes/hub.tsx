@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type FormEvent, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement } from "react";
 import {
   Mic,
   MapPin,
@@ -141,16 +141,16 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
     budget: <Budget data={data} update={update} />,
     deals: <Deals data={data} update={update} />,
     tools: <QuickTools />,
-    focus: <Focus update={update} />,
+    focus: <Focus data={data} update={update} />,
     workflow: <Workflow update={update} />,
   };
   return (
     <div className="mx-auto max-w-3xl">
-      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" || moduleId === "tools" ? (
+      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" || moduleId === "tools" || moduleId === "focus" ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
           <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
-            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : moduleId === "tools" ? <span className="px-3 py-1 text-xs font-semibold text-cyan-300">ShareTab</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
+            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : moduleId === "tools" ? <span className="px-3 py-1 text-xs font-semibold text-cyan-300">ShareTab</span> : moduleId === "focus" ? <span className="px-3 py-1 text-xs font-semibold text-violet-300">DeepPulse</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={async () => {
@@ -735,68 +735,106 @@ function QuickTools() {
   );
 }
 
-function Focus({ update }: { update: Update }) {
-  const [left, setLeft] = useState(25 * 60);
-  const [run, setRun] = useState(false);
+function Focus({ data, update }: { data: HubData; update: Update }) {
+  type Mode = "focus" | "break" | "deep" | "custom";
+  const [mode, setMode] = useState<Mode>("focus");
+  const [customMinutes, setCustomMinutes] = useState(35);
+  const [left, setLeft] = useState(1500);
+  const [running, setRunning] = useState(false);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [round, setRound] = useState(1);
+  const [sound, setSound] = useState<"off" | "rain" | "brown" | "lofi">("off");
+  const [volume, setVolume] = useState(22);
+  const [selectedTask, setSelectedTask] = useState("");
+  const [showWeek, setShowWeek] = useState(false);
+  const audioRef = useRef<{ context: AudioContext; source: AudioBufferSourceNode; gain: GainNode } | null>(null);
+  const wakeRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const durations: Record<Exclude<Mode, "custom">, number> = { focus: 25, break: 5, deep: 50 };
+  const duration = mode === "custom" ? customMinutes : durations[mode];
+  const isBreak = mode === "break";
+  const completed = Math.max(0, Math.min(100, Math.round((1 - left / (duration * 60)) * 100)));
+  const task = data.tasks.find((item) => item.id === selectedTask);
+  const todayKey = new Date().toLocaleDateString("en-CA");
+  const todaySessions = data.focusSessions.filter((item) => item.completedAt.slice(0, 10) === todayKey);
+  const todayMinutes = todaySessions.reduce((sum, item) => sum + item.minutes, 0);
+  const streak = (() => {
+    const days = new Set(data.focusSessions.map((item) => item.completedAt.slice(0, 10)));
+    let count = 0; const date = new Date();
+    if (!days.has(todayKey)) date.setDate(date.getDate() - 1);
+    for (;;) { const key = date.toLocaleDateString("en-CA"); if (!days.has(key)) break; count += 1; date.setDate(date.getDate() - 1); }
+    return count;
+  })();
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(); date.setDate(date.getDate() - (6 - index)); const key = date.toLocaleDateString("en-CA");
+    return { key, label: date.toLocaleDateString(undefined, { weekday: "short" }), minutes: data.focusSessions.filter((item) => item.completedAt.slice(0, 10) === key).reduce((sum, item) => sum + item.minutes, 0) };
+  });
+  const stopAudio = () => { try { audioRef.current?.source.stop(); audioRef.current?.context.close(); } catch {} audioRef.current = null; };
+  const startAudio = (kind: typeof sound) => {
+    stopAudio(); if (kind === "off" || typeof window === "undefined") return;
+    try {
+      const context = new AudioContext(); const length = context.sampleRate * 3; const buffer = context.createBuffer(1, length, context.sampleRate); const channel = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) channel[i] = (Math.random() * 2 - 1) * (kind === "brown" ? 0.32 : 0.18);
+      const source = context.createBufferSource(); source.buffer = buffer; source.loop = true;
+      const filter = context.createBiquadFilter(); filter.type = kind === "rain" ? "highpass" : "lowpass"; filter.frequency.value = kind === "rain" ? 1600 : kind === "lofi" ? 700 : 240;
+      const gain = context.createGain(); gain.gain.value = volume / 100; source.connect(filter); filter.connect(gain); gain.connect(context.destination); source.start();
+      audioRef.current = { context, source, gain };
+    } catch { toast.error("Audio is unavailable in this browser."); }
+  };
+  useEffect(() => { if (audioRef.current) audioRef.current.gain.gain.value = volume / 100; }, [volume]);
+  useEffect(() => { startAudio(sound); return stopAudio; }, [sound]);
+  const chime = () => {
+    try { const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.setValueAtTime(0.12, context.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.7); oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.7); oscillator.onended = () => void context.close(); } catch {}
+    if ("vibrate" in navigator) navigator.vibrate([120, 70, 120]);
+  };
+  const switchMode = (next: Mode) => { setRunning(false); setDeadline(null); setMode(next); setLeft((next === "custom" ? customMinutes : durations[next]) * 60); };
+  const finish = () => {
+    setRunning(false); setDeadline(null); setLeft(0); chime();
+    if (mode !== "break") {
+      const record = { id: newId(), completedAt: new Date().toISOString(), minutes: duration, mode: mode === "deep" ? "deep" as const : "focus" as const, taskId: task?.id, taskText: task?.text };
+      update((d) => ({ ...d, focusMinutes: d.focusMinutes + duration, focusSessions: [record, ...d.focusSessions].slice(0, 500) }));
+      toast.success(duration + " focus minutes saved to your Nexora account.");
+      if (task && window.confirm("Focus session complete. Mark " + task.text + " as done?")) update((d) => ({ ...d, tasks: d.tasks.map((item) => item.id === task.id ? { ...item, done: true } : item) }));
+      const nextRound = round >= 4 ? 1 : round + 1; setRound(nextRound); switchMode("break");
+    } else { switchMode("focus"); }
+  };
   useEffect(() => {
-    if (!run) return;
-    const t = setInterval(() => setLeft((s) => s - 1), 1000);
-    return () => clearInterval(t);
-  }, [run]);
+    if (!running || deadline === null) return;
+    const tick = () => { const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); setLeft(remaining); if (remaining <= 0) finish(); };
+    tick(); const timer = window.setInterval(tick, 250); return () => window.clearInterval(timer);
+  }, [running, deadline]);
   useEffect(() => {
-    if (left <= 0) {
-      setRun(false);
-      setLeft(25 * 60);
-      update((d) => ({ ...d, focusMinutes: d.focusMinutes + 25 }));
-      toast.success("Focus session done — 25 minutes logged");
-    }
-  }, [left, update]);
-  const progressPercent = focusProgress(left);
-  const progress = progressPercent / 100;
-  const circumference = 2 * Math.PI * 54;
+    if (!running) { void wakeRef.current?.release(); wakeRef.current = null; return; }
+    let active = true;
+    const wake = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+    if (wake) void wake.request("screen").then((lock) => { if (active) wakeRef.current = lock; else void lock.release(); }).catch(() => {});
+    return () => { active = false; void wakeRef.current?.release(); wakeRef.current = null; };
+  }, [running]);
+  useEffect(() => () => { stopAudio(); void wakeRef.current?.release(); }, []);
+  const start = () => { if (running) { setRunning(false); setDeadline(null); } else { setDeadline(Date.now() + left * 1000); setRunning(true); } };
+  const reset = () => { setRunning(false); setDeadline(null); setLeft(duration * 60); };
+  const skip = () => { setRunning(false); setDeadline(null); if (isBreak) switchMode("focus"); else { if (mode !== "break") setRound((value) => value >= 4 ? 1 : value + 1); switchMode("break"); } };
+  const circumference = 2 * Math.PI * 54; const progress = completed / 100; const phaseColor = isBreak ? "#10B981" : "#6366F1";
+  const modes: { id: Mode; label: string }[] = [{ id: "focus", label: "Focus · 25m" }, { id: "break", label: "Break · 5m" }, { id: "deep", label: "Deep · 50m" }, { id: "custom", label: "Custom" }];
   return (
-    <>
-      <Title brandId="focus" badge="Solo, local">Focus timer</Title>
-      <div className="relative mx-auto my-3 grid h-40 w-40 place-items-center">
-        <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90" role="img" aria-label={`Focus session ${progressPercent} percent complete`}>
-          <circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth="8" />
-          <circle
-            cx="60" cy="60" r="54" fill="none" stroke="currentColor"
-            className="text-violet-400 motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500"
-            strokeWidth="8" strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - progress)}
-          />
-        </svg>
-        <div className="text-center">
-          <p className="font-display text-4xl font-bold tabular-nums" aria-live="polite">
-            {String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}
-          </p>
-          <p className="text-xs text-muted-foreground">{progressPercent}% complete</p>
-        </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1 rounded-full bg-muted/60 p-1">{modes.map((item) => <button key={item.id} type="button" onClick={() => switchMode(item.id)} aria-pressed={mode === item.id} className={"rounded-full px-2.5 py-1.5 text-[11px] font-semibold " + (mode === item.id ? "bg-indigo-600 text-white shadow" : "text-muted-foreground")}>{item.label}</button>)}</div>
+        <span className="rounded-full border px-2.5 py-1 text-[10px] text-muted-foreground">Co-op room · Coming soon</span>
       </div>
-      <div className="mt-3 flex justify-center gap-2">
-        <Button onClick={() => setRun(!run)}>
-          <Timer className="h-4 w-4" />
-          {run ? "Pause" : "Start"}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => {
-            setRun(false);
-            setLeft(25 * 60);
-          }}
-        >
-          Reset
-        </Button>
+      {mode === "custom" && <label className="flex items-center gap-2 text-xs">Custom minutes <input aria-label="Custom focus minutes" type="number" min="1" max="180" value={customMinutes} onChange={(event) => { const value = Math.max(1, Math.min(180, Number(event.target.value) || 1)); setCustomMinutes(value); if (!running) setLeft(value * 60); }} className="w-20 rounded-lg border bg-background px-2 py-1.5" /></label>}
+      <div className="flex flex-wrap items-center justify-center gap-2"><span className="text-xs font-semibold" style={{ color: phaseColor }}>🎯 {task ? "Working on: " + task.text : "Working on: No task linked"}</span><select aria-label="Link a MindGrid task" value={selectedTask} onChange={(event) => setSelectedTask(event.target.value)} className="max-w-full rounded-full border bg-background px-3 py-1.5 text-xs"><option value="">Link a MindGrid task…</option>{data.tasks.filter((item) => !item.done).map((item) => <option key={item.id} value={item.id}>{item.text}</option>)}</select></div>
+      <div className="relative mx-auto grid h-56 w-56 place-items-center" style={{ filter: "drop-shadow(0 0 16px rgba(99,102,241,.16))" }}>
+        <svg viewBox="0 0 120 120" className="absolute inset-0 h-full w-full -rotate-90" role="img" aria-label={"Focus timer " + completed + " percent complete"}><defs><linearGradient id="deeppulse-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={phaseColor} /><stop offset="100%" stopColor={isBreak ? "#34D399" : "#A855F7"} /></linearGradient></defs><circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" strokeOpacity=".12" strokeWidth="7" /><circle cx="60" cy="60" r="54" fill="none" stroke="url(#deeppulse-gradient)" strokeWidth="7" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - progress)} className="motion-safe:transition-[stroke-dashoffset] motion-safe:duration-500" /></svg>
+        <div className="text-center"><p className="font-display text-5xl font-bold tabular-nums" aria-live="polite">{String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}</p><p className="mt-1 text-xs font-semibold" style={{ color: phaseColor }}>{isBreak ? "Recovery" : mode === "deep" ? "Deep work" : "Focus"} · Session {round} of 4</p><p className="text-[11px] text-muted-foreground">{completed}% complete</p></div>
       </div>
-      <p className="mt-2 text-center text-xs text-muted-foreground">
-        Shared co-op rooms need a realtime backend — not connected.
-      </p>
-    </>
+      <div className="flex items-center justify-center gap-2"><Button onClick={start}><Timer className="h-4 w-4" />{running ? "Pause" : "Start"}</Button><Button variant="outline" onClick={reset}>Reset</Button><Button variant="outline" size="icon" aria-label="Skip phase" title="Skip phase" onClick={skip}>⏭</Button></div>
+      <div className="space-y-2 rounded-xl border bg-muted/20 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-semibold">Ambient soundscape</span><span className="text-[10px] text-muted-foreground">Generated on this device</span></div><div className="flex flex-wrap gap-1">{([{ id: "off", label: "🔇 Off" }, { id: "rain", label: "🌧️ Rain" }, { id: "brown", label: "🌊 Brown Noise" }, { id: "lofi", label: "☕ Lo-Fi" }] as const).map((item) => <button key={item.id} type="button" onClick={() => setSound(item.id)} aria-pressed={sound === item.id} className={"rounded-full border px-2.5 py-1.5 text-[10px] " + (sound === item.id ? "border-indigo-400 bg-indigo-500/15 text-indigo-300" : "text-muted-foreground")}>{item.label}</button>)}</div><label className="flex items-center gap-2 text-[10px] text-muted-foreground">Volume <input aria-label="Ambient sound volume" type="range" min="0" max="70" value={volume} onChange={(event) => setVolume(Number(event.target.value))} className="w-28 accent-indigo-500" />{volume}%</label></div>
+      <div className="grid grid-cols-3 gap-2 rounded-xl border p-3 text-center"><div><strong className="block text-lg tabular-nums">{todayMinutes}m</strong><span className="text-[10px] text-muted-foreground">Today</span></div><div><strong className="block text-lg tabular-nums">{todaySessions.length}</strong><span className="text-[10px] text-muted-foreground">Sessions</span></div><div><strong className="block text-lg tabular-nums">{streak}d 🔥</strong><span className="text-[10px] text-muted-foreground">Streak</span></div></div>
+      <button type="button" onClick={() => setShowWeek((value) => !value)} className="w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold">7-day focus history {showWeek ? "▲" : "▼"}</button>
+      {showWeek && <section className="rounded-xl border p-3"><div className="flex h-32 items-end justify-around gap-2">{week.map((day) => <div key={day.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-[9px] tabular-nums">{day.minutes}m</span><div className="w-full max-w-8 rounded-t-md bg-gradient-to-t from-indigo-600 to-violet-400" style={{ height: Math.max(3, day.minutes / Math.max(60, ...week.map((item) => item.minutes)) * 78) + "%" }} /><span className="text-[10px] text-muted-foreground">{day.label}</span></div>)}</div><p className="mt-2 text-[10px] text-muted-foreground">{data.focusSessions.length} saved sessions · Synced with your Nexora account when online</p></section>}
+    </div>
   );
 }
-
 function Workflow({ update }: { update: Update }) {
   const [text, setText] = useState("");
   const [out, setOut] = useState<string[] | null>(null);
