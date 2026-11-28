@@ -10,6 +10,7 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { saveCommuteMedia } from "@/lib/offline-storage";
+import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 
 type ComedyReelVideo = { provider_id: string; match_label: string; source_name: string; thumbnail_url: string | null; video_url: string; published_at: string };
 
