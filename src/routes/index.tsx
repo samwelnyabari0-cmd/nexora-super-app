@@ -12,6 +12,7 @@ import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
 import { NewsStoryCard, NewsVideoShelf, useNewsStories } from "@/components/nexora/NewsStream";
 import { FootballMatchPreview } from "@/components/nexora/FootballMatchPreview";
 import { WorldNewsPanel } from "@/components/nexora/WorldNewsPanel";
+import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 import { Avatar, Chip, EmptyState } from "@/components/nexora/ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
@@ -179,6 +180,7 @@ function Home() {
               {index === 7 && regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
               {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
               {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
+              {index === 11 && <EntertainmentDiscovery compact />}
               {index === 3 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
               {index === 14 && newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
             </Fragment>

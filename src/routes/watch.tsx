@@ -4,6 +4,7 @@ import { Play } from "lucide-react";
 import { catalog } from "@/features/core/data";
 import { Chip, DemoBadge, PageHeader } from "@/components/nexora/ui";
 import { toast } from "sonner";
+import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 
 export const Route = createFileRoute("/watch")({
   head: () => ({
@@ -37,6 +38,7 @@ function Watch() {
   return (
     <div>
       <PageHeader title="Watch" action={assetsReady ? undefined : <DemoBadge>Stream assets pending</DemoBadge>} />
+      <div className="mb-7"><EntertainmentDiscovery /></div>
       <div className="relative mb-6 aspect-[16/9] overflow-hidden rounded-3xl md:aspect-[21/9]">
         <img src={hero.image} alt="" className="h-full w-full object-cover" />
         <div className="bg-scrim absolute inset-0" />
