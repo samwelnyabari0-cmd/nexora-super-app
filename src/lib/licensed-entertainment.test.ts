@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "./licensed-entertainment";
+
+const validTitle: LicensedEntertainmentTitle = {
+  id: "title-1",
+  title: "Verified independent film",
+  synopsis: "A creator-authorized feature.",
+  content_type: "movie",
+  series_title: null,
+  season_number: null,
+  episode_number: null,
+  release_year: 2024,
+  genres: ["Drama"],
+  poster_url: null,
+  playback_url: "https://media.example.com/film.mp4",
+  playback_type: "video",
+  provider_name: "Authorized Studio",
+  provider_url: "https://studio.example.com",
+  subtitle_url: null,
+  subtitle_language: null,
+  duration_seconds: 5400,
+  license_name: "CC BY 4.0",
+  license_url: "https://creativecommons.org/licenses/by/4.0/",
+  rights_evidence_url: "https://studio.example.com/rights/film",
+  commercial_use_allowed: true,
+  rights_verified_at: "2026-11-28T00:00:00Z",
+  is_published: true,
+};
+
+describe("commercial entertainment playback gate", () => {
+  it("allows a published title with verified commercial rights and secure sources", () => {
+    expect(isPlayableCommercialTitle(validTitle)).toBe(true);
+  });
+
+  it("does not allow unpublished or non-commercial titles", () => {
+    expect(isPlayableCommercialTitle({ ...validTitle, is_published: false })).toBe(false);
+    expect(isPlayableCommercialTitle({ ...validTitle, commercial_use_allowed: false })).toBe(false);
+  });
+
+  it("does not allow titles without rights evidence or a verification timestamp", () => {
+    expect(isPlayableCommercialTitle({ ...validTitle, rights_verified_at: null })).toBe(false);
+    expect(isPlayableCommercialTitle({ ...validTitle, rights_evidence_url: "" })).toBe(false);
+  });
+
+  it("rejects insecure or invalid playback, provider and license URLs", () => {
+    expect(isPlayableCommercialTitle({ ...validTitle, playback_url: "http://media.example.com/film.mp4" })).toBe(false);
+    expect(isPlayableCommercialTitle({ ...validTitle, provider_url: "not-a-url" })).toBe(false);
+    expect(isPlayableCommercialTitle({ ...validTitle, license_url: "http://creativecommons.org/licenses/by/4.0/" })).toBe(false);
+  });
+});
