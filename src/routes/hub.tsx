@@ -146,11 +146,11 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" ? (
+      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" || moduleId === "tools" ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
           <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
-            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
+            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : moduleId === "tools" ? <span className="px-3 py-1 text-xs font-semibold text-cyan-300">ShareTab</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={async () => {
@@ -628,37 +628,110 @@ function Deals({ data, update }: { data: HubData; update: Update }) {
   );
 }
 
+type ShareHistory = { id: string; createdAt: string; total: number; participants: { name: string; amount: number; paid: boolean }[]; receipt: string };
+
 function QuickTools() {
-  const [kes, setKes] = useState("");
+  const [mode, setMode] = useState<"quick" | "items" | "group">("quick");
+  const [splitMode, setSplitMode] = useState<"equal" | "exact" | "percent">("equal");
+  const [bill, setBill] = useState("");
   const [tip, setTip] = useState("10");
+  const [people, setPeople] = useState(["You", "Person 2"]);
+  const [exact, setExact] = useState<string[]>(["", ""]);
+  const [percent, setPercent] = useState<number[]>([50, 50]);
+  const [roundTo, setRoundTo] = useState<"none" | "10" | "50">("none");
+  const [items, setItems] = useState<{ id: string; name: string; amount: string; assigned: number[] }[]>([]);
+  const [itemName, setItemName] = useState("");
+  const [itemAmount, setItemAmount] = useState("");
+  const [groupRows, setGroupRows] = useState<{ id: string; label: string; amount: string }[]>([]);
+  const [groupLabel, setGroupLabel] = useState("");
+  const [groupAmount, setGroupAmount] = useState("");
+  const [payTo, setPayTo] = useState("");
+  const [payType, setPayType] = useState("Phone");
+  const [payNumber, setPayNumber] = useState("");
+  const [history, setHistory] = useState<ShareHistory[]>(() => {
+    try { return typeof window === "undefined" ? [] : JSON.parse(localStorage.getItem("nexora.sharetap.history") || "[]"); } catch { return []; }
+  });
+  const [showHistory, setShowHistory] = useState(false);
+  useEffect(() => { try { localStorage.setItem("nexora.sharetap.history", JSON.stringify(history.slice(0, 10))); } catch { /* local storage unavailable */ } }, [history]);
+
+  const subtotal = mode === "items" ? items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) : mode === "group" ? groupRows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0) : Number(bill) || 0;
+  const fee = subtotal * Math.max(0, Number(tip) || 0) / 100;
+  const total = subtotal + fee;
+  const itemShares = people.map((_, index) => items.reduce((sum, item) => item.assigned.includes(index) ? sum + (Number(item.amount) || 0) / item.assigned.length : sum, 0));
+  const exactValues = people.map((_, index) => Number(exact[index]) || 0);
+  const rawShares = mode === "items" ? itemShares.map((amount) => subtotal ? amount * total / subtotal : 0) : mode === "quick" && splitMode === "exact" ? exactValues : mode === "quick" && splitMode === "percent" ? percent.map((value) => total * value / 100) : people.map(() => total / Math.max(1, people.length));
+  const amounts = rawShares.map((amount) => roundTo === "none" ? Math.round(amount * 100) / 100 : Math.round(amount / Number(roundTo)) * Number(roundTo));
+  const validExact = mode !== "quick" || splitMode !== "exact" || Math.abs(exactValues.reduce((a, b) => a + b, 0) - total) < 0.011;
+  const valid = subtotal > 0 && (mode === "items" ? items.length > 0 && items.every((item) => item.assigned.length > 0) : mode === "group" ? groupRows.length > 0 : validExact);
+  const money = (amount: number) => fmtKES(Math.max(0, amount));
+  const receipt = ["NEXORA · ShareTab", ...people.map((name, index) => name + ": " + money(amounts[index] || 0)), "Subtotal: " + money(subtotal), "Tip / service fee (" + (Number(tip) || 0) + "%): " + money(fee), "Total: " + money(total), mode === "items" ? "Items: " + items.map((item) => item.name + " " + money(Number(item.amount) || 0) + " → " + item.assigned.map((index) => people[index]).join(", ")).join("; ") : "", mode === "group" ? "Group expenses: " + groupRows.map((row) => row.label + " " + money(Number(row.amount) || 0)).join("; ") : "", payTo || payNumber ? "Pay to: " + payTo + " · " + payType + ": " + payNumber : ""].filter(Boolean).join("\n");
+
+  const setPeopleCount = (count: number) => {
+    const next = Math.max(1, Math.min(20, count));
+    setPeople((current) => Array.from({ length: next }, (_, index) => current[index] || (index === 0 ? "You" : "Person " + (index + 1))));
+    setExact((current) => Array.from({ length: next }, (_, index) => current[index] || ""));
+    setPercent(Array.from({ length: next }, () => 100 / next));
+    setItems((current) => current.map((item) => ({ ...item, assigned: item.assigned.filter((index) => index < next) })));
+  };
+  const changePercent = (index: number, value: number) => setPercent((current) => current.map((_, i) => i === index ? value : current.length > 1 ? (100 - value) / (current.length - 1) : 0));
+  const copyReceipt = async (text: string) => {
+    try { await navigator.clipboard.writeText(text); toast.success("Receipt copied. Open Nexora Messages and paste it into your chat."); }
+    catch { toast.error("Clipboard access is unavailable in this browser."); }
+  };
+  const saveSplit = () => {
+    if (!valid || !validExact) { toast.error("Check the bill and participant amounts first."); return; }
+    setHistory((current) => [{ id: newId(), createdAt: new Date().toISOString(), total, participants: people.map((name, index) => ({ name, amount: amounts[index] || 0, paid: false })), receipt }, ...current].slice(0, 10));
+    toast.success("Split saved to recent history on this device.");
+  };
+
   return (
-    <>
-      <Title brandId="tools">Bill split & tip calculator</Title>
-           <label className="text-sm">Tip calculator</label>
-      <div className="flex gap-2">
-        <input
-          aria-label="Bill KES"
-          inputMode="decimal"
-          value={kes}
-          onChange={(e) => setKes(e.target.value.replace(/[^\d.]/g, ""))}
-          placeholder="Bill KES"
-          className={input}
-        />
-        <input
-          aria-label="Tip percent"
-          type="number"
-          value={tip}
-          onChange={(e) => setTip(e.target.value)}
-          className={`${input} w-20`}
-        />
-      </div>
-      {Number(kes) > 0 && (
-        <p className="mt-2 text-sm">
-          Tip {fmtKES((Number(kes) * Number(tip)) / 100)} · Total{" "}
-          {fmtKES(Number(kes) * (1 + Number(tip) / 100))}
-        </p>
-      )}
-    </>
+    <div className="space-y-3">
+      <section className="overflow-hidden rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-[#0E7490] via-[#164E63] to-[#111827] p-4 text-white shadow-lg shadow-cyan-950/20">
+        <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-cyan-100/80">ShareTab · Live split</p>
+        <p className="mt-1 text-3xl font-bold tabular-nums">{valid ? money(amounts[0] || 0) : "KES 0.00"}<span className="ml-2 text-xs font-medium text-cyan-100/80">/ {mode === "quick" && splitMode === "equal" ? "person" : "first share"}</span></p>
+        <p className="mt-2 text-xs text-cyan-50/85">Subtotal {money(subtotal)} + Tip/Fee {money(fee)} = Total {money(total)}</p>
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-white/15 pt-3">
+          <Button size="sm" disabled={!valid || !validExact} className="bg-cyan-300 text-slate-950 hover:bg-cyan-200" onClick={() => void copyReceipt(receipt)}>Copy / Send to Nexora Chat</Button>
+          <Link to="/messages" className="inline-flex h-9 items-center rounded-md border border-white/30 px-3 text-xs font-semibold text-white hover:bg-white/10">Open Nexora Messages</Link>
+          <Button size="sm" variant="ghost" className="text-white hover:bg-white/10" onClick={saveSplit}>Save split</Button>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/70 p-1">{([["quick", "Quick Split"], ["items", "By Item"], ["group", "Group Tab"]] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setMode(value)} className={"rounded-lg px-2 py-2 text-xs font-semibold " + (mode === value ? "bg-cyan-500 text-slate-950 shadow" : "text-muted-foreground hover:bg-background")}>{label}</button>)}</div>
+
+      {mode === "quick" && <section className="space-y-3 rounded-2xl border p-3">
+        <h3 className="text-sm font-semibold">Bill and split method</h3>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/60 p-1">{([["equal", "Equal"], ["exact", "Exact KES"], ["percent", "% Split"]] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setSplitMode(value)} className={"rounded-lg py-2 text-xs font-semibold " + (splitMode === value ? "bg-cyan-500 text-slate-950" : "text-muted-foreground")}>{label}</button>)}</div>
+        <label className="block space-y-1 text-xs font-medium">Bill amount (KES)<input aria-label="Bill amount in KES" inputMode="decimal" value={bill} onChange={(event) => setBill(event.target.value.replace(/[^\d.]/g, ""))} placeholder="e.g. 2,500" className={input} /></label>
+        {splitMode === "exact" && people.map((person, index) => <label key={index} className="flex items-center gap-2 text-xs"><span className="min-w-0 flex-1">{person} (KES)</span><input aria-label={person + " exact amount"} inputMode="decimal" value={exact[index] || ""} onChange={(event) => setExact((current) => current.map((value, i) => i === index ? event.target.value : value))} className={input + " max-w-32"} placeholder="0.00" /></label>)}
+        {splitMode === "percent" && people.map((person, index) => <label key={index} className="block text-xs"><span className="mb-1 flex justify-between"><span>{person}</span><strong>{(percent[index] || 0).toFixed(1)}%</strong></span><input aria-label={person + " percentage"} type="range" min="0" max="100" value={percent[index] || 0} onChange={(event) => changePercent(index, Number(event.target.value))} className="w-full accent-cyan-400" /></label>)}
+        {splitMode === "exact" && !validExact && <p className="text-xs text-rose-400">Exact shares must add up to {money(total)}.</p>}
+      </section>}
+      <section className="flex flex-wrap items-end justify-between gap-2 rounded-2xl border p-3"><label className="text-xs font-medium">Tip / service fee %<input aria-label="Tip or service fee percentage" type="number" min="0" max="100" value={tip} onChange={(event) => setTip(event.target.value)} className={input + " mt-1 w-28"} /></label><div className="flex gap-1">{[0, 5, 10, 15].map((value) => <button key={value} type="button" onClick={() => setTip(String(value))} className={"rounded-full border px-2.5 py-1.5 text-[11px] " + (Number(tip) === value ? "border-cyan-400 bg-cyan-500/15 text-cyan-300" : "text-muted-foreground")}>{value}%</button>)}</div></section>
+
+      {mode === "items" && <section className="space-y-3 rounded-2xl border p-3"><div><h3 className="text-sm font-semibold">Itemized receipt</h3><p className="text-xs text-muted-foreground">Assign each dish or purchase to one or more people.</p></div>
+        <div className="grid grid-cols-[1fr_6rem_auto] gap-2"><input aria-label="Item name" value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Pizza, drinks…" className={input} /><input aria-label="Item amount KES" inputMode="decimal" value={itemAmount} onChange={(event) => setItemAmount(event.target.value.replace(/[^\d.]/g, ""))} placeholder="KES" className={input} /><Button size="sm" disabled={!itemName.trim() || !(Number(itemAmount) > 0)} onClick={() => { setItems((current) => [...current, { id: newId(), name: itemName.trim(), amount: itemAmount, assigned: [0] }]); setItemName(""); setItemAmount(""); }}>Add</Button></div>
+        {items.map((item) => <div key={item.id} className="rounded-xl bg-muted/40 p-2"><div className="flex items-center gap-2"><span className="min-w-0 flex-1 text-sm font-medium">{item.name}</span><strong>{money(Number(item.amount) || 0)}</strong><button type="button" aria-label={"Remove " + item.name} onClick={() => setItems((current) => current.filter((row) => row.id !== item.id))}>×</button></div><div className="mt-2 flex flex-wrap gap-1">{people.map((person, index) => <button key={index} type="button" aria-pressed={item.assigned.includes(index)} onClick={() => setItems((current) => current.map((row) => row.id !== item.id ? row : { ...row, assigned: row.assigned.includes(index) ? row.assigned.filter((n) => n !== index) : [...row.assigned, index] }))} className={"rounded-full border px-2.5 py-1 text-[10px] " + (item.assigned.includes(index) ? "border-cyan-400 bg-cyan-500/15 text-cyan-300" : "text-muted-foreground")}>{person}</button>)}</div></div>)}
+      </section>}
+
+      {mode === "group" && <section className="space-y-3 rounded-2xl border p-3"><div><h3 className="text-sm font-semibold">Running group tab</h3><p className="text-xs text-muted-foreground">Add expenses for trips, events or shared apartments.</p></div>
+        <div className="grid grid-cols-[1fr_6rem_auto] gap-2"><input aria-label="Expense description" value={groupLabel} onChange={(event) => setGroupLabel(event.target.value)} placeholder="Fuel, groceries…" className={input} /><input aria-label="Expense amount KES" inputMode="decimal" value={groupAmount} onChange={(event) => setGroupAmount(event.target.value.replace(/[^\d.]/g, ""))} placeholder="KES" className={input} /><Button size="sm" disabled={!groupLabel.trim() || !(Number(groupAmount) > 0)} onClick={() => { setGroupRows((current) => [...current, { id: newId(), label: groupLabel.trim(), amount: groupAmount }]); setGroupLabel(""); setGroupAmount(""); }}>Add</Button></div>
+        {groupRows.map((row) => <div key={row.id} className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2 text-sm"><span className="min-w-0 flex-1">{row.label}</span><strong>{money(Number(row.amount) || 0)}</strong><button type="button" onClick={() => setGroupRows((current) => current.filter((item) => item.id !== row.id))}>×</button></div>)}<p className="text-xs text-muted-foreground">{groupRows.length} expenses · running subtotal {money(subtotal)}</p>
+      </section>}
+
+      <section className="space-y-3 rounded-2xl border p-3">
+        <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">People splitting the bill</h3><div className="flex items-center gap-2"><button type="button" disabled={people.length <= 1} onClick={() => setPeopleCount(people.length - 1)} className="grid h-8 w-8 place-items-center rounded-lg border disabled:opacity-40">−</button><strong className="tabular-nums">{people.length}</strong><button type="button" disabled={people.length >= 20} onClick={() => setPeopleCount(people.length + 1)} className="grid h-8 w-8 place-items-center rounded-lg border disabled:opacity-40">+</button></div></div>
+        <div className="flex gap-2 overflow-x-auto pb-1">{people.map((person, index) => <div key={index} className="flex items-center gap-2 rounded-full bg-cyan-500/10 py-1 pl-1 pr-2"><span className="grid h-7 w-7 place-items-center rounded-full bg-cyan-500 text-[10px] font-bold text-slate-950">{(person || "P").slice(0, 1).toUpperCase()}</span><input aria-label={"Participant " + (index + 1) + " name"} value={person} onChange={(event) => setPeople((current) => current.map((name, i) => i === index ? event.target.value : name))} className="w-20 min-w-0 bg-transparent text-xs outline-none" /></div>)}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium">Round transfer amounts</span><div className="flex gap-1">{([["none", "Off"], ["10", "KES 10"], ["50", "KES 50"]] as const).map(([value, label]) => <button key={value} type="button" onClick={() => setRoundTo(value)} className={"rounded-full border px-2.5 py-1.5 text-[10px] " + (roundTo === value ? "border-cyan-400 bg-cyan-500/15 text-cyan-300" : "text-muted-foreground")}>{label}</button>)}</div></div>
+        <div className="space-y-2 border-t pt-3">{people.map((person, index) => <div key={index} className="flex items-center gap-2"><span className="min-w-0 flex-1 text-sm">{person || "Person " + (index + 1)}</span><strong className="text-sm tabular-nums">{money(amounts[index] || 0)}</strong><span className="text-[10px] text-muted-foreground">{mode === "quick" && splitMode === "percent" ? (percent[index] || 0).toFixed(1) + "%" : "share"}</span></div>)}</div>
+      </section>
+
+      <details className="rounded-2xl border p-3"><summary className="cursor-pointer text-sm font-semibold">M-Pesa payment details (optional)</summary><div className="mt-3 grid grid-cols-2 gap-2"><label className="col-span-2 space-y-1 text-xs font-medium">Pay to<input aria-label="Pay to name" value={payTo} onChange={(event) => setPayTo(event.target.value)} placeholder="Recipient or business name" className={input} /></label><label className="space-y-1 text-xs font-medium">Payment type<select aria-label="Payment type" value={payType} onChange={(event) => setPayType(event.target.value)} className={input}><option>Phone</option><option>Till</option><option>Paybill</option></select></label><label className="space-y-1 text-xs font-medium">Phone / Till / Paybill number<input aria-label="Payment number" value={payNumber} onChange={(event) => setPayNumber(event.target.value)} placeholder="Enter number" className={input} /></label></div><p className="mt-2 text-[10px] text-muted-foreground">ShareTab includes these details in the receipt; it does not initiate or verify M-Pesa payments.</p></details>
+
+      <div className="flex items-center justify-between"><button type="button" onClick={() => setShowHistory((value) => !value)} className="text-xs font-semibold text-cyan-300">Recent splits ({history.length}) {showHistory ? "▲" : "▼"}</button><Button size="sm" variant="outline" onClick={() => { setBill(""); setTip("10"); setItems([]); setGroupRows([]); }}>New split / Clear</Button></div>
+      {showHistory && (history.length ? <section className="space-y-2">{history.map((record) => <article key={record.id} className="rounded-xl border p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-sm font-semibold">{money(record.total)} · {new Date(record.createdAt).toLocaleString()}</p><p className="text-[10px] text-muted-foreground">{record.participants.filter((person) => person.paid).length}/{record.participants.length} paid</p></div><button type="button" onClick={() => void copyReceipt(record.receipt)} className="text-xs text-cyan-300">Copy receipt</button></div><div className="mt-2 space-y-1">{record.participants.map((person, index) => <label key={index} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={person.paid} onChange={() => setHistory((current) => current.map((row) => row.id !== record.id ? row : { ...row, participants: row.participants.map((p, i) => i === index ? { ...p, paid: !p.paid } : p) }))} /><span className="min-w-0 flex-1">{person.name}</span><strong>{money(person.amount)}</strong><span>{person.paid ? "Paid ✓" : "Unpaid"}</span></label>)}</div></article>)}</section> : <p className="rounded-xl border border-dashed p-4 text-center text-xs text-muted-foreground">Save a split to track payments here.</p>)}
+      <p className="text-center text-[10px] text-muted-foreground">Recent splits are stored locally on this device. Copy the receipt, then paste it into Nexora Messages.</p>
+    </div>
   );
 }
 
