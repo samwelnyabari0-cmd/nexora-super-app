@@ -264,7 +264,12 @@ function Videos() {
           <button type="submit" aria-label="Search videos" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-muted/80"><Search className="h-4 w-4" /></button>
         </form>
       </header>
-      <section aria-label="Entertainment sections" className="grid gap-3 sm:grid-cols-3">
+      <nav aria-label="Video categories" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+        {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { setCategory(label); setEntertainmentMode(null); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
+        <Link to="/live" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-semibold hover:bg-muted/80"><Radio className="h-4 w-4 text-red-500" /> Live</Link>
+      </nav>
+      {entertainmentMode === "discovery" ? <EntertainmentDiscovery /> : entertainmentMode === "library" ? <FreeEntertainmentLibrary /> : category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
+      {category === "Movies" &&       <section aria-label="Entertainment sections" className="grid gap-3 sm:grid-cols-3">
         <button type="button" onClick={() => { setCategory("Series & Shows"); setEntertainmentMode(null); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse series and shows uploaded by NEXORA users">
           <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-violet-500/15 text-violet-500"><UsersRound className="h-6 w-6" /></span>
           <span className="block text-sm font-bold">Series & Shows</span>
@@ -280,12 +285,7 @@ function Videos() {
           <span className="block text-sm font-bold">Full Movies & Episodes</span>
           <span className="mt-1 block text-xs text-muted-foreground">Free to watch · rights checked</span>
         </button>
-      </section>
-      <nav aria-label="Video categories" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-        {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { setCategory(label); setEntertainmentMode(null); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
-        <Link to="/live" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-semibold hover:bg-muted/80"><Radio className="h-4 w-4 text-red-500" /> Live</Link>
-      </nav>
-      {entertainmentMode === "discovery" ? <EntertainmentDiscovery /> : entertainmentMode === "library" ? <FreeEntertainmentLibrary /> : category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
+      </section>}
       {category === "Sports" && <MultiSportHub />}
       {category === "Series & Shows" && <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">Series and shows uploaded by NEXORA creators appear here.</p>}
       {category === "Technology" && <TechnologyHub />}
