@@ -688,10 +688,10 @@ function QuickTools() {
     <div className="space-y-3">
       <section className="overflow-hidden rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-[#0E7490] via-[#164E63] to-[#111827] p-4 text-white shadow-lg shadow-cyan-950/20">
         <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-cyan-100/80">ShareTab · Live split</p>
-        <p className="mt-1 text-3xl font-bold tabular-nums">{valid ? money(amounts[0] || 0) : "KES 0.00"}<span className="ml-2 text-xs font-medium text-cyan-100/80">/ first person</span></p>
+        <p className="mt-1 text-3xl font-bold tabular-nums">{valid ? money(amounts[0] || 0) : "KES 0.00"}<span className="ml-2 text-xs font-medium text-cyan-100/80">/ {mode === "quick" && splitMode === "equal" ? "person" : "first share"}</span></p>
         <p className="mt-2 text-xs text-cyan-50/85">Subtotal {money(subtotal)} + Tip/Fee {money(fee)} = Total {money(total)}</p>
         <div className="mt-3 flex flex-wrap gap-2 border-t border-white/15 pt-3">
-          <Button size="sm" disabled={!valid || !validExact} className="bg-cyan-300 text-slate-950 hover:bg-cyan-200" onClick={() => void copyReceipt(receipt)}>Copy receipt</Button>
+          <Button size="sm" disabled={!valid || !validExact} className="bg-cyan-300 text-slate-950 hover:bg-cyan-200" onClick={() => void copyReceipt(receipt)}>Copy / Send to Nexora Chat</Button>
           <Link to="/messages" className="inline-flex h-9 items-center rounded-md border border-white/30 px-3 text-xs font-semibold text-white hover:bg-white/10">Open Nexora Messages</Link>
           <Button size="sm" variant="ghost" className="text-white hover:bg-white/10" onClick={saveSplit}>Save split</Button>
         </div>
