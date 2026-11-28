@@ -160,7 +160,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
               const result = await hub.syncNow();
               if (result.ok) toast.success(result.message);
               else toast.error(result.message);
-            }} className="rounded-full border px-3 py-2 text-xs font-medium hover:bg-muted" aria-label="Sync notes now">
+            }} title={hub.syncMessage || "Sync notes with your Nexora account"} className="rounded-full border px-3 py-2 text-xs font-medium hover:bg-muted" aria-label="Sync notes now">
               <span className={hub.cloud === "error" ? "mr-1 text-red-400" : "mr-1 text-emerald-400"}>●</span>
               {hubSyncLabel(hub.cloud)}
             </button>
@@ -168,6 +168,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
               {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
             </Button>
           </div>
+          {hub.syncMessage && <p role="status" className={`w-full text-right text-[11px] ${hub.cloud === "error" ? "text-red-400" : "text-muted-foreground"}`}>{hub.syncMessage}</p>}
           {hub.lastSyncedAt > 0 && <p className="w-full text-right text-[11px] text-muted-foreground">Last synced {new Date(hub.lastSyncedAt).toLocaleString()}</p>}
         </div>
       ) : (
@@ -462,7 +463,8 @@ function Notes({
       </div>
       {allTags.length > 0 && <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{allTags.map((tag) => <button key={tag} type="button" onClick={() => { setQuery(`#${tag}`); }} className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs">#{tag}</button>)}</div>}
 
-      <div className="space-y-3">
+      <div className="max-h-[50vh] overflow-y-auto overscroll-contain rounded-2xl border p-2 sm:p-3">
+        <div className="space-y-3">
         {activeNotes.map((note) => {
           const actions = extractTasks(note.text);
           const noteTags = extractTags(note.text);
@@ -505,6 +507,7 @@ function Notes({
           );
         })}
         {!activeNotes.length && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No notes in this view yet. Capture your first thought above.</p>}
+        </div>
       </div>
     </>
   );
