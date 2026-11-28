@@ -1,10 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import {
-  ArrowDown,
-  ArrowUp,
-  Eye,
-  EyeOff,
   Mic,
   MapPin,
   Timer,
@@ -89,11 +85,69 @@ function HubPage() {
         ...data.notes.map((n) => ({ k: "Note", t: n.text })),
       ].filter((r) => r.t.toLowerCase().includes(q))
     : [];
-  const taskProgress = taskCompletion(data.tasks);
-  const doneTasks = taskProgress.done;
-  const spend = subscriptionBreakdown(data.subs);
-  const monthly = spend.total;
 
+  return (
+    <div className="mx-auto max-w-5xl">
+      <PageHeader
+        title="Mini-App Store"
+        subtitle="Choose an app to open it on its own page."
+        action={<DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>}
+      />
+      <div className="mb-5 flex items-center gap-3 rounded-2xl border p-3">
+        <Ghost className="h-5 w-5 shrink-0 text-violet-400" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">ShadowBox</p>
+          <p className="text-xs text-muted-foreground">
+            {hub.ghostOn ? "Temporary sandbox is active." : "Test changes safely before committing them."}
+          </p>
+        </div>
+        {hub.ghostOn ? (
+          <>
+            <Button size="sm" onClick={() => { hub.commitGhost(); toast.success("ShadowBox changes committed"); }}>Commit</Button>
+            <Button size="sm" variant="outline" onClick={() => { hub.discardGhost(); toast("ShadowBox changes discarded"); }}>Discard</Button>
+          </>
+        ) : (
+          <Button size="sm" variant="outline" onClick={hub.enterGhost}>Open</Button>
+        )}
+      </div>
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
+        {visible.map((id) => {
+          const item = allModules.find((module) => module.id === id)!;
+          const brand = moduleBranding[id];
+          const icon: Record<ModuleId, string> = {
+            tasks: "☑️", notes: "📝", budget: "💰", deals: "🤝",
+            tools: "🧮", focus: "⏱️", workflow: "⚡",
+          };
+          return (
+            <Link
+              key={id}
+              to="/hub/$module"
+              params={{ module: id }}
+              className="group flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="grid h-14 w-14 place-items-center rounded-2xl bg-muted text-3xl transition group-hover:scale-105">
+                {icon[id]}
+              </span>
+              <span className="text-sm font-semibold leading-tight">{brand.name}</span>
+              <span className="text-xs text-muted-foreground">{brand.feature}</span>
+            </Link>
+          );
+        })}
+      </div>
+      <p className="mt-5 text-center text-xs text-muted-foreground">
+        {visible.length} mini-apps available · Your data stays saved in your Hub.
+      </p>
+    </div>
+  );
+}
+
+
+export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
+  const hub = useHub();
+  const { data, update } = hub;
+  const module = allModules.find((item) => item.id === moduleId);
+  const brand = moduleBranding[moduleId];
+  if (!module || !brand) return <div className="p-6">Mini-app not found.</div>;
   const blocks: Record<ModuleId, ReactElement> = {
     tasks: <Tasks data={data} update={update} />,
     notes: <Notes data={data} update={update} />,
@@ -103,189 +157,20 @@ function HubPage() {
     focus: <Focus update={update} />,
     workflow: <Workflow update={update} />,
   };
-
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageHeader
-        title={hour === null ? "Hub" : `${greeting(hour)}, ${passport.name.split(" ")[0]}`}
-        subtitle="Your tools, routines and everyday workspace."
-        action={
-          <DemoBadge className="normal-case tracking-normal">
-            {hubSyncLabel(hub.cloud)}
-          </DemoBadge>
-        }
-      />
-      <div
-        className={`mb-4 flex flex-wrap items-center gap-3 rounded-2xl border p-3 ${hub.ghostOn ? "border-warning/60 bg-warning/10" : ""}`}
-      >
-        <Ghost className="h-5 w-5 text-violet-400" aria-hidden />
-        <div className="flex-1"><p className="text-sm font-semibold">ShadowBox</p><p className="text-sm text-muted-foreground">
-          {hub.ghostOn
-            ? "ShadowBox is active: changes are temporary until you commit them."
-            : "ShadowBox: safely test changes in a temporary sandbox, then commit or discard."}
-        </p></div>
-        {hub.ghostOn ? (
-          <>
-            <Button
-              size="sm"
-              onClick={() => {
-                hub.commitGhost();
-                toast.success("ShadowBox changes committed");
-              }}
-            >
-              Commit
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                hub.discardGhost();
-                toast("ShadowBox changes discarded");
-              }}
-            >
-              Discard
-            </Button>
-          </>
-        ) : (
-          <Button size="sm" variant="outline" onClick={hub.enterGhost}>
-            Open ShadowBox
-          </Button>
-        )}
-        <span className="text-xs text-muted-foreground">
-          {online ? "Online" : "Offline — everything here still works"}
-        </span>
+    <div className="mx-auto max-w-3xl">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <Link to="/hub" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
+          ← Mini-App Store
+        </Link>
+        <DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>
       </div>
-      <div className="mb-4 flex gap-2">
-        <input
-          aria-label="Search tasks and notes"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search tasks & notes, or use voice"
-          className={input}
-        />
-        <VoiceButton onText={setQuery} />
+      <div className="mb-4 rounded-2xl border bg-card p-4">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{brand.feature}</p>
+        <h1 className="mt-1 text-2xl font-bold">{brand.name}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{brand.description}</p>
       </div>
-      {q && (
-        <Panel className="mb-4">
-          {results.length ? (
-            <ul className="text-sm">
-              {results.map((r, i) => (
-                <li key={i} className="border-b py-1.5">
-                  <b className="text-accent">{r.k}</b> · {r.t}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">No matches.</p>
-          )}
-        </Panel>
-      )}
-      <Panel className="mb-6">
-        <p className="mb-2 font-display font-semibold">Value Ledger</p>
-        <div className="grid grid-cols-3 gap-3 text-center text-sm">
-          <div>
-            <p className="text-2xl font-bold">
-              {doneTasks}/{data.tasks.length}
-            </p>
-            <p className="text-muted-foreground">tasks done</p>
-          </div>
-          <div>
-            <p className="text-2xl font-bold">{data.focusMinutes}</p>
-            <p className="text-muted-foreground">focus minutes</p>
-          </div>
-          <div>
-            <p className="text-2xl font-bold">{fmtKES(monthly)}</p>
-            <p className="text-muted-foreground">subscriptions / month</p>
-          </div>
-        </div>
-        <div className="mt-4">
-          <div className="mb-1 flex items-center justify-between text-xs">
-            <span className="font-medium">Task completion</span>
-            <span className="tabular-nums text-muted-foreground">{taskProgress.percent}% · {doneTasks}/{taskProgress.total}</span>
-          </div>
-          <div
-            className="h-2 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-label="Task completion"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={taskProgress.percent}
-          >
-            <div
-              className="h-full rounded-full bg-violet-400 motion-safe:transition-[width] motion-safe:duration-300 motion-reduce:transition-none"
-              style={{ width: `${taskProgress.percent}%` }}
-            />
-          </div>
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-          <div className="rounded-lg bg-muted/50 p-2">
-            <p className="text-muted-foreground">Weekly plans</p>
-            <p className="font-semibold tabular-nums">{fmtKES(spend.weekly)}</p>
-          </div>
-          <div className="rounded-lg bg-muted/50 p-2">
-            <p className="text-muted-foreground">Monthly plans</p>
-            <p className="font-semibold tabular-nums">{fmtKES(spend.monthly)}</p>
-          </div>
-          <div className="rounded-lg bg-muted/50 p-2">
-            <p className="text-muted-foreground">Yearly plans</p>
-            <p className="font-semibold tabular-nums">{fmtKES(spend.yearly)}</p>
-          </div>
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Monthly-equivalent totals are based only on your manual entries; no budget allowance is assumed.
-        </p>
-      </Panel>
-      <details className="mb-6 rounded-2xl border p-3">
-        <summary className="cursor-pointer font-semibold">
-          Mini-App Store — show, hide and reorder
-        </summary>
-        <ul className="mt-3 space-y-1">
-          {data.modules.map((id, i) => {
-            const m = allModules.find((x) => x.id === id)!;
-            const off = data.hidden.includes(id);
-            return (
-              <li key={id} className="flex items-center gap-2 border-b py-1.5 text-sm">
-                <span className="flex-1">{m.label}</span>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Move ${m.label} up`}
-                  disabled={i === 0}
-                  onClick={() => move(id, -1)}
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={`Move ${m.label} down`}
-                  disabled={i === data.modules.length - 1}
-                  onClick={() => move(id, 1)}
-                >
-                  <ArrowDown className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label={off ? `Show ${m.label}` : `Hide ${m.label}`}
-                  onClick={() => toggle(id)}
-                >
-                  {off ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      </details>
-      <div className="grid gap-4 md:grid-cols-2">
-        {visible.map((id) => (
-          <Panel key={id}>{blocks[id]}</Panel>
-        ))}
-      </div>
-      <Panel className="mt-6 text-sm text-muted-foreground">
-  <p className="mb-1 font-semibold text-foreground">Connected service actions</p>
-  Sign in for Supabase cloud sync, use Paystack for verified checkout, Google Maps and Calendar for club coordination, and Jitsi for live video rooms.
-      </Panel>
+      <Panel>{blocks[moduleId]}</Panel>
     </div>
   );
 }
