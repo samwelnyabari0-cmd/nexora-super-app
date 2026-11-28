@@ -268,6 +268,7 @@ function Videos() {
       </nav>
       {category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
       {category === "Sports" && <MultiSportHub />}
+      {(category === "Movies" || category === "Series & Shows") && <EntertainmentDiscovery />}
       {category === "Technology" && <TechnologyHub />}
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
       {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
