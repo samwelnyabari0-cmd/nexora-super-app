@@ -234,29 +234,36 @@ Deno.serve(async (request: Request) => {
     let fixturesAndResultsUpdated = 0;
     if (task === "matches") {
       const matches: FootballDataMatch[] = [];
+      const windows: Array<{ start: string; end: string }> = [];
       let windowStart = dateFrom;
-  
-      // The provider limits match date-range queries. Fetch the requested 59-day
-      // window in non-overlapping chunks of at most 10 days (dateTo is exclusive).
+
+      // The provider allows up to 10 calls/minute. Fetch these six independent
+      // date windows together (six requests total) to stay within the quota and
+      // keep this Edge Function below its runtime limit if an upstream call stalls.
       while (windowStart < dateTo) {
         const windowEnd = [shiftDate(windowStart, 10), dateTo].sort()[0];
+        windows.push({ start: windowStart, end: windowEnd });
+        windowStart = windowEnd;
+      }
+      const windowResults = await Promise.allSettled(windows.map(async (window) => {
         const matchParams = new URLSearchParams({
-          dateFrom: windowStart,
-          dateTo: windowEnd,
+          dateFrom: window.start,
+          dateTo: window.end,
           competitions: codes,
         });
-        try {
-          const matchPayload = await providerRequest(`matches?${matchParams.toString()}`, apiToken);
-          if (Array.isArray(matchPayload?.matches)) {
-            matches.push(...matchPayload.matches as FootballDataMatch[]);
-          }
+        const matchPayload = await providerRequest(`matches?${matchParams.toString()}`, apiToken);
+        return { window, matchPayload };
+      }));
+      for (const result of windowResults) {
+        if (result.status === "fulfilled") {
+          const rows = result.value.matchPayload?.matches;
+          if (Array.isArray(rows)) matches.push(...rows as FootballDataMatch[]);
           matchWindowsSucceeded += 1;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Match window unavailable";
-          syncWarnings.push(`Fixtures ${windowStart} to ${windowEnd}: ${message}`);
-          console.warn("Football fixtures window skipped", windowStart, windowEnd, error);
+        } else {
+          const message = result.reason instanceof Error ? result.reason.message : "Match window unavailable";
+          syncWarnings.push(`Fixtures window: ${message}`);
+          console.warn("Football fixtures window skipped", result.reason);
         }
-        windowStart = windowEnd;
       }
   
       const normalizedMatchRows = matches
@@ -283,13 +290,10 @@ Deno.serve(async (request: Request) => {
     let standingsUpdated = 0;
     let standingsCompetitionsSucceeded = 0;
     if (task === "standings") {
-      for (let index = 0; index < COMPETITIONS.length; index += 1) {
-        const competition = COMPETITIONS[index];
-        try {
-          const payload = await providerRequest(`competitions/${competition.code}/standings`, apiToken) as FootballDataStandings;
-          standingsCompetitionsSucceeded += 1;
-          const rows = normalizeStandings(payload, competition, updatedAt);
-          if (!rows.length) continue;
+      const standingsResults = await Promise.allSettled(COMPETITIONS.map(async (competition) => {
+        const payload = await providerRequest(`competitions/${competition.code}/standings`, apiToken) as FootballDataStandings;
+        const rows = normalizeStandings(payload, competition, updatedAt);
+        if (rows.length) {
           await restRequest(
             "football_standings?on_conflict=provider,competition_code,season_id,standing_type,group_name,position",
             serviceKey,
@@ -299,15 +303,21 @@ Deno.serve(async (request: Request) => {
               body: JSON.stringify(rows),
             },
           );
-          standingsUpdated += rows.length;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : "Standings unavailable";
+        }
+        return { rowCount: rows.length };
+      }));
+      for (let index = 0; index < standingsResults.length; index += 1) {
+        const result = standingsResults[index];
+        const competition = COMPETITIONS[index];
+        if (result.status === "fulfilled") {
+          standingsCompetitionsSucceeded += 1;
+          standingsUpdated += result.value.rowCount;
+        } else {
+          const message = result.reason instanceof Error ? result.reason.message : "Standings unavailable";
           syncWarnings.push(`${competition.name} table: ${message}`);
-          console.warn("Football standings refresh skipped for " + competition.code, error);
+          console.warn("Football standings refresh skipped for " + competition.code, result.reason);
         }
       }
-  
-  
     }
 
     // Refresh scorer endpoints at most once per Nairobi calendar day per competition.
