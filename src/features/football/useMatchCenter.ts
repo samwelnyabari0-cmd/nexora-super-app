@@ -190,6 +190,7 @@ export function useMatchCenter() {
         table<MatchRow>("football_matches")
           .select("*")
           .eq("is_published", true)
+          .eq("provider", "football-data")
           .gte("kickoff_at", new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString())
           .lte("kickoff_at", new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString())
           .order("kickoff_at", { ascending: true })
@@ -203,6 +204,7 @@ export function useMatchCenter() {
         table<HighlightRow>("football_highlights")
           .select("*")
           .eq("is_published", true)
+          .eq("provider", "youtube-official")
           .order("published_at", { ascending: false })
           .limit(8),
         favoriteQuery,
