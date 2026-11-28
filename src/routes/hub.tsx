@@ -29,6 +29,9 @@ import {
 import { useHub, newId, type HubData } from "@/features/hub/useHub";
 
 export const Route = createFileRoute("/hub")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    module: typeof search.module === "string" ? search.module : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Hub — mini-apps, tasks & budget — NEXORA" },
@@ -56,7 +59,11 @@ function HubPage() {
   const hub = useHub();
   const { data } = hub;
   const visible = data.modules.filter((m) => !data.hidden.includes(m));
-
+  const selectedModule = Route.useSearch().module;
+  const validModules: ModuleId[] = ["tasks", "notes", "budget", "deals", "tools", "focus", "workflow"];
+  if (selectedModule && validModules.includes(selectedModule as ModuleId)) {
+    return <HubModulePage moduleId={selectedModule as ModuleId} />;
+  }
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -92,8 +99,8 @@ function HubPage() {
           return (
             <Link
               key={id}
-              to="/hub/$module"
-              params={{ module: id }}
+              to="/hub"
+              search={{ module: id }}
               className="group flex min-h-32 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-3 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-muted text-3xl transition group-hover:scale-105">
@@ -131,7 +138,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <Link to="/hub" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
+        <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
           ← Mini-App Store
         </Link>
         <DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>
