@@ -96,6 +96,7 @@ export function useHub() {
   const [ghost, setGhost] = useState<HubData | null>(null);
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState<CloudStatus>("off");
+  const [syncMessage, setSyncMessage] = useState("");
   const [lastSyncedAt, setLastSyncedAt] = useState(() => typeof window === "undefined" ? 0 : Number(localStorage.getItem(SYNC_KEY) ?? 0));
   const pulledFor = useRef<string | null>(null);
   const pullReadyRef = useRef(false);
@@ -155,6 +156,7 @@ export function useHub() {
         if (error) {
           pulledFor.current = null;
           setCloud("error");
+          setSyncMessage(error.message || "Could not read your cloud notes. Check your connection and account permissions.");
           return;
         }
         const lastSync = Number(localStorage.getItem(SYNC_KEY) ?? 0);
@@ -162,6 +164,7 @@ export function useHub() {
         setSaved((local) => editedDuringPull.current ? local : resolveHub(local, row, lastSync).data);
         pullReadyRef.current = true;
         setPullReady(true);
+        setSyncMessage("");
         setCloud("synced");
       });
     return () => {
@@ -184,12 +187,14 @@ export function useHub() {
       const { error } = await supabase.from("hub_state").upsert({ user_id: user.id, data: saved });
       if (error) {
         setCloud("error");
+        setSyncMessage(error.message || "Cloud save failed. Your notes are still stored on this device.");
         return;
       }
       await supabase.from("profiles").update({ modules: saved.modules }).eq("id", user.id);
       const syncedAt = Date.now();
       localStorage.setItem(SYNC_KEY, String(syncedAt));
       setLastSyncedAt(syncedAt);
+      setSyncMessage("");
       setCloud("synced");
     }, 900);
     return () => {
@@ -201,22 +206,27 @@ export function useHub() {
     const user = currentUser();
     if (!user) {
       setCloud("off");
+      setSyncMessage("You are not signed in. Notes are saved on this device only; sign in to sync across devices.");
       return { ok: true, message: "Saved on this device. Sign in to sync across devices." };
     }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       setCloud("error");
+      setSyncMessage("You are offline. Notes remain saved on this device and will sync when you reconnect.");
       return { ok: false, message: "You are offline. Your notes remain saved on this device and will sync when you reconnect." };
     }
     setCloud("syncing");
     const { error } = await supabase.from("hub_state").upsert({ user_id: user.id, data: saved });
     if (error) {
       setCloud("error");
-      return { ok: false, message: "Sync failed. Your local copy is safe; try again when your connection is stable." };
+      const detail = error.message || "The cloud rejected the save request.";
+      setSyncMessage(detail);
+      return { ok: false, message: `Sync failed: ${detail}. Your local copy is safe.` };
     }
     await supabase.from("profiles").update({ modules: saved.modules }).eq("id", user.id);
     const syncedAt = Date.now();
     localStorage.setItem(SYNC_KEY, String(syncedAt));
     setLastSyncedAt(syncedAt);
+    setSyncMessage("");
     setCloud("synced");
     return { ok: true, message: "MindGrid synced successfully." };
   }, [saved]);
@@ -238,6 +248,7 @@ export function useHub() {
     ready,
     ghostOn: !!ghost,
     cloud,
+    syncMessage,
     lastSyncedAt,
     syncNow,
     enterGhost: () => setGhost(structuredClone(saved)),
