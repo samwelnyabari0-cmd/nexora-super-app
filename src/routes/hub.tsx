@@ -796,7 +796,7 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
       update((d) => ({ ...d, focusMinutes: d.focusMinutes + duration, focusSessions: [record, ...d.focusSessions].slice(0, 500) }));
       toast.success(duration + " focus minutes saved to your Nexora account.");
       if (task && window.confirm("Focus session complete. Mark " + task.text + " as done?")) update((d) => ({ ...d, tasks: d.tasks.map((item) => item.id === task.id ? { ...item, done: true } : item) }));
-      const isLongBreak = round >= 4; const nextRound = isLongBreak ? 1 : round + 1; setRound(nextRound); setLongBreak(isLongBreak); switchMode("break");
+      const isLongBreak = round >= 4; const nextRound = isLongBreak ? 1 : round + 1; setRound(nextRound); setLongBreak(isLongBreak); switchMode("break"); if (isLongBreak) setLeft(15 * 60);
     } else { setLongBreak(false); switchMode("focus"); }
   };
   useEffect(() => {
@@ -814,7 +814,7 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
   useEffect(() => () => { stopAudio(); void wakeRef.current?.release(); }, []);
   const start = () => { if (running) { setRunning(false); setDeadline(null); } else { setDeadline(Date.now() + left * 1000); setRunning(true); } };
   const reset = () => { setRunning(false); setDeadline(null); setLeft(duration * 60); };
-  const skip = () => { setRunning(false); setDeadline(null); if (isBreak) { setLongBreak(false); switchMode("focus"); } else { if (mode !== "break") { const isLongBreak = round >= 4; setRound((value) => value >= 4 ? 1 : value + 1); setLongBreak(isLongBreak); } switchMode("break"); } };
+  const skip = () => { setRunning(false); setDeadline(null); if (isBreak) { setLongBreak(false); switchMode("focus"); } else { if (mode !== "break") { const isLongBreak = round >= 4; setRound((value) => value >= 4 ? 1 : value + 1); setLongBreak(isLongBreak); } switchMode("break"); if (!isBreak && round >= 4) setLeft(15 * 60); } };
   const circumference = 2 * Math.PI * 54; const progress = completed / 100; const phaseColor = isBreak ? "#10B981" : "#6366F1";
   const modes: { id: Mode; label: string }[] = [{ id: "focus", label: "Focus · 25m" }, { id: "break", label: longBreak ? "Long Break · 15m" : "Break · 5m" }, { id: "deep", label: "Deep · 50m" }, { id: "custom", label: "Custom" }];
   return (
