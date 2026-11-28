@@ -478,18 +478,18 @@ function Notes({
               <Button size="sm" variant="outline" onClick={() => setOpenedNoteId(null)}>← All notes</Button>
               <div>
                 <p className="text-xs text-muted-foreground">Note details</p>
-                <h3 className="mt-1 text-lg font-semibold">{note.title || note.text.split("\\n")[0].slice(0, 72) || "Untitled note"}</h3>
+                <h3 className="mt-1 text-lg font-semibold">{note.title || note.text.split("\n")[0].slice(0, 72) || "Untitled note"}</h3>
                 <p className="mt-1 text-[11px] text-muted-foreground">{new Date(note.at).toLocaleString()}</p>
               </div>
               {extractTags(note.text).length > 0 && (
                 <div className="flex flex-wrap gap-1">{extractTags(note.text).map((tag) => <span key={tag} className="rounded-full bg-muted px-2 py-0.5 text-[10px]">#{tag}</span>)}</div>
               )}
               <div className="whitespace-pre-wrap break-words rounded-xl bg-muted/30 p-3 text-sm leading-relaxed">
-                {note.text.split("\\n").map((line, index) => {
+                {note.text.split("\n").map((line, index) => {
                   const match = line.match(/^\\s*[-*]\\s*\\[([ xX])\\]\\s*(.*)$/);
                   if (!match) return <p key={index}>{line || "\\u00a0"}</p>;
                   return <label key={index} className="flex items-start gap-2 py-0.5">
-                    <input type="checkbox" checked={match[1].toLowerCase() === "x"} onChange={() => toggleChecklist(note.id, note.text.split("\\n").slice(0, index + 1).filter((row) => /^\\s*[-*]\\s*\\[[ xX]\\]/.test(row)).length - 1)} className="mt-1" />
+                    <input type="checkbox" checked={match[1].toLowerCase() === "x"} onChange={() => toggleChecklist(note.id, note.text.split("\n").slice(0, index + 1).filter((row) => /^\\s*[-*]\\s*\\[[ xX]\\]/.test(row)).length - 1)} className="mt-1" />
                     <span className={match[1].toLowerCase() === "x" ? "text-muted-foreground line-through" : ""}>{match[2]}</span>
                   </label>;
                 })}
@@ -507,7 +507,7 @@ function Notes({
               <div key={note.id} className="flex items-center gap-3 rounded-xl border bg-card px-3 py-3">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-sm font-semibold tabular-nums text-primary">{index + 1}</span>
                 <button type="button" onClick={() => setOpenedNoteId(note.id)} className="min-w-0 flex-1 text-left text-sm font-semibold hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md">
-                  <span className="block truncate">{note.title || note.text.split("\\n")[0].slice(0, 72) || "Untitled note"}</span>
+                  <span className="block truncate">{note.title || note.text.split("\n")[0].slice(0, 72) || "Untitled note"}</span>
                   <span className="mt-1 block text-[11px] font-normal text-muted-foreground">{new Date(note.at).toLocaleString()}{note.pinned ? " · 📌 Pinned" : ""}</span>
                 </button>
                 <Button size="icon" variant="ghost" aria-label={`Edit ${note.title || "note"}`} onClick={() => editNote(note)}><Pencil className="h-4 w-4" /></Button>
