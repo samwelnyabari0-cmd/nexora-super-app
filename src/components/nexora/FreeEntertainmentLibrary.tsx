@@ -123,7 +123,7 @@ export function FreeEntertainmentLibrary({
   const selected = titles.find((title) => title.id === selectedId) ?? null;
 
   async function saveProgress(title: LicensedEntertainmentTitle, position: number, completed = false) {
-    const safePosition = Math.max(0, Math.floor(position));
+    const safePosition = Number.isFinite(position) ? Math.max(0, Math.floor(position)) : 0;
     setProgress((current) => ({
       ...current,
       [title.id]: { position_seconds: safePosition, completed },
@@ -229,6 +229,7 @@ export function FreeEntertainmentLibrary({
             <span className="flex gap-3">
               <a href={selected.provider_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Source</a>
               <a href={selected.license_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">License</a>
+              <a href={selected.rights_evidence_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Rights proof</a>
             </span>
           </div>
           {selected.content_type === "episode" && (
