@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Search, SearchX } from "lucide-react";
 import { useApp } from "@/features/core/store";
 import { useWorkspace } from "@/features/core/workspace";
-import { places, catalog } from "@/features/core/data";
+import { places } from "@/features/core/data";
 import { matchesPost, canDiscover } from "@/features/core/tools";
 import { PostCard } from "@/components/nexora/PostCard";
 import { Avatar, DemoBadge, EmptyState, PageHeader } from "@/components/nexora/ui";
@@ -17,7 +17,6 @@ import { NewsStream } from "@/components/nexora/NewsStream";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
 import { ComedyVideoShelf } from "@/components/nexora/ComedyVideoShelf";
-import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
     post: typeof search.post === "string" ? search.post : "",
@@ -76,14 +75,12 @@ function Explore() {
   const r = posts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && !(p.tags ?? []).some((tag) => ["collab", "nx-type-collab"].includes(tag.toLowerCase())) && canDiscover(p, muted) && matchesPost(p, q));
   
   const locations = places.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(query));
-  const titles = catalog.filter((t) => `${t.title} ${t.genre}`.toLowerCase().includes(query));
   const show = (type: string) => tab === "All" || tab === type;
   const strictMediaTab = ["Reels", "Videos", "Collabs"].includes(tab);
   const count =
     (show("Posts") ? r.length : 0) +
     (show("Creators") ? people.length : 0) +
     (show("Places") ? locations.length : 0) +
-    (show("Watch") ? titles.length : 0) +
     (show("News") ? 1 : 0) +
     (strictMediaTab ? 1 : 0) +
     (show("Education") ? 1 : 0);
@@ -102,7 +99,7 @@ function Explore() {
         />
       </label>
       <div className="mb-6 flex flex-wrap gap-2">
-        {["All", "Education", "News", "Posts", "Reels", "Videos", "Collabs", "Creators", "Places", "Watch"].map((t) => (
+        {["All", "Education", "News", "Posts", "Reels", "Videos", "Collabs", "Creators", "Places"].map((t) => (
           <Button
             key={t}
             variant={tab === t ? "default" : "outline"}
@@ -115,7 +112,6 @@ function Explore() {
       </div>
       <div className="space-y-7" aria-live="polite">
         {show("Education") && <EducationDiscovery />}
-        {show("Watch") && <EntertainmentDiscovery />}
         {show("News") && <NewsStream limit={36} showFilters />}
         {show("Reels") && <><section><h2 className="mb-3 text-lg font-semibold">Reels · vertical videos</h2><StrictMediaGrid contentType="reel" /></section><ComedyVideoStream limit={8} title="Comedian reels and shorts" /></>}
         {show("Videos") && <><section><h2 className="mb-3 text-lg font-semibold">Videos · widescreen</h2><StrictMediaGrid contentType="video" /></section><TechnologyVideoShelf limit={4} /><ComedyVideoStream limit={8} title="Latest comedian videos" /></>}
@@ -162,24 +158,6 @@ function Explore() {
                   <p className="text-xs text-muted-foreground">
                     {p.category} · {p.distance} (sample)
                   </p>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-        {show("Watch") && titles.length > 0 && (
-          <section>
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
-              Watch <DemoBadge />
-            </h2>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {titles.map((t) => (
-                <Link key={t.id} to="/watch" className="overflow-hidden rounded-lg border bg-card">
-                  <img src={t.image} alt={t.title} className="aspect-video w-full object-cover" />
-                  <div className="p-3">
-                    <p className="font-semibold">{t.title}</p>
-                    <p className="text-xs text-muted-foreground">{t.genre} · sample catalog</p>
-                  </div>
                 </Link>
               ))}
             </div>
