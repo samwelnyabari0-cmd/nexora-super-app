@@ -770,7 +770,7 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
     const date = new Date(); date.setDate(date.getDate() - (6 - index)); const key = date.toLocaleDateString("en-CA");
     return { key, label: date.toLocaleDateString(undefined, { weekday: "short" }), minutes: data.focusSessions.filter((item) => dayKey(item.completedAt) === key).reduce((sum, item) => sum + item.minutes, 0) };
   });
-  const stopAudio = () => { try { audioRef.current?.source.stop(); audioRef.current?.context.close(); } catch {} audioRef.current = null; };
+  const stopAudio = () => { try { audioRef.current?.source.stop(); audioRef.current?.context.close(); } catch { /* Audio may already be stopped by the browser. */ } audioRef.current = null; };
   const startAudio = (kind: typeof sound) => {
     stopAudio(); if (kind === "off" || typeof window === "undefined") return;
     try {
@@ -785,7 +785,7 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
   useEffect(() => { if (audioRef.current) audioRef.current.gain.gain.value = volume / 100; }, [volume]);
   useEffect(() => { startAudio(sound); return stopAudio; }, [sound]);
   const chime = () => {
-    try { const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.setValueAtTime(0.12, context.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.7); oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.7); oscillator.onended = () => void context.close(); } catch {}
+    try { const context = new AudioContext(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 660; gain.gain.setValueAtTime(0.12, context.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.7); oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.7); oscillator.onended = () => void context.close(); } catch { /* Completion chime is optional when audio is unavailable. */ }
     if ("vibrate" in navigator) navigator.vibrate([120, 70, 120]);
   };
   const switchMode = (next: Mode) => { setRunning(false); setDeadline(null); setMode(next); setLeft((next === "custom" ? customMinutes : next === "break" && longBreak ? 15 : durations[next]) * 60); };
