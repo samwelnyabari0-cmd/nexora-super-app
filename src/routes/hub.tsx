@@ -6,6 +6,12 @@ import {
   Timer,
   Trash2,
   Ghost,
+  Search,
+  Pin,
+  Archive,
+  Pencil,
+  X,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, DemoBadge, Panel } from "@/components/nexora/ui";
@@ -123,12 +129,13 @@ function HubPage() {
 export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   const hub = useHub();
   const { data, update } = hub;
+  const [searchOpen, setSearchOpen] = useState(false);
   const module = allModules.find((item) => item.id === moduleId);
   const brand = moduleBranding[moduleId];
   if (!module || !brand) return <div className="p-6">Mini-app not found.</div>;
   const blocks: Record<ModuleId, ReactElement> = {
     tasks: <Tasks data={data} update={update} />,
-    notes: <Notes data={data} update={update} />,
+    notes: <Notes data={data} update={update} searchOpen={searchOpen} />,
     budget: <Budget data={data} update={update} />,
     deals: <Deals data={data} update={update} />,
     tools: <QuickTools />,
@@ -137,17 +144,47 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
-          ← Mini-App Store
-        </Link>
-        <DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>
-      </div>
-      <div className="mb-4 rounded-2xl border bg-card p-4">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{brand.feature}</p>
-        <h1 className="mt-1 text-2xl font-bold">{brand.name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{brand.description}</p>
-      </div>
+      {moduleId === "notes" ? (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
+              ← Mini-App Store
+            </Link>
+            <div className="flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-500/15 text-xl">📝</span>
+              <div><h1 className="font-semibold leading-tight">MindGrid</h1><p className="text-xs text-muted-foreground">Notes</p></div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={async () => {
+              const result = await hub.syncNow();
+              if (result.ok) toast.success(result.message);
+              else toast.error(result.message);
+            }} className="rounded-full border px-3 py-2 text-xs font-medium hover:bg-muted" aria-label="Sync notes now">
+              <span className={hub.cloud === "error" ? "mr-1 text-red-400" : "mr-1 text-emerald-400"}>●</span>
+              {hubSyncLabel(hub.cloud)}
+            </button>
+            <Button size="icon" variant="ghost" aria-label="Search notes" onClick={() => setSearchOpen((v) => !v)}>
+              {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+            </Button>
+          </div>
+          {hub.lastSyncedAt > 0 && <p className="w-full text-right text-[11px] text-muted-foreground">Last synced {new Date(hub.lastSyncedAt).toLocaleString()}</p>}
+        </div>
+      ) : (
+        <>
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">
+              ← Mini-App Store
+            </Link>
+            <DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>
+          </div>
+          <div className="mb-4 rounded-2xl border bg-card p-4">
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{brand.feature}</p>
+            <h1 className="mt-1 text-2xl font-bold">{brand.name}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{brand.description}</p>
+          </div>
+        </>
+      )}
       <Panel>{blocks[moduleId]}</Panel>
     </div>
   );
@@ -247,81 +284,228 @@ function Tasks({ data, update }: { data: HubData; update: Update }) {
   );
 }
 
-function Notes({ data, update }: { data: HubData; update: Update }) {
+function Notes({
+  data,
+  update,
+  searchOpen,
+}: {
+  data: HubData;
+  update: Update;
+  searchOpen: boolean;
+}) {
   const [t, setT] = useState("");
-  const items = extractTasks(t),
-    tags = extractTags(t);
+  const [title, setTitle] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "actionable" | "pinned" | "drafts" | "archived">("all");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const items = extractTasks(t);
+  const tags = extractTags(t);
+  const allTags = [...new Set(data.notes.flatMap((note) => extractTags(note.text)))].sort();
+  const activeNotes = data.notes.filter((note) => {
+    if (filter === "archived") return !!note.archived;
+    if (note.archived) return false;
+    if (filter === "pinned" && !note.pinned) return false;
+    if (filter === "drafts" && !note.draft) return false;
+    if (filter === "actionable" && !extractTasks(note.text).length) return false;
+    if (filter === "all" && note.draft) return false;
+    return true;
+  }).filter((note) => !query.trim() || `${note.title ?? ""} ${note.text}`.toLowerCase().includes(query.trim().toLowerCase()));
+
+  const resetEditor = () => {
+    setT("");
+    setTitle("");
+    setEditingId(null);
+    setSelected([]);
+  };
+  const saveNote = (draft = false) => {
+    if (!t.trim()) return;
+    const noteTitle = title.trim() || t.trim().split("\n")[0].replace(/^#\s*/, "").slice(0, 72) || "Untitled note";
+    const note = {
+      id: editingId ?? newId(),
+      title: noteTitle,
+      text: t.trim(),
+      at: Date.now(),
+      pinned: editingId ? !!data.notes.find((n) => n.id === editingId)?.pinned : false,
+      archived: false,
+      draft,
+    };
+    update((d) => ({
+      ...d,
+      notes: editingId
+        ? d.notes.map((n) => n.id === editingId ? { ...n, ...note } : n)
+        : [note, ...d.notes],
+    }));
+    toast.success(draft ? "Draft saved" : editingId ? "Note updated" : "Note saved");
+    resetEditor();
+  };
+  const editNote = (note: HubData["notes"][number]) => {
+    setEditingId(note.id);
+    setTitle(note.title ?? "");
+    setT(note.text);
+    setSelected([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const toggleChecklist = (noteId: string, lineIndex: number) => {
+    update((d) => ({
+      ...d,
+      notes: d.notes.map((note) => {
+        if (note.id !== noteId) return note;
+        let index = -1;
+        const text = note.text.split("\n").map((line) => {
+          if (/^\s*[-*]\s*\[[ xX]\]/.test(line)) index += 1;
+          if (index === lineIndex) return line.replace(/\[([ xX])\]/, (_, mark: string) => mark.trim() ? "[ ]" : "[x]");
+          return line;
+        }).join("\n");
+        return { ...note, text };
+      }),
+    }));
+  };
+  const toggleSelected = (item: string) => setSelected((current) =>
+    current.includes(item) ? current.filter((x) => x !== item) : [...current, item]
+  );
+  const extractSelected = () => {
+    const tasks = selected.length ? selected : items;
+    if (!tasks.length) return;
+    update((d) => ({
+      ...d,
+      tasks: [...tasks.map((text) => ({ id: newId(), text, done: false })), ...d.tasks],
+    }));
+    toast.success(`${tasks.length} tasks added to MindGrid Tasks`);
+    setSelected([]);
+  };
+  const insertTemplate = (kind: string) => {
+    const templates: Record<string, { title: string; text: string }> = {
+      meeting: { title: "Meeting Notes", text: "## Meeting\nDate:\nAttendees:\n\n## Discussion\n- \n\n## Decisions\n- \n\n## Action items\n- [ ] " },
+      standup: { title: "Daily Standup", text: "## Yesterday\n- \n\n## Today\n- [ ] \n\n## Blockers\n- " },
+      brain: { title: "Brain Dump", text: "## Thoughts\n\n## Ideas\n- \n\n## Next actions\n- [ ] " },
+      brief: { title: "Project Brief", text: "## Goal\n\n## Audience\n\n## Key points\n- \n\n## Next steps\n- [ ] " },
+    };
+    const template = templates[kind];
+    if (template) { setTitle(template.title); setT(template.text); }
+    setShowTemplates(false);
+  };
+  const applyCommand = (value: string) => {
+    if (value.startsWith("/task ")) setT((current) => `${current}${current ? "\n" : ""}- [ ] ${value.slice(6)}`);
+    else if (value === "/meeting") insertTemplate("meeting");
+    else if (value === "/idea") { setTitle("Idea"); setT((current) => `${current}${current ? "\n" : ""}## Idea\n`); }
+  };
+
   return (
     <>
-      <Title brandId="notes">Notes</Title>
-      <textarea
-        aria-label="Note"
-        value={t}
-        onChange={(e) => setT(e.target.value)}
-        rows={4}
-        placeholder="Paste text or write a note. Use #tags and - bullets."
-        className={input}
-      />
-      {t && (
-        <div className="mt-2 rounded-xl bg-muted/40 p-2 text-xs">
-          <p className="font-semibold">Quick extract (rule-based, not AI)</p>
-          <p>
-            {t.trim().split(/\s+/).length} words · Tags: {tags.join(", ") || "none"}
-          </p>
-          {items.length > 0 && (
-            <ul className="list-disc pl-4">
-              {items.map((i) => (
-                <li key={i}>{i}</li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-1 text-muted-foreground">
-            AI summaries need an AI provider connected — not active.
-          </p>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div><p className="text-sm font-semibold">Quick capture</p><p className="text-xs text-muted-foreground">Capture a thought. Turn it into a next action.</p></div>
+        <Button type="button" variant="outline" size="sm" onClick={() => setShowTemplates((v) => !v)}>Templates</Button>
+      </div>
+      {searchOpen && <input aria-label="Search notes" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search titles, notes and tags…" className={input + " mb-3"} />}
+      {showTemplates && (
+        <div className="mb-3 grid grid-cols-2 gap-2 rounded-xl border p-2">
+          <Button variant="outline" size="sm" onClick={() => insertTemplate("meeting")}>Meeting notes</Button>
+          <Button variant="outline" size="sm" onClick={() => insertTemplate("standup")}>Daily standup</Button>
+          <Button variant="outline" size="sm" onClick={() => insertTemplate("brain")}>Brain dump</Button>
+          <Button variant="outline" size="sm" onClick={() => insertTemplate("brief")}>Project brief</Button>
         </div>
       )}
-      <div className="mt-2 flex gap-2">
-        <Button
-          disabled={!t.trim()}
-          onClick={() => {
-            update((d) => ({
-              ...d,
-              notes: [{ id: newId(), text: t.trim(), at: Date.now() }, ...d.notes],
-            }));
-            setT("");
+      <div className="rounded-2xl border bg-card p-3 shadow-sm">
+        <input aria-label="Note title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional — generated from first line)" className={input + " mb-2 font-semibold"} />
+        <textarea
+          aria-label="Note"
+          value={t}
+          onChange={(e) => {
+            setT(e.target.value);
           }}
-        >
-          Save note
-        </Button>
-        <Button
-          variant="outline"
-          disabled={!items.length}
-          onClick={() => {
-            update((d) => ({
-              ...d,
-              tasks: [...items.map((text) => ({ id: newId(), text, done: false })), ...d.tasks],
-            }));
-            toast.success(`${items.length} tasks added`);
+          rows={5}
+          placeholder="Write a thought… use #tags, @mentions, - bullets or - [ ] checklists."
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              const command = t.split("\n").at(-1) ?? "";
+              if (command.startsWith("/")) {
+                e.preventDefault();
+                setT((current) => current.split("\n").slice(0, -1).join("\n"));
+                applyCommand(command);
+              }
+            }
           }}
-        >
-          Send items to Tasks
-        </Button>
+          className={input + " resize-y"}
+        />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <VoiceButton onText={(value) => setT((current) => `${current}${current ? "\n" : ""}${value}`)} />
+          <span className="text-xs text-muted-foreground">Voice to text</span>
+          <span className="ml-auto text-xs text-muted-foreground">{t.trim() ? t.trim().split(/\s+/).length : 0} words</span>
+        </div>
+        {t && (
+          <div className="mt-2 rounded-xl bg-muted/40 p-2 text-xs">
+            <div className="flex flex-wrap gap-1">{tags.map((tag) => <span key={tag} className="rounded-full bg-background px-2 py-1">#{tag}</span>)}</div>
+            {items.length > 0 && (
+              <div className="mt-2 space-y-1">
+                <p className="text-muted-foreground">{items.length} possible action items detected · choose what to send</p>
+                {items.map((item) => <label key={item} className="flex items-center gap-2"><input type="checkbox" checked={selected.includes(item)} onChange={() => toggleSelected(item)} /><span>{item}</span></label>)}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button disabled={!t.trim()} onClick={() => saveNote(false)}>{editingId ? "Update note" : "Save note"}</Button>
+          <Button variant="outline" disabled={!t.trim()} onClick={() => saveNote(true)}>Save draft</Button>
+          <Button variant="outline" disabled={!items.length} onClick={extractSelected}><Sparkles className="mr-1 h-4 w-4" />Extract actions ({selected.length || items.length})</Button>
+          {editingId && <Button variant="ghost" onClick={resetEditor}>Cancel edit</Button>}
+        </div>
       </div>
-      <ul className="mt-3 max-h-48 overflow-y-auto text-sm">
-        {data.notes.map((n) => (
-          <li key={n.id} className="flex gap-2 border-b py-1.5">
-            <span className="flex-1 whitespace-pre-wrap">{n.text}</span>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="Delete note"
-              onClick={() => update((d) => ({ ...d, notes: d.notes.filter((y) => y.id !== n.id) }))}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
-          </li>
+
+      <div className="my-4 flex gap-2 overflow-x-auto pb-1">
+        {(["all", "actionable", "pinned", "drafts", "archived"] as const).map((value) => (
+          <button key={value} type="button" onClick={() => setFilter(value)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium ${filter === value ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted"}`}>
+            {value === "all" ? "All notes" : value === "actionable" ? "Actionable" : value === "pinned" ? "Pinned 📌" : value === "drafts" ? "Drafts" : "Archived"}
+          </button>
         ))}
-      </ul>
+      </div>
+      {allTags.length > 0 && <div className="mb-3 flex gap-2 overflow-x-auto pb-1">{allTags.map((tag) => <button key={tag} type="button" onClick={() => { setQuery(`#${tag}`); }} className="shrink-0 rounded-full bg-muted px-3 py-1 text-xs">#{tag}</button>)}</div>}
+
+      <div className="space-y-3">
+        {activeNotes.map((note) => {
+          const actions = extractTasks(note.text);
+          const noteTags = extractTags(note.text);
+          return (
+            <article key={note.id} className="rounded-2xl border bg-card p-3 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-semibold">{note.title || note.text.split("\n")[0].slice(0, 72) || "Untitled note"}</h3>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{new Date(note.at).toLocaleString()}</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button size="icon" variant="ghost" aria-label={note.pinned ? "Unpin note" : "Pin note"} onClick={() => update((d) => ({ ...d, notes: d.notes.map((n) => n.id === note.id ? { ...n, pinned: !n.pinned } : n) }))}><Pin className={`h-4 w-4 ${note.pinned ? "fill-current text-amber-400" : ""}`} /></Button>
+                  <Button size="icon" variant="ghost" aria-label={note.archived ? "Restore note" : "Archive note"} onClick={() => update((d) => ({ ...d, notes: d.notes.map((n) => n.id === note.id ? { ...n, archived: !n.archived } : n) }))}><Archive className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" aria-label="Edit note" onClick={() => editNote(note)}><Pencil className="h-4 w-4" /></Button>
+                  <Button size="icon" variant="ghost" aria-label="Delete note" onClick={() => {
+                    update((d) => ({ ...d, notes: d.notes.filter((n) => n.id !== note.id) }));
+                    toast("Note deleted", { action: { label: "Undo", onClick: () => update((d) => ({ ...d, notes: [note, ...d.notes] })) } });
+                  }}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              </div>
+              {noteTags.length > 0 && <div className="my-2 flex flex-wrap gap-1">{noteTags.map((tag) => <span key={tag} className="rounded-full bg-muted px-2 py-0.5 text-[10px]">#{tag}</span>)}</div>}
+              <div className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+                {note.text.split("\n").map((line, index) => {
+                  const match = line.match(/^\s*[-*]\s*\[([ xX])\]\s*(.*)$/);
+                  if (!match) return <p key={index}>{line}</p>;
+                  return <label key={index} className="flex items-start gap-2 py-0.5"><input type="checkbox" checked={match[1].toLowerCase() === "x"} onChange={() => toggleChecklist(note.id, note.text.split("\n").slice(0, index + 1).filter((row) => /^\s*[-*]\s*\[[ xX]\]/.test(row)).length - 1)} className="mt-1" /><span className={match[1].toLowerCase() === "x" ? "text-muted-foreground line-through" : ""}>{match[2]}</span></label>;
+                })}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                <span className="text-xs text-muted-foreground">{actions.length ? `${actions.length} action items` : "No open actions"}</span>
+                <div className="flex items-center gap-2">
+                  {actions.length > 0 && <Button size="sm" variant="outline" onClick={() => {
+                    update((d) => ({ ...d, tasks: [...actions.map((text) => ({ id: newId(), text, done: false })), ...d.tasks] }));
+                    toast.success(`${actions.length} tasks sent to Tasks`);
+                  }}>Convert to Tasks</Button>}
+                  <Link to="/hub" search={{ module: "tasks" }} className="text-xs font-medium text-primary underline underline-offset-4">Open Tasks →</Link>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+        {!activeNotes.length && <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No notes in this view yet. Capture your first thought above.</p>}
+      </div>
     </>
   );
 }

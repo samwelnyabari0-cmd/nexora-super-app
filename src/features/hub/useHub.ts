@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { currentUser } from "@/lib/session";
 
 export type Task = { id: string; text: string; done: boolean };
-export type Note = { id: string; text: string; at: number };
+export type Note = { id: string; text: string; at: number; title?: string; pinned?: boolean; archived?: boolean; draft?: boolean };
 export type Sub = { id: string; name: string; amount: number; cycle: Cycle; start: string };
 export type HubData = {
   modules: ModuleId[];
@@ -47,7 +47,7 @@ export function sanitizeHub(value: unknown): HubData | null {
   const notes = arr(v.notes).flatMap((n) => {
     const o = n as Partial<Note> | null;
     return o && typeof o.text === "string"
-      ? [{ id: String(o.id ?? Math.random().toString(36).slice(2, 10)), text: o.text, at: Number(o.at) || 0 }]
+      ? [{ id: String(o.id ?? Math.random().toString(36).slice(2, 10)), text: o.text, at: Number(o.at) || 0, title: typeof o.title === "string" ? o.title : undefined, pinned: !!o.pinned, archived: !!o.archived, draft: !!o.draft }]
       : [];
   });
   const subs = arr(v.subs).flatMap((s) => {
@@ -96,6 +96,7 @@ export function useHub() {
   const [ghost, setGhost] = useState<HubData | null>(null);
   const [ready, setReady] = useState(false);
   const [cloud, setCloud] = useState<CloudStatus>("off");
+  const [lastSyncedAt, setLastSyncedAt] = useState(() => typeof window === "undefined" ? 0 : Number(localStorage.getItem(SYNC_KEY) ?? 0));
   const pulledFor = useRef<string | null>(null);
   const pullReadyRef = useRef(false);
   const editedDuringPull = useRef(false);
@@ -186,13 +187,39 @@ export function useHub() {
         return;
       }
       await supabase.from("profiles").update({ modules: saved.modules }).eq("id", user.id);
-      localStorage.setItem(SYNC_KEY, String(Date.now()));
+      const syncedAt = Date.now();
+      localStorage.setItem(SYNC_KEY, String(syncedAt));
+      setLastSyncedAt(syncedAt);
       setCloud("synced");
     }, 900);
     return () => {
       if (pushTimer.current) clearTimeout(pushTimer.current);
     };
   }, [saved, ready, signedIn, pullReady]);
+
+  const syncNow = useCallback(async (): Promise<{ ok: boolean; message: string }> => {
+    const user = currentUser();
+    if (!user) {
+      setCloud("off");
+      return { ok: true, message: "Saved on this device. Sign in to sync across devices." };
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setCloud("error");
+      return { ok: false, message: "You are offline. Your notes remain saved on this device and will sync when you reconnect." };
+    }
+    setCloud("syncing");
+    const { error } = await supabase.from("hub_state").upsert({ user_id: user.id, data: saved });
+    if (error) {
+      setCloud("error");
+      return { ok: false, message: "Sync failed. Your local copy is safe; try again when your connection is stable." };
+    }
+    await supabase.from("profiles").update({ modules: saved.modules }).eq("id", user.id);
+    const syncedAt = Date.now();
+    localStorage.setItem(SYNC_KEY, String(syncedAt));
+    setLastSyncedAt(syncedAt);
+    setCloud("synced");
+    return { ok: true, message: "MindGrid synced successfully." };
+  }, [saved]);
 
   const data = ghost ?? saved;
   const update = useCallback(
@@ -211,6 +238,8 @@ export function useHub() {
     ready,
     ghostOn: !!ghost,
     cloud,
+    lastSyncedAt,
+    syncNow,
     enterGhost: () => setGhost(structuredClone(saved)),
     commitGhost: () => {
       if (ghost) {
