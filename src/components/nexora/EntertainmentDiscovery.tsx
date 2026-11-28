@@ -14,6 +14,91 @@ type EntertainmentItem = {
 
 type Tab = "All" | "Movies" | "Series & Shows" | "Anime";
 
+const DISCOVERY_CACHE_KEY = "nexora:entertainment-discovery:v1";
+const DISCOVERY_CACHE_TTL = 20 * 60 * 1000;
+let memoryCache: EntertainmentItem[] | null = null;
+let discoveryRequest: Promise<EntertainmentItem[]> | null = null;
+
+function readDiscoveryCache(): EntertainmentItem[] | null {
+  if (memoryCache) return memoryCache;
+  try {
+    const raw = window.localStorage.getItem(DISCOVERY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { expiresAt?: number; items?: EntertainmentItem[] };
+    if (!parsed.expiresAt || parsed.expiresAt <= Date.now() || !Array.isArray(parsed.items)) {
+      window.localStorage.removeItem(DISCOVERY_CACHE_KEY);
+      return null;
+    }
+    memoryCache = parsed.items;
+    return memoryCache;
+  } catch { return null; }
+}
+
+async function fetchDiscoveryItems(): Promise<EntertainmentItem[]> {
+  if (discoveryRequest) return discoveryRequest;
+  discoveryRequest = (async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 9000);
+    try {
+      const requests = await Promise.allSettled([
+        fetch("https://api.tvmaze.com/schedule?country=US&date=" + today, { signal: controller.signal }).then(r => r.ok ? r.json() : []),
+        fetch("https://api.jikan.moe/v4/seasons/now?sfw=true&limit=12", { signal: controller.signal }).then(r => r.ok ? r.json() : { data: [] }),
+        fetch("https://api.jikan.moe/v4/top/anime?type=movie&limit=12", { signal: controller.signal }).then(r => r.ok ? r.json() : { data: [] }),
+      ]);
+      const next: EntertainmentItem[] = [];
+      const schedule = requests[0].status === "fulfilled" && Array.isArray(requests[0].value) ? requests[0].value : [];
+      for (const row of schedule) {
+        const show = row.show;
+        if (!show?.id || !show?.name) continue;
+        next.push({
+          id: "tvmaze-" + show.id, title: show.name,
+          description: [show.type, show.genres?.slice(0, 2).join(" · "), row.name].filter(Boolean).join(" · ") || "TV series and show",
+          image: show.image?.medium || show.image?.original || null,
+          year: show.premiered?.slice(0, 4), kind: "show",
+          externalUrl: show.url || "https://www.tvmaze.com/",
+        });
+      }
+      const anime = requests[1].status === "fulfilled" ? requests[1].value?.data ?? [] : [];
+      for (const row of anime) {
+        if (!row?.mal_id || !row?.title) continue;
+        next.push({
+          id: "anime-" + row.mal_id, title: row.title,
+          description: row.synopsis || "Currently airing anime",
+          image: row.images?.jpg?.large_image_url || row.images?.jpg?.image_url || null,
+          year: row.year ? String(row.year) : undefined, kind: "anime",
+          trailerUrl: row.trailer?.embed_url || null,
+          externalUrl: row.url || "https://myanimelist.net/",
+        });
+      }
+      const movies = requests[2].status === "fulfilled" ? requests[2].value?.data ?? [] : [];
+      for (const row of movies) {
+        if (!row?.mal_id || !row?.title) continue;
+        next.push({
+          id: "anime-movie-" + row.mal_id, title: row.title,
+          description: row.synopsis || "Animated feature film",
+          image: row.images?.jpg?.large_image_url || row.images?.jpg?.image_url || null,
+          year: row.year ? String(row.year) : undefined, kind: "movie",
+          trailerUrl: row.trailer?.embed_url || null,
+          externalUrl: row.url || "https://myanimelist.net/",
+        });
+      }
+      const unique = Array.from(new Map(next.map(item => [item.id, item])).values());
+      if (unique.length) {
+        memoryCache = unique;
+        try {
+          window.localStorage.setItem(DISCOVERY_CACHE_KEY, JSON.stringify({
+            expiresAt: Date.now() + DISCOVERY_CACHE_TTL, items: unique,
+          }));
+        } catch { /* In-memory cache remains available if storage is blocked or full. */ }
+      }
+      return unique;
+    } finally { window.clearTimeout(timeout); }
+  })().finally(() => { discoveryRequest = null; });
+  return discoveryRequest;
+}
+
+
 function youtubeEmbed(value?: string | null) {
   if (!value) return null;
   try {
@@ -42,62 +127,26 @@ export function EntertainmentDiscovery({ compact = false }: { compact?: boolean 
 
   useEffect(() => {
     let active = true;
-    const load = async () => {
-      const today = new Date().toISOString().slice(0, 10);
-      const requests = await Promise.allSettled([
-        fetch("https://api.tvmaze.com/schedule?country=US&date=" + today).then(r => r.ok ? r.json() : []),
-        fetch("https://api.jikan.moe/v4/seasons/now?sfw=true&limit=12").then(r => r.ok ? r.json() : { data: [] }),
-        fetch("https://api.jikan.moe/v4/top/anime?type=movie&limit=12").then(r => r.ok ? r.json() : { data: [] }),
-      ]);
-      if (!active) return;
-      const next: EntertainmentItem[] = [];
-      const schedule = requests[0].status === "fulfilled" && Array.isArray(requests[0].value) ? requests[0].value : [];
-      for (const row of schedule) {
-        const show = row.show;
-        if (!show?.id || !show?.name) continue;
-        next.push({
-          id: "tvmaze-" + show.id,
-          title: show.name,
-          description: [show.type, show.genres?.slice(0, 2).join(" · "), row.name].filter(Boolean).join(" · ") || "TV series and show",
-          image: show.image?.medium || show.image?.original || null,
-          year: show.premiered?.slice(0, 4),
-          kind: "show",
-          externalUrl: show.url || "https://www.tvmaze.com/",
-        });
-      }
-      const anime = requests[1].status === "fulfilled" ? requests[1].value?.data ?? [] : [];
-      for (const row of anime) {
-        next.push({
-          id: "anime-" + row.mal_id,
-          title: row.title,
-          description: row.synopsis || "Currently airing anime",
-          image: row.images?.jpg?.large_image_url || row.images?.jpg?.image_url || null,
-          year: row.year ? String(row.year) : undefined,
-          kind: "anime",
-          trailerUrl: row.trailer?.embed_url || null,
-          externalUrl: row.url || "https://myanimelist.net/",
-        });
-      }
-      const movies = requests[2].status === "fulfilled" ? requests[2].value?.data ?? [] : [];
-      for (const row of movies) {
-        next.push({
-          id: "anime-movie-" + row.mal_id,
-          title: row.title,
-          description: row.synopsis || "Animated feature film",
-          image: row.images?.jpg?.large_image_url || row.images?.jpg?.image_url || null,
-          year: row.year ? String(row.year) : undefined,
-          kind: "movie",
-          trailerUrl: row.trailer?.embed_url || null,
-          externalUrl: row.url || "https://myanimelist.net/",
-        });
-      }
-
-      const unique = Array.from(new Map(next.map(item => [item.id, item])).values());
-      setItems(unique);
-      setSourceNote("Free public feeds · TVmaze series and shows + Jikan anime and animated films.");
+    const cached = readDiscoveryCache();
+    if (cached?.length) {
+      setItems(cached);
+      setSourceNote("Fast cached listings · refreshing in the background.");
       setLoading(false);
-    };
-    void load().catch(() => { if (active) { setSourceNote("Entertainment feeds are temporarily unavailable."); setLoading(false); } });
+    }
+    void fetchDiscoveryItems().then((next) => {
+      if (!active) return;
+      if (next.length) {
+        setItems(next);
+        setSourceNote("Free public feeds · TVmaze series and shows + Jikan anime and animated films.");
+      } else if (!cached?.length) {
+        setSourceNote("Entertainment feeds are temporarily unavailable.");
+      }
+      setLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      if (!cached?.length) setSourceNote("Entertainment feeds are temporarily unavailable.");
+      setLoading(false);
+    });
     return () => { active = false; };
   }, []);
 
