@@ -36,7 +36,8 @@ function PromoteContentPage() {
   const [payment, setPayment] = useState("wallet");
   const [walletBalance, setWalletBalance] = useState(0);
   const [launching, setLaunching] = useState(false);
-  const [campaigns, setCampaigns] = useState<any[]>([]);\n  const [campaignStats, setCampaignStats] = useState<Record<string, any>>({});
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [campaignStats, setCampaignStats] = useState<Record<string, any>>({});
   const [campaignError, setCampaignError] = useState("");
   const targeting = useMemo(() => ({ location, age, gender, interest }), [location, age, gender, interest]);
   const refreshCampaigns = async () => {
@@ -44,9 +45,11 @@ function PromoteContentPage() {
     const [{ data, error: campaignQueryError }, { data: ledger, error: ledgerError }, { data: stats }] = await Promise.all([
       (supabase as any).from("boost_campaigns").select("id,post_id,goal,daily_budget,total_budget,spent_amount,status,payment_method,starts_at,ends_at,created_at").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(30),
       (supabase as any).from("wallet_txns").select("kind,amount,status,verified_at").eq("user_id", user.id).eq("currency", "KES"),
+      (supabase as any).rpc("get_my_boost_campaign_stats"),
     ]);
     if (campaignQueryError) setCampaignError(campaignQueryError.message);
     else { setCampaigns(data ?? []); setCampaignError(""); }
+    setCampaignStats(Object.fromEntries((stats ?? []).map((row: any) => [row.campaign_id, row])));
     if (!ledgerError) setWalletBalance((ledger ?? []).reduce((sum: number, row: any) => sum + (row.status === "completed" && (row.kind === "out" || row.verified_at) ? (row.kind === "in" ? 1 : -1) * Number(row.amount) : 0), 0));
   };
   useEffect(() => {
