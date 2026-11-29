@@ -840,23 +840,23 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
 type StagedStep = { id: string; text: string; keep: boolean; effort: string; tag: string; dueDate: string };
 function splitWorkflowText(value: string): string[] {
   const cleaned = value
-    .replace(/\\b(um+|uh+|you know|basically|like)\\b/gi, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\b(um+|uh+|you know|basically|like)\b/gi, " ")
+    .replace(/\s+/g, " ")
     .trim();
   if (!cleaned) return [];
   const pieces = cleaned
-    .replace(/\\s+(?=(?:[-*•]|\\d+[.)])\\s*)/g, "\\n")
-    .split(/\\n+|(?<=[.!?])\\s+|\\s+then\\s+|\\s+and\\s+(?=(?:call|email|send|buy|book|pay|finish|review|write|plan|schedule|fix|check|follow up|create|design|draft|open|visit|pick|collect|prepare|submit|research|outline|publish|test|deploy|install|download|update|cancel|renew|order|clean|organise|organize|meet|message|contact|compare|choose|set up)\\b)/i);
-  const verbs = /^(?:call|email|send|buy|book|pay|finish|review|write|plan|schedule|fix|check|follow up|create|design|draft|open|visit|pick|collect|prepare|submit|research|outline|publish|test|deploy|install|download|update|cancel|renew|order|clean|organise|organize|meet|message|contact|compare|choose|set up|launch|build|find|apply|read|watch|make|share|confirm|register|complete|start|ask|request|upload|record|edit|check)\\b/i;
+    .replace(/\s+(?=(?:[-*•]|\d+[.)])\s*)/g, "\n")
+    .split(/\n+|(?<=[.!?])\s+|\s+then\s+|\s+and\s+(?=(?:call|email|send|buy|book|pay|finish|review|write|plan|schedule|fix|check|follow up|create|design|draft|open|visit|pick|collect|prepare|submit|research|outline|publish|test|deploy|install|download|update|cancel|renew|order|clean|organise|organize|meet|message|contact|compare|choose|set up)\b)/i);
+  const verbs = /^(?:call|email|send|buy|book|pay|finish|review|write|plan|schedule|fix|check|follow up|create|design|draft|open|visit|pick|collect|prepare|submit|research|outline|publish|test|deploy|install|download|update|cancel|renew|order|clean|organise|organize|meet|message|contact|compare|choose|set up|launch|build|find|apply|read|watch|make|share|confirm|register|complete|start|ask|request|upload|record|edit|check)\b/i;
   return [...new Set(pieces.map((piece) => piece
-    .replace(/^\\s*(?:[-*•]\\s*|\\d+[.)]\\s*|\\[[ xX]\\]\\s*|todo:?\\s*)/i, "")
-    .replace(/^[,;:\\s]+|[,;:\\s]+$/g, "")
+    .replace(/^\s*(?:[-*•]\s*|\d+[.)]\s*|\[[ xX]\]\s*|todo:?\s*)/i, "")
+    .replace(/^[,;:\s]+|[,;:\s]+$/g, "")
     .trim())
     .filter((piece) => piece.length > 2 && verbs.test(piece)))];
 }
 function guessEffort(text: string): string {
-  if (/\\b(call|email|message|text|send|pay|buy|book)\\b/i.test(text)) return "Quick";
-  if (/\\b(launch|build|design|write|draft|review|research|prepare|organise|organize)\\b/i.test(text)) return "30m";
+  if (/\b(call|email|message|text|send|pay|buy|book)\b/i.test(text)) return "Quick";
+  if (/\b(launch|build|design|write|draft|review|research|prepare|organise|organize)\b/i.test(text)) return "30m";
   return "15m";
 }
 function Workflow({ update }: { update: Update }) {
@@ -927,11 +927,11 @@ function Workflow({ update }: { update: Update }) {
         </div>
         <div className="relative">
           <textarea aria-label="TaskForge goal or brain dump" rows={3} value={text} onChange={(event) => setText(event.target.value)} placeholder={mode === "goal" ? "What do you want to achieve? e.g. Launch Nexora landing page" : "Dictate or type: call the landlord. - buy data bundle"} className={input + " min-h-24 resize-y pr-12"} />
-          <div className="absolute bottom-2 right-2"><VoiceButton onText={(value) => setText((current) => (current ? current + "\\n" : "") + value)} onListeningChange={setListening} /></div>
+          <div className="absolute bottom-2 right-2"><VoiceButton onText={(value) => setText((current) => (current ? current + "\n" : "") + value)} onListeningChange={setListening} /></div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={"text-[10px] " + (listening ? "text-rose-400" : "text-muted-foreground")}>{listening ? "● Listening..." : "Voice input available"}</span>
-          <span className="ml-auto text-[10px] text-muted-foreground">{text.trim() ? text.trim().split(/\\s+/).length : 0} words</span>
+          <span className="ml-auto text-[10px] text-muted-foreground">{text.trim() ? text.trim().split(/\s+/).length : 0} words</span>
         </div>
         <div className="flex gap-2">
           <Button disabled={!text.trim()} onClick={run} className="bg-gradient-to-r from-[#7C3AED] to-[#4F46E5] text-white hover:brightness-110">Run · Preview steps</Button>
