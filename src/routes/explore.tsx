@@ -16,6 +16,7 @@ import { TechnologyVideoShelf } from "@/components/nexora/TechnologyVideoFeed";
 import { NewsStream } from "@/components/nexora/NewsStream";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
+import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
     post: typeof search.post === "string" ? search.post : "",
@@ -111,6 +112,7 @@ function Explore() {
         ))}
       </div>
       <div className="space-y-7" aria-live="polite">
+        {(tab === "All" || tab === "Posts" || tab === "Reels" || tab === "Videos") && <SponsoredBoostFeed />
         {show("Education") && <EducationDiscovery />}
         {show("News") && <NewsStream limit={36} showFilters />}
         {show("Reels") && <section><h2 className="mb-3 text-lg font-semibold">Reels · vertical videos</h2><StrictMediaGrid contentType="reel" /></section>}
