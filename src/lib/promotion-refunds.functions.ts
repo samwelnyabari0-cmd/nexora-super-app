@@ -53,11 +53,19 @@ export const cancelBoostCampaign = createServerFn({ method: "POST" })
       }
 
       if (campaign.payment_method !== "paystack") return { success: false, error: "Unsupported campaign payment method." };
+      let preparedRefundAmount: number | null = null;
+      let preparedCommissionReversal: boolean | null = null;
       if (campaign.status !== "cancelled") {
-        const { error } = await (context.supabase as any).rpc("set_boost_campaign_status", {
-          p_campaign_id: data.campaignId, p_action: "cancel",
+        const { data: prepared, error } = await admin.rpc("prepare_paystack_boost_campaign_cancellation", {
+          p_campaign_id: data.campaignId,
+          p_owner_id: context.userId,
         });
         if (error) throw new Error(error.message);
+        if (!prepared?.refund_required) {
+          return { success: true, status: "cancelled", refundStatus: "not_required", message: String(prepared?.refund_note ?? "Campaign cancelled; no gateway refund is due.") };
+        }
+        preparedRefundAmount = Number(prepared.refund_amount);
+        preparedCommissionReversal = Boolean(prepared.reverse_commission_on_success);
       }
 
       if (!campaign.payment_reference) {
@@ -72,8 +80,8 @@ export const cancelBoostCampaign = createServerFn({ method: "POST" })
 
       const spent = Number(campaign.spent_amount ?? 0);
       const budgetRefund = Math.max(0, Number(campaign.total_budget) - spent);
-      const reverseCommission = spent <= 0;
-      const amount = Math.round((budgetRefund + (reverseCommission ? Number(campaign.platform_fee ?? 0) : 0)) * 100) / 100;
+      const reverseCommission = preparedCommissionReversal ?? spent <= 0;
+      const amount = Math.round((preparedRefundAmount ?? (budgetRefund + (reverseCommission ? Number(campaign.platform_fee ?? 0) : 0))) * 100) / 100;
 
       if (already.data) {
         const apiKey = process.env["UDC_PAYSTACK_2_API_KEY"];
