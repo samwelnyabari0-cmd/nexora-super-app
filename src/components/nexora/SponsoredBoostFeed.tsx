@@ -12,7 +12,7 @@ export function SponsoredBoostFeed() {
  if(!live||error||!data?.length)return;const row=data[0];setAd(row);
  const resolve=async(url:string|null,key:string|null,provider:string|null,post:string,asset:"media"|"thumbnail")=>{
  if(provider==="r2")return getFreshR2MediaPlaybackUrl(post,asset);
- if(!url&&!key)return "";if(url&&/^https?:\\/\\//.test(url))return url;
+ if(!url&&!key)return "";if(url&&(url.startsWith("https://")||url.startsWith("http://")))return url;
  const {data:signed}=await supabase.storage.from("post-media").createSignedUrl(key||url||"",900);return signed?.signedUrl||"";
  };
  const [m,t]=await Promise.all([resolve(row.media_url,row.media_storage_key,row.media_storage_provider,row.post_id,"media"),resolve(row.thumbnail_url,row.thumbnail_storage_key,row.thumbnail_storage_provider,row.post_id,"thumbnail")]);if(live){setMedia(m||"");setPoster(t||"");}
