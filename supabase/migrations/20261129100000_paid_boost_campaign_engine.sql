@@ -167,3 +167,61 @@ begin
 end; $$;
 revoke all on function public.record_boost_action(uuid,text) from public,anon;
 grant execute on function public.record_boost_action(uuid,text) to authenticated;
+
+
+-- Serialize wallet-funded launches, settle expired campaigns and close budgets at cap.
+create or replace function public.create_wallet_boost_campaign(p_post_id uuid,p_daily_budget numeric,p_duration_days integer,p_goal text,p_targeting jsonb default '{}'::jsonb)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid(); v_total numeric(12,2); v_balance numeric(12,2); v_id uuid;
+begin
+ if v_user is null then raise exception 'Sign in to launch a promotion.'; end if;
+ if public.is_my_account_suspended() is distinct from false then raise exception 'Account status does not allow promotions.'; end if;
+ if p_daily_budget<100 or p_daily_budget>5000 or p_duration_days not between 1 and 30 then raise exception 'Choose a valid daily budget and duration.'; end if;
+ if p_goal not in('views','profile','messages','pin') then raise exception 'Invalid campaign goal.'; end if;
+ if jsonb_typeof(coalesce(p_targeting,'{}'::jsonb))<>'object' then raise exception 'Invalid audience targeting.'; end if;
+ if not exists(select 1 from public.user_media_posts m where m.id=p_post_id and m.user_id=v_user and m.audience='public') then raise exception 'Choose your own published public post.'; end if;
+ perform 1 from public.profiles where id=v_user for update;
+ v_total:=p_daily_budget*p_duration_days;
+ select coalesce(sum(case when kind='in' and status='completed' and verified_at is not null then amount when kind='out' and status='completed' then -amount else 0 end),0) into v_balance from public.wallet_txns where user_id=v_user and currency='KES';
+ if v_balance<v_total then raise exception 'Insufficient Nexora Wallet balance. Top up or choose Paystack checkout.'; end if;
+ insert into public.boost_campaigns(owner_id,post_id,goal,daily_budget,total_budget,duration_days,targeting,payment_method,status,starts_at,ends_at)
+ values(v_user,p_post_id,p_goal,p_daily_budget,v_total,p_duration_days,coalesce(p_targeting,'{}'::jsonb),'wallet','active',now(),now()+make_interval(days=>p_duration_days)) returning id into v_id;
+ insert into public.wallet_txns(user_id,kind,amount,label,note,currency,payment_channel,status,verified_at)
+ values(v_user,'out',v_total,'Nexora boost escrow','Reserved campaign budget; unspent amount is refundable to Nexora Wallet.','KES','Nexora Wallet','completed',now());
+ return v_id;
+end; $$;
+
+create or replace function public.record_boost_impression(p_campaign_id uuid,p_action text default 'view')
+returns boolean language plpgsql security definer set search_path='' as $$
+declare v_viewer uuid:=auth.uid(); v_campaign public.boost_campaigns%rowtype; v_cpm numeric; v_charge numeric(12,4); v_daily numeric;
+begin
+ if v_viewer is null then return false; end if;
+ select * into v_campaign from public.boost_campaigns where id=p_campaign_id and status='active' and starts_at<=now() and ends_at>now() for update;
+ if not found or v_campaign.owner_id=v_viewer then return false; end if;
+ v_cpm:=case v_campaign.goal when 'profile' then 220 when 'messages' then 300 when 'pin' then 200 else 150 end; v_charge:=v_cpm/1000.0;
+ select coalesce(sum(charged_amount),0) into v_daily from public.boost_impressions where campaign_id=p_campaign_id and viewed_on=(now() at time zone 'UTC')::date;
+ if v_daily+v_charge>v_campaign.daily_budget or v_campaign.spent_amount+v_charge>v_campaign.total_budget then return false; end if;
+ insert into public.boost_impressions(campaign_id,viewer_id,charged_amount,action) values(p_campaign_id,v_viewer,v_charge,p_action) on conflict(campaign_id,viewer_id,viewed_on) do nothing;
+ if not found then return false; end if;
+ update public.boost_campaigns set spent_amount=spent_amount+v_charge,status=case when spent_amount+v_charge>=total_budget then 'completed' else status end,updated_at=now() where id=p_campaign_id;
+ return true;
+end; $$;
+
+create or replace function public.settle_my_expired_boost_campaigns()
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid(); v_campaign record; v_refund numeric(12,2):=0; v_total_refund numeric(12,2):=0; v_count integer:=0;
+begin
+ if v_user is null then raise exception 'Sign in required.'; end if;
+ for v_campaign in select * from public.boost_campaigns where owner_id=v_user and status='active' and ends_at<=now() for update loop
+  if v_campaign.payment_method='wallet' then
+   v_refund:=greatest(0,v_campaign.total_budget-v_campaign.spent_amount); v_total_refund:=v_total_refund+v_refund;
+   if v_refund>0 then insert into public.wallet_txns(user_id,kind,amount,label,note,currency,payment_channel,status,verified_at)
+    values(v_user,'in',v_refund,'Boost campaign completion refund','Unspent campaign escrow returned after scheduled campaign end.','KES','Nexora Wallet','completed',now()); end if;
+  end if;
+  update public.boost_campaigns set status='completed',updated_at=now() where id=v_campaign.id;
+  v_count:=v_count+1;
+ end loop;
+ return jsonb_build_object('completed_campaigns',v_count,'wallet_refund',v_total_refund);
+end; $$;
+revoke all on function public.settle_my_expired_boost_campaigns() from public,anon;
+grant execute on function public.settle_my_expired_boost_campaigns() to authenticated;
