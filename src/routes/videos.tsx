@@ -21,6 +21,7 @@ import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentLibrary";
+import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 
 const categories = [
   { label: "Home", icon: House, terms: [] as string[] },
@@ -289,6 +290,7 @@ function Videos() {
       {category === "Sports" && <MultiSportHub />}
       {category === "Series & Shows" && <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">Series and shows uploaded by NEXORA creators appear here.</p>}
       {category === "Technology" && <TechnologyHub />}
+      <SponsoredBoostFeed />
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category === "Series & Shows" ? "NEXORA creator series & shows" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
       {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
         {filteredItems.map((item) => <button key={item.id} type="button" onClick={() => void openVideo(item.id)} className="group min-w-0 text-left">
