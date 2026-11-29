@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/nexora/ui";
 import { fmtKES } from "@/features/core/data";
-import { sponsoredPinCost } from "@/features/live/logic";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -60,7 +59,6 @@ function PromoteContentPage() {
   const impressions = Math.max(0, Math.floor(totalBudget / selectedRate.cpm * 1000 * targetingFactor));
   const expectedOutcome = Math.floor(impressions * selectedRate.rate);
   const dailyImpressions = Math.max(0, Math.floor(budget / selectedRate.cpm * 1000 * targetingFactor));
-  const pinEstimate = sponsoredPinCost(totalBudget, 150);
   const goals = [{ id: "views", label: "More views & reach" }, { id: "profile", label: "Profile visits & followers" }, { id: "messages", label: "Messages & enquiries" }, { id: "pin", label: "Sponsored pin visibility" }];
   return <main className="mx-auto w-full min-w-0 max-w-3xl space-y-4 overflow-x-clip px-3 pb-24 sm:px-4">
     <header className="flex items-center gap-3 pt-2"><Link to="/dashboard" aria-label="Back to Creator Dashboard" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-[#14141B]"><ArrowLeft className="h-5 w-5"/></Link><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-violet-300">NEXORA · CREATOR GROWTH</p><h1 className="text-xl font-bold text-white">Promote content</h1><p className="text-xs text-white/50">Boost posts, pins & reach</p></div><Link to="/wallet" className="rounded-xl border border-white/10 p-2.5 text-violet-200"><Wallet className="h-4 w-4"/></Link></header>
