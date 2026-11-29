@@ -61,7 +61,7 @@ export function PaystackTopUp() {
   };
 
   return (
-    <Panel className="mt-4 space-y-3">
+    <Panel className="mt-4 min-w-0 max-w-full space-y-3 overflow-hidden">
       <div className="flex items-center justify-between">
         <p className="font-display font-semibold">Top up with Paystack</p>
         <span className="rounded-full border px-2 py-0.5 text-[11px] uppercase text-accent">Provider checkout</span>
@@ -72,13 +72,13 @@ export function PaystackTopUp() {
       {!user && ready ? (
         <Button asChild variant="outline"><Link to="/auth">Sign in to top up</Link></Button>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
           <input
             aria-label="Top-up amount in KES"
             inputMode="numeric"
             value={amt}
             onChange={(e) => setAmt(e.target.value.replace(/[^\d]/g, ""))}
-            className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2.5"
+            className="w-full min-w-0 flex-1 rounded-xl border bg-background px-3 py-2.5"
           />
           <Button onClick={start} disabled={busy} className="bg-brand text-primary-foreground">
             {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Pay KES {amt || 0}
@@ -93,7 +93,7 @@ export function PaystackTopUp() {
             value={existingReference}
             onChange={(e) => setExistingReference(e.target.value.trim())}
             placeholder="Paystack reference"
-            className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm"
+            className="w-full min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm"
           />
           <Button
             variant="outline"
