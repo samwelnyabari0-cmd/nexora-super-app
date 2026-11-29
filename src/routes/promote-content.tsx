@@ -9,6 +9,7 @@ import { fmtKES } from "@/features/core/data";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { initBoostPaystackCheckout, launchWalletBoost, verifyBoostPaystackPayment } from "@/lib/paystack.functions";
+import { cancelBoostCampaign } from "@/lib/promotion-refunds.functions";
 
 export const Route = createFileRoute("/promote-content")({ head: () => ({ meta: [{ title: "Promote content — NEXORA" }, { name: "description", content: "Plan content boosts and sponsored pins on Nexora." }] }), component: PromoteContentPage });
 type Post = { id: string; caption: string | null; content_type: string; view_count: number | null; like_count: number | null; comment_count: number | null; thumbnail_url: string | null; media_url: string | null };
@@ -21,6 +22,7 @@ function PromoteContentPage() {
   const walletLaunch = useServerFn(launchWalletBoost);
   const paystackLaunch = useServerFn(initBoostPaystackCheckout);
   const verifyPaystack = useServerFn(verifyBoostPaystackPayment);
+  const cancelCampaign = useServerFn(cancelBoostCampaign);
   const [tab, setTab] = useState<Tab>("boost");
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,11 +110,21 @@ function PromoteContentPage() {
     finally { setLaunching(false); }
   };
   const changeCampaign = async (id: string, action: "pause" | "resume" | "cancel") => {
+    if (action === "cancel") {
+      const result = await cancelCampaign({ data: { campaignId: id } });
+      if (!result.success) { toast.error("error" in result ? result.error : "Could not cancel campaign."); return; }
+      const walletRefund = "walletRefund" in result ? Number(result.walletRefund ?? 0) : 0;
+      const refundStatus = "refundStatus" in result ? result.refundStatus : undefined;
+      const message = "message" in result ? result.message : "Campaign cancelled.";
+      if (walletRefund > 0) toast.success(`KES ${walletRefund.toLocaleString("en-KE")} returned to your Nexora Wallet.`);
+      else if (refundStatus && refundStatus !== "not_required") toast.info(`Paystack refund: ${refundStatus}. ${message ?? ""}`);
+      else toast.info(message ?? "Campaign cancelled.");
+      await refreshCampaigns();
+      return;
+    }
     const { data, error: actionError } = await (supabase as any).rpc("set_boost_campaign_status", { p_campaign_id: id, p_action: action });
     if (actionError) { toast.error(actionError.message); return; }
-    if (Number(data?.wallet_refund ?? 0) > 0) toast.success(`KES ${Number(data.wallet_refund).toLocaleString("en-KE")} unspent funds returned to your wallet.`);
-    else if (action === "cancel" && data?.refund_note) toast.info(data.refund_note);
-    else toast.success(action === "cancel" ? "Campaign cancelled." : `Campaign ${action}d.`);
+    toast.success(`Campaign ${action}d.`);
     await refreshCampaigns();
   };
   // These are transparent planning assumptions, not guaranteed ad-network rates.
