@@ -264,8 +264,7 @@ function Reels() {
         <Link to="/create" className="rounded-full bg-black/50 px-3 py-2 text-xs font-semibold">＋ Create</Link>
       </div>
       <div ref={feedRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain">
-        {ordered.map((item, index) => (
-          <article key={item.id} data-reel-id={item.id} className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-black">
+        {ordered.map((item, index) => (\n          <Fragment key={item.id}>\n          <article key={item.id} data-reel-id={item.id} className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-black">
             {item.mediaSrc ? (
               <video
                 ref={(element) => {
@@ -333,8 +332,7 @@ function Reels() {
               <MediaComments postId={item.id} open={commentsReelId === item.id} variant="sheet" onClose={() => setCommentsReelId(null)} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [item.id]: count }))} />
             </div>
           </article>
-          {index === 4 && <SponsoredBoostReel />}
-        ))}
+          {index === 4 && <SponsoredBoostReel />}\n          </Fragment>\n        ))}
         {comedyVideos.map((video) => {
           const reelId = "comedy:" + video.provider_id;
           const id = getYoutubeId(video.video_url);
