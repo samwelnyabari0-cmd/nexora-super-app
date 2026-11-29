@@ -1,10 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  ArrowLeft, BadgeCheck, Camera, Check, ChevronDown, CircleHelp, Clock3,
-  CreditCard, FileText, Filter, LifeBuoy, LockKeyhole, MessageCircle,
-  MonitorSmartphone, Paperclip, Plus, Search, Send, ShieldCheck, Smartphone,
-  ThumbsDown, ThumbsUp, Video, Wifi, X,
+  BadgeCheck, ChevronDown, CircleHelp, Clock3, CreditCard, LifeBuoy,
+  LockKeyhole, MessageCircle, MonitorSmartphone, Paperclip, Plus, Search,
+  Send, ShieldCheck, ThumbsDown, ThumbsUp, Video, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/nexora/ui";
