@@ -106,6 +106,7 @@ function PromoteContentPage() {
     const { data, error: actionError } = await (supabase as any).rpc("set_boost_campaign_status", { p_campaign_id: id, p_action: action });
     if (actionError) { toast.error(actionError.message); return; }
     if (Number(data?.wallet_refund ?? 0) > 0) toast.success(`KES ${Number(data.wallet_refund).toLocaleString("en-KE")} unspent funds returned to your wallet.`);
+    else if (action === "cancel" && data?.refund_note) toast.info(data.refund_note);
     else toast.success(action === "cancel" ? "Campaign cancelled." : `Campaign ${action}d.`);
     await refreshCampaigns();
   };
