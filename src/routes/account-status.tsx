@@ -1,8 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import {
-  ArrowLeft, BadgeCheck, CheckCircle2, CircleHelp, Clock3, ShieldAlert,
-  ShieldCheck, Wallet, Compass, MessageSquareText, Smartphone, Users,
+  ArrowLeft, CircleHelp, ShieldAlert, Wallet, Compass, MessageSquareText, Smartphone, Users,
 } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { Button } from "@/components/ui/button";
