@@ -3,10 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft, ArrowUpRight, Send, Globe, Wallet, Smartphone, Info,
   Megaphone, Crown, Repeat2, Tag, Gift, Heart, ChevronRight, CheckCircle2,
-  Circle, LockKeyhole, Settings2, TrendingUp, Clock3, ShieldCheck,
+  Circle, LockKeyhole, Settings2, TrendingUp, ShieldCheck,
 } from "lucide-react";
 import { DemoBadge, PageHeader, Panel } from "@/components/nexora/ui";
-import { toast } from "sonner";
 import { PaystackTopUp } from "@/components/nexora/PaystackTopUp";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
