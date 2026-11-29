@@ -6,7 +6,7 @@ import {
   ShieldAlert, ShieldCheck, Sparkles, UserRound, Wallet, Wifi, Accessibility,
   Share2, VolumeX, Clock3, type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useWorkspace, type Preferences } from "@/features/core/workspace";
@@ -188,14 +188,14 @@ function Settings() {
     { title: "Accessibility & display", fields: [{ key: "largeText", label: "Larger text", icon: Accessibility, terms: ["accessibility", "text", "display"] }, { key: "reduceMotion", label: "Reduce motion", icon: Eye, terms: ["motion", "animation", "accessibility"] }, { key: "highContrast", label: "Higher contrast", icon: Settings2, terms: ["contrast", "accessibility", "display"] }] },
   ];
 
-  const visibleGroups = useMemo(() => ({
+  const visibleGroups = ({
     account: hasMatch("account", "security", "password", "wallet", "payout", "subscription", "plans", "creator", "studio", "payments", "pro"),
     media: hasMatch("offline", "commute", "download", "data saver", "video quality", "saved", "archive", "activity", "feed", "recommendations", "media"),
     privacy: hasMatch("privacy", "visibility", "online", "last seen", "messages", "mentions", "muted", "restricted", "blocked"),
     safety: hasMatch("safety", "reports", "moderation", "spam", "harassment"),
     experience: hasMatch("accessibility", "display", "larger text", "reduce motion", "contrast", "language", "region", "notifications"),
     support: hasMatch("help", "support", "about", "terms", "privacy policy", "logout", "sign out", "session"),
-  }), [normalizedQuery]);
+  });
 
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-8">
