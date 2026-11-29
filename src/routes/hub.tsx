@@ -150,7 +150,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
           <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
-            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : moduleId === "tools" ? <span className="px-3 py-1 text-xs font-semibold text-cyan-300">ShareTab</span> : moduleId === "focus" ? <span className="px-3 py-1 text-xs font-semibold text-violet-300">DeepPulse</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
+            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : moduleId === "tools" ? <span className="px-3 py-1 text-xs font-semibold text-cyan-300">ShareTab</span> : moduleId === "focus" ? <span className="px-3 py-1 text-xs font-semibold text-violet-300">DeepPulse</span> : moduleId === "workflow" ? <span className="px-3 py-1 text-xs font-semibold text-indigo-300">TaskForge</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={async () => {
@@ -958,7 +958,7 @@ function Workflow({ update }: { update: Update }) {
               </article>
             ))}
           </div>
-          <Button block disabled={!approvedCount} onClick={commit} className="w-full bg-gradient-to-r from-[#7C3AED] to-[#4F46E5] text-white hover:brightness-110">Commit {approvedCount} Steps to Tasks</Button>
+          <Button disabled={!approvedCount} onClick={commit} className="w-full bg-gradient-to-r from-[#7C3AED] to-[#4F46E5] text-white hover:brightness-110">Commit {approvedCount} Steps to Tasks</Button>
         </section>
       )}
       <div className="flex items-center justify-between gap-2">
