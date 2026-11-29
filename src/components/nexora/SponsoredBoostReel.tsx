@@ -31,7 +31,7 @@ export function SponsoredBoostReel() {
       const resolve = async (url: string | null, key: string | null, provider: string | null, postId: string, asset: "media" | "thumbnail") => {
         if (provider === "r2") return getFreshR2MediaPlaybackUrl(postId, asset);
         if (!url && !key) return "";
-        if (url && /^https?:\\/\\//i.test(url)) return url;
+        if (url && (url.startsWith("https://") || url.startsWith("http://"))) return url;
         const { data: signed } = await supabase.storage.from("post-media").createSignedUrl(key || url || "", 900);
         return signed?.signedUrl ?? "";
       };
