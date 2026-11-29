@@ -42,6 +42,7 @@ function PromoteContentPage() {
   const targeting = useMemo(() => ({ location, age, gender, interest }), [location, age, gender, interest]);
   const refreshCampaigns = async () => {
     if (!user?.id) return;
+    await (supabase as any).rpc("settle_my_expired_boost_campaigns");
     const [{ data, error: campaignQueryError }, { data: ledger, error: ledgerError }, { data: stats }] = await Promise.all([
       (supabase as any).from("boost_campaigns").select("id,post_id,goal,daily_budget,total_budget,spent_amount,status,payment_method,starts_at,ends_at,created_at").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(30),
       (supabase as any).from("wallet_txns").select("kind,amount,status,verified_at").eq("user_id", user.id).eq("currency", "KES"),
