@@ -142,3 +142,28 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.get_sponsored_boost_reels(integer) from public,anon;
 grant execute on function public.get_sponsored_boost_reels(integer) to authenticated;
+
+
+create or replace function public.get_my_boost_campaign_stats()
+returns table(campaign_id uuid,impressions bigint,profile_visits bigint,follows bigint,messages bigint,clicks bigint,recorded_spend numeric)
+language sql stable security definer set search_path='' as $$
+ select c.id,count(i.id),count(i.id) filter(where i.action='profile_visit'),count(i.id) filter(where i.action='follow'),
+ count(i.id) filter(where i.action='message'),count(i.id) filter(where i.action='click'),coalesce(sum(i.charged_amount),0)
+ from public.boost_campaigns c left join public.boost_impressions i on i.campaign_id=c.id
+ where c.owner_id=auth.uid() group by c.id;
+$$;
+revoke all on function public.get_my_boost_campaign_stats() from public,anon;
+grant execute on function public.get_my_boost_campaign_stats() to authenticated;
+
+create or replace function public.record_boost_action(p_campaign_id uuid,p_action text)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid();
+begin
+ if v_user is null or p_action not in('profile_visit','follow','message','click') then return false; end if;
+ update public.boost_impressions i set action=p_action from public.boost_campaigns c
+ where i.campaign_id=c.id and i.campaign_id=p_campaign_id and i.viewer_id=v_user
+ and i.viewed_on=(now() at time zone 'UTC')::date and c.owner_id<>v_user and i.action='view';
+ return found;
+end; $$;
+revoke all on function public.record_boost_action(uuid,text) from public,anon;
+grant execute on function public.record_boost_action(uuid,text) to authenticated;
