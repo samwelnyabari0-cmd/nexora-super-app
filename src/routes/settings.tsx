@@ -230,6 +230,7 @@ function Settings() {
 
       {visibleGroups.account && <SettingGroup title="Account & fintech" subtitle="Security, wallet, plans and creator tools" icon={ShieldCheck} tint="bg-violet-500/15 text-violet-300" defaultOpen={!normalizedQuery}>
         {hasMatch("account", "security", "password", "2fa") && <SettingLink to="/account" label="Account & security" description="Password, sign-in and account details" icon={ShieldCheck} />}
+        {hasMatch("account", "status", "health", "restriction", "review") && <SettingLink to="/account-status" label="Account status" description="Restrictions, recommendations and creator standing" icon={ShieldAlert} tint="bg-amber-500/10 text-amber-300" />}
         {hasMatch("wallet", "payout", "payments", "kes", "mpesa") && <SettingLink to="/wallet" label="Wallet & payouts" description="Balance, transactions and payout settings" icon={Wallet} value="KES" tint="bg-emerald-500/15 text-emerald-300" />}
         {hasMatch("subscription", "plans", "pro") && <SettingLink to="/subscriptions" label="Nexora Pro & plans" description="Manage your plan and billing" icon={CreditCard} value="View plans" />}
         {hasMatch("creator", "studio", "analytics", "business") && <SettingLink to="/profile-settings" label="Creator & App Studio" description="Profile type and creator or business tools" icon={Sparkles} />}
