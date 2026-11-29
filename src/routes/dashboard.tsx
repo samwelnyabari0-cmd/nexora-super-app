@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type PointerEvent, type ReactNode } from "react";
 import {
-  ArrowLeft, Users, FileText, Heart, MessageCircle, Share2,
-  Bookmark, TrendingUp, Play, Image as ImageIcon, Video, Clock3, Eye,
+  ArrowLeft, Users, FileText, Heart, MessageCircle, Share2, Bookmark,
+  TrendingUp, Play, Image as ImageIcon, Video, Clock3, Eye, Wallet,
+  Download, Info, Sparkles, CalendarDays, Timer, ArrowUpRight, Radio,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/features/core/store";
@@ -12,9 +13,12 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 
-type DashboardTab = "Overview" | "Engagement" | "Audience";
+type DashboardTab = "Home" | "Performance" | "Content" | "Audience";
+type PerformanceMetric = "views" | "interactions";
+type ContentSort = "latest" | "views" | "shares" | "retention";
+type ContentFormat = "All" | "Reels" | "Videos" | "Posts" | "Live";
 type DailyPoint = { date: string; count: number };
-type InsightPost = { id: string; caption: string | null; content_type: string; created_at: string; view_count: number | null; like_count: number | null; comment_count: number | null; share_count: number | null };
+type InsightPost = { id: string; caption: string | null; content_type: string; created_at: string; view_count: number | null; like_count: number | null; comment_count: number | null; share_count: number | null; thumbnail_url?: string | null; media_url?: string | null; completion_count?: number | null; duration_seconds?: number | null };
 type FormatPerformance = { label: string; engagements: number; posts: number; icon: typeof Play };
 
 export const Route = createFileRoute("/dashboard")({
@@ -269,7 +273,15 @@ async function fetchPagedRows(table: "user_media_post_likes" | "user_media_post_
 }
 
 function Dashboard() {
-  const [tab, setTab] = useState<DashboardTab>("Overview");
+  const [tab, setTab] = useState<DashboardTab>("Home");
+  const [performanceMetric, setPerformanceMetric] = useState<PerformanceMetric>("views");
+  const [contentSort, setContentSort] = useState<ContentSort>("latest");
+  const [contentFormat, setContentFormat] = useState<ContentFormat>("All");
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [glossaryTab, setGlossaryTab] = useState<DashboardTab>("Home");
+  const [earnings, setEarnings] = useState({ total: 0, subscriptions: 0, tips: 0 });
+  const [earningsLoading, setEarningsLoading] = useState(true);
+  const [insightPosts, setInsightPosts] = useState<InsightPost[]>([]);
   const [period, setPeriod] = useState("all");
   const [dailyEngagement, setDailyEngagement] = useState<DailyPoint[]>([]);
   const [dailyViews, setDailyViews] = useState<DailyPoint[]>([]);
@@ -415,16 +427,17 @@ function Dashboard() {
       setViewsLoading(true);
       try {
         let query = (supabase as any).from("user_media_posts")
-          .select("id,caption,content_type,created_at,view_count,like_count,comment_count,share_count")
+          .select("id,caption,content_type,created_at,view_count,like_count,comment_count,share_count,thumbnail_url,media_url,completion_count,duration_seconds")
           .eq("user_id", user.id);
         if (postId) query = query.eq("id", postId);
         const { data: postsData, error: postsError } = await query.order("created_at", { ascending: true });
         if (postsError) throw postsError;
         const owned = (postsData ?? []) as InsightPost[];
+        if (!cancelled) setInsightPosts(owned);
         if (postId && !owned.length) throw new Error("This content could not be found in your account.");
         const ids = owned.map((post) => post.id);
         if (!ids.length) {
-          if (!cancelled) { setInsightPost(null); setDailyViews([]); }
+          if (!cancelled) { setInsightPost(null); setInsightPosts([]); setDailyViews([]); }
           return;
         }
         let rows: { viewed_on: string; post_id: string }[] = [];
@@ -463,7 +476,7 @@ function Dashboard() {
         }
         setDailyViews(points.some((point) => point.count > 0) ? points : []);
       } catch (error) {
-        if (!cancelled) { setInsightPost(null); setDailyViews([]); setAnalyticsError(error instanceof Error ? error.message : "Could not load view analytics."); }
+        if (!cancelled) { setInsightPost(null); setInsightPosts([]); setDailyViews([]); setAnalyticsError(error instanceof Error ? error.message : "Could not load view analytics."); }
       } finally {
         if (!cancelled) setViewsLoading(false);
       }
@@ -472,10 +485,76 @@ function Dashboard() {
     return () => { cancelled = true; };
   }, [period, postId, sessionReady, user?.id]);
 
+  useEffect(() => {
+    let active = true;
+    async function loadCreatorEarnings() {
+      if (!sessionReady || !user?.id) {
+        if (active) { setEarnings({ total: 0, subscriptions: 0, tips: 0 }); setEarningsLoading(false); }
+        return;
+      }
+      setEarningsLoading(true);
+      try {
+        const { data, error } = await (supabase as any)
+          .from("creator_earnings_ledger")
+          .select("creator_amount_kes,payment_id")
+          .eq("creator_id", user.id);
+        if (error) throw error;
+        const ledger = (data ?? []) as Array<{ creator_amount_kes: number; payment_id: string }>;
+        const paymentIds = ledger.map((row) => row.payment_id).filter(Boolean);
+        let paymentTypes: Record<string, string> = {};
+        if (paymentIds.length) {
+          const { data: payments, error: paymentsError } = await (supabase as any)
+            .from("creator_monetization_payments")
+            .select("id,payment_type")
+            .in("id", paymentIds);
+          if (paymentsError) throw paymentsError;
+          paymentTypes = Object.fromEntries((payments ?? []).map((row: { id: string; payment_type: string }) => [row.id, row.payment_type]));
+        }
+        const next = ledger.reduce((totals, row) => {
+          const amount = Number(row.creator_amount_kes) || 0;
+          totals.total += amount;
+          const kind = (paymentTypes[row.payment_id] ?? "").toLowerCase();
+          if (kind.includes("tip")) totals.tips += amount;
+          else if (kind.includes("subscription")) totals.subscriptions += amount;
+          return totals;
+        }, { total: 0, subscriptions: 0, tips: 0 });
+        if (active) setEarnings(next);
+      } catch (error) {
+        console.error("Could not load creator earnings:", error);
+        if (active) setEarnings({ total: 0, subscriptions: 0, tips: 0 });
+      } finally {
+        if (active) setEarningsLoading(false);
+      }
+    }
+    void loadCreatorEarnings();
+    return () => { active = false; };
+  }, [sessionReady, user?.id]);
+
   const periodLabel = period === "all" ? "All available" : period === "30" ? "Last 30 days" : "Last 90 days";
   const formatMax = Math.max(1, ...formatPerformance.map((format) => format.engagements));
   const datedTotal = dailyEngagement.reduce((sum, point) => sum + point.count, 0);
   const datedViewsTotal = dailyViews.reduce((sum, point) => sum + point.count, 0);
+  const fmtKes = (value: number) => `KSh ${Math.round(value).toLocaleString()}`;
+  const contentRows = useMemo(() => {
+    const filtered = insightPosts.filter((post) => {
+      if (contentFormat === "All") return true;
+      if (contentFormat === "Reels") return post.content_type.toLowerCase() === "reel";
+      if (contentFormat === "Videos") return post.content_type.toLowerCase() === "video";
+      if (contentFormat === "Live") return post.content_type.toLowerCase().includes("live");
+      return !["reel", "video"].includes(post.content_type.toLowerCase()) && !post.content_type.toLowerCase().includes("live");
+    });
+    return [...filtered].sort((a, b) => {
+      if (contentSort === "views") return (b.view_count ?? 0) - (a.view_count ?? 0);
+      if (contentSort === "shares") return (b.share_count ?? 0) - (a.share_count ?? 0);
+      if (contentSort === "retention") return (b.completion_count ?? 0) - (a.completion_count ?? 0);
+      return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    });
+  }, [insightPosts, contentFormat, contentSort]);
+  const coachMessage = own.length === 0
+    ? "Your creator journey starts with one post. Publish a Reel, video or photo to unlock performance insights."
+    : formatPerformance.length && [...formatPerformance].sort((a, b) => b.engagements - a.engagements)[0].engagements > 0
+      ? `${[...formatPerformance].sort((a, b) => b.engagements - a.engagements)[0].label} are currently your strongest format by tracked interactions. Try another post in that format.`
+      : "Keep publishing consistently. Your next interactions will help Nexora surface useful content insights.";
 
   return (
     <main className="min-h-screen space-y-5 bg-[#0B0B0F] px-3 pb-8 pt-3 text-white sm:px-5">
@@ -530,164 +609,135 @@ function Dashboard() {
         </section>
       )}
 
-      {!postId && <nav className="grid grid-cols-3 border-b border-white/10" role="tablist" aria-label="Creator analytics">
-        {(["Overview", "Engagement", "Audience"] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={tab === item}
-            onClick={() => setTab(item)}
-            className={`relative min-w-0 px-1 py-3 text-center text-sm font-medium transition-colors ${tab === item ? "text-white" : "text-white/45 hover:text-white/80"}`}
-          >
+      {!postId && <nav className="grid grid-cols-4 rounded-xl border border-white/10 bg-[#14141B] p-1" role="tablist" aria-label="Creator analytics">
+        {(["Home", "Performance", "Content", "Audience"] as const).map((item) => (
+          <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => setTab(item)}
+            className={`min-w-0 rounded-lg px-1 py-2.5 text-[11px] font-semibold transition-colors sm:text-sm ${tab === item ? "bg-violet-600 text-white shadow" : "text-white/45 hover:text-white/80"}`}>
             {item}
-            {tab === item && <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-violet-500" />}
           </button>
         ))}
       </nav>}
 
-      {!postId && <p className="text-[11px] text-white/40">
-        {periodLabel} · Based on your published content and account records
-      </p>}
+      {!postId && <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] text-white/40">{periodLabel} · Based on your published content and verified creator earnings</p>
+        <button type="button" onClick={() => setGlossaryOpen(true)} className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-violet-300"><Info className="h-3.5 w-3.5" /> Metrics</button>
+      </div>}
 
-      {!postId && tab === "Overview" && (
+      {!postId && tab === "Home" && (
         <div className="space-y-5">
+          <section className="flex items-start gap-3 rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-950/70 to-[#171421] p-4">
+            <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" />
+            <div className="min-w-0"><p className="text-xs font-semibold text-violet-200">Nexora Creator Coach</p><p className="mt-1 text-sm leading-relaxed text-white/80">{coachMessage}</p>
+              <Link to="/create" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-violet-200">Create content <ArrowUpRight className="h-3 w-3" /></Link>
+            </div>
+          </section>
+
+          <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <MetricCard label="Views" value={viewsLoading ? "—" : compact(datedViewsTotal)} icon={Eye} note={periodLabel} />
+            <MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current audience" />
+            <MetricCard label="Creator earnings" value={earningsLoading ? "—" : fmtKes(earnings.total)} icon={Wallet} note="Verified ledger · KES" />
+          </section>
+
           <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
-            <p className="text-xs font-medium text-white/55">Tracked interactions</p>
-            <div className="mt-1 flex flex-wrap items-end justify-between gap-2">
-              <p className="text-4xl font-bold tracking-tight tabular-nums">{compact(metrics.interactions)}</p>
-              <span className="rounded-full bg-white/[0.06] px-2.5 py-1 text-[10px] text-white/45">Live totals from your content</span>
+            <div className="flex items-center justify-between gap-2"><div><p className="text-xs text-white/50">Live earnings & wallet</p><p className="mt-1 text-2xl font-bold tabular-nums">{earningsLoading ? "—" : fmtKes(earnings.total)}</p></div><Wallet className="h-6 w-6 text-emerald-300" /></div>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div><p className="text-[10px] text-white/45">Subscriptions</p><p className="mt-1 text-sm font-semibold">{earningsLoading ? "—" : fmtKes(earnings.subscriptions)}</p></div>
+              <div><p className="text-[10px] text-white/45">Tips</p><p className="mt-1 text-sm font-semibold">{earningsLoading ? "—" : fmtKes(earnings.tips)}</p></div>
             </div>
-            <div className="mt-4 flex h-2 overflow-hidden rounded-full bg-white/10" aria-label="Interaction composition">
-              <span className="bg-violet-500" style={{ width: `${metrics.interactions ? metrics.likes / metrics.interactions * 100 : 0}%` }} />
-              <span className="bg-fuchsia-400" style={{ width: `${metrics.interactions ? metrics.comments / metrics.interactions * 100 : 0}%` }} />
-              <span className="bg-sky-400" style={{ width: `${metrics.interactions ? metrics.shares / metrics.interactions * 100 : 0}%` }} />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-white/50">
-              <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-violet-500" />Likes {compact(metrics.likes)}</span>
-              <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-fuchsia-400" />Comments {compact(metrics.comments)}</span>
-              <span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-400" />Shares {compact(metrics.shares)}</span>
-            </div>
+            <p className="mt-3 text-[10px] text-white/40">Creator share recorded in the verified earnings ledger. Paystack / M-Pesa processing fees and payout eligibility are handled separately.</p>
+            <Link to="/wallet" className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white">Open wallet <ArrowUpRight className="h-4 w-4" /></Link>
           </section>
 
           <section className="grid grid-cols-2 gap-2.5">
-            <MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} />
-            <MetricCard label="Following" value={socialLoading ? "—" : compact(following)} icon={Users} />
-            <MetricCard label="Published posts" value={compact(own.length)} icon={FileText} note={`${drafts.length} saved drafts`} />
-            <MetricCard label="Likes" value={compact(metrics.likes)} icon={Heart} />
-            <MetricCard label="Comments" value={compact(metrics.comments)} icon={MessageCircle} />
-            <MetricCard label="Shares" value={compact(metrics.shares)} icon={Share2} />
+            <Link to="/settings" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><ShieldCheck className="mb-2 h-5 w-5 text-violet-300" /><p className="text-xs font-semibold">Account health</p><p className="mt-1 text-[10px] text-white/40">Review account settings</p></Link>
+            <Link to="/wallet" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><Wallet className="mb-2 h-5 w-5 text-emerald-300" /><p className="text-xs font-semibold">Monetization & payouts</p><p className="mt-1 text-[10px] text-white/40">View wallet and earnings</p></Link>
+            <Link to="/create" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><CalendarDays className="mb-2 h-5 w-5 text-sky-300" /><p className="text-xs font-semibold">Create & publish</p><p className="mt-1 text-[10px] text-white/40">Prepare your next post</p></Link>
+            <Link to="/platform" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><Sparkles className="mb-2 h-5 w-5 text-amber-300" /><p className="text-xs font-semibold">Promote content</p><p className="mt-1 text-[10px] text-white/40">Platform creator tools</p></Link>
+            <Link to="/create" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><FileText className="mb-2 h-5 w-5 text-fuchsia-300" /><p className="text-xs font-semibold">Drafts</p><p className="mt-1 text-[10px] text-white/40">{drafts.length} saved drafts</p></Link>
+            <button type="button" onClick={() => setGlossaryOpen(true)} className="rounded-xl border border-white/10 bg-[#14141B] p-3 text-left"><Info className="mb-2 h-5 w-5 text-cyan-300" /><p className="text-xs font-semibold">Monthly recap & metrics</p><p className="mt-1 text-[10px] text-white/40">Understand your performance</p></button>
           </section>
 
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Top content</h2>
-              <Link to="/create" className="text-xs font-medium text-violet-300 hover:text-violet-200">Create post</Link>
-            </div>
-            {topContent.length ? (
-              <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:px-0">
-                {topContent.map((post) => (
-                  <article key={post.id} className="w-[112px] shrink-0 snap-start">
-                    <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-white/10 bg-[#181820]">
-                      {post.image ? (
-                        <img src={post.thumbnailUrl || post.image} alt={post.caption || "Your published content"} loading="lazy" className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full items-center justify-center text-white/30">{post.kind === "short" ? <Play /> : post.kind === "video" ? <Video /> : <ImageIcon />}</div>
-                      )}
-                      <span className="absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-1 text-[10px] font-medium text-white">
-                        ♥ {compact(post.likes)}
-                      </span>
-                    </div>
-                    <p className="mt-1.5 line-clamp-2 text-[11px] text-white/65">{post.caption || "Untitled post"}</p>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <EmptyInsight>Your published posts will appear here when you share content.</EmptyInsight>
-            )}
+            <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Recent content</h2><button type="button" onClick={() => setTab("Content")} className="text-xs font-medium text-violet-300">View all</button></div>
+            {insightPosts.length ? <div className="-mx-3 flex snap-x gap-3 overflow-x-auto px-3 pb-2 sm:mx-0 sm:px-0">
+              {insightPosts.slice(0, 8).map((post) => <Link key={post.id} to="/dashboard" search={{ postId: post.id }} className="w-[112px] shrink-0 snap-start">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-xl border border-white/10 bg-[#181820]">{post.thumbnail_url || post.media_url ? <img src={post.thumbnail_url || post.media_url || ""} alt={post.caption || "Published content"} loading="lazy" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-white/30">{post.content_type === "reel" ? <Play /> : post.content_type === "video" ? <Video /> : <ImageIcon />}</div>}<span className="absolute bottom-2 left-2 rounded-full bg-black/75 px-2 py-1 text-[10px]">◉ {compact(post.view_count ?? 0)}</span></div>
+                <p className="mt-1.5 line-clamp-2 text-[11px] text-white/65">{post.caption || "Untitled content"}</p>
+              </Link>)}
+            </div> : <EmptyInsight>Your published content will appear here when you share it.</EmptyInsight>}
           </section>
         </div>
       )}
 
-      {!postId && tab === "Engagement" && (
+      {!postId && tab === "Performance" && (
         <div className="space-y-5">
-          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
-            <div className="flex items-center justify-between gap-3"><div><p className="text-xs text-white/55">Views over time</p><p className="mt-1 text-3xl font-bold tabular-nums">{viewsLoading ? "—" : compact(datedViewsTotal)}</p></div><Eye className="h-5 w-5 text-cyan-300" /></div>
-            {viewsLoading ? <div className="mt-4"><EmptyInsight>Loading view history…</EmptyInsight></div>
-              : dailyViews.length ? <ViewsChart data={dailyViews} />
-              : <div className="mt-4"><EmptyInsight>Daily view history will appear here as people view your posts. Older totals are not backfilled into dates.</EmptyInsight></div>}
-          </section>
-          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs text-white/55">Total dated interactions</p>
-                <p className="mt-1 text-3xl font-bold tabular-nums">{analyticsLoading ? "—" : compact(datedTotal)}</p>
-              </div>
-              <TrendingUp className="h-5 w-5 text-violet-300" />
-            </div>
-            {analyticsLoading ? (
-              <div className="mt-4"><EmptyInsight>Loading your engagement history…</EmptyInsight></div>
-            ) : analyticsError ? (
-              <div className="mt-4"><EmptyInsight>{analyticsError}</EmptyInsight></div>
-            ) : dailyEngagement.length ? (
-              <EngagementChart data={dailyEngagement} />
-            ) : (
-              <div className="mt-4"><EmptyInsight>There are no dated likes, comments or reposts on your published content in this period yet. New activity will appear here automatically.</EmptyInsight></div>
-            )}
-          </section>
-
           <section className="space-y-3">
-            <div>
-              <h2 className="text-sm font-semibold">Performance by format</h2>
-              <p className="mt-1 text-[11px] text-white/40">Actual likes, comments and reposts grouped by content type</p>
+            <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold">Performance over time</h2><p className="mt-1 text-[11px] text-white/40">Choose a metric to update the chart</p></div><TrendingUp className="h-5 w-5 text-violet-300" /></div>
+            <div className="flex snap-x gap-2 overflow-x-auto pb-1">
+              <button type="button" onClick={() => setPerformanceMetric("views")} className={`min-w-[125px] snap-start rounded-xl border p-3 text-left ${performanceMetric === "views" ? "border-violet-400 bg-violet-500/10" : "border-white/10 bg-[#14141B]"}`}><p className="text-[10px] text-white/45">Views</p><p className="mt-1 text-xl font-bold">{viewsLoading ? "—" : compact(datedViewsTotal)}</p><p className="mt-1 text-[10px] text-white/40">Daily unique viewers</p></button>
+              <button type="button" onClick={() => setPerformanceMetric("interactions")} className={`min-w-[125px] snap-start rounded-xl border p-3 text-left ${performanceMetric === "interactions" ? "border-violet-400 bg-violet-500/10" : "border-white/10 bg-[#14141B]"}`}><p className="text-[10px] text-white/45">Interactions</p><p className="mt-1 text-xl font-bold">{analyticsLoading ? "—" : compact(datedTotal)}</p><p className="mt-1 text-[10px] text-white/40">Likes, comments, reposts</p></button>
+              <div className="min-w-[125px] rounded-xl border border-white/10 bg-[#14141B] p-3"><p className="text-[10px] text-white/45">Followers</p><p className="mt-1 text-xl font-bold">{socialLoading ? "—" : compact(followers)}</p><p className="mt-1 text-[10px] text-white/40">Current total · no daily history</p></div>
             </div>
+            <div className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
+              {performanceMetric === "views" ? (viewsLoading ? <EmptyInsight>Loading view history…</EmptyInsight> : dailyViews.length ? <ViewsChart data={dailyViews} /> : <EmptyInsight>Daily view history will appear as signed-in viewers watch your content. Older totals are not backfilled into dates.</EmptyInsight>)
+                : (analyticsLoading ? <EmptyInsight>Loading interaction history…</EmptyInsight> : dailyEngagement.length ? <EngagementChart data={dailyEngagement} /> : <EmptyInsight>New likes, comments and reposts will appear here as activity is recorded.</EmptyInsight>)}
+            </div>
+          </section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
+            <h2 className="text-sm font-semibold">Followers vs. non-followers</h2><div className="mt-2"><EmptyInsight>Reach by follower relationship requires impression-level audience data, which is not connected yet. Nexora will not estimate this split.</EmptyInsight></div>
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold">Interactions by content format</h2>
             <div className="rounded-xl border border-white/[0.08] bg-[#14141B] p-4">
-              {analyticsLoading ? (
-                <p className="text-xs text-white/45">Loading format performance…</p>
-              ) : analyticsError ? (
-                <p className="text-xs text-white/45">Format analytics are unavailable right now.</p>
-              ) : (
-                formatPerformance.map(({ label, engagements, posts: postCount, icon: Icon }) => (
-                  <div key={label} className="mb-4 last:mb-0">
-                    <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-                      <span className="flex items-center gap-2 text-white/75"><Icon className="h-3.5 w-3.5 text-violet-300" />{label}</span>
-                      <span className="tabular-nums text-white/55">{compact(engagements)} engagements · {postCount} posts</span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                      <div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400 transition-all duration-500" style={{ width: `${engagements / formatMax * 100}%` }} />
-                    </div>
-                  </div>
-                ))
-              )}
+              {analyticsLoading ? <p className="text-xs text-white/45">Loading format performance…</p> : analyticsError ? <p className="text-xs text-white/45">Format analytics are unavailable right now.</p> : formatPerformance.map(({ label, engagements, posts: postCount, icon: Icon }) => <div key={label} className="mb-4 last:mb-0"><div className="mb-2 flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-2 text-white/75"><Icon className="h-3.5 w-3.5 text-violet-300" />{label}</span><span className="tabular-nums text-white/55">{compact(engagements)} interactions · {postCount} posts</span></div><div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-400 transition-all duration-500" style={{ width: `${engagements / formatMax * 100}%` }} /></div></div>)}
             </div>
           </section>
+          <section className="grid grid-cols-2 gap-2.5"><MetricCard label="Likes" value={compact(metrics.likes)} icon={Heart} /><MetricCard label="Comments" value={compact(metrics.comments)} icon={MessageCircle} /><MetricCard label="Shares" value={compact(metrics.shares)} icon={Share2} /><MetricCard label="Saves" value="—" icon={Bookmark} note="Save totals not connected" /></section>
+          <p className="text-[10px] text-white/35">Net follower history and unfollow events are not currently stored, so growth change is not inferred from today's follower count.</p>
+        </div>
+      )}
 
-          <section className="grid grid-cols-2 gap-2.5">
-            <MetricCard label="Likes" value={compact(metrics.likes)} icon={Heart} />
-            <MetricCard label="Comments" value={compact(metrics.comments)} icon={MessageCircle} />
-            <MetricCard label="Shares" value={compact(metrics.shares)} icon={Share2} />
-            <MetricCard label="Saves" value="—" icon={Bookmark} note="Post-save totals unavailable" />
-          </section>
+      {!postId && tab === "Content" && (
+        <div className="space-y-4">
+          <section className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Your content</h2><p className="mt-1 text-[11px] text-white/40">{contentRows.length} published items · real post counters</p></div><button type="button" onClick={() => {
+            const headers = ["Content ID","Type","Caption","Published","Views","Likes","Comments","Shares","Completed plays"];
+            const rows = contentRows.map((post) => [post.id,post.content_type,post.caption ?? "",post.created_at ?? "",post.view_count ?? 0,post.like_count ?? 0,post.comment_count ?? 0,post.share_count ?? 0,post.completion_count ?? 0]);
+            const csv = [headers,...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g,'""')}"`).join(",")).join("\n");
+            const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+            const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-content-analytics.csv"; anchor.click(); URL.revokeObjectURL(url);
+          }} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-violet-200"><Download className="h-3.5 w-3.5" /> Export CSV</button></section>
+          <div className="flex flex-wrap gap-2">{(["All","Reels","Videos","Posts","Live"] as const).map((format) => <button key={format} type="button" onClick={() => setContentFormat(format)} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${contentFormat === format ? "bg-violet-600 text-white" : "border border-white/10 bg-[#14141B] text-white/55"}`}>{format}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{([{key:"latest",label:"Latest"},{key:"views",label:"Top views"},{key:"shares",label:"Most shared"},{key:"retention",label:"Completed plays"}] as const).map(({key,label}) => <button key={key} type="button" onClick={() => setContentSort(key)} className={`rounded-full border px-3 py-1.5 text-[11px] ${contentSort === key ? "border-violet-400/60 bg-violet-500/10 text-violet-200" : "border-white/10 text-white/50"}`}>{label}</button>)}</div>
+          <div className="space-y-2">{contentRows.length ? contentRows.map((post) => <Link key={post.id} to="/dashboard" search={{postId:post.id}} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#14141B] p-2.5">
+            <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/5">{post.thumbnail_url || post.media_url ? <img src={post.thumbnail_url || post.media_url || ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/35">{post.content_type === "reel" ? <Play className="h-5 w-5" /> : <Video className="h-5 w-5" />}</div>}</div>
+            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{post.caption || `Your ${post.content_type}`}</p><span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-[9px] text-white/55">{post.content_type}</span></div><p className="mt-1 text-[10px] text-white/40">{post.created_at ? new Date(post.created_at).toLocaleDateString() : "Date unavailable"} · {compact(post.view_count ?? 0)} views</p><div className="mt-1 flex flex-wrap gap-3 text-[10px] text-white/50"><span>♥ {compact(post.like_count ?? 0)}</span><span>▤ {compact(post.comment_count ?? 0)}</span><span>↗ {compact(post.share_count ?? 0)}</span><span>✓ {compact(post.completion_count ?? 0)} completed plays</span></div></div>
+          </Link>) : <EmptyInsight>No content matches this filter yet.</EmptyInsight>}</div>
+          <p className="text-[10px] text-white/35">Average watch time and completion percentage are not yet available as reliable analytics. Completed plays are shown as a raw counter only.</p>
         </div>
       )}
 
       {!postId && tab === "Audience" && (
         <div className="space-y-4">
-          <section className="grid grid-cols-2 gap-2.5">
-            <MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} />
-            <MetricCard label="Following" value={socialLoading ? "—" : compact(following)} icon={Users} />
-          </section>
-          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
-            <h2 className="mb-2 text-sm font-semibold">Follower composition</h2>
-            <EmptyInsight>Follower vs. non-follower reach requires impression-level audience analytics, which are not connected yet.</EmptyInsight>
-          </section>
-          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
-            <h2 className="mb-2 text-sm font-semibold">Top cities and countries</h2>
-            <EmptyInsight>Location insights are not collected. Nexora will only show audience geography when reliable, privacy-safe analytics are available.</EmptyInsight>
-          </section>
-          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
-            <h2 className="mb-2 text-sm font-semibold">Most active times</h2>
-            <EmptyInsight>Audience activity by hour is not available yet.</EmptyInsight>
+          <section className="grid grid-cols-2 gap-2.5"><MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current total" /><MetricCard label="Following" value={socialLoading ? "—" : compact(following)} icon={Users} /></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4"><h2 className="mb-2 text-sm font-semibold">Audience discovery</h2><EmptyInsight>Follower vs. non-follower reach and traffic sources (Reels Feed, Explore, Search, External Links and Messages) need impression-attribution events. Those sources are not tracked yet.</EmptyInsight></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4"><h2 className="mb-2 text-sm font-semibold">Top locations</h2><EmptyInsight>Country and city insights are not collected. Nexora will only show geography when privacy-safe, reliable audience data is available.</EmptyInsight></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4"><h2 className="mb-2 text-sm font-semibold">Age & gender</h2><EmptyInsight>Demographic breakdowns are not collected. No demographic estimates are displayed.</EmptyInsight></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4"><div className="flex items-center gap-2"><Timer className="h-4 w-4 text-violet-300" /><h2 className="text-sm font-semibold">Best time to post · EAT (GMT+03:00)</h2></div><div className="mt-2"><EmptyInsight>Hourly audience activity is not available yet, so Nexora cannot recommend a peak posting window.</EmptyInsight></div></section>
+        </div>
+      )}
+
+      {glossaryOpen && (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" role="presentation" onClick={() => setGlossaryOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="metric-glossary-title" onClick={(event) => event.stopPropagation()} className="max-h-[82dvh] w-full max-w-xl overflow-hidden rounded-t-3xl border border-white/10 bg-[#111118] shadow-2xl sm:rounded-3xl">
+            <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-white/20 sm:hidden" />
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-4"><div><h2 id="metric-glossary-title" className="text-base font-bold">Metric glossary</h2><p className="mt-1 text-[11px] text-white/45">What each number means and how to use it</p></div><button type="button" onClick={() => setGlossaryOpen(false)} className="rounded-full border border-white/10 px-3 py-1.5 text-xs">Close</button></div>
+            <div className="grid grid-cols-4 gap-1 border-b border-white/10 p-2">{(["Home","Performance","Content","Audience"] as const).map((item) => <button key={item} type="button" onClick={() => setGlossaryTab(item)} className={`rounded-lg px-1 py-2 text-[10px] font-semibold ${glossaryTab === item ? "bg-violet-600 text-white" : "text-white/45"}`}>{item}</button>)}</div>
+            <div className="max-h-[55dvh] space-y-3 overflow-y-auto p-4 text-sm">
+              {glossaryTab === "Home" && <><div><p className="font-semibold">Creator earnings</p><p className="mt-1 text-xs leading-relaxed text-white/55">Your creator share recorded in the verified earnings ledger, shown in KES. It is not the gross payment amount.</p><p className="mt-1 text-[11px] text-violet-300">Tip: Check the wallet for available balance and payout actions.</p></div><div><p className="font-semibold">Followers</p><p className="mt-1 text-xs text-white/55">The current number of accounts following your profile.</p><p className="mt-1 text-[11px] text-violet-300">Tip: Invite viewers to follow at the end of useful content.</p></div></>}
+              {glossaryTab === "Performance" && <><div><p className="font-semibold">Views</p><p className="mt-1 text-xs text-white/55">Unique signed-in viewers counted at most once per post per UTC day. Daily history only includes recorded events.</p><p className="mt-1 text-[11px] text-violet-300">Tip: Compare view spikes with the posts you published on those dates.</p></div><div><p className="font-semibold">Interactions</p><p className="mt-1 text-xs text-white/55">Likes, comments and reposts recorded on your published posts.</p><p className="mt-1 text-[11px] text-violet-300">Tip: Make the next action clear—ask a focused question or invite a share.</p></div><div><p className="font-semibold">Net followers</p><p className="mt-1 text-xs text-white/55">Follows gained minus unfollows. Nexora does not yet store the daily follow/unfollow history needed to calculate this trend.</p></div></>}
+              {glossaryTab === "Content" && <><div><p className="font-semibold">Completed plays</p><p className="mt-1 text-xs text-white/55">The raw completed-play counter saved for an item. It is not a completion percentage or average watch time.</p><p className="mt-1 text-[11px] text-violet-300">Tip: Use the counter to compare content cautiously until watch-time analytics are available.</p></div><div><p className="font-semibold">Shares</p><p className="mt-1 text-xs text-white/55">Share count stored on the published content record.</p><p className="mt-1 text-[11px] text-violet-300">Tip: Make content easy to send to a friend who would find it useful.</p></div></>}
+              {glossaryTab === "Audience" && <><div><p className="font-semibold">Audience locations and active times</p><p className="mt-1 text-xs text-white/55">These require privacy-safe audience attribution and hourly activity events. They are not available yet.</p><p className="mt-1 text-[11px] text-violet-300">Tip: Ask your community when they prefer new posts while Nexora builds these insights.</p></div><div><p className="font-semibold">Traffic sources</p><p className="mt-1 text-xs text-white/55">The entry point that led someone to your content, such as Reels Feed, Explore, Search, an external link or a message. Source attribution is not yet tracked.</p></div></>}
+            </div>
           </section>
         </div>
       )}
