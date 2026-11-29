@@ -36,6 +36,7 @@ function PromoteContentPage() {
   const [payment, setPayment] = useState("wallet");
   const [walletBalance, setWalletBalance] = useState(0);
   const [launching, setLaunching] = useState(false);
+  const [launchRequestId, setLaunchRequestId] = useState("");
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [campaignStats, setCampaignStats] = useState<Record<string, any>>({});
   const [campaignError, setCampaignError] = useState("");
@@ -67,6 +68,7 @@ function PromoteContentPage() {
     void load(); return () => { cancelled = true; };
   }, [ready, user?.id]);
   const selected = useMemo(() => posts.find(p => p.id === selectedId) ?? null, [posts, selectedId]);
+  useEffect(() => { setLaunchRequestId(""); }, [selectedId, goal, budget, days, targeting]);
   useEffect(() => { if (ready && user?.id) void refreshCampaigns(); }, [ready, user?.id]);
   useEffect(() => {
     if (!user?.id) return;
@@ -87,11 +89,14 @@ function PromoteContentPage() {
     if (!selected || launching) return;
     setLaunching(true);
     try {
-      const input = { postId: selected.id, dailyBudget: budget, durationDays: days, goal: goal as "views" | "profile" | "messages" | "pin", targeting, requestId: crypto.randomUUID() };
+      const requestId = launchRequestId || crypto.randomUUID();
+      setLaunchRequestId(requestId);
+      const input = { postId: selected.id, dailyBudget: budget, durationDays: days, goal: goal as "views" | "profile" | "messages" | "pin", targeting, requestId };
       if (payment === "wallet") {
         const result = await walletLaunch({ data: input });
         if (!result.success) throw new Error(result.error ?? "Could not launch campaign.");
         toast.success(`Campaign launched. Budget ${fmtKES(totalBudget)} plus commission ${fmtKES(Math.round(totalBudget * 10) / 100)} charged. Your budget is reserved for delivery.`);
+        setLaunchRequestId("");
         setTab("campaigns");
         await refreshCampaigns();
       } else {
