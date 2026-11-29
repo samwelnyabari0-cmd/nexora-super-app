@@ -6,7 +6,7 @@ import {
   ShieldAlert, ShieldCheck, Sparkles, UserRound, Wallet, Wifi, Accessibility,
   Share2, VolumeX, Clock3, type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useWorkspace, type Preferences } from "@/features/core/workspace";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/settings")({
 });
 
 type Report = { target_id: string; reason: string; status: string; created_at?: string };
-type SettingGroupProps = { title: string; subtitle: string; icon: LucideIcon; tint: string; children: React.ReactNode; defaultOpen?: boolean };
+type SettingGroupProps = { title: string; subtitle: string; icon: LucideIcon; tint: string; children: ReactNode; defaultOpen?: boolean };
 
 function SettingGroup({ title, subtitle, icon: Icon, tint, children, defaultOpen = false }: SettingGroupProps) {
   return (
