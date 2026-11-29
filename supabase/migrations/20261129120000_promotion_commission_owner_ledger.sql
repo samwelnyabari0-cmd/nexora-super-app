@@ -49,6 +49,7 @@ begin
   if jsonb_typeof(coalesce(p_targeting,'{}'::jsonb)) <> 'object' then raise exception 'Invalid audience targeting.'; end if;
   if not exists(select 1 from public.user_media_posts m where m.id=p_post_id and m.user_id=v_user and m.audience='public') then raise exception 'Choose your own published public post.'; end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text || ':' || p_request_id::text, 0));
   perform 1 from public.profiles where id=v_user for update;
   select id into v_id from public.boost_campaigns where owner_id=v_user and request_id=p_request_id;
   if v_id is not null then return v_id; end if;
@@ -91,6 +92,7 @@ begin
   if p_goal not in ('views','profile','messages','pin') then raise exception 'Invalid campaign goal.'; end if;
   if jsonb_typeof(coalesce(p_targeting,'{}'::jsonb)) <> 'object' then raise exception 'Invalid audience targeting.'; end if;
   if not exists(select 1 from public.user_media_posts m where m.id=p_post_id and m.user_id=v_user and m.audience='public') then raise exception 'Choose your own published public post.'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(v_user::text || ':' || p_request_id::text, 0));
   select id into v_id from public.boost_campaigns where owner_id=v_user and request_id=p_request_id;
   if v_id is not null then return v_id; end if;
 
