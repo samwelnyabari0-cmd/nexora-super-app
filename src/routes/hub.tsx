@@ -12,6 +12,7 @@ import {
   Pencil,
   X,
   Sparkles,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, DemoBadge, Panel } from "@/components/nexora/ui";
@@ -148,7 +149,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
     <div className="mx-auto max-w-3xl">
       {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" || moduleId === "tools" || moduleId === "focus" || moduleId === "workflow" ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
-          <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
+          <Link to="/hub" search={{}} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-violet-300/40 bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-violet-950/20 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"><ArrowLeft className="h-4 w-4 stroke-[2.75]" aria-hidden="true" /><span>Store</span></Link>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
             {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : moduleId === "tools" ? <span className="px-3 py-1 text-xs font-semibold text-cyan-300">ShareTab</span> : moduleId === "focus" ? <span className="px-3 py-1 text-xs font-semibold text-violet-300">DeepPulse</span> : moduleId === "workflow" ? <span className="px-3 py-1 text-xs font-semibold text-indigo-300">TaskForge</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
           </div>
@@ -168,7 +169,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
       ) : (
         <>
           <div className="mb-4 flex items-center justify-between gap-3">
-            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium hover:bg-muted">← Mini-App Store</Link>
+            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border border-violet-300/40 bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-2.5 text-sm font-bold text-white shadow-md shadow-violet-950/20 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"><ArrowLeft className="h-4 w-4 stroke-[2.75]" aria-hidden="true" /><span>Mini-App Store</span></Link>
             <DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>
           </div>
           <div className="mb-4 rounded-2xl border bg-card p-4">
@@ -399,7 +400,7 @@ function Notes({
           const note = activeNotes.find((item) => item.id === openedNoteId);
           if (!note) return (
             <div className="space-y-3">
-              <Button size="sm" variant="outline" onClick={() => setOpenedNoteId(null)}>← All notes</Button>
+              <Button size="sm" onClick={() => setOpenedNoteId(null)} className="border border-violet-300/40 bg-gradient-to-r from-violet-600 to-indigo-600 font-semibold text-white shadow-sm hover:brightness-110 focus-visible:ring-2 focus-visible:ring-violet-300"><ArrowLeft className="mr-2 h-4 w-4 stroke-[2.75]" aria-hidden="true" />All notes</Button>
               <p className="text-sm text-muted-foreground">This note is no longer in the current list.</p>
             </div>
           );
