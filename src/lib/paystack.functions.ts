@@ -684,7 +684,7 @@ export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
     const amount = budgetAmount + commissionAmount;
     try {
       const origin = getRequestHeader("origin") ?? "https://samwelnyabari0-cmd-nexora-super-app.vercel.app";
-      const reference = `nx-boost-${String(campaignId).replaceAll("-", "").slice(0, 20)}-${Date.now().toString(36)}`;
+      const reference = `nx-boost-${String(campaignId).replaceAll("-", "").slice(0, 28)}`;
       const result = await paystack("/transaction/initialize", {
         method: "POST",
         body: JSON.stringify({
