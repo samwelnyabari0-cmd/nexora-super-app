@@ -18,7 +18,7 @@ export function SponsoredBoostReel() {
   const [media, setMedia] = useState("");
   const [poster, setPoster] = useState("");
   const [failed, setFailed] = useState(false);
-  const cardRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLElement | null>(null);
   const recorded = useRef(false);
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function SponsoredBoostReel() {
         resolve(row.media_url, row.media_storage_key, row.media_storage_provider, row.post_id, "media"),
         resolve(row.thumbnail_url, row.thumbnail_storage_key, row.thumbnail_storage_provider, row.post_id, "thumbnail"),
       ]);
-      if (active) { setMedia(src); setPoster(thumb); }
+      if (active) { setMedia(src ?? ""); setPoster(thumb ?? ""); }
     }).catch(() => undefined);
     return () => { active = false; };
   }, [user?.id]);
