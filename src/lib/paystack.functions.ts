@@ -647,7 +647,7 @@ export const launchWalletBoost = createServerFn({ method: "POST" })
     targeting: z.record(z.string(), z.unknown()).default({}),
   }).parse(input))
   .handler(async ({ data, context }) => {
-    const { data: campaignId, error } = await context.supabase.rpc("create_wallet_boost_campaign", {
+    const { data: campaignId, error } = await (context.supabase as any).rpc("create_wallet_boost_campaign", {
       p_post_id: data.postId, p_daily_budget: data.dailyBudget,
       p_duration_days: data.durationDays, p_goal: data.goal, p_targeting: data.targeting,
     });
@@ -667,7 +667,7 @@ export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const email = (context.claims as Record<string, unknown> | undefined)?.email;
     if (typeof email !== "string" || !email.includes("@")) return { success: false, error: "A valid account email is required for Paystack checkout." };
-    const { data: campaignId, error } = await context.supabase.rpc("create_pending_paystack_boost_campaign", {
+    const { data: campaignId, error } = await (context.supabase as any).rpc("create_pending_paystack_boost_campaign", {
       p_post_id: data.postId, p_daily_budget: data.dailyBudget,
       p_duration_days: data.durationDays, p_goal: data.goal, p_targeting: data.targeting,
     });
