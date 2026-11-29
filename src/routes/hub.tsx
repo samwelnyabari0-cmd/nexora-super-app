@@ -146,7 +146,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" || moduleId === "tools" || moduleId === "focus" ? (
+      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" || moduleId === "tools" || moduleId === "focus" || moduleId === "workflow" ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
           <Link to="/hub" search={{}} className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">← Store</Link>
           <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
@@ -837,57 +837,136 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
     </div>
   );
 }
+type StagedStep = { id: string; text: string; keep: boolean; effort: string; tag: string; dueDate: string };
+function splitWorkflowText(value: string): string[] {
+  const cleaned = value
+    .replace(/\\b(um+|uh+|you know|basically|like)\\b/gi, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+  if (!cleaned) return [];
+  const pieces = cleaned
+    .replace(/\\s+(?=(?:[-*•]|\\d+[.)])\\s*)/g, "\\n")
+    .split(/\\n+|(?<=[.!?])\\s+|\\s+then\\s+|\\s+and\\s+(?=(?:call|email|send|buy|book|pay|finish|review|write|plan|schedule|fix|check|follow up|create|design|draft|open|visit|pick|collect|prepare|submit|research|outline|publish|test|deploy|install|download|update|cancel|renew|order|clean|organise|organize|meet|message|contact|compare|choose|set up)\\b)/i);
+  const verbs = /^(?:call|email|send|buy|book|pay|finish|review|write|plan|schedule|fix|check|follow up|create|design|draft|open|visit|pick|collect|prepare|submit|research|outline|publish|test|deploy|install|download|update|cancel|renew|order|clean|organise|organize|meet|message|contact|compare|choose|set up|launch|build|find|apply|read|watch|make|share|confirm|register|complete|start|ask|request|upload|record|edit|check)\\b/i;
+  return [...new Set(pieces.map((piece) => piece
+    .replace(/^\\s*(?:[-*•]\\s*|\\d+[.)]\\s*|\\[[ xX]\\]\\s*|todo:?\\s*)/i, "")
+    .replace(/^[,;:\\s]+|[,;:\\s]+$/g, "")
+    .trim())
+    .filter((piece) => piece.length > 2 && verbs.test(piece)))];
+}
+function guessEffort(text: string): string {
+  if (/\\b(call|email|message|text|send|pay|buy|book)\\b/i.test(text)) return "Quick";
+  if (/\\b(launch|build|design|write|draft|review|research|prepare|organise|organize)\\b/i.test(text)) return "30m";
+  return "15m";
+}
 function Workflow({ update }: { update: Update }) {
   const [text, setText] = useState("");
-  const [out, setOut] = useState<string[] | null>(null);
+  const [mode, setMode] = useState<"steps" | "goal">("steps");
+  const [staged, setStaged] = useState<StagedStep[]>([]);
+  const [listening, setListening] = useState(false);
+  const [showRecent, setShowRecent] = useState(false);
+  const [recent, setRecent] = useState<{ id: string; at: number; titles: string[] }[]>([]);
+  const [lastCommit, setLastCommit] = useState<{ ids: string[]; batch: { id: string; at: number; titles: string[] } } | null>(null);
+  const makeStep = (value: string): StagedStep => ({ id: newId(), text: value, keep: true, effort: guessEffort(value), tag: "", dueDate: "" });
+  const run = () => {
+    const extracted = mode === "goal"
+      ? (text.trim() ? [
+          "Define the outcome and success criteria",
+          "Break the goal into small milestones",
+          "Gather the tools, information and resources",
+          "Complete the first milestone",
+          "Review progress and finish the next milestone",
+        ] : [])
+      : splitWorkflowText(text);
+    if (!extracted.length) { setStaged([]); toast.error("No clear action steps found. Try starting with a verb such as call, buy, create or send."); return; }
+    setStaged(extracted.map(makeStep));
+    toast.success(extracted.length + " steps ready to review");
+  };
+  const edit = (id: string, patch: Partial<StagedStep>) => setStaged((items) => items.map((item) => item.id === id ? { ...item, ...patch } : item));
+  const move = (index: number, delta: number) => setStaged((items) => {
+    const next = [...items]; const target = index + delta;
+    if (target < 0 || target >= next.length) return items;
+    [next[index], next[target]] = [next[target], next[index]];
+    return next;
+  });
+  const commit = () => {
+    const approved = staged.filter((step) => step.keep && step.text.trim());
+    if (!approved.length) return;
+    const tasks = approved.map((step) => ({
+      id: newId(), text: step.text.trim(), done: false,
+      priority: /urgent|asap|today/i.test(step.tag + " " + step.text) ? "high" as const : "medium" as const,
+      tag: step.tag.trim() || undefined,
+      dueDate: step.dueDate || undefined,
+    }));
+    const batch = { id: newId(), at: Date.now(), titles: tasks.map((task) => task.text) };
+    update((data) => ({ ...data, tasks: [...tasks, ...data.tasks] }));
+    setLastCommit({ ids: tasks.map((task) => task.id), batch });
+    setRecent((items) => [batch, ...items].slice(0, 5));
+    toast.success(tasks.length + " steps added to MindGrid Tasks");
+    setStaged([]); setText("");
+  };
+  const undo = () => {
+    if (!lastCommit) return;
+    const ids = new Set(lastCommit.ids);
+    update((data) => ({ ...data, tasks: data.tasks.filter((task) => !ids.has(task.id)) }));
+    setRecent((items) => items.filter((batch) => batch.id !== lastCommit.batch.id));
+    setLastCommit(null);
+    toast.success("Last TaskForge commit undone");
+  };
+  const approvedCount = staged.filter((step) => step.keep && step.text.trim()).length;
   return (
-    <>
-      <Title brandId="workflow">Micro-workflows</Title>
-      <p className="mb-2 text-xs text-muted-foreground">
-        Voice or text → Extract action items → Tasks. Runs locally; nothing saves until you commit.
-      </p>
-      <div className="flex gap-2">
-        <textarea
-          aria-label="Workflow input"
-          rows={3}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Dictate or type: call the landlord. - buy data bundle"
-          className={input}
-        />
-        <VoiceButton onText={(t) => setText((x) => `${x} ${t}`.trim())} />
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><p className="text-xs text-muted-foreground">Dictate or type a goal → review steps → commit</p></div>
+        <span className="rounded-full border border-violet-400/30 bg-violet-500/10 px-2 py-1 text-[10px] text-violet-300">Local draft</span>
       </div>
-      <div className="mt-2 flex gap-2">
-        <Button
-          variant="outline"
-          disabled={!text.trim()}
-          onClick={() => setOut(extractTasks(text))}
-        >
-          Run
-        </Button>
-        <Button
-          disabled={!out?.length}
-          onClick={() => {
-            update((d) => ({
-              ...d,
-              tasks: [...out!.map((t) => ({ id: newId(), text: t, done: false })), ...d.tasks],
-            }));
-            toast.success("Committed to Tasks");
-            setOut(null);
-            setText("");
-          }}
-        >
-          Commit
-        </Button>
-      </div>
-      {out && (
-        <p className="mt-2 text-sm">
-          {out.length
-            ? out.join(" · ")
-            : "No action items found. Start lines with '-' or a verb like call, buy, send."}
-        </p>
+      <section className="space-y-3 rounded-2xl border bg-card p-3 shadow-sm">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1">
+          <button type="button" aria-pressed={mode === "steps"} onClick={() => { setMode("steps"); setStaged([]); }} className={"rounded-lg px-2 py-2 text-xs font-semibold " + (mode === "steps" ? "bg-violet-600 text-white shadow" : "text-muted-foreground")}>Extract Steps</button>
+          <button type="button" aria-pressed={mode === "goal"} onClick={() => { setMode("goal"); setStaged([]); }} className={"rounded-lg px-2 py-2 text-xs font-semibold " + (mode === "goal" ? "bg-violet-600 text-white shadow" : "text-muted-foreground")}>Break Down Goal</button>
+        </div>
+        <div className="relative">
+          <textarea aria-label="TaskForge goal or brain dump" rows={3} value={text} onChange={(event) => setText(event.target.value)} placeholder={mode === "goal" ? "What do you want to achieve? e.g. Launch Nexora landing page" : "Dictate or type: call the landlord. - buy data bundle"} className={input + " min-h-24 resize-y pr-12"} />
+          <div className="absolute bottom-2 right-2"><VoiceButton onText={(value) => setText((current) => (current ? current + "\\n" : "") + value)} onListeningChange={setListening} /></div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={"text-[10px] " + (listening ? "text-rose-400" : "text-muted-foreground")}>{listening ? "● Listening..." : "Voice input available"}</span>
+          <span className="ml-auto text-[10px] text-muted-foreground">{text.trim() ? text.trim().split(/\\s+/).length : 0} words</span>
+        </div>
+        <div className="flex gap-2">
+          <Button disabled={!text.trim()} onClick={run} className="bg-gradient-to-r from-[#7C3AED] to-[#4F46E5] text-white hover:brightness-110">Run · Preview steps</Button>
+          <Button variant="ghost" disabled={!text && !staged.length} onClick={() => { setText(""); setStaged([]); }}>Clear</Button>
+        </div>
+      </section>
+      {staged.length > 0 && (
+        <section className="animate-in slide-in-from-top-2 duration-300 space-y-3 rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-500/5 to-indigo-500/5 p-3">
+          <div className="flex items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Review staged steps</h3><p className="text-[10px] text-muted-foreground">Edit, reorder or remove anything before it reaches MindGrid.</p></div><span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-300">{approvedCount} kept</span></div>
+          <div className="space-y-2">
+            {staged.map((step, index) => (
+              <article key={step.id} className={"rounded-xl border bg-background/80 p-2.5 transition-all " + (step.keep ? "border-border" : "opacity-45")}>
+                <div className="flex items-start gap-2">
+                  <label className="flex items-center gap-2 pt-2"><input type="checkbox" checked={step.keep} onChange={(event) => edit(step.id, { keep: event.target.checked })} aria-label={"Keep step " + (index + 1)} /><span className="rounded-md bg-violet-500/10 px-1.5 py-1 text-[10px] font-bold tabular-nums text-violet-300">{String(index + 1).padStart(2, "0")}</span></label>
+                  <input aria-label={"Edit step " + (index + 1)} value={step.text} onChange={(event) => edit(step.id, { text: event.target.value })} className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-2 text-xs" />
+                  <button type="button" aria-label={"Remove step " + (index + 1)} onClick={() => setStaged((items) => items.filter((item) => item.id !== step.id))} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted">×</button>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-7">
+                  <span className="rounded-full bg-muted px-2 py-1 text-[10px]">{step.effort}</span>
+                  <input aria-label={"Tag for step " + (index + 1)} value={step.tag} onChange={(event) => edit(step.id, { tag: event.target.value })} placeholder="Tag (e.g. Errands, Urgent)" className="w-32 rounded-full border bg-background px-2 py-1 text-[10px]" />
+                  <input aria-label={"Target date for step " + (index + 1)} type="date" value={step.dueDate} onChange={(event) => edit(step.id, { dueDate: event.target.value })} className="rounded-full border bg-background px-2 py-1 text-[10px]" />
+                  <div className="ml-auto flex gap-1"><button type="button" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Move step up" className="rounded border px-2 py-1 text-[10px] disabled:opacity-30">↑</button><button type="button" disabled={index === staged.length - 1} onClick={() => move(index, 1)} aria-label="Move step down" className="rounded border px-2 py-1 text-[10px] disabled:opacity-30">↓</button></div>
+                </div>
+              </article>
+            ))}
+          </div>
+          <Button block disabled={!approvedCount} onClick={commit} className="w-full bg-gradient-to-r from-[#7C3AED] to-[#4F46E5] text-white hover:brightness-110">Commit {approvedCount} Steps to Tasks</Button>
+        </section>
       )}
-    </>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => setShowRecent((value) => !value)} className="text-xs font-semibold text-muted-foreground">Recent workflows ({recent.length}) {showRecent ? "▲" : "▼"}</button>
+        {lastCommit && <Button size="sm" variant="outline" onClick={undo}>Undo last commit</Button>}
+      </div>
+      {showRecent && <section className="space-y-2 rounded-xl border p-3">{recent.length ? recent.map((batch) => <article key={batch.id} className="text-xs"><div className="flex justify-between gap-2"><strong>{batch.titles.length} tasks</strong><span className="text-muted-foreground">{new Date(batch.at).toLocaleString()}</span></div><p className="mt-1 text-muted-foreground">{batch.titles.join(" · ")}</p></article>) : <p className="text-xs text-muted-foreground">Committed workflows will appear here.</p>}</section>}
+    </div>
   );
 }
 
@@ -899,44 +978,33 @@ type SpeechCtor = new () => {
   onend: () => void;
   start(): void;
 };
-function VoiceButton({ onText }: { onText: (t: string) => void }) {
+function VoiceButton({ onText, onListeningChange }: { onText: (t: string) => void; onListeningChange?: (value: boolean) => void }) {
   const [on, setOn] = useState(false);
+  const recognition = useRef<InstanceType<SpeechCtor> | null>(null);
   const Ctor = useMemo<SpeechCtor | undefined>(
-    () =>
-      typeof window === "undefined"
-        ? undefined
-        : ((window as unknown as Record<string, SpeechCtor>).SpeechRecognition ??
-          (window as unknown as Record<string, SpeechCtor>).webkitSpeechRecognition),
+    () => typeof window === "undefined" ? undefined : ((window as unknown as Record<string, SpeechCtor>).SpeechRecognition ?? (window as unknown as Record<string, SpeechCtor>).webkitSpeechRecognition),
     [],
   );
   const start = () => {
-    if (!Ctor) {
-      toast.error("Voice input isn't supported in this browser — type instead.");
-      return;
+    if (on) { recognition.current?.stop(); setOn(false); onListeningChange?.(false); return; }
+    if (!Ctor) { toast.error("Voice input isn't supported here. Allow microphone access or type instead."); return; }
+    try {
+      const r = new Ctor();
+      recognition.current = r;
+      r.lang = "en-KE";
+      r.interimResults = false;
+      r.onresult = (event) => onText(event.results[0]?.[0].transcript ?? "");
+      r.onerror = (event) => {
+        toast.error(event.error === "not-allowed" ? "Microphone permission denied. Enable microphone access in browser settings." : "Voice input failed. You can type instead.");
+        setOn(false); onListeningChange?.(false);
+      };
+      r.onend = () => { setOn(false); onListeningChange?.(false); recognition.current = null; };
+      r.start();
+      setOn(true); onListeningChange?.(true);
+    } catch {
+      toast.error("Could not start the microphone. Check permission and try typing instead.");
+      setOn(false); onListeningChange?.(false);
     }
-    const r = new Ctor();
-    r.lang = "en-KE";
-    r.interimResults = false;
-    r.onresult = (e) => onText(e.results[0]?.[0].transcript ?? "");
-    r.onerror = (e) =>
-      toast.error(
-        e.error === "not-allowed"
-          ? "Microphone permission denied."
-          : "Voice input failed — type instead.",
-      );
-    r.onend = () => setOn(false);
-    setOn(true);
-    r.start();
   };
-  return (
-    <Button
-      type="button"
-      variant={on ? "default" : "outline"}
-      size="icon"
-      aria-label="Voice input"
-      onClick={start}
-    >
-      <Mic className="h-4 w-4" />
-    </Button>
-  );
-} 
+  return <Button type="button" variant={on ? "default" : "outline"} size="icon" aria-label={on ? "Stop voice input" : "Voice input"} onClick={start} className={on ? "animate-pulse border-rose-400 bg-rose-500 text-white" : ""}><Mic className="h-4 w-4" /></Button>;
+}
