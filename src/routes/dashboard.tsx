@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type PointerEvent, type ReactNode } from "react";
 import {
   ArrowLeft, Users, FileText, Heart, MessageCircle, Share2, Bookmark,
-  TrendingUp, Play, Image as ImageIcon, Video, Clock3, Eye, Wallet,
-  Download, Info, Sparkles, CalendarDays, Timer, ArrowUpRight, Radio,
+  TrendingUp, Play, Image as ImageIcon, Video, Clock3, Eye, Wallet, ShieldCheck,
+  Download, Info, Sparkles, CalendarDays, Timer, ArrowUpRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/features/core/store";
@@ -282,7 +282,7 @@ function Dashboard() {
   const [earnings, setEarnings] = useState({ total: 0, subscriptions: 0, tips: 0 });
   const [earningsLoading, setEarningsLoading] = useState(true);
   const [insightPosts, setInsightPosts] = useState<InsightPost[]>([]);
-  const [period, setPeriod] = useState("all");
+  const [period, setPeriod] = useState("30");
   const [dailyEngagement, setDailyEngagement] = useState<DailyPoint[]>([]);
   const [dailyViews, setDailyViews] = useState<DailyPoint[]>([]);
   const [insightPost, setInsightPost] = useState<InsightPost | null>(null);
@@ -639,12 +639,12 @@ function Dashboard() {
           </section>
 
           <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
-            <div className="flex items-center justify-between gap-2"><div><p className="text-xs text-white/50">Live earnings & wallet</p><p className="mt-1 text-2xl font-bold tabular-nums">{earningsLoading ? "—" : fmtKes(earnings.total)}</p></div><Wallet className="h-6 w-6 text-emerald-300" /></div>
+            <div className="flex items-center justify-between gap-2"><div><p className="text-xs text-white/50">Verified creator earnings & wallet</p><p className="mt-1 text-2xl font-bold tabular-nums">{earningsLoading ? "—" : fmtKes(earnings.total)}</p></div><Wallet className="h-6 w-6 text-emerald-300" /></div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <div><p className="text-[10px] text-white/45">Subscriptions</p><p className="mt-1 text-sm font-semibold">{earningsLoading ? "—" : fmtKes(earnings.subscriptions)}</p></div>
               <div><p className="text-[10px] text-white/45">Tips</p><p className="mt-1 text-sm font-semibold">{earningsLoading ? "—" : fmtKes(earnings.tips)}</p></div>
             </div>
-            <p className="mt-3 text-[10px] text-white/40">Creator share recorded in the verified earnings ledger. Paystack / M-Pesa processing fees and payout eligibility are handled separately.</p>
+            <p className="mt-3 text-[10px] text-white/40">All-time creator share recorded in the verified earnings ledger. Paystack / M-Pesa processing fees and payout eligibility are handled separately.</p>
             <Link to="/wallet" className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white">Open wallet <ArrowUpRight className="h-4 w-4" /></Link>
           </section>
 
@@ -705,7 +705,7 @@ function Dashboard() {
             const csv = [headers,...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g,'""')}"`).join(",")).join("\n");
             const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
             const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-content-analytics.csv"; anchor.click(); URL.revokeObjectURL(url);
-          }} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-violet-200"><Download className="h-3.5 w-3.5" /> Export CSV</button></section>
+          }} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-violet-200"><Download className="h-3.5 w-3.5" /> Export CSV</button><button type="button" onClick={() => window.print()} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/65"><FileText className="h-3.5 w-3.5" /> Print / PDF</button></section>
           <div className="flex flex-wrap gap-2">{(["All","Reels","Videos","Posts","Live"] as const).map((format) => <button key={format} type="button" onClick={() => setContentFormat(format)} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${contentFormat === format ? "bg-violet-600 text-white" : "border border-white/10 bg-[#14141B] text-white/55"}`}>{format}</button>)}</div>
           <div className="flex flex-wrap gap-2">{([{key:"latest",label:"Latest"},{key:"views",label:"Top views"},{key:"shares",label:"Most shared"},{key:"retention",label:"Completed plays"}] as const).map(({key,label}) => <button key={key} type="button" onClick={() => setContentSort(key)} className={`rounded-full border px-3 py-1.5 text-[11px] ${contentSort === key ? "border-violet-400/60 bg-violet-500/10 text-violet-200" : "border-white/10 text-white/50"}`}>{label}</button>)}</div>
           <div className="space-y-2">{contentRows.length ? contentRows.map((post) => <Link key={post.id} to="/dashboard" search={{postId:post.id}} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#14141B] p-2.5">
