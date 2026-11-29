@@ -10,6 +10,7 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { saveCommuteMedia } from "@/lib/offline-storage";
+import { SponsoredBoostReel } from "@/components/nexora/SponsoredBoostReel";
 
 type ComedyReelVideo = { provider_id: string; match_label: string; source_name: string; thumbnail_url: string | null; video_url: string; published_at: string };
 
@@ -263,7 +264,7 @@ function Reels() {
         <Link to="/create" className="rounded-full bg-black/50 px-3 py-2 text-xs font-semibold">＋ Create</Link>
       </div>
       <div ref={feedRef} className="h-full snap-y snap-mandatory overflow-y-auto overscroll-contain">
-        {ordered.map((item) => (
+        {ordered.map((item, index) => (
           <article key={item.id} data-reel-id={item.id} className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-black">
             {item.mediaSrc ? (
               <video
@@ -332,6 +333,7 @@ function Reels() {
               <MediaComments postId={item.id} open={commentsReelId === item.id} variant="sheet" onClose={() => setCommentsReelId(null)} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [item.id]: count }))} />
             </div>
           </article>
+          {index === 4 && <SponsoredBoostReel />}
         ))}
         {comedyVideos.map((video) => {
           const reelId = "comedy:" + video.provider_id;
