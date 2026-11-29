@@ -627,3 +627,98 @@ export const verifyCreatorMonetizationPayment = createServerFn({ method: "POST" 
       };
     }
   });
+
+
+export type BoostCheckoutInput = {
+  postId: string;
+  dailyBudget: number;
+  durationDays: number;
+  goal: "views" | "profile" | "messages" | "pin";
+  targeting: Record<string, unknown>;
+};
+
+export const launchWalletBoost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    postId: z.string().uuid(),
+    dailyBudget: z.number().min(100).max(5000),
+    durationDays: z.number().int().min(1).max(30),
+    goal: z.enum(["views", "profile", "messages", "pin"]),
+    targeting: z.record(z.string(), z.unknown()).default({}),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: campaignId, error } = await context.supabase.rpc("create_wallet_boost_campaign", {
+      p_post_id: data.postId, p_daily_budget: data.dailyBudget,
+      p_duration_days: data.durationDays, p_goal: data.goal, p_targeting: data.targeting,
+    });
+    if (error) return { success: false, error: error.message };
+    return { success: true, campaignId };
+  });
+
+export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    postId: z.string().uuid(),
+    dailyBudget: z.number().min(100).max(5000),
+    durationDays: z.number().int().min(1).max(30),
+    goal: z.enum(["views", "profile", "messages", "pin"]),
+    targeting: z.record(z.string(), z.unknown()).default({}),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const email = (context.claims as Record<string, unknown> | undefined)?.email;
+    if (typeof email !== "string" || !email.includes("@")) return { success: false, error: "A valid account email is required for Paystack checkout." };
+    const { data: campaignId, error } = await context.supabase.rpc("create_pending_paystack_boost_campaign", {
+      p_post_id: data.postId, p_daily_budget: data.dailyBudget,
+      p_duration_days: data.durationDays, p_goal: data.goal, p_targeting: data.targeting,
+    });
+    if (error || !campaignId) return { success: false, error: error?.message ?? "Could not prepare the campaign." };
+    const amount = data.dailyBudget * data.durationDays;
+    try {
+      const origin = getRequestHeader("origin") ?? "https://samwelnyabari0-cmd-nexora-super-app.vercel.app";
+      const reference = `nx-boost-${String(campaignId).replaceAll("-", "").slice(0, 20)}-${Date.now().toString(36)}`;
+      const result = await paystack("/transaction/initialize", {
+        method: "POST",
+        body: JSON.stringify({
+          email, amount: Math.round(amount * 100), currency: "KES", reference,
+          callback_url: `${origin}/promote-content?boost=return&campaign_id=${campaignId}`,
+          metadata: { user_id: context.userId, campaign_id: campaignId, kind: "boosted_campaign", app: "nexora", expected_amount_kes: amount },
+        }),
+      });
+      const authorizationUrl = (result.data as { authorization_url?: string } | undefined)?.authorization_url;
+      if (!authorizationUrl) throw new Error("Paystack did not return a checkout URL.");
+      return { success: true, campaignId, reference, authorizationUrl, amount };
+    } catch (error) {
+      console.error("[Paystack] boost checkout initialization failed", error);
+      return { success: false, campaignId, error: error instanceof Error ? error.message : "Could not start boost checkout." };
+    }
+  });
+
+export const verifyBoostPaystackPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    campaignId: z.string().uuid(),
+    reference: z.string().min(3).max(140),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    try {
+      const result = await paystack(`/transaction/verify/${encodeURIComponent(data.reference)}`);
+      const tx = result.data as { reference?: string; status?: string; amount?: number; currency?: string; metadata?: Record<string, unknown> } | undefined;
+      if (tx?.status !== "success") return { paid: false, error: `Payment not completed (${tx?.status ?? "unknown"}).` };
+      const meta = tx.metadata ?? {};
+      if (tx.reference !== data.reference || meta.user_id !== context.userId || meta.campaign_id !== data.campaignId || meta.kind !== "boosted_campaign" || tx.currency !== "KES") {
+        return { paid: false, error: "Paystack payment does not match this campaign or account." };
+      }
+      const amountKobo = Number(tx.amount);
+      if (!Number.isSafeInteger(amountKobo) || amountKobo <= 0) return { paid: false, error: "Paystack returned an invalid payment amount." };
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: activated, error } = await (supabaseAdmin as any).rpc("activate_paystack_boost_campaign", {
+        p_campaign_id: data.campaignId, p_owner_id: context.userId,
+        p_reference: data.reference, p_paid_amount: amountKobo / 100,
+      });
+      if (error) throw new Error(error.message);
+      return { paid: activated === true, campaignId: data.campaignId };
+    } catch (error) {
+      console.error("[Paystack] boost verification failed", error);
+      return { paid: false, error: error instanceof Error ? error.message : "Could not verify boost payment." };
+    }
+  });
