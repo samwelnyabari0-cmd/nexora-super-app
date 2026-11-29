@@ -649,7 +649,7 @@ function Dashboard() {
           </section>
 
           <section className="grid grid-cols-2 gap-2.5">
-            <Link to="/settings" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><ShieldCheck className="mb-2 h-5 w-5 text-violet-300" /><p className="text-xs font-semibold">Account health</p><p className="mt-1 text-[10px] text-white/40">Review account settings</p></Link>
+            <Link to="/account-status" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><ShieldCheck className="mb-2 h-5 w-5 text-emerald-300" /><p className="text-xs font-semibold">Account health</p><p className="mt-1 text-[10px] text-white/40">Review account status</p></Link>
             <Link to="/wallet" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><Wallet className="mb-2 h-5 w-5 text-emerald-300" /><p className="text-xs font-semibold">Monetization & payouts</p><p className="mt-1 text-[10px] text-white/40">View wallet and earnings</p></Link>
             <Link to="/create" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><CalendarDays className="mb-2 h-5 w-5 text-sky-300" /><p className="text-xs font-semibold">Create & publish</p><p className="mt-1 text-[10px] text-white/40">Prepare your next post</p></Link>
             <Link to="/platform" className="rounded-xl border border-white/10 bg-[#14141B] p-3"><Sparkles className="mb-2 h-5 w-5 text-amber-300" /><p className="text-xs font-semibold">Promote content</p><p className="mt-1 text-[10px] text-white/40">Platform creator tools</p></Link>
