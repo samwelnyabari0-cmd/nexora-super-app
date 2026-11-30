@@ -232,3 +232,16 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 
 - Added migration `20261130241000_global_promotion_payout_destination_uniqueness.sql` to prevent the same active M-Pesa/bank destination token being registered to multiple Nexora accounts. The existing one-active-destination-per-user rule remains. A rollback-only isolated SQL test confirmed a second owner cannot claim the same active destination.
 - The migration deliberately does not assume a token format: the existing isolated payout destination token is an opaque 31-character provider token, so imposing a SHA-256-only check would break existing data. Raw destination details must still be kept out of the browser and stored only through a secure provider tokenization flow.
+
+
+## Withdrawal foundation validation and payout-destination hardening
+- Verified the withdrawal fee quote RPC against the approved Paystack fee bands:
+  - M-Pesa KES 500 / 1,501 / 20,001 => fees KES 20 / 40 / 60.
+  - Bank KES 10,000 / 10,001 / 50,001 => fees KES 80 / 120 / 140.
+- Rollback-only isolated SQL test verified a KES 500 withdrawal reserves the exact requested amount, failed payout restores the exact amount, and retrying the same idempotency key does not reserve/debit again.
+- Hardened active payout destination ownership:
+  - One active M-Pesa destination and one active bank destination per promoter account.
+  - The same active destination token cannot be registered to another Nexora account.
+  - Separate SQL transaction tests verified the per-method and cross-account uniqueness rules.
+- Migrations `20261130241000_global_promotion_payout_destination_uniqueness.sql` and `20261130242000_promotion_payout_destination_methods.sql` applied only to isolated test project.
+- Withdrawal remains foundation-only: OTP delivery/verification, full identity verification checks, risk-based holds, provider payout initiation/webhooks, payout-float monitoring and user-facing withdrawal screens are still pending. No live payout is enabled.
