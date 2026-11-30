@@ -208,3 +208,14 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Admin finance snapshot RPC was exercised successfully after the final profile-schema compatibility and unresolved-hold changes. It returned campaign/ledger/wallet/risk JSON with exact minor-unit strings and correctly counted unresolved signals.
 - Latest Super-App code changes already passed CI at commit `9903455`; the most recent documentation-only commit `4bb4161` has a CI run in progress.
 - Admin-App type-check and production build passed for the latest functional UI/API code at commit `d0f7310`; the subsequent docs-only commit is awaiting CI.
+
+
+## Promotional Balance funding and campaign lifecycle verification
+- Confirmed the Wallet page mounts `PromotionalBalanceTopUp` as a separate funding control; it does not reuse the general `wallet_txns` credit path.
+- Promotional top-up initialization uses a distinct `nx-promo-wallet-` reference and metadata kind `nexora_promotional_balance_top_up`. Browser verification and the signed Paystack webhook both validate exact KES minor units, owner identity and metadata, then call the same idempotent `post_promotion_wallet_transaction` credit operation.
+- The general creator wallet top-up remains unchanged and continues to use its existing `wallet_txns` ledger.
+- Live Paystack sandbox checkout/webhook verification remains pending. Do not enable real top-ups until a provider sandbox round-trip is completed.
+- Confirmed the campaign UI calls `set_promotion_campaign_status` for pause/resume/cancel and the lifecycle migration implements server-authoritative state changes.
+- Isolated SQL transaction tests passed for Regular Promotion pause, resume (end timestamp extends by paused duration), and unpaid pending-campaign cancellation without starting its clock.
+- Isolated SQL transaction tests passed for Sponsored Pin cancellation before the first promoter joins (pool marked returned, full budget credited to Promotional Balance and commission reversed), and confirmed cancellation is rejected after a promoter joins. All synthetic campaign rows and wallet/ledger changes were rolled back.
+- No production schema changes, live Paystack payments, merges or deployments.
