@@ -95,3 +95,19 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Isolated Supabase verification on project `xzrxpegiptlqiwrnlvej`: posted a synthetic KES 125 top-up (12,500 minor units) twice with the same idempotency key. The final query confirmed exactly one matching wallet transaction for 12,500 minor units; the separate withdrawable earnings balance was unchanged by this posting.
 - The application test/build workflow has not yet been confirmed for these latest commits; GitHub's available commit-status endpoint returned no status records. No Paystack sandbox transaction was initiated.
 - No production migration, live payment, merge or deployment. No production database changes.
+
+
+## Task 3 progress — campaign lifecycle controls and cutoff
+- Added migration `20261130190000_promotion_campaign_lifecycle.sql`: owner-scoped, audited pause/resume/cancel RPC; pause duration extends the Regular Promotion end time on resume; regular cancellation refunds only unspent budget to Promotional Balance and reverses matching Nexora revenue; Sponsored Pin cancellation is blocked after any participant row exists and, before the first join, returns the gross budget and reverses the commission.
+- Added the service-only `sponsored_pin_participants` table as the authoritative participation gate for pre-join Sponsored Pin cancellation. The later attribution/join implementation must use this table and insert participation atomically.
+- Added campaign audit rows for owner pause, resume and cancellation. Pending-payment campaigns can be cancelled without starting their campaign clock.
+- Added migration `20261130200000_promotion_campaign_expiry.sql`: Regular Promotions complete when their time expires or delivery budget is exhausted; at natural expiry only unspent funds are returned to Promotional Balance and the corresponding regular-revenue ledger is reversed. Sponsored Pins transition at their exact scheduled `ends_at` to `ended_settling`, and their reward pool transitions to `settling` with a two-hour settlement deadline.
+- Updated `/promote-content` to call the new lifecycle RPC and expose Regular Promotion pause/resume/cancel controls plus the pre-join Sponsored Pin cancellation action. Removed the old `settle_my_expired_boost_campaigns` call because it refunds to the legacy wallet and would corrupt the new two-bucket accounting.
+- Isolated SQL tests on `xzrxpegiptlqiwrnlvej`:
+  - Regular Promotion pause → resume → cancel completed; legacy and new campaign both became cancelled; KES 200 unspent budget was credited to Promotional Balance exactly once; regular revenue received a matching -20,000 minor-unit reversal.
+  - Sponsored Pin with no participants cancelled; the full budget was returned, reward pool moved to `returned`, remaining pool became zero, and 10% commission was reversed.
+  - Sponsored Pin with a participant row rejected cancellation.
+  - Natural Regular Promotion expiry completed the campaign, returned 20,000 minor units and reversed 20,000 minor units of revenue.
+  - Sponsored Pin expiry transitioned to `ended_settling`, populated the two-hour settlement deadline and changed its reward pool to `settling`.
+- The isolated DB contains synthetic test users/campaigns only. Production database remains untouched.
+- CI for the latest combined top-up/lifecycle changes is not yet confirmed; the available GitHub commit-status endpoint returned no status records. No Paystack sandbox checkout, live payment, merge or deployment.
