@@ -43,7 +43,7 @@ begin
     return jsonb_build_object('attributed', false, 'reason', 'self_activity');
   end if;
 
-  select * into v_click
+  select click_row.* into v_click
   from public.sponsored_pin_attribution_clicks click_row
   join public.sponsored_pin_participants participant
     on participant.id = click_row.participant_id
