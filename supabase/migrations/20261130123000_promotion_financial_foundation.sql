@@ -10,6 +10,22 @@ create table if not exists public.promotion_wallet_accounts (
   updated_at timestamptz not null default now()
 );
 
+-- Global idempotency registry: every financial posting claims one key in the
+-- same database transaction before it writes any wallet or ledger rows.
+create table if not exists public.promotion_financial_operations (
+  idempotency_key text primary key check (length(idempotency_key) between 8 and 200),
+  operation_type text not null check (operation_type in (
+    'wallet_top_up', 'campaign_reserve', 'campaign_refund',
+    'regular_promotion_revenue', 'sponsored_pin_commission',
+    'promoter_reward_accrual', 'promoter_reward_settlement',
+    'earnings_conversion', 'withdrawal', 'admin_adjustment'
+  )),
+  campaign_id uuid references public.boost_campaigns(id) on delete restrict,
+  actor_id uuid references auth.users(id) on delete restrict,
+  metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata) = 'object'),
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.promotion_wallet_transactions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete restrict,
@@ -22,7 +38,7 @@ create table if not exists public.promotion_wallet_transactions (
   amount_minor bigint not null check (amount_minor > 0),
   currency char(3) not null default 'KES' check (currency = 'KES'),
   campaign_id uuid references public.boost_campaigns(id) on delete restrict,
-  idempotency_key text not null unique,
+  idempotency_key text not null unique references public.promotion_financial_operations(idempotency_key) on delete restrict,
   reference text,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
@@ -42,7 +58,7 @@ create table if not exists public.regular_promotion_revenue_ledger (
   entry_type text not null check (entry_type in ('revenue_recognized', 'revenue_reversed')),
   amount_minor bigint not null check (amount_minor <> 0),
   currency char(3) not null default 'KES' check (currency = 'KES'),
-  idempotency_key text not null unique,
+  idempotency_key text not null unique references public.promotion_financial_operations(idempotency_key) on delete restrict,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   check (
@@ -128,19 +144,27 @@ create trigger promoter_reward_liability_immutable
 before update or delete on public.promoter_reward_liability_ledger
 for each row execute function public.reject_promotion_financial_mutation();
 
+drop trigger if exists promotion_financial_operations_immutable on public.promotion_financial_operations;
+create trigger promotion_financial_operations_immutable
+before update or delete on public.promotion_financial_operations
+for each row execute function public.reject_promotion_financial_mutation();
+
 alter table public.promotion_wallet_accounts enable row level security;
+alter table public.promotion_financial_operations enable row level security;
 alter table public.promotion_wallet_transactions enable row level security;
 alter table public.regular_promotion_revenue_ledger enable row level security;
 alter table public.sponsored_pin_commission_ledger enable row level security;
 alter table public.promoter_reward_liability_ledger enable row level security;
 
 revoke all on public.promotion_wallet_accounts from anon, authenticated;
+revoke all on public.promotion_financial_operations from anon, authenticated;
 revoke all on public.promotion_wallet_transactions from anon, authenticated;
 revoke all on public.regular_promotion_revenue_ledger from anon, authenticated;
 revoke all on public.sponsored_pin_commission_ledger from anon, authenticated;
 revoke all on public.promoter_reward_liability_ledger from anon, authenticated;
 
 grant all on public.promotion_wallet_accounts to service_role;
+grant all on public.promotion_financial_operations to service_role;
 grant all on public.promotion_wallet_transactions to service_role;
 grant all on public.regular_promotion_revenue_ledger to service_role;
 grant all on public.sponsored_pin_commission_ledger to service_role;
