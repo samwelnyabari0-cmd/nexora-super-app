@@ -127,7 +127,7 @@ export const Route = createFileRoute(
 
         const reference = event.data?.reference;
 
-        if (!reference || !reference.startsWith("nx-sub-")) {
+        if (!reference || (!reference.startsWith("nx-sub-") && !reference.startsWith("nx-promo-"))) {
           return Response.json({ received: true });
         }
 
@@ -172,6 +172,62 @@ export const Route = createFileRoute(
 
           const tx = verifyPayload.data;
           const metadata = tx?.metadata ?? {};
+
+          // Promotion campaigns must activate from the signed webhook even if
+          // the customer closes the checkout tab before the browser callback.
+          // Paystack is queried again above; only its verified transaction is
+          // allowed to reach the atomic activation RPC.
+          if (reference.startsWith("nx-promo-")) {
+            const userId = metadata.user_id;
+            const campaignId = metadata.campaign_id;
+            const expectedAmount = Number(metadata.expected_amount_minor);
+            const actualAmount = Number(tx?.amount);
+
+            if (
+              verifyPayload.status !== true ||
+              tx?.status !== "success" ||
+              tx.reference !== reference ||
+              tx.currency !== "KES" ||
+              event.data?.currency !== "KES" ||
+              Number(event.data?.amount) !== actualAmount ||
+              metadata.app !== "nexora" ||
+              metadata.kind !== "nexora_promotion_campaign" ||
+              typeof userId !== "string" ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
+              typeof campaignId !== "string" ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(campaignId) ||
+              !Number.isSafeInteger(actualAmount) ||
+              actualAmount <= 0 ||
+              !Number.isSafeInteger(expectedAmount) ||
+              expectedAmount !== actualAmount
+            ) {
+              console.error("[Paystack] Promotion payment details did not match");
+              return new Response("Promotion transaction details did not match", { status: 400 });
+            }
+
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: activated, error: activationError } = await
+              (supabaseAdmin as any).rpc("activate_promotion_campaign", {
+                p_campaign_id: campaignId,
+                p_owner_id: userId,
+                p_reference: reference,
+                p_paid_amount_minor: actualAmount,
+              });
+
+            if (activationError) {
+              console.error("[Paystack] Promotion campaign activation failed", activationError);
+              return new Response("Could not activate promotion campaign", { status: 500 });
+            }
+
+            // False means the SQL activation path retained the paid campaign
+            // and flagged refund review (for example, if its post was deleted).
+            return Response.json({
+              received: true,
+              activated: activated === true,
+              campaignId,
+              refundReview: activated !== true,
+            });
+          }
 
           const userId = metadata.user_id;
           const tier = metadata.tier;
