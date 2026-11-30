@@ -9,6 +9,7 @@ import {
   verifyPromotionalBalanceTopUp,
 } from "@/lib/paystack.functions";
 import { useSession } from "@/lib/session";
+import { supabase } from "@/integrations/supabase/client";
 
 const REF_KEY = "nexora.paystack.promotion-wallet-ref";
 
@@ -19,6 +20,29 @@ export function PromotionalBalanceTopUp() {
   const [amount, setAmount] = useState("200");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [balanceMinor, setBalanceMinor] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!user) { setBalanceMinor(null); return; }
+    let active = true;
+    const loadBalance = async () => {
+      const { data, error } = await (supabase as any).rpc("get_my_promotion_wallet");
+      if (!active) return;
+      if (error) {
+        console.error("Could not load Promotional Balance:", error.message);
+        return;
+      }
+      const row = Array.isArray(data) ? data[0] : data;
+      setBalanceMinor(row ? Number(row.promotional_balance_minor ?? 0) : 0);
+    };
+    void loadBalance();
+    const refreshBalance = () => void loadBalance();
+    window.addEventListener("nexora:wallet-refresh", refreshBalance);
+    return () => {
+      active = false;
+      window.removeEventListener("nexora:wallet-refresh", refreshBalance);
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -95,6 +119,12 @@ export function PromotionalBalanceTopUp() {
           <p className="font-semibold">Fund Promotional Balance</p>
           <p className="text-xs text-muted-foreground">For Regular Promotions and Sponsored Pins only</p>
         </div>
+      </div>
+      <div className="rounded-xl bg-emerald-500/10 px-3 py-2">
+        <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Promotional Balance</p>
+        <p className="text-xl font-bold text-emerald-400">
+          {balanceMinor === null ? "Loading…" : `KSh ${(balanceMinor / 100).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+        </p>
       </div>
       <p className="text-xs text-muted-foreground">
         This is separate from your creator wallet. Promotional Balance is non-withdrawable and can only fund Nexora promotions. Credits are added after Paystack confirms the exact payment.
