@@ -256,3 +256,6 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 
 - Extended the Admin finance snapshot with withdrawal queue records and summary counts for pending, held, queued, processing, paid and failed requests, plus reserved withdrawal funds and paid transfer fees. The Admin-App now shows masked payout destination, gross request, fee, net payout, status and hold/failure reason without initiating a transfer.
 - The Admin snapshot calculates promoter outstanding liability separately from unused-pool returns; the latter is reported in its own metric rather than being subtracted from promoter rewards.
+
+- Latest Super-App snapshot migration, including commission/reward pool balances, passed CI at commit `1448a95fa44b3cb0571d70679dd08677266ab072`: [run #46462655518](https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46462655518).
+- Admin-App PR #9 now also shows the Sponsored Pin commission, total reward pool, remaining pool and pool state on the campaign queue. The latest Admin-App type-check and production build passed at commit `1c376f0289f6b21d27c7ddda4b9dbc7580acbb52`: [run #46462737238](https://github.com/samwelnyabari0-cmd/nexora-admin/actions/runs/46462737238).
