@@ -33,7 +33,7 @@ export const startPayoutPhoneVerification=createServerFn({method:"POST"})
 });
 export const verifyPayoutPhoneOtp=createServerFn({method:"POST"})
 .middleware([requireSupabaseAuth])
-.validator((input:unknown)=>z.object({phone:z.string().min(8).max(20),code:z.string().regex(/^\\d{6}$/)}).parse(input))
+.validator((input:unknown)=>z.object({phone:z.string().min(8).max(20),code:z.string().regex(/^\d{6}$/)}).parse(input))
 .handler(async({data,context})=>{
  const phone=normalizeKenyanPhoneNumber(data.phone);
  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
