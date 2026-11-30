@@ -30,7 +30,7 @@ export const startPayoutPhoneVerification = createServerFn({ method: "POST" })
         ? "Wait 60 seconds before requesting another code."
         : issueError.message.includes("OTP_HOURLY_LIMIT")
           ? "You have reached the hourly code limit. Try again later."
-          : "Could not start phone verification.";
+           : issueError.message.includes("OTP_DAILY_LIMIT")\n            ? "You have reached the daily code limit. Try again tomorrow."\n            : "Could not start phone verification.";
       return { success: false, error: message };
     }
     try {
