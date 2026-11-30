@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { dispatchPromotionWithdrawalSandbox, getPromotionWithdrawalAdminQueue, type PromotionWithdrawalAdminQueueItem } from "@/lib/promotion-payout-admin.functions";
 import { Activity, ArrowDownLeft, ArrowUpRight, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel } from "@/components/nexora/ui";
@@ -59,6 +60,9 @@ function AdminFinancePage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [denied, setDenied] = useState(false);
+  const [withdrawals, setWithdrawals] = useState<PromotionWithdrawalAdminQueueItem[]>([]);
+  const [withdrawalLoading, setWithdrawalLoading] = useState(false);
+  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
 
   const loadFinance = useCallback(async (silent = false) => {
     if (!user?.id) {
@@ -82,6 +86,16 @@ function AdminFinancePage() {
     } else {
       setDenied(false);
       setData(result as unknown as FinanceData);
+      setWithdrawalLoading(true);
+      try {
+        const queue = await getPromotionWithdrawalAdminQueue();
+        setWithdrawals(queue.withdrawals);
+      } catch {
+        toast.error("Could not load promotion withdrawals.");
+        setWithdrawals([]);
+      } finally {
+        setWithdrawalLoading(false);
+      }
     }
     setLoading(false);
     setRefreshing(false);
@@ -90,6 +104,36 @@ function AdminFinancePage() {
   useEffect(() => {
     if (ready) void loadFinance();
   }, [ready, loadFinance]);
+
+
+  const dispatchSandboxWithdrawal = async (withdrawal: PromotionWithdrawalAdminQueueItem) => {
+    const amount = money(Number(withdrawal.payoutAmountMinor) / 100, withdrawal.currency);
+    const confirmed = window.confirm(
+      `Send a Daraja SANDBOX test payout for ${amount} to the verified destination ending ${withdrawal.destinationLast4 || "****"}? This is not a live M-Pesa transfer.`,
+    );
+    if (!confirmed) return;
+
+    setDispatchingId(withdrawal.id);
+    try {
+      const result = await dispatchPromotionWithdrawalSandbox({
+        data: {
+          withdrawalId: withdrawal.id,
+          reason: "Administrator approved Daraja Sandbox payout test.",
+          confirmSandboxOnly: true,
+        },
+      });
+      if (result.success && result.accepted) {
+        toast.success(result.message);
+      } else {
+        toast.error(result.message ?? result.error ?? "Sandbox dispatch was not completed.");
+      }
+      await loadFinance(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Sandbox dispatch failed.");
+    } finally {
+      setDispatchingId(null);
+    }
+  };
 
   if (!ready || loading) {
     return <div className="py-16 text-center text-sm text-muted-foreground">Loading finance overview…</div>;
@@ -198,7 +242,7 @@ function AdminFinancePage() {
           </div>
         )}
       </Panel>
-      <p className="text-xs text-muted-foreground">This view is read-only. Payment verification and wallet ledger changes remain server-controlled.</p>
+      <p className="text-xs text-muted-foreground">Wallet finance remains read-only. The promotion withdrawal controls above are restricted to authorized administrators and Daraja Sandbox.</p>
     </div>
   );
 }
