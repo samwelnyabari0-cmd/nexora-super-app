@@ -111,3 +111,6 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
   - Sponsored Pin expiry transitioned to `ended_settling`, populated the two-hour settlement deadline and changed its reward pool to `settling`.
 - The isolated DB contains synthetic test users/campaigns only. Production database remains untouched.
 - CI for the latest combined top-up/lifecycle changes is not yet confirmed; the available GitHub commit-status endpoint returned no status records. No Paystack sandbox checkout, live payment, merge or deployment.
+
+
+- Additional lifecycle guard: owner cancellation is now rejected for campaigns in `refund_pending`. A Paystack payment received but not activated remains in the refund-review workflow and cannot be silently cancelled from the owner UI. Verified against the isolated DB using a synthetic refund-pending campaign; the expected guard exception was raised.
