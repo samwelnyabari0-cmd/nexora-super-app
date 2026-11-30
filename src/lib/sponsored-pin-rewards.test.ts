@@ -26,6 +26,13 @@ describe("allocateSponsoredPinRewards", () => {
     expect(result.map((row) => row.rewardMinor)).toEqual([3, 2]);
   });
 
+  it("uses the exact approved Top 10 and Top 20 weight arrays", () => {
+    expect(allocateSponsoredPinRewards("top10", 100_000, candidates(10)).map((row) => row.rewardMinor))
+      .toEqual([20_000, 15_000, 12_000, 10_000, 9_000, 8_000, 7_000, 7_000, 6_000, 6_000]);
+    expect(allocateSponsoredPinRewards("top20", 100_000, candidates(20)).map((row) => row.weight))
+      .toEqual([18, 12, 8, 7, 6, 5, 5, 4, 4, 4, 4, 3, 3, 3, 3, 3, 2, 2, 2, 2]);
+  });
+
   it("returns no allocations when no promoter qualifies", () => {
     expect(allocateSponsoredPinRewards("top6", 100_000, [])).toEqual([]);
   });
