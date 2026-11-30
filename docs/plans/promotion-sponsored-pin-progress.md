@@ -295,3 +295,10 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Africa's Talking sandbox username must be `sandbox`; sandbox tests use the simulator rather than delivering to an ordinary handset. Production SMS remains disabled pending explicit release approval.
 - Latest provider transport commit: `5d6976bd42c6659746f458fa03c5b02f40682af0`. GitHub's connected CI status endpoint did not return a workflow run for this commit at the time of inspection; do not claim tests/build passed.
 - No SMS credentials were added, no SMS was sent, no database migration was applied, and no production settings were changed.
+
+
+## Africa's Talking OTP enrollment foundation (in progress)
+- Added OTP table, server-side hashed-code workflow actions, Kenyan phone normalization, 5-minute expiry, five-attempt cap, 60-second resend cooldown, and verified M-Pesa destination creation RPC.
+- OTP schema/RPC applied only to isolated test project `xzrxpegiptlqiwrnlvej`.
+- Bank payout destination enrollment remains separate and is not enabled by this SMS workflow.
+- Wallet UI integration, concurrency-safe rate limiting, sandbox simulator/delivery testing and full CI verification remain outstanding. No production migrations or SMS dispatch.
