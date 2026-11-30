@@ -29,9 +29,12 @@ begin
     where c.owner_id = v_user
       and c.status = 'active'
       and (
-        c.ends_at <= now()
-        or b.status = 'completed'
-        or b.spent_amount >= b.total_budget
+        (c.campaign_type = 'regular' and (
+          c.ends_at <= now()
+          or b.status = 'completed'
+          or b.spent_amount >= b.total_budget
+        ))
+        or (c.campaign_type = 'sponsored_pin' and c.ends_at <= now())
       )
     order by c.ends_at
     for update of c
