@@ -170,3 +170,20 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Additional isolated SQL verification confirmed a promoter with engagement only and zero verified results does not appear on the leaderboard.
 - Latest CI run #46455011951 for commit `9e7cd806dc560cca245c7e54142b8fb0f7d2fc8a` passed all 360 tests and the production build: https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46455011951
 - Scoring and leaderboard work is complete on the feature branch. The isolated Supabase project has both scoring migrations applied; production remains untouched.
+
+
+## Sponsored Pin settlement and reward allocation implementation
+- Added service-role-only `settle_sponsored_pin_campaign(campaign_id, risk_review_complete, reviewed_by)`.
+- Settlement is allowed only after the campaign is in `ended_settling` and its server-side `settlement_ends_at` has elapsed. It locks the campaign and reward-pool rows before any financial posting.
+- Risk signals in `sponsored_pin_click_risk_review` block settlement unless an explicit risk-review-complete decision is supplied. Risk flags are not automatically treated as fraud or used to disqualify a promoter.
+- Uses the approved Top 6 / Top 10 / Top 20 rank weights and integer-minor-unit largest-remainder allocation. If fewer promoters qualify, the pool is redistributed proportionally across the qualifying rank weights.
+- Only participants with positive scores and at least one verified result can receive a reward. The pool must reconcile exactly to the allocated total.
+- Each winner receives a reward-accrual ledger posting followed by a reward-settlement posting, atomically crediting Withdrawable Earnings through the existing idempotent wallet ledger RPC. Unique idempotency keys are scoped by campaign and participant.
+- Added immutable `sponsored_pin_reward_settlements` records containing final rank, score and KES minor-unit award. Pool and campaign state transition to settled/completed in the same transaction.
+- If nobody qualifies, the full remaining pool is returned to the advertiser's Promotional Balance, with an explicit `reward_returned_to_owner` liability-ledger entry and pool status `returned`.
+- Updated the ledger posting guard to permit the advertiser as beneficiary only for the explicit unused-pool return entry; promoter rewards still require a distinct promoter identity.
+- Replays of already settled/returned campaigns return the original settlement summary without another wallet credit.
+- Added TypeScript allocation helper/tests for Top 6, Top 10, Top 20 curves, under-subscribed proportional allocation, largest-remainder rank tie-break, no eligible candidates, invalid inputs and capacity limits.
+- Applied settlement migrations only to isolated project `xzrxpegiptlqiwrnlvej`. Synthetic SQL test: two qualifying Top 6 promoters shared a 90,000-minor-unit pool as 51,923 and 38,077; exact total reconciled. A second test verified no-qualifier return of 90,000 minor units to the owner's Promotional Balance. Risk-signal gate rejected settlement without review; explicit review allowed the test settlement. Replaying both completed settlement paths returned idempotent summaries.
+- All test campaigns, users and events above are synthetic records in the isolated test project. No production database changes, real payments or real payouts occurred.
+- Current state: settlement SQL and helper tests are committed on the feature branch; CI for the latest allocation-helper/test changes must pass before marking this stage verified. No scheduled settlement worker or Admin-App review UI is connected yet, so these RPCs are not automatically running in production.
