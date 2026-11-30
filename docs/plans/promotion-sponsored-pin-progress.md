@@ -143,3 +143,23 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - New-account check returned `attributed: false, reason: account_too_new` for a synthetic account less than 24 hours old. A synthetic account older than 24 hours with repeated device/network signals remained attributable but review-flagged.
 - Privilege verification: all four participation/token/click/event tables have RLS enabled; authenticated direct SELECT is denied; service-role SELECT is allowed. Public campaign discovery is executable by anon, joining is authenticated-only, and attributed event writes are service-role-only.
 - CI run #46452403427 for commit `8f3ac501511a8c148792f5250b8512b70f36eebb` completed successfully (tests and production build): https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46452403427
+
+
+## Approved Sponsored Pin scoring and leaderboard
+- Product owner approved the campaign-relative scoring formula on 2026-11-30:
+  - Verified results (profile visits, follows, enquiries): 40%.
+  - Genuine views: 35%.
+  - Engagement (likes, comments, shares): 25%.
+  - Each component is normalized to the highest eligible promoter's count within that campaign; a component with a campaign maximum of zero contributes zero.
+  - Final score is rounded to six decimal places on a 0–100 scale.
+  - Eligibility requires a non-zero score and at least one verified result.
+  - Equal final scores are ordered by the earliest timestamp at which that exact score was first achieved; stable joined-at and participant-ID ordering is only a final deterministic fallback when timestamps are identical.
+- Added `sponsored_pin_participant_scores` for current metrics/components/scores and append-only `sponsored_pin_score_history` to preserve the first-achieved timestamp for every distinct score a promoter attains.
+- Attribution event inserts automatically refresh all campaign scores under a campaign-row lock. A service-role-only refresh RPC is also available for reconciliation/backfill.
+- Added public read-only `get_sponsored_pin_leaderboard` RPC; it only returns eligible active participants and never exposes internal risk flags.
+- Added live leaderboard UI in `/earn`, including rank, score, verified results, genuine views and engagement. Current user is highlighted.
+- Added pure TypeScript score normalization and tests for 40/35/25 math, zero denominators, non-zero verified-result eligibility, exact-score tie-break, deterministic fallback, invalid counts and duplicate promoter IDs.
+- Applied migration `20261130220000_sponsored_pin_scoring_leaderboard.sql` to isolated project `xzrxpegiptlqiwrnlvej` only. Verified a synthetic two-promoter campaign: metrics (4 verified, 1 view, 3 engagement) scored 82.500000; (2 verified, 2 views, 1 engagement) scored 63.333333; leaderboard returned correct ranks and values.
+- SQL scoring test uses synthetic users and events only. No production database migration or real reward settlement.
+- CI for the latest scoring-helper test commit is pending at time of this tracker update. Earlier migration and UI code passed their respective CI runs, but the latest combined commit still requires a completed test and production-build run.
+- Reward settlement remains disabled until the post-campaign settlement/fraud-review workflow is implemented and verified. Do not infer payout eligibility from the live leaderboard.
