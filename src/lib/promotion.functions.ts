@@ -58,10 +58,26 @@ export const recordSponsoredPinClick = createServerFn({ method: "POST" })
     );
     if (error) return { success: false, error: error.message };
 
+    const campaignId = click?.campaign_id as string;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error: visitError } = await (supabaseAdmin as any).rpc(
+      "record_sponsored_pin_attributed_event",
+      {
+        p_campaign_id: campaignId,
+        p_visitor_user_id: context.userId,
+        p_event_type: "profile_visit",
+        p_event_reference: `profile_visit:${campaignId}:${context.userId}`,
+      },
+    );
+    if (visitError) {
+      console.error("[Sponsored Pin] Profile visit attribution failed", visitError.message);
+    }
+
     return {
       success: true,
-      campaignId: click?.campaign_id as string,
+      campaignId,
       ownerId: click?.owner_id as string,
       postId: click?.post_id as string | null,
+      riskReviewRequired: click?.risk_review_required === true,
     };
   });
