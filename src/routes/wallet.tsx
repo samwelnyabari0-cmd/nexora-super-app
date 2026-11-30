@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { DemoBadge, PageHeader, Panel } from "@/components/nexora/ui";
 import { PaystackTopUp } from "@/components/nexora/PaystackTopUp";
+import { PromotionalBalanceTopUp } from "@/components/nexora/PromotionalBalanceTopUp";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 
@@ -165,6 +166,15 @@ function WalletPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <Panel className="min-w-0 overflow-hidden space-y-3"><p className="flex items-center gap-2 font-semibold"><TrendingUp className="h-4 w-4 text-emerald-400" /> Add funds</p><p className="text-xs text-muted-foreground">Top up your Nexora wallet using supported payment methods.</p><PaystackTopUp /></Panel>
           <Panel className="min-w-0 overflow-hidden space-y-3"><p className="flex items-center gap-2 font-semibold"><Send className="h-4 w-4 text-violet-300" /> Send money</p><input aria-label="Recipient" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Recipient name or @handle" className="w-full rounded-xl border bg-background px-3 py-2 text-sm" /><input aria-label={`Amount in ${currency}`} inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ""))} placeholder={`Amount (${currency})`} className="w-full rounded-xl border bg-background px-3 py-2 text-sm" /><input aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" className="w-full rounded-xl border bg-background px-3 py-2 text-sm" />{amt && transferError && <p role="alert" className="text-xs text-destructive">{transferError}</p>}<button type="button" disabled className="w-full rounded-xl bg-brand py-2.5 text-sm font-semibold text-primary-foreground opacity-50" title="Transfers are not enabled for this wallet yet">Review transfer · coming soon</button></Panel>
+        </div>
+      </div>}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Panel className="space-y-2 border-emerald-400/20">
+            <p className="font-semibold">Promotion funds are separate</p>
+            <p className="text-xs text-muted-foreground">Your creator wallet and promotional funds are maintained in separate balances. Funding promotions does not increase your withdrawable creator earnings.</p>
+          </Panel>
+          <PromotionalBalanceTopUp />
         </div>
       </div>}
 
