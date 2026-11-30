@@ -77,7 +77,7 @@ create table if not exists public.sponsored_pin_commission_ledger (
   entry_type text not null check (entry_type in ('commission_earned', 'commission_reversed')),
   amount_minor bigint not null check (amount_minor <> 0),
   currency char(3) not null default 'KES' check (currency = 'KES'),
-  idempotency_key text not null unique,
+  idempotency_key text not null unique references public.promotion_financial_operations(idempotency_key) on delete restrict,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   check (
@@ -99,7 +99,7 @@ create table if not exists public.promoter_reward_liability_ledger (
   )),
   amount_minor bigint not null check (amount_minor <> 0),
   currency char(3) not null default 'KES' check (currency = 'KES'),
-  idempotency_key text not null unique,
+  idempotency_key text not null unique references public.promotion_financial_operations(idempotency_key) on delete restrict,
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   check (
