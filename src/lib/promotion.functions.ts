@@ -87,7 +87,7 @@ export const requestPromotionWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({
     destinationId: z.string().uuid(),
-    amountKes: z.number().finite().min(500).max(1_000_000).multipleOf(0.01),
+    amountKes: z.number().finite().min(500).max(50_000_000).multipleOf(0.01),
     idempotencyKey: z.string().uuid(),
   }).parse(input))
   .handler(async ({ data, context }) => {
