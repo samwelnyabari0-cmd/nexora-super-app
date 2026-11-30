@@ -23,6 +23,8 @@ declare
   v_operation_inserted boolean := false;
   v_ledger_id uuid;
   v_campaign_owner uuid;
+  v_available_reward_minor bigint;
+  v_wallet_result jsonb;
 begin
   if p_ledger not in ('regular_revenue', 'pin_commission', 'reward_liability') then
     raise exception 'Unsupported promotion ledger';
@@ -43,7 +45,7 @@ begin
   select c.owner_id into v_campaign_owner
   from public.boost_campaigns c
   where c.id = p_campaign_id
-  for key share;
+  for update;
 
   if not found or v_campaign_owner <> p_owner_id then
     raise exception 'Campaign owner does not match the ledger posting';
@@ -76,6 +78,16 @@ begin
       when p_entry_type = 'reward_accrued' then 'promoter_reward_accrual'
       else 'promoter_reward_settlement'
     end;
+  end if;
+
+  if p_ledger = 'reward_liability' and p_entry_type <> 'reward_accrued' then
+    select coalesce(sum(l.amount_minor), 0)::bigint into v_available_reward_minor
+    from public.promoter_reward_liability_ledger l
+    where l.campaign_id = p_campaign_id and l.promoter_id = p_promoter_id;
+
+    if v_available_reward_minor < abs(p_amount_minor) then
+      raise exception 'Reward release exceeds the promoter outstanding liability';
+    end if;
   end if;
 
   v_expected := jsonb_build_object(
@@ -144,6 +156,21 @@ begin
     ) values (
       p_campaign_id, p_promoter_id, p_entry_type, p_amount_minor, p_idempotency_key, p_metadata
     ) returning id into v_ledger_id;
+
+    if p_entry_type = 'reward_settled' then
+      v_wallet_result := public.post_promotion_wallet_transaction(
+        p_promoter_id,
+        'withdrawable_earnings',
+        'credit',
+        'promoter_reward',
+        abs(p_amount_minor),
+        'pin_reward:' || md5(p_idempotency_key),
+        p_owner_id,
+        p_campaign_id,
+        p_idempotency_key,
+        p_metadata
+      );
+    end if;
   end if;
 
   return v_ledger_id;
