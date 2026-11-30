@@ -99,10 +99,10 @@ export async function requestMpesaB2cPayment(
     throw new DarajaRequestError("M-Pesa payouts are locked to Sandbox in this build.");
   }
   const partyA = requiredEnv("MPESA_B2C_SHORTCODE");
-  if (!/^\\d{5,8}$/.test(partyA)) {
+  if (!/^\d{5,8}$/.test(partyA)) {
     throw new DarajaRequestError("MPESA_B2C_SHORTCODE is invalid.");
   }
-  if (!/^\\+254[17]\\d{8}$/.test(input.recipientPhoneE164)) {
+  if (!/^\+254[17]\d{8}$/.test(input.recipientPhoneE164)) {
     throw new DarajaRequestError("Recipient must be a verified Kenyan mobile number.");
   }
   if (!Number.isSafeInteger(input.amountKes) || input.amountKes < 1 || input.amountKes > 99_999_999) {
@@ -139,7 +139,7 @@ export async function requestMpesaB2cPayment(
         CommandID: "BusinessPayment",
         Amount: input.amountKes,
         PartyA: partyA,
-        PartyB: input.recipientPhoneE164.replace(/^\\+/, ""),
+        PartyB: input.recipientPhoneE164.replace(/^\+/, ""),
         Remarks: remarks,
         QueueTimeOutURL: timeoutUrl,
         ResultURL: resultUrl,
