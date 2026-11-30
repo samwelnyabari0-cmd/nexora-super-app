@@ -44,7 +44,7 @@ function PromoteContentPage() {
     if (!user?.id) return;
     await (supabase as any).rpc("settle_my_expired_boost_campaigns");
     const [{ data, error: campaignQueryError }, { data: stats }] = await Promise.all([
-      (supabase as any).from("promotion_campaigns").select("id,post_id,goal,campaign_type,pin_tier,total_budget_minor,status,payment_method,starts_at,ends_at,created_at,legacy_campaign_id").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(30),
+      (supabase as any).rpc("get_my_promotion_campaigns"),
       (supabase as any).rpc("get_my_boost_campaign_stats"),
     ]);
     if (campaignQueryError) setCampaignError(campaignQueryError.message);
