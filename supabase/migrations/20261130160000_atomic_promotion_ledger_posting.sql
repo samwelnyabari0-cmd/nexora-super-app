@@ -80,16 +80,6 @@ begin
     end;
   end if;
 
-  if p_ledger = 'reward_liability' and p_entry_type <> 'reward_accrued' then
-    select coalesce(sum(l.amount_minor), 0)::bigint into v_available_reward_minor
-    from public.promoter_reward_liability_ledger l
-    where l.campaign_id = p_campaign_id and l.promoter_id = p_promoter_id;
-
-    if v_available_reward_minor < abs(p_amount_minor) then
-      raise exception 'Reward release exceeds the promoter outstanding liability';
-    end if;
-  end if;
-
   v_expected := jsonb_build_object(
     'ledger', p_ledger,
     'owner_id', p_owner_id,
@@ -136,6 +126,16 @@ begin
       raise exception 'Idempotency registry exists without its ledger posting';
     end if;
     return v_ledger_id;
+  end if;
+
+  if p_ledger = 'reward_liability' and p_entry_type <> 'reward_accrued' then
+    select coalesce(sum(l.amount_minor), 0)::bigint into v_available_reward_minor
+    from public.promoter_reward_liability_ledger l
+    where l.campaign_id = p_campaign_id and l.promoter_id = p_promoter_id;
+
+    if v_available_reward_minor < abs(p_amount_minor) then
+      raise exception 'Reward release exceeds the promoter outstanding liability';
+    end if;
   end if;
 
   if p_ledger = 'regular_revenue' then
