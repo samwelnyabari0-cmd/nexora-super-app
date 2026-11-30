@@ -141,6 +141,92 @@ export const initTopUp = createServerFn({ method: "POST" })
     }
   });
 
+export const initPromotionalBalanceTopUp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ amount: z.number().min(10).max(1_000_000).multipleOf(0.01) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    const claims = context.claims as Record<string, unknown> | undefined;
+    const email = typeof claims?.email === "string" ? claims.email : null;
+    if (!email) return { error: "A verified email is required to fund Promotional Balance." };
+
+    const amountMinor = Math.round(data.amount * 100);
+    if (!Number.isSafeInteger(amountMinor) || amountMinor < 1000) {
+      return { error: "Enter a valid amount of at least KES 10." };
+    }
+
+    const origin = getRequestHeader("origin") ?? "https://nexora-super-app.lovable.app";
+    const reference = `nx-promo-wallet-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const body = await paystack("/transaction/initialize", {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          amount: amountMinor,
+          currency: "KES",
+          reference,
+          callback_url: `${origin}/wallet?promo_topup=return`,
+          metadata: {
+            user_id: context.userId,
+            app: "nexora",
+            kind: "nexora_promotional_balance_top_up",
+            expected_amount_minor: amountMinor,
+          },
+        }),
+      });
+      const d = body.data as { authorization_url?: string; reference?: string };
+      if (!d?.authorization_url) throw new Error("Paystack did not return a payment link.");
+      return { authorizationUrl: d.authorization_url, reference: d.reference ?? reference };
+    } catch (error) {
+      console.error("[Paystack] promotional balance initialize failed", error);
+      return { error: error instanceof Error ? error.message : "Could not start Promotional Balance top-up." };
+    }
+  });
+
+export const verifyPromotionalBalanceTopUp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) =>
+    z.object({ reference: z.string().regex(/^nx-promo-wallet-[a-z0-9-]{8,100}$/) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    try {
+      const body = await paystack(`/transaction/verify/${encodeURIComponent(data.reference)}`);
+      const tx = body.data as
+        | { reference?: string; status?: string; amount?: number; currency?: string; metadata?: Record<string, unknown> }
+        | undefined;
+      const { getVerifiedPromotionalTopUpAmount } = await import("@/lib/promotion-topup");
+      const amountMinor = getVerifiedPromotionalTopUpAmount(tx ?? {}, data.reference, context.userId);
+      if (amountMinor === null) {
+        return { paid: false, error: "Payment details could not be verified for this Promotional Balance." };
+      }
+
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: posting, error } = await (supabaseAdmin as any).rpc("post_promotion_wallet_transaction", {
+        p_user_id: context.userId,
+        p_bucket: "promotional_balance",
+        p_direction: "credit",
+        p_transaction_type: "top_up",
+        p_amount_minor: amountMinor,
+        p_idempotency_key: `promo_wallet_topup:${data.reference}`,
+        p_actor_id: context.userId,
+        p_campaign_id: null,
+        p_reference: data.reference,
+        p_metadata: { source: "paystack", reference: data.reference, verified_amount_minor: amountMinor },
+      });
+      if (error) throw new Error(error.message);
+      return {
+        paid: true,
+        amount: amountMinor / 100,
+        recorded: posting?.replayed !== true,
+        promotionalBalanceMinor: Number(posting?.balance_minor ?? 0),
+      };
+    } catch (error) {
+      console.error("[Paystack] promotional balance verification failed", error);
+      return { paid: false, error: error instanceof Error ? error.message : "Could not verify Promotional Balance top-up." };
+    }
+  });
+
 export type MerchantPaymentKind = "store_order" | "boosted_campaign";
 
 export const onboardMerchantAccount = createServerFn({ method: "POST" })
