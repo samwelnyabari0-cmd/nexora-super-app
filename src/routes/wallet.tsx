@@ -306,7 +306,7 @@ function WalletPage() {
             <span className="text-right text-sm font-bold text-emerald-300">{formatCurrency(promotionEarnings / 100, "KES")}</span>
           </div>
           {promotionDestinations.length === 0 ? <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-            No verified Nexora payout destination is available yet. Destination enrollment and OTP verification are still being completed, so withdrawal requests remain unavailable until a secure destination is verified. Existing Creator Studio payout settings are separate and are not automatically trusted for Sponsored Pin rewards.
+            No verified Nexora payout destination is available yet. Add your M-Pesa number above and complete SMS verification before requesting a Sponsored Pin withdrawal. Existing Creator Studio payout settings are separate and are not automatically trusted for Sponsored Pin rewards.
           </div> : <>
             <label className="block space-y-1 text-sm"><span className="font-medium">Verified payout destination</span>
               <select value={withdrawalDestinationId} onChange={(event) => { setWithdrawalDestinationId(event.target.value); setWithdrawalQuote(null); setWithdrawalIdempotencyKey(null); }} className="w-full rounded-xl border bg-background px-3 py-2.5">
