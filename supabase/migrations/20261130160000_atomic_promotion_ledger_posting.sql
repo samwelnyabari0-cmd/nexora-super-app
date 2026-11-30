@@ -23,6 +23,7 @@ declare
   v_operation_inserted boolean := false;
   v_ledger_id uuid;
   v_campaign_owner uuid;
+  v_campaign_goal text;
   v_available_reward_minor bigint;
   v_wallet_result jsonb;
 begin
@@ -42,13 +43,19 @@ begin
     raise exception 'Ledger metadata must be a JSON object';
   end if;
 
-  select c.owner_id into v_campaign_owner
+  select c.owner_id, c.goal into v_campaign_owner, v_campaign_goal
   from public.boost_campaigns c
   where c.id = p_campaign_id
   for update;
 
   if not found or v_campaign_owner <> p_owner_id then
     raise exception 'Campaign owner does not match the ledger posting';
+  end if;
+  if p_ledger = 'regular_revenue' and v_campaign_goal = 'pin' then
+    raise exception 'Regular promotion revenue cannot be posted to a Sponsored Pin campaign';
+  end if;
+  if p_ledger in ('pin_commission', 'reward_liability') and v_campaign_goal <> 'pin' then
+    raise exception 'Sponsored Pin ledgers require a Sponsored Pin campaign';
   end if;
 
   if p_ledger = 'regular_revenue' then
@@ -165,6 +172,19 @@ begin
         'promoter_reward',
         abs(p_amount_minor),
         'pin_reward:' || md5(p_idempotency_key),
+        p_owner_id,
+        p_campaign_id,
+        p_idempotency_key,
+        p_metadata
+      );
+    elsif p_entry_type = 'reward_returned_to_owner' then
+      v_wallet_result := public.post_promotion_wallet_transaction(
+        p_owner_id,
+        'promotional_balance',
+        'credit',
+        'campaign_refund',
+        abs(p_amount_minor),
+        'pin_return:' || md5(p_idempotency_key),
         p_owner_id,
         p_campaign_id,
         p_idempotency_key,
