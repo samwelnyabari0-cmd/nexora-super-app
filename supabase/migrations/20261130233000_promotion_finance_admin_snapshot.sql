@@ -31,11 +31,11 @@ begin
       'rewardLedgerEntries', (select count(*) from public.promoter_reward_liability_ledger),
       'activeRiskSignals', (
         select count(*) from public.sponsored_pin_click_risk_review signal
-        where not exists (
-          select 1 from public.sponsored_pin_risk_reviews review
+        where coalesce((
+          select review.decision from public.sponsored_pin_risk_reviews review
           where review.campaign_id = signal.campaign_id
           order by review.created_at desc, review.id desc limit 1
-        )
+        ), '') <> 'cleared'
       ),
       'campaigns', (select count(*) from public.promotion_campaigns)
     ),
