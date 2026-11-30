@@ -70,7 +70,7 @@ export const verifyPayoutPhoneOtp = createServerFn({ method: "POST" })
       not_found: "No active code. Request a new one.",
       destination_in_use: "This M-Pesa number is already registered to another Nexora account.",
     };
-    if (verification?.status in messages) return { success: false, error: messages[verification.status] };
+    if (verification?.status && verification.status in messages) return { success: false, error: messages[verification.status] };
     if (verification?.status !== "verified" && verification?.status !== "already_registered") {
       return { success: false, error: "Verification failed." };
     }
