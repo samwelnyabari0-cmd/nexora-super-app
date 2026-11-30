@@ -4,7 +4,7 @@ import { selectLastClickAttribution } from "./promotion-attribution";
 describe("selectLastClickAttribution", () => {
   const now = "2026-11-30T12:00:00.000Z";
   const click = (id: string, promoterId: string, clickedAt: string, visitorId: string | null = "visitor-1") => ({
-    id, promoterId, clickedAt, visitorId,
+    clickId: id, promoterId, clickedAt, visitorId,
   });
 
   it("credits the most recent eligible promoter click within the 24-hour window", () => {
