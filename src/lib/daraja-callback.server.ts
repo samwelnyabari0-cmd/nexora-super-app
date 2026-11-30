@@ -46,9 +46,19 @@ export async function handleDarajaB2cCallback(
   const conversationId = typeof result.ConversationID === "string" && result.ConversationID.length <= 100
     ? result.ConversationID
     : null;
-  const transactionId = typeof result.TransactionID === "string" && result.TransactionID.length <= 100
-    ? result.TransactionID
-    : null;
+  const resultParameters = Array.isArray(result.ResultParameters)
+    ? result.ResultParameters.map(asObject).filter((item): item is Record<string, unknown> => item !== null)
+    : [];
+  const receiptParameter = resultParameters.find((item) =>
+    item.Key === "TransactionReceipt" || item.Key === "ReceiptNo"
+  );
+  const transactionIdValue = result.TransactionID ??
+    receiptParameter?.Value;
+  const transactionId = typeof transactionIdValue === "string" && transactionIdValue.length <= 100
+    ? transactionIdValue
+    : typeof transactionIdValue === "number" && Number.isSafeInteger(transactionIdValue)
+      ? String(transactionIdValue)
+      : null;
   const description = typeof result.ResultDesc === "string" ? result.ResultDesc.slice(0, 500) : "";
   let resultCode: number | null = null;
 
