@@ -245,3 +245,11 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
   - Separate SQL transaction tests verified the per-method and cross-account uniqueness rules.
 - Migrations `20261130241000_global_promotion_payout_destination_uniqueness.sql` and `20261130242000_promotion_payout_destination_methods.sql` applied only to isolated test project.
 - Withdrawal remains foundation-only: OTP delivery/verification, full identity verification checks, risk-based holds, provider payout initiation/webhooks, payout-float monitoring and user-facing withdrawal screens are still pending. No live payout is enabled.
+
+
+- Added audited withdrawal state-transition RPC: Admin approval, liquidity-aware dispatch (queued when provider float is insufficient), completion with provider reference, and append-only audit entries. It is service-role-only and never triggers a provider transfer by itself.
+- Added service-role-only get_promotion_withdrawal_admin_queue RPC. Verified it returns a restricted queue/count snapshot in the isolated test project.
+- Isolated synthetic lifecycle test passed: pending withdrawal moved to queued with insufficient float, moved to processing when float covered the net payout, then paid after a synthetic provider reference; duplicate completion callback replayed without a second state transition.
+- Corrected payout destination ownership enforcement to use the dedicated migration 20261130241000_global_promotion_payout_destination_uniqueness.sql (method + opaque provider token, one active owner across Nexora accounts). Removed the redundant duplicate-version migration file and its extra index.
+- Admin-App PR #9 now includes a Super Admin-only GET API for the withdrawal queue and a read-only queue panel showing requested total, fee, net payout, destination suffix and status. Latest Admin-App commit: be5c8bfca85fa1fd73bcb752b4138731741e75c6; Vercel check pending at last inspection. No admin payout actions or provider transfers exposed.
+- Still pending: secure destination enrollment and OTP delivery, full identity verification/KYC gate, configurable risk/withdrawal thresholds, payout provider integration and webhook reconciliation, payout-float source/alerts, and sandbox end-to-end tests. Do not enable real withdrawals.
