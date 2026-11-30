@@ -19,7 +19,7 @@ begin
     'summary', jsonb_build_object(
       'regularPromotionRevenueMinor', coalesce((select sum(amount_minor) from public.regular_promotion_revenue_ledger),0)::text,
       'sponsoredPinCommissionMinor', coalesce((select sum(amount_minor) from public.sponsored_pin_commission_ledger),0)::text,
-      'promoterRewardOutstandingMinor', coalesce((select sum(amount_minor) from public.promoter_reward_liability_ledger),0)::text,
+      'promoterRewardOutstandingMinor', coalesce((select sum(amount_minor) from public.promoter_reward_liability_ledger where entry_type <> 'reward_returned_to_owner'),0)::text,
       'promoterRewardsSettledMinor', coalesce((select -sum(amount_minor) from public.promoter_reward_liability_ledger where entry_type='reward_settled' and amount_minor<0),0)::text,
       'promoterRewardsVoidedMinor', coalesce((select -sum(amount_minor) from public.promoter_reward_liability_ledger where entry_type='reward_voided' and amount_minor<0),0)::text,
       'unusedPoolsReturnedMinor', coalesce((select -sum(amount_minor) from public.promoter_reward_liability_ledger where entry_type='reward_returned_to_owner' and amount_minor<0),0)::text,
