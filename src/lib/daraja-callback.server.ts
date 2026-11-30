@@ -54,7 +54,7 @@ export async function handleDarajaB2cCallback(
 
   if (callbackType === "result") {
     const rawCode = result.ResultCode;
-    if (!(typeof rawCode === "number" || (typeof rawCode === "string" && /^-?\\d+$/.test(rawCode)))) {
+    if (!(typeof rawCode === "number" || (typeof rawCode === "string" && /^-?\d+$/.test(rawCode)))) {
       return new Response("Invalid result code", { status: 400 });
     }
     resultCode = Number(rawCode);
