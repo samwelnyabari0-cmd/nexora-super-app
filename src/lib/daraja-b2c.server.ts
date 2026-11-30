@@ -143,7 +143,7 @@ export async function requestMpesaB2cPayment(
         Remarks: remarks,
         QueueTimeOutURL: timeoutUrl,
         ResultURL: resultUrl,
-        Occasion: occasion,
+        Occassion: occasion,
       }),
       signal: AbortSignal.timeout(20_000),
     });
