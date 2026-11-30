@@ -5,6 +5,24 @@
 alter table public.promotion_campaigns
   add column if not exists paused_at timestamptz;
 
+-- A pending-payment campaign may be cancelled without ever starting its clock.
+alter table public.promotion_campaigns
+  drop constraint if exists promotion_campaigns_timing_state_check;
+alter table public.promotion_campaigns
+  add constraint promotion_campaigns_timing_state_check
+  check (
+    (
+      (status = 'pending_payment' or (status = 'cancelled' and payment_status <> 'confirmed'))
+      and starts_at is null and ends_at is null
+    )
+    or
+    (
+      status <> 'pending_payment'
+      and not (status = 'cancelled' and payment_status <> 'confirmed')
+      and starts_at is not null and ends_at is not null
+    )
+  );
+
 create table if not exists public.sponsored_pin_participants (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references public.promotion_campaigns(id) on delete restrict,
