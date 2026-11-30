@@ -42,6 +42,8 @@ function PromoteContentPage() {
   const targeting = useMemo(() => ({ location, age, gender, interest }), [location, age, gender, interest]);
   const refreshCampaigns = async () => {
     if (!user?.id) return;
+    const { error: settlementError } = await (supabase as any).rpc("settle_my_expired_promotion_campaigns");
+    if (settlementError) console.error("Promotion campaign expiry sync failed:", settlementError.message);
     const [{ data, error: campaignQueryError }, { data: stats }] = await Promise.all([
       (supabase as any).rpc("get_my_promotion_campaigns"),
       (supabase as any).rpc("get_my_boost_campaign_stats"),
