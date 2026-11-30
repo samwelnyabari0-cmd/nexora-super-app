@@ -44,7 +44,11 @@ create table if not exists public.regular_promotion_revenue_ledger (
   currency char(3) not null default 'KES' check (currency = 'KES'),
   idempotency_key text not null unique,
   metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (
+    (entry_type = 'revenue_recognized' and amount_minor > 0)
+    or (entry_type = 'revenue_reversed' and amount_minor < 0)
+  )
 );
 create index if not exists regular_promotion_revenue_campaign_idx
   on public.regular_promotion_revenue_ledger(campaign_id, created_at);
@@ -59,7 +63,11 @@ create table if not exists public.sponsored_pin_commission_ledger (
   currency char(3) not null default 'KES' check (currency = 'KES'),
   idempotency_key text not null unique,
   metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (
+    (entry_type = 'commission_earned' and amount_minor > 0)
+    or (entry_type = 'commission_reversed' and amount_minor < 0)
+  )
 );
 create index if not exists sponsored_pin_commission_campaign_idx
   on public.sponsored_pin_commission_ledger(campaign_id, created_at);
@@ -77,7 +85,11 @@ create table if not exists public.promoter_reward_liability_ledger (
   currency char(3) not null default 'KES' check (currency = 'KES'),
   idempotency_key text not null unique,
   metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  check (
+    (entry_type = 'reward_accrued' and amount_minor > 0)
+    or (entry_type in ('reward_settled', 'reward_voided', 'reward_returned_to_owner') and amount_minor < 0)
+  )
 );
 create index if not exists promoter_reward_liability_campaign_idx
   on public.promoter_reward_liability_ledger(campaign_id, created_at);
