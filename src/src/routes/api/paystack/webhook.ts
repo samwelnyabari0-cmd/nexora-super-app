@@ -178,6 +178,59 @@ export const Route = createFileRoute(
           // Paystack is queried again above; only its verified transaction is
           // allowed to reach the atomic activation RPC.
           if (reference.startsWith("nx-promo-")) {
+            if (metadata.kind === "nexora_promotional_balance_top_up") {
+              const userId = metadata.user_id;
+              const expectedAmount = Number(metadata.expected_amount_minor);
+              const actualAmount = Number(tx?.amount);
+
+              if (
+                verifyPayload.status !== true ||
+                tx?.status !== "success" ||
+                tx.reference !== reference ||
+                tx.currency !== "KES" ||
+                event.data?.currency !== "KES" ||
+                Number(event.data?.amount) !== actualAmount ||
+                metadata.app !== "nexora" ||
+                typeof userId !== "string" ||
+                !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
+                !Number.isSafeInteger(actualAmount) ||
+                actualAmount <= 0 ||
+                !Number.isSafeInteger(expectedAmount) ||
+                expectedAmount !== actualAmount
+              ) {
+                console.error("[Paystack] Promotional Balance top-up details did not match");
+                return new Response("Promotional Balance transaction details did not match", { status: 400 });
+              }
+
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { data: posting, error: postingError } = await (supabaseAdmin as any).rpc(
+                "post_promotion_wallet_transaction",
+                {
+                  p_user_id: userId,
+                  p_bucket: "promotional_balance",
+                  p_direction: "credit",
+                  p_transaction_type: "top_up",
+                  p_amount_minor: actualAmount,
+                  p_idempotency_key: `promo_wallet_topup:${reference}`,
+                  p_actor_id: userId,
+                  p_campaign_id: null,
+                  p_reference: reference,
+                  p_metadata: { source: "paystack_webhook", reference, verified_amount_minor: actualAmount },
+                },
+              );
+
+              if (postingError) {
+                console.error("[Paystack] Promotional Balance credit failed", postingError);
+                return new Response("Could not credit Promotional Balance", { status: 500 });
+              }
+
+              return Response.json({
+                received: true,
+                credited: true,
+                replayed: posting?.replayed === true,
+              });
+            }
+
             const userId = metadata.user_id;
             const campaignId = metadata.campaign_id;
             const expectedAmount = Number(metadata.expected_amount_minor);
