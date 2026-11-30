@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -80,4 +80,39 @@ export const recordSponsoredPinClick = createServerFn({ method: "POST" })
       postId: click?.post_id as string | null,
       riskReviewRequired: click?.risk_review_required === true,
     };
+  });
+
+
+export const requestPromotionWithdrawal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    destinationId: z.string().uuid(),
+    amountKes: z.number().finite().min(500).max(1_000_000).multipleOf(0.01),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const amountMinor = Math.round(data.amountKes * 100);
+    if (!Number.isSafeInteger(amountMinor) || amountMinor < 50_000) {
+      return { success: false, error: "Minimum withdrawal is KES 500." };
+    }
+
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: result, error } = await (supabaseAdmin as any).rpc(
+        "request_promotion_withdrawal",
+        {
+          p_user_id: context.userId,
+          p_destination_id: data.destinationId,
+          p_requested_amount_minor: amountMinor,
+          p_idempotency_key: randomUUID(),
+        },
+      );
+      if (error) throw new Error(error.message);
+      return { success: true, result };
+    } catch (error) {
+      console.error("[Promotion withdrawal] request failed", error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Could not submit withdrawal.",
+      };
+    }
   });
