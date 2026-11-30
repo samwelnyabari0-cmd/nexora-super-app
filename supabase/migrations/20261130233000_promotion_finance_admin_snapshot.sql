@@ -37,7 +37,7 @@ begin
         select jsonb_agg(to_jsonb(rows) order by rows.created_at desc)
         from (
           select l.id,l.campaign_id,l.owner_id,l.entry_type,l.amount_minor::text as amount_minor,l.currency,l.created_at,
-            case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',p.display_name,'handle',p.handle) end as account,
+            case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end as account,
             case when c.id is null then null else jsonb_build_object('id',c.id,'campaign_type',c.campaign_type,'goal',c.goal,'pin_tier',c.pin_tier,'status',c.status) end as campaign
           from public.regular_promotion_revenue_ledger l
           left join public.profiles p on p.id=l.owner_id
@@ -49,7 +49,7 @@ begin
         select jsonb_agg(to_jsonb(rows) order by rows.created_at desc)
         from (
           select l.id,l.campaign_id,l.owner_id,l.entry_type,l.amount_minor::text as amount_minor,l.currency,l.created_at,
-            case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',p.display_name,'handle',p.handle) end as account,
+            case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end as account,
             case when c.id is null then null else jsonb_build_object('id',c.id,'campaign_type',c.campaign_type,'goal',c.goal,'pin_tier',c.pin_tier,'status',c.status) end as campaign
           from public.sponsored_pin_commission_ledger l
           left join public.profiles p on p.id=l.owner_id
@@ -61,7 +61,7 @@ begin
         select jsonb_agg(to_jsonb(rows) order by rows.created_at desc)
         from (
           select l.id,l.campaign_id,l.promoter_id,l.entry_type,l.amount_minor::text as amount_minor,l.currency,l.created_at,
-            case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',p.display_name,'handle',p.handle) end as account,
+            case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end as account,
             case when c.id is null then null else jsonb_build_object('id',c.id,'campaign_type',c.campaign_type,'goal',c.goal,'pin_tier',c.pin_tier,'status',c.status) end as campaign
           from public.promoter_reward_liability_ledger l
           left join public.profiles p on p.id=l.promoter_id
@@ -76,7 +76,7 @@ begin
         'promotional_balance_minor',w.promotional_balance_minor::text,
         'withdrawable_earnings_minor',w.withdrawable_earnings_minor::text,
         'updated_at',w.updated_at,
-        'account',case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',p.display_name,'handle',p.handle) end
+        'account',case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end
       ) order by w.updated_at desc)
       from (select * from public.promotion_wallet_accounts order by updated_at desc limit 250) w
       left join public.profiles p on p.id=w.user_id
@@ -87,7 +87,7 @@ begin
         'pin_tier',c.pin_tier,'total_budget_minor',c.total_budget_minor::text,
         'status',c.status,'starts_at',c.starts_at,'ends_at',c.ends_at,
         'legacy_campaign_id',c.legacy_campaign_id,'created_at',c.created_at,
-        'owner',case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',p.display_name,'handle',p.handle) end,
+        'owner',case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end,
         'risk_signal_count',(select count(*) from public.sponsored_pin_click_risk_review r where r.campaign_id=c.id)
       ) order by c.created_at desc)
       from (select * from public.promotion_campaigns order by created_at desc limit 250) c
