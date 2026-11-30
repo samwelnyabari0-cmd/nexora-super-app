@@ -204,6 +204,58 @@ function AdminFinancePage() {
       </div>
 
       <Panel className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold">Promotion withdrawals</h2>
+            <p className="text-xs text-muted-foreground">Administrator queue · Daraja integration is Sandbox-only</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void loadFinance(true)} disabled={refreshing || withdrawalLoading}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing || withdrawalLoading ? "animate-spin" : ""}`} />
+            Refresh queue
+          </Button>
+        </div>
+        <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm">
+          <p className="font-semibold">Sandbox testing only</p>
+          <p className="mt-1 text-xs text-muted-foreground">No live payouts are enabled. A Daraja acceptance keeps the withdrawal in Processing until the signed callback confirms its final result. Requests on hold or requiring identity checks cannot be dispatched here.</p>
+        </div>
+        {withdrawalLoading ? (
+          <p className="py-5 text-center text-sm text-muted-foreground">Loading promotion withdrawals…</p>
+        ) : withdrawals.length === 0 ? (
+          <p className="py-5 text-center text-sm text-muted-foreground">No open promotion withdrawals.</p>
+        ) : (
+          <div className="divide-y">
+            {withdrawals.map((withdrawal) => {
+              const canDispatch = withdrawal.method === "mpesa" &&
+                (withdrawal.status === "pending" || withdrawal.status === "queued") &&
+                !withdrawal.identityCheckRequired;
+              return (
+                <div key={withdrawal.id} className="flex flex-wrap items-center gap-3 py-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold">{money(Number(withdrawal.payoutAmountMinor) / 100, withdrawal.currency)}</p>
+                    <p className="text-xs text-muted-foreground">{withdrawal.destinationLabel}{withdrawal.destinationLast4 ? ` · ending ${withdrawal.destinationLast4}` : ""}</p>
+                    <p className="text-xs text-muted-foreground">Requested {new Date(withdrawal.requestedAt).toLocaleString()}</p>
+                    {withdrawal.holdReason && <p className="mt-1 text-xs text-warning">{withdrawal.holdReason}</p>}
+                    {withdrawal.identityCheckRequired && <p className="mt-1 text-xs text-warning">Identity verification required</p>}
+                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">{withdrawal.id}</p>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold capitalize ${withdrawal.status === "processing" ? "bg-accent/10 text-accent" : withdrawal.status === "held_for_review" ? "bg-warning/10 text-warning" : "bg-muted text-muted-foreground"}`}>
+                      {withdrawal.status.replaceAll("_", " ")}
+                    </span>
+                    {canDispatch && (
+                      <Button size="sm" disabled={dispatchingId !== null} onClick={() => void dispatchSandboxWithdrawal(withdrawal)}>
+                        {dispatchingId === withdrawal.id ? "Sending test…" : "Send Sandbox test"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Panel>
+
+      <Panel className="space-y-4">
         <div className="flex items-center gap-2">
           <Activity className="h-5 w-5 text-accent" />
           <div>
