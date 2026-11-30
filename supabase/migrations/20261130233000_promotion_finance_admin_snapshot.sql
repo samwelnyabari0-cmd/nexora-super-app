@@ -37,7 +37,20 @@ begin
           order by review.created_at desc, review.id desc limit 1
         ), '') <> 'cleared'
       ),
-      'campaigns', (select count(*) from public.promotion_campaigns)
+      'campaigns', (select count(*) from public.promotion_campaigns),
+      'pendingWithdrawals', (select count(*) from public.promotion_withdrawal_requests where status='pending'),
+      'heldWithdrawals', (select count(*) from public.promotion_withdrawal_requests where status='held_for_review'),
+      'processingWithdrawals', (select count(*) from public.promotion_withdrawal_requests where status='processing'),
+      'queuedWithdrawals', (select count(*) from public.promotion_withdrawal_requests where status='queued'),
+      'paidWithdrawals', (select count(*) from public.promotion_withdrawal_requests where status='paid'),
+      'failedWithdrawals', (select count(*) from public.promotion_withdrawal_requests where status='failed'),
+      'withdrawalReservedMinor', coalesce((
+        select sum(requested_amount_minor) from public.promotion_withdrawal_requests
+        where status in ('pending','held_for_review','processing','queued')
+      ),0)::text,
+      'withdrawalFeesPaidMinor', coalesce((
+        select sum(fee_amount_minor) from public.promotion_withdrawal_requests where status='paid'
+      ),0)::text
     ),
     'ledgers', jsonb_build_object(
       'regularRevenue', coalesce((
@@ -116,6 +129,21 @@ begin
         'decision',r.decision,'notes',r.notes,'created_at',r.created_at
       ) order by r.created_at desc)
       from (select * from public.sponsored_pin_risk_reviews order by created_at desc limit 250) r
+    ), '[]'::jsonb),
+    'withdrawals', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id',w.id,'user_id',w.user_id,'method',w.method,
+        'destination_snapshot',w.destination_snapshot,
+        'requested_amount_minor',w.requested_amount_minor::text,
+        'fee_amount_minor',w.fee_amount_minor::text,
+        'payout_amount_minor',w.payout_amount_minor::text,
+        'status',w.status,'hold_reason',w.hold_reason,
+        'provider_reference',w.provider_reference,'failure_reason',w.failure_reason,
+        'requested_at',w.requested_at,'updated_at',w.updated_at,
+        'account',case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end
+      ) order by w.requested_at desc)
+      from (select * from public.promotion_withdrawal_requests order by requested_at desc limit 250) w
+      left join public.profiles p on p.id=w.user_id
     ), '[]'::jsonb)
   ) into v_result;
 
