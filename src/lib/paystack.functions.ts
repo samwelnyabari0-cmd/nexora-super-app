@@ -716,7 +716,7 @@ export const verifyBoostPaystackPayment = createServerFn({ method: "POST" })
         p_reference: data.reference, p_paid_amount: amountKobo / 100,
       });
       if (error) throw new Error(error.message);
-      return { paid: activated === true, campaignId: data.campaignId };
+      return { paid: activated === true, campaignId: data.campaignId, error: activated === true ? undefined : "Payment was received, but the selected post is unavailable. This campaign has been flagged for refund review." };
     } catch (error) {
       console.error("[Paystack] boost verification failed", error);
       return { paid: false, error: error instanceof Error ? error.message : "Could not verify boost payment." };
