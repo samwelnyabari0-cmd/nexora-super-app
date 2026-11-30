@@ -219,3 +219,13 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Isolated SQL transaction tests passed for Regular Promotion pause, resume (end timestamp extends by paused duration), and unpaid pending-campaign cancellation without starting its clock.
 - Isolated SQL transaction tests passed for Sponsored Pin cancellation before the first promoter joins (pool marked returned, full budget credited to Promotional Balance and commission reversed), and confirmed cancellation is rejected after a promoter joins. All synthetic campaign rows and wallet/ledger changes were rolled back.
 - No production schema changes, live Paystack payments, merges or deployments.
+
+
+## Latest status correction (2026-11-30)
+- The earlier statement that no Admin-App review UI was connected is superseded: Admin-App PR #9 now contains the Super Admin risk-review form and manual settlement action. Settlement is manually triggered by a Super Admin; no scheduled background settlement worker is connected yet.
+- Latest Super-App branch commit `216a37ca58f5437de906b9936bc705c3cca75c4d` passed CI: [run #46460605784](https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46460605784).
+- Latest Admin-App docs/feature branch commit `a374d2bc894ea79758acb4b3cdafd1c5b832dc47` passed CI: [run #46459575373](https://github.com/samwelnyabari0-cmd/nexora-admin/actions/runs/46459575373).
+- User confirmed `NEXORA_ATTRIBUTION_HASH_SECRET` is configured in Vercel. The Sponsored Pin click server function reads it to create keyed device/IP fingerprints; it is never sent to the browser.
+- Promotional Balance top-up UI, server verification and webhook are implemented, but a real Paystack sandbox round-trip is still pending.
+- Withdrawal foundation migration `20261130240000_promotion_withdrawal_foundation.sql` exists on the branch and defines payout destination, withdrawal request, fee quote, reservation and failed-payout restoration tables/RPCs. User-facing destination verification/OTP, payout initiation/provider callbacks and withdrawal UI are not implemented yet. The current active-destination uniqueness rule is per user rather than global across users and must be corrected before enabling destination registration.
+- Production schema, live payments/payouts, merge and deployment remain untouched.
