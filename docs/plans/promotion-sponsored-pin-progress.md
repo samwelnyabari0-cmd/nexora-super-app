@@ -42,3 +42,10 @@ Plan: `docs/plans/2026-11-30-promotion-sponsored-pin-implementation.md`
 
 ## Release boundary
 Production database `pmtoinszybenhdbggctk` remains untouched. No production migrations, PR merges, deployment, live payment/refund/payout or withdrawal execution without separate explicit approval.
+
+## Task 3 progress
+- Added `src/lib/promotion-campaign-rules.ts` and `src/lib/promotion-campaign-rules.test.ts`.
+- Red-green evidence: first CI run for the new tests reported 8 failing behavior cases (budget acceptance, tier split and maximum-duration rules); after implementing the pure validation module, all 20 focused campaign-rule tests passed.
+- Verified rules: Regular Promotion minimum KES 200, entire budget as Nexora revenue and zero additional commission; Sponsored Pin minimums Top 6 KES 1,000 / Top 10 KES 5,000 / Top 20 KES 10,000; 10/90 split; duration 24 hours–30 days for Regular and 24 hours–14 days for Sponsored Pin; safe integer minor-unit amounts.
+- CI run #46441619463 passed the full test suite and production build: https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46441619463
+- Next Task 3 work: persist campaign type, tier, total budget, payment-confirmed activation and timestamps; replace the legacy daily-budget UI and RPC flow. Keep legacy boost records for history and change campaign/post/owner deletion behavior so financial evidence and active escrow cannot cascade away.
