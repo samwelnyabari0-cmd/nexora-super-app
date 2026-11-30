@@ -222,7 +222,7 @@ begin
   ) then
     update public.promotion_campaigns set payment_status = 'refund_pending', updated_at = now()
       where id = p_campaign_id;
-    raise exception 'The selected post is no longer available. Payment requires refund review.';
+    return false;
   end if;
 
   v_days := ceil(v_campaign.duration_minutes / 1440.0)::integer;
