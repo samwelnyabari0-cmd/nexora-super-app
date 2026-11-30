@@ -56,7 +56,7 @@ begin
     return jsonb_build_object('status','invalid');
   end if;
 
-  v_token := encode(digest(p_phone_e164,'sha256'),'hex');
+  v_token := encode(extensions.digest(p_phone_e164,'sha256'),'hex');
   select * into v_destination
   from public.promotion_payout_destinations
   where method='mpesa' and destination_token=v_token and is_active
