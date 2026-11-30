@@ -37,11 +37,11 @@ export const startPayoutPhoneVerification = createServerFn({ method: "POST" })
     }
     try {
       const sent = await sendAfricaTalkingVerificationSms(phone, code);
-      const { error: auditError } = await admin.rpc("mark_promotion_destination_otp_send", {
+      const { data: recorded, error: auditError } = await admin.rpc("mark_promotion_destination_otp_send", {
         p_user_id: context.userId, p_otp_id: otpId, p_send_status: "accepted",
         p_message_id: sent.messageId, p_status_code: sent.statusCode,
       });
-      if (auditError) throw new Error("Could not record SMS provider acceptance.");
+      if (auditError || recorded !== true) throw new Error("Could not record SMS provider acceptance.");
     } catch (error) {
       await admin.rpc("mark_promotion_destination_otp_send", {
         p_user_id: context.userId, p_otp_id: otpId, p_send_status: "failed",
