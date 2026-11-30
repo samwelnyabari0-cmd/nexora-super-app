@@ -29,7 +29,14 @@ begin
       'regularLedgerEntries', (select count(*) from public.regular_promotion_revenue_ledger),
       'commissionLedgerEntries', (select count(*) from public.sponsored_pin_commission_ledger),
       'rewardLedgerEntries', (select count(*) from public.promoter_reward_liability_ledger),
-      'activeRiskSignals', (select count(*) from public.sponsored_pin_click_risk_review),
+      'activeRiskSignals', (
+        select count(*) from public.sponsored_pin_click_risk_review signal
+        where not exists (
+          select 1 from public.sponsored_pin_risk_reviews review
+          where review.campaign_id = signal.campaign_id
+          order by review.created_at desc, review.id desc limit 1
+        )
+      ),
       'campaigns', (select count(*) from public.promotion_campaigns)
     ),
     'ledgers', jsonb_build_object(
@@ -85,7 +92,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id',c.id,'owner_id',c.owner_id,'campaign_type',c.campaign_type,'goal',c.goal,
         'pin_tier',c.pin_tier,'total_budget_minor',c.total_budget_minor::text,
-        'status',c.status,'starts_at',c.starts_at,'ends_at',c.ends_at,
+        'status',c.status,'starts_at',c.starts_at,'ends_at',c.ends_at,'settlement_ends_at',c.settlement_ends_at,
         'legacy_campaign_id',c.legacy_campaign_id,'created_at',c.created_at,
         'owner',case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end,
         'risk_signal_count',(select count(*) from public.sponsored_pin_click_risk_review r where r.campaign_id=c.id)
