@@ -722,3 +722,141 @@ export const verifyBoostPaystackPayment = createServerFn({ method: "POST" })
       return { paid: false, error: error instanceof Error ? error.message : "Could not verify boost payment." };
     }
   });
+
+
+export type PromotionCampaignInput = {
+  postId: string;
+  campaignType: "regular" | "sponsored_pin";
+  goal: "views" | "profile" | "messages" | "pin";
+  pinTier: "top6" | "top10" | "top20" | null;
+  totalBudgetKes: number;
+  durationMinutes: number;
+  paymentMethod: "wallet" | "paystack";
+  targeting: Record<string, unknown>;
+};
+
+export const createPromotionCampaign = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    postId: z.string().uuid(),
+    campaignType: z.enum(["regular", "sponsored_pin"]),
+    goal: z.enum(["views", "profile", "messages", "pin"]),
+    pinTier: z.enum(["top6", "top10", "top20"]).nullable(),
+    totalBudgetKes: z.number().int().positive().max(10_000_000),
+    durationMinutes: z.number().int().min(1440).max(43200),
+    paymentMethod: z.enum(["wallet", "paystack"]),
+    targeting: z.record(z.string(), z.unknown()).default({}),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const totalBudgetMinor = data.totalBudgetKes * 100;
+    if (!Number.isSafeInteger(totalBudgetMinor)) {
+      return { success: false, error: "Campaign budget is too large." };
+    }
+    if (data.campaignType === "sponsored_pin" && data.durationMinutes > 20160) {
+      return { success: false, error: "Sponsored Pins can run for a maximum of 14 days." };
+    }
+    if (data.campaignType === "regular" && totalBudgetMinor < 20000) {
+      return { success: false, error: "Regular Promotion minimum budget is KES 200." };
+    }
+    if (data.campaignType === "sponsored_pin") {
+      const minimums = { top6: 100000, top10: 500000, top20: 1000000 };
+      if (!data.pinTier || totalBudgetMinor < minimums[data.pinTier]) {
+        return { success: false, error: "Budget is below the selected Sponsored Pin tier minimum." };
+      }
+    }
+    const { data: campaignId, error } = await (context.supabase as any).rpc("create_promotion_campaign", {
+      p_post_id: data.postId,
+      p_campaign_type: data.campaignType,
+      p_goal: data.goal,
+      p_pin_tier: data.pinTier,
+      p_total_budget_minor: totalBudgetMinor,
+      p_duration_minutes: data.durationMinutes,
+      p_payment_method: data.paymentMethod,
+      p_targeting: data.targeting,
+    });
+    if (error || !campaignId) return { success: false, error: error?.message ?? "Could not create campaign." };
+
+    if (data.paymentMethod === "wallet") {
+      return { success: true, campaignId, paid: true };
+    }
+
+    const claims = context.claims as Record<string, unknown> | undefined;
+    const email = typeof claims?.email === "string" ? claims.email : null;
+    if (!email || !email.includes("@")) {
+      return { success: false, campaignId, error: "A valid account email is required for Paystack checkout." };
+    }
+    try {
+      const origin = getRequestHeader("origin") ?? "https://samwelnyabari0-cmd-nexora-super-app.vercel.app";
+      const reference = `nx-promo-${String(campaignId).replaceAll("-", "").slice(0, 20)}-${Date.now().toString(36)}`;
+      const result = await paystack("/transaction/initialize", {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          amount: totalBudgetMinor,
+          currency: "KES",
+          reference,
+          callback_url: `${origin}/promote-content?promotion=return&campaign_id=${campaignId}`,
+          metadata: {
+            user_id: context.userId,
+            campaign_id: campaignId,
+            kind: "nexora_promotion_campaign",
+            campaign_type: data.campaignType,
+            expected_amount_minor: totalBudgetMinor,
+            app: "nexora",
+          },
+        }),
+      });
+      const authorizationUrl = (result.data as { authorization_url?: string } | undefined)?.authorization_url;
+      if (!authorizationUrl) throw new Error("Paystack did not return a checkout URL.");
+      return { success: true, campaignId, reference, authorizationUrl, amountKes: data.totalBudgetKes, paid: false };
+    } catch (error) {
+      console.error("[Paystack] promotion checkout initialization failed", error);
+      return { success: false, campaignId, error: error instanceof Error ? error.message : "Could not start Paystack checkout." };
+    }
+  });
+
+export const verifyPromotionCampaignPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    campaignId: z.string().uuid(),
+    reference: z.string().min(3).max(140),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    try {
+      const result = await paystack(`/transaction/verify/${encodeURIComponent(data.reference)}`);
+      const tx = result.data as {
+        reference?: string;
+        status?: string;
+        amount?: number;
+        currency?: string;
+        metadata?: Record<string, unknown>;
+      } | undefined;
+      const meta = tx?.metadata ?? {};
+      if (
+        tx?.status !== "success" ||
+        tx.reference !== data.reference ||
+        tx.currency !== "KES" ||
+        meta.user_id !== context.userId ||
+        meta.campaign_id !== data.campaignId ||
+        meta.kind !== "nexora_promotion_campaign"
+      ) {
+        return { paid: false, error: "Paystack payment does not match this campaign or account." };
+      }
+      const amountMinor = Number(tx.amount);
+      if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+        return { paid: false, error: "Paystack returned an invalid payment amount." };
+      }
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: activated, error } = await (supabaseAdmin as any).rpc("activate_promotion_campaign", {
+        p_campaign_id: data.campaignId,
+        p_owner_id: context.userId,
+        p_reference: data.reference,
+        p_paid_amount_minor: amountMinor,
+      });
+      if (error) throw new Error(error.message);
+      return { paid: activated === true, campaignId: data.campaignId };
+    } catch (error) {
+      console.error("[Paystack] promotion payment verification failed", error);
+      return { paid: false, error: error instanceof Error ? error.message : "Could not verify promotion payment." };
+    }
+  });
