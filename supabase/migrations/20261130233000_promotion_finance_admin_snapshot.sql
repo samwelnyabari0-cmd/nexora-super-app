@@ -107,11 +107,16 @@ begin
         'pin_tier',c.pin_tier,'total_budget_minor',c.total_budget_minor::text,
         'status',c.status,'starts_at',c.starts_at,'ends_at',c.ends_at,'settlement_ends_at',c.settlement_ends_at,
         'legacy_campaign_id',c.legacy_campaign_id,'created_at',c.created_at,
+        'commission_minor',rp.commission_minor::text,
+        'reward_pool_minor',rp.reward_pool_minor::text,
+        'remaining_pool_minor',rp.remaining_pool_minor::text,
+        'pool_status',rp.status,
         'owner',case when p.id is null then null else jsonb_build_object('id',p.id,'display_name',(to_jsonb(p)->>'display_name'),'handle',(to_jsonb(p)->>'handle')) end,
         'risk_signal_count',(select count(*) from public.sponsored_pin_click_risk_review r where r.campaign_id=c.id)
       ) order by c.created_at desc)
       from (select * from public.promotion_campaigns order by created_at desc limit 250) c
       left join public.profiles p on p.id=c.owner_id
+      left join public.sponsored_pin_reward_pools rp on rp.campaign_id=c.id
     ), '[]'::jsonb),
     'riskSignals', coalesce((
       select jsonb_agg(jsonb_build_object(
