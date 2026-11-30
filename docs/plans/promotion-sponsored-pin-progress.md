@@ -187,3 +187,19 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Applied settlement migrations only to isolated project `xzrxpegiptlqiwrnlvej`. Synthetic SQL test: two qualifying Top 6 promoters shared a 90,000-minor-unit pool as 51,923 and 38,077; exact total reconciled. A second test verified no-qualifier return of 90,000 minor units to the owner's Promotional Balance. Risk-signal gate rejected settlement without review; explicit review allowed the test settlement. Replaying both completed settlement paths returned idempotent summaries.
 - All test campaigns, users and events above are synthetic records in the isolated test project. No production database changes, real payments or real payouts occurred.
 - Current state: settlement SQL and helper tests are committed on the feature branch; CI for the latest allocation-helper/test changes must pass before marking this stage verified. No scheduled settlement worker or Admin-App review UI is connected yet, so these RPCs are not automatically running in production.
+
+
+## Audited risk review and Admin-App finance controls
+- Added append-only `sponsored_pin_risk_reviews` with reviewer identity, decision (`cleared` / `hold`), mandatory notes and timestamp. Updates/deletes are blocked.
+- Added service-role-only `record_sponsored_pin_risk_review`; only Sponsored Pins in `ended_settling` can receive formal decisions. Each decision creates a campaign audit-log entry.
+- Hardened `settle_sponsored_pin_campaign`: where risk signals exist, settlement now requires the latest audited review decision to be `cleared`, and the reviewer ID must match the settlement request. A caller cannot bypass risk review with a boolean flag alone.
+- Added service-role-only `get_promotion_finance_admin_snapshot` RPC. It exposes the three ledgers, wallet liabilities, campaign queue, risk signals and review history without granting direct authenticated table access. Financial minor-unit values are serialized as exact strings.
+- Applied these migrations to isolated project `xzrxpegiptlqiwrnlvej`; verified the Admin snapshot RPC returns its JSON payload and unresolved risk-signal count. Verified risk review creation in a rollback-only synthetic transaction.
+- Updated Admin-App PR #9 branch `feature/promotion-earnings-dashboard`:
+  - Promotion Earnings API now reads the snapshot RPC instead of the legacy `promotion_commission_ledger`.
+  - Super Admin dashboard shows regular promotion revenue, Sponsored Pin commission, promoter reward liabilities, wallet buckets and risk signals.
+  - Super Admin can record append-only risk review decisions with mandatory notes.
+  - Super Admin can trigger settlement only after the server-side settlement cutoff and, when risk signals exist, only after the same reviewer records a cleared decision.
+  - Added CI workflow for type-check and production build; previous Admin-App CI run passed before the latest risk-form conditional change. Latest run is pending.
+- Admin-App PR #9 remains a draft and depends on the Super-App financial migrations/RPC being released first. Do not merge or deploy Admin-App independently.
+- No production database migration, merge, deployment, or real payout occurred.
