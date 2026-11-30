@@ -302,3 +302,13 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - OTP schema/RPC applied only to isolated test project `xzrxpegiptlqiwrnlvej`.
 - Bank payout destination enrollment remains separate and is not enabled by this SMS workflow.
 - Wallet UI integration, concurrency-safe rate limiting, sandbox simulator/delivery testing and full CI verification remain outstanding. No production migrations or SMS dispatch.
+
+
+## OTP hardening milestone (in progress)
+- Added atomic SECURITY DEFINER RPCs for OTP issuance, SMS provider status audit, and verification/attempt counting; authenticated and anon roles cannot execute them, service_role only.
+- Database rate limits are transaction-locked per user+phone: 60-second resend cooldown, maximum 5 per hour and 10 per 24 hours.
+- OTP verification uses a keyed HMAC hash, five-minute expiry, atomic maximum-five attempt handling, and creates the verified M-Pesa destination in the same transaction. Duplicate active phone numbers are rejected across users; same-owner repeats return the existing destination.
+- SMS provider message ID/status code and accepted/failed state are recorded; failed sends are not eligible for OTP verification.
+- Applied migrations `20261130248000_atomic_promotion_destination_otp.sql` and `20261130249000_promotion_destination_otp_daily_limit.sql` only to isolated test project `xzrxpegiptlqiwrnlvej`.
+- Verified by read-only DB introspection that OTP RPC execution is denied to `authenticated` and granted to `service_role`.
+- Remaining: add `NEXORA_OTP_HASH_SECRET` to Vercel Preview (server-only, >=32 chars), run CI/build, and complete sandbox simulator test. No production DB changes, live SMS, payouts, merge or deploy.
