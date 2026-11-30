@@ -20,7 +20,7 @@ create or replace function public.create_promotion_verified_phone_destination(
 ) returns uuid language plpgsql security definer set search_path=public as $$
 declare v_id uuid;
 begin
- if p_method not in ('mpesa','bank') or p_phone_e164 !~ '^\+254[17][0-9]{8}$' then raise exception 'Invalid destination'; end if;
+ if p_method <> 'mpesa' or p_phone_e164 !~ '^\+254[17][0-9]{8}$' then raise exception 'Invalid destination'; end if;
  insert into public.promotion_payout_destinations(user_id,method,display_label,destination_token,destination_last4,provider_code,verified_at,verification_method,is_active)
  values(p_user_id,p_method,'Kenyan mobile ••••'||p_last4,encode(digest(p_phone_e164,'sha256'),'hex'),p_last4,'africastalking',now(),'sms_otp',true)
  returning id into v_id;
