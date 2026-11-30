@@ -73,3 +73,13 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Wallet balance read is now SECURITY INVOKER with a strict owner-only SELECT RLS policy; campaign dashboard reads via the owner-scoped `get_my_promotion_campaigns()` RPC, avoiding reliance on automatic Data API table exposure. Supabase's current changelog notes new public tables are no longer automatically exposed through Data API, so the RPC path is intentional.
 - Final code CI run #46443645925 passed dependency installation, all tests and the production build: https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46443645925
 - Task 3 remains in progress pending Paystack sandbox callback verification, webhook integration, wallet top-up funding into Promotional Balance, and full campaign pause/cancel/refund lifecycle actions. No real Paystack payment was initiated.
+
+
+## Task 3 progress — Paystack webhook coverage
+- Extended `src/src/routes/api/paystack/webhook.ts` to accept the `nx-promo-` reference family in addition to subscriptions.
+- The new promotion branch re-verifies the transaction directly with Paystack and checks successful status, exact reference, KES currency, webhook amount agreement, Nexora app/kind metadata, valid owner/campaign UUIDs, and exact integer minor-unit amount before calling the service-role-only `activate_promotion_campaign` RPC.
+- The webhook response acknowledges verified payments even when activation returns false because the SQL path has retained the paid campaign for refund review (for example, a deleted post); RPC failures return 500 so Paystack can retry.
+- Activation uses the same idempotent RPC as the browser callback, so webhook/callback races cannot create duplicate delivery campaigns or ledger postings.
+- Commit: `c2c555cb516f8463b4c901bfd9c1aebe4e697963`.
+- This change has not yet been confirmed by CI or a Paystack sandbox event. No live charge or production deployment was performed.
+- Next: add behavioral tests for webhook payment routing and exact metadata validation; implement a distinct Promotional Balance top-up action (do not silently redirect existing general wallet deposits); then add pause/cancel/refund lifecycle RPCs and UI.
