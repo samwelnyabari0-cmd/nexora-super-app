@@ -43,6 +43,7 @@ function WalletPage() {
   const [withdrawalMessage, setWithdrawalMessage] = useState("");
   const [withdrawalError, setWithdrawalError] = useState("");
   const [withdrawalHistory, setWithdrawalHistory] = useState<Array<{ id: string; requested_amount_minor: string; fee_amount_minor: string; payout_amount_minor: string; status: string; hold_reason: string | null; requested_at: string }>>([]);
+  const [withdrawalReload, setWithdrawalReload] = useState(0);
   const [tab, setTab] = useState<Tab>("active");
   const [currency, setCurrency] = useState<(typeof CURRENCIES)[number]>("KES");
   const [walletRows, setWalletRows] = useState<Array<{ id: string; kind: string; amount: number; label: string; created_at: string; currency: string }>>([]);
@@ -82,7 +83,7 @@ function WalletPage() {
       if (!historyResult.error) setWithdrawalHistory(historyResult.data ?? []);
     })();
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, withdrawalReload]);
 
   async function quotePromotionWithdrawal() {
     setWithdrawalError("");
@@ -310,7 +311,7 @@ function WalletPage() {
           {withdrawalError && <p role="alert" className="text-xs text-destructive">{withdrawalError}</p>}
           {withdrawalMessage && <p role="status" className="text-xs text-emerald-300">{withdrawalMessage}</p>}
           <div className="border-t pt-3">
-            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">Recent withdrawal requests</p><button type="button" onClick={() => window.dispatchEvent(new Event("nexora:wallet-refresh"))} className="text-xs font-semibold text-primary">Refresh wallet</button></div>
+            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">Recent withdrawal requests</p><button type="button" onClick={() => setWithdrawalReload((value) => value + 1)} className="text-xs font-semibold text-primary">Refresh wallet</button></div>
             {withdrawalHistory.length === 0 ? <p className="text-xs text-muted-foreground">No withdrawal requests yet.</p> : <ul className="divide-y divide-border">
               {withdrawalHistory.map((item) => <li key={item.id} className="space-y-1 py-3">
                 <div className="flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{new Date(item.requested_at).toLocaleString()}</span><span className="text-xs font-bold capitalize">{item.status.replaceAll("_", " ")}</span></div>
