@@ -130,6 +130,12 @@ begin
     return jsonb_build_object('status', 'active', 'refund_minor', 0);
   end if;
 
+  -- A payment already received but not activated is held for refund review;
+  -- an owner action must never erase that outstanding provider obligation.
+  if v_campaign.payment_status = 'refund_pending' then
+    raise exception 'This payment is awaiting refund review and cannot be cancelled here.';
+  end if;
+
   -- Cancellation is allowed only for regular promotions, or for a Sponsored
   -- Pin before the first promoter has joined. Once joined, escrow is protected.
   if v_campaign.campaign_type = 'sponsored_pin' then
