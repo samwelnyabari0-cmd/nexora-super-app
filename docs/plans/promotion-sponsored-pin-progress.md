@@ -83,3 +83,15 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Commit: `c2c555cb516f8463b4c901bfd9c1aebe4e697963`.
 - This change has not yet been confirmed by CI or a Paystack sandbox event. No live charge or production deployment was performed.
 - Next: add behavioral tests for webhook payment routing and exact metadata validation; implement a distinct Promotional Balance top-up action (do not silently redirect existing general wallet deposits); then add pause/cancel/refund lifecycle RPCs and UI.
+
+
+## Task 3 progress — dedicated Promotional Balance top-ups
+- Added `initPromotionalBalanceTopUp` and `verifyPromotionalBalanceTopUp` server actions. The new checkout uses its own `nx-promo-wallet-` reference namespace and explicit `nexora_promotional_balance_top_up` metadata; the existing general wallet top-up flow is unchanged.
+- Verification checks successful Paystack status, exact reference, signed-in owner, KES currency, safe integer minor-unit amount and exact expected amount before crediting the new Promotional Balance.
+- Credits use the service-role-only atomic `post_promotion_wallet_transaction` RPC with a reference-derived global idempotency key. A webhook and browser callback can race safely and cannot create duplicate wallet credits.
+- Extended the signed Paystack webhook to verify and credit Promotional Balance payments even when the customer closes checkout before returning to Nexora. It requires the dedicated reference prefix and payment metadata; failures return a retryable 500 response.
+- Added `getVerifiedPromotionalTopUpAmount` with nine positive/negative test cases in `src/lib/promotion-topup.test.ts`.
+- Added a dedicated wallet UI component showing the separate Promotional Balance, Paystack funding control and non-withdrawable/use-only-for-promotions notice. It refreshes the displayed balance after verified credits. The existing creator/general wallet remains separate.
+- Isolated Supabase verification on project `xzrxpegiptlqiwrnlvej`: posted a synthetic KES 125 top-up (12,500 minor units) twice with the same idempotency key. The final query confirmed exactly one matching wallet transaction for 12,500 minor units; the separate withdrawable earnings balance was unchanged by this posting.
+- The application test/build workflow has not yet been confirmed for these latest commits; GitHub's available commit-status endpoint returned no status records. No Paystack sandbox transaction was initiated.
+- No production migration, live payment, merge or deployment. No production database changes.
