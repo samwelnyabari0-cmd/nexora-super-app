@@ -64,8 +64,8 @@ export function getSponsoredPinRankWeights(tier: SponsoredPinTier): readonly num
 /**
  * Allocates the complete reward pool among qualifying promoters in rank order.
  * When fewer promoters qualify than the tier capacity, their weights are
- * renormalized proportionally. Integer division floors each rank except the
- * final qualifying rank, which receives the exact remaining minor units.
+ * renormalized proportionally. Fractional minor units use the largest-
+ * remainder method; ties are awarded to the higher rank.
  */
 export function allocateRankRewards(
   rewardPoolMinor: number,
@@ -95,21 +95,27 @@ export function allocateRankRewards(
   const qualifyingWeights = weights.slice(0, recipients.length);
   const totalWeight = qualifyingWeights.reduce((sum, weight) => sum + weight, 0);
   const pool = BigInt(rewardPoolMinor);
-  let remaining = pool;
+  const denominator = BigInt(totalWeight);
+  const baseAmounts = qualifyingWeights.map((weight) => (pool * BigInt(weight)) / denominator);
+  const remainders = qualifyingWeights.map((weight) => (pool * BigInt(weight)) % denominator);
+  const allocated = baseAmounts.reduce((sum, amount) => sum + amount, 0n);
+  let unitsLeft = Number(pool - allocated);
 
-  return recipients.map((recipient, index) => {
-    const weight = qualifyingWeights[index];
-    const amount =
-      index === recipients.length - 1
-        ? remaining
-        : (pool * BigInt(weight)) / BigInt(totalWeight);
+  const remainderOrder = remainders
+    .map((remainder, index) => ({ remainder, index }))
+    .sort((a, b) => {
+      if (a.remainder === b.remainder) return a.index - b.index;
+      return a.remainder > b.remainder ? -1 : 1;
+    });
 
-    remaining -= amount;
-    return {
-      promoterId: recipient.promoterId,
-      rank: index + 1,
-      weightPercent: weight,
-      amountMinor: Number(amount),
-    };
-  });
+  for (let index = 0; index < unitsLeft; index += 1) {
+    baseAmounts[remainderOrder[index].index] += 1n;
+  }
+
+  return recipients.map((recipient, index) => ({
+    promoterId: recipient.promoterId,
+    rank: index + 1,
+    weightPercent: qualifyingWeights[index],
+    amountMinor: Number(baseAmounts[index]),
+  }));
 }
