@@ -49,3 +49,22 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - Verified rules: Regular Promotion minimum KES 200, entire budget as Nexora revenue and zero additional commission; Sponsored Pin minimums Top 6 KES 1,000 / Top 10 KES 5,000 / Top 20 KES 10,000; 10/90 split; duration 24 hours–30 days for Regular and 24 hours–14 days for Sponsored Pin; safe integer minor-unit amounts.
 - CI run #46441619463 passed the full test suite and production build: https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46441619463
 - Next Task 3 work: persist campaign type, tier, total budget, payment-confirmed activation and timestamps; replace the legacy daily-budget UI and RPC flow. Keep legacy boost records for history and change campaign/post/owner deletion behavior so financial evidence and active escrow cannot cascade away.
+
+## Task 3 progress — campaign model and creation flow
+- Added additive schema migration `20261130170000_promotion_campaign_model.sql`: distinct `promotion_campaigns` records with campaign type, goal, tier, total KES minor-unit budget, duration minutes, payment status/reference, authoritative start/end timestamps, targeting and legacy delivery link. Legacy `boost_campaigns` rows are retained and linked; no existing records were rewritten.
+- Added `sponsored_pin_reward_pools` to escrow the 90% promoter pool separately from the 10% commission ledger. Owner and post deletion safety: campaign owner FK is RESTRICT; selected post FK is SET NULL and a full JSON post snapshot is retained. Legacy campaign/ledger foreign keys preserve existing financial evidence.
+- Added server-authoritative `create_promotion_campaign` and service-role-only `activate_promotion_campaign` RPCs. Wallet path reserves the Promotional Balance atomically and activates; Paystack path remains Pending Payment until server verification matches the exact KES minor-unit amount, owner, campaign and reference. Only then is the delivery row created and the campaign clock started.
+- Added `get_my_promotion_wallet` and owner-only RLS SELECT policy; wallet balances are now read via SECURITY INVOKER rather than exposing wallet-account table writes.
+- Added server actions `createPromotionCampaign` and `verifyPromotionCampaignPayment`, and updated `/promote-content` to use total budgets, Regular Promotion / Sponsored Pin modes, Top 6/10/20 tier choices, correct minimum budgets and duration presets. The campaign dashboard reads the new campaign records and links spend stats to legacy delivery rows.
+- Isolated DB migration applied successfully to `xzrxpegiptlqiwrnlvej`; no production migration applied.
+- Isolated SQL tests passed:
+  - Regular KES 200 wallet campaign reserves 20,000 minor units, activates for exact duration and records 20,000 minor as Regular Promotion revenue.
+  - Top 6 KES 1,000 Sponsored Pin creates 10,000 minor commission and 90,000 minor reward pool; commission ledger records 10,000.
+  - Paystack Sponsored Pin remains Pending Payment with null starts/ends until simulated verified payment; exact amount then activates and starts a 24-hour clock.
+  - Wrong verified amount is rejected and leaves campaign pending. Correct payment retry is idempotent; one legacy delivery row and one revenue ledger posting only.
+  - Deleting a post before payment leaves a retained JSON snapshot and sets post_id null; verified payment cannot activate and the campaign remains in refund_pending review.
+  - Policy-removed campaign retains its original start/end timing evidence.
+  - Legacy delivery campaign has a bidirectional link to the new promotion campaign record.
+- Supabase security inspection: new campaign and reward-pool tables both have RLS enabled. Authenticated users have SELECT only on their own promotion campaigns and wallet accounts; no INSERT access to either table. Reward pool has no authenticated table access. Existing unrelated test-project RLS warnings remain on legacy `profiles`, `user_media_posts`, `wallet_txns` and `boost_campaigns`; not changed as part of this task.
+- Important pending work before Task 3 completion: inspect latest CI after the route/server-action changes; test full authenticated client/server integration and Paystack sandbox callback; wire regular/pin delivery ranking and lifecycle actions to new campaign records; implement campaign refund/pause/cancel paths and handle checkout initialization failures safely. No live Paystack charge was made.
+- No production schema changes, PR merge, deployment, refund or payout.
