@@ -122,10 +122,13 @@ function AdminFinancePage() {
           confirmSandboxOnly: true,
         },
       });
-      if (result.success && result.accepted) {
+      if (result.success && "accepted" in result && result.accepted && "message" in result) {
         toast.success(result.message);
       } else {
-        toast.error(result.message ?? result.error ?? "Sandbox dispatch was not completed.");
+        const feedback = "message" in result
+          ? result.message
+          : "error" in result ? result.error : "Sandbox dispatch was not completed.";
+        toast.error(feedback);
       }
       await loadFinance(true);
     } catch (error) {
