@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createHmac, randomInt } from "node:crypto";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeKenyanPhoneNumber, sendAfricaTalkingVerificationSms } from "@/lib/africas-talking";
+import { encryptPayoutPhone } from "@/lib/payout-destination-crypto";
 
 function secret() {
   const value = process.env.NEXORA_OTP_HASH_SECRET;
@@ -59,10 +60,20 @@ export const verifyPayoutPhoneOtp = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     const phone = normalizeKenyanPhoneNumber(data.phone);
+    let encryptedPhone: string;
+    try {
+      encryptedPhone = encryptPayoutPhone(phone);
+    } catch (error) {
+      console.error("[Promotion payout] Destination encryption is not configured", error);
+      return { success: false, error: "Secure M-Pesa destination storage is not configured yet." };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const expected = hashOtp(context.userId, phone, data.code);
     const { data: verification, error } = await (supabaseAdmin as any).rpc("verify_promotion_destination_otp", {
-      p_user_id: context.userId, p_phone_e164: phone, p_candidate_hash: expected,
+      p_user_id: context.userId,
+      p_phone_e164: phone,
+      p_candidate_hash: expected,
+      p_phone_ciphertext: encryptedPhone,
     });
     if (error) return { success: false, error: "Could not verify the code. Try again." };
     const messages: Record<string, string> = {
