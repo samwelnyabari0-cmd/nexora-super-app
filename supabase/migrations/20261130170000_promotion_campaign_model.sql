@@ -149,11 +149,11 @@ begin
     v_daily_budget := greatest(100, ceil((p_total_budget_minor::numeric / 100) / v_days));
     insert into public.boost_campaigns(
       owner_id, post_id, goal, daily_budget, total_budget, duration_days,
-      targeting, payment_method, status, starts_at, ends_at
+      targeting, payment_method, status, starts_at, ends_at, promotion_campaign_id
     ) values (
       v_owner, p_post_id, p_goal, v_daily_budget,
       p_total_budget_minor::numeric / 100, v_days, coalesce(p_targeting, '{}'::jsonb),
-      'wallet', 'active', now(), now() + make_interval(mins => p_duration_minutes)
+      'wallet', 'active', now(), now() + make_interval(mins => p_duration_minutes), v_id
     ) returning id into v_legacy_id;
     update public.promotion_campaigns set legacy_campaign_id = v_legacy_id where id = v_id;
   end if;
@@ -229,12 +229,12 @@ begin
   v_daily_budget := greatest(100, ceil((v_campaign.total_budget_minor::numeric / 100) / v_days));
   insert into public.boost_campaigns(
     owner_id, post_id, goal, daily_budget, total_budget, duration_days,
-    targeting, payment_method, payment_reference, status, starts_at, ends_at
+    targeting, payment_method, payment_reference, status, starts_at, ends_at, promotion_campaign_id
   ) values (
     p_owner_id, v_campaign.post_id, v_campaign.goal, v_daily_budget,
     v_campaign.total_budget_minor::numeric / 100, v_days,
     v_campaign.targeting, 'paystack', p_reference, 'active',
-    now(), now() + make_interval(mins => v_campaign.duration_minutes)
+    now(), now() + make_interval(mins => v_campaign.duration_minutes), p_campaign_id
   ) returning id into v_legacy_id;
 
   update public.promotion_campaigns set
