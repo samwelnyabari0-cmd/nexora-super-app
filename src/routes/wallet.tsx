@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowDownLeft, ArrowUpRight, Send, Globe, Wallet, Smartphone, Info,
   Megaphone, Crown, Repeat2, Tag, Gift, Heart, ChevronRight, CheckCircle2,
@@ -10,6 +11,7 @@ import { PaystackTopUp } from "@/components/nexora/PaystackTopUp";
 import { PromotionalBalanceTopUp } from "@/components/nexora/PromotionalBalanceTopUp";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
+import { requestPromotionWithdrawal } from "@/lib/promotion.functions";
 
 export const Route = createFileRoute("/wallet")({
   head: () => ({
@@ -30,6 +32,15 @@ type Tab = "active" | "programs" | "settings";
 
 function WalletPage() {
   const { user } = useSession();
+  const submitPromotionWithdrawal = useServerFn(requestPromotionWithdrawal);
+  const [promotionEarnings, setPromotionEarnings] = useState(0);
+  const [promotionDestinations, setPromotionDestinations] = useState<Array<{ id: string; method: "mpesa" | "bank"; display_label: string; destination_last4: string; verified_at: string | null }>>([]);
+  const [withdrawalAmount, setWithdrawalAmount] = useState("500");
+  const [withdrawalDestinationId, setWithdrawalDestinationId] = useState("");
+  const [withdrawalQuote, setWithdrawalQuote] = useState<{ fee: number; net: number } | null>(null);
+  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
+  const [withdrawalMessage, setWithdrawalMessage] = useState("");
+  const [withdrawalError, setWithdrawalError] = useState("");
   const [tab, setTab] = useState<Tab>("active");
   const [currency, setCurrency] = useState<(typeof CURRENCIES)[number]>("KES");
   const [walletRows, setWalletRows] = useState<Array<{ id: string; kind: string; amount: number; label: string; created_at: string; currency: string }>>([]);
@@ -45,6 +56,65 @@ function WalletPage() {
   const [amt, setAmt] = useState("");
   const [note, setNote] = useState("");
   const [step, setStep] = useState<"form" | "confirm">("form");
+
+  useEffect(() => {
+    if (!user) {
+      setPromotionEarnings(0);
+      setPromotionDestinations([]);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const [walletResult, destinationsResult] = await Promise.all([
+        (supabase as any).from("promotion_wallet_accounts").select("withdrawable_earnings_minor").eq("user_id", user.id).maybeSingle(),
+        (supabase as any).from("promotion_payout_destinations").select("id,method,display_label,destination_last4,verified_at").eq("user_id", user.id).eq("is_active", true).order("created_at", { ascending: false }),
+      ]);
+      if (!active) return;
+      if (!walletResult.error) setPromotionEarnings(Number(walletResult.data?.withdrawable_earnings_minor ?? 0));
+      if (!destinationsResult.error) {
+        const verified = (destinationsResult.data ?? []).filter((item: any) => Boolean(item.verified_at));
+        setPromotionDestinations(verified);
+        setWithdrawalDestinationId((current) => current || verified[0]?.id || "");
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.id]);
+
+  async function quotePromotionWithdrawal() {
+    setWithdrawalError("");
+    setWithdrawalMessage("");
+    setWithdrawalQuote(null);
+    const amount = Number(withdrawalAmount);
+    if (!withdrawalDestinationId || !Number.isFinite(amount) || amount < 500) {
+      setWithdrawalError("Choose a verified payout destination and enter at least KES 500.");
+      return;
+    }
+    const method = promotionDestinations.find((item) => item.id === withdrawalDestinationId)?.method;
+    if (!method) { setWithdrawalError("The selected payout destination is unavailable."); return; }
+    const { data, error } = await (supabase as any).rpc("quote_promotion_withdrawal_fee", {
+      p_method: method, p_requested_amount_minor: Math.round(amount * 100),
+    });
+    if (error) { setWithdrawalError(error.message); return; }
+    const quote = Array.isArray(data) ? data[0] : data;
+    if (!quote) { setWithdrawalError("Could not calculate the payout fee."); return; }
+    setWithdrawalQuote({ fee: Number(quote.fee_amount_minor), net: Number(quote.payout_amount_minor) });
+  }
+
+  async function submitWithdrawal() {
+    if (!withdrawalQuote || !withdrawalDestinationId || withdrawalBusy) return;
+    setWithdrawalBusy(true); setWithdrawalError(""); setWithdrawalMessage("");
+    try {
+      const result = await submitPromotionWithdrawal({ data: { destinationId: withdrawalDestinationId, amountKes: Number(withdrawalAmount) } });
+      if (!result.success) throw new Error(result.error || "Could not submit withdrawal.");
+      const status = result.result?.status === "held_for_review" ? "held for security review" : "submitted";
+      setWithdrawalMessage("Withdrawal " + status + ". The requested amount has been reserved from Withdrawable Earnings.");
+      setWithdrawalQuote(null);
+      const { data } = await (supabase as any).from("promotion_wallet_accounts").select("withdrawable_earnings_minor").eq("user_id", user?.id).maybeSingle();
+      setPromotionEarnings(Number(data?.withdrawable_earnings_minor ?? 0));
+    } catch (error) {
+      setWithdrawalError(error instanceof Error ? error.message : "Could not submit withdrawal.");
+    } finally { setWithdrawalBusy(false); }
+  }
 
   useEffect(() => {
     let active = true;
@@ -200,10 +270,35 @@ function WalletPage() {
           <a href="/profile/verification" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-muted"><ShieldCheck className="h-4 w-4" /> Manage verification</a>
           <a href="/profile" className="ml-2 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-muted"><Settings2 className="h-4 w-4" /> Creator settings</a>
         </Panel>
-        <Panel className="space-y-2 border-amber-400/20">
-          <p className="flex items-center gap-2 font-semibold"><Info className="h-4 w-4 text-amber-300" /> Withdrawals</p>
-          <p className="text-sm text-muted-foreground">Your verified balance is shown above. Automated creator payout requests are not yet connected to the payout processor, so no withdrawal is submitted from this screen yet.</p>
-          <p className="text-xs text-muted-foreground">We will enable the withdrawal action only after the server-side payout request, fee calculation, status tracking and provider confirmation flow is ready.</p>
+        <Panel className="space-y-4 border-emerald-400/20">
+          <div className="flex items-center justify-between gap-3">
+            <div><p className="flex items-center gap-2 font-semibold"><Wallet className="h-4 w-4 text-emerald-300" /> Sponsored Pin Withdrawable Earnings</p><p className="mt-1 text-xs text-muted-foreground">Only approved promoter rewards are available here. Promotional Balance cannot be withdrawn.</p></div>
+            <span className="text-right text-sm font-bold text-emerald-300">{formatCurrency(promotionEarnings / 100, "KES")}</span>
+          </div>
+          {promotionDestinations.length === 0 ? <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+            No verified Nexora payout destination is available yet. Add and verify an M-Pesa or bank destination before requesting a withdrawal. Existing Creator Studio payout settings are separate and are not automatically trusted for Sponsored Pin rewards.
+          </div> : <>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Verified payout destination</span>
+              <select value={withdrawalDestinationId} onChange={(event) => { setWithdrawalDestinationId(event.target.value); setWithdrawalQuote(null); }} className="w-full rounded-xl border bg-background px-3 py-2.5">
+                {promotionDestinations.map((item) => <option key={item.id} value={item.id}>{item.method.toUpperCase()} · {item.display_label} ·•••• {item.destination_last4}</option>)}
+              </select>
+            </label>
+            <label className="block space-y-1 text-sm"><span className="font-medium">Amount to withdraw (KES)</span>
+              <input inputMode="decimal" value={withdrawalAmount} onChange={(event) => { setWithdrawalAmount(event.target.value.replace(/[^0-9.]/g, "")); setWithdrawalQuote(null); }} className="w-full rounded-xl border bg-background px-3 py-2.5" placeholder="Minimum 500" />
+            </label>
+            <p className="text-xs text-muted-foreground">Minimum KES 500. The transfer fee is deducted from the amount you request, not added on top.</p>
+            <button type="button" onClick={() => void quotePromotionWithdrawal()} className="w-full rounded-xl border px-4 py-2.5 text-sm font-semibold hover:bg-muted">Calculate fee and net payout</button>
+            {withdrawalQuote && <div className="space-y-2 rounded-xl border border-emerald-400/30 bg-emerald-500/5 p-3 text-sm">
+              <div className="flex justify-between"><span className="text-muted-foreground">Total deducted from earnings</span><strong>{formatCurrency(Number(withdrawalAmount), "KES")}</strong></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Transfer fee</span><strong>{formatCurrency(withdrawalQuote.fee / 100, "KES")}</strong></div>
+              <div className="flex justify-between border-t pt-2"><span className="font-semibold">You receive</span><strong className="text-emerald-300">{formatCurrency(withdrawalQuote.net / 100, "KES")}</strong></div>
+              <button type="button" disabled={withdrawalBusy || Math.round(Number(withdrawalAmount) * 100) > promotionEarnings} onClick={() => void submitWithdrawal()} className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">{withdrawalBusy ? "Submitting…" : "Confirm withdrawal"}</button>
+              {Math.round(Number(withdrawalAmount) * 100) > promotionEarnings && <p className="text-xs text-destructive">Your Withdrawable Earnings balance is too low for this request.</p>}
+            </div>}
+          </>}
+          {withdrawalError && <p role="alert" className="text-xs text-destructive">{withdrawalError}</p>}
+          {withdrawalMessage && <p role="status" className="text-xs text-emerald-300">{withdrawalMessage}</p>}
+          <p className="text-[11px] text-muted-foreground">Requests of KES 50,000 or more, or requests reaching the cumulative KES 100,000 review threshold, are held for additional checks. This screen does not send money directly; provider payout activation remains disabled until sandbox and compliance checks are complete.</p>
         </Panel>
         <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Globe className="h-4 w-4 text-cyan-300" /> Wallet currency & settlement</p><select aria-label="Wallet currency" value={currency} onChange={(event) => setCurrency(event.target.value as (typeof CURRENCIES)[number])} className="w-full rounded-xl border bg-background px-3 py-2 text-sm">{CURRENCIES.map((item) => <option key={item} value={item}>{item}</option>)}</select><p className="text-xs text-muted-foreground">Gateway: {gatewayFor(currency)} · FX and provider fees are shown before any supported settlement.</p></Panel>
       </div>}
