@@ -155,3 +155,69 @@ export const dispatchPromotionWithdrawalSandbox = createServerFn({ method: "POST
       return { success: false, status: "failed", error: "Daraja rejected the Sandbox request; the reserved withdrawal balance was restored." };
     }
   });
+
+
+export type PromotionWithdrawalAdminQueueItem = {
+  id: string;
+  userId: string;
+  method: string;
+  destinationLabel: string;
+  destinationLast4: string;
+  requestedAmountMinor: string;
+  feeAmountMinor: string;
+  payoutAmountMinor: string;
+  currency: string;
+  status: string;
+  holdReason: string | null;
+  identityCheckRequired: boolean;
+  requestedAt: string;
+  processedAt: string | null;
+};
+
+export const getPromotionWithdrawalAdminQueue = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: isAdmin, error: adminError } = await (context.supabase as any)
+      .rpc("my_is_platform_admin");
+    if (adminError || isAdmin !== true) {
+      throw new Error("Nexora administrator access required.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any)
+      .rpc("get_promotion_withdrawal_admin_queue", { p_limit: 100 });
+    if (error) throw new Error("Could not load the administrator withdrawal queue.");
+
+    const rows = Array.isArray(data?.withdrawals) ? data.withdrawals : [];
+    const withdrawals: PromotionWithdrawalAdminQueueItem[] = rows.map((row: any) => {
+      const snapshot = row.destination_snapshot && typeof row.destination_snapshot === "object"
+        ? row.destination_snapshot
+        : {};
+      return {
+        id: String(row.id),
+        userId: String(row.user_id),
+        method: String(row.method),
+        destinationLabel: typeof snapshot.display_label === "string"
+          ? snapshot.display_label
+          : typeof snapshot.label === "string" ? snapshot.label : "Verified payout destination",
+        destinationLast4: typeof snapshot.destination_last4 === "string"
+          ? snapshot.destination_last4.slice(-4)
+          : typeof snapshot.last4 === "string" ? snapshot.last4.slice(-4) : "",
+        requestedAmountMinor: String(row.requested_amount_minor ?? "0"),
+        feeAmountMinor: String(row.fee_amount_minor ?? "0"),
+        payoutAmountMinor: String(row.payout_amount_minor ?? "0"),
+        currency: String(row.currency ?? "KES").trim(),
+        status: String(row.status),
+        holdReason: typeof row.hold_reason === "string" ? row.hold_reason : null,
+        identityCheckRequired: row.identity_check_required === true,
+        requestedAt: String(row.requested_at),
+        processedAt: typeof row.processed_at === "string" ? row.processed_at : null,
+      };
+    });
+
+    return {
+      withdrawals,
+      counts: data?.counts ?? {},
+      generatedAt: typeof data?.generated_at === "string" ? data.generated_at : null,
+    };
+  });
