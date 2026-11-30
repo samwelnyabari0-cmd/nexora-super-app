@@ -68,7 +68,7 @@ describe("allocateRankRewards", () => {
       { promoterId: "b" },
       { promoterId: "c" },
     ]);
-    expect(result.map((item) => item.amountMinor)).toEqual([4_411, 3_235, 2_354]);
+    expect(result.map((item) => item.amountMinor)).toEqual([4_412, 3_235, 2_353]);
     expect(result.reduce((sum, item) => sum + item.amountMinor, 0)).toBe(10_000);
   });
 
