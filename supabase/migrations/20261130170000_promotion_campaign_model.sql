@@ -125,9 +125,7 @@ begin
     total_budget_minor, duration_minutes, targeting, payment_method
   ) values (
     v_owner, p_post_id,
-    jsonb_build_object('caption', v_post.caption, 'media_url', v_post.media_url,
-      'media_type', v_post.media_type, 'thumbnail_url', v_post.thumbnail_url,
-      'content_type', v_post.content_type),
+    to_jsonb(v_post),
     p_campaign_type, p_goal, p_pin_tier, p_total_budget_minor,
     p_duration_minutes, coalesce(p_targeting, '{}'::jsonb), p_payment_method
   ) returning id into v_id;
