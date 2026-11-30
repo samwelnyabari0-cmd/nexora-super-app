@@ -203,3 +203,8 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
   - Added CI workflow for type-check and production build; previous Admin-App CI run passed before the latest risk-form conditional change. Latest run is pending.
 - Admin-App PR #9 remains a draft and depends on the Super-App financial migrations/RPC being released first. Do not merge or deploy Admin-App independently.
 - No production database migration, merge, deployment, or real payout occurred.
+
+- Additional isolated SQL test after the audited-review hardening: a risk-flagged campaign was rejected when no audited clear decision existed; after an append-only `cleared` review by the identified reviewer, the settlement function passed the risk gate and reached the expected duplicate-settlement guard. The test transaction was rolled back.
+- Admin finance snapshot RPC was exercised successfully after the final profile-schema compatibility and unresolved-hold changes. It returned campaign/ledger/wallet/risk JSON with exact minor-unit strings and correctly counted unresolved signals.
+- Latest Super-App code changes already passed CI at commit `9903455`; the most recent documentation-only commit `4bb4161` has a CI run in progress.
+- Admin-App type-check and production build passed for the latest functional UI/API code at commit `d0f7310`; the subsequent docs-only commit is awaiting CI.
