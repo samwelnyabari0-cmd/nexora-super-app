@@ -14,6 +14,18 @@ export const Route = createFileRoute("/earn")({
   component: SponsoredPinEarnPage,
 });
 
+type LeaderboardRow = {
+  rank: number;
+  promoter_id: string;
+  display_name: string;
+  handle: string | null;
+  verified_results: number;
+  genuine_views: number;
+  engagement: number;
+  score: number;
+  joined_at: string;
+};
+
 type Campaign = {
   campaign_id: string;
   owner_id: string;
@@ -41,6 +53,10 @@ function SponsoredPinEarnPage() {
   const [joining, setJoining] = useState<string | null>(null);
   const [shareLinks, setShareLinks] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
+  const [leaderboards, setLeaderboards] = useState<Record<string, LeaderboardRow[]>>({});
+  const [leaderboardOpen, setLeaderboardOpen] = useState<Record<string, boolean>>({});
+  const [leaderboardLoading, setLeaderboardLoading] = useState<string | null>(null);
+  const [leaderboardErrors, setLeaderboardErrors] = useState<Record<string, string>>({});
 
   const loadCampaigns = useCallback(async () => {
     setLoading(true);
@@ -68,6 +84,21 @@ function SponsoredPinEarnPage() {
     "all",
     ...Array.from(new Set(campaigns.map((campaign) => campaign.category).filter((value) => value && value !== "all"))),
   ], [campaigns]);
+
+  const loadLeaderboard = async (campaignId: string) => {
+    setLeaderboardLoading(campaignId);
+    setLeaderboardErrors((current) => ({ ...current, [campaignId]: "" }));
+    const { data, error: leaderboardError } = await (supabase as any).rpc(
+      "get_sponsored_pin_leaderboard",
+      { p_campaign_id: campaignId, p_limit: 20 },
+    );
+    if (leaderboardError) {
+      setLeaderboardErrors((current) => ({ ...current, [campaignId]: leaderboardError.message }));
+    } else {
+      setLeaderboards((current) => ({ ...current, [campaignId]: (data ?? []) as LeaderboardRow[] }));
+    }
+    setLeaderboardLoading(null);
+  };
 
   const join = async (campaignId: string) => {
     if (!user?.id || joining) return;
@@ -144,6 +175,45 @@ function SponsoredPinEarnPage() {
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />{campaign.participant_count} joined</span>
                 <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5" />Ends {new Date(campaign.ends_at).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</span>
+              </div>
+              <div className="space-y-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    const opening = !leaderboardOpen[campaign.campaign_id];
+                    setLeaderboardOpen((current) => ({ ...current, [campaign.campaign_id]: opening }));
+                    if (opening && !leaderboards[campaign.campaign_id]) void loadLeaderboard(campaign.campaign_id);
+                  }}
+                >
+                  <Trophy className="mr-2 h-4 w-4" />
+                  {leaderboardOpen[campaign.campaign_id] ? "Hide leaderboard" : "View leaderboard"}
+                </Button>
+                {leaderboardOpen[campaign.campaign_id] && (
+                  <div className="space-y-2 rounded-xl border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold">Live campaign ranking</p>
+                      <Button type="button" variant="ghost" size="sm" disabled={leaderboardLoading === campaign.campaign_id} onClick={() => void loadLeaderboard(campaign.campaign_id)}>
+                        <RefreshCw className={`h-3.5 w-3.5 ${leaderboardLoading === campaign.campaign_id ? "animate-spin" : ""}`} />
+                      </Button>
+                    </div>
+                    {leaderboardLoading === campaign.campaign_id && <p className="text-xs text-muted-foreground">Loading leaderboard…</p>}
+                    {leaderboardErrors[campaign.campaign_id] && <p className="text-xs text-destructive">{leaderboardErrors[campaign.campaign_id]}</p>}
+                    {!leaderboardLoading && !leaderboardErrors[campaign.campaign_id] && (leaderboards[campaign.campaign_id] ?? []).length === 0 && <p className="text-xs text-muted-foreground">No eligible promoters yet. A verified result is required to appear on the leaderboard.</p>}
+                    {(leaderboards[campaign.campaign_id] ?? []).map((entry) => (
+                      <div key={entry.promoter_id} className={`flex items-center justify-between gap-3 rounded-lg px-2 py-2 text-xs ${entry.promoter_id === user?.id ? "bg-primary/10" : "bg-muted/30"}`}>
+                        <div className="min-w-0">
+                          <p className="font-semibold">{entry.rank}. {entry.promoter_id === user?.id ? "You" : entry.display_name || "Nexora Creator"}</p>
+                          <p className="text-muted-foreground">{entry.verified_results} results · {entry.genuine_views} views · {entry.engagement} engagements</p>
+                        </div>
+                        <p className="shrink-0 font-bold tabular-nums">{Number(entry.score).toFixed(2)} pts</p>
+                      </div>
+                    ))}
+                    <p className="text-[10px] text-muted-foreground">Scores are normalized within this campaign: 40% verified results, 35% genuine views and 25% engagement. Final rewards follow settlement and review.</p>
+                  </div>
+                )}
               </div>
               {shareUrl ? (
                 <div className="space-y-2 rounded-xl border border-primary/20 p-3">
