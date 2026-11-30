@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -88,6 +88,7 @@ export const requestPromotionWithdrawal = createServerFn({ method: "POST" })
   .validator((input: unknown) => z.object({
     destinationId: z.string().uuid(),
     amountKes: z.number().finite().min(500).max(1_000_000).multipleOf(0.01),
+    idempotencyKey: z.string().uuid(),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const amountMinor = Math.round(data.amountKes * 100);
@@ -103,7 +104,7 @@ export const requestPromotionWithdrawal = createServerFn({ method: "POST" })
           p_user_id: context.userId,
           p_destination_id: data.destinationId,
           p_requested_amount_minor: amountMinor,
-          p_idempotency_key: randomUUID(),
+          p_idempotency_key: data.idempotencyKey,
         },
       );
       if (error) throw new Error(error.message);
