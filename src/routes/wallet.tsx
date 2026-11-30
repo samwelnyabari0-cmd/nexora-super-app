@@ -42,6 +42,7 @@ function WalletPage() {
   const [withdrawalBusy, setWithdrawalBusy] = useState(false);
   const [withdrawalMessage, setWithdrawalMessage] = useState("");
   const [withdrawalError, setWithdrawalError] = useState("");
+  const [withdrawalHistory, setWithdrawalHistory] = useState<Array<{ id: string; requested_amount_minor: string; fee_amount_minor: string; payout_amount_minor: string; status: string; hold_reason: string | null; requested_at: string }>>([]);
   const [tab, setTab] = useState<Tab>("active");
   const [currency, setCurrency] = useState<(typeof CURRENCIES)[number]>("KES");
   const [walletRows, setWalletRows] = useState<Array<{ id: string; kind: string; amount: number; label: string; created_at: string; currency: string }>>([]);
@@ -66,9 +67,10 @@ function WalletPage() {
     }
     let active = true;
     void (async () => {
-      const [walletResult, destinationsResult] = await Promise.all([
+      const [walletResult, destinationsResult, historyResult] = await Promise.all([
         (supabase as any).from("promotion_wallet_accounts").select("withdrawable_earnings_minor").eq("user_id", user.id).maybeSingle(),
         (supabase as any).from("promotion_payout_destinations").select("id,method,display_label,destination_last4,verified_at").eq("user_id", user.id).eq("is_active", true).order("created_at", { ascending: false }),
+        (supabase as any).from("promotion_withdrawal_requests").select("id,requested_amount_minor,fee_amount_minor,payout_amount_minor,status,hold_reason,requested_at").eq("user_id", user.id).order("requested_at", { ascending: false }).limit(10),
       ]);
       if (!active) return;
       if (!walletResult.error) setPromotionEarnings(Number(walletResult.data?.withdrawable_earnings_minor ?? 0));
@@ -77,6 +79,7 @@ function WalletPage() {
         setPromotionDestinations(verified);
         setWithdrawalDestinationId((current) => current || verified[0]?.id || "");
       }
+      if (!historyResult.error) setWithdrawalHistory(historyResult.data ?? []);
     })();
     return () => { active = false; };
   }, [user?.id]);
@@ -113,8 +116,12 @@ function WalletPage() {
       setWithdrawalMessage("Withdrawal " + status + ". The requested amount has been reserved from Withdrawable Earnings.");
       setWithdrawalQuote(null);
       setWithdrawalIdempotencyKey(null);
-      const { data } = await (supabase as any).from("promotion_wallet_accounts").select("withdrawable_earnings_minor").eq("user_id", user?.id).maybeSingle();
-      setPromotionEarnings(Number(data?.withdrawable_earnings_minor ?? 0));
+      const [walletResult, historyResult] = await Promise.all([
+        (supabase as any).from("promotion_wallet_accounts").select("withdrawable_earnings_minor").eq("user_id", user?.id).maybeSingle(),
+        (supabase as any).from("promotion_withdrawal_requests").select("id,requested_amount_minor,fee_amount_minor,payout_amount_minor,status,hold_reason,requested_at").eq("user_id", user?.id).order("requested_at", { ascending: false }).limit(10),
+      ]);
+      setPromotionEarnings(Number(walletResult.data?.withdrawable_earnings_minor ?? 0));
+      if (!historyResult.error) setWithdrawalHistory(historyResult.data ?? []);
     } catch (error) {
       setWithdrawalError(error instanceof Error ? error.message : "Could not submit withdrawal.");
     } finally { setWithdrawalBusy(false); }
@@ -302,6 +309,16 @@ function WalletPage() {
           </>}
           {withdrawalError && <p role="alert" className="text-xs text-destructive">{withdrawalError}</p>}
           {withdrawalMessage && <p role="status" className="text-xs text-emerald-300">{withdrawalMessage}</p>}
+          <div className="border-t pt-3">
+            <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">Recent withdrawal requests</p><button type="button" onClick={() => window.dispatchEvent(new Event("nexora:wallet-refresh"))} className="text-xs font-semibold text-primary">Refresh wallet</button></div>
+            {withdrawalHistory.length === 0 ? <p className="text-xs text-muted-foreground">No withdrawal requests yet.</p> : <ul className="divide-y divide-border">
+              {withdrawalHistory.map((item) => <li key={item.id} className="space-y-1 py-3">
+                <div className="flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{new Date(item.requested_at).toLocaleString()}</span><span className="text-xs font-bold capitalize">{item.status.replaceAll("_", " ")}</span></div>
+                <div className="flex flex-wrap justify-between gap-2 text-xs"><span>Deducted {formatCurrency(Number(item.requested_amount_minor) / 100, "KES")}</span><span>Fee {formatCurrency(Number(item.fee_amount_minor) / 100, "KES")}</span><strong className="text-emerald-300">Net {formatCurrency(Number(item.payout_amount_minor) / 100, "KES")}</strong></div>
+                {item.hold_reason && <p className="text-[11px] text-amber-300">{item.hold_reason}</p>}
+              </li>)}
+            </ul>}
+          </div>
           <p className="text-[11px] text-muted-foreground">Requests of KES 50,000 or more, or requests reaching the cumulative KES 100,000 review threshold, are held for additional checks. This screen does not send money directly; provider payout activation remains disabled until sandbox and compliance checks are complete.</p>
         </Panel>
         <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Globe className="h-4 w-4 text-cyan-300" /> Wallet currency & settlement</p><select aria-label="Wallet currency" value={currency} onChange={(event) => setCurrency(event.target.value as (typeof CURRENCIES)[number])} className="w-full rounded-xl border bg-background px-3 py-2 text-sm">{CURRENCIES.map((item) => <option key={item} value={item}>{item}</option>)}</select><p className="text-xs text-muted-foreground">Gateway: {gatewayFor(currency)} · FX and provider fees are shown before any supported settlement.</p></Panel>
