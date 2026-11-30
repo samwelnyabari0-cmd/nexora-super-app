@@ -163,3 +163,10 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 - SQL scoring test uses synthetic users and events only. No production database migration or real reward settlement.
 - CI for the latest scoring-helper test commit is pending at time of this tracker update. Earlier migration and UI code passed their respective CI runs, but the latest combined commit still requires a completed test and production-build run.
 - Reward settlement remains disabled until the post-campaign settlement/fraud-review workflow is implemented and verified. Do not infer payout eligibility from the live leaderboard.
+
+
+- Scoring regression test correction: the initial zero-view/zero-engagement test expected 100/40, but the approved formula correctly produces 40/20 because only the verified-results component contributes (40% × 100 and 40% × 50). The test expectation was corrected; implementation unchanged.
+- Added follow-up migration `20261130221000_sponsored_pin_scoring_settlement_states.sql` so score refresh and public leaderboard remain available while campaign status is `ended_settling` and after `completed`. This matches the existing campaign expiry lifecycle.
+- Additional isolated SQL verification confirmed a promoter with engagement only and zero verified results does not appear on the leaderboard.
+- Latest CI run #46455011951 for commit `9e7cd806dc560cca245c7e54142b8fb0f7d2fc8a` passed all 360 tests and the production build: https://github.com/samwelnyabari0-cmd/nexora-super-app/actions/runs/46455011951
+- Scoring and leaderboard work is complete on the feature branch. The isolated Supabase project has both scoring migrations applied; production remains untouched.
