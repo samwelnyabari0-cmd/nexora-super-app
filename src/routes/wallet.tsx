@@ -38,6 +38,7 @@ function WalletPage() {
   const [withdrawalAmount, setWithdrawalAmount] = useState("500");
   const [withdrawalDestinationId, setWithdrawalDestinationId] = useState("");
   const [withdrawalQuote, setWithdrawalQuote] = useState<{ fee: number; net: number } | null>(null);
+  const [withdrawalIdempotencyKey, setWithdrawalIdempotencyKey] = useState<string | null>(null);
   const [withdrawalBusy, setWithdrawalBusy] = useState(false);
   const [withdrawalMessage, setWithdrawalMessage] = useState("");
   const [withdrawalError, setWithdrawalError] = useState("");
@@ -104,11 +105,14 @@ function WalletPage() {
     if (!withdrawalQuote || !withdrawalDestinationId || withdrawalBusy) return;
     setWithdrawalBusy(true); setWithdrawalError(""); setWithdrawalMessage("");
     try {
-      const result = await submitPromotionWithdrawal({ data: { destinationId: withdrawalDestinationId, amountKes: Number(withdrawalAmount) } });
+      const idempotencyKey = withdrawalIdempotencyKey || crypto.randomUUID();
+      setWithdrawalIdempotencyKey(idempotencyKey);
+      const result = await submitPromotionWithdrawal({ data: { destinationId: withdrawalDestinationId, amountKes: Number(withdrawalAmount), idempotencyKey } });
       if (!result.success) throw new Error(result.error || "Could not submit withdrawal.");
       const status = result.result?.status === "held_for_review" ? "held for security review" : "submitted";
       setWithdrawalMessage("Withdrawal " + status + ". The requested amount has been reserved from Withdrawable Earnings.");
       setWithdrawalQuote(null);
+      setWithdrawalIdempotencyKey(null);
       const { data } = await (supabase as any).from("promotion_wallet_accounts").select("withdrawable_earnings_minor").eq("user_id", user?.id).maybeSingle();
       setPromotionEarnings(Number(data?.withdrawable_earnings_minor ?? 0));
     } catch (error) {
@@ -279,12 +283,12 @@ function WalletPage() {
             No verified Nexora payout destination is available yet. Add and verify an M-Pesa or bank destination before requesting a withdrawal. Existing Creator Studio payout settings are separate and are not automatically trusted for Sponsored Pin rewards.
           </div> : <>
             <label className="block space-y-1 text-sm"><span className="font-medium">Verified payout destination</span>
-              <select value={withdrawalDestinationId} onChange={(event) => { setWithdrawalDestinationId(event.target.value); setWithdrawalQuote(null); }} className="w-full rounded-xl border bg-background px-3 py-2.5">
+              <select value={withdrawalDestinationId} onChange={(event) => { setWithdrawalDestinationId(event.target.value); setWithdrawalQuote(null); setWithdrawalIdempotencyKey(null); }} className="w-full rounded-xl border bg-background px-3 py-2.5">
                 {promotionDestinations.map((item) => <option key={item.id} value={item.id}>{item.method.toUpperCase()} · {item.display_label} ·•••• {item.destination_last4}</option>)}
               </select>
             </label>
             <label className="block space-y-1 text-sm"><span className="font-medium">Amount to withdraw (KES)</span>
-              <input inputMode="decimal" value={withdrawalAmount} onChange={(event) => { setWithdrawalAmount(event.target.value.replace(/[^0-9.]/g, "")); setWithdrawalQuote(null); }} className="w-full rounded-xl border bg-background px-3 py-2.5" placeholder="Minimum 500" />
+              <input inputMode="decimal" value={withdrawalAmount} onChange={(event) => { setWithdrawalAmount(event.target.value.replace(/[^0-9.]/g, "")); setWithdrawalQuote(null); setWithdrawalIdempotencyKey(null); }} className="w-full rounded-xl border bg-background px-3 py-2.5" placeholder="Minimum 500" />
             </label>
             <p className="text-xs text-muted-foreground">Minimum KES 500. The transfer fee is deducted from the amount you request, not added on top.</p>
             <button type="button" onClick={() => void quotePromotionWithdrawal()} className="w-full rounded-xl border px-4 py-2.5 text-sm font-semibold hover:bg-muted">Calculate fee and net payout</button>
