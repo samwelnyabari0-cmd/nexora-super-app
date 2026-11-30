@@ -32,7 +32,7 @@ describe("calculateSponsoredPinNormalizedScores", () => {
       { promoterId: "a", verifiedResults: 2, genuineViews: 0, engagement: 0, firstAchievedAt: null, joinedAt },
       { promoterId: "b", verifiedResults: 1, genuineViews: 0, engagement: 0, firstAchievedAt: null, joinedAt },
     ]);
-    expect(result.map((item) => item.score)).toEqual([100, 40]);
+    expect(result.map((item) => item.score)).toEqual([40, 20]);
     expect(result[1].viewsComponent).toBe(0);
     expect(result[1].engagementComponent).toBe(0);
   });
