@@ -140,9 +140,9 @@ begin
     ) returning id into v_ledger_id;
   else
     insert into public.promoter_reward_liability_ledger (
-      campaign_id, owner_id, promoter_id, entry_type, amount_minor, idempotency_key, metadata
+      campaign_id, promoter_id, entry_type, amount_minor, idempotency_key, metadata
     ) values (
-      p_campaign_id, p_owner_id, p_promoter_id, p_entry_type, p_amount_minor, p_idempotency_key, p_metadata
+      p_campaign_id, p_promoter_id, p_entry_type, p_amount_minor, p_idempotency_key, p_metadata
     ) returning id into v_ledger_id;
   end if;
 
