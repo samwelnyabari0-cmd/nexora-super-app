@@ -318,8 +318,8 @@ begin
         participant.id asc
     ) as rank,
     participant.promoter_id,
-    coalesce(profile.display_name, profile.handle, 'Nexora Creator')::text,
-    profile.handle::text,
+    coalesce(to_jsonb(profile)->>'display_name', to_jsonb(profile)->>'handle', 'Nexora Creator')::text,
+    to_jsonb(profile)->>'handle',
     scores.verified_results,
     scores.genuine_views,
     scores.engagement,
