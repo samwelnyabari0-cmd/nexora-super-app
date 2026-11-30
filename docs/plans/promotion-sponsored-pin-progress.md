@@ -284,3 +284,14 @@ Production database `pmtoinszybenhdbggctk` remains untouched. No production migr
 
 - Wallet withdrawal UI now includes the user's last 10 withdrawal requests with gross deduction, fee, net payout, status and hold reason. It refreshes the Nexora withdrawal balance/history and clears stale account data on sign-out/account switch. The UI explicitly states that destination enrollment/OTP is still pending and does not present legacy Creator Studio destinations as verified for Sponsored Pin rewards.
 - Latest Super-App source commit: `6ea9747975efab83ae63e4cb06eb2c8f93993e9c`. No Super-App CI/build result was available from the connected GitHub status endpoint at last check. Admin-App CI and Vercel check passed on commit `a8669d1654bf6290c343ddf39ba1a103f551f8c3`.
+
+
+## Africa's Talking provider selection
+- User selected Africa's Talking for Kenya-first payout destination SMS verification.
+- Added `src/lib/africas-talking.ts`: server-side form-encoded SMS adapter, Kenyan MSISDN normalization, sandbox/production endpoint selection, server-only API key handling, and provider acceptance checks for response codes 100/101/102.
+- Added `src/lib/africas-talking.test.ts` covering Kenyan phone normalization, sandbox request shape and provider-level rejection.
+- Added `docs/specs/2026-11-30-africas-talking-otp-setup.md` with environment-variable and sandbox setup instructions.
+- This is only the SMS transport foundation; it is not yet exposed to the Wallet UI. Secure OTP hashing/storage, expiry, rate limits, attempt limits, destination activation, audit logging and end-to-end tests remain required.
+- Africa's Talking sandbox username must be `sandbox`; sandbox tests use the simulator rather than delivering to an ordinary handset. Production SMS remains disabled pending explicit release approval.
+- Latest provider transport commit: `5d6976bd42c6659746f458fa03c5b02f40682af0`. GitHub's connected CI status endpoint did not return a workflow run for this commit at the time of inspection; do not claim tests/build passed.
+- No SMS credentials were added, no SMS was sent, no database migration was applied, and no production settings were changed.
