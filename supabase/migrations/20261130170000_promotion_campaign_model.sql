@@ -112,7 +112,7 @@ begin
       or p_duration_minutes not between 1440 and 20160 then
       raise exception 'Invalid Sponsored Pin tier, goal, or duration.';
     end if;
-    if p_total_budget_minor < case p_pin_tier when 'top6' then 100000 when 'top10' then 500000 when 'top20' then 1000000 else 9223372036854775807 end then
+    if p_total_budget_minor < (case p_pin_tier when 'top6' then 100000 when 'top10' then 500000 when 'top20' then 1000000 else 9223372036854775807 end) then
       raise exception 'Sponsored Pin budget is below the selected tier minimum.';
     end if;
   else
