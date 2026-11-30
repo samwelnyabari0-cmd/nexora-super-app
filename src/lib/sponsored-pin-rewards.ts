@@ -59,19 +59,25 @@ export function allocateSponsoredPinRewards(
 
   const weights = SPONSORED_PIN_RANK_WEIGHTS[tier].slice(0, sorted.length);
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const pool = BigInt(poolMinor);
+  const denominator = BigInt(totalWeight);
   const rows = sorted.map((candidate, index) => {
-    const numerator = poolMinor * weights[index];
-    const base = Math.floor(numerator / totalWeight);
+    const weight = weights[index];
+    const numerator = pool * BigInt(weight);
+    const base = numerator / denominator;
     return {
       ...candidate,
-      weight: weights[index],
-      rewardMinor: base,
-      remainder: numerator % totalWeight,
+      weight,
+      rewardMinor: Number(base),
+      remainder: numerator % denominator,
     };
   });
-  const leftover = poolMinor - rows.reduce((sum, row) => sum + row.rewardMinor, 0);
+  const allocated = rows.reduce((sum, row) => sum + BigInt(row.rewardMinor), 0n);
+  const leftover = Number(pool - allocated);
   const remainderOrder = [...rows].sort((a, b) =>
-    b.remainder - a.remainder || a.rank - b.rank,
+    a.remainder === b.remainder
+      ? a.rank - b.rank
+      : a.remainder > b.remainder ? -1 : 1,
   );
   for (let index = 0; index < leftover; index += 1) {
     const winner = remainderOrder[index];
