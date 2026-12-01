@@ -469,9 +469,12 @@ begin
   end if;
 
   if v_campaign.status <> 'ended_settling'
+    or v_campaign.payment_status <> 'confirmed'
+    or v_campaign.legacy_campaign_id is null
     or v_campaign.settlement_ends_at is null
     or v_campaign.settlement_ends_at > now()
-    or v_pool.status <> 'settling' then
+    or v_pool.status <> 'settling'
+    or v_pool.remaining_pool_minor <> v_pool.reward_pool_minor then
     raise exception 'Campaign is not ready for final settlement.';
   end if;
 
