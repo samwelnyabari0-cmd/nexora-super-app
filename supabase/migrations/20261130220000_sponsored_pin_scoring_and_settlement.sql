@@ -124,16 +124,16 @@ end;
 $$;
 revoke all on function public.queue_sponsored_pin_click_risk_review()
   from public, anon, authenticated;
-drop trigger if exists sponsored_pin_click_risk_review_queue
+drop trigger if exists sponsored_pin_click_risk_review_queue_v2
   on public.sponsored_pin_attribution_clicks;
-create trigger sponsored_pin_click_risk_review_queue
+create trigger sponsored_pin_click_risk_review_queue_v2
 after insert or update of risk_review_required
 on public.sponsored_pin_attribution_clicks
 for each row execute function public.queue_sponsored_pin_click_risk_review();
 
 -- Refresh the current campaign-relative scores. Events attached to a flagged
 -- click are excluded while review is pending; clearing the flag restores them.
-create or replace function public.refresh_sponsored_pin_campaign_scores(
+create or replace function public.refresh_sponsored_pin_campaign_scores_v2(
   p_campaign_id uuid
 )
 returns integer
@@ -228,12 +228,12 @@ begin
   return v_changed;
 end;
 $$;
-revoke all on function public.refresh_sponsored_pin_campaign_scores(uuid)
+revoke all on function public.refresh_sponsored_pin_campaign_scores_v2(uuid)
   from public, anon, authenticated;
-grant execute on function public.refresh_sponsored_pin_campaign_scores(uuid)
+grant execute on function public.refresh_sponsored_pin_campaign_scores_v2(uuid)
   to service_role;
 
-create or replace function public.refresh_sponsored_pin_scores_from_event()
+create or replace function public.refresh_sponsored_pin_scores_from_event_v2()
 returns trigger
 language plpgsql
 security definer
@@ -246,19 +246,19 @@ begin
   else
     v_campaign_id := new.campaign_id;
   end if;
-  perform public.refresh_sponsored_pin_campaign_scores(v_campaign_id);
+  perform public.refresh_sponsored_pin_campaign_scores_v2(v_campaign_id);
   return null;
 end;
 $$;
-revoke all on function public.refresh_sponsored_pin_scores_from_event()
+revoke all on function public.refresh_sponsored_pin_scores_from_event_v2()
   from public, anon, authenticated;
-drop trigger if exists sponsored_pin_score_refresh_after_event
+drop trigger if exists sponsored_pin_score_refresh_after_event_v2
   on public.sponsored_pin_attribution_events;
-create trigger sponsored_pin_score_refresh_after_event
+create trigger sponsored_pin_score_refresh_after_event_v2
 after insert or update or delete on public.sponsored_pin_attribution_events
-for each row execute function public.refresh_sponsored_pin_scores_from_event();
+for each row execute function public.refresh_sponsored_pin_scores_from_event_v2();
 
-create or replace function public.refresh_sponsored_pin_scores_after_review()
+create or replace function public.refresh_sponsored_pin_scores_after_review_v2()
 returns trigger
 language plpgsql
 security definer
@@ -266,22 +266,22 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'DELETE' then
-    perform public.refresh_sponsored_pin_campaign_scores(old.campaign_id);
+    perform public.refresh_sponsored_pin_campaign_scores_v2(old.campaign_id);
   else
-    perform public.refresh_sponsored_pin_campaign_scores(new.campaign_id);
+    perform public.refresh_sponsored_pin_campaign_scores_v2(new.campaign_id);
   end if;
   return null;
 end;
 $$;
-revoke all on function public.refresh_sponsored_pin_scores_after_review()
+revoke all on function public.refresh_sponsored_pin_scores_after_review_v2()
   from public, anon, authenticated;
-drop trigger if exists sponsored_pin_score_refresh_after_review
+drop trigger if exists sponsored_pin_score_refresh_after_review_v2
   on public.sponsored_pin_risk_reviews_v2;
-create trigger sponsored_pin_score_refresh_after_review
+create trigger sponsored_pin_score_refresh_after_review_v2
 after insert or update on public.sponsored_pin_risk_reviews_v2
-for each row execute function public.refresh_sponsored_pin_scores_after_review();
+for each row execute function public.refresh_sponsored_pin_scores_after_review_v2();
 
-create or replace function public.review_sponsored_pin_risk(
+create or replace function public.review_sponsored_pin_risk_v2(
   p_click_id uuid,
   p_decision text,
   p_reason text,
@@ -334,7 +334,7 @@ begin
     update public.sponsored_pin_participants
     set status = 'disqualified'
     where id = v_review.participant_id and status = 'active';
-    perform public.refresh_sponsored_pin_campaign_scores(v_review.campaign_id);
+    perform public.refresh_sponsored_pin_campaign_scores_v2(v_review.campaign_id);
     insert into public.promotion_campaign_audit_log(
       campaign_id, actor_id, previous_state, new_state, reason, metadata
     ) values (
@@ -347,12 +347,12 @@ begin
   return jsonb_build_object('reviewed',true,'replayed',false,'status',p_decision);
 end;
 $$;
-revoke all on function public.review_sponsored_pin_risk(uuid,text,text,uuid)
+revoke all on function public.review_sponsored_pin_risk_v2(uuid,text,text,uuid)
   from public, anon, authenticated;
-grant execute on function public.review_sponsored_pin_risk(uuid,text,text,uuid)
+grant execute on function public.review_sponsored_pin_risk_v2(uuid,text,text,uuid)
   to service_role;
 
-create or replace function public.get_sponsored_pin_leaderboard(
+create or replace function public.get_sponsored_pin_leaderboard_v2(
   p_campaign_id uuid,
   p_limit integer default 50
 )
@@ -379,7 +379,7 @@ begin
       and c.status in ('active','ended_settling','completed')
   ) then raise exception 'Sponsored Pin campaign not found.'; end if;
 
-  perform public.refresh_sponsored_pin_campaign_scores(p_campaign_id);
+  perform public.refresh_sponsored_pin_campaign_scores_v2(p_campaign_id);
 
   return query
   with latest as (
@@ -418,12 +418,12 @@ begin
   limit p_limit;
 end;
 $$;
-revoke all on function public.get_sponsored_pin_leaderboard(uuid,integer)
+revoke all on function public.get_sponsored_pin_leaderboard_v2(uuid,integer)
   from public, anon;
-grant execute on function public.get_sponsored_pin_leaderboard(uuid,integer)
+grant execute on function public.get_sponsored_pin_leaderboard_v2(uuid,integer)
   to authenticated;
 
-create or replace function public.finalize_sponsored_pin_settlement(
+create or replace function public.finalize_sponsored_pin_settlement_v2(
   p_campaign_id uuid
 )
 returns jsonb
@@ -484,7 +484,7 @@ begin
     raise exception 'All flagged referral activity must be reviewed before settlement.';
   end if;
 
-  perform public.refresh_sponsored_pin_campaign_scores(p_campaign_id);
+  perform public.refresh_sponsored_pin_campaign_scores_v2(p_campaign_id);
 
   v_weights := case v_campaign.pin_tier
     when 'top6' then array[30,22,16,12,11,9]
@@ -635,9 +635,9 @@ begin
   );
 end;
 $$;
-revoke all on function public.finalize_sponsored_pin_settlement(uuid)
+revoke all on function public.finalize_sponsored_pin_settlement_v2(uuid)
   from public, anon, authenticated;
-grant execute on function public.finalize_sponsored_pin_settlement(uuid)
+grant execute on function public.finalize_sponsored_pin_settlement_v2(uuid)
   to service_role;
 
 -- Seed the risk queue for any previously recorded flagged clicks.
