@@ -71,9 +71,11 @@ export const recordSponsoredPinClick = createServerFn({ method: "POST" })
       ? createHmac("sha256", secret).update(`ip:${ip}`).digest("hex")
       : null;
 
-    const { data: click, error } = await (context.supabase as any).rpc(
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: click, error } = await (supabaseAdmin as any).rpc(
       "record_sponsored_pin_attribution_click",
       {
+        p_visitor_user_id: context.userId,
         p_token_hash: tokenHash,
         p_device_fingerprint_hash: deviceHash,
         p_ip_hash: ipHash,
@@ -82,7 +84,6 @@ export const recordSponsoredPinClick = createServerFn({ method: "POST" })
     if (error) return { success: false, error: error.message };
 
     const campaignId = click?.campaign_id as string;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error: visitError } = await (supabaseAdmin as any).rpc(
       "record_sponsored_pin_attributed_event",
       {
