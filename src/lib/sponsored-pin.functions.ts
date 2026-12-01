@@ -105,3 +105,19 @@ export const recordSponsoredPinClick = createServerFn({ method: "POST" })
       riskReviewRequired: click?.risk_review_required === true,
     };
   });
+
+
+export const getSponsoredPinLeaderboard = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    campaignId: z.string().uuid(),
+    limit: z.number().int().min(1).max(50).default(20),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await (context.supabase as any).rpc(
+      "get_sponsored_pin_leaderboard_v2",
+      { p_campaign_id: data.campaignId, p_limit: data.limit },
+    );
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
