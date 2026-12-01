@@ -1,0 +1,39 @@
+name: Sponsored Pin scoring and settlement CI
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/sponsored-pin-scoring.ts"
+      - "src/lib/sponsored-pin-scoring.test.ts"
+      - "src/lib/sponsored-pin.functions.ts"
+      - "src/routes/sponsored-pins.tsx"
+      - "src/lib/sponsored-pin-rewards.ts"
+      - "src/lib/sponsored-pin-rewards.test.ts"
+      - "supabase/migrations/2026113022*.sql"
+      - ".github/workflows/sponsored-pin-settlement-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "src/lib/sponsored-pin-scoring.ts"
+      - "src/lib/sponsored-pin-scoring.test.ts"
+      - "src/lib/sponsored-pin-rewards.ts"
+      - "src/lib/sponsored-pin-rewards.test.ts"
+      - "supabase/migrations/2026113022*.sql"
+      - ".github/workflows/sponsored-pin-settlement-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
