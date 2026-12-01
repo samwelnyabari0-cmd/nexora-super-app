@@ -55,6 +55,26 @@ alter table public.promotion_campaign_audit_log enable row level security;
 revoke all on public.promotion_campaign_audit_log from anon, authenticated;
 grant all on public.promotion_campaign_audit_log to service_role;
 
+-- Campaign audit history is append-only; corrections are new audit events.
+create or replace function public.reject_promotion_campaign_audit_mutation()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  raise exception 'Campaign audit history is immutable; append a new audit event.';
+end;
+$;
+
+drop trigger if exists promotion_campaign_audit_log_immutable
+  on public.promotion_campaign_audit_log;
+create trigger promotion_campaign_audit_log_immutable
+before update or delete on public.promotion_campaign_audit_log
+for each row execute function public.reject_promotion_campaign_audit_mutation();
+
+revoke all on function public.reject_promotion_campaign_audit_mutation()
+  from public, anon, authenticated;
+
 create or replace function public.set_promotion_campaign_status(
   p_campaign_id uuid,
   p_action text
