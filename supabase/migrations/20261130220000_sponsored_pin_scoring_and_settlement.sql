@@ -2,7 +2,7 @@
 -- internal reward settlement. This credits Nexora withdrawable earnings only;
 -- it never initiates an external payout.
  
-create table if not exists public.sponsored_pin_score_history (
+create table if not exists public.sponsored_pin_score_history_v2 (
   id bigint generated always as identity primary key,
   campaign_id uuid not null references public.promotion_campaigns(id) on delete restrict,
   participant_id uuid not null references public.sponsored_pin_participants(id) on delete restrict,
@@ -15,12 +15,12 @@ create table if not exists public.sponsored_pin_score_history (
   engagements bigint not null check (engagements >= 0),
   achieved_at timestamptz not null default now()
 );
-create index if not exists sponsored_pin_score_history_participant_idx
-  on public.sponsored_pin_score_history(campaign_id, participant_id, achieved_at desc);
-create index if not exists sponsored_pin_score_history_exact_score_idx
-  on public.sponsored_pin_score_history(campaign_id, participant_id, score, achieved_at);
+create index if not exists sponsored_pin_score_history_v2_participant_idx
+  on public.sponsored_pin_score_history_v2(campaign_id, participant_id, achieved_at desc);
+create index if not exists sponsored_pin_score_history_v2_exact_score_idx
+  on public.sponsored_pin_score_history_v2(campaign_id, participant_id, score, achieved_at);
 
-create table if not exists public.sponsored_pin_risk_reviews (
+create table if not exists public.sponsored_pin_risk_reviews_v2 (
   click_id uuid primary key references public.sponsored_pin_attribution_clicks(id) on delete restrict,
   campaign_id uuid not null references public.promotion_campaigns(id) on delete restrict,
   participant_id uuid not null references public.sponsored_pin_participants(id) on delete restrict,
@@ -34,10 +34,10 @@ create table if not exists public.sponsored_pin_risk_reviews (
     or (status <> 'pending' and reviewer_id is not null and reviewed_at is not null)
   )
 );
-create index if not exists sponsored_pin_risk_reviews_campaign_status_idx
-  on public.sponsored_pin_risk_reviews(campaign_id, status);
+create index if not exists sponsored_pin_risk_reviews_v2_campaign_status_idx
+  on public.sponsored_pin_risk_reviews_v2(campaign_id, status);
 
-create table if not exists public.sponsored_pin_settlements (
+create table if not exists public.sponsored_pin_settlements_v2 (
   campaign_id uuid primary key references public.promotion_campaigns(id) on delete restrict,
   reward_pool_minor bigint not null check (reward_pool_minor >= 0),
   allocated_minor bigint not null check (allocated_minor >= 0),
@@ -47,7 +47,7 @@ create table if not exists public.sponsored_pin_settlements (
   check (allocated_minor + returned_minor = reward_pool_minor)
 );
 
-create table if not exists public.sponsored_pin_reward_allocations (
+create table if not exists public.sponsored_pin_reward_allocations_v2 (
   id uuid primary key default gen_random_uuid(),
   campaign_id uuid not null references public.promotion_campaigns(id) on delete restrict,
   participant_id uuid not null references public.sponsored_pin_participants(id) on delete restrict,
@@ -62,15 +62,15 @@ create table if not exists public.sponsored_pin_reward_allocations (
   unique (campaign_id, rank)
 );
 
-alter table public.sponsored_pin_score_history enable row level security;
-alter table public.sponsored_pin_risk_reviews enable row level security;
-alter table public.sponsored_pin_settlements enable row level security;
-alter table public.sponsored_pin_reward_allocations enable row level security;
-revoke all on public.sponsored_pin_score_history, public.sponsored_pin_risk_reviews,
-  public.sponsored_pin_settlements, public.sponsored_pin_reward_allocations
+alter table public.sponsored_pin_score_history_v2 enable row level security;
+alter table public.sponsored_pin_risk_reviews_v2 enable row level security;
+alter table public.sponsored_pin_settlements_v2 enable row level security;
+alter table public.sponsored_pin_reward_allocations_v2 enable row level security;
+revoke all on public.sponsored_pin_score_history_v2, public.sponsored_pin_risk_reviews_v2,
+  public.sponsored_pin_settlements_v2, public.sponsored_pin_reward_allocations_v2
   from public, anon, authenticated;
-grant all on public.sponsored_pin_score_history, public.sponsored_pin_risk_reviews,
-  public.sponsored_pin_settlements, public.sponsored_pin_reward_allocations
+grant all on public.sponsored_pin_score_history_v2, public.sponsored_pin_risk_reviews_v2,
+  public.sponsored_pin_settlements_v2, public.sponsored_pin_reward_allocations_v2
   to service_role;
 
 create or replace function public.reject_sponsored_pin_history_mutation()
@@ -83,22 +83,22 @@ begin
 end;
 $pin_history$;
 
-drop trigger if exists sponsored_pin_score_history_immutable
-  on public.sponsored_pin_score_history;
-create trigger sponsored_pin_score_history_immutable
-before update or delete on public.sponsored_pin_score_history
+drop trigger if exists sponsored_pin_score_history_v2_immutable
+  on public.sponsored_pin_score_history_v2;
+create trigger sponsored_pin_score_history_v2_immutable
+before update or delete on public.sponsored_pin_score_history_v2
 for each row execute function public.reject_sponsored_pin_history_mutation();
 
-drop trigger if exists sponsored_pin_settlements_immutable
-  on public.sponsored_pin_settlements;
-create trigger sponsored_pin_settlements_immutable
-before update or delete on public.sponsored_pin_settlements
+drop trigger if exists sponsored_pin_settlements_v2_immutable
+  on public.sponsored_pin_settlements_v2;
+create trigger sponsored_pin_settlements_v2_immutable
+before update or delete on public.sponsored_pin_settlements_v2
 for each row execute function public.reject_sponsored_pin_history_mutation();
 
-drop trigger if exists sponsored_pin_reward_allocations_immutable
-  on public.sponsored_pin_reward_allocations;
-create trigger sponsored_pin_reward_allocations_immutable
-before update or delete on public.sponsored_pin_reward_allocations
+drop trigger if exists sponsored_pin_reward_allocations_v2_immutable
+  on public.sponsored_pin_reward_allocations_v2;
+create trigger sponsored_pin_reward_allocations_v2_immutable
+before update or delete on public.sponsored_pin_reward_allocations_v2
 for each row execute function public.reject_sponsored_pin_history_mutation();
 
 revoke all on function public.reject_sponsored_pin_history_mutation()
@@ -114,7 +114,7 @@ set search_path = ''
 as $$
 begin
   if new.risk_review_required then
-    insert into public.sponsored_pin_risk_reviews(
+    insert into public.sponsored_pin_risk_reviews_v2(
       click_id, campaign_id, participant_id
     ) values (new.id, new.campaign_id, new.participant_id)
     on conflict (click_id) do nothing;
@@ -173,7 +173,7 @@ begin
        and not exists (
          select 1
          from public.sponsored_pin_attribution_clicks c
-         left join public.sponsored_pin_risk_reviews r on r.click_id = c.id
+         left join public.sponsored_pin_risk_reviews_v2 r on r.click_id = c.id
          where c.id = e.source_click_id
            and c.risk_review_required
            and coalesce(r.status, 'pending') <> 'cleared'
@@ -205,14 +205,14 @@ begin
     from scored
   loop
     select h.score into v_previous
-    from public.sponsored_pin_score_history h
+    from public.sponsored_pin_score_history_v2 h
     where h.campaign_id = p_campaign_id
       and h.participant_id = v_row.participant_id
     order by h.achieved_at desc, h.id desc
     limit 1;
 
     if not found or v_previous is distinct from v_row.total_score then
-      insert into public.sponsored_pin_score_history(
+      insert into public.sponsored_pin_score_history_v2(
         campaign_id, participant_id, score,
         verified_result_score, genuine_view_score, engagement_score,
         verified_results, genuine_views, engagements
@@ -276,9 +276,9 @@ $$;
 revoke all on function public.refresh_sponsored_pin_scores_after_review()
   from public, anon, authenticated;
 drop trigger if exists sponsored_pin_score_refresh_after_review
-  on public.sponsored_pin_risk_reviews;
+  on public.sponsored_pin_risk_reviews_v2;
 create trigger sponsored_pin_score_refresh_after_review
-after insert or update on public.sponsored_pin_risk_reviews
+after insert or update on public.sponsored_pin_risk_reviews_v2
 for each row execute function public.refresh_sponsored_pin_scores_after_review();
 
 create or replace function public.review_sponsored_pin_risk(
@@ -293,7 +293,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_review public.sponsored_pin_risk_reviews%rowtype;
+  v_review public.sponsored_pin_risk_reviews_v2%rowtype;
   v_participant public.sponsored_pin_participants%rowtype;
   v_previous_status text;
 begin
@@ -308,7 +308,7 @@ begin
   end if;
 
   select * into v_review
-  from public.sponsored_pin_risk_reviews
+  from public.sponsored_pin_risk_reviews_v2
   where click_id = p_click_id
   for update;
   if not found then raise exception 'Risk review item not found.'; end if;
@@ -321,7 +321,7 @@ begin
     raise exception 'This risk review has already been decided.';
   end if;
 
-  update public.sponsored_pin_risk_reviews
+  update public.sponsored_pin_risk_reviews_v2
   set status = p_decision, reason = trim(p_reason),
       reviewer_id = p_reviewer_id, reviewed_at = now()
   where click_id = p_click_id;
@@ -386,7 +386,7 @@ begin
     select distinct on (h.participant_id)
       h.participant_id, h.score, h.verified_results, h.genuine_views,
       h.engagements, h.achieved_at
-    from public.sponsored_pin_score_history h
+    from public.sponsored_pin_score_history_v2 h
     where h.campaign_id = p_campaign_id
     order by h.participant_id, h.achieved_at desc, h.id desc
   ),
@@ -394,7 +394,7 @@ begin
     select
       row_number() over (
         order by l.score desc,
-          (select min(h2.achieved_at) from public.sponsored_pin_score_history h2
+          (select min(h2.achieved_at) from public.sponsored_pin_score_history_v2 h2
             where h2.campaign_id = p_campaign_id
               and h2.participant_id = l.participant_id
               and h2.score = l.score) asc,
@@ -403,7 +403,7 @@ begin
       p.id as participant_id, p.promoter_id, l.score,
       l.verified_results, l.genuine_views, l.engagements,
       exists (
-        select 1 from public.sponsored_pin_risk_reviews r
+        select 1 from public.sponsored_pin_risk_reviews_v2 r
         where r.participant_id = p.id and r.status = 'pending'
       ) as review_pending,
       p.status
@@ -462,9 +462,9 @@ begin
   if v_campaign.status = 'completed' and v_pool.status in ('settled','returned') then
     return jsonb_build_object(
       'settled',true,'replayed',true,'allocated_minor',
-      coalesce((select allocated_minor from public.sponsored_pin_settlements where campaign_id=p_campaign_id),0),
+      coalesce((select allocated_minor from public.sponsored_pin_settlements_v2 where campaign_id=p_campaign_id),0),
       'returned_minor',
-      coalesce((select returned_minor from public.sponsored_pin_settlements where campaign_id=p_campaign_id),0)
+      coalesce((select returned_minor from public.sponsored_pin_settlements_v2 where campaign_id=p_campaign_id),0)
     );
   end if;
 
@@ -477,7 +477,7 @@ begin
 
   if exists (
     select 1 from public.sponsored_pin_attribution_clicks c
-    left join public.sponsored_pin_risk_reviews r on r.click_id = c.id
+    left join public.sponsored_pin_risk_reviews_v2 r on r.click_id = c.id
     where c.campaign_id = p_campaign_id and c.risk_review_required
       and coalesce(r.status,'pending') = 'pending'
   ) then
@@ -500,7 +500,7 @@ begin
       h.participant_id, h.score, h.verified_result_score, h.genuine_view_score,
       h.engagement_score, h.verified_results, h.genuine_views,
       h.engagements, h.achieved_at
-    from public.sponsored_pin_score_history h
+    from public.sponsored_pin_score_history_v2 h
     where h.campaign_id = p_campaign_id
     order by h.participant_id, h.achieved_at desc, h.id desc
   ),
@@ -508,7 +508,7 @@ begin
     select
       p.id as participant_id, p.promoter_id, l.score,
       l.verified_results, l.genuine_views, l.engagements,
-      (select min(h2.achieved_at) from public.sponsored_pin_score_history h2
+      (select min(h2.achieved_at) from public.sponsored_pin_score_history_v2 h2
        where h2.campaign_id = p_campaign_id
          and h2.participant_id = p.id and h2.score = l.score) as first_achieved_at
     from latest l
@@ -570,7 +570,7 @@ begin
       'algorithm_version','score-40-35-25-largest-remainder-v1'
     );
 
-    insert into public.sponsored_pin_reward_allocations(
+    insert into public.sponsored_pin_reward_allocations_v2(
       campaign_id,participant_id,promoter_id,rank,score,weight,reward_minor,metrics_snapshot
     ) values (
       p_campaign_id,(v_item->>'participant_id')::uuid,(v_item->>'promoter_id')::uuid,
@@ -605,7 +605,7 @@ begin
     );
   end if;
 
-  insert into public.sponsored_pin_settlements(
+  insert into public.sponsored_pin_settlements_v2(
     campaign_id,reward_pool_minor,allocated_minor,returned_minor
   ) values (p_campaign_id,v_pool.reward_pool_minor,v_allocated,v_returned);
 
@@ -641,7 +641,7 @@ grant execute on function public.finalize_sponsored_pin_settlement(uuid)
   to service_role;
 
 -- Seed the risk queue for any previously recorded flagged clicks.
-insert into public.sponsored_pin_risk_reviews(click_id,campaign_id,participant_id)
+insert into public.sponsored_pin_risk_reviews_v2(click_id,campaign_id,participant_id)
 select c.id,c.campaign_id,c.participant_id
 from public.sponsored_pin_attribution_clicks c
 where c.risk_review_required
