@@ -17,6 +17,7 @@ declare
   v_legacy public.boost_campaigns%rowtype;
   v_spent_minor bigint;
   v_refund_minor bigint;
+  v_pool_campaign_id uuid;
   v_regular_count integer := 0;
   v_pin_count integer := 0;
 begin
@@ -90,14 +91,18 @@ begin
       );
       v_regular_count := v_regular_count + 1;
     else
+      update public.sponsored_pin_reward_pools
+        set status = 'settling', updated_at = now()
+        where campaign_id = v_campaign.id and status = 'open'
+        returning campaign_id into v_pool_campaign_id;
+      if not found then
+        raise exception 'Sponsored Pin reward pool is missing or not open; expiry requires review.';
+      end if;
       update public.promotion_campaigns
         set status = 'ended_settling',
             settlement_ends_at = now() + interval '2 hours',
             updated_at = now()
         where id = v_campaign.id;
-      update public.sponsored_pin_reward_pools
-        set status = 'settling', updated_at = now()
-        where campaign_id = v_campaign.id and status = 'open';
       update public.boost_campaigns
         set status = 'completed', updated_at = now()
         where id = v_campaign.legacy_campaign_id;
