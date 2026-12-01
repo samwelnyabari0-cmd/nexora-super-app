@@ -8,7 +8,19 @@ import { useSession } from "@/lib/session";
 import {
   getOpenSponsoredPinCampaigns,
   joinSponsoredPinCampaign,
+  getSponsoredPinLeaderboard,
 } from "@/lib/sponsored-pin.functions";
+
+type LeaderboardRow = {
+  rank: number;
+  participant_id: string;
+  promoter_id: string;
+  score: number;
+  verified_results: number;
+  genuine_views: number;
+  engagements: number;
+  risk_review_pending: boolean;
+};
 
 type Campaign = {
   campaign_id: string;
@@ -44,6 +56,7 @@ function SponsoredPinsPage() {
   const { user, ready } = useSession();
   const loadCampaigns = useServerFn(getOpenSponsoredPinCampaigns);
   const joinCampaign = useServerFn(joinSponsoredPinCampaign);
+  const loadLeaderboard = useServerFn(getSponsoredPinLeaderboard);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [sort, setSort] = useState<"highest_pool" | "ending_soon" | "least_competition">("highest_pool");
   const [loading, setLoading] = useState(false);
@@ -51,6 +64,10 @@ function SponsoredPinsPage() {
   const [sharePath, setSharePath] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [leaderboardCampaign, setLeaderboardCampaign] = useState<string | null>(null);
+  const [leaderboards, setLeaderboards] = useState<Record<string, LeaderboardRow[]>>({});
+  const [leaderboardLoading, setLeaderboardLoading] = useState<string | null>(null);
+  const [leaderboardError, setLeaderboardError] = useState("");
 
   const load = async () => {
     if (!user?.id) return;
@@ -100,6 +117,25 @@ function SponsoredPinsPage() {
       setNotice("Promoter link copied.");
     } catch {
       setError("Could not copy automatically. Select and copy the link below.");
+    }
+  };
+
+  const toggleLeaderboard = async (campaignId: string) => {
+    if (leaderboardCampaign === campaignId) {
+      setLeaderboardCampaign(null);
+      setLeaderboardError("");
+      return;
+    }
+    setLeaderboardCampaign(campaignId);
+    setLeaderboardError("");
+    setLeaderboardLoading(campaignId);
+    try {
+      const rows = await loadLeaderboard({ data: { campaignId, limit: 20 } });
+      setLeaderboards((current) => ({ ...current, [campaignId]: (rows ?? []) as LeaderboardRow[] }));
+    } catch (cause) {
+      setLeaderboardError(cause instanceof Error ? cause.message : "Could not load the leaderboard.");
+    } finally {
+      setLeaderboardLoading(null);
     }
   };
 
@@ -169,6 +205,41 @@ function SponsoredPinsPage() {
                   <div><p className="text-xs text-muted-foreground">Campaign budget</p><p className="text-lg font-semibold">{money(campaign.gross_budget_minor)}</p></div>
                 </div>
                 <p className="text-xs text-muted-foreground">Ends {new Date(campaign.ends_at).toLocaleString()}</p>
+                <Button variant="outline" className="w-full" onClick={() => void toggleLeaderboard(campaign.campaign_id)}>
+                  <Trophy className="mr-2 h-4 w-4" />
+                  {leaderboardCampaign === campaign.campaign_id ? "Hide leaderboard" : "View leaderboard"}
+                </Button>
+                {leaderboardCampaign === campaign.campaign_id && (
+                  <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold">Campaign leaderboard</p>
+                      <span className="text-[11px] text-muted-foreground">Provisional score</span>
+                    </div>
+                    {leaderboardLoading === campaign.campaign_id ? (
+                      <p className="text-xs text-muted-foreground">Calculating verified results…</p>
+                    ) : leaderboardError ? (
+                      <p className="text-xs text-destructive">{leaderboardError}</p>
+                    ) : (leaderboards[campaign.campaign_id] ?? []).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No eligible promoter results yet.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {(leaderboards[campaign.campaign_id] ?? []).map((row) => (
+                          <div key={row.participant_id} className="flex items-center justify-between gap-3 text-xs">
+                            <div className="min-w-0">
+                              <p className="font-semibold">#{row.rank} · Promoter {row.promoter_id.slice(0, 6)}</p>
+                              <p className="text-muted-foreground">
+                                {row.verified_results} results · {row.genuine_views} views · {row.engagements} engagements
+                              </p>
+                              {row.risk_review_pending && <p className="text-amber-600">Some activity is under manual review</p>}
+                            </div>
+                            <span className="shrink-0 font-bold tabular-nums">{Number(row.score).toFixed(2)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-[10px] text-muted-foreground">Scores use 40% verified results, 35% genuine views and 25% engagement. Final ranks follow the campaign’s fraud review.</p>
+                  </div>
+                )}
                 <Button className="w-full" onClick={() => void join(campaign.campaign_id)} disabled={joining === campaign.campaign_id}>
                   {joining === campaign.campaign_id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Share2 className="mr-2 h-4 w-4" />}
                   Join and get promoter link
