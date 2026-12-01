@@ -144,6 +144,12 @@ as $$
 declare
   v_row record;
   v_previous numeric(12,6);
+  v_previous_verified_score numeric(12,6);
+  v_previous_view_score numeric(12,6);
+  v_previous_engagement_score numeric(12,6);
+  v_previous_verified_results bigint;
+  v_previous_genuine_views bigint;
+  v_previous_engagements bigint;
   v_changed integer := 0;
 begin
   if p_campaign_id is null then raise exception 'Campaign is required.'; end if;
@@ -211,14 +217,25 @@ begin
       round(verified_score + view_score + engagement_score, 6)::numeric(12,6) as total_score
     from scored
   loop
-    select h.score into v_previous
+    select h.score,h.verified_result_score,h.genuine_view_score,h.engagement_score,
+      h.verified_results,h.genuine_views,h.engagements
+    into v_previous,v_previous_verified_score,v_previous_view_score,
+      v_previous_engagement_score,v_previous_verified_results,
+      v_previous_genuine_views,v_previous_engagements
     from public.sponsored_pin_score_history_v2 h
     where h.campaign_id = p_campaign_id
       and h.participant_id = v_row.participant_id
     order by h.achieved_at desc, h.id desc
     limit 1;
 
-    if not found or v_previous is distinct from v_row.total_score then
+    if not found
+      or v_previous is distinct from v_row.total_score
+      or v_previous_verified_score is distinct from v_row.verified_score
+      or v_previous_view_score is distinct from v_row.view_score
+      or v_previous_engagement_score is distinct from v_row.engagement_score
+      or v_previous_verified_results is distinct from v_row.verified_results
+      or v_previous_genuine_views is distinct from v_row.genuine_views
+      or v_previous_engagements is distinct from v_row.engagements then
       insert into public.sponsored_pin_score_history_v2(
         campaign_id, participant_id, score,
         verified_result_score, genuine_view_score, engagement_score,
