@@ -55,14 +55,14 @@ begin
   for update;
 
   if found then
-    if v_existing.post_id is distinct from p_post_id
-      or v_existing.campaign_type <> p_campaign_type
-      or v_existing.goal <> p_goal
+    if coalesce(v_existing.post_id::text, v_existing.post_snapshot ->> 'id') is distinct from p_post_id::text
+      or v_existing.campaign_type is distinct from p_campaign_type
+      or v_existing.goal is distinct from p_goal
       or v_existing.pin_tier is distinct from p_pin_tier
-      or v_existing.total_budget_minor <> p_total_budget_minor
-      or v_existing.duration_minutes <> p_duration_minutes
-      or v_existing.payment_method <> p_payment_method
-      or v_existing.targeting <> v_targeting then
+      or v_existing.total_budget_minor is distinct from p_total_budget_minor
+      or v_existing.duration_minutes is distinct from p_duration_minutes
+      or v_existing.payment_method is distinct from p_payment_method
+      or v_existing.targeting is distinct from v_targeting then
       raise exception 'Campaign request ID was reused with different details.';
     end if;
     return v_existing.id;
