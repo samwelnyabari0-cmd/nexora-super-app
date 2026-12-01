@@ -92,6 +92,8 @@ declare
   v_refund_minor bigint := 0;
   v_spent_minor bigint := 0;
   v_commission_minor bigint := 0;
+  v_reward_pool_minor bigint := 0;
+  v_remaining_pool_minor bigint := 0;
   v_paused_for interval;
 begin
   if v_user is null then raise exception 'Sign in to manage this campaign.'; end if;
@@ -216,11 +218,15 @@ begin
         null, jsonb_build_object('promotion_campaign_id', p_campaign_id, 'reason', 'owner_cancel')
       );
     elsif v_campaign.campaign_type = 'sponsored_pin' then
-      select commission_minor into v_commission_minor
+      select commission_minor, reward_pool_minor, remaining_pool_minor
+        into v_commission_minor, v_reward_pool_minor, v_remaining_pool_minor
         from public.sponsored_pin_reward_pools
-        where campaign_id = p_campaign_id
+        where campaign_id = p_campaign_id and status = 'open'
         for update;
-      if found and v_commission_minor > 0 then
+      if not found or v_remaining_pool_minor <> v_reward_pool_minor then
+        raise exception 'Sponsored Pin reward pool is missing or already allocated; cancellation requires review.';
+      end if;
+      if v_commission_minor > 0 then
         perform public.post_promotion_ledger_entry(
           'pin_commission', v_campaign.legacy_campaign_id, v_user,
           'commission_reversed', -v_commission_minor,
