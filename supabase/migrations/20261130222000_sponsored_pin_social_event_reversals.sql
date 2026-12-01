@@ -19,7 +19,7 @@ begin
 
   for v_campaign in
     select id from public.promotion_campaigns
-    where post_id = old.post_id and campaign_type = 'sponsored_pin'
+    where post_id = old.post_id and campaign_type = 'sponsored_pin' and status <> 'completed'
   loop
     delete from public.sponsored_pin_attribution_events
     where campaign_id = v_campaign.id
@@ -48,7 +48,7 @@ begin
 
   for v_campaign in
     select id from public.promotion_campaigns
-    where post_id = old.post_id and campaign_type = 'sponsored_pin'
+    where post_id = old.post_id and campaign_type = 'sponsored_pin' and status <> 'completed'
   loop
     delete from public.sponsored_pin_attribution_events
     where campaign_id = v_campaign.id
@@ -70,7 +70,7 @@ declare
 begin
   for v_campaign in
     select id from public.promotion_campaigns
-    where owner_id = old.following_id and campaign_type = 'sponsored_pin'
+    where owner_id = old.following_id and campaign_type = 'sponsored_pin' and status <> 'completed'
   loop
     delete from public.sponsored_pin_attribution_events
     where campaign_id = v_campaign.id
