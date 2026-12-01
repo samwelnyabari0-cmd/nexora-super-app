@@ -121,3 +121,19 @@ export const getSponsoredPinLeaderboard = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return rows ?? [];
   });
+
+
+export const getMySponsoredPinScoreHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    campaignId: z.string().uuid(),
+    limit: z.number().int().min(1).max(100).default(20),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: rows, error } = await (context.supabase as any).rpc(
+      "get_my_sponsored_pin_score_history_v2",
+      { p_campaign_id: data.campaignId, p_limit: data.limit },
+    );
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
