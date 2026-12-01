@@ -9,7 +9,19 @@ import {
   getOpenSponsoredPinCampaigns,
   joinSponsoredPinCampaign,
   getSponsoredPinLeaderboard,
+  getMySponsoredPinScoreHistory,
 } from "@/lib/sponsored-pin.functions";
+
+type ScoreHistoryRow = {
+  score: number;
+  verified_result_score: number;
+  genuine_view_score: number;
+  engagement_score: number;
+  verified_results: number;
+  genuine_views: number;
+  engagements: number;
+  achieved_at: string;
+};
 
 type LeaderboardRow = {
   rank: number;
@@ -57,6 +69,7 @@ function SponsoredPinsPage() {
   const loadCampaigns = useServerFn(getOpenSponsoredPinCampaigns);
   const joinCampaign = useServerFn(joinSponsoredPinCampaign);
   const loadLeaderboard = useServerFn(getSponsoredPinLeaderboard);
+  const loadMyScoreHistory = useServerFn(getMySponsoredPinScoreHistory);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [sort, setSort] = useState<"highest_pool" | "ending_soon" | "least_competition">("highest_pool");
   const [loading, setLoading] = useState(false);
@@ -68,6 +81,9 @@ function SponsoredPinsPage() {
   const [leaderboards, setLeaderboards] = useState<Record<string, LeaderboardRow[]>>({});
   const [leaderboardLoading, setLeaderboardLoading] = useState<string | null>(null);
   const [leaderboardError, setLeaderboardError] = useState("");
+  const [scoreHistory, setScoreHistory] = useState<Record<string, ScoreHistoryRow[]>>({});
+  const [scoreHistoryLoading, setScoreHistoryLoading] = useState<string | null>(null);
+  const [scoreHistoryError, setScoreHistoryError] = useState("");
 
   const load = async () => {
     if (!user?.id) return;
@@ -136,6 +152,19 @@ function SponsoredPinsPage() {
       setLeaderboardError(cause instanceof Error ? cause.message : "Could not load the leaderboard.");
     } finally {
       setLeaderboardLoading(null);
+    }
+  };
+
+  const loadScoreHistory = async (campaignId: string) => {
+    setScoreHistoryLoading(campaignId);
+    setScoreHistoryError("");
+    try {
+      const rows = await loadMyScoreHistory({ data: { campaignId, limit: 20 } });
+      setScoreHistory((current) => ({ ...current, [campaignId]: (rows ?? []) as ScoreHistoryRow[] }));
+    } catch (cause) {
+      setScoreHistoryError(cause instanceof Error ? cause.message : "Could not load your score history.");
+    } finally {
+      setScoreHistoryLoading(null);
     }
   };
 
@@ -233,6 +262,29 @@ function SponsoredPinsPage() {
                               {row.risk_review_pending && <p className="text-amber-600">Some activity is under manual review</p>}
                             </div>
                             <span className="shrink-0 font-bold tabular-nums">{Number(row.score).toFixed(2)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="w-full"
+                      onClick={() => void loadScoreHistory(campaign.campaign_id)}
+                      disabled={scoreHistoryLoading === campaign.campaign_id}
+                    >
+                      {scoreHistoryLoading === campaign.campaign_id ? <Loader2 className="mr-2 h-3 w-3 animate-spin" /> : <Trophy className="mr-2 h-3 w-3" />}
+                      View my score history
+                    </Button>
+                    {scoreHistoryError && <p className="text-xs text-destructive">{scoreHistoryError}</p>}
+                    {scoreHistory[campaign.campaign_id] && (
+                      <div className="space-y-1 rounded-lg bg-background/70 p-2">
+                        {scoreHistory[campaign.campaign_id].length === 0 ? (
+                          <p className="text-xs text-muted-foreground">Join this campaign to build your score history.</p>
+                        ) : scoreHistory[campaign.campaign_id].map((entry, index) => (
+                          <div key={`${entry.achieved_at}-${index}`} className="flex justify-between gap-2 text-[11px]">
+                            <span className="text-muted-foreground">{new Date(entry.achieved_at).toLocaleString()}</span>
+                            <span className="font-semibold">{Number(entry.score).toFixed(2)} pts</span>
                           </div>
                         ))}
                       </div>
