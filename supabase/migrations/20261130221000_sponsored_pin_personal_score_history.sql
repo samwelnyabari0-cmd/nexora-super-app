@@ -14,7 +14,6 @@ returns table (
   achieved_at timestamptz
 )
 language plpgsql
-stable
 security definer
 set search_path = ''
 as $$
