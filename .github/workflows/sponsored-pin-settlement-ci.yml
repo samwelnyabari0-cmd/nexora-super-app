@@ -5,6 +5,8 @@ on:
     paths:
       - "src/lib/sponsored-pin-scoring.ts"
       - "src/lib/sponsored-pin-scoring.test.ts"
+      - "src/lib/sponsored-pin.functions.ts"
+      - "src/routes/sponsored-pins.tsx"
       - "src/lib/sponsored-pin-rewards.ts"
       - "src/lib/sponsored-pin-rewards.test.ts"
       - "supabase/migrations/2026113022*.sql"
