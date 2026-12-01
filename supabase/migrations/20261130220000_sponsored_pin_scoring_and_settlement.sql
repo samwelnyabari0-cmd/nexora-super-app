@@ -241,9 +241,13 @@ set search_path = ''
 as $$
 declare v_campaign_id uuid;
 begin
-  v_campaign_id := coalesce(new.campaign_id, old.campaign_id);
+  if tg_op = 'DELETE' then
+    v_campaign_id := old.campaign_id;
+  else
+    v_campaign_id := new.campaign_id;
+  end if;
   perform public.refresh_sponsored_pin_campaign_scores(v_campaign_id);
-  return coalesce(new, old);
+  return null;
 end;
 $$;
 revoke all on function public.refresh_sponsored_pin_scores_from_event()
@@ -261,8 +265,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform public.refresh_sponsored_pin_campaign_scores(coalesce(new.campaign_id, old.campaign_id));
-  return coalesce(new, old);
+  if tg_op = 'DELETE' then
+    perform public.refresh_sponsored_pin_campaign_scores(old.campaign_id);
+  else
+    perform public.refresh_sponsored_pin_campaign_scores(new.campaign_id);
+  end if;
+  return null;
 end;
 $$;
 revoke all on function public.refresh_sponsored_pin_scores_after_review()
@@ -287,6 +295,7 @@ as $$
 declare
   v_review public.sponsored_pin_risk_reviews%rowtype;
   v_participant public.sponsored_pin_participants%rowtype;
+  v_previous_status text;
 begin
   if coalesce(current_setting('role', true), '') <> 'service_role' then
     raise exception 'Trusted admin review required.';
@@ -318,16 +327,18 @@ begin
   where click_id = p_click_id;
 
   if p_decision = 'disqualified' then
+    select status into v_previous_status
+    from public.sponsored_pin_participants
+    where id = v_review.participant_id
+    for update;
     update public.sponsored_pin_participants
     set status = 'disqualified'
     where id = v_review.participant_id and status = 'active';
-    select * into v_participant
-    from public.sponsored_pin_participants
-    where id = v_review.participant_id;
+    perform public.refresh_sponsored_pin_campaign_scores(v_review.campaign_id);
     insert into public.promotion_campaign_audit_log(
       campaign_id, actor_id, previous_state, new_state, reason, metadata
     ) values (
-      v_review.campaign_id, p_reviewer_id, coalesce(v_participant.status,'active'),
+      v_review.campaign_id, p_reviewer_id, coalesce(v_previous_status,'active'),
       'disqualified', 'sponsored_pin_fraud_review',
       jsonb_build_object('participant_id',v_review.participant_id,'click_id',p_click_id,'review_reason',trim(p_reason))
     );
