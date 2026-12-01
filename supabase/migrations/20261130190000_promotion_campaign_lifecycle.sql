@@ -60,11 +60,11 @@ create or replace function public.reject_promotion_campaign_audit_mutation()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $audit$
 begin
   raise exception 'Campaign audit history is immutable; append a new audit event.';
 end;
-$;
+$audit$;
 
 drop trigger if exists promotion_campaign_audit_log_immutable
   on public.promotion_campaign_audit_log;
