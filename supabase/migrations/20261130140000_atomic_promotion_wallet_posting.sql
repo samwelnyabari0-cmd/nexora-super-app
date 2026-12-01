@@ -21,6 +21,7 @@ as $$
 declare
   v_operation_type text;
   v_existing public.promotion_wallet_transactions%rowtype;
+  v_existing_operation public.promotion_financial_operations%rowtype;
   v_balance bigint;
   v_inserted_key text;
 begin
@@ -65,6 +66,18 @@ begin
   returning idempotency_key into v_inserted_key;
 
   if v_inserted_key is null then
+    select * into v_existing_operation
+    from public.promotion_financial_operations
+    where idempotency_key = p_idempotency_key;
+
+    if not found
+      or v_existing_operation.operation_type <> v_operation_type
+      or v_existing_operation.campaign_id is distinct from p_campaign_id
+      or v_existing_operation.actor_id is distinct from p_actor_id
+      or v_existing_operation.metadata <> p_metadata then
+      raise exception 'Idempotency key is already used by a different financial operation.';
+    end if;
+
     select * into v_existing
     from public.promotion_wallet_transactions
     where idempotency_key = p_idempotency_key;
@@ -78,7 +91,9 @@ begin
       or v_existing.direction <> p_direction
       or v_existing.transaction_type <> p_transaction_type
       or v_existing.amount_minor <> p_amount_minor
-      or v_existing.campaign_id is distinct from p_campaign_id then
+      or v_existing.campaign_id is distinct from p_campaign_id
+      or v_existing.reference is distinct from p_reference
+      or v_existing.metadata <> p_metadata then
       raise exception 'Idempotency key replay payload does not match the original operation.';
     end if;
 
