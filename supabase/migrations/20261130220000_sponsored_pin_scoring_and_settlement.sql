@@ -147,6 +147,13 @@ declare
   v_changed integer := 0;
 begin
   if p_campaign_id is null then raise exception 'Campaign is required.'; end if;
+  -- Once final settlement commits, the score and allocation snapshots freeze.
+  if exists (
+    select 1 from public.promotion_campaigns c
+    where c.id = p_campaign_id and c.status = 'completed'
+  ) then
+    return 0;
+  end if;
 
   for v_row in
     with participants as (
