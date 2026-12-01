@@ -2,7 +2,7 @@ create or replace function public.get_my_promotion_wallet()
 returns table(promotional_balance_minor bigint, withdrawable_earnings_minor bigint)
 language sql
 stable
-security invoker
+security definer
 set search_path = ''
 as $$
   select a.promotional_balance_minor, a.withdrawable_earnings_minor
