@@ -5,7 +5,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/nexora/ui";
 import { useSession } from "@/lib/session";
-import { recordSponsoredPinClick } from "@/lib/promotion.functions";
+import { recordSponsoredPinClick } from "@/lib/sponsored-pin.functions";
 
 export const Route = createFileRoute("/sponsored-pin/$token")({
   head: () => ({ meta: [{ title: "Sponsored Pin — NEXORA" }] }),
