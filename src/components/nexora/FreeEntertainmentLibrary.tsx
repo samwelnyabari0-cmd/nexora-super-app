@@ -12,7 +12,7 @@ const CATALOG_FIELDS = [
   "episode_number", "release_year", "genres", "poster_url", "playback_url",
   "playback_type", "provider_name", "provider_url", "subtitle_url",
   "subtitle_language", "duration_seconds", "license_name", "license_url",
-  "rights_evidence_url", "commercial_use_allowed", "rights_verified_at", "is_published",
+  "rights_evidence_url", "attribution_text", "commercial_use_allowed", "rights_verified_at", "is_published",
 ].join(",");
 
 function formatTime(seconds: number) {
@@ -24,6 +24,12 @@ function formatTime(seconds: number) {
   return hours
     ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
     : `${minutes}:${String(remainder).padStart(2, "0")}`;
+}
+
+function formatRuntime(seconds: number | null) {
+  if (!seconds || !Number.isFinite(seconds)) return "Runtime unavailable";
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
 }
 
 export function FreeEntertainmentLibrary({
@@ -148,14 +154,14 @@ export function FreeEntertainmentLibrary({
   }
 
   return (
-    <section aria-label="Free full movies and episodes" className="min-w-0 space-y-4">
+    <section aria-label="Free movies and episodes with verified commercial rights" className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Free to watch · rights checked</p>
           <h2 className="flex items-center gap-2 text-xl font-black tracking-tight">
-            <Film className="h-5 w-5" /> Full Movies & Episodes
+            <Film className="h-5 w-5" /> Free Movies & Episodes
           </h2>
-          <p className="mt-1 text-xs text-muted-foreground">Films and full episodes cleared for commercial streaming on Nexora.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Complete films and episodes with verified commercial-use permissions. Runtime and creator credits are shown.</p>
         </div>
         <span className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-muted-foreground">No rental fees</span>
       </header>
@@ -165,7 +171,7 @@ export function FreeEntertainmentLibrary({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
-                {selected.content_type === "movie" ? "Full movie" : "Full episode"}
+                {selected.content_type === "movie" ? "Complete film" : "Complete episode"}
               </p>
               <h3 className="truncate text-sm font-bold">{selected.title}</h3>
             </div>
@@ -173,6 +179,7 @@ export function FreeEntertainmentLibrary({
               <X className="h-4 w-4" />
             </button>
           </div>
+          {selected.synopsis && <p className="text-xs text-muted-foreground">{selected.synopsis}</p>}
           <div className="aspect-video overflow-hidden rounded-xl bg-black">
             {selected.playback_type === "video" ? (
               <video
@@ -225,13 +232,16 @@ export function FreeEntertainmentLibrary({
           </div>
           {playerError && <p role="alert" className="text-xs text-destructive">{playerError}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span>{selected.provider_name} · {selected.license_name}</span>
+            <span>{selected.provider_name} · {selected.license_name} · {formatRuntime(selected.duration_seconds)}</span>
             <span className="flex gap-3">
               <a href={selected.provider_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Source</a>
               <a href={selected.license_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">License</a>
               <a href={selected.rights_evidence_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline">Rights proof</a>
             </span>
           </div>
+          <p className="rounded-lg bg-muted/50 p-3 text-[11px] leading-relaxed text-muted-foreground">
+            <span className="font-semibold text-foreground">Required attribution:</span> {selected.attribution_text}
+          </p>
           {selected.content_type === "episode" && (
             <p className="text-xs text-muted-foreground">
               {selected.series_title} · Season {selected.season_number} · Episode {selected.episode_number}
@@ -282,7 +292,7 @@ export function FreeEntertainmentLibrary({
           <Tv className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
           <h3 className="text-sm font-bold">More free titles are coming</h3>
           <p className="mx-auto mt-1 max-w-lg text-xs text-muted-foreground">
-            Nexora is adding classic films, independent movies and full episodes after commercial streaming rights are checked. No unlicensed or subscription-only streams are listed here.
+            Nexora is adding independent films and full episodes after commercial streaming rights are checked. No unlicensed or subscription-only streams are listed here.
           </p>
         </div>
       )}
@@ -291,7 +301,8 @@ export function FreeEntertainmentLibrary({
           const saved = progress[title.id];
           const episodeLabel = title.content_type === "episode"
             ? `S${title.season_number ?? "?"} · E${title.episode_number ?? "?"}`
-            : title.release_year ? String(title.release_year) : "Feature film";
+            : title.release_year ? String(title.release_year) : "Film";
+          const filmKind = title.duration_seconds && title.duration_seconds < 3600 ? "Short film" : "Feature film";
           return (
             <button key={title.id} type="button" onClick={() => openTitle(title)}
               className="group min-w-0 overflow-hidden rounded-xl border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-md">
@@ -302,7 +313,7 @@ export function FreeEntertainmentLibrary({
                 <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100">
                   <span className="grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground"><Play className="h-5 w-5 fill-current" /></span>
                 </span>
-                <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-1 text-[9px] font-bold text-white">{title.content_type === "movie" ? "MOVIE" : "EPISODE"}</span>
+                <span className="absolute left-2 top-2 rounded-full bg-black/75 px-2 py-1 text-[9px] font-bold text-white">{title.content_type === "movie" ? "FILM" : "EPISODE"}</span>
                 {saved && !saved.completed && saved.position_seconds > 10 && title.duration_seconds && (
                   <span className="absolute inset-x-0 bottom-0 h-1 bg-white/30">
                     <span className="block h-full bg-primary" style={{ width: `${Math.min(100, saved.position_seconds / title.duration_seconds * 100)}%` }} />
@@ -312,9 +323,9 @@ export function FreeEntertainmentLibrary({
               <span className="block space-y-1 p-2.5">
                 <span className="line-clamp-2 block text-xs font-bold">{title.title}</span>
                 <span className="block truncate text-[10px] text-muted-foreground">
-                  {title.series_title ? `${title.series_title} · ${episodeLabel}` : episodeLabel}
+                  {title.series_title ? `${title.series_title} · ${episodeLabel}` : `${filmKind} · ${title.release_year ?? "Year unknown"}`}
                 </span>
-                <span className="block truncate text-[10px] text-muted-foreground">{title.genres?.slice(0, 2).join(" · ") || title.provider_name}</span>
+                <span className="block truncate text-[10px] text-muted-foreground">{formatRuntime(title.duration_seconds)} · {title.genres?.slice(0, 2).join(" · ") || title.provider_name}</span>
               </span>
             </button>
           );
