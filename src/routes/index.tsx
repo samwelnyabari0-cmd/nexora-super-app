@@ -10,7 +10,7 @@ import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { TechnologyVideoCard, useTechnologyCreatorVideos } from "@/components/nexora/TechnologyVideoFeed";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
-import { NewsStoryCard, NewsVideoShelf, useNewsStories } from "@/components/nexora/NewsStream";
+import { NewsStoryCard, useNewsStories } from "@/components/nexora/NewsStream";
 import { FootballMatchPreview } from "@/components/nexora/FootballMatchPreview";
 import { WorldNewsPanel } from "@/components/nexora/WorldNewsPanel";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
@@ -134,7 +134,7 @@ function Home() {
             {people.slice(0, 12).map((person) => (
               <Link key={person.id} to="/u/$userId" reloadDocument params={{ userId: person.id }}
                 className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
-                <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={60} />
+                <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={54} />
                 <span className="w-full truncate text-center text-muted-foreground">{person.handle}</span>
               </Link>
             ))}
@@ -150,15 +150,7 @@ function Home() {
           ))}
         </div>
 
-        <FootballMatchPreview />
-
-        <WorldNewsPanel variant="briefing" maxItems={5} />
-
-        <div className="mb-6">
-          <NewsVideoShelf stories={newsStories} limit={4} />
-        </div>
-
-        <div className="space-y-6" aria-live="polite" aria-busy={feedLoading}>
+        <div className="space-y-4" aria-live="polite" aria-busy={feedLoading}>
           {feedLoading ? (
             [0, 1].map((index) => (
               <div key={index} className="space-y-3 rounded-3xl border bg-card p-4">
@@ -174,10 +166,12 @@ function Home() {
           ) : <>{shown.map((post, index) => (
             <Fragment key={post.id}>
               <PostCard post={post} />
+              {index === 1 && <FootballMatchPreview />}
               {index === 2 && regularNewsStories[0] && <NewsStoryCard story={regularNewsStories[0]} />}
               {index === 3 && technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}
               {index === 4 && newsVideoStories[0] && <NewsStoryCard story={newsVideoStories[0]} />}
               {index === 5 && <EducationDiscovery variant="compact" />}
+              {index === 6 && <WorldNewsPanel variant="briefing" maxItems={3} />}}
               {index === 7 && regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
               {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
               {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
