@@ -171,7 +171,7 @@ function Home() {
               {index === 3 && technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}
               {index === 4 && newsVideoStories[0] && <NewsStoryCard story={newsVideoStories[0]} />}
               {index === 5 && <EducationDiscovery variant="compact" />}
-              {index === 6 && <WorldNewsPanel variant="briefing" maxItems={3} />}}
+              {index === 6 && <WorldNewsPanel variant="briefing" maxItems={3} />}
               {index === 7 && regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
               {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
               {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
