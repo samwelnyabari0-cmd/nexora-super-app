@@ -30,33 +30,33 @@ BEGIN
     SELECT f.created_at AS event_at, f.follower_id AS actor_id, 'follow'::text AS kind
       FROM public.follows f
      WHERE f.following_id = v_creator
-       AND f.created_at >= p_start_date::timestamptz
-       AND f.created_at < (p_end_date + 1)::timestamptz
+       AND f.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND f.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
     UNION ALL
-    SELECT l.created_at, l.user_id, 'like'
+    SELECT v.created_at, v.viewer_id, 'view'\n      FROM public.user_media_post_views v JOIN owned o ON o.id = v.post_id\n     WHERE v.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')\n       AND v.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')\n    UNION ALL\n    SELECT l.created_at, l.user_id, 'like'
       FROM public.user_media_post_likes l JOIN owned o ON o.id = l.post_id
-     WHERE l.created_at >= p_start_date::timestamptz
-       AND l.created_at < (p_end_date + 1)::timestamptz
+     WHERE l.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND l.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
     UNION ALL
     SELECT c.created_at, c.user_id, 'comment'
       FROM public.user_media_post_comments c JOIN owned o ON o.id = c.post_id
-     WHERE c.created_at >= p_start_date::timestamptz
-       AND c.created_at < (p_end_date + 1)::timestamptz
+     WHERE c.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND c.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
     UNION ALL
     SELECT r.created_at, r.user_id, 'share'
       FROM public.user_media_post_reposts r JOIN owned o ON o.id = r.post_id
-     WHERE r.created_at >= p_start_date::timestamptz
-       AND r.created_at < (p_end_date + 1)::timestamptz
+     WHERE r.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND r.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
     UNION ALL
     SELECT s.created_at, s.user_id, 'save'
       FROM public.user_media_post_saves s JOIN owned o ON o.id = s.post_id
-     WHERE s.created_at >= p_start_date::timestamptz
-       AND s.created_at < (p_end_date + 1)::timestamptz
+     WHERE s.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND s.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
     UNION ALL
     SELECT b.created_at, b.user_id, 'bookmark'
       FROM public.user_media_post_bookmarks b JOIN owned o ON o.id = b.post_id
-     WHERE b.created_at >= p_start_date::timestamptz
-       AND b.created_at < (p_end_date + 1)::timestamptz
+     WHERE b.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND b.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
   ),
   daily AS (
     SELECT (event_at AT TIME ZONE 'Africa/Nairobi')::date AS day, count(*)::int AS total
@@ -73,7 +73,7 @@ BEGIN
            count(DISTINCT (w.user_id, w.watched_on))::bigint AS viewer_days
       FROM public.user_media_post_watch_signals w
       JOIN owned o ON o.id = w.post_id
-     WHERE w.watched_on BETWEEN p_start_date AND p_end_date
+     WHERE w.watched_on BETWEEN (p_start_date - 1) AND (p_end_date + 1)
   ),
   totals AS (
     SELECT count(*)::int AS event_count,
