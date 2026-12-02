@@ -197,7 +197,8 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
     void (supabase as any).rpc("end_call", { p_call_id: invite.id });
   }, [cleanup, invite.id]);
 
-  signalHandler.current = (signal: CallSignal) => {
+  useEffect(() => {
+    signalHandler.current = (signal: CallSignal) => {
     if (!mounted.current || signal.call_id !== invite.id || signal.sender_id === userId) return;
     const activePeer = peer.current;
     if (signal.type === "hangup") {
@@ -230,7 +231,9 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
         fail(peerErrorMessage(error));
       }
     })();
-  };
+    };
+    return () => { signalHandler.current = () => undefined; };
+  }, [cleanup, fail, flushCandidates, invite.id, isCaller, onEnd, sendSignal, userId]);
 
   const createConnection = useCallback(async (localStream: MediaStream, initiator: boolean) => {
     const config = await getPeerConfig();
