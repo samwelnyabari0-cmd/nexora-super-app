@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(12);
 
 select has_function(
   'public',
@@ -29,6 +29,20 @@ select ok(
   not has_table_privilege('authenticated', 'public.account_health_audit', 'SELECT'),
   'regular users cannot read moderator audit history'
 );
+
+select has_function(
+  'public',
+  'record_account_health_decision',
+  array['uuid','text','text','text','uuid'],
+  'moderator decision and audit are committed atomically'
+);
+select ok(
+  has_function_privilege('service_role', 'public.record_account_health_decision(uuid,text,text,text,uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.record_account_health_decision(uuid,text,text,text,uuid)', 'execute'),
+  'only the server service role can invoke the atomic decision RPC'
+);
+select has_index('public', 'profiles', 'profiles_display_name_trgm_idx', 'display-name trigram index exists');
+select has_index('public', 'profiles', 'profiles_handle_trgm_idx', 'handle trigram index exists');
 
 select * from finish();
 rollback;
