@@ -299,7 +299,6 @@ function Dashboard() {
   const [viewsLoading, setViewsLoading] = useState(true);
   const [formatPerformance, setFormatPerformance] = useState<FormatPerformance[]>([]);
   const [engagementBreakdown, setEngagementBreakdown] = useState({ likes: 0, comments: 0, shares: 0 });
-  const [dailyFollowerAdds, setDailyFollowerAdds] = useState<DailyPoint[]>([]);
   const [newFollowers, setNewFollowers] = useState(0);
   const [audienceDaily, setAudienceDaily] = useState<DailyPoint[]>([]);
   const [audienceHourly, setAudienceHourly] = useState<{ hour: number; count: number }[]>([]);
@@ -470,7 +469,7 @@ function Dashboard() {
         });
       } catch (error) {
         if (!cancelled) {
-          setAudienceDaily([]); setDailyFollowerAdds([]); setAudienceHourly([]); setNewFollowers(0);
+          setAudienceDaily([]); setAudienceHourly([]); setNewFollowers(0);
           setAudienceSummary({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null, bestHourSample: 0, bestHourReady: false });
           setAnalyticsError(error instanceof Error ? error.message : "Could not load audience activity.");
         }
@@ -588,7 +587,7 @@ function Dashboard() {
     return () => { active = false; };
   }, [sessionReady, user?.id]);
 
-  const periodLabel = period === "all" ? "All available" : period === "30" ? "Last 30 days" : "Last 90 days";
+  const periodLabel = period === "all" ? "Last 365 days" : period === "30" ? "Last 30 days" : "Last 90 days";
   const formatMax = Math.max(1, ...formatPerformance.map((format) => format.engagements));
   const datedTotal = dailyEngagement.reduce((sum, point) => sum + point.count, 0);
   const datedViewsTotal = dailyViews.reduce((sum, point) => sum + point.count, 0);
