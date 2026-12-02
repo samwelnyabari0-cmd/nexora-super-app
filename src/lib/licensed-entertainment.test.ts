@@ -22,13 +22,14 @@ const validTitle: LicensedEntertainmentTitle = {
   license_name: "CC BY 4.0",
   license_url: "https://creativecommons.org/licenses/by/4.0/",
   rights_evidence_url: "https://studio.example.com/rights/film",
+  attribution_text: "© Authorized Studio. Original credits retained.",
   commercial_use_allowed: true,
   rights_verified_at: "2026-11-28T00:00:00Z",
   is_published: true,
 };
 
 describe("commercial entertainment playback gate", () => {
-  it("allows a published title with verified commercial rights and secure sources", () => {
+  it("allows a published title with verified commercial rights, attribution and secure sources", () => {
     expect(isPlayableCommercialTitle(validTitle)).toBe(true);
   });
 
@@ -37,9 +38,10 @@ describe("commercial entertainment playback gate", () => {
     expect(isPlayableCommercialTitle({ ...validTitle, commercial_use_allowed: false })).toBe(false);
   });
 
-  it("does not allow titles without rights evidence or a verification timestamp", () => {
+  it("does not allow titles without rights evidence, attribution or a verification timestamp", () => {
     expect(isPlayableCommercialTitle({ ...validTitle, rights_verified_at: null })).toBe(false);
     expect(isPlayableCommercialTitle({ ...validTitle, rights_evidence_url: "" })).toBe(false);
+    expect(isPlayableCommercialTitle({ ...validTitle, attribution_text: "" })).toBe(false);
   });
 
   it("rejects insecure or invalid playback, provider and license URLs", () => {

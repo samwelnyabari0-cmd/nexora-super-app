@@ -19,6 +19,7 @@ export type LicensedEntertainmentTitle = {
   license_name: string;
   license_url: string;
   rights_evidence_url: string;
+  attribution_text: string;
   commercial_use_allowed: boolean;
   rights_verified_at: string | null;
   is_published: boolean;
@@ -47,6 +48,7 @@ export function isPlayableCommercialTitle(
       value.rights_verified_at &&
       value.title?.trim() &&
       value.license_name?.trim() &&
+      value.attribution_text?.trim() &&
       isHttpsUrl(value.playback_url) &&
       isHttpsUrl(value.provider_url) &&
       isHttpsUrl(value.license_url) &&
