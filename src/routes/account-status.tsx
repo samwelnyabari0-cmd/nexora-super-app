@@ -30,7 +30,6 @@ type HealthCheck = {
   feature_access_status?: HealthStatus;
   verification_status?: VerificationStatus;
   payment_verification_status?: "required" | "not_applicable";
-  reason: string | null;
   reviewed_at: string | null;
 };
 type HealthResponse = {
@@ -109,6 +108,19 @@ function AccountStatus() {
   const getFeatureAccess = (check: HealthCheck): HealthStatus => check.feature_access_status ?? (
     check.area === "mini_apps_wallet_services" && check.status === "not_verified" ? "eligible" : check.status
   );
+  const getUserExplanation = (check: HealthCheck): string => {
+    const standing = getStanding(check);
+    if (standing === "restricted") return "Some features in this area are limited. Contact Nexora Support if you need help.";
+    if (standing === "under_review") return "This area is being checked. A review does not automatically mean a policy violation.";
+    switch (check.area) {
+      case "content_messages": return "You can use everyday posting, messaging and interactions while your account remains in good standing.";
+      case "recommendations_discovery": return "Your posts can be considered for Feed, Search and Explore recommendations based on relevance and quality.";
+      case "monetization_wallet": return "Complete creator and payout checks before earning or withdrawing money.";
+      case "mini_apps_wallet_services": return "Ordinary Mini-Apps are available. Paystack and M-Pesa services require separate payment checks.";
+      case "age_safety": return "Age-appropriate protections are active. Age-restricted features require age assurance.";
+      default: return "Your account is currently in good standing for this area.";
+    }
+  };
   const getVerification = (check: HealthCheck): VerificationStatus => check.verification_status ?? (
     ["monetization_wallet", "mini_apps_wallet_services", "age_safety"].includes(check.area)
       ? check.status === "eligible" ? "verified" : "required"
@@ -168,7 +180,7 @@ function AccountStatus() {
                   <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">{verificationCopy[verification]}</span>
                   {paymentVerification === "required" && <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.07] px-2 py-1 text-amber-200">Payment checks required</span>}
                 </div>
-                {check.reason && <p className="mt-2 rounded-lg border border-white/[0.07] bg-white/[0.03] p-2 text-xs leading-5 text-white/65">{check.reason}</p>}
+                <p className="mt-2 rounded-lg border border-white/[0.07] bg-white/[0.03] p-2 text-xs leading-5 text-white/65">{getUserExplanation(check)}</p>
                 {check.reviewed_at && <p className="mt-2 flex items-center gap-1 text-[10px] text-white/40"><Clock3 className="h-3 w-3" /> Updated {new Date(check.reviewed_at).toLocaleString()}</p>}
               </div>
               <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium ${standing === "good_standing" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200" : statusStyle[standing]}`}>{standingCopy[standing]}</span>
