@@ -566,8 +566,8 @@ function Dashboard() {
             <Link to="/profile" aria-label="Back to profile"><ArrowLeft className="h-5 w-5" /></Link>
           </Button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold tracking-tight">{postId ? "Content insights" : "Creator dashboard"}</h1>
-            <p className="text-[11px] text-white/45">{postId ? "Performance of this post" : "Your professional insights"}</p>
+            <h1 className="truncate text-base font-semibold tracking-tight">{postId ? "Content insights" : "Insights"}</h1>
+            <p className="text-[11px] text-white/45">{postId ? "Performance of this post" : "Your creator performance overview"}</p>
           </div>
         </div>
         <label className="shrink-0">
@@ -640,6 +640,13 @@ function Dashboard() {
               <p className="mt-1 text-2xl font-bold tracking-tight">{analyticsLoading ? "—" : compact(datedTotal)}</p>
               <p className="mt-1 text-[10px] text-white/40">Likes, comments and reposts</p>
             </div>
+          </section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div><h2 className="text-sm font-semibold">Views over time</h2><p className="mt-1 text-[11px] text-white/40">{periodLabel} · daily recorded viewers</p></div>
+              <button type="button" onClick={() => setTab("Performance")} className="text-xs font-semibold text-violet-300">See details</button>
+            </div>
+            {viewsLoading ? <div className="py-8"><EmptyInsight>Loading your view insights…</EmptyInsight></div> : dailyViews.length ? <ViewsChart data={dailyViews} /> : <div className="py-5"><EmptyInsight>View activity will appear here as people discover your posts.</EmptyInsight></div>}
           </section>
           <section className="flex items-start gap-3 rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-950/70 to-[#171421] p-4">
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" />
