@@ -622,9 +622,29 @@ if (recipient === user.id) {
         (payload) => {
           const message = payload.new as DirectMessage;
           if (message.sender_id === recipient && message.recipient_id === user.id) {
+            const receiptTime = new Date().toISOString();
+            const isVisible = document.visibilityState === "visible";
+            const nextMessage = {
+              ...message,
+              delivered_at: message.delivered_at || receiptTime,
+              seen_at: isVisible ? (message.seen_at || receiptTime) : message.seen_at,
+            };
+            if (!message.delivered_at || (isVisible && !message.seen_at)) {
+              void (supabase as any).from("direct_messages")
+                .update({
+                  delivered_at: nextMessage.delivered_at,
+                  ...(isVisible ? { seen_at: nextMessage.seen_at } : {}),
+                })
+                .eq("id", message.id)
+                .eq("recipient_id", user.id);
+            }
             setMessages((current) => {
-              if (current.some((item) => item.id === message.id)) return current;
-              return [...current, message].sort((a, b) =>
+              if (current.some((item) => item.id === message.id)) {
+                return current.map((item) => item.id === message.id
+                  ? { ...item, delivered_at: nextMessage.delivered_at, seen_at: nextMessage.seen_at }
+                  : item);
+              }
+              return [...current, nextMessage].sort((a, b) =>
                 new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
               );
             });
