@@ -325,7 +325,7 @@ function Videos() {
         </button>
       </section>}
       {category === "Sports" && <MultiSportHub />}
-      {category === "Series & Shows" && <p className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">Series and shows uploaded by NEXORA creators appear here.</p>}
+      {category === "Series & Shows" && <div className="space-y-5"><FreeEntertainmentLibrary initialCategory="Episodes" /><EntertainmentDiscovery /></div>}
       {category === "Technology" && <TechnologyHub />}
       <SponsoredBoostFeed />
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category === "Series & Shows" ? "NEXORA creator series & shows" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
