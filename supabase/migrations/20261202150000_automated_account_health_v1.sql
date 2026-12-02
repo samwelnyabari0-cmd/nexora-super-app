@@ -85,7 +85,8 @@ revoke all on public.account_health_evaluation_events from anon, authenticated;
 grant all on public.account_health_automated_evaluations to service_role;
 grant all on public.account_health_review_queue to service_role;
 grant insert, select on public.account_health_evaluation_events to service_role;
-revoke update, delete, truncate on public.account_health_evaluation_events from service_role;
+grant usage, select on sequence public.account_health_evaluation_events_id_seq to service_role;
+revoke update, delete, truncate on public.account_health_evaluation_events from public, anon, authenticated, service_role;
 
 create or replace function public.reject_account_health_event_mutation()
 returns trigger
@@ -225,6 +226,20 @@ begin
         (p_user_id, v_area, v_previous_status, v_status, v_reason, '2026-12-02.v1', v_signals);
     end if;
 
+    if v_trigger_code is null then
+      update public.account_health_review_queue
+      set queue_status = 'dismissed', resolved_at = now()
+      where user_id = p_user_id and area = v_area
+        and queue_status = 'open'
+        and trigger_code in ('account_strike_present', 'report_threshold_3_distinct_7d');
+    else
+      update public.account_health_review_queue
+      set queue_status = 'dismissed', resolved_at = now()
+      where user_id = p_user_id and area = v_area
+        and queue_status = 'open' and trigger_code <> v_trigger_code
+        and trigger_code in ('account_strike_present', 'report_threshold_3_distinct_7d');
+    end if;
+
     if v_trigger_code is not null then
       insert into public.account_health_review_queue
         (user_id, area, trigger_code, reason, priority, first_seen_at, last_seen_at)
@@ -345,9 +360,23 @@ begin
   effective as (
     select
       a.area, a.title, a.description, a.sort_order,
-      coalesce(d.status, e.status, 'not_verified') as status,
-      coalesce(d.reason, e.reason) as reason,
-      coalesce(d.reviewed_at, e.evaluated_at) as updated_at
+      case
+        when d.status = 'restricted' then 'restricted'
+        when d.status = 'under_review' then 'under_review'
+        when e.evaluated_at is not null
+          and (d.reviewed_at is null or e.evaluated_at > d.reviewed_at) then e.status
+        else coalesce(d.status, e.status, 'not_verified')
+      end as status,
+      case
+        when d.status = 'restricted' or d.status = 'under_review' then d.reason
+        when e.evaluated_at is not null
+          and (d.reviewed_at is null or e.evaluated_at > d.reviewed_at) then e.reason
+        else coalesce(d.reason, e.reason)
+      end as reason,
+      greatest(
+        coalesce(d.reviewed_at, '-infinity'::timestamptz),
+        coalesce(e.evaluated_at, '-infinity'::timestamptz)
+      ) as updated_at
     from areas a
     left join public.account_health_decisions d
       on d.area = a.area and d.user_id = v_user_id
@@ -367,32 +396,33 @@ begin
   into v_checks
   from effective;
 
+  with areas(area) as (
+    values
+      ('content_messages'), ('recommendations_discovery'),
+      ('monetization_wallet'), ('mini_apps_wallet_services'), ('age_safety')
+  ),
+  effective as (
+    select
+      case
+        when d.status = 'restricted' then 'restricted'
+        when d.status = 'under_review' then 'under_review'
+        when e.evaluated_at is not null
+          and (d.reviewed_at is null or e.evaluated_at > d.reviewed_at) then e.status
+        else coalesce(d.status, e.status, 'not_verified')
+      end as status
+    from areas a
+    left join public.account_health_decisions d
+      on d.area = a.area and d.user_id = v_user_id
+    left join public.account_health_automated_evaluations e
+      on e.area = a.area and e.user_id = v_user_id
+  )
   select case
-    when exists (
-      select 1 from public.account_health_decisions
-      where user_id = v_user_id and status = 'restricted'
-    ) then 'restricted'
-    when exists (
-      select 1 from public.account_health_decisions
-      where user_id = v_user_id and status = 'under_review'
-    ) then 'under_review'
-    when (select count(*) from (
-      select a.area, coalesce(d.status, e.status, 'not_verified') as status
-      from (values
-        ('content_messages'), ('recommendations_discovery'),
-        ('monetization_wallet'), ('mini_apps_wallet_services'), ('age_safety')
-      ) a(area)
-      left join public.account_health_decisions d
-        on d.area = a.area and d.user_id = v_user_id
-      left join public.account_health_automated_evaluations e
-        on e.area = a.area and e.user_id = v_user_id
-    ) all_areas where status = 'eligible') = 5 then 'eligible'
-    when exists (
-      select 1 from public.account_health_automated_evaluations
-      where user_id = v_user_id and status = 'under_review'
-    ) then 'under_review'
+    when bool_or(status = 'restricted') then 'restricted'
+    when bool_or(status = 'under_review') then 'under_review'
+    when count(*) filter (where status = 'eligible') = 5 then 'eligible'
     else 'not_verified'
-  end into v_overall;
+  end into v_overall
+  from effective;
 
   return jsonb_build_object(
     'overall_status', v_overall,
