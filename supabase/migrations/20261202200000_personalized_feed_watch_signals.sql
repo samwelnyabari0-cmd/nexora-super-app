@@ -71,9 +71,21 @@ BEGIN
     (p_post_id, v_user_id, timezone('utc', now())::date,
       p_watch_seconds, p_replay_count, CASE WHEN p_completed THEN 1 ELSE 0 END, now())
   ON CONFLICT (post_id, user_id, watched_on) DO UPDATE
-  SET watch_seconds = least(3600, public.user_media_post_watch_signals.watch_seconds + excluded.watch_seconds),
-      replay_count = least(20, public.user_media_post_watch_signals.replay_count + excluded.replay_count),
-      completion_count = least(10, public.user_media_post_watch_signals.completion_count + excluded.completion_count),
+  SET watch_seconds = least(3600,
+        public.user_media_post_watch_signals.watch_seconds
+        + CASE WHEN excluded.watch_seconds > 0
+          AND now() - public.user_media_post_watch_signals.updated_at >= interval '8 seconds'
+          THEN excluded.watch_seconds ELSE 0 END),
+      replay_count = least(20,
+        public.user_media_post_watch_signals.replay_count
+        + CASE WHEN excluded.replay_count > 0
+          AND now() - public.user_media_post_watch_signals.updated_at >= interval '2 seconds'
+          THEN excluded.replay_count ELSE 0 END),
+      completion_count = least(10,
+        public.user_media_post_watch_signals.completion_count
+        + CASE WHEN excluded.completion_count > 0
+          AND now() - public.user_media_post_watch_signals.updated_at >= interval '30 seconds'
+          THEN excluded.completion_count ELSE 0 END),
       updated_at = now();
 
   RETURN true;
