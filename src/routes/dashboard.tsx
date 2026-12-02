@@ -61,6 +61,14 @@ function EmptyInsight({ children }: { children: ReactNode }) {
   );
 }
 
+function formatWatchDuration(seconds: number) {
+  if (!seconds) return "0s";
+  if (seconds < 60) return `${Math.round(seconds)}s`;
+  const minutes = Math.floor(seconds / 60);
+  const remaining = Math.round(seconds % 60);
+  return remaining ? `${minutes}m ${remaining}s` : `${minutes}m`;
+}
+
 function dateKey(value: string | Date) {
   return new Date(value).toISOString().slice(0, 10);
 }
@@ -291,8 +299,11 @@ function Dashboard() {
   const [viewsLoading, setViewsLoading] = useState(true);
   const [formatPerformance, setFormatPerformance] = useState<FormatPerformance[]>([]);
   const [engagementBreakdown, setEngagementBreakdown] = useState({ likes: 0, comments: 0, shares: 0 });
-  const [dailyFollowerAdds, setDailyFollowerAdds] = useState<DailyPoint[]>([]);
   const [newFollowers, setNewFollowers] = useState(0);
+  const [audienceDaily, setAudienceDaily] = useState<DailyPoint[]>([]);
+  const [audienceHourly, setAudienceHourly] = useState<{ hour: number; count: number }[]>([]);
+  const [audienceSummary, setAudienceSummary] = useState({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null as number | null, bestHourSample: 0, bestHourReady: false });
+  const [audienceLoading, setAudienceLoading] = useState(true);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const { posts } = useApp();
@@ -420,22 +431,49 @@ function Dashboard() {
     let cancelled = false;
     async function loadAudienceGrowth() {
       if (!sessionReady || !user?.id) return;
+      setAudienceLoading(true);
       try {
-        const { data, error } = await (supabase as any).from("follows").select("created_at").eq("following_id", user.id).order("created_at", { ascending: true });
+        const eatToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+        const endDate = new Date(eatToday + "T00:00:00.000Z");
+        const days = period === "30" ? 30 : period === "90" ? 90 : 365;
+        const startDate = new Date(endDate.getTime() - (days - 1) * 86_400_000);
+        const toDate = (date: Date) => date.toISOString().slice(0, 10);
+        const { data, error } = await (supabase as any).rpc("get_creator_audience_insights", { p_start_date: toDate(startDate), p_end_date: eatToday });
         if (error) throw error;
         if (cancelled) return;
-        const events = (data ?? []) as { created_at: string }[];
-        const today = new Date();
-        const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-        const start = period === "30" ? new Date(end.getTime() - 29 * 86_400_000) : period === "90" ? new Date(end.getTime() - 89 * 86_400_000) : new Date((events[0] ? dateKey(events[0].created_at) : dateKey(end)) + "T00:00:00.000Z");
-        const startKey = dateKey(start), endKey = dateKey(end);
-        const counts = new Map<string, number>();
-        events.forEach((event) => { const key = dateKey(event.created_at); if (key >= startKey && key <= endKey) counts.set(key, (counts.get(key) ?? 0) + 1); });
+        const result = data as {
+          daily_activity?: { date: string; count: number }[];
+          hourly_activity?: { hour: number; count: number }[];
+          new_follows?: number; likes?: number; comments?: number; shares?: number; saves?: number;
+          watch_seconds?: number; watch_completions?: number; watch_replays?: number;
+          event_count?: number; active_days?: number; best_hour_eat?: number | null;
+          best_hour_sample_size?: number; best_hour_ready?: boolean;
+        };
+        const daily = result.daily_activity ?? [];
+        const counts = new Map(daily.map((point) => [point.date, Number(point.count) || 0]));
         const points: DailyPoint[] = [];
-        for (let cursor = start; cursor <= end; cursor = new Date(cursor.getTime() + 86_400_000)) { const key = dateKey(cursor); points.push({ date: key, count: counts.get(key) ?? 0 }); }
-        setDailyFollowerAdds(points);
-        setNewFollowers(points.reduce((total, point) => total + point.count, 0));
-      } catch { if (!cancelled) { setDailyFollowerAdds([]); setNewFollowers(0); } }
+        for (let cursor = startDate; cursor <= endDate; cursor = new Date(cursor.getTime() + 86_400_000)) {
+          const key = toDate(cursor);
+          points.push({ date: key, count: counts.get(key) ?? 0 });
+        }
+        setAudienceDaily(points);
+        setNewFollowers(Number(result.new_follows ?? 0));
+        setAudienceHourly(result.hourly_activity ?? []);
+        setAudienceSummary({
+          likes: Number(result.likes ?? 0), comments: Number(result.comments ?? 0), shares: Number(result.shares ?? 0),
+          saves: Number(result.saves ?? 0), watchSeconds: Number(result.watch_seconds ?? 0),
+          completions: Number(result.watch_completions ?? 0), replays: Number(result.watch_replays ?? 0),
+          eventCount: Number(result.event_count ?? 0), activeDays: Number(result.active_days ?? 0),
+          bestHour: result.best_hour_eat ?? null, bestHourSample: Number(result.best_hour_sample_size ?? 0),
+          bestHourReady: Boolean(result.best_hour_ready),
+        });
+      } catch (error) {
+        if (!cancelled) {
+          setAudienceDaily([]); setAudienceHourly([]); setNewFollowers(0);
+          setAudienceSummary({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null, bestHourSample: 0, bestHourReady: false });
+          setAnalyticsError(error instanceof Error ? error.message : "Could not load audience activity.");
+        }
+      } finally { if (!cancelled) setAudienceLoading(false); }
     }
     void loadAudienceGrowth();
     return () => { cancelled = true; };
@@ -551,7 +589,7 @@ function Dashboard() {
     return () => { active = false; };
   }, [sessionReady, user?.id]);
 
-  const periodLabel = period === "all" ? "All available" : period === "30" ? "Last 30 days" : "Last 90 days";
+  const periodLabel = period === "all" ? "Last 365 days" : period === "30" ? "Last 30 days" : "Last 90 days";
   const formatMax = Math.max(1, ...formatPerformance.map((format) => format.engagements));
   const datedTotal = dailyEngagement.reduce((sum, point) => sum + point.count, 0);
   const datedViewsTotal = dailyViews.reduce((sum, point) => sum + point.count, 0);
@@ -658,7 +696,7 @@ function Dashboard() {
             <MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current audience size" />
             <MetricCard label="Published content" value={compact(insightPosts.length)} icon={FileText} note="Posts, Reels and videos" />
             <MetricCard label="Reach" value="—" icon={Eye} note="Impression tracking not connected" />
-            <MetricCard label="Watch time" value="—" icon={Timer} note="Reliable duration tracking not connected" />
+            <MetricCard label="Watch time" value={audienceLoading ? "—" : formatWatchDuration(audienceSummary.watchSeconds)} icon={Timer} note="Recorded across published videos · signed-in viewers" />
           </section>
           <section className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setTab("Content")} className="rounded-xl border border-violet-400/20 bg-violet-500/10 p-3 text-left text-xs font-semibold text-violet-100">View content performance <span className="float-right">→</span></button>
@@ -758,18 +796,18 @@ function Dashboard() {
             <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/5">{post.thumbnail_url || post.media_url ? <img src={post.thumbnail_url || post.media_url || ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/35">{post.content_type === "reel" ? <Play className="h-5 w-5" /> : <Video className="h-5 w-5" />}</div>}</div>
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{post.caption || `Your ${post.content_type}`}</p><span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-[9px] text-white/55">{post.content_type}</span></div><p className="mt-1 text-[10px] text-white/40">{post.created_at ? new Date(post.created_at).toLocaleDateString() : "Date unavailable"} · {compact(post.view_count ?? 0)} views</p><div className="mt-1 flex flex-wrap gap-3 text-[10px] text-white/50"><span>♥ {compact(post.like_count ?? 0)}</span><span>▤ {compact(post.comment_count ?? 0)}</span><span>↗ {compact(post.share_count ?? 0)}</span><span>✓ {compact(post.completion_count ?? 0)} completed plays</span></div></div>
           </Link>) : <EmptyInsight>No content matches this filter yet.</EmptyInsight>}</div>
-          <p className="text-[10px] text-white/35">Average watch time and completion percentage are not yet available as reliable analytics. Completed plays are shown as a raw counter only.</p>
+          <p className="text-[10px] text-white/35">Total watch time is aggregated from recorded player signals. Viewer-level retention curves and skip rate are not yet measured reliably. Completed plays remain a raw count.</p>
         </div>
       )}
 
       {!postId && tab === "Audience" && (
         <div className="space-y-4">
-          <section className="grid grid-cols-2 gap-2.5"><MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current total" /><MetricCard label="New follows" value={socialLoading ? "—" : compact(newFollowers)} icon={UserPlus} note={`${periodLabel} · gross follows`} /></section>
-          <section className="rounded-2xl border border-violet-300/15 bg-gradient-to-br from-[#1A1727] via-[#14141B] to-[#10151C] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)]"><div className="mb-2 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Follower growth</h2><p className="mt-1 text-[11px] text-white/45">New follows recorded · {periodLabel}</p></div><UserPlus className="h-5 w-5 text-violet-300" /></div>{socialLoading ? <EmptyInsight>Loading follower activity…</EmptyInsight> : dailyFollowerAdds.length ? <EngagementChart data={dailyFollowerAdds} label="new follows" /> : <EmptyInsight>Follower activity will appear here when new follows are recorded.</EmptyInsight>}<p className="mt-2 text-[10px] text-white/35">This chart shows gross new follows. It does not subtract unfollows, so it is not net audience growth.</p></section>
-          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B]/90 p-4"><h2 className="mb-2 text-sm font-semibold">Audience discovery</h2><EmptyInsight>Follower vs. non-follower reach and traffic sources (Reels Feed, Explore, Search, External Links and Messages) need impression-attribution events. Those sources are not tracked yet.</EmptyInsight></section>
+          <section className="grid grid-cols-2 gap-2.5"><MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current total" /><MetricCard label="New follows" value={audienceLoading ? "—" : compact(newFollowers)} icon={UserPlus} note={`${periodLabel} · gross follows`} /></section>
+          <section className="rounded-2xl border border-violet-300/15 bg-gradient-to-br from-[#1A1727] via-[#14141B] to-[#10151C] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)]"><div className="mb-2 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Audience activity</h2><p className="mt-1 text-[11px] text-white/45">New follows recorded · {periodLabel}</p></div><UserPlus className="h-5 w-5 text-violet-300" /></div>{audienceLoading ? <EmptyInsight>Loading audience activity…</EmptyInsight> : audienceDaily.length ? <EngagementChart data={audienceDaily} label="audience actions" /> : <EmptyInsight>Audience activity will appear here as people follow and engage with your content.</EmptyInsight>}<p className="mt-2 text-[10px] text-white/35">This chart combines recorded follows, likes, comments, shares, saves and bookmarks by day. It is an activity trend, not unique people or net follower growth.</p></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B]/90 p-4"><h2 className="mb-3 text-sm font-semibold">Audience engagement</h2><div className="grid grid-cols-2 gap-2"><MetricCard label="Likes" value={audienceLoading ? "—" : compact(audienceSummary.likes)} icon={Heart} /><MetricCard label="Comments" value={audienceLoading ? "—" : compact(audienceSummary.comments)} icon={MessageCircle} /><MetricCard label="Shares" value={audienceLoading ? "—" : compact(audienceSummary.shares)} icon={Share2} /><MetricCard label="Saves" value={audienceLoading ? "—" : compact(audienceSummary.saves)} icon={Bookmark} /></div><p className="mt-2 text-[10px] text-white/35">Counts include recorded interactions on your published content during {periodLabel}.</p><div className="mt-3 border-t border-white/[0.07] pt-3"><h3 className="text-xs font-semibold">Followers vs. non-followers</h3><p className="mt-1 text-xs text-white/45">Reach by relationship and traffic sources still need impression-attribution events. They are not estimated.</p></div></section>
           <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)]"><h2 className="mb-2 text-sm font-semibold">Top locations</h2><EmptyInsight>Country and city insights are not collected. Nexora will only show geography when privacy-safe, reliable audience data is available.</EmptyInsight></section>
           <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)]"><h2 className="mb-2 text-sm font-semibold">Age & gender</h2><EmptyInsight>Demographic breakdowns are not collected. No demographic estimates are displayed.</EmptyInsight></section>
-          <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)]"><div className="flex items-center gap-2"><Timer className="h-4 w-4 text-violet-300" /><h2 className="text-sm font-semibold">Best time to post · EAT (GMT+03:00)</h2></div><div className="mt-2"><EmptyInsight>Hourly audience activity is not available yet, so Nexora cannot recommend a peak posting window.</EmptyInsight></div></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)]"><div className="flex items-center gap-2"><Timer className="h-4 w-4 text-violet-300" /><h2 className="text-sm font-semibold">Best time to post · EAT (GMT+03:00)</h2></div><div className="mt-3">{audienceLoading ? <EmptyInsight>Analysing recorded activity…</EmptyInsight> : audienceSummary.bestHourReady && audienceSummary.bestHour !== null ? <div className="rounded-xl border border-violet-300/15 bg-violet-400/[0.07] p-3"><p className="text-lg font-bold text-violet-200">{String(audienceSummary.bestHour).padStart(2, "0")}:00–{String((audienceSummary.bestHour + 1) % 24).padStart(2, "0")}:00 EAT</p><p className="mt-1 text-[11px] text-white/55">Strongest observed activity hour · {compact(audienceSummary.bestHourSample)} events across {audienceSummary.activeDays} active days.</p></div> : <EmptyInsight>Not enough history yet. Nexora needs at least 20 recorded audience actions across 5 different days before suggesting a posting hour. Current sample: {compact(audienceSummary.eventCount)} events across {audienceSummary.activeDays} days.</EmptyInsight>}</div><div className="mt-3 grid grid-cols-6 gap-1">{Array.from({length:24},(_,hour)=>{const count=audienceHourly.find((item)=>item.hour===hour)?.count??0;const max=Math.max(1,...audienceHourly.map((item)=>item.count));return <div key={hour} className="min-w-0 text-center"><div className="flex h-12 items-end overflow-hidden rounded-md bg-white/[0.04]"><div className="w-full rounded-sm bg-gradient-to-t from-violet-600 to-cyan-300" style={{height:`${Math.max(count?8:2,(count/max)*100)}%`,opacity:count?0.95:0.16}} /></div><p className="mt-1 text-[9px] text-white/40">{hour%3===0?String(hour).padStart(2,"0"):""}</p></div>})}</div><p className="mt-2 text-[10px] text-white/35">Hourly activity uses recorded follows and content interactions, converted to East Africa Time. Recommendations appear only after a minimum sample.</p></section>
         </div>
       )}
 
