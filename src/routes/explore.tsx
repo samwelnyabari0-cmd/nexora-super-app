@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, SearchX } from "lucide-react";
+import { Search, SearchX, Play, Layers } from "lucide-react";
 import { useApp } from "@/features/core/store";
 import { useWorkspace } from "@/features/core/workspace";
 import { places } from "@/features/core/data";
@@ -88,29 +88,26 @@ function Explore() {
   return (
     <div>
       <PageHeader title="Explore" />
-      <div className="mb-4 rounded-xl border bg-card p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Nexora Arena</strong><span className="ml-2 text-xs text-muted-foreground">Football, gaming, live scores and highlights</span></span><Link to="/match-center" className="text-xs font-semibold text-primary underline">Open Arena</Link></div></div>
-      <label className="mb-4 flex items-center gap-2 rounded-full border bg-card px-4 py-3">
+      <label className="mb-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#17151F] px-4 py-3 shadow-sm shadow-black/10 focus-within:border-violet-400/50">
+
         <Search className="h-4 w-4 text-muted-foreground" />
         <span className="sr-only">Universal search</span>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Posts, creators, places, watch…"
-          className="min-w-0 flex-1 bg-transparent outline-none"
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/35"
         />
       </label>
-      <div className="mb-6 flex flex-wrap gap-2">
-        {["All", "Education", "News", "Comedy", "Posts", "Reels", "Videos", "Collabs", "Creators", "Places"].map((t) => (
-          <Button
-            key={t}
-            variant={tab === t ? "default" : "outline"}
-            aria-pressed={tab === t}
-            onClick={() => setTab(t)}
-          >
-            {t}
-          </Button>
+      <div className="-mx-1 mb-4 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {(["All", "Reels", "Videos", "Comedy", "Education", "News", "Creators", "Posts", "Collabs", "Places"] as const).map((t) => (
+          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}
+            className={`shrink-0 snap-start rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${tab === t ? "border-violet-400/50 bg-violet-500/20 text-violet-100 shadow-sm shadow-violet-950/30" : "border-white/10 bg-[#14141B] text-white/65 hover:border-white/20 hover:text-white"}`}>
+            {t === "All" ? "For You" : t}
+          </button>
         ))}
       </div>
+      <div className="mb-5 rounded-xl border border-white/[0.08] bg-[#14141B] p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Nexora Arena</strong><span className="ml-2 text-xs text-white/45">Football, gaming, live scores and highlights</span></span><Link to="/match-center" className="text-xs font-semibold text-violet-300 underline">Open Arena</Link></div></div>
       <div className="space-y-7" aria-live="polite">
         {(tab === "All" || tab === "Posts" || tab === "Reels" || tab === "Videos") && <SponsoredBoostFeed />}
         {show("Education") && <EducationDiscovery />}
@@ -169,7 +166,7 @@ function Explore() {
         {show("Posts") && r.length > 0 && (
           <section>
             <h2 className="mb-3 text-lg font-semibold">Posts</h2>
-            <div className="grid grid-cols-3 auto-rows-[112px] gap-2 sm:auto-rows-[144px]">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {r.map((p) => {
                 let preview = p.thumbnailUrl || p.image || "";
                 if (preview.startsWith("[")) {
@@ -182,7 +179,7 @@ function Explore() {
                 return (
                   <button key={p.id} type="button" onClick={() => setSelectedPost(p)}
                     aria-label="Open post"
-                    className={`relative h-full min-h-0 overflow-hidden rounded-xl border bg-muted text-left ${p.kind === "short" ? "row-span-2" : p.kind === "video" || p.mediaType?.startsWith("video/") ? "col-span-2" : ""}`}
+                    className="group relative aspect-square min-w-0 overflow-hidden rounded-lg border border-white/10 bg-[#17151F] text-left"
                     style={{ backgroundColor: p.dominantColor || "#171717" }}>
                     {preview ? (
                       <img src={preview} alt={p.caption || "NEXORA post"} loading="lazy"
@@ -196,6 +193,16 @@ function Explore() {
                     )}
                     {p.caption && preview && (
                       <span className="absolute inset-x-0 bottom-0 line-clamp-2 bg-gradient-to-t from-black/80 to-transparent px-2 pb-2 pt-5 text-[10px] text-white">{p.caption}</span>
+                    )}
+                    {(p.kind === "short" || p.kind === "video" || p.mediaType?.startsWith("video/")) && (
+                      <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white" aria-label="Video">
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                      </span>
+                    )}
+                    {Array.isArray((p as any).mediaItems) && (p as any).mediaItems.length > 1 && (
+                      <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white" aria-label="Multiple photos">
+                        <Layers className="h-3.5 w-3.5" />
+                      </span>
                     )}
                   </button>
                 );
