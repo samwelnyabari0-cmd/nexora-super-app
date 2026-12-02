@@ -21,30 +21,37 @@ self.addEventListener("push", (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch { payload = { body: event.data?.text() ?? "" }; }
   const isCall = payload.type === "incoming-call";
-  const title = payload.title || (isCall ? "Incoming NEXORA call" : "NEXORA");
+  const isMessage = payload.type === "new-message";
+  const title = payload.title || (isCall ? "Incoming NEXORA call" : isMessage ? "New message" : "NEXORA");
   const options = {
     body: payload.body || (isCall ? "Someone is calling you." : "You have a new notification."),
     icon: "/nexora-icon.svg",
     badge: "/nexora-icon.svg",
-    tag: isCall && payload.callId ? "nexora-call-" + payload.callId : (payload.tag || "nexora-notification"),
-    renotify: isCall,
+    tag: isCall && payload.callId ? "nexora-call-" + payload.callId : (payload.tag || (isMessage && payload.messageId ? "nexora-message-" + payload.messageId : "nexora-notification")),
+    renotify: isCall || isMessage,
     requireInteraction: isCall,
-    vibrate: isCall ? [450, 250, 450, 250, 700] : undefined,
-    data: { url: isCall ? "/calls" : (payload.url || "/notifications"), callId: payload.callId || null },
-    actions: isCall ? [{ action: "open-call", title: "Open call" }] : [{ action: "open", title: "Open" }]
+    vibrate: isCall ? [450, 250, 450, 250, 700] : isMessage ? [180, 100, 180] : undefined,
+    data: { url: isCall ? "/calls" : (payload.url || "/notifications"), callId: payload.callId || null, messageId: payload.messageId || null, type: payload.type || "notification" },
+    actions: isCall ? [{ action: "open-call", title: "Open call" }] : isMessage ? [{ action: "open-message", title: "Open chat" }] : [{ action: "open", title: "Open" }]
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = event.notification.data?.url || "/calls";
+  const data = event.notification.data || {};
+  const target = data.url || "/notifications";
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
       if ("focus" in client) {
+        if ("navigate" in client) await client.navigate(new URL(target, self.location.origin).href).catch(() => undefined);
         await client.focus();
-        client.postMessage({ type: "NEXORA_OPEN_CALL", callId: event.notification.data?.callId || null });
+        client.postMessage({
+          type: data.type === "incoming-call" ? "NEXORA_OPEN_CALL" : "NEXORA_OPEN_NOTIFICATION",
+          callId: data.callId || null,
+          messageId: data.messageId || null,
+        });
         return;
       }
     }
