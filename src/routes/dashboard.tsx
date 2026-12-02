@@ -618,11 +618,23 @@ function Dashboard() {
       return score(b) - score(a) || (b.view_count ?? 0) - (a.view_count ?? 0);
     })
     .slice(0, 3), [insightPosts]);
+  const bestFormat = [...formatPerformance].sort((a, b) => b.engagements - a.engagements)[0];
+  const bestPost = topContentRows[0];
+  const lowInteractionPost = [...insightPosts].filter((post) => (post.view_count ?? 0) >= 10)
+    .sort((a, b) => ((a.like_count ?? 0) + (a.comment_count ?? 0) + (a.share_count ?? 0)) / Math.max(1, a.view_count ?? 0)
+      - ((b.like_count ?? 0) + (b.comment_count ?? 0) + (b.share_count ?? 0)) / Math.max(1, b.view_count ?? 0))[0];
+  const creatorRecommendations = [
+    ...(own.length === 0 ? [{ title: "Publish your first post", detail: "Start with a short Reel or useful photo post. A clear opening line helps viewers understand why to keep watching.", action: "Create your first post", tab: "create" as const }] : []),
+    ...(bestFormat && bestFormat.engagements > 0 ? [{ title: `Repeat your strongest format: ${bestFormat.label}`, detail: `This format has the most tracked interactions in the selected period (${compact(bestFormat.engagements)} across ${bestFormat.posts} posts). Test a fresh idea in the same format.`, action: "Review format performance", tab: "content" as const }] : []),
+    ...(lowInteractionPost ? [{ title: "Strengthen the call to action", detail: "One of your viewed posts has relatively fewer recorded likes, comments and shares. Try ending your next caption with one specific question or useful next step.", action: "Review content", tab: "content" as const }] : []),
+    ...(audienceSummary.bestHourReady && audienceSummary.bestHour !== null ? [{ title: "Test your strongest audience hour", detail: `Your recorded activity is strongest around ${String(audienceSummary.bestHour).padStart(2, "0")}:00 EAT. Try publishing then and compare the next few posts; this is a test, not a guarantee.`, action: "View audience activity", tab: "audience" as const }] : []),
+    ...(bestPost ? [{ title: "Learn from your top post", detail: `“${(bestPost.caption || bestPost.content_type).slice(0, 72)}” leads your current content by tracked interactions. Reuse its topic or opening style without reposting it unchanged.`, action: "Open top post insights", tab: "top" as const }] : []),
+  ].slice(0, 3);
   const coachMessage = own.length === 0
-    ? "Your creator journey starts with one post. Publish a Reel, video or photo to unlock performance insights."
-    : formatPerformance.length && [...formatPerformance].sort((a, b) => b.engagements - a.engagements)[0].engagements > 0
-      ? `${[...formatPerformance].sort((a, b) => b.engagements - a.engagements)[0].label} are currently your strongest format by tracked interactions. Try another post in that format.`
-      : "Keep publishing consistently. Your next interactions will help Nexora surface useful content insights.";
+    ? "Your creator journey starts with one post. Publish a Reel, video or photo to begin collecting performance signals."
+    : bestFormat && bestFormat.engagements > 0
+      ? `${bestFormat.label} currently lead your tracked interactions. Use the action plan below to decide what to test next.`
+      : "Keep publishing consistently. Nexora will turn recorded views and interactions into practical recommendations as enough data arrives.";
 
   return (
     <main className="relative min-h-screen space-y-5 overflow-hidden bg-[radial-gradient(ellipse_at_top,rgba(124,58,237,0.16),transparent_38%),radial-gradient(ellipse_at_70%_45%,rgba(8,145,178,0.08),transparent_32%),#09090D] px-3 pb-8 pt-3 text-white sm:px-5">
@@ -720,6 +732,11 @@ function Dashboard() {
             </div>
           </section>
 
+          <section className="rounded-2xl border border-cyan-300/15 bg-gradient-to-br from-[#10202B] via-[#14141B] to-[#171426] p-3.5">
+            <div className="mb-2 flex items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-cyan-300" /> Your growth action plan</h2><p className="mt-1 text-[10px] text-white/40">Practical ideas based on your recorded performance</p></div><span className="rounded-full bg-cyan-300/10 px-2 py-1 text-[9px] font-semibold text-cyan-200">CREATOR COACH</span></div>
+            {analyticsLoading || audienceLoading ? <p className="py-3 text-xs text-white/45">Analysing your latest creator signals…</p> : creatorRecommendations.length ? <div className="space-y-2">{creatorRecommendations.map((item, index) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-black/15 p-3"><p className="text-xs font-semibold text-white/90">{index + 1}. {item.title}</p><p className="mt-1 text-[11px] leading-relaxed text-white/55">{item.detail}</p>{item.tab === "create" ? <Link to="/create" className="mt-2 inline-flex text-[10px] font-semibold text-cyan-200">{item.action} →</Link> : item.tab === "top" && bestPost ? <Link to="/dashboard" search={{ postId: bestPost.id }} className="mt-2 inline-flex text-[10px] font-semibold text-cyan-200">{item.action} →</Link> : <button type="button" onClick={() => setTab(item.tab === "audience" ? "Audience" : "Content")} className="mt-2 text-[10px] font-semibold text-cyan-200">{item.action} →</button>}</div>)}</div> : <EmptyInsight>Publish a few posts and collect audience activity to unlock tailored growth ideas.</EmptyInsight>}
+            <p className="mt-2 text-[9px] text-white/35">Recommendations are suggestions from available data, not promises of reach or earnings.</p>
+          </section>
           <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-3.5 shadow-[0_14px_40px_rgba(0,0,0,0.16)]">
             <div className="flex items-center justify-between gap-2"><div><p className="text-xs text-white/50">Verified creator earnings & wallet</p><p className="mt-1 text-2xl font-bold tabular-nums">{earningsLoading ? "—" : fmtKes(earnings.total)}</p></div><Wallet className="h-6 w-6 text-emerald-300" /></div>
             <div className="mt-4 grid grid-cols-2 gap-3">
