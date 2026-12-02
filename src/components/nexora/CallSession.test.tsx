@@ -36,14 +36,14 @@ class MockRTCPeerConnection {
   onconnectionstatechange: (() => void) | null = null;
   iceConnectionState = "new";
   connectionState = "new";
-  localDescription: { type: string; sdp: string } | null = null;
+  localDescription: { type: string; sdp: string; toJSON: () => { type: string; sdp: string } } | null = null;
   remoteDescription: { type: string; sdp: string } | null = null;
   addTrack = vi.fn();
   close = vi.fn();
   createOffer = vi.fn().mockResolvedValue({ type: "offer", sdp: "offer-sdp" });
   createAnswer = vi.fn().mockResolvedValue({ type: "answer", sdp: "answer-sdp" });
   setLocalDescription = vi.fn(async (description: { type: string; sdp: string }) => {
-    this.localDescription = description;
+    this.localDescription = { ...description, toJSON: () => description };
   });
   setRemoteDescription = vi.fn(async (description: { type: string; sdp: string }) => {
     this.remoteDescription = description;
