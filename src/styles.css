@@ -188,3 +188,103 @@ audio { max-width: 100%; }
   content-visibility: auto;
   contain-intrinsic-size: auto 720px;
 }
+
+
+/* NEXORA visual foundation: vivid accents, calm surfaces, compact mobile rhythm. */
+:root {
+  --background: oklch(0.135 0.018 278);
+  --foreground: oklch(0.97 0.006 265);
+  --card: oklch(0.19 0.022 278);
+  --card-foreground: oklch(0.97 0.006 265);
+  --popover: oklch(0.205 0.024 278);
+  --popover-foreground: oklch(0.97 0.006 265);
+  --primary: oklch(0.69 0.235 300);
+  --primary-foreground: oklch(0.99 0.004 280);
+  --secondary: oklch(0.235 0.025 278);
+  --secondary-foreground: oklch(0.96 0.008 265);
+  --muted: oklch(0.225 0.02 278);
+  --muted-foreground: oklch(0.72 0.018 265);
+  --accent: oklch(0.82 0.15 190);
+  --accent-foreground: oklch(0.17 0.025 220);
+  --border: oklch(0.82 0.06 285 / 13%);
+  --input: oklch(0.82 0.06 285 / 18%);
+  --ring: oklch(0.74 0.2 295);
+  --chart-1: oklch(0.69 0.235 300);
+  --chart-2: oklch(0.82 0.15 190);
+  --chart-3: oklch(0.79 0.17 150);
+  --chart-4: oklch(0.84 0.16 85);
+  --chart-5: oklch(0.7 0.2 25);
+  --sidebar: oklch(0.115 0.018 278);
+  --sidebar-foreground: oklch(0.96 0.008 265);
+  --sidebar-primary: oklch(0.69 0.235 300);
+  --sidebar-primary-foreground: oklch(0.99 0.004 280);
+  --sidebar-accent: oklch(0.205 0.025 278);
+  --sidebar-accent-foreground: oklch(0.96 0.008 265);
+  --sidebar-border: oklch(0.82 0.06 285 / 12%);
+  --sidebar-ring: oklch(0.74 0.2 295);
+  --gradient-brand: linear-gradient(128deg, oklch(0.68 0.24 300), oklch(0.73 0.2 255) 48%, oklch(0.82 0.15 190));
+  --gradient-scrim: linear-gradient(180deg, transparent 25%, oklch(0.1 0.018 278 / 96%));
+  --shadow-glow: 0 12px 36px -14px oklch(0.68 0.24 300 / 62%);
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: oklch(0.58 0.16 295 / 65%) transparent;
+}
+body {
+  background-image:
+    radial-gradient(ellipse at 12% 0%, oklch(0.48 0.19 295 / 13%), transparent 34rem),
+    radial-gradient(ellipse at 92% 18%, oklch(0.62 0.14 190 / 9%), transparent 30rem),
+    linear-gradient(180deg, oklch(0.135 0.018 278), oklch(0.12 0.016 278));
+  background-attachment: fixed;
+}
+::selection {
+  color: oklch(0.99 0 0);
+  background: oklch(0.58 0.22 295 / 78%);
+}
+button, a, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled), [role="button"], a {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+button:active:not(:disabled), [role="button"]:active {
+  transform: scale(0.98);
+}
+.bg-primary {
+  background-image: var(--gradient-brand);
+}
+.bg-brand, .shadow-glow {
+  isolation: isolate;
+}
+.glass {
+  background-color: oklch(0.15 0.02 278 / 82%);
+  border-color: oklch(0.86 0.08 285 / 16%);
+  box-shadow: 0 8px 32px oklch(0.05 0.01 278 / 24%);
+}
+nav[aria-label="Main"] a[aria-current="page"] {
+  color: oklch(0.86 0.16 195);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+textarea, select {
+  accent-color: var(--primary);
+}
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  border-color: oklch(0.72 0.2 295);
+  box-shadow: 0 0 0 3px oklch(0.68 0.24 300 / 18%);
+}
+@media (max-width: 767px) {
+  main {
+    scroll-padding-top: 4.5rem;
+  }
+  .media-feed-item {
+    contain-intrinsic-size: auto 560px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  a:focus-visible, button:focus-visible {
+    transition-duration: 0ms;
+  }
+}
