@@ -124,7 +124,7 @@ function AccountStatus() {
       </section>
 
       <section className="space-y-3">
-        <div><h2 className="text-sm font-semibold">Account checks</h2><p className="mt-1 text-xs text-muted-foreground">Statuses are based on recorded moderator decisions, not assumptions or automated risk signals.</p></div>
+        <div><h2 className="text-sm font-semibold">Account checks</h2><p className="mt-1 text-xs text-muted-foreground">Statuses combine verified automated checks with moderator decisions. Automated risk signals can request review, but do not automatically ban or restrict your account.</p></div>
         <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#14141B]">
           {loading ? <div className="p-5 text-sm text-muted-foreground">Loading verified account checks…</div> : (health?.checks ?? []).map((check, index) => {
             const Icon = icons[check.area] ?? ShieldAlert;
@@ -145,7 +145,7 @@ function AccountStatus() {
         <div className="flex items-start gap-3"><CircleHelp className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" /><div><h2 className="text-sm font-semibold">Need help with an account decision?</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Contact Nexora Support if you have questions about a feature limit, content decision, wallet access or account safety.</p><Button asChild className="mt-3 h-9 rounded-xl"><Link to="/help">Visit Help & Support</Link></Button></div></div>
       </section>
 
-      <p className="text-center text-[11px] leading-5 text-muted-foreground">Only a recorded, reviewed decision can mark an area eligible or restricted. Wallet withdrawals and external M-Pesa or bank payouts are managed separately.</p>
+      <p className="text-center text-[11px] leading-5 text-muted-foreground">Low-risk eligibility may be established by verified automated checks. Restrictions require a reviewed decision. Wallet withdrawals and external M-Pesa or bank payouts remain separately gated.</p>
     </main>
   );
 }
