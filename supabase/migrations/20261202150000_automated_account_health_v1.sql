@@ -88,6 +88,7 @@ create policy "Users can read their own automated account health evaluations"
 revoke all on public.account_health_evaluation_events from anon, authenticated;
 grant all on public.account_health_automated_evaluations to service_role;
 grant all on public.account_health_review_queue to service_role;
+grant usage, select on sequence public.account_health_review_queue_id_seq to service_role;
 grant insert, select on public.account_health_evaluation_events to service_role;
 grant usage, select on sequence public.account_health_evaluation_events_id_seq to service_role;
 revoke update, delete, truncate on public.account_health_evaluation_events from public, anon, authenticated, service_role;
