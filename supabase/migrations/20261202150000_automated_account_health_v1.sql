@@ -3,7 +3,7 @@
 -- This migration does not initiate payments, wallet mutations, suspensions, or bans.
 
 create table if not exists public.account_health_automated_evaluations (
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null,
   area text not null check (area in (
     'content_messages',
     'recommendations_discovery',
@@ -53,9 +53,11 @@ create index if not exists account_health_review_queue_work_idx
 create index if not exists account_health_review_queue_user_idx
   on public.account_health_review_queue (user_id, first_seen_at desc);
 
+-- Preserve immutable historical events after account deletion. Deliberately no
+-- auth.users foreign key: cascading deletes would invoke the immutable trigger.
 create table if not exists public.account_health_evaluation_events (
   id bigint generated always as identity primary key,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null,
   area text not null check (area in (
     'content_messages',
     'recommendations_discovery',
