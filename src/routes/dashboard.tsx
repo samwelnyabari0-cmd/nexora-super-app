@@ -22,7 +22,7 @@ type InsightPost = { id: string; caption: string | null; content_type: string; c
 type FormatPerformance = { label: string; engagements: number; posts: number; icon: typeof Play };
 
 export const Route = createFileRoute("/dashboard")({
-  validateSearch: (search: Record<string, unknown>) => ({ postId: typeof search.postId === "string" ? search.postId : "" }),
+  validateSearch: (search: Record<string, unknown>) => ({ postId: typeof search.postId === "string" ? search.postId : "", tab: ["Home", "Performance", "Content", "Audience"].includes(String(search.tab)) ? String(search.tab) as DashboardTab : "Home" }),
   head: () => ({
     meta: [
       { title: "Creator dashboard — NEXORA" },
@@ -273,7 +273,8 @@ async function fetchPagedRows(table: "user_media_post_likes" | "user_media_post_
 }
 
 function Dashboard() {
-  const [tab, setTab] = useState<DashboardTab>("Home");
+  const { postId, tab: requestedTab } = Route.useSearch();
+  const [tab, setTab] = useState<DashboardTab>(requestedTab);
   const [performanceMetric, setPerformanceMetric] = useState<PerformanceMetric>("views");
   const [contentSort, setContentSort] = useState<ContentSort>("latest");
   const [contentFormat, setContentFormat] = useState<ContentFormat>("All");
@@ -287,7 +288,6 @@ function Dashboard() {
   const [dailyViews, setDailyViews] = useState<DailyPoint[]>([]);
   const [insightPost, setInsightPost] = useState<InsightPost | null>(null);
   const [viewsLoading, setViewsLoading] = useState(true);
-  const { postId } = Route.useSearch();
   const [formatPerformance, setFormatPerformance] = useState<FormatPerformance[]>([]);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
@@ -295,6 +295,8 @@ function Dashboard() {
   const { drafts } = useWorkspace();
   const { followers, following, loading: socialLoading } = useSocialGraph();
   const { user, ready: sessionReady } = useSession();
+
+  useEffect(() => { if (!postId) setTab(requestedTab); }, [requestedTab, postId]);
 
   const own = useMemo(() => posts.filter((post) => post.creatorId === "me"), [posts]);
   const metrics = useMemo(() => {
@@ -564,8 +566,8 @@ function Dashboard() {
             <Link to="/profile" aria-label="Back to profile"><ArrowLeft className="h-5 w-5" /></Link>
           </Button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold tracking-tight">{postId ? "Content insights" : "Creator dashboard"}</h1>
-            <p className="text-[11px] text-white/45">{postId ? "Performance of this post" : "Your professional insights"}</p>
+            <h1 className="truncate text-base font-semibold tracking-tight">{postId ? "Content insights" : "Insights"}</h1>
+            <p className="text-[11px] text-white/45">{postId ? "Performance of this post" : "Your creator performance overview"}</p>
           </div>
         </div>
         <label className="shrink-0">
@@ -638,6 +640,13 @@ function Dashboard() {
               <p className="mt-1 text-2xl font-bold tracking-tight">{analyticsLoading ? "—" : compact(datedTotal)}</p>
               <p className="mt-1 text-[10px] text-white/40">Likes, comments and reposts</p>
             </div>
+          </section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div><h2 className="text-sm font-semibold">Views over time</h2><p className="mt-1 text-[11px] text-white/40">{periodLabel} · daily recorded viewers</p></div>
+              <button type="button" onClick={() => setTab("Performance")} className="text-xs font-semibold text-violet-300">See details</button>
+            </div>
+            {viewsLoading ? <div className="py-8"><EmptyInsight>Loading your view insights…</EmptyInsight></div> : dailyViews.length ? <ViewsChart data={dailyViews} /> : <div className="py-5"><EmptyInsight>View activity will appear here as people discover your posts.</EmptyInsight></div>}
           </section>
           <section className="flex items-start gap-3 rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-950/70 to-[#171421] p-4">
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" />
