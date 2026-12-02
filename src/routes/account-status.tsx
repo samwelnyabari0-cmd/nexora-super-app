@@ -19,16 +19,23 @@ export const Route = createFileRoute("/account-status")({
 });
 
 type HealthStatus = "eligible" | "restricted" | "under_review" | "not_verified";
+type StandingStatus = "good_standing" | "restricted" | "under_review";
+type VerificationStatus = "not_required" | "verified" | "required";
 type HealthCheck = {
   area: string;
   title: string;
   description: string;
   status: HealthStatus;
+  standing_status: StandingStatus;
+  feature_access_status: HealthStatus;
+  verification_status: VerificationStatus;
+  payment_verification_status: "required" | "not_applicable";
   reason: string | null;
   reviewed_at: string | null;
 };
 type HealthResponse = {
   overall_status: HealthStatus;
+  overall_standing: StandingStatus;
   checks: HealthCheck[];
   verified_at: string | null;
 };
@@ -39,6 +46,16 @@ const icons: Record<string, typeof MessageSquareText> = {
   monetization_wallet: Wallet,
   mini_apps_wallet_services: Smartphone,
   age_safety: Users,
+};
+const standingCopy: Record<StandingStatus, string> = {
+  good_standing: "Good standing",
+  restricted: "Restricted",
+  under_review: "Under review",
+};
+const verificationCopy: Record<VerificationStatus, string> = {
+  not_required: "No extra verification needed",
+  verified: "Verified",
+  required: "Verification required",
 };
 const statusCopy: Record<HealthStatus, string> = {
   eligible: "Eligible",
@@ -83,9 +100,9 @@ function AccountStatus() {
 
   useEffect(() => { void loadHealth(); }, [user?.id]);
 
-  const overall = health?.overall_status ?? "not_verified";
-  const verifiedCount = health?.checks.filter((check) => check.status !== "not_verified").length ?? 0;
-  const OverallIcon = overall === "eligible" ? ShieldCheck : ShieldAlert;
+  const overall = health?.overall_standing ?? "good_standing";
+  const goodStandingCount = health?.checks.filter((check) => check.standing_status === "good_standing").length ?? 0;
+  const OverallIcon = overall === "good_standing" ? ShieldCheck : ShieldAlert;
 
   return (
     <main className="mx-auto max-w-2xl space-y-5 pb-10">
@@ -103,38 +120,41 @@ function AccountStatus() {
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-violet-200/80">Account health</p>
-            <h2 className="mt-1 text-lg font-semibold leading-tight">{loading ? "Checking account status…" : statusCopy[overall]}</h2>
+            <h2 className="mt-1 text-lg font-semibold leading-tight">{loading ? "Checking account status…" : standingCopy[overall]}</h2>
             <p className="mt-1 truncate text-xs text-white/55">{displayName}</p>
           </div>
           <Button variant="outline" size="icon" aria-label="Refresh account health" disabled={loading} onClick={() => void loadHealth()} className="shrink-0 border-white/10 bg-white/[0.04]"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></Button>
         </div>
         <p className="mt-4 text-sm leading-6 text-white/75">
-          {error || (overall === "eligible"
-            ? "All five account-health areas have verified eligible decisions."
+          {error || (overall === "good_standing"
+            ? "Your account starts in good standing. Everyday posting, messaging, discovery and ordinary Mini-App access are available. Payouts, payment services and age-restricted features have separate verification checks."
             : overall === "restricted"
               ? "At least one feature area has an active restriction decision. Review the details below."
-              : overall === "under_review"
-                ? "At least one feature area is currently under review. A final eligibility decision is not yet available."
-                : "Nexora has not verified every account-health area yet. A missing record is not evidence of a restriction or approval.")}
+              : "At least one feature area is currently under review. Automated signals are not proof of a violation.")}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"><p className="text-[10px] uppercase tracking-wide text-white/45">Overall status</p><p className="mt-1 text-sm font-semibold">{loading ? "Checking…" : statusCopy[overall]}</p></div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"><p className="text-[10px] uppercase tracking-wide text-white/45">Verified areas</p><p className="mt-1 text-sm font-semibold">{loading ? "—" : `${verifiedCount} of 5`}</p></div>
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"><p className="text-[10px] uppercase tracking-wide text-white/45">Overall standing</p><p className="mt-1 text-sm font-semibold">{loading ? "Checking…" : standingCopy[overall]}</p></div>
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5"><p className="text-[10px] uppercase tracking-wide text-white/45">Areas in good standing</p><p className="mt-1 text-sm font-semibold">{loading ? "—" : `${goodStandingCount} of 5`}</p></div>
         </div>
       </section>
 
       <section className="space-y-3">
-        <div><h2 className="text-sm font-semibold">Account checks</h2><p className="mt-1 text-xs text-muted-foreground">Statuses combine verified automated checks with moderator decisions. Automated risk signals can request review, but do not automatically ban or restrict your account.</p></div>
+        <div><h2 className="text-sm font-semibold">Account checks</h2><p className="mt-1 text-xs text-muted-foreground">Every account starts in good standing. Specific features can still require age, identity or payment verification. Automated signals can request review, but do not automatically ban or restrict your account.</p></div>
         <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#14141B]">
-          {loading ? <div className="p-5 text-sm text-muted-foreground">Loading verified account checks…</div> : (health?.checks ?? []).map((check, index) => {
+          {loading ? <div className="p-5 text-sm text-muted-foreground">Loading account checks…</div> : (health?.checks ?? []).map((check, index) => {
             const Icon = icons[check.area] ?? ShieldAlert;
             return <div key={check.area} className={`flex items-start gap-3 p-4 ${index ? "border-t border-white/[0.06]" : ""}`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-white/65"><Icon className="h-[18px] w-[18px]" /></span>
               <div className="min-w-0 flex-1"><p className="text-sm font-medium">{check.title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{check.description}</p>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">Feature access: {statusCopy[check.feature_access_status]}</span>
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">{verificationCopy[check.verification_status]}</span>
+                  {check.payment_verification_status === "required" && <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.07] px-2 py-1 text-amber-200">Payment checks required</span>}
+                </div>
                 {check.reason && <p className="mt-2 rounded-lg border border-white/[0.07] bg-white/[0.03] p-2 text-xs leading-5 text-white/65">{check.reason}</p>}
                 {check.reviewed_at && <p className="mt-2 flex items-center gap-1 text-[10px] text-white/40"><Clock3 className="h-3 w-3" /> Updated {new Date(check.reviewed_at).toLocaleString()}</p>}
               </div>
-              <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium ${statusStyle[check.status]}`}>{statusCopy[check.status]}</span>
+              <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium ${check.standing_status === "good_standing" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200" : statusStyle[check.standing_status]}`}>{standingCopy[check.standing_status]}</span>
             </div>;
           })}
           {!loading && error && <div className="p-4 text-xs text-amber-200/80">The five areas could not be loaded. Please refresh later.</div>}
@@ -145,7 +165,7 @@ function AccountStatus() {
         <div className="flex items-start gap-3"><CircleHelp className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" /><div><h2 className="text-sm font-semibold">Need help with an account decision?</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Contact Nexora Support if you have questions about a feature limit, content decision, wallet access or account safety.</p><Button asChild className="mt-3 h-9 rounded-xl"><Link to="/help">Visit Help & Support</Link></Button></div></div>
       </section>
 
-      <p className="text-center text-[11px] leading-5 text-muted-foreground">Low-risk eligibility may be established by verified automated checks. Restrictions require a reviewed decision. Wallet withdrawals and external M-Pesa or bank payouts remain separately gated.</p>
+      <p className="text-center text-[11px] leading-5 text-muted-foreground">Good standing is the starting point, not proof of age or identity. Age-restricted features, creator payouts and external Paystack / M-Pesa services remain gated until their specific verification checks pass.</p>
     </main>
   );
 }
