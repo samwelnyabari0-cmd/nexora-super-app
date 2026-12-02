@@ -784,8 +784,7 @@ function Dashboard() {
           <section className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Your content</h2><p className="mt-1 text-[11px] text-white/40">{contentRows.length} published items · real post counters</p></div><button type="button" onClick={() => {
             const headers = ["Content ID","Type","Caption","Published","Views","Likes","Comments","Shares","Completed plays"];
             const rows = contentRows.map((post) => [post.id,post.content_type,post.caption ?? "",post.created_at ?? "",post.view_count ?? 0,post.like_count ?? 0,post.comment_count ?? 0,post.share_count ?? 0,post.completion_count ?? 0]);
-            const csv = [headers,...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g,'""')}"`).join(",")).join("
-");
+            const csv = [headers,...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g,'""')}"`).join(",")).join("\n");
             const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
             const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-content-analytics.csv"; anchor.click(); URL.revokeObjectURL(url);
           }} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-violet-200"><Download className="h-3.5 w-3.5" /> Export CSV</button><button type="button" onClick={() => window.print()} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/65"><FileText className="h-3.5 w-3.5" /> Print / PDF</button></section>
