@@ -151,7 +151,7 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
       event: "signal",
       payload: { call_id: invite.id, sender_id: userId, type, data },
     });
-    if (result !== "ok" && result?.status !== "ok") throw new Error("The secure call signal could not be delivered.");
+    if (result !== "ok") throw new Error("The secure call signal could not be delivered.");
   }, [invite.id, userId]);
 
   const flushCandidates = useCallback(async () => {
@@ -267,6 +267,8 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
         }
       });
     });
+
+    if (!mounted.current || endingRef.current) throw new Error("The call was closed before signalling became ready.");
 
     if (initiator) {
       const offer = await connection.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: invite.kind === "video" });
