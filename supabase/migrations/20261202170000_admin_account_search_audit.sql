@@ -85,6 +85,13 @@ create index if not exists account_health_audit_created_idx
 create index if not exists account_health_audit_area_created_idx
   on public.account_health_audit (area, created_at desc, id desc);
 
+-- Keep moderator history immutable and retained after either the reviewed account
+-- or reviewer is deleted. Audit UUIDs are historical identifiers, not live FKs.
+alter table public.account_health_audit
+  drop constraint if exists account_health_audit_user_id_fkey;
+alter table public.account_health_audit
+  drop constraint if exists account_health_audit_reviewer_id_fkey;
+
 create or replace function public.reject_account_health_audit_mutation()
 returns trigger
 language plpgsql
