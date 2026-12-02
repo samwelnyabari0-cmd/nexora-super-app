@@ -99,7 +99,7 @@ BEGIN
     'watch_viewer_days', (SELECT viewer_days FROM watch),
     'best_hour_eat', CASE WHEN (SELECT event_count FROM totals) >= 20 AND (SELECT active_days FROM totals) >= 5
       THEN (SELECT hour FROM best) ELSE NULL END,
-    'best_hour_sample_size', (SELECT coalesce(total, 0) FROM best),
+    'best_hour_sample_size', coalesce((SELECT total FROM best), 0),
     'best_hour_ready', ((SELECT event_count FROM totals) >= 20 AND (SELECT active_days FROM totals) >= 5)
   ) INTO v_result;
 
