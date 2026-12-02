@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Bell, CheckCheck, ChevronRight, FileText, Heart, MessageCircle, Package, Settings2, ShieldCheck, WalletCards, Trash2 } from "lucide-react";
+import { Bell, CheckCheck, ChevronRight, FileText, Heart, MessageCircle, PhoneCall, Package, Settings2, ShieldCheck, WalletCards, Trash2 } from "lucide-react";
 import { useWorkspace } from "@/features/core/workspace";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -135,21 +135,22 @@ function Notifications() {
     const remote: Notice[] = remoteNotices.map((item) => {
       const kind = item.kind?.toLowerCase() ?? "activity";
       const isMessage = kind.includes("message");
+      const isCall = kind.includes("call");
       const isComment = kind.includes("comment");
       const isLike = kind.includes("like");
       const isFollow = kind.includes("follow");
       const isAnnouncement = kind === "system";
       return {
         id: item.id,
-        category: isAnnouncement ? "ecosystem" : isMessage ? "messages" : "interactions",
-        event: isAnnouncement ? "PLATFORM ANNOUNCEMENT" : isMessage ? "MESSAGE" : "INTERACTION",
-        title: isAnnouncement ? "Nexora announcement" : isFollow ? "New follower" : isLike ? "New like" : isComment ? "New comment" : isMessage ? "New message" : "Activity update",
+        category: isAnnouncement ? "ecosystem" : isMessage || isCall ? "messages" : "interactions",
+        event: isAnnouncement ? "PLATFORM ANNOUNCEMENT" : isCall ? "CALLS" : isMessage ? "MESSAGE" : "INTERACTION",
+        title: isAnnouncement ? "Nexora announcement" : isCall ? item.body : isFollow ? "New follower" : isLike ? "New like" : isComment ? "New comment" : isMessage ? "New message" : "Activity update",
         detail: item.body,
         actorProfile: item.actor_id ? actorProfiles[item.actor_id] : undefined,
         time: new Date(item.created_at).toLocaleString(),
         read: Boolean(item.read_at),
-        href: isAnnouncement ? "/notifications" : isMessage && item.actor_id ? `/messages?recipient=${encodeURIComponent(item.actor_id)}` : isMessage ? "/messages" : item.post_id && item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}?post=${encodeURIComponent(item.post_id)}` : item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}` : "/notifications",
-        icon: isMessage ? MessageCircle : isComment ? MessageCircle : isLike ? Heart : isFollow ? Bell : Bell,
+        href: isAnnouncement ? "/notifications" : isCall ? "/calls" : isMessage && item.actor_id ? `/messages?recipient=${encodeURIComponent(item.actor_id)}` : isMessage ? "/messages" : item.post_id && item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}?post=${encodeURIComponent(item.post_id)}` : item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}` : "/notifications",
+        icon: isCall ? PhoneCall : isMessage ? MessageCircle : isComment ? MessageCircle : isLike ? Heart : isFollow ? Bell : Bell,
       };
     });
     const local: Notice[] = localNotices.map((item) => ({ id: item.id, category: item.kind === "safety" ? "account_safety" : "interactions", event: item.kind === "safety" ? "SECURITY" : "INTERACTIONS", title: item.title, detail: item.detail, time: "Just now", read: item.read, href: "/notifications", icon: item.kind === "safety" ? ShieldCheck : Heart }));
