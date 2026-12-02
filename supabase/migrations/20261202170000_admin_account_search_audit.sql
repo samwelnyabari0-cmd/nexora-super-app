@@ -22,9 +22,7 @@ returns table (
   display_name text,
   handle text,
   created_at timestamptz,
-  account_type text,
-  email text,
-  phone text
+  account_type text
 )
 language plpgsql
 security definer
@@ -50,8 +48,7 @@ begin
   -- UUID lookup uses the primary key rather than scanning text-cast IDs.
   if v_query ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' then
     return query
-    select p.id, p.display_name, p.handle, p.created_at, p.account_type,
-           u.email::text, u.phone::text
+    select p.id, p.display_name, p.handle, p.created_at, p.account_type
     from public.profiles p
     join auth.users u on u.id = p.id
     where p.id = v_query::uuid
@@ -62,8 +59,7 @@ begin
   end if;
 
   return query
-  select p.id, p.display_name, p.handle, p.created_at, p.account_type,
-         u.email::text, u.phone::text
+  select p.id, p.display_name, p.handle, p.created_at, p.account_type
   from public.profiles p
   join auth.users u on u.id = p.id
   where (
