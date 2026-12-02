@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(8);
+SELECT plan(10);
 
 SELECT has_table('public', 'user_media_post_watch_signals',
   'daily watch-time and replay signals are stored separately');
@@ -31,6 +31,15 @@ SELECT ok(
 SELECT ok(
   position('user_media_post_not_interested' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) > 0,
   'not-interested feedback continues to exclude unwanted posts'
+);
+
+SELECT ok(
+  position('interval ''8 seconds''' in pg_get_functiondef('public.record_nexora_post_watch(uuid,integer,integer,boolean)'::regprocedure)) > 0,
+  'watch-time updates are rate-limited to reduce repeated client inflation'
+);
+SELECT ok(
+  position('p.view_count' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) = 0,
+  'raw view counts are not used as recommendation ranking signals'
 );
 
 SELECT * FROM finish();
