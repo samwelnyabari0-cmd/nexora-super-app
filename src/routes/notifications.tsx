@@ -14,7 +14,7 @@ export const Route = createFileRoute("/notifications")({
   component: Notifications,
 });
 
-type Category = "monetization" | "orders" | "brand_deals" | "interactions" | "messages" | "ecosystem" | "account_safety" | "verification";
+type Category = "monetization" | "orders" | "brand_deals" | "interactions" | "messages" | "ecosystem" | "account_safety" | "verification" | "calls";
 type AccountType = "personal" | "creator" | "business";
 type ActorProfile = { id: string; display_name: string | null; handle: string | null; avatar_url: string | null };
 type Notice = { id: string; category: Category; event: string; title: string; detail: string; time: string; read: boolean; href: string; icon: typeof Bell; actorProfile?: ActorProfile; accounts?: AccountType[]; color?: string; eligible?: boolean };
@@ -29,7 +29,7 @@ const demoNotices: Notice[] = [
   { id: "multiplier-1", category: "ecosystem", event: "ECOSYSTEM MULTIPLIER", title: "Your ES score increased", detail: "Keep publishing consistently to unlock lower platform fees.", time: "1d ago", read: true, href: "/profile/dashboard", icon: WalletCards, accounts: ["creator", "business"], color: "text-amber-400", eligible: true },
   { id: "verify-1", category: "verification", event: "VERIFICATION", title: "Payout verification approved", detail: "Your identity and payout method are ready for settlement.", time: "2d ago", read: true, href: "/profile/verification", icon: ShieldCheck, accounts: ["creator", "business"], color: "text-slate-300", eligible: true },
 ];
-const tabs: Array<{ id: "all" | Category; label: string }> = [{ id: "all", label: "All" }, { id: "interactions", label: "Interactions" }, { id: "messages", label: "Messages & DMs" }, { id: "monetization", label: "Monetization" }, { id: "orders", label: "Orders & Sales" }, { id: "brand_deals", label: "Brand Deals" }, { id: "ecosystem", label: "Multiplier" }, { id: "account_safety", label: "Safety" }, { id: "verification", label: "Verification" }];
+const tabs: Array<{ id: "all" | Category; label: string }> = [{ id: "all", label: "All" }, { id: "interactions", label: "Interactions" }, { id: "messages", label: "Messages & DMs" }, { id: "calls", label: "Calls" }, { id: "monetization", label: "Monetization" }, { id: "orders", label: "Orders & Sales" }, { id: "brand_deals", label: "Brand Deals" }, { id: "ecosystem", label: "Multiplier" }, { id: "account_safety", label: "Safety" }, { id: "verification", label: "Verification" }];
 
 function Notifications() {
   const { notices: localNotices, markRead } = useWorkspace();
@@ -142,7 +142,7 @@ function Notifications() {
       const isAnnouncement = kind === "system";
       return {
         id: item.id,
-        category: isAnnouncement ? "ecosystem" : isMessage || isCall ? "messages" : "interactions",
+        category: isAnnouncement ? "ecosystem" : isCall ? "calls" : isMessage ? "messages" : "interactions",
         event: isAnnouncement ? "PLATFORM ANNOUNCEMENT" : isCall ? "CALLS" : isMessage ? "MESSAGE" : "INTERACTION",
         title: isAnnouncement ? "Nexora announcement" : isCall ? item.body : isFollow ? "New follower" : isLike ? "New like" : isComment ? "New comment" : isMessage ? "New message" : "Activity update",
         detail: item.body,
