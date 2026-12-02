@@ -16,6 +16,7 @@ import {
   Maximize2,
   BarChart3,
   Eye,
+  Info,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -136,6 +137,7 @@ export function PostCard({ post }: { post: Post }) {
   const isLiked = liked.has(post.id);
   const isSaved = saved.has(post.id);
   const [showComments, setShowComments] = useState(false);
+  const [showRecommendationInfo, setShowRecommendationInfo] = useState(false);
   const [draft, setDraft] = useState("");
   const [scene, setScene] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -247,6 +249,9 @@ export function PostCard({ post }: { post: Post }) {
           </> : <>
             <DropdownMenuItem onSelect={() => void markNotInterested()}>
               <EyeOff className="mr-2 h-4 w-4" />Not interested
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setShowRecommendationInfo(true)}>
+              <Info className="mr-2 h-4 w-4" />Why you’re seeing this
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setSafety(true)}>Follow, mute or report</DropdownMenuItem>
           </>}
@@ -454,6 +459,20 @@ export function PostCard({ post }: { post: Post }) {
           </div>
         )}
       </div>
+      <Dialog open={showRecommendationInfo} onOpenChange={setShowRecommendationInfo}>
+        <DialogContent>
+          <DialogTitle>Why you’re seeing this</DialogTitle>
+          <p className="text-sm leading-6 text-muted-foreground">
+            Nexora considers the topics you engage with, watch time, completed videos, replays, likes, comments, saves, shares and creators you follow. It also balances topic variety and freshness. Raw view counts alone do not decide what appears in your feed.
+          </p>
+          <Button variant="outline" onClick={() => {
+            setShowRecommendationInfo(false);
+            void markNotInterested();
+          }}>
+            Show me less content like this
+          </Button>
+        </DialogContent>
+      </Dialog>
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent>
           <DialogTitle>Edit {post.kind === "short" ? "reel" : post.kind}</DialogTitle>
