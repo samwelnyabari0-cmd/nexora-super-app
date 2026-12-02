@@ -501,7 +501,7 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
 
       {invite.kind === "video" && invite.status === "accepted" && (
         <div className="relative mt-4 grid flex-1 gap-2 sm:grid-cols-2">
-          <video ref={remote} autoPlay playsInline className="aspect-video max-h-[34vh] w-full rounded-2xl bg-black object-cover" />
+          <video ref={remote} autoPlay muted playsInline className="aspect-video max-h-[34vh] w-full rounded-2xl bg-black object-cover" />
           <video ref={local} autoPlay muted playsInline className="absolute bottom-3 right-3 aspect-[3/4] w-24 rounded-xl border border-white/30 bg-black object-cover shadow-lg sm:static sm:aspect-video sm:w-full" />
         </div>
       )}
