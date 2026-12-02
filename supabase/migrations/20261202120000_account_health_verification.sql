@@ -46,6 +46,10 @@ alter table public.account_health_audit enable row level security;
 
 revoke all on public.account_health_decisions from anon, authenticated;
 revoke all on public.account_health_audit from anon, authenticated;
+grant select on public.account_health_decisions to authenticated;
+create policy "Users can read their own account health decisions"
+  on public.account_health_decisions for select to authenticated
+  using ((select auth.uid()) = user_id);
 grant all on public.account_health_decisions to service_role;
 grant insert on public.account_health_audit to service_role;
 revoke update, delete, truncate on public.account_health_audit from service_role;
@@ -55,7 +59,7 @@ create or replace function public.get_my_account_health()
 returns jsonb
 language plpgsql
 stable
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
