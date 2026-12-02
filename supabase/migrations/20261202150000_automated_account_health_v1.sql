@@ -3,7 +3,7 @@
 -- This migration does not initiate payments, wallet mutations, suspensions, or bans.
 
 create table if not exists public.account_health_automated_evaluations (
-  user_id uuid not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
   area text not null check (area in (
     'content_messages',
     'recommendations_discovery',
