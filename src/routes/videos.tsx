@@ -62,7 +62,8 @@ function Videos() {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [savingOffline, setSavingOffline] = useState(false);
-  const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; completionRecorded: boolean }>());
+  const [autoPlayNext, setAutoPlayNext] = useState(true);
+  const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
 
   useEffect(() => {
     setActiveId(requestedPostId ?? null);
@@ -134,9 +135,16 @@ function Videos() {
     if (!user?.id) return;
     const state = watchProgressRef.current.get(postId) ?? {
       lastPingSecond: Math.floor(video.currentTime),
+      lastPlaybackSecond: video.currentTime,
       completionRecorded: false,
     };
     const currentSecond = Math.floor(video.currentTime);
+    if (state.lastPlaybackSecond > 5 && currentSecond < 1) {
+      void (supabase as any).rpc("record_nexora_post_watch", {
+        p_post_id: postId, p_watch_seconds: 0, p_replay_count: 1, p_completed: false,
+      });
+      state.lastPingSecond = 0;
+    }
     const watchDelta = currentSecond - state.lastPingSecond;
     if (watchDelta >= 10 && watchDelta <= 15) {
       state.lastPingSecond = currentSecond;
@@ -153,6 +161,7 @@ function Videos() {
       });
       void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: postId });
     }
+    state.lastPlaybackSecond = video.currentTime;
     watchProgressRef.current.set(postId, state);
   }
 
@@ -238,7 +247,7 @@ function Videos() {
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
             <div className="aspect-video">
-              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostView(active.id); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} className="h-full w-full object-contain" /> }
+              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostView(active.id); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
             </div>
           </div>
           <div className="space-y-3">
@@ -256,6 +265,7 @@ function Videos() {
               <button type="button" onClick={() => void shareVideo()} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Share2 className="h-4 w-4" /> Share</button>
               <button type="button" onClick={downloadVideo} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Download className="h-4 w-4" /> Download</button>
               <button type="button" onClick={() => void saveActiveOffline()} disabled={savingOffline} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60"><Download className="h-4 w-4" /> {savingOffline ? "Saving…" : "Save offline"}</button>
+              <button type="button" onClick={() => setAutoPlayNext((enabled) => !enabled)} aria-pressed={autoPlayNext} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${autoPlayNext ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}><ListVideo className="h-4 w-4" /> Auto-play next {autoPlayNext ? "On" : "Off"}</button>
               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium text-muted-foreground"><Eye className="h-4 w-4" /> {Number(active.view_count ?? 0).toLocaleString()} views</span>
               <button type="button" onClick={() => void repostVideo(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${reposted.includes(active.id) ? "text-emerald-600" : ""}`}><Repeat2 className="h-4 w-4" /> Repost</button>
               <button type="button" onClick={() => void toggleSave(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${saved.includes(active.id) ? "text-amber-600" : ""}`}><Bookmark className="h-4 w-4" /> {saved.includes(active.id) ? "Saved" : "Save"}</button>
