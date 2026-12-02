@@ -95,7 +95,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
         if (!rankingError && Array.isArray(rankedRows)) {
           data = rankedRows.filter((row: StrictMediaItem) => row.content_type === contentType).slice(0, 48);
         } else {
-          let query = (supabase as any)
+          const query = (supabase as any)
             .from("user_media_posts")
             .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count")
             .eq("content_type", contentType)
