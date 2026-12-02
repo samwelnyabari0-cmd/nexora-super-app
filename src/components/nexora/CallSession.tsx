@@ -86,7 +86,7 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
   const remote = useRef<HTMLVideoElement>(null);
   const remoteAudio = useRef<HTMLAudioElement>(null);
   const stream = useRef<MediaStream | null>(null);
-  const remoteStream = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
   const peer = useRef<RTCPeerConnection | null>(null);
   const channel = useRef<any>(null);
   const mounted = useRef(true);
@@ -111,7 +111,7 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
     }
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
-    remoteStream.current = null;
+    remoteStreamRef.current = null;
     pendingCandidates.current = [];
     if (disconnectTimer.current !== null) window.clearTimeout(disconnectTimer.current);
     disconnectTimer.current = null;
@@ -134,7 +134,7 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
     setMediaTracksEnabled(localStream.getVideoTracks(), cameraOnRef.current);
     if (local.current) local.current.srcObject = localStream;
     if (remoteStream) {
-      remoteStream.current = remoteStream;
+      remoteStreamRef.current = remoteStream;
       setRemoteReady(true);
       if (remote.current) remote.current.srcObject = remoteStream;
       if (remoteAudio.current) {
@@ -151,10 +151,10 @@ export function CallSession({ invite, userId, other, onEnd }: { invite: CallInvi
   useEffect(() => {
     if (invite.status !== "accepted") return;
     if (local.current && stream.current) local.current.srcObject = stream.current;
-    if (remoteStream.current) {
-      if (remote.current) remote.current.srcObject = remoteStream.current;
+    if (remoteStreamRef.current) {
+      if (remote.current) remote.current.srcObject = remoteStreamRef.current;
       if (remoteAudio.current) {
-        remoteAudio.current.srcObject = remoteStream.current;
+        remoteAudio.current.srcObject = remoteStreamRef.current;
         void remoteAudio.current.play().then(() => {
           if (mounted.current) { setAudioBlocked(false); setErr(""); }
         }).catch(() => {
