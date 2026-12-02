@@ -178,6 +178,7 @@ scored_posts AS (
       + least(p.viewer_watch_seconds, 300) * 0.04
       + least(p.viewer_replay_count, 10) * 1.5
       + least(p.viewer_completions, 5) * 2.0
+      + p.repost_count * 1.0
       + CASE WHEN p.creator_is_followed THEN 8.0 ELSE 0.0 END
       + 10.0
     ) * coalesce(uw.weight, 1.0))
