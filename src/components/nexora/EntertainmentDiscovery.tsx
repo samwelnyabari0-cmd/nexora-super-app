@@ -110,7 +110,7 @@ function youtubeEmbed(value?: string | null) {
   } catch { return null; }
 }
 
-export function EntertainmentDiscovery({ compact = false }: { compact?: boolean }) {
+export function EntertainmentDiscovery({ compact = false, feed = false }: { compact?: boolean; feed?: boolean }) {
   const [items, setItems] = useState<EntertainmentItem[]>([]);
   const [tab, setTab] = useState<Tab>("All");
   const [playing, setPlaying] = useState<string | null>(null);
@@ -152,6 +152,35 @@ export function EntertainmentDiscovery({ compact = false }: { compact?: boolean 
 
   const visible = items.filter(item => tab === "All" || (tab === "Movies" ? item.kind === "movie" : tab === "Series & Shows" ? item.kind === "show" : item.kind === "anime"));
   const limit = compact ? 6 : 18;
+  const feedItem = visible.find(item => Boolean(item.trailerUrl));
+  const feedEmbed = youtubeEmbed(feedItem?.trailerUrl);
+  if (feed) {
+    if (loading || !feedItem || !feedEmbed) return null;
+    return (
+      <article className="media-feed-item min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Entertainment trailer</span>
+          <span className="text-[10px] text-muted-foreground">Jikan · trailer listing</span>
+        </div>
+        <div className="relative aspect-video overflow-hidden bg-black">
+          {playing === feedItem.id ? (
+            <iframe title={feedItem.title + " trailer"} src={feedEmbed} loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerPolicy="strict-origin-when-cross-origin" allowFullScreen className="h-full w-full" />
+          ) : (
+            <button type="button" onClick={() => void playTrailer(feedItem)} className="group relative h-full w-full text-left" aria-label={"Play trailer for " + feedItem.title}>
+              {feedItem.image && <img src={feedItem.image} alt="" loading="lazy" className="h-full w-full object-cover opacity-75" />}
+              <span className="absolute inset-0 grid place-items-center bg-black/20"><span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-xl"><Play className="h-6 w-6 fill-current" /></span></span>
+            </button>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-3 p-3">
+          <div className="min-w-0"><h3 className="truncate text-sm font-bold">{feedItem.title}</h3><p className="line-clamp-1 text-xs text-muted-foreground">{feedItem.year || "Anime"} · Official trailer listing</p></div>
+          <a href={feedItem.externalUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-semibold text-primary">Details <ExternalLink className="inline h-3 w-3" /></a>
+        </div>
+      </article>
+    );
+  }
   return (
     <section className="min-w-0 space-y-3" aria-label="Entertainment trailers and discovery">
       <div className="flex flex-wrap items-end justify-between gap-2">
