@@ -9,11 +9,14 @@ The seed migration adds the following complete short films from Blender Foundati
 | Title | Type | Runtime | License | Rights evidence |
 |---|---|---:|---|---|
 | Big Buck Bunny (2008) | Short film | 9:56 | CC BY 3.0 | https://peach.blender.org/about/ |
-| Tears of Steel (2012) | Short film | 12:00 | CC BY 3.0 | https://mango.blender.org/about/ |
-| Cosmos Laundromat: First Cycle (2015) | Short film / pilot | 10:00 | CC BY 3.0 | https://gooseberry.blender.org/license/ |
-| Caminandes: Llamigos (2016) | Series episode | 2:30 | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm |
+| Tears of Steel (2012) | Short film | 12:14 | CC BY 3.0 | https://mango.blender.org/about/ |
+| Cosmos Laundromat: First Cycle (2015) | Short film / pilot | 12:10 | CC BY 3.0 | https://gooseberry.blender.org/license/ |
+| Sintel (2010) | Short film | 14:48 | CC BY 3.0 | https://durian.blender.org/sharing/ |
+| Caminandes: Llama Drama (2013) | Series episode S1 E1 | 1:30 | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Caminandes-_Llama_Drama_-_Short_Movie.ogv |
+| Caminandes: Gran Dillama (2013) | Series episode S1 E2 | 2:26 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm |
+| Caminandes: Llamigos (2016) | Series episode S1 E3 | 2:30 | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm |
 
-The YouTube embeds point to the Blender/Blender Foundation official uploads for the first three films and the original Blender upload documented by Wikimedia Commons for Llamigos. Nexora does not download, mirror, re-encode, or remove the original credits. The player displays the required attribution and links to the source and license. YouTube's own player and monetization controls remain in place.
+The YouTube embeds point to original creator or Blender Foundation uploads documented by the rights-evidence pages. Sintel's official Durian page explicitly permits commercial reuse under CC BY 3.0 and requires retaining the complete credits scroll. Gran Dillama is CC BY-SA 3.0; Nexora embeds the original unmodified upload and does not adapt the film. Nexora does not download, mirror, re-encode, or remove the original credits. The player displays the required attribution and links to the source and license. YouTube's own player and monetization controls remain in place.
 
 ## Required review for every additional title
 
@@ -31,7 +34,7 @@ A public-domain determination must be checked for the territories in which Nexor
 
 ## Publishing access
 
-The application roles can read only published, commercially cleared titles. Catalog writes are deliberately not granted to anonymous or authenticated app users. A trusted operator can add or update reviewed rows through the Supabase SQL editor or a protected administrative process.
+The application roles can read only published, commercially cleared titles. Catalog writes are deliberately not granted to anonymous or authenticated app users. Trusted administrators can save drafts in Nexora Admin → Entertainment Catalogue; only a Super Admin can publish after confirming the rights review. Each create/update is audit-logged.
 
 ## Required fields
 
@@ -43,4 +46,4 @@ Every published title must include:
 - `commercial_use_allowed = true` and non-null `rights_verified_at`.
 - `is_published = true` only after the checks above are complete.
 
-For an episode, also provide `series_title`, `season_number`, and `episode_number`. The seed collection is deliberately small; feature-length movies and more episode series will be added only after title-by-title rights and stream availability checks.
+For an episode, also provide `series_title`, `season_number`, and `episode_number`. The initial collection now includes four complete short films and all three Caminandes episodes. These are not feature-length movies. Feature-length titles will be added only after title-by-title commercial rights and stream availability checks.
