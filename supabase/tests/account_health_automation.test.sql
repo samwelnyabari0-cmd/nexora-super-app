@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(9);
 
 select has_table('public', 'account_health_automated_evaluations',
   'automated evaluation snapshots are stored separately');
@@ -24,6 +24,15 @@ select ok(
 select ok(
   not has_function_privilege('authenticated', 'public.evaluate_account_health(uuid)', 'execute'),
   'regular users cannot invoke the server-side evaluator'
+);
+
+select ok(
+  not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.account_health_evaluation_events'::regclass
+      and contype = 'f'
+  ),
+  'immutable evaluation history has no cascading account foreign key'
 );
 
 select * from finish();
