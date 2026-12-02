@@ -81,6 +81,10 @@ alter table public.account_health_evaluation_events enable row level security;
 
 revoke all on public.account_health_automated_evaluations from anon, authenticated;
 revoke all on public.account_health_review_queue from anon, authenticated;
+grant select on public.account_health_automated_evaluations to authenticated;
+create policy "Users can read their own automated account health evaluations"
+  on public.account_health_automated_evaluations for select to authenticated
+  using ((select auth.uid()) = user_id);
 revoke all on public.account_health_evaluation_events from anon, authenticated;
 grant all on public.account_health_automated_evaluations to service_role;
 grant all on public.account_health_review_queue to service_role;
