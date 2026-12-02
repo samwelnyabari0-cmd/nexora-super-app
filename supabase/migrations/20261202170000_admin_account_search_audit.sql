@@ -5,10 +5,9 @@ create index if not exists profiles_display_name_trgm_idx
   on public.profiles using gin (lower(coalesce(display_name, '')) extensions.gin_trgm_ops);
 create index if not exists profiles_handle_trgm_idx
   on public.profiles using gin (lower(coalesce(handle, '')) extensions.gin_trgm_ops);
-create index if not exists auth_users_email_trgm_idx
-  on auth.users using gin (lower(coalesce(email, '')) extensions.gin_trgm_ops);
-create index if not exists auth_users_phone_trgm_idx
-  on auth.users using gin (regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') extensions.gin_trgm_ops);
+-- Supabase protects ownership of auth.users from this migration role.
+-- Email/phone matching remains supported by the admin RPC; only public profile
+-- fields receive trigram indexes in this migration.
 
 create or replace function public.search_platform_accounts(
   p_admin_user_id uuid,
