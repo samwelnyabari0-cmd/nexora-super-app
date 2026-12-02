@@ -5546,6 +5546,15 @@ export type Database = {
         Args: { p_post_id: string }
         Returns: boolean
       }
+      record_nexora_post_watch: {
+        Args: {
+          p_post_id: string
+          p_watch_seconds?: number
+          p_replay_count?: number
+          p_completed?: boolean
+        }
+        Returns: boolean
+      }
       repost_user_media_post: {
         Args: { target_post_id: string }
         Returns: number

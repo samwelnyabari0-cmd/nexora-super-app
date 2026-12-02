@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark,
   Download, Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
@@ -62,6 +62,7 @@ function Videos() {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [savingOffline, setSavingOffline] = useState(false);
+  const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; completionRecorded: boolean }>());
 
   useEffect(() => {
     setActiveId(requestedPostId ?? null);
@@ -111,7 +112,7 @@ function Videos() {
     return items.filter((item) => item.id !== active.id)
       .map((item) => {
         const caption = (item.caption ?? "").toLowerCase();
-        const score = words.reduce((total, word) => total + (caption.includes(word) ? 1 : 0), 0);
+        const score = words.reduce((total, word) => total + (caption.includes(word) ? 1 : 0), 0) + Number(item.feed_score ?? 0);
         return { item, score };
       })
       .sort((a, b) => b.score - a.score || new Date(b.item.created_at).getTime() - new Date(a.item.created_at).getTime())
@@ -129,6 +130,32 @@ function Videos() {
     await navigate({ to: "/videos", search: { post: undefined }, replace: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  function trackVideoWatch(postId: string, video: HTMLVideoElement) {
+    if (!user?.id) return;
+    const state = watchProgressRef.current.get(postId) ?? {
+      lastPingSecond: Math.floor(video.currentTime),
+      completionRecorded: false,
+    };
+    const currentSecond = Math.floor(video.currentTime);
+    const watchDelta = currentSecond - state.lastPingSecond;
+    if (watchDelta >= 10 && watchDelta <= 15) {
+      state.lastPingSecond = currentSecond;
+      void (supabase as any).rpc("record_nexora_post_watch", {
+        p_post_id: postId, p_watch_seconds: watchDelta, p_replay_count: 0, p_completed: false,
+      });
+    } else if (watchDelta > 15) {
+      state.lastPingSecond = currentSecond;
+    }
+    if (!state.completionRecorded && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
+      state.completionRecorded = true;
+      void (supabase as any).rpc("record_nexora_post_watch", {
+        p_post_id: postId, p_watch_seconds: 0, p_replay_count: 0, p_completed: true,
+      });
+      void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: postId });
+    }
+    watchProgressRef.current.set(postId, state);
+  }
+
   async function toggleLike(postId: string) {
     if (!user) return toast.error("Sign in to like videos.");
     const wasLiked = liked.includes(postId);
@@ -211,7 +238,7 @@ function Videos() {
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
             <div className="aspect-video">
-              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={() => { if (user?.id) void recordUserMediaPostView(active.id); }} className="h-full w-full object-contain" /> }
+              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostView(active.id); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} className="h-full w-full object-contain" /> }
             </div>
           </div>
           <div className="space-y-3">

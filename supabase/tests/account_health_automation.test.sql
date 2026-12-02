@@ -1,6 +1,6 @@
 begin;
 
-select plan(9);
+select plan(13);
 
 select has_table('public', 'account_health_automated_evaluations',
   'automated evaluation snapshots are stored separately');
@@ -33,6 +33,23 @@ select ok(
       and contype = 'f'
   ),
   'immutable evaluation history has no cascading account foreign key'
+);
+
+select ok(
+  position('if not v_contact_verified then' in lower(pg_get_functiondef('public.evaluate_account_health(uuid)'::regprocedure))) = 0,
+  'contact confirmation is not a gate for baseline good standing'
+);
+select ok(
+  position('baseline_standing' in pg_get_functiondef('public.evaluate_account_health(uuid)'::regprocedure)) > 0,
+  'automated evaluation records the separate baseline standing signal'
+);
+select ok(
+  position('overall_standing' in pg_get_functiondef('public.get_my_account_health()'::regprocedure)) > 0,
+  'account status exposes overall standing separately from verification'
+);
+select ok(
+  position('payment_verification_status' in pg_get_functiondef('public.get_my_account_health()'::regprocedure)) > 0,
+  'payment verification remains separately gated'
 );
 
 select * from finish();

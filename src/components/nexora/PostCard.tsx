@@ -16,6 +16,7 @@ import {
   Maximize2,
   BarChart3,
   Eye,
+  Info,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -71,6 +72,8 @@ export function PostCard({ post }: { post: Post }) {
   const attemptedRefresh = useRef(new Set<string>());
   const videoRef = useRef<HTMLVideoElement>(null);
   const completionRecorded = useRef(false);
+  const lastWatchPingSecond = useRef(0);
+  const lastPlaybackSecond = useRef(0);
   const cardRef = useRef<HTMLElement>(null);
   const isDbPost = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(post.id);
   const [videoMuted, setVideoMuted] = useState(false);
@@ -134,6 +137,7 @@ export function PostCard({ post }: { post: Post }) {
   const isLiked = liked.has(post.id);
   const isSaved = saved.has(post.id);
   const [showComments, setShowComments] = useState(false);
+  const [showRecommendationInfo, setShowRecommendationInfo] = useState(false);
   const [draft, setDraft] = useState("");
   const [scene, setScene] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -246,6 +250,9 @@ export function PostCard({ post }: { post: Post }) {
             <DropdownMenuItem onSelect={() => void markNotInterested()}>
               <EyeOff className="mr-2 h-4 w-4" />Not interested
             </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setShowRecommendationInfo(true)}>
+              <Info className="mr-2 h-4 w-4" />Why you’re seeing this
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setSafety(true)}>Follow, mute or report</DropdownMenuItem>
           </>}
           <DropdownMenuSeparator />
@@ -295,13 +302,39 @@ export function PostCard({ post }: { post: Post }) {
           marginInline: "auto",
           maxHeight: "78svh",
         }}>
-          <video ref={videoRef} src={displayedMediaSource} poster={post.thumbnailUrl} onPlay={() => { if (user?.id) void recordUserMediaPostView(post.mediaPostId || post.id); }}
+          <video ref={videoRef} src={displayedMediaSource} poster={post.thumbnailUrl} onPlay={(event) => {
+            if (user?.id) void recordUserMediaPostView(post.mediaPostId || post.id);
+            lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
+            lastPlaybackSecond.current = event.currentTarget.currentTime;
+          }}
             onTimeUpdate={(event) => {
               const video = event.currentTarget;
-              if (!completionRecorded.current && user?.id && isDbPost && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
-                completionRecorded.current = true;
-                void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: post.id });
+              const trackedPostId = post.mediaPostId || post.id;
+              const trackable = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trackedPostId);
+              const currentSecond = Math.floor(video.currentTime);
+              if (user?.id && trackable && lastPlaybackSecond.current > 5 && currentSecond < 1) {
+                void (supabase as any).rpc("record_nexora_post_watch", {
+                  p_post_id: trackedPostId, p_watch_seconds: 0, p_replay_count: 1, p_completed: false,
+                });
+                lastWatchPingSecond.current = 0;
               }
+              const watchDelta = currentSecond - lastWatchPingSecond.current;
+              if (user?.id && trackable && watchDelta >= 10 && watchDelta <= 15) {
+                lastWatchPingSecond.current = currentSecond;
+                void (supabase as any).rpc("record_nexora_post_watch", {
+                  p_post_id: trackedPostId, p_watch_seconds: watchDelta, p_replay_count: 0, p_completed: false,
+                });
+              } else if (watchDelta > 15) {
+                lastWatchPingSecond.current = currentSecond;
+              }
+              if (!completionRecorded.current && user?.id && trackable && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
+                completionRecorded.current = true;
+                void (supabase as any).rpc("record_nexora_post_watch", {
+                  p_post_id: trackedPostId, p_watch_seconds: 0, p_replay_count: 0, p_completed: true,
+                });
+                void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: trackedPostId });
+              }
+              lastPlaybackSecond.current = video.currentTime;
             }}
             onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
             playsInline loop controls muted={videoMuted} preload="metadata"
@@ -426,6 +459,20 @@ export function PostCard({ post }: { post: Post }) {
           </div>
         )}
       </div>
+      <Dialog open={showRecommendationInfo} onOpenChange={setShowRecommendationInfo}>
+        <DialogContent>
+          <DialogTitle>Why you’re seeing this</DialogTitle>
+          <p className="text-sm leading-6 text-muted-foreground">
+            Nexora considers the topics you engage with, watch time, completed videos, replays, likes, comments, saves, shares and creators you follow. It also balances topic variety and freshness. Raw view counts alone do not decide what appears in your feed.
+          </p>
+          <Button variant="outline" onClick={() => {
+            setShowRecommendationInfo(false);
+            void markNotInterested();
+          }}>
+            Show me less content like this
+          </Button>
+        </DialogContent>
+      </Dialog>
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent>
           <DialogTitle>Edit {post.kind === "short" ? "reel" : post.kind}</DialogTitle>
