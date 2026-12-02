@@ -2,17 +2,13 @@
 create extension if not exists pg_trgm with schema extensions;
 
 create index if not exists profiles_display_name_trgm_idx
-  on public.profiles using gin (lower(coalesce(display_name, '')) extensions.gin_trgm_ops)
-;
+  on public.profiles using gin (lower(coalesce(display_name, '')) extensions.gin_trgm_ops);
 create index if not exists profiles_handle_trgm_idx
-  on public.profiles using gin (lower(coalesce(handle, '')) extensions.gin_trgm_ops)
-;
+  on public.profiles using gin (lower(coalesce(handle, '')) extensions.gin_trgm_ops);
 create index if not exists auth_users_email_trgm_idx
-  on auth.users using gin (lower(coalesce(email, '')) extensions.gin_trgm_ops)
-;
+  on auth.users using gin (lower(coalesce(email, '')) extensions.gin_trgm_ops);
 create index if not exists auth_users_phone_trgm_idx
-  on auth.users using gin (regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') extensions.gin_trgm_ops)
-;
+  on auth.users using gin (regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') extensions.gin_trgm_ops);
 
 create or replace function public.search_platform_accounts(
   p_admin_user_id uuid,
@@ -51,35 +47,8 @@ begin
     raise exception 'Both cursor values must be provided together' using errcode = '22023';
   end if;
 
-  if v_query ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
-end;
-$$;
-
-revoke all on function public.search_platform_accounts(uuid,text,integer,timestamptz,uuid) from public, anon, authenticated;
-grant execute on function public.search_platform_accounts(uuid,text,integer,timestamptz,uuid) to service_role;
-
-create index if not exists account_health_audit_created_idx
-  on public.account_health_audit (created_at desc, id desc);
-create index if not exists account_health_audit_area_created_idx
-  on public.account_health_audit (area, created_at desc, id desc);
-
-create or replace function public.reject_account_health_audit_mutation()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  raise exception 'Account-health moderator audit is append-only';
-end;
-$$;
-
-drop trigger if exists account_health_audit_immutable on public.account_health_audit;
-create trigger account_health_audit_immutable
-  before update or delete on public.account_health_audit
-  for each row execute function public.reject_account_health_audit_mutation();
-
-revoke update, delete, truncate on public.account_health_audit from public, anon, authenticated, service_role;
- then
+  -- UUID lookup uses the primary key rather than scanning text-cast IDs.
+  if v_query ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' then
     return query
     select p.id, p.display_name, p.handle, p.created_at, p.account_type,
            u.email::text, u.phone::text
