@@ -58,7 +58,7 @@ BEGIN
   IF v_owner_id <> v_user_id AND (
     v_audience <> 'public'
     OR (v_private AND NOT EXISTS (
-      SELECT 1 FROM public.user_follows f
+      SELECT 1 FROM public.follows f
       WHERE f.follower_id = v_user_id AND f.following_id = v_owner_id
     ))
   ) THEN
