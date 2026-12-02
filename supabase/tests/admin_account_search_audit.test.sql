@@ -1,6 +1,6 @@
 begin;
 
-select plan(12);
+select plan(13);
 
 select has_function(
   'public',
@@ -43,6 +43,15 @@ select ok(
 );
 select has_index('public', 'profiles', 'profiles_display_name_trgm_idx', 'display-name trigram index exists');
 select has_index('public', 'profiles', 'profiles_handle_trgm_idx', 'handle trigram index exists');
+
+select ok(
+  not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.account_health_audit'::regclass
+      and contype = 'f'
+  ),
+  'immutable moderator audit history has no account-deletion foreign keys'
+);
 
 select * from finish();
 rollback;
