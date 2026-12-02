@@ -630,16 +630,16 @@ function Dashboard() {
       {!postId && tab === "Home" && (
         <div className="space-y-5">
           <section className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-xl border border-violet-400/20 bg-gradient-to-br from-violet-950/65 to-[#171421] p-3.5">
-              <p className="text-[11px] text-violet-200/75">Views · {periodLabel}</p>
-              <p className="mt-1 text-2xl font-bold tracking-tight">{viewsLoading ? "—" : compact(datedViewsTotal)}</p>
-              <p className="mt-1 text-[10px] text-white/40">Recorded unique daily viewers</p>
-            </div>
-            <div className="rounded-xl border border-white/[0.08] bg-[#14141B] p-3.5">
-              <p className="text-[11px] text-white/50">Interactions · {periodLabel}</p>
-              <p className="mt-1 text-2xl font-bold tracking-tight">{analyticsLoading ? "—" : compact(datedTotal)}</p>
-              <p className="mt-1 text-[10px] text-white/40">Likes, comments and reposts</p>
-            </div>
+            <MetricCard label={`Views · ${periodLabel}`} value={viewsLoading ? "—" : compact(datedViewsTotal)} icon={Eye} note="Unique signed-in viewers per day" />
+            <MetricCard label={`Interactions · ${periodLabel}`} value={analyticsLoading ? "—" : compact(datedTotal)} icon={Heart} note="Likes, comments and shares" />
+            <MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current audience size" />
+            <MetricCard label="Published content" value={compact(insightPosts.length)} icon={FileText} note="Posts, Reels and videos" />
+            <MetricCard label="Reach" value="—" icon={Radar} note="Impression tracking not connected" />
+            <MetricCard label="Watch time" value="—" icon={Timer} note="Reliable duration tracking not connected" />
+          </section>
+          <section className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setTab("Content")} className="rounded-xl border border-violet-400/20 bg-violet-500/10 p-3 text-left text-xs font-semibold text-violet-100">View content performance <span className="float-right">→</span></button>
+            <button type="button" onClick={() => setTab("Audience")} className="rounded-xl border border-white/10 bg-[#14141B] p-3 text-left text-xs font-semibold text-white/75">View audience insights <span className="float-right">→</span></button>
           </section>
           <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
             <div className="flex items-center justify-between gap-2">
