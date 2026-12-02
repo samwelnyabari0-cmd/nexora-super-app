@@ -26,10 +26,10 @@ type HealthCheck = {
   title: string;
   description: string;
   status: HealthStatus;
-  standing_status: StandingStatus;
-  feature_access_status: HealthStatus;
-  verification_status: VerificationStatus;
-  payment_verification_status: "required" | "not_applicable";
+  standing_status?: StandingStatus;
+  feature_access_status?: HealthStatus;
+  verification_status?: VerificationStatus;
+  payment_verification_status?: "required" | "not_applicable";
   reason: string | null;
   reviewed_at: string | null;
 };
@@ -100,8 +100,21 @@ function AccountStatus() {
 
   useEffect(() => { void loadHealth(); }, [user?.id]);
 
-  const overall = health?.overall_standing ?? "good_standing";
-  const goodStandingCount = health?.checks.filter((check) => check.standing_status === "good_standing").length ?? 0;
+  const overall = health?.overall_standing ?? (
+    health?.checks.some((check) => check.status === "restricted") ? "restricted" :
+    health?.checks.some((check) => check.status === "under_review") ? "under_review" : "good_standing"
+  );
+  const getStanding = (check: HealthCheck): StandingStatus => check.standing_status ??
+    (check.status === "restricted" || check.status === "under_review" ? check.status : "good_standing");
+  const getFeatureAccess = (check: HealthCheck): HealthStatus => check.feature_access_status ?? (
+    check.area === "mini_apps_wallet_services" && check.status === "not_verified" ? "eligible" : check.status
+  );
+  const getVerification = (check: HealthCheck): VerificationStatus => check.verification_status ?? (
+    ["monetization_wallet", "mini_apps_wallet_services", "age_safety"].includes(check.area)
+      ? check.status === "eligible" ? "verified" : "required"
+      : "not_required"
+  );
+  const goodStandingCount = health?.checks.filter((check) => getStanding(check) === "good_standing").length ?? 0;
   const OverallIcon = overall === "good_standing" ? ShieldCheck : ShieldAlert;
 
   return (
@@ -143,18 +156,22 @@ function AccountStatus() {
         <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#14141B]">
           {loading ? <div className="p-5 text-sm text-muted-foreground">Loading account checks…</div> : (health?.checks ?? []).map((check, index) => {
             const Icon = icons[check.area] ?? ShieldAlert;
+            const standing = getStanding(check);
+            const featureAccess = getFeatureAccess(check);
+            const verification = getVerification(check);
+            const paymentVerification = check.payment_verification_status ?? (check.area === "mini_apps_wallet_services" ? "required" : "not_applicable");
             return <div key={check.area} className={`flex items-start gap-3 p-4 ${index ? "border-t border-white/[0.06]" : ""}`}>
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.05] text-white/65"><Icon className="h-[18px] w-[18px]" /></span>
               <div className="min-w-0 flex-1"><p className="text-sm font-medium">{check.title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{check.description}</p>
                 <div className="mt-2 flex flex-wrap gap-1.5 text-[10px]">
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">Feature access: {statusCopy[check.feature_access_status]}</span>
-                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">{verificationCopy[check.verification_status]}</span>
-                  {check.payment_verification_status === "required" && <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.07] px-2 py-1 text-amber-200">Payment checks required</span>}
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">Feature access: {statusCopy[featureAccess]}</span>
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">{verificationCopy[verification]}</span>
+                  {paymentVerification === "required" && <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.07] px-2 py-1 text-amber-200">Payment checks required</span>}
                 </div>
                 {check.reason && <p className="mt-2 rounded-lg border border-white/[0.07] bg-white/[0.03] p-2 text-xs leading-5 text-white/65">{check.reason}</p>}
                 {check.reviewed_at && <p className="mt-2 flex items-center gap-1 text-[10px] text-white/40"><Clock3 className="h-3 w-3" /> Updated {new Date(check.reviewed_at).toLocaleString()}</p>}
               </div>
-              <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium ${check.standing_status === "good_standing" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200" : statusStyle[check.standing_status]}`}>{standingCopy[check.standing_status]}</span>
+              <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium ${standing === "good_standing" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200" : statusStyle[standing]}`}>{standingCopy[standing]}</span>
             </div>;
           })}
           {!loading && error && <div className="p-4 text-xs text-amber-200/80">The five areas could not be loaded. Please refresh later.</div>}
