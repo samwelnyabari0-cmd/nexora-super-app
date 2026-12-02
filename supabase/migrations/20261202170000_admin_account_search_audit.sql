@@ -2,13 +2,13 @@
 create extension if not exists pg_trgm with schema extensions;
 
 create index if not exists profiles_display_name_trgm_idx
-  on public.profiles using gin (lower(display_name) extensions.gin_trgm_ops)
+  on public.profiles using gin (lower(coalesce(display_name, '')) extensions.gin_trgm_ops)
   where display_name is not null;
 create index if not exists profiles_handle_trgm_idx
-  on public.profiles using gin (lower(handle) extensions.gin_trgm_ops)
+  on public.profiles using gin (lower(coalesce(handle, '')) extensions.gin_trgm_ops)
   where handle is not null;
 create index if not exists auth_users_email_trgm_idx
-  on auth.users using gin (lower(email) extensions.gin_trgm_ops)
+  on auth.users using gin (lower(coalesce(email, '')) extensions.gin_trgm_ops)
   where email is not null;
 create index if not exists auth_users_phone_trgm_idx
   on auth.users using gin (regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') extensions.gin_trgm_ops)
