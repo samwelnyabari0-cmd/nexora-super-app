@@ -50,17 +50,9 @@ BEGIN
 
   SELECT p.user_id, p.audience, coalesce(pr.private_profile, false)
     INTO v_owner_id, v_audience, v_private
-  FROM public.user_media_post p
+  FROM public.user_media_posts p
   LEFT JOIN public.profiles pr ON pr.id = p.user_id
   WHERE p.id = p_post_id;
-
-  IF v_owner_id IS NULL THEN
-    SELECT p.user_id, p.audience, coalesce(pr.private_profile, false)
-      INTO v_owner_id, v_audience, v_private
-    FROM public.user_media_posts p
-    LEFT JOIN public.profiles pr ON pr.id = p.user_id
-    WHERE p.id = p_post_id;
-  END IF;
 
   IF v_owner_id IS NULL THEN RETURN false; END IF;
   IF v_owner_id <> v_user_id AND (
