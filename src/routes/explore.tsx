@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, SearchX, Play, Layers } from "lucide-react";
+import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X } from "lucide-react";
 import { useApp } from "@/features/core/store";
 import { useWorkspace } from "@/features/core/workspace";
 import { places } from "@/features/core/data";
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/explore")({
 });
 function Explore() {
   const { post: requestedPostId } = Route.useSearch();
-  const { posts } = useApp();
+  const { posts, passport } = useApp();
   const { muted } = useWorkspace();
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("All");
@@ -71,7 +71,38 @@ function Explore() {
     }, query.length >= 2 ? 250 : 0);
     return () => { active = false; window.clearTimeout(timer); };
   }, [query, q]);
-  const r = posts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && !(p.tags ?? []).some((tag) => ["collab", "nx-type-collab"].includes(tag.toLowerCase())) && canDiscover(p, muted) && matchesPost(p, q));
+  const discoverablePosts = posts.filter((p) => !["collab", "nx-type-collab"].some((tag) => (p.tags ?? []).map((value) => value.toLowerCase()).includes(tag)) && canDiscover(p, muted));
+  const interestTerms = (passport?.interests ?? []).map((value: string) => value.toLowerCase());
+  const scorePost = (post: (typeof posts)[number]) => {
+    const text = `${post.caption ?? ""} ${(post.tags ?? []).join(" ")}`.toLowerCase();
+    const interestScore = interestTerms.reduce((total: number, term: string) => total + (term && text.includes(term) ? 5 : 0), 0);
+    const engagementScore = Math.log1p((post.likes ?? 0) * 3 + (post.comments?.length ?? 0) * 4 + (post.shares ?? 0) * 4 + (post.reposts ?? 0) * 4 + (post.views ?? 0) * 0.08);
+    const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt || Date.now()).getTime()) / 3600000);
+    const freshnessScore = 2.5 * Math.exp(-ageHours / 96);
+    return interestScore + engagementScore + freshnessScore;
+  };
+  const r = discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, q))
+    .sort((a, b) => scorePost(b) - scorePost(a));
+  const trendingTopics = (() => {
+    const totals = new Map<string, number>();
+    for (const post of discoverablePosts) for (const raw of post.tags ?? []) {
+      const tag = raw.trim().replace(/^#/, "");
+      if (!tag || tag.length < 2 || tag.length > 28) continue;
+      totals.set(tag, (totals.get(tag) ?? 0) + 1 + Math.log1p((post.likes ?? 0) + (post.comments?.length ?? 0) * 2 + (post.shares ?? 0) * 2));
+    }
+    return [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  })();
+  const creatorStats = new Map<string, { count: number; engagement: number; name: string; avatar: string | null; handle: string | null }>();
+  for (const post of discoverablePosts) {
+    if (!post.creatorId || post.creatorId === "me") continue;
+    const current = creatorStats.get(post.creatorId) ?? { count: 0, engagement: 0, name: post.creatorName || post.creatorHandle || "NEXORA Creator", avatar: post.creatorAvatarUrl ?? null, handle: post.creatorHandle ?? null };
+    current.count += 1;
+    current.engagement += (post.likes ?? 0) * 3 + (post.comments?.length ?? 0) * 4 + (post.shares ?? 0) * 4 + (post.reposts ?? 0) * 4;
+    creatorStats.set(post.creatorId, current);
+  }
+  const trendingCreators = [...creatorStats.entries()].map(([id, stats]) => ({ id, ...stats }))
+    .sort((a, b) => b.engagement + b.count * 2 - (a.engagement + a.count * 2)).slice(0, 6);
+  const recommendedPosts = discoverablePosts.filter((post) => post.kind !== "post").sort((a, b) => scorePost(b) - scorePost(a)).slice(0, 6);
   
   const locations = places.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(query));
   const show = (type: string) => tab === "All" || tab === type;
@@ -86,15 +117,15 @@ function Explore() {
     (show("Education") ? 1 : 0);
   return (
     <div>
-      <PageHeader title="Explore" />
-      <label className="mb-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#17151F] px-4 py-3 shadow-sm shadow-black/10 focus-within:border-violet-400/50">
+      <PageHeader title="Explore" />\n      <p className="mb-3 -mt-2 text-xs text-muted-foreground">Discover creators, conversations and videos shaped by your interests.</p>
+      <label className="mb-2 flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#17151F] px-3.5 py-2.5 shadow-sm shadow-black/10 focus-within:border-violet-400/50">
 
         <Search className="h-4 w-4 text-muted-foreground" />
         <span className="sr-only">Universal search</span>
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Posts, creators, places, watch…"
+          placeholder="Search creators, topics, posts, places…"
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/35"
         />
       </label>
@@ -106,8 +137,8 @@ function Explore() {
           </button>
         ))}
       </div>
-      <div className="mb-5 rounded-xl border border-white/[0.08] bg-[#14141B] p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Nexora Arena</strong><span className="ml-2 text-xs text-white/45">Football, gaming, live scores and highlights</span></span><Link to="/match-center" className="text-xs font-semibold text-violet-300 underline">Open Arena</Link></div></div>
-      <div className="space-y-7" aria-live="polite">
+      <div className="mb-3 rounded-lg border border-white/[0.08] bg-[#14141B] px-3 py-2 text-xs"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Nexora Arena</strong><span className="ml-2 text-white/45">Football · gaming · live scores</span></span><Link to="/match-center" className="font-semibold text-violet-300">Open Arena →</Link></div></div>
+      <div className="space-y-5" aria-live="polite">\n        {!query && tab === "All" && <section className="space-y-2.5">\n          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-bold"><Sparkles className="h-4 w-4 text-violet-300" /> Recommended for you</h2><span className="text-[10px] text-white/40">Interest + engagement</span></div>\n          {recommendedPosts.length ? <div className="grid grid-cols-3 gap-1.5">{recommendedPosts.slice(0,3).map((post) => { const image = post.thumbnailUrl || post.image || ""; return <Link key={post.id} to="/videos" search={{ post: post.id }} className="relative aspect-[4/5] overflow-hidden rounded-lg border border-white/10 bg-[#17151F]">{image ? <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="line-clamp-4 flex h-full items-center p-2 text-[10px]">{post.caption}</span>}<span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 p-1.5 text-[9px] font-semibold text-white">For you</span></Link>; })}</div> : <p className="text-xs text-white/45">Your recommendations will improve as you watch and interact with content.</p>}\n        </section>}\n        {!query && tab === "All" && trendingCreators.length > 0 && <section className="space-y-2.5">\n          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-bold"><TrendingUp className="h-4 w-4 text-cyan-300" /> Trending creators</h2><button type="button" onClick={() => setTab("Creators")} className="text-[11px] font-semibold text-violet-300">See all</button></div>\n          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{trendingCreators.map((creator) => <Link key={creator.id} to="/u/$userId" reloadDocument params={{ userId: creator.id }} className="flex w-[112px] shrink-0 flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-[#17151F] p-2.5 text-center"><Avatar name={creator.name} src={creator.avatar} size={48} /><span className="w-full truncate text-[11px] font-semibold">{creator.name}</span><span className="text-[10px] text-white/45">{creator.count} posts</span></Link>)}</div>\n        </section>}\n        {!query && tab === "All" && trendingTopics.length > 0 && <section className="space-y-2"><h2 className="flex items-center gap-2 text-sm font-bold"><Flame className="h-4 w-4 text-orange-300" /> Trending topics</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{trendingTopics.slice(0,4).map(([topic, score], index) => <button key={topic} type="button" onClick={() => setQ(topic)} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-[#17151F] p-2 text-left"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-orange-500/10 text-orange-200"><Hash className="h-3.5 w-3.5" /></span><span className="min-w-0"><span className="block truncate text-xs font-semibold">#{topic}</span><span className="block text-[10px] text-white/40">#{index + 1} · trending</span></span></button>)}</div></section>}
         {(tab === "All" || tab === "Posts" || tab === "Reels" || tab === "Videos") && <SponsoredBoostFeed />}
         {show("Education") && <EducationDiscovery />}
         {show("News") && <NewsStream limit={36} showFilters />}
@@ -117,17 +148,17 @@ function Explore() {
         {show("Collabs") && <section><h2 className="mb-3 text-lg font-semibold">Collabs</h2><StrictMediaGrid contentType="collab" /></section>}
         {show("Creators") && (
           <section>
-            <h2 className="mb-3 text-lg font-semibold">People</h2>
+            <h2 className="mb-2 text-sm font-bold">Creators and people</h2>
             {peopleLoading ? <p className="text-sm text-muted-foreground">Finding NEXORA accounts…</p> : people.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {people.map((person) => (
                   <Link
   key={person.id}
   to="/u/$userId" reloadDocument
   params={{ userId: person.id }}
-  className="flex items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-accent"
+  className="flex items-center gap-2.5 rounded-lg border border-white/10 bg-[#17151F] p-2.5 transition-colors hover:bg-white/5"
 >
-                    <Avatar name={person.display_name ?? person.handle ?? "NEXORA User"} src={person.avatar_url} size={44} />
+                    <Avatar name={person.display_name ?? person.handle ?? "NEXORA User"} src={person.avatar_url} size={38} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{person.display_name ?? "NEXORA User"}</p>
                       <p className="truncate text-xs text-muted-foreground">@{person.handle}{person.private_profile ? " · Private" : ""}</p>
@@ -164,8 +195,8 @@ function Explore() {
         )}
         {show("Posts") && r.length > 0 && (
           <section>
-            <h2 className="mb-3 text-lg font-semibold">Posts</h2>
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            <h2 className="mb-2 text-sm font-bold">Posts · matched to your interests</h2>
+            <div className="grid grid-cols-3 gap-1 sm:gap-1.5">
               {r.map((p) => {
                 let preview = p.thumbnailUrl || p.image || "";
                 if (preview.startsWith("[")) {
