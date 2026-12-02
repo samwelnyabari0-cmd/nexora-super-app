@@ -40,7 +40,7 @@ begin
   if char_length(v_query) < 2 or char_length(v_query) > 160 then
     raise exception 'Search query must contain between 2 and 160 characters' using errcode = '22023';
   end if;
-  if p_limit is null or p_limit < 1 or p_limit > 100 then
+  if p_limit is null or p_limit < 1 or p_limit > 101 then
     raise exception 'Search page size must be between 1 and 100' using errcode = '22023';
   end if;
   if (p_cursor_created_at is null) <> (p_cursor_id is null) then
