@@ -25,6 +25,8 @@ export type StrictMediaItem = {
   share_count: number | null;
   repost_count: number | null;
   view_count: number | null;
+  feed_score?: number | null;
+  pillar?: string | null;
   media_storage_provider?: "supabase" | "r2" | null;
   media_storage_key?: string | null;
   thumbnail_storage_provider?: "supabase" | "r2" | null;
@@ -82,16 +84,39 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
     setLoading(true);
     setError("");
     void (async () => {
-      let query = (supabase as any)
-        .from("user_media_posts")
-        .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count")
-        .eq("content_type", contentType)
-        .order("created_at", { ascending: false })
-        .limit(48);
-      if (userId) query = query.eq("user_id", userId);
-      else query = query.eq("audience", "public");
+      let data: any[] | null = null;
+      let queryError: any = null;
 
-      const { data, error: queryError } = await query;
+      // Public Reels and Videos use the same personalized, pillar-balanced
+      // candidate ranking as Home and Explore. Profile grids stay chronological.
+      if (!userId) {
+        const { data: rankedRows, error: rankingError } = await (supabase as any)
+          .rpc("get_balanced_nexora_feed", { p_limit: 500, p_offset: 0 });
+        if (!rankingError && Array.isArray(rankedRows)) {
+          data = rankedRows.filter((row: StrictMediaItem) => row.content_type === contentType).slice(0, 48);
+        } else {
+          let query = (supabase as any)
+            .from("user_media_posts")
+            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count")
+            .eq("content_type", contentType)
+            .eq("audience", "public")
+            .order("created_at", { ascending: false })
+            .limit(48);
+          const fallback = await query;
+          data = fallback.data;
+          queryError = fallback.error;
+        }
+      } else {
+        const { data: profileRows, error: profileError } = await (supabase as any)
+          .from("user_media_posts")
+          .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count")
+          .eq("content_type", contentType)
+          .eq("user_id", userId)
+          .order("created_at", { ascending: false })
+          .limit(48);
+        data = profileRows;
+        queryError = profileError;
+      }
       if (!active) return;
       if (queryError) {
         setError("This feed is temporarily unavailable.");
