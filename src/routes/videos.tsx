@@ -111,7 +111,7 @@ function Videos() {
     return items.filter((item) => item.id !== active.id)
       .map((item) => {
         const caption = (item.caption ?? "").toLowerCase();
-        const score = words.reduce((total, word) => total + (caption.includes(word) ? 1 : 0), 0);
+        const score = words.reduce((total, word) => total + (caption.includes(word) ? 1 : 0), 0) + Number(item.feed_score ?? 0);
         return { item, score };
       })
       .sort((a, b) => b.score - a.score || new Date(b.item.created_at).getTime() - new Date(a.item.created_at).getTime())
