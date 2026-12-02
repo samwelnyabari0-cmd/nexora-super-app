@@ -52,6 +52,7 @@ function Reels() {
   const [savingOfflineId, setSavingOfflineId] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
+  const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
   const itemIdsKey = items.map((item) => item.id).join("|") + "::" + comedyVideos.map((item) => item.provider_id).join("|") + "::edu:" + educationVideos.map((item) => item.provider_id).join("|");
 
   useEffect(() => {
@@ -183,6 +184,40 @@ function Reels() {
     });
   }, [activeReelId, items, loadMediaUrl, isMuted]);
 
+  function trackReelWatch(postId: string, video: HTMLVideoElement) {
+    if (!user?.id) return;
+    const state = watchProgressRef.current.get(postId) ?? {
+      lastPingSecond: Math.floor(video.currentTime),
+      lastPlaybackSecond: video.currentTime,
+      completionRecorded: false,
+    };
+    const currentSecond = Math.floor(video.currentTime);
+    if (state.lastPlaybackSecond > 5 && currentSecond < 1) {
+      void (supabase as any).rpc("record_nexora_post_watch", {
+        p_post_id: postId, p_watch_seconds: 0, p_replay_count: 1, p_completed: false,
+      });
+      state.lastPingSecond = 0;
+    }
+    const watchDelta = currentSecond - state.lastPingSecond;
+    if (watchDelta >= 10 && watchDelta <= 15) {
+      state.lastPingSecond = currentSecond;
+      void (supabase as any).rpc("record_nexora_post_watch", {
+        p_post_id: postId, p_watch_seconds: watchDelta, p_replay_count: 0, p_completed: false,
+      });
+    } else if (watchDelta > 15) {
+      state.lastPingSecond = currentSecond;
+    }
+    if (!state.completionRecorded && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
+      state.completionRecorded = true;
+      void (supabase as any).rpc("record_nexora_post_watch", {
+        p_post_id: postId, p_watch_seconds: 0, p_replay_count: 0, p_completed: true,
+      });
+      void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: postId });
+    }
+    state.lastPlaybackSecond = video.currentTime;
+    watchProgressRef.current.set(postId, state);
+  }
+
   async function toggleLike(postId: string) {
     if (!user) return toast.error("Sign in to like Reels.");
     const wasLiked = liked.includes(postId);
@@ -284,7 +319,16 @@ function Reels() {
                   if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
                   setPlayBlockedId(null);
                   if (user?.id) void recordUserMediaPostView(item.id);
+                  const state = watchProgressRef.current.get(item.id) ?? {
+                    lastPingSecond: Math.floor(event.currentTarget.currentTime),
+                    lastPlaybackSecond: event.currentTarget.currentTime,
+                    completionRecorded: false,
+                  };
+                  state.lastPingSecond = Math.floor(event.currentTarget.currentTime);
+                  state.lastPlaybackSecond = event.currentTarget.currentTime;
+                  watchProgressRef.current.set(item.id, state);
                 }}
+                onTimeUpdate={(event) => trackReelWatch(item.id, event.currentTarget)}
                 onClick={(event) => {
                   const video = event.currentTarget;
                   if (video.paused) {
