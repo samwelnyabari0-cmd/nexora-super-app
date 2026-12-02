@@ -33,7 +33,12 @@ BEGIN
        AND f.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
        AND f.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
     UNION ALL
-    SELECT v.created_at, v.viewer_id, 'view'\n      FROM public.user_media_post_views v JOIN owned o ON o.id = v.post_id\n     WHERE v.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')\n       AND v.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')\n    UNION ALL\n    SELECT l.created_at, l.user_id, 'like'
+    SELECT v.created_at, v.viewer_id, 'view'
+      FROM public.user_media_post_views v JOIN owned o ON o.id = v.post_id
+     WHERE v.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND v.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
+    UNION ALL
+    SELECT l.created_at, l.user_id, 'like'
       FROM public.user_media_post_likes l JOIN owned o ON o.id = l.post_id
      WHERE l.created_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
        AND l.created_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
