@@ -176,7 +176,7 @@ function Home() {
               {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
               {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
               {index === 7 && <SponsoredBoostFeed />}
-              {index === 11 && <EntertainmentDiscovery compact />}
+              {index === 11 && <EntertainmentDiscovery feed />}
               {index === 3 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
               {index === 14 && newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
             </Fragment>
