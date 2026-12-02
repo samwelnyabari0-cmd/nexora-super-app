@@ -237,7 +237,6 @@ BEGIN
       'feature_access_status', feature_access_status,
       'verification_status', verification_status,
       'payment_verification_status', payment_verification_status,
-      'reason', reason,
       'reviewed_at', updated_at
     ) ORDER BY sort_order
   )
