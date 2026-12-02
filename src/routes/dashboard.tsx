@@ -22,7 +22,7 @@ type InsightPost = { id: string; caption: string | null; content_type: string; c
 type FormatPerformance = { label: string; engagements: number; posts: number; icon: typeof Play };
 
 export const Route = createFileRoute("/dashboard")({
-  validateSearch: (search: Record<string, unknown>) => ({ postId: typeof search.postId === "string" ? search.postId : "" }),
+  validateSearch: (search: Record<string, unknown>) => ({ postId: typeof search.postId === "string" ? search.postId : "", tab: ["Home", "Performance", "Content", "Audience"].includes(String(search.tab)) ? String(search.tab) as DashboardTab : "Home" }),
   head: () => ({
     meta: [
       { title: "Creator dashboard — NEXORA" },
@@ -273,7 +273,8 @@ async function fetchPagedRows(table: "user_media_post_likes" | "user_media_post_
 }
 
 function Dashboard() {
-  const [tab, setTab] = useState<DashboardTab>("Home");
+  const { postId, tab: requestedTab } = Route.useSearch();
+  const [tab, setTab] = useState<DashboardTab>(requestedTab);
   const [performanceMetric, setPerformanceMetric] = useState<PerformanceMetric>("views");
   const [contentSort, setContentSort] = useState<ContentSort>("latest");
   const [contentFormat, setContentFormat] = useState<ContentFormat>("All");
@@ -287,7 +288,6 @@ function Dashboard() {
   const [dailyViews, setDailyViews] = useState<DailyPoint[]>([]);
   const [insightPost, setInsightPost] = useState<InsightPost | null>(null);
   const [viewsLoading, setViewsLoading] = useState(true);
-  const { postId } = Route.useSearch();
   const [formatPerformance, setFormatPerformance] = useState<FormatPerformance[]>([]);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
@@ -295,6 +295,8 @@ function Dashboard() {
   const { drafts } = useWorkspace();
   const { followers, following, loading: socialLoading } = useSocialGraph();
   const { user, ready: sessionReady } = useSession();
+
+  useEffect(() => { if (!postId) setTab(requestedTab); }, [requestedTab, postId]);
 
   const own = useMemo(() => posts.filter((post) => post.creatorId === "me"), [posts]);
   const metrics = useMemo(() => {
