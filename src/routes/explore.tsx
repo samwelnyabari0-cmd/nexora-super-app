@@ -8,7 +8,6 @@ import { places } from "@/features/core/data";
 import { matchesPost, canDiscover } from "@/features/core/tools";
 import { PostCard } from "@/components/nexora/PostCard";
 import { Avatar, DemoBadge, EmptyState, PageHeader } from "@/components/nexora/ui";
-import { Button } from "@/components/ui/button";
 import { StrictMediaGrid } from "@/components/nexora/StrictMediaFeed";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { normalizeMediaFraming } from "@/lib/media-framing";
