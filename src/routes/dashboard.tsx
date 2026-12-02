@@ -590,10 +590,12 @@ function Dashboard() {
               <h2 className="mt-2 line-clamp-3 text-base font-semibold">{insightPost.caption || "Your published content"}</h2>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
-              <MetricCard label="Views" value={compact(insightPost.view_count ?? 0)} icon={Eye} note="Unique viewer per day" />
+              <MetricCard label="Views" value={compact(insightPost.view_count ?? 0)} icon={Eye} note="Recorded viewer total" />
               <MetricCard label="Likes" value={compact(insightPost.like_count ?? 0)} icon={Heart} />
               <MetricCard label="Comments" value={compact(insightPost.comment_count ?? 0)} icon={MessageCircle} />
               <MetricCard label="Shares" value={compact(insightPost.share_count ?? 0)} icon={Share2} />
+              <MetricCard label="Completed plays" value={compact(insightPost.completion_count ?? 0)} icon={Play} note="Raw completed-play count" />
+              <MetricCard label="Reach" value="—" icon={Users} note="Impression attribution not connected" />
             </div>
           </> : viewsLoading ? <EmptyInsight>Loading this content’s insights…</EmptyInsight> : <EmptyInsight>{analyticsError || "This content is unavailable or does not belong to your account."}</EmptyInsight>}
           <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
@@ -625,6 +627,18 @@ function Dashboard() {
 
       {!postId && tab === "Home" && (
         <div className="space-y-5">
+          <section className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-violet-400/20 bg-gradient-to-br from-violet-950/65 to-[#171421] p-3.5">
+              <p className="text-[11px] text-violet-200/75">Views · {periodLabel}</p>
+              <p className="mt-1 text-2xl font-bold tracking-tight">{viewsLoading ? "—" : compact(datedViewsTotal)}</p>
+              <p className="mt-1 text-[10px] text-white/40">Recorded unique daily viewers</p>
+            </div>
+            <div className="rounded-xl border border-white/[0.08] bg-[#14141B] p-3.5">
+              <p className="text-[11px] text-white/50">Interactions · {periodLabel}</p>
+              <p className="mt-1 text-2xl font-bold tracking-tight">{analyticsLoading ? "—" : compact(datedTotal)}</p>
+              <p className="mt-1 text-[10px] text-white/40">Likes, comments and reposts</p>
+            </div>
+          </section>
           <section className="flex items-start gap-3 rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-950/70 to-[#171421] p-4">
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-violet-300" />
             <div className="min-w-0"><p className="text-xs font-semibold text-violet-200">Nexora Creator Coach</p><p className="mt-1 text-sm leading-relaxed text-white/80">{coachMessage}</p>
@@ -633,9 +647,9 @@ function Dashboard() {
           </section>
 
           <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            <MetricCard label="Views" value={viewsLoading ? "—" : compact(datedViewsTotal)} icon={Eye} note={periodLabel} />
             <MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current audience" />
             <MetricCard label="Creator earnings" value={earningsLoading ? "—" : fmtKes(earnings.total)} icon={Wallet} note="Verified ledger · KES" />
+            <MetricCard label="Published content" value={compact(insightPosts.length)} icon={FileText} note="Your posts, Reels and videos" />
           </section>
 
           <section className="rounded-2xl border border-white/[0.08] bg-[#14141B] p-4">
