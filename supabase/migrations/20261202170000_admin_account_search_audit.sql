@@ -128,7 +128,7 @@ begin
       using errcode = '42501';
   end if;
 
-  if p_area not in (
+  if p_area is null or p_area not in (
     'content_messages',
     'recommendations_discovery',
     'monetization_wallet',
@@ -138,7 +138,7 @@ begin
     raise exception 'Invalid account-health area' using errcode = '22023';
   end if;
 
-  if p_status not in ('eligible', 'restricted', 'under_review') then
+  if p_status is null or p_status not in ('eligible', 'restricted', 'under_review') then
     raise exception 'Invalid account-health status' using errcode = '22023';
   end if;
 
