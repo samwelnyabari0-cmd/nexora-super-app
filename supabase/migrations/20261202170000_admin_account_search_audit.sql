@@ -105,3 +105,96 @@ create trigger account_health_audit_immutable
   for each row execute function public.reject_account_health_audit_mutation();
 
 revoke update, delete, truncate on public.account_health_audit from public, anon, authenticated, service_role;
+
+
+-- Make moderator decision + audit insertion one atomic transaction.
+create or replace function public.record_account_health_decision(
+  p_user_id uuid,
+  p_area text,
+  p_status text,
+  p_reason text,
+  p_reviewer_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_previous_status text;
+  v_now timestamptz := now();
+  v_decision public.account_health_decisions%rowtype;
+begin
+  if p_user_id is null or p_reviewer_id is null
+    or p_user_id = p_reviewer_id
+    or not public.is_platform_admin(p_reviewer_id) then
+    raise exception 'A different verified platform administrator is required'
+      using errcode = '42501';
+  end if;
+
+  if p_area not in (
+    'content_messages',
+    'recommendations_discovery',
+    'monetization_wallet',
+    'mini_apps_wallet_services',
+    'age_safety'
+  ) then
+    raise exception 'Invalid account-health area' using errcode = '22023';
+  end if;
+
+  if p_status not in ('eligible', 'restricted', 'under_review') then
+    raise exception 'Invalid account-health status' using errcode = '22023';
+  end if;
+
+  if char_length(btrim(coalesce(p_reason, ''))) < 5
+    or char_length(btrim(p_reason)) > 1000 then
+    raise exception 'Review reason must contain 5 to 1000 characters' using errcode = '22023';
+  end if;
+
+  if p_status <> 'under_review'
+    and not public.is_platform_super_admin(p_reviewer_id) then
+    raise exception 'Only a Super Admin may confirm eligibility or apply a restriction'
+      using errcode = '42501';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_user_id::text || ':' || p_area, 0)
+  );
+
+  select d.status into v_previous_status
+  from public.account_health_decisions d
+  where d.user_id = p_user_id and d.area = p_area;
+
+  insert into public.account_health_decisions
+    (user_id, area, status, reason, reviewed_by, reviewed_at, updated_at)
+  values
+    (p_user_id, p_area, p_status, btrim(p_reason), p_reviewer_id, v_now, v_now)
+  on conflict (user_id, area) do update
+    set status = excluded.status,
+        reason = excluded.reason,
+        reviewed_by = excluded.reviewed_by,
+        reviewed_at = excluded.reviewed_at,
+        updated_at = excluded.updated_at
+  returning * into v_decision;
+
+  insert into public.account_health_audit
+    (user_id, area, previous_status, new_status, reason, reviewer_id, created_at)
+  values
+    (p_user_id, p_area, v_previous_status, p_status, btrim(p_reason), p_reviewer_id, v_now);
+
+  return jsonb_build_object(
+    'user_id', v_decision.user_id,
+    'area', v_decision.area,
+    'status', v_decision.status,
+    'reason', v_decision.reason,
+    'reviewed_by', v_decision.reviewed_by,
+    'reviewed_at', v_decision.reviewed_at,
+    'updated_at', v_decision.updated_at
+  );
+end;
+$$;
+
+revoke all on function public.record_account_health_decision(uuid,text,text,text,uuid)
+  from public, anon, authenticated;
+grant execute on function public.record_account_health_decision(uuid,text,text,text,uuid)
+  to service_role;
