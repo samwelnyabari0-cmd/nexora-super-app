@@ -222,7 +222,7 @@ BEGIN
         ELSE 'required'
       END AS verification_status,
       CASE
-        WHEN area = 'mini_apps_wallet_services' AND status NOT IN ('restricted', 'under_review') THEN 'required'
+        WHEN area = 'mini_apps_wallet_services' THEN 'required'
         ELSE 'not_applicable'
       END AS payment_verification_status
     FROM effective
