@@ -73,7 +73,8 @@ BEGIN
            count(DISTINCT (w.user_id, w.watched_on))::bigint AS viewer_days
       FROM public.user_media_post_watch_signals w
       JOIN owned o ON o.id = w.post_id
-     WHERE w.watched_on BETWEEN (p_start_date - 1) AND (p_end_date + 1)
+     WHERE w.updated_at >= (p_start_date::timestamp AT TIME ZONE 'Africa/Nairobi')
+       AND w.updated_at < ((p_end_date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
   ),
   totals AS (
     SELECT count(*)::int AS event_count,
