@@ -634,7 +634,7 @@ function Dashboard() {
             <MetricCard label={`Interactions · ${periodLabel}`} value={analyticsLoading ? "—" : compact(datedTotal)} icon={Heart} note="Likes, comments and shares" />
             <MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current audience size" />
             <MetricCard label="Published content" value={compact(insightPosts.length)} icon={FileText} note="Posts, Reels and videos" />
-            <MetricCard label="Reach" value="—" icon={Radar} note="Impression tracking not connected" />
+            <MetricCard label="Reach" value="—" icon={Eye} note="Impression tracking not connected" />
             <MetricCard label="Watch time" value="—" icon={Timer} note="Reliable duration tracking not connected" />
           </section>
           <section className="grid grid-cols-2 gap-2">
