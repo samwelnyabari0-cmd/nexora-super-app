@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Film, Play, Search, Tv, X } from "lucide-react";
+import { ArrowLeft, Film, Play, Search, Tv } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "@/lib/licensed-entertainment";
@@ -32,15 +33,19 @@ function formatRuntime(seconds: number | null) {
 
 export function FreeEntertainmentLibrary({
   initialCategory = "All",
+  initialSelectedId,
+  detailOnly = false,
 }: {
   initialCategory?: LibraryFilter;
+  initialSelectedId?: string;
+  detailOnly?: boolean;
 }) {
   const { user } = useSession();
   const [titles, setTitles] = useState<LicensedEntertainmentTitle[]>([]);
   const [progress, setProgress] = useState<Record<string, WatchProgress>>({});
   const [filter, setFilter] = useState<LibraryFilter>(initialCategory);
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId] = useState<string | null>(initialSelectedId ?? null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [playerError, setPlayerError] = useState("");
@@ -166,16 +171,18 @@ export function FreeEntertainmentLibrary({
 
       {selected && (
         <div className="space-y-3 rounded-2xl border bg-card p-3 sm:p-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {detailOnly && (
+              <Link to="/videos" aria-label="Go back to movies and episodes" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-background hover:bg-muted">
+                <ArrowLeft className="h-5 w-5" />
+              </Link>
+            )}
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
                 {selected.content_type === "movie" ? "Complete film" : "Complete episode"}
               </p>
-              <h3 className="truncate text-sm font-bold">{selected.title}</h3>
+              <h3 className={detailOnly ? "text-base font-bold" : "truncate text-sm font-bold"}>{selected.title}</h3>
             </div>
-            <button type="button" onClick={() => setSelectedId(null)} aria-label="Close player" className="rounded-full border p-2 hover:bg-muted">
-              <X className="h-4 w-4" />
-            </button>
           </div>
           {selected.synopsis && <p className="text-xs text-muted-foreground">{selected.synopsis}</p>}
           <div className="aspect-video overflow-hidden rounded-xl bg-black">
@@ -251,7 +258,7 @@ export function FreeEntertainmentLibrary({
         </div>
       )}
 
-      {continueWatching.length > 0 && (
+      {!detailOnly && continueWatching.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-bold">Continue watching</h3>
           <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
@@ -269,7 +276,7 @@ export function FreeEntertainmentLibrary({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
+      {!detailOnly && <div className="flex flex-wrap items-center gap-2">
         {(["All", "Movies", "Episodes"] as LibraryFilter[]).map((value) => (
           <button key={value} type="button" onClick={() => setFilter(value)} aria-pressed={filter === value}
             className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${filter === value ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>
@@ -283,9 +290,11 @@ export function FreeEntertainmentLibrary({
         </label>
       </div>
 
-      {loading && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Loading the verified free library…</p>}
-      {!loading && loadError && <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{loadError}</p>}
-      {!loading && !loadError && visible.length === 0 && (
+      </div>
+
+      {!detailOnly && loading && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Loading the verified free library…</p>}
+      {!detailOnly && !loading && loadError && <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{loadError}</p>}
+      {!detailOnly && !loading && !loadError && visible.length === 0 && (
         <div className="rounded-2xl border border-dashed p-6 text-center">
           <Tv className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
           <h3 className="text-sm font-bold">More free titles are coming</h3>
@@ -294,7 +303,7 @@ export function FreeEntertainmentLibrary({
           </p>
         </div>
       )}
-      <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {!detailOnly && <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {visible.map((title) => {
           const saved = progress[title.id];
           const episodeLabel = title.content_type === "episode"
@@ -302,8 +311,8 @@ export function FreeEntertainmentLibrary({
             : title.release_year ? String(title.release_year) : "Film";
           const filmKind = title.duration_seconds && title.duration_seconds < 3600 ? "Short film" : "Feature film";
           return (
-            <button key={title.id} type="button" onClick={() => openTitle(title)}
-              className="group min-w-0 overflow-hidden rounded-xl border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-md">
+            <Link key={title.id} to="/watch/$titleId" params={{ titleId: title.id }}
+              className="group block min-w-0 overflow-hidden rounded-xl border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="relative aspect-[2/3] bg-muted">
                 {title.poster_url
                   ? <img src={title.poster_url} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
@@ -325,10 +334,10 @@ export function FreeEntertainmentLibrary({
                 </span>
                 <span className="block truncate text-[10px] text-muted-foreground">{formatRuntime(title.duration_seconds)} · {title.genres?.slice(0, 2).join(" · ") || title.provider_name}</span>
               </span>
-            </button>
+            </Link>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }
