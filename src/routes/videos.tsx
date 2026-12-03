@@ -231,10 +231,6 @@ function Videos() {
     }
   }
 
-  if (loading && category !== "News" && category !== "Sports" && category !== "Technology" && category !== "Comedy" && category !== "Education" && category !== "Movies" && category !== "Series & Shows") return <div className="py-16 text-center text-sm text-muted-foreground">Loading Videos…</div>;
-  if (error && category !== "News" && category !== "Sports" && category !== "Technology" && category !== "Comedy" && category !== "Education" && category !== "Movies" && category !== "Series & Shows") return <div role="alert" className="py-16 text-center text-sm text-muted-foreground">{error}</div>;
-  if (!items.length && category !== "News" && category !== "Sports" && category !== "Technology" && category !== "Comedy" && category !== "Education" && category !== "Movies" && category !== "Series & Shows") return <div className="mx-auto max-w-md py-16 text-center"><Video className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Videos yet</h1><p className="mt-1 text-sm text-muted-foreground">Videos uploaded to NEXORA will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Upload a Video</Link></div>;
-
   if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={() => void backToVideos()} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
 
   if (active) return (
@@ -329,6 +325,8 @@ function Videos() {
       {category === "Technology" && <TechnologyHub />}
       <SponsoredBoostFeed />
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category === "Series & Shows" ? "NEXORA creator series & shows" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
+      {loading && <p role="status" className="rounded-xl border p-3 text-sm text-muted-foreground">Loading NEXORA creator videos…</p>}
+      {error && <p role="alert" className="rounded-xl border p-3 text-sm text-destructive">{error}</p>}
       {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
         {filteredItems.map((item) => <button key={item.id} type="button" onClick={() => void openVideo(item.id)} className="group min-w-0 text-left">
           <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
@@ -341,7 +339,7 @@ function Videos() {
             <div className="min-w-0 flex-1"><h3 className="line-clamp-2 text-sm font-semibold leading-5">{item.caption || "NEXORA Video"}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{creatorProfiles[item.user_id ?? ""]?.display_name || creatorProfiles[item.user_id ?? ""]?.handle || "NEXORA Creator"}</p><p className="mt-1 text-xs text-muted-foreground">{Number(item.view_count ?? 0).toLocaleString()} views · {formatRelativeTime(item.created_at)}</p></div>
           </div>
         </button>)}
-      </div> : <div className="rounded-2xl border py-16 text-center"><Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-semibold">No videos found</h3><p className="mt-1 text-sm text-muted-foreground">Try another search or choose Home to browse all videos.</p><button onClick={() => { setSearchText(""); setSubmittedSearch(""); setCategory("Home"); }} className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Show all videos</button></div>}
+      </div> : category === "Home" && !submittedSearch ? <div className="rounded-2xl border border-dashed p-5 text-center sm:p-7"><Video className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><h3 className="text-sm font-bold">No creator-uploaded videos yet</h3><p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">Videos uploaded by NEXORA creators will appear here. You can still explore movies, episodes, comedy and other video categories above.</p><Link to="/create" className="mt-3 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Upload a Video</Link></div> : !loading && <div className="rounded-2xl border py-10 text-center"><Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-semibold">No videos found</h3><p className="mt-1 text-sm text-muted-foreground">Try another search or choose Home to browse all videos.</p><button onClick={() => { setSearchText(""); setSubmittedSearch(""); setCategory("Home"); }} className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Show all videos</button></div>}
       {category === "Home" && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
       </>}
     </main>
