@@ -152,7 +152,7 @@ export function FreeEntertainmentLibrary({
 
   return (
     <section aria-label="Free movies and episodes with verified commercial rights" className="min-w-0 space-y-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      {!detailOnly && <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Free to watch · rights checked</p>
           <h2 className="flex items-center gap-2 text-xl font-black tracking-tight">
@@ -161,7 +161,7 @@ export function FreeEntertainmentLibrary({
           <p className="mt-1 text-xs text-muted-foreground">Complete films and episodes with verified commercial-use permissions. Runtime and creator credits are shown.</p>
         </div>
         <span className="rounded-full border px-3 py-1.5 text-[10px] font-semibold text-muted-foreground">No rental fees</span>
-      </header>
+      </header>}
 
       {selected && (
         <div className="space-y-3 rounded-2xl border bg-card p-3 sm:p-4">
@@ -251,6 +251,9 @@ export function FreeEntertainmentLibrary({
           )}
         </div>
       )}
+      {detailOnly && loading && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Loading your film…</p>}
+      {detailOnly && !loading && !loadError && !selected && <p role="status" className="rounded-xl border p-4 text-sm text-muted-foreground">This title is unavailable or no longer published.</p>}
+      {detailOnly && loadError && <p role="alert" className="rounded-xl border p-4 text-sm text-destructive">{loadError}</p>}
 
       {!detailOnly && continueWatching.length > 0 && (
         <div className="space-y-2">
@@ -282,9 +285,7 @@ export function FreeEntertainmentLibrary({
           <span className="sr-only">Search full movies and episodes</span>
           <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search titles or genres" className="min-w-0 flex-1 bg-transparent text-xs outline-none" />
         </label>
-      </div>
-
-      </div>
+      </div>}
 
       {!detailOnly && loading && <p className="rounded-xl border p-4 text-sm text-muted-foreground">Loading the verified free library…</p>}
       {!detailOnly && !loading && loadError && <p role="status" className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{loadError}</p>}
