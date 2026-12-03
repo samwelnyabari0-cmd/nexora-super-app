@@ -150,12 +150,6 @@ export function FreeEntertainmentLibrary({
     if (error) console.warn("Could not save entertainment watch progress:", error.message);
   }
 
-  function openTitle(title: LicensedEntertainmentTitle) {
-    setPlayerError("");
-    lastSavedAt.current = 0;
-    setSelectedId(title.id);
-  }
-
   return (
     <section aria-label="Free movies and episodes with verified commercial rights" className="min-w-0 space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
@@ -263,14 +257,14 @@ export function FreeEntertainmentLibrary({
           <h3 className="text-sm font-bold">Continue watching</h3>
           <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
             {continueWatching.map((title) => (
-              <button key={title.id} type="button" onClick={() => openTitle(title)} className="flex w-64 shrink-0 items-center gap-3 rounded-xl border bg-card p-2 text-left hover:bg-muted/50">
+              <Link key={title.id} to="/watch/$titleId" params={{ titleId: title.id }} className="flex w-64 shrink-0 items-center gap-3 rounded-xl border bg-card p-2 text-left hover:bg-muted/50">
                 {title.poster_url ? <img src={title.poster_url} alt="" loading="lazy" className="h-16 w-12 rounded-md object-cover" /> : <span className="grid h-16 w-12 place-items-center rounded-md bg-muted"><Film className="h-5 w-5" /></span>}
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block text-xs font-bold">{title.title}</span>
                   <span className="mt-1 block text-[10px] text-muted-foreground">{formatTime(progress[title.id]?.position_seconds ?? 0)} watched</span>
                 </span>
                 <Play className="h-4 w-4 shrink-0 text-primary" />
-              </button>
+              </Link>
             ))}
           </div>
         </div>
