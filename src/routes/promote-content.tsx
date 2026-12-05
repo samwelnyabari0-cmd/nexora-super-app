@@ -8,7 +8,7 @@ import { Panel } from "@/components/nexora/ui";
 import { fmtKES } from "@/features/core/data";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
-import { initBoostPaystackCheckout, launchWalletBoost, verifyBoostPaystackPayment } from "@/lib/paystack.functions";
+import { initPromotionPaystackCheckout, launchPromotionCampaign, verifyPromotionPaystackPayment } from "@/lib/promotion-campaign.functions";
 
 export const Route = createFileRoute("/promote-content")({ head: () => ({ meta: [{ title: "Promote content — NEXORA" }, { name: "description", content: "Plan content boosts and sponsored pins on Nexora." }] }), component: PromoteContentPage });
 type Post = { id: string; caption: string | null; content_type: string; view_count: number | null; like_count: number | null; comment_count: number | null; thumbnail_url: string | null; media_url: string | null };
@@ -18,9 +18,9 @@ const durations = [1, 3, 7, 14];
 const field = "mt-1.5 w-full min-w-0 rounded-xl border border-white/10 bg-[#111119] px-3 py-3 text-sm text-white";
 function PromoteContentPage() {
   const { user, ready } = useSession();
-  const walletLaunch = useServerFn(launchWalletBoost);
-  const paystackLaunch = useServerFn(initBoostPaystackCheckout);
-  const verifyPaystack = useServerFn(verifyBoostPaystackPayment);
+  const walletLaunch = useServerFn(launchPromotionCampaign);
+  const paystackLaunch = useServerFn(initPromotionPaystackCheckout);
+  const verifyPaystack = useServerFn(verifyPromotionPaystackPayment);
   const [tab, setTab] = useState<Tab>("boost");
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,8 +31,12 @@ function PromoteContentPage() {
   const [age, setAge] = useState("18+");
   const [gender, setGender] = useState("all");
   const [interest, setInterest] = useState("all");
-  const [budget, setBudget] = useState(250);
+  const [budget, setBudget] = useState(1000);
   const [days, setDays] = useState(3);
+  const [pinTier, setPinTier] = useState<"top6" | "top10" | "top20">("top6");
+  const [pinBudget, setPinBudget] = useState(1000);
+  const [pinDays, setPinDays] = useState(3);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [payment, setPayment] = useState("wallet");
   const [walletBalance, setWalletBalance] = useState(0);
   const [launching, setLaunching] = useState(false);
@@ -42,16 +46,16 @@ function PromoteContentPage() {
   const targeting = useMemo(() => ({ location, age, gender, interest }), [location, age, gender, interest]);
   const refreshCampaigns = async () => {
     if (!user?.id) return;
-    await (supabase as any).rpc("settle_my_expired_boost_campaigns");
-    const [{ data, error: campaignQueryError }, { data: ledger, error: ledgerError }, { data: stats }] = await Promise.all([
-      (supabase as any).from("boost_campaigns").select("id,post_id,goal,daily_budget,total_budget,spent_amount,status,payment_method,starts_at,ends_at,created_at").eq("owner_id", user.id).order("created_at", { ascending: false }).limit(30),
-      (supabase as any).from("wallet_txns").select("kind,amount,status,verified_at").eq("user_id", user.id).eq("currency", "KES"),
+    await (supabase as any).rpc("settle_my_expired_promotion_campaigns");
+    const [{ data, error: campaignQueryError }, { data: wallet, error: walletError }, { data: stats }] = await Promise.all([
+      (supabase as any).rpc("get_my_promotion_campaigns"),
+      (supabase as any).rpc("get_my_promotion_wallet"),
       (supabase as any).rpc("get_my_boost_campaign_stats"),
     ]);
     if (campaignQueryError) setCampaignError(campaignQueryError.message);
     else { setCampaigns(data ?? []); setCampaignError(""); }
     setCampaignStats(Object.fromEntries((stats ?? []).map((row: any) => [row.campaign_id, row])));
-    if (!ledgerError) setWalletBalance((ledger ?? []).reduce((sum: number, row: any) => sum + (row.status === "completed" && (row.kind === "out" || row.verified_at) ? (row.kind === "in" ? 1 : -1) * Number(row.amount) : 0), 0));
+    if (!walletError) setWalletBalance(Number(wallet?.[0]?.promotional_balance_minor ?? 0) / 100);
   };
   useEffect(() => {
     let cancelled = false;
@@ -71,13 +75,13 @@ function PromoteContentPage() {
   useEffect(() => {
     if (!user?.id) return;
     const url = new URL(window.location.href);
-    if (url.searchParams.get("boost") !== "return") return;
+    if (url.searchParams.get("promotion") !== "return") return;
     const campaignId = url.searchParams.get("campaign_id");
     const reference = url.searchParams.get("reference") ?? url.searchParams.get("trxref");
     if (!campaignId || !reference) { toast.error("Missing Paystack campaign reference. Check your campaigns before retrying."); return; }
     void verifyPaystack({ data: { campaignId, reference } }).then(result => {
-      if (result.paid) toast.success("Boost payment verified. Your campaign is active.");
-      else toast.error(result.error ?? "Boost payment could not be verified.");
+      if (result.paid) { toast.success("Promotion payment verified. Your campaign is active."); setRequestId(crypto.randomUUID()); }
+      else toast.error(result.error ?? "Promotion payment could not be verified.");
       void refreshCampaigns();
     }).catch(() => toast.error("Could not verify boost payment.")).finally(() => {
       window.history.replaceState({}, "", "/promote-content");
@@ -87,15 +91,19 @@ function PromoteContentPage() {
     if (!selected || launching) return;
     setLaunching(true);
     try {
-      const input = { postId: selected.id, dailyBudget: budget, durationDays: days, goal: goal as "views" | "profile" | "messages" | "pin", targeting };
+      const isPin = tab === "pin";
+      const campaignDays = isPin ? pinDays : days;
+      const campaignBudget = isPin ? pinBudget : budget;
+      const input = { postId: selected.id, campaignType: isPin ? "sponsored_pin" as const : "regular" as const, goal: isPin ? "pin" as const : goal as "views" | "profile" | "messages", pinTier: isPin ? pinTier : null, totalBudgetKes: campaignBudget, durationMinutes: campaignDays * 1440, paymentMethod: payment as "wallet" | "paystack", requestId, targeting };
       if (payment === "wallet") {
         const result = await walletLaunch({ data: input });
         if (!result.success) throw new Error(result.error ?? "Could not launch campaign.");
-        toast.success("Campaign launched. Your total budget is reserved and will be spent gradually.");
+        toast.success(isPin ? "Sponsored Pin competition created. The reward pool is reserved." : "Promotion launched. Your total budget is reserved and paced across the campaign.");
+        setRequestId(crypto.randomUUID());
         setTab("campaigns");
         await refreshCampaigns();
       } else {
-        const result = await paystackLaunch({ data: input });
+        const result = await paystackLaunch({ data: { ...input, paymentMethod: "paystack" } });
         if (!result.success || !result.authorizationUrl) throw new Error(result.error ?? "Could not start Paystack checkout.");
         window.location.assign(result.authorizationUrl);
       }
@@ -103,16 +111,20 @@ function PromoteContentPage() {
     finally { setLaunching(false); }
   };
   const changeCampaign = async (id: string, action: "pause" | "resume" | "cancel") => {
-    const { data, error: actionError } = await (supabase as any).rpc("set_boost_campaign_status", { p_campaign_id: id, p_action: action });
+    const { data, error: actionError } = await (supabase as any).rpc("set_promotion_campaign_status", { p_campaign_id: id, p_action: action });
     if (actionError) { toast.error(actionError.message); return; }
-    if (Number(data?.wallet_refund ?? 0) > 0) toast.success(`KES ${Number(data.wallet_refund).toLocaleString("en-KE")} unspent funds returned to your wallet.`);
+    if (Number(data?.refund_minor ?? 0) > 0) toast.success(`KES ${(Number(data.refund_minor)/100).toLocaleString("en-KE")} unspent funds returned to Promotional Balance.`);
     else if (action === "cancel" && data?.refund_note) toast.info(data.refund_note);
     else toast.success(action === "cancel" ? "Campaign cancelled." : `Campaign ${action}d.`);
     await refreshCampaigns();
   };
   // These are transparent planning assumptions, not guaranteed ad-network rates.
   // Budget presets are daily budgets; duration determines total campaign spend.
-  const totalBudget = budget * days;
+  const isPinTab = tab === "pin";
+  const campaignDays = isPinTab ? pinDays : days;
+  const totalBudget = isPinTab ? pinBudget : budget;
+  const pinCommission = Math.round(totalBudget * 10) / 100;
+  const pinRewards = totalBudget - pinCommission;
   const objectiveRates: Record<string, { cpm: number; outcome: string; rate: number }> = {
     views: { cpm: 150, outcome: "Estimated video views", rate: 0.72 },
     profile: { cpm: 220, outcome: "Estimated profile visits", rate: 0.018 },
@@ -125,8 +137,8 @@ function PromoteContentPage() {
   const selectedRate = objectiveRates[goal] ?? objectiveRates.views;
   const impressions = Math.max(0, Math.floor(totalBudget / selectedRate.cpm * 1000 * targetingFactor));
   const expectedOutcome = Math.floor(impressions * selectedRate.rate);
-  const dailyImpressions = Math.max(0, Math.floor(budget / selectedRate.cpm * 1000 * targetingFactor));
-  const goals = [{ id: "views", label: "More views & reach" }, { id: "profile", label: "Profile visits & followers" }, { id: "messages", label: "Messages & enquiries" }, { id: "pin", label: "Sponsored pin visibility" }];
+  const dailyImpressions = Math.max(0, Math.floor((totalBudget / campaignDays) / selectedRate.cpm * 1000 * targetingFactor));
+  const goals = [{ id: "views", label: "More views & reach" }, { id: "profile", label: "Profile visits & followers" }, { id: "messages", label: "Messages & enquiries" }];
   return <main className="mx-auto w-full min-w-0 max-w-3xl space-y-4 overflow-x-clip px-3 pb-24 sm:px-4">
     <header className="flex items-center gap-3 pt-2"><Link to="/dashboard" aria-label="Back to Creator Dashboard" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-[#14141B]"><ArrowLeft className="h-5 w-5"/></Link><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-violet-300">NEXORA · CREATOR GROWTH</p><h1 className="text-xl font-bold text-white">Promote content</h1><p className="text-xs text-white/50">Boost posts, pins & reach</p></div><Link to="/wallet" className="rounded-xl border border-white/10 p-2.5 text-violet-200"><Wallet className="h-4 w-4"/></Link></header>
     <section className="rounded-2xl border border-violet-400/20 bg-gradient-to-br from-[#25134b] via-[#151522] to-[#063c37] p-4 text-white"><div className="flex items-center justify-between gap-2"><div><p className="text-xs text-white/60">Promotion overview</p><h2 className="mt-1 text-lg font-bold">Your growth workspace</h2></div><span className="rounded-full bg-white/10 px-2 py-1 text-[10px]">Campaign ledger</span></div><div className="mt-4 grid grid-cols-2 gap-3"><div><p className="text-[10px] text-white/55">Active promotions</p><p className="text-2xl font-bold">{campaigns.filter(c => c.status === "active").length}</p></div><div><p className="text-[10px] text-white/55">Verified spend</p><p className="text-2xl font-bold">{fmtKES(campaigns.reduce((sum, c) => sum + Number(c.spent_amount || 0), 0))}</p><p className="text-[10px] text-white/45">KES · recorded delivery</p></div></div><p className="mt-2 text-[11px] text-white/55">Available wallet balance: {fmtKES(walletBalance)}</p></section>
