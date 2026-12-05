@@ -643,7 +643,7 @@ export const launchWalletBoost = createServerFn({ method: "POST" })
     postId: z.string().uuid(),
     totalBudget: z.number().min(200).max(1000000),
     durationDays: z.number().int().min(1).max(30),
-    goal: z.enum(["views", "profile", "messages", "pin"]),
+    goal: z.enum(["views", "profile", "messages"]),
     targeting: z.record(z.string(), z.unknown()).default({}),
   }).parse(input))
   .handler(async ({ data, context }) => {
@@ -661,7 +661,7 @@ export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
     postId: z.string().uuid(),
     totalBudget: z.number().min(200).max(1000000),
     durationDays: z.number().int().min(1).max(30),
-    goal: z.enum(["views", "profile", "messages", "pin"]),
+    goal: z.enum(["views", "profile", "messages"]),
     targeting: z.record(z.string(), z.unknown()).default({}),
   }).parse(input))
   .handler(async ({ data, context }) => {
