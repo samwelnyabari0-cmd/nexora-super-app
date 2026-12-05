@@ -31,11 +31,22 @@ const promotionInput = z.object({
   requestId: z.string().uuid(),
   targeting: z.record(z.string(), z.unknown()).default({}),
 }).superRefine((value, ctx) => {
-  if (value.campaignType === "regular" && (value.goal === "pin" || value.pinTier !== null)) {
-    ctx.addIssue({ code: "custom", message: "Regular Promotion requires a growth objective and no pin tier." });
+  if (value.campaignType === "regular") {
+    if (value.goal === "pin" || value.pinTier !== null) {
+      ctx.addIssue({ code: "custom", message: "Regular Promotion requires a growth objective and no pin tier." });
+    }
+    if (value.totalBudgetKes < 200) {
+      ctx.addIssue({ code: "custom", message: "Regular Promotion starts at KES 200." });
+    }
   }
-  if (value.campaignType === "sponsored_pin" && (value.goal !== "pin" || value.pinTier === null)) {
-    ctx.addIssue({ code: "custom", message: "Sponsored Pin requires a Top 6, Top 10 or Top 20 tier." });
+  if (value.campaignType === "sponsored_pin") {
+    if (value.goal !== "pin" || value.pinTier === null) {
+      ctx.addIssue({ code: "custom", message: "Sponsored Pin requires a Top 6, Top 10 or Top 20 tier." });
+    }
+    const minimum = value.pinTier === "top6" ? 1000 : value.pinTier === "top10" ? 5000 : 10000;
+    if (value.totalBudgetKes < minimum) {
+      ctx.addIssue({ code: "custom", message: `The ${value.pinTier?.toUpperCase() ?? "selected"} tier requires at least KES ${minimum.toLocaleString("en-KE")}.` });
+    }
   }
   if (value.campaignType === "sponsored_pin" && value.durationMinutes > 20160) {
     ctx.addIssue({ code: "custom", message: "Sponsored Pin duration cannot exceed 14 days." });
