@@ -6,7 +6,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const PAYSTACK_URL = "https://api.paystack.co";
 
 async function promotionPaystack(path: string, init?: RequestInit) {
-  const secret = process.env["UDC_PAYSTACK_2_API_KEY"] || process.env["UDC_PAYSTACK_1_API_KEY"];
+  const secret = process.env["UDC_PAYSTACK_2_API_KEY"];
   if (!secret) throw new Error("Paystack is not configured.");
   const response = await fetch(`${PAYSTACK_URL}${path}`, {
     ...init,

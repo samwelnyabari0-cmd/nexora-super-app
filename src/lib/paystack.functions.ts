@@ -7,7 +7,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 const PAYSTACK_URL = "https://api.paystack.co";
 
 function gatewayHeaders() {
-  const paystackKey = process.env["UDC_PAYSTACK_2_API_KEY"] || process.env["UDC_PAYSTACK_1_API_KEY"];
+  const paystackKey = process.env["UDC_PAYSTACK_2_API_KEY"];
   if (!paystackKey) throw new Error("Paystack is not configured.");
   return {
     Authorization: `Bearer ${paystackKey}`,
