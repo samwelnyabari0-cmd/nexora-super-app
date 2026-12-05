@@ -26,6 +26,7 @@ type HealthCheck = {
   title: string;
   description: string;
   status: HealthStatus;
+  reason?: string | null;
   standing_status?: StandingStatus;
   feature_access_status?: HealthStatus;
   verification_status?: VerificationStatus;
@@ -180,7 +181,7 @@ function AccountStatus() {
                   <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-white/65">{verificationCopy[verification]}</span>
                   {paymentVerification === "required" && <span className="rounded-full border border-amber-400/20 bg-amber-400/[0.07] px-2 py-1 text-amber-200">Payment checks required</span>}
                 </div>
-                <p className="mt-2 rounded-lg border border-white/[0.07] bg-white/[0.03] p-2 text-xs leading-5 text-white/65">{getUserExplanation(check)}</p>
+                <p className="mt-2 rounded-lg border border-white/[0.07] bg-white/[0.03] p-2 text-xs leading-5 text-white/65">{check.reason || getUserExplanation(check)}</p>
                 {check.reviewed_at && <p className="mt-2 flex items-center gap-1 text-[10px] text-white/40"><Clock3 className="h-3 w-3" /> Updated {new Date(check.reviewed_at).toLocaleString()}</p>}
               </div>
               <span className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-medium ${standing === "good_standing" ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-200" : statusStyle[standing]}`}>{standingCopy[standing]}</span>
