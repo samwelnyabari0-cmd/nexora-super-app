@@ -312,7 +312,7 @@ export function FreeEntertainmentLibrary({
             : title.release_year ? String(title.release_year) : "Film";
           const filmKind = title.duration_seconds && title.duration_seconds < 3600 ? "Short film" : "Feature film";
           return (
-            <Link key={title.id} to="/watch" search={{ titleId: title.id }}
+            <Link key={title.id} to="/watch" search={{ titleId: title.id, returnTo: titleReturnTo }}
               className="group block min-w-0 overflow-hidden rounded-xl border bg-card text-left transition hover:-translate-y-0.5 hover:shadow-md">
               <div className="relative aspect-[2/3] bg-muted">
                 {title.poster_url
