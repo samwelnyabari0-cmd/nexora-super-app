@@ -39,6 +39,9 @@ const categories = [
 export const Route = createFileRoute("/videos")({
   validateSearch: (search: Record<string, unknown>) => ({
     post: typeof search.post === "string" ? search.post : undefined,
+    category: typeof search.category === "string" ? search.category : undefined,
+    view: search.view === "library" || search.view === "discovery" ? search.view : undefined,
+    libraryFilter: search.libraryFilter === "Movies" || search.libraryFilter === "Episodes" ? search.libraryFilter : "All",
   }),
   head: () => ({ meta: [{ title: "Videos — NEXORA" }, { name: "description", content: "Discover, search and watch videos on NEXORA." }] }),
   component: Videos,
@@ -48,12 +51,12 @@ function Videos() {
   const { items, loading, error, refreshItemUrl, loadMediaUrl } = useStrictMediaItems("video");
   const { user } = useSession();
   const navigate = useNavigate({ from: "/videos" });
-  const { post: requestedPostId } = Route.useSearch();
+  const { post: requestedPostId, category: requestedCategory, view: requestedView, libraryFilter: requestedLibraryFilter } = Route.useSearch();
   const [activeId, setActiveId] = useState<string | null>(requestedPostId ?? null);
   const [searchText, setSearchText] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
-  const [category, setCategory] = useState<string>("Home");
-  const [entertainmentMode, setEntertainmentMode] = useState<"discovery" | "library" | null>(null);
+  const [category, setCategory] = useState<string>(() => categories.some((entry) => entry.label === requestedCategory) ? requestedCategory! : "Home");
+  const [entertainmentMode, setEntertainmentMode] = useState<"discovery" | "library" | null>(() => requestedView ?? null);
   const [liked, setLiked] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [reposted, setReposted] = useState<string[]>([]);
@@ -63,6 +66,7 @@ function Videos() {
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [savingOffline, setSavingOffline] = useState(false);
   const [autoPlayNext, setAutoPlayNext] = useState(true);
+  const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
 
   useEffect(() => {
@@ -302,7 +306,7 @@ function Videos() {
         {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { setCategory(label); setEntertainmentMode(null); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
         <Link to="/live" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-semibold hover:bg-muted/80"><Radio className="h-4 w-4 text-red-500" /> Live</Link>
       </nav>
-      {entertainmentMode === "discovery" ? <EntertainmentDiscovery /> : entertainmentMode === "library" ? <FreeEntertainmentLibrary /> : category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
+      {entertainmentMode === "discovery" ? <EntertainmentDiscovery /> : entertainmentMode === "library" ? <FreeEntertainmentLibrary initialCategory={requestedLibraryFilter} returnTo={libraryReturnTo} /> : category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
       {category === "Movies" && <div className="space-y-5"><section aria-label="Entertainment sections" className="grid gap-3 sm:grid-cols-3">
         <button type="button" onClick={() => { setCategory("Series & Shows"); setEntertainmentMode(null); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse series and shows uploaded by NEXORA users">
           <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-violet-500/15 text-violet-500"><UsersRound className="h-6 w-6" /></span>
@@ -319,9 +323,9 @@ function Videos() {
           <span className="block text-sm font-bold">Full Movies & Episodes</span>
           <span className="mt-1 block text-xs text-muted-foreground">Free to watch · rights checked</span>
         </button>
-      </section><FreeEntertainmentLibrary initialCategory="Movies" /><EntertainmentDiscovery /></div>}
+      </section><FreeEntertainmentLibrary initialCategory={requestedLibraryFilter === "All" ? "Movies" : requestedLibraryFilter ?? "Movies"} returnTo={libraryReturnTo} /><EntertainmentDiscovery /></div>}
       {category === "Sports" && <MultiSportHub />}
-      {category === "Series & Shows" && <div className="space-y-5"><FreeEntertainmentLibrary initialCategory="Episodes" /><EntertainmentDiscovery /></div>}
+      {category === "Series & Shows" && <div className="space-y-5"><FreeEntertainmentLibrary initialCategory={requestedLibraryFilter === "All" ? "Episodes" : requestedLibraryFilter ?? "Episodes"} returnTo={libraryReturnTo} /><EntertainmentDiscovery /></div>}
       {category === "Technology" && <TechnologyHub />}
       <SponsoredBoostFeed />
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category === "Series & Shows" ? "NEXORA creator series & shows" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
