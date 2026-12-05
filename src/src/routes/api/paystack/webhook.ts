@@ -194,10 +194,6 @@ export const Route = createFileRoute(
 
         if (!reference.startsWith("nx-sub-")) return Response.json({ received: true });
 
-        if (!paystackKey) {
-          return new Response("Payment verification is not configured", { status: 500 });
-        }
-
         try {
           // Verify transaction directly with Paystack
           const verifyResponse = await fetch(
