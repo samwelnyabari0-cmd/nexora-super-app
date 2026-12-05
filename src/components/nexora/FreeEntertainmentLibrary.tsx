@@ -45,7 +45,7 @@ export function FreeEntertainmentLibrary({
   const [progress, setProgress] = useState<Record<string, WatchProgress>>({});
   const [filter, setFilter] = useState<LibraryFilter>(initialCategory);
   const [search, setSearch] = useState("");
-  const [selectedId] = useState<string | null>(initialSelectedId ?? null);
+  const selectedId = initialSelectedId ?? null;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [playerError, setPlayerError] = useState("");
@@ -220,7 +220,7 @@ export function FreeEntertainmentLibrary({
             ) : (
               <iframe
                 key={selected.id}
-                src={selected.playback_url}
+                src={`${selected.playback_url}${selected.playback_url.includes("?") ? "&" : "?"}autoplay=1&playsinline=1&rel=0`}
                 title={selected.title}
                 allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                 referrerPolicy="strict-origin-when-cross-origin"
@@ -260,7 +260,7 @@ export function FreeEntertainmentLibrary({
           <h3 className="text-sm font-bold">Continue watching</h3>
           <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
             {continueWatching.map((title) => (
-              <Link key={title.id} to="/watch/$titleId" params={{ titleId: title.id }} className="flex w-64 shrink-0 items-center gap-3 rounded-xl border bg-card p-2 text-left hover:bg-muted/50">
+              <Link key={title.id} to="/watch" search={{ titleId: title.id }} className="flex w-64 shrink-0 items-center gap-3 rounded-xl border bg-card p-2 text-left hover:bg-muted/50">
                 {title.poster_url ? <img src={title.poster_url} alt="" loading="lazy" className="h-16 w-12 rounded-md object-cover" /> : <span className="grid h-16 w-12 place-items-center rounded-md bg-muted"><Film className="h-5 w-5" /></span>}
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block text-xs font-bold">{title.title}</span>
