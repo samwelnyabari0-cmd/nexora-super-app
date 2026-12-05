@@ -631,7 +631,7 @@ export const verifyCreatorMonetizationPayment = createServerFn({ method: "POST" 
 
 export type BoostCheckoutInput = {
   postId: string;
-  dailyBudget: number;
+  totalBudget: number;
   durationDays: number;
   goal: "views" | "profile" | "messages" | "pin";
   targeting: Record<string, unknown>;
@@ -641,14 +641,14 @@ export const launchWalletBoost = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({
     postId: z.string().uuid(),
-    dailyBudget: z.number().min(100).max(5000),
+    totalBudget: z.number().min(200).max(1000000),
     durationDays: z.number().int().min(1).max(30),
     goal: z.enum(["views", "profile", "messages", "pin"]),
     targeting: z.record(z.string(), z.unknown()).default({}),
   }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: campaignId, error } = await (context.supabase as any).rpc("create_wallet_boost_campaign", {
-      p_post_id: data.postId, p_daily_budget: data.dailyBudget,
+      p_post_id: data.postId, p_daily_budget: data.totalBudget,
       p_duration_days: data.durationDays, p_goal: data.goal, p_targeting: data.targeting,
     });
     if (error) return { success: false, error: error.message };
@@ -659,7 +659,7 @@ export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({
     postId: z.string().uuid(),
-    dailyBudget: z.number().min(100).max(5000),
+    totalBudget: z.number().min(200).max(1000000),
     durationDays: z.number().int().min(1).max(30),
     goal: z.enum(["views", "profile", "messages", "pin"]),
     targeting: z.record(z.string(), z.unknown()).default({}),
@@ -668,11 +668,11 @@ export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
     const email = (context.claims as Record<string, unknown> | undefined)?.email;
     if (typeof email !== "string" || !email.includes("@")) return { success: false, error: "A valid account email is required for Paystack checkout." };
     const { data: campaignId, error } = await (context.supabase as any).rpc("create_pending_paystack_boost_campaign", {
-      p_post_id: data.postId, p_daily_budget: data.dailyBudget,
+      p_post_id: data.postId, p_daily_budget: data.totalBudget,
       p_duration_days: data.durationDays, p_goal: data.goal, p_targeting: data.targeting,
     });
     if (error || !campaignId) return { success: false, error: error?.message ?? "Could not prepare the campaign." };
-    const amount = data.dailyBudget * data.durationDays;
+    const amount = data.totalBudget;
     try {
       const origin = getRequestHeader("origin") ?? "https://samwelnyabari0-cmd-nexora-super-app.vercel.app";
       const reference = `nx-boost-${String(campaignId).replaceAll("-", "").slice(0, 20)}-${Date.now().toString(36)}`;
