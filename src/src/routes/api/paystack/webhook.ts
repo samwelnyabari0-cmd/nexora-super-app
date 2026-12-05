@@ -20,8 +20,8 @@ function verifyWebhookSignature(
   rawBody: string,
   request: Request
 ): boolean {
-  const signingSecret = process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_WEBHOOK_1_SECRET;
-  const apiSecret = process.env.UDC_PAYSTACK_2_API_KEY || process.env.UDC_PAYSTACK_1_API_KEY;
+  const signingSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
+  const apiSecret = process.env.UDC_PAYSTACK_2_API_KEY;
 
   const currentHeader = request.headers.get("paystack-signature");
 
