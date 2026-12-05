@@ -81,19 +81,34 @@ export const initPromotionPaystackCheckout = createServerFn({ method: "POST" })
       if (typeof email !== "string" || !email.includes("@")) throw new Error("A valid account email is required for Paystack checkout.");
       const campaignId = await createCampaign({ ...data, paymentMethod: "paystack" }, context);
       const reference = `nx-promo-${crypto.randomUUID()}`;
-      const origin = getRequestHeader("origin") ?? "https://samwelnyabari0-cmd-nexora-super-app.vercel.app";
-      const amountMinor = Math.round(data.totalBudgetKes * 100);
-      const result = await promotionPaystack("/transaction/initialize", {
-        method: "POST",
-        body: JSON.stringify({
-          email, amount: amountMinor, currency: "KES", reference,
-          callback_url: `${origin}/promote-content?promotion=return&campaign_id=${campaignId}`,
-          metadata: { app: "nexora", kind: "promotion_campaign", owner_id: context.userId, campaign_id: campaignId, expected_amount_minor: amountMinor },
-        }),
-      });
-      const authorizationUrl = (result.data as { authorization_url?: string } | undefined)?.authorization_url;
-      if (!authorizationUrl) throw new Error("Paystack did not return a checkout URL.");
-      return { success: true, campaignId, reference, authorizationUrl, amountKes: data.totalBudgetKes };
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      const { data: claimed, error: claimError } = await admin.from("promotion_campaigns")
+        .update({ payment_reference: reference })
+        .eq("id", campaignId).eq("owner_id", context.userId)
+        .eq("payment_status", "pending").is("payment_reference", null)
+        .select("id").maybeSingle();
+      if (claimError) throw new Error(claimError.message);
+      if (!claimed) throw new Error("A Paystack checkout is already pending for this campaign. Complete or verify that payment before starting another.");
+      try {
+        const origin = getRequestHeader("origin") ?? "https://samwelnyabari0-cmd-nexora-super-app.vercel.app";
+        const amountMinor = Math.round(data.totalBudgetKes * 100);
+        const result = await promotionPaystack("/transaction/initialize", {
+          method: "POST",
+          body: JSON.stringify({
+            email, amount: amountMinor, currency: "KES", reference,
+            callback_url: `${origin}/promote-content?promotion=return&campaign_id=${campaignId}`,
+            metadata: { app: "nexora", kind: "promotion_campaign", owner_id: context.userId, campaign_id: campaignId, expected_amount_minor: amountMinor },
+          }),
+        });
+        const authorizationUrl = (result.data as { authorization_url?: string } | undefined)?.authorization_url;
+        if (!authorizationUrl) throw new Error("Paystack did not return a checkout URL.");
+        return { success: true, campaignId, reference, authorizationUrl, amountKes: data.totalBudgetKes };
+      } catch (checkoutError) {
+        await admin.from("promotion_campaigns").update({ payment_reference: null })
+          .eq("id", campaignId).eq("payment_reference", reference).eq("payment_status", "pending");
+        throw checkoutError;
+      }
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : "Could not start Paystack checkout." };
     }
@@ -115,10 +130,13 @@ export const verifyPromotionPaystackPayment = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const admin = supabaseAdmin as any;
       const { data: campaign, error: campaignError } = await admin.from("promotion_campaigns")
-        .select("id,owner_id,total_budget_minor,payment_method,payment_status").eq("id", data.campaignId).maybeSingle();
+        .select("id,owner_id,total_budget_minor,payment_method,payment_status,payment_reference").eq("id", data.campaignId).maybeSingle();
       if (campaignError) throw new Error(campaignError.message);
       if (!campaign || campaign.owner_id !== context.userId || campaign.payment_method !== "paystack") {
         return { paid: false, error: "Campaign not found for this account." };
+      }
+      if (campaign.payment_reference !== data.reference) {
+        return { paid: false, error: "This payment reference is not the active checkout for the campaign." };
       }
       const verifiedMinor = Number(tx.amount);
       const expectedMinor = Number(campaign.total_budget_minor);
