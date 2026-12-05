@@ -3,7 +3,7 @@
 create or replace function public.process_promotion_campaign_lifecycle_system()
 returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = ''
 as $promotion_lifecycle$
 declare
