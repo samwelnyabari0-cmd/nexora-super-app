@@ -35,10 +35,12 @@ export function FreeEntertainmentLibrary({
   initialCategory = "All",
   initialSelectedId,
   detailOnly = false,
+  returnTo = "/watch",
 }: {
   initialCategory?: LibraryFilter;
   initialSelectedId?: string;
   detailOnly?: boolean;
+  returnTo?: string;
 }) {
   const { user } = useSession();
   const [titles, setTitles] = useState<LicensedEntertainmentTitle[]>([]);
@@ -46,6 +48,8 @@ export function FreeEntertainmentLibrary({
   const [filter, setFilter] = useState<LibraryFilter>(initialCategory);
   const [search, setSearch] = useState("");
   const selectedId = initialSelectedId ?? null;
+  const returnToPath = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/watch";
+  const titleReturnTo = `${returnToPath}${returnToPath.includes("?") ? "&" : "?"}libraryFilter=${filter}`;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [playerError, setPlayerError] = useState("");
@@ -168,8 +172,7 @@ export function FreeEntertainmentLibrary({
           <div className="flex items-center gap-3">
             {detailOnly && (
               <button type="button" onClick={() => {
-                if (window.history.length > 1) window.history.back();
-                else window.location.assign("/videos");
+                window.location.assign(titleReturnTo);
               }} aria-label="Go back to movies and episodes" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-background hover:bg-muted">
                 <ArrowLeft className="h-5 w-5" />
               </button>
@@ -263,7 +266,7 @@ export function FreeEntertainmentLibrary({
           <h3 className="text-sm font-bold">Continue watching</h3>
           <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
             {continueWatching.map((title) => (
-              <Link key={title.id} to="/watch" search={{ titleId: title.id }} className="flex w-64 shrink-0 items-center gap-3 rounded-xl border bg-card p-2 text-left hover:bg-muted/50">
+              <Link key={title.id} to="/watch" search={{ titleId: title.id, returnTo: titleReturnTo }} className="flex w-64 shrink-0 items-center gap-3 rounded-xl border bg-card p-2 text-left hover:bg-muted/50">
                 {title.poster_url ? <img src={title.poster_url} alt="" loading="lazy" className="h-16 w-12 rounded-md object-cover" /> : <span className="grid h-16 w-12 place-items-center rounded-md bg-muted"><Film className="h-5 w-5" /></span>}
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block text-xs font-bold">{title.title}</span>
