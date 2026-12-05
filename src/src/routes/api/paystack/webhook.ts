@@ -127,23 +127,72 @@ export const Route = createFileRoute(
 
         const reference = event.data?.reference;
 
-        if (!reference || !reference.startsWith("nx-sub-")) {
-          return Response.json({ received: true });
-        }
+        if (!reference) return Response.json({ received: true });
 
-        const paystackKey =
-          process.env.UDC_PAYSTACK_2_API_KEY;
-
+        const paystackKey = process.env.UDC_PAYSTACK_2_API_KEY;
         if (!paystackKey) {
-          console.error(
-            "[Paystack] Missing API secret"
-          );
-
-          return new Response(
-            "Payment verification is not configured",
-            { status: 500 }
-          );
+          console.error("[Paystack] Missing API secret");
+          return new Response("Payment verification is not configured", { status: 500 });
         }
+
+        // Promotion payments are activated from a signed, server-verified webhook
+        // even if the campaign owner does not return from the Paystack checkout page.
+        if (reference.startsWith("nx-promo-")) {
+          try {
+            const verifyResponse = await fetch(
+              `${PAYSTACK_API}/transaction/verify/${encodeURIComponent(reference)}`,
+              { headers: { Authorization: `Bearer ${paystackKey}` }, cache: "no-store" }
+            );
+            if (!verifyResponse.ok) return new Response("Could not verify transaction", { status: 502 });
+            const verifyPayload = await verifyResponse.json() as { status?: boolean; data?: PaystackTransaction };
+            const tx = verifyPayload.data;
+            const metadata = tx?.metadata ?? {};
+            const campaignId = metadata.campaign_id;
+            const ownerId = metadata.owner_id;
+            const actualMinor = Number(tx?.amount);
+            if (
+              verifyPayload.status !== true || tx?.status !== "success" ||
+              tx.reference !== reference || tx.currency !== "KES" ||
+              event.data?.currency !== "KES" || Number(event.data?.amount) !== actualMinor ||
+              metadata.app !== "nexora" || metadata.kind !== "promotion_campaign" ||
+              typeof campaignId !== "string" || typeof ownerId !== "string" ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(campaignId) ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(ownerId) ||
+              !Number.isSafeInteger(actualMinor) || actualMinor <= 0 ||
+              Number(metadata.expected_amount_minor) !== actualMinor
+            ) {
+              console.error("[Paystack] Promotion transaction details did not match");
+              return new Response("Promotion transaction details did not match", { status: 400 });
+            }
+
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const admin = supabaseAdmin as any;
+            const { data: campaign, error: campaignError } = await admin
+              .from("promotion_campaigns")
+              .select("owner_id,total_budget_minor,payment_method,payment_reference,payment_status")
+              .eq("id", campaignId).maybeSingle();
+            if (campaignError) throw campaignError;
+            if (!campaign || campaign.owner_id !== ownerId || campaign.payment_method !== "paystack" ||
+              campaign.payment_reference !== reference || Number(campaign.total_budget_minor) !== actualMinor) {
+              console.error("[Paystack] Promotion campaign does not match verified transaction");
+              return new Response("Promotion campaign does not match transaction", { status: 400 });
+            }
+
+            const { data: activated, error: activationError } = await admin.rpc("activate_promotion_campaign", {
+              p_campaign_id: campaignId,
+              p_owner_id: ownerId,
+              p_reference: reference,
+              p_paid_amount_minor: actualMinor,
+            });
+            if (activationError) throw activationError;
+            return Response.json({ received: true, activated: activated === true, needsRefundReview: activated !== true });
+          } catch (error) {
+            console.error("[Paystack] Promotion webhook processing failed", error);
+            return new Response("Promotion webhook processing failed", { status: 500 });
+          }
+        }
+
+        if (!reference.startsWith("nx-sub-")) return Response.json({ received: true });
 
         try {
           // Verify transaction directly with Paystack
