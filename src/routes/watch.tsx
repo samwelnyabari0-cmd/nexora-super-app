@@ -6,6 +6,8 @@ import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentL
 export const Route = createFileRoute("/watch")({
   validateSearch: (search: Record<string, unknown>) => ({
     titleId: typeof search.titleId === "string" ? search.titleId : undefined,
+    returnTo: typeof search.returnTo === "string" ? search.returnTo : undefined,
+    libraryFilter: search.libraryFilter === "Movies" || search.libraryFilter === "Episodes" ? search.libraryFilter : "All",
   }),
   head: () => ({
     meta: [
@@ -21,7 +23,7 @@ export const Route = createFileRoute("/watch")({
 });
 
 function Watch() {
-  const { titleId } = Route.useSearch();
+  const { titleId, returnTo, libraryFilter } = Route.useSearch();
   return (
     <div className="space-y-6">
       {!titleId && <PageHeader title="Watch" />}
@@ -30,7 +32,7 @@ function Watch() {
         <h2 className="mt-1 text-xl font-black tracking-tight">Movies, series and shows</h2>
         <p className="mt-1 text-xs text-muted-foreground">Explore trailers and watch full titles only when streaming rights are verified for commercial use.</p>
       </section>}
-      <FreeEntertainmentLibrary initialSelectedId={titleId} detailOnly={Boolean(titleId)} />
+      <FreeEntertainmentLibrary initialSelectedId={titleId} detailOnly={Boolean(titleId)} initialCategory={libraryFilter} returnTo={returnTo ?? "/watch"} />
       {!titleId && <EntertainmentDiscovery />}
     </div>
   );
