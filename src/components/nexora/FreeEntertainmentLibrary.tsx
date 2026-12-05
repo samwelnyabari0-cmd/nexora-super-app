@@ -167,9 +167,12 @@ export function FreeEntertainmentLibrary({
         <div className="space-y-3 rounded-2xl border bg-card p-3 sm:p-4">
           <div className="flex items-center gap-3">
             {detailOnly && (
-              <Link to="/videos" aria-label="Go back to movies and episodes" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-background hover:bg-muted">
+              <button type="button" onClick={() => {
+                if (window.history.length > 1) window.history.back();
+                else window.location.assign("/videos");
+              }} aria-label="Go back to movies and episodes" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-background hover:bg-muted">
                 <ArrowLeft className="h-5 w-5" />
-              </Link>
+              </button>
             )}
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
