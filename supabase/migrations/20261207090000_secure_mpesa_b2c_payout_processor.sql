@@ -86,6 +86,9 @@ begin
   if v_payout.payout_channel <> 'M-Pesa_Daraja' then
     raise exception 'This approval path is restricted to M-Pesa Daraja payouts.' using errcode = '22023';
   end if;
+  if v_payout.amount <> trunc(v_payout.amount) then
+    raise exception 'Safaricom B2C payouts must be whole KES amounts.' using errcode = '22023';
+  end if;
   if v_payout.destination_id is null or not exists (
     select 1 from public.creator_payout_destinations d
     where d.id = v_payout.destination_id
