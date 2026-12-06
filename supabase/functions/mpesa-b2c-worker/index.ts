@@ -74,8 +74,8 @@ Deno.serve(async (req: Request) => {
   const securityCredential = Deno.env.get("MPESA_B2C_SECURITY_CREDENTIAL");
   const encryptionKey = Deno.env.get("CREATOR_PAYOUT_ENCRYPTION_KEY");
 
-  if (environment !== "sandbox" || shortcode !== "174379") {
-    return json({ error: "This worker is restricted to the configured Safaricom sandbox shortcode." }, 403);
+  if (environment !== "sandbox" || !/^\\d{5,6}$/.test(shortcode ?? "") || shortcode === "174379") {
+    return json({ error: "Set MPESA_B2C_SHORTCODE to the B2C sandbox sender shortcode shown in Daraja B2C test credentials. 174379 is not accepted because it is the STK Push test shortcode." }, 403);
   }
   if (![resultUrl, timeoutUrl, consumerKey, consumerSecret, initiator, securityCredential, encryptionKey].every(Boolean)) {
     return json({ error: "Provider credentials or callback URLs are not fully configured. No payout was claimed." }, 503);
@@ -113,6 +113,15 @@ Deno.serve(async (req: Request) => {
     }
     const phone = await decryptPhone(destination.encrypted_account, encryptionKey!);
 
+    // Persist a merchant-generated originator ID before contacting Safaricom.
+    // If the HTTP outcome becomes ambiguous, this ID can be reconciled without retrying.
+    const originatorId = "NX" + crypto.randomUUID().replaceAll("-", "").slice(0, 18);
+    const { error: originatorSaveError } = await admin.from("creator_payout_jobs").update({
+      provider_originator_conversation_id: originatorId,
+      updated_at: new Date().toISOString(),
+    }).eq("payout_id", job.payout_id).eq("status", "processing");
+    if (originatorSaveError) throw new Error("Could not persist the unique provider request identifier.");
+
     const tokenResponse = await fetch("https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials", {
       headers: { authorization: "Basic " + btoa(consumerKey + ":" + consumerSecret) },
     });
@@ -121,6 +130,7 @@ Deno.serve(async (req: Request) => {
     if (typeof tokenBody.access_token !== "string") throw new Error("Safaricom did not return an access token.");
 
     const requestBody = {
+      OriginatorConversationID: originatorId,
       InitiatorName: initiator,
       SecurityCredential: securityCredential,
       CommandID: "BusinessPayment",
@@ -140,14 +150,14 @@ Deno.serve(async (req: Request) => {
     });
     const responseBody = await response.json().catch(() => ({}));
     if (!response.ok || String(responseBody.ResponseCode ?? "") !== "0" ||
-        !responseBody.OriginatorConversationID || !responseBody.ConversationID) {
+        String(responseBody.OriginatorConversationID ?? "") !== originatorId || !responseBody.ConversationID) {
       await markNeedsReview(admin, job.payout_id, "mpesa_request_outcome_uncertain",
         "Safaricom did not return a complete accepted response. Reconcile in Daraja before any retry.");
       return json({ success: false, claimed: true, status: "needs_review", message: "Provider outcome requires reconciliation." }, 202);
     }
 
     const { error: updateError } = await admin.from("creator_payout_jobs").update({
-      provider_originator_conversation_id: String(responseBody.OriginatorConversationID),
+      provider_originator_conversation_id: originatorId,
       provider_conversation_id: String(responseBody.ConversationID),
       last_error_code: null,
       last_error_message: "Safaricom accepted the B2C request; awaiting the final result callback.",
