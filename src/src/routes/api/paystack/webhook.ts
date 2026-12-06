@@ -129,7 +129,7 @@ export const Route = createFileRoute(
 
         if (!reference) return Response.json({ received: true });
 
-        const paystackKey = process.env.UDC_PAYSTACK_2_API_KEY || process.env.UDC_PAYSTACK_1_API_KEY;
+        const paystackKey = process.env.UDC_PAYSTACK_2_API_KEY;
         if (!paystackKey) {
           console.error("[Paystack] Missing API secret");
           return new Response("Payment verification is not configured", { status: 500 });
