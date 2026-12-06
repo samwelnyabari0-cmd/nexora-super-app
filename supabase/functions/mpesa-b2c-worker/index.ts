@@ -19,7 +19,7 @@ function decodeBase64(value: string): Uint8Array {
 
 function decodeHexBytea(value: string | Uint8Array): Uint8Array {
   if (value instanceof Uint8Array) return value;
-  const hex = value.replace(/^\\\\x/, "").replace(/^\\x/, "");
+  const hex = value.replace(/^\\x/, "");
   if (!/^(?:[0-9a-f]{2})+$/i.test(hex)) throw new Error("Encrypted destination encoding is invalid.");
   return Uint8Array.from(hex.match(/.{2}/g)!, (pair) => parseInt(pair, 16));
 }
@@ -37,7 +37,7 @@ async function decryptPhone(envelopeValue: string | Uint8Array, secret: string):
     decodeBase64(cipherText),
   );
   const parsed = JSON.parse(new TextDecoder().decode(plaintext));
-  if (typeof parsed.phone !== "string" || !/^254[17]\\d{8}$/.test(parsed.phone)) {
+  if (typeof parsed.phone !== "string" || !/^254[17]\d{8}$/.test(parsed.phone)) {
     throw new Error("Stored payout destination is invalid.");
   }
   return parsed.phone;
@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
   const workerToken = Deno.env.get("NEXORA_MPESA_B2C_CALLBACK_TOKEN");
   const auth = req.headers.get("authorization") ?? "";
   if (!supabaseUrl || !serviceKey || !workerToken) return json({ error: "Worker is not configured." }, 503);
-  if (!constantTimeEqual(auth.replace(/^Bearer\\s+/i, ""), workerToken)) return json({ error: "Unauthorized." }, 401);
+  if (!constantTimeEqual(auth.replace(/^Bearer\s+/i, ""), workerToken)) return json({ error: "Unauthorized." }, 401);
 
   // First release is sandbox-only. Refuse to claim any job until callback URLs are configured.
   const environment = Deno.env.get("MPESA_ENVIRONMENT");
@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
   const securityCredential = Deno.env.get("MPESA_B2C_SECURITY_CREDENTIAL");
   const encryptionKey = Deno.env.get("CREATOR_PAYOUT_ENCRYPTION_KEY");
 
-  if (environment !== "sandbox" || !/^\\d{5,6}$/.test(shortcode ?? "") || shortcode === "174379") {
+  if (environment !== "sandbox" || !/^\d{5,6}$/.test(shortcode ?? "") || shortcode === "174379") {
     return json({ error: "Set MPESA_B2C_SHORTCODE to the B2C sandbox sender shortcode shown in Daraja B2C test credentials. 174379 is not accepted because it is the STK Push test shortcode." }, 403);
   }
   if (![resultUrl, timeoutUrl, consumerKey, consumerSecret, initiator, securityCredential, encryptionKey].every(Boolean)) {
