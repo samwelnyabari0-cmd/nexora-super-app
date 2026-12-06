@@ -17,7 +17,7 @@ as $$
 declare
   v_destination_id uuid;
 begin
-  if new.destination_id is not null then
+  if new.payout_channel <> 'M-Pesa_Daraja' or new.destination_id is not null then
     return new;
   end if;
 
@@ -347,3 +347,94 @@ revoke all on function public.record_creator_mpesa_b2c_result(jsonb) from public
 grant execute on function public.record_creator_mpesa_b2c_result(jsonb) to service_role;
 revoke all on function public.mark_creator_mpesa_b2c_timeout(jsonb) from public, anon, authenticated;
 grant execute on function public.mark_creator_mpesa_b2c_timeout(jsonb) to service_role;
+
+
+-- Explicit administrator reconciliation for ambiguous provider outcomes.
+create or replace function public.admin_reconcile_creator_mpesa_payout(
+  p_admin_user_id uuid,
+  p_payout_id uuid,
+  p_decision text,
+  p_payment_reference text,
+  p_admin_note text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_payout public.creator_payouts%rowtype;
+  v_job public.creator_payout_jobs%rowtype;
+begin
+  if p_admin_user_id is null or not public.is_platform_admin(p_admin_user_id) then
+    raise exception 'Administrator access required.' using errcode = '42501';
+  end if;
+  if p_decision not in ('completed','failed') then
+    raise exception 'Decision must be completed or failed.' using errcode = '22023';
+  end if;
+  if p_admin_note is null or length(btrim(p_admin_note)) < 5 or length(p_admin_note) > 2000 then
+    raise exception 'A reconciliation note of 5 to 2000 characters is required.' using errcode = '22023';
+  end if;
+  if p_decision = 'completed' and (
+    p_payment_reference is null or length(btrim(p_payment_reference)) < 3
+    or length(p_payment_reference) > 120
+  ) then
+    raise exception 'A confirmed Safaricom transaction receipt is required.' using errcode = '22023';
+  end if;
+
+  select * into v_payout from public.creator_payouts where id=p_payout_id for update;
+  if not found then raise exception 'Payout request not found.' using errcode = 'P0002'; end if;
+  select * into v_job from public.creator_payout_jobs where payout_id=p_payout_id for update;
+  if not found then raise exception 'Payout job not found.' using errcode = 'P0002'; end if;
+
+  if v_payout.payout_channel <> 'M-Pesa_Daraja'
+    or v_payout.status <> 'processing'
+    or v_job.status <> 'needs_review' then
+    raise exception 'Only ambiguous M-Pesa payouts awaiting reconciliation can be resolved.' using errcode = '22023';
+  end if;
+
+  if p_decision='completed' then
+    update public.creator_payouts
+    set status='completed', provider_reference=btrim(p_payment_reference), completed_at=now()
+    where id=p_payout_id;
+    update public.creator_payout_jobs
+    set status='succeeded', locked_at=null, locked_by=null,
+        last_error_code=null, last_error_message=null, completed_at=now(), updated_at=now()
+    where payout_id=p_payout_id;
+  else
+    update public.creator_wallets
+    set available_balance=available_balance+v_payout.amount, updated_at=now()
+    where creator_id=v_payout.creator_id and currency='KES';
+    if not found then raise exception 'Creator wallet could not be restored.'; end if;
+    update public.creator_payouts set status='failed', completed_at=now() where id=p_payout_id;
+    update public.creator_payout_jobs
+    set status='failed', locked_at=null, locked_by=null,
+        last_error_code='admin_reconciled_failure',
+        last_error_message=left(btrim(p_admin_note),2000),
+        completed_at=now(), updated_at=now()
+    where payout_id=p_payout_id;
+  end if;
+
+  insert into public.platform_admin_audit_logs(
+    actor_id, action, category, target_type, target_id, summary, metadata
+  ) values (
+    p_admin_user_id,
+    case when p_decision='completed' then 'creator_mpesa_payout_reconciled_completed'
+         else 'creator_mpesa_payout_reconciled_failed' end,
+    'finance', 'creator_payout', p_payout_id::text,
+    'Ambiguous creator M-Pesa payout reconciled by an administrator.',
+    jsonb_build_object(
+      'creator_id',v_payout.creator_id,
+      'amount_kes',v_payout.amount,
+      'decision',p_decision,
+      'payment_reference',case when p_decision='completed' then btrim(p_payment_reference) else null end,
+      'admin_note',btrim(p_admin_note),
+      'funds_restored_kes',case when p_decision='failed' then v_payout.amount else 0 end
+    )
+  );
+  return jsonb_build_object('success',true,'payout_id',p_payout_id,'status',p_decision);
+end;
+$$;
+
+revoke all on function public.admin_reconcile_creator_mpesa_payout(uuid,uuid,text,text,text) from public, anon, authenticated;
+grant execute on function public.admin_reconcile_creator_mpesa_payout(uuid,uuid,text,text,text) to service_role;
