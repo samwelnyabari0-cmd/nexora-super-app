@@ -192,6 +192,99 @@ export const Route = createFileRoute(
           }
         }
 
+        // Creator monetization payments are verified and credited server-side.
+        // The database processor is idempotent, so duplicate Paystack deliveries are safe.
+        if (reference.startsWith("nx-cmon-")) {
+          try {
+            const verifyResponse = await fetch(
+              `${PAYSTACK_API}/transaction/verify/${encodeURIComponent(reference)}`,
+              { headers: { Authorization: `Bearer ${paystackKey}` }, cache: "no-store" }
+            );
+            if (!verifyResponse.ok) {
+              return new Response("Could not verify creator payment", { status: 502 });
+            }
+
+            const verifyPayload = await verifyResponse.json() as {
+              status?: boolean;
+              data?: PaystackTransaction;
+            };
+            const tx = verifyPayload.data;
+            const metadata = tx?.metadata ?? {};
+            const actualKobo = Number(tx?.amount);
+            const expectedKobo = Number(metadata.expected_amount_kobo);
+            const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+            if (
+              verifyPayload.status !== true ||
+              tx?.status !== "success" ||
+              tx.reference !== reference ||
+              tx.currency !== "KES" ||
+              event.data?.currency !== "KES" ||
+              Number(event.data?.amount) !== actualKobo ||
+              !Number.isSafeInteger(actualKobo) ||
+              actualKobo <= 0 ||
+              !Number.isSafeInteger(expectedKobo) ||
+              expectedKobo !== actualKobo ||
+              metadata.app !== "nexora" ||
+              metadata.kind !== "creator_monetization" ||
+              metadata.transaction_reference !== reference ||
+              typeof metadata.payment_id !== "string" ||
+              !uuidPattern.test(metadata.payment_id) ||
+              typeof metadata.subscriber_id !== "string" ||
+              !uuidPattern.test(metadata.subscriber_id) ||
+              typeof metadata.creator_id !== "string" ||
+              !uuidPattern.test(metadata.creator_id)
+            ) {
+              console.error("[Paystack] Creator monetization transaction details did not match");
+              return new Response("Creator payment details did not match", { status: 400 });
+            }
+
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const admin = supabaseAdmin as any;
+            const { data: payment, error: paymentError } = await admin
+              .from("creator_monetization_payments")
+              .select("id,subscriber_id,creator_id,amount_kes,gateway_reference,status")
+              .eq("transaction_reference", reference)
+              .maybeSingle();
+
+            if (paymentError) throw paymentError;
+            if (
+              !payment ||
+              payment.id !== metadata.payment_id ||
+              payment.subscriber_id !== metadata.subscriber_id ||
+              payment.creator_id !== metadata.creator_id ||
+              payment.gateway_reference !== reference ||
+              Math.round(Number(payment.amount_kes) * 100) !== actualKobo
+            ) {
+              console.error("[Paystack] Creator payment record did not match verified transaction");
+              return new Response("Creator payment record did not match", { status: 400 });
+            }
+
+            const { data: result, error: processError } = await admin.rpc(
+              "process_creator_monetization_payment",
+              {
+                p_transaction_reference: reference,
+                p_gateway_reference: tx.reference,
+                p_verified_amount_kes: actualKobo / 100,
+              }
+            );
+
+            if (processError) throw processError;
+            if (!result?.success) {
+              throw new Error("Creator payment processor did not confirm success.");
+            }
+
+            return Response.json({
+              received: true,
+              processed: true,
+              alreadyProcessed: Boolean(result.already_processed),
+            });
+          } catch (error) {
+            console.error("[Paystack] Creator monetization webhook processing failed", error);
+            return new Response("Creator payment processing failed", { status: 500 });
+          }
+        }
+
         if (!reference.startsWith("nx-sub-")) return Response.json({ received: true });
 
         try {
