@@ -64,7 +64,7 @@ function WalletPage() {
         (supabase as any).from("user_follows").select("follower_id", { count: "exact", head: true }).eq("following_id", user.id),
         (supabase as any).from("posts").select("id,created_at,audience").eq("author_id", user.id),
         (supabase as any).from("creator_payouts").select("id,amount,fee,currency,payout_channel,destination_last4,status,created_at,completed_at,creator_payout_jobs(status)").eq("creator_id", user.id).order("created_at", { ascending: false }).limit(20),
-        (supabase as any).from("creator_earnings_ledger").select("id,gross_amount_kes,platform_fee_kes,creator_amount_kes,created_at").eq("creator_id", user.id).order("created_at", { ascending: false }).limit(20),
+        (supabase as any).from("creator_earnings_ledger").select("id,gross_amount_kes,platform_fee_kes,creator_amount_kes,created_at").eq("creator_id", user.id).order("created_at", { ascending: false }).limit(1000),
       ]);
       if (!active) return;
       if (creatorPayoutHistory.error || creatorEarningsHistory.error) {
@@ -123,6 +123,28 @@ function WalletPage() {
   const liveBalance = currency === "KES" && creatorWallet ? creatorWallet.available_balance : balances[currency] ?? 0;
   const livePending = currency === "KES" ? creatorWallet?.pending_balance ?? 0 : 0;
   const liveTxns = walletRows.filter((row) => row.currency === currency);
+  const creatorAnalytics = useMemo(() => {
+    const now = Date.now();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayStart = today.getTime();
+    const weekStart = now - 7 * 86400000;
+    const monthStart = now - 30 * 86400000;
+    const sumSince = (start: number) => creatorEarnings.reduce((sum, row) => new Date(row.created_at).getTime() >= start ? sum + row.creator_amount_kes : sum, 0);
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - (6 - index));
+      const start = date.getTime();
+      const end = start + 86400000;
+      const amount = creatorEarnings.reduce((sum, row) => {
+        const time = new Date(row.created_at).getTime();
+        return time >= start && time < end ? sum + row.creator_amount_kes : sum;
+      }, 0);
+      return { label: date.toLocaleDateString(undefined, { weekday: "short" }), amount };
+    });
+    return { today: sumSince(todayStart), week: sumSince(weekStart), month: sumSince(monthStart), days, maxDay: Math.max(1, ...days.map((day) => day.amount)) };
+  }, [creatorEarnings]);
   const n = Number(amt);
   const transferError = !to.trim() ? "Enter a recipient" : !(n > 0) ? "Enter an amount" : n > liveBalance ? "Insufficient verified balance" : "";
   const requirements = useMemo(() => [
@@ -180,6 +202,16 @@ function WalletPage() {
           {walletLoading && <p className="py-5 text-center text-sm text-muted-foreground">Loading verified transactions…</p>}
           {!walletLoading && liveTxns.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">No verified {currency} transactions yet.</p>}
           <ul className="divide-y divide-border">{liveTxns.slice(0, 8).map((t) => <li key={t.id} className="flex items-center gap-3 py-3"><span className={t.kind === "in" ? "rounded-full bg-emerald-500/15 p-2 text-emerald-400" : "rounded-full bg-muted p-2"}>{t.kind === "in" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{t.label}</p><p className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p></div><p className={`text-right text-sm font-semibold ${t.kind === "in" ? "text-emerald-400" : ""}`}>{t.kind === "in" ? "+" : "−"}{formatCurrency(t.amount, currency)}</p></li>)}</ul>
+        </Panel>
+        <Panel className="space-y-4">
+          <div><p className="font-semibold">Earnings analytics</p><p className="mt-1 text-xs text-muted-foreground">Creator net earnings from recorded ledger entries</p></div>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-xl bg-muted/50 p-3"><p className="text-[10px] text-muted-foreground">Today</p><p className="mt-1 text-sm font-semibold">{formatCurrency(creatorAnalytics.today, "KES")}</p></div>
+            <div className="rounded-xl bg-muted/50 p-3"><p className="text-[10px] text-muted-foreground">7 days</p><p className="mt-1 text-sm font-semibold">{formatCurrency(creatorAnalytics.week, "KES")}</p></div>
+            <div className="rounded-xl bg-muted/50 p-3"><p className="text-[10px] text-muted-foreground">30 days</p><p className="mt-1 text-sm font-semibold">{formatCurrency(creatorAnalytics.month, "KES")}</p></div>
+          </div>
+          <div className="pt-1"><p className="mb-3 text-xs font-medium text-muted-foreground">Daily net earnings · last 7 days</p><div className="grid grid-cols-7 items-end gap-2">{creatorAnalytics.days.map((day) => <div key={day.label} className="flex min-w-0 flex-col items-center gap-2"><div className="flex h-20 w-full items-end overflow-hidden rounded-md bg-muted/60"><div className="w-full rounded-t-sm bg-gradient-to-t from-emerald-600 to-emerald-300" style={{ height: day.amount > 0 ? `${Math.max(5, day.amount / creatorAnalytics.maxDay * 100)}%` : "2px" }} /></div><span className="text-[10px] text-muted-foreground">{day.label}</span></div>)}</div></div>
+          <p className="text-[10px] text-muted-foreground">Based on the latest 1,000 ledger entries loaded for this account. This is historical reporting, not a forecast.</p>
         </Panel>
         <Panel className="space-y-4">
           <div><p className="font-semibold">Creator earnings history</p><p className="mt-1 text-xs text-muted-foreground">Verified creator share, platform fees and gross payment amounts.</p></div>
