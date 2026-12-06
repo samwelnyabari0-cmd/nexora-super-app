@@ -32,6 +32,9 @@ function WalletPage() {
   const [tab, setTab] = useState<Tab>("active");
   const [currency, setCurrency] = useState<(typeof CURRENCIES)[number]>("KES");
   const [walletRows, setWalletRows] = useState<Array<{ id: string; kind: string; amount: number; label: string; created_at: string; currency: string }>>([]);
+  const [creatorPayouts, setCreatorPayouts] = useState<Array<{ id: string; amount: number; fee: number; currency: string; payout_channel: string; destination_last4: string | null; status: string; created_at: string; completed_at: string | null; job_status: string | null }>>([]);
+  const [creatorEarnings, setCreatorEarnings] = useState<Array<{ id: string; gross_amount_kes: number; platform_fee_kes: number; creator_amount_kes: number; created_at: string }>>([]);
+  const [creatorHistoryError, setCreatorHistoryError] = useState("");
   const [creatorWallet, setCreatorWallet] = useState<{ available_balance: number; pending_balance: number; currency: string } | null>(null);
   const [payoutDestination, setPayoutDestination] = useState<{ provider: string; destination_last4: string | null; is_verified: boolean; is_default: boolean; provider_validation_status: string | null } | null>(null);
   const [earningsTotal, setEarningsTotal] = useState(0);
@@ -50,7 +53,7 @@ function WalletPage() {
     const load = async () => {
       if (!user) { setWalletRows([]); setWalletLoading(false); return; }
       setWalletLoading(true);
-      const [txns, creatorBalance, destination, earnings, subscriptions, application, profile, follows, posts] = await Promise.all([
+      const [txns, creatorBalance, destination, earnings, subscriptions, application, profile, follows, posts, creatorPayoutHistory, creatorEarningsHistory] = await Promise.all([
         (supabase as any).from("wallet_txns").select("id,kind,amount,label,created_at,currency").eq("user_id", user.id).eq("status", "completed").not("verified_at", "is", null).order("created_at", { ascending: false }),
         (supabase as any).from("creator_wallets").select("available_balance,pending_balance,currency").eq("creator_id", user.id).maybeSingle(),
         (supabase as any).from("creator_payout_destinations").select("provider,destination_last4,is_verified,is_default,provider_validation_status").eq("creator_id", user.id).eq("is_default", true).maybeSingle(),
@@ -60,8 +63,24 @@ function WalletPage() {
         (supabase as any).from("profiles").select("account_type,created_at").eq("id", user.id).maybeSingle(),
         (supabase as any).from("user_follows").select("follower_id", { count: "exact", head: true }).eq("following_id", user.id),
         (supabase as any).from("posts").select("id,created_at,audience").eq("author_id", user.id),
+        (supabase as any).from("creator_payouts").select("id,amount,fee,currency,payout_channel,destination_last4,status,created_at,completed_at,creator_payout_jobs(status)").eq("creator_id", user.id).order("created_at", { ascending: false }).limit(20),
+        (supabase as any).from("creator_earnings_ledger").select("id,gross_amount_kes,platform_fee_kes,creator_amount_kes,created_at").eq("creator_id", user.id).order("created_at", { ascending: false }).limit(20),
       ]);
       if (!active) return;
+      if (creatorPayoutHistory.error || creatorEarningsHistory.error) {
+        console.error("Could not load creator finance history:", creatorPayoutHistory.error?.message, creatorEarningsHistory.error?.message);
+        setCreatorHistoryError("Some creator finance history could not be loaded. Refresh to try again.");
+      } else {
+        setCreatorHistoryError("");
+        setCreatorPayouts((creatorPayoutHistory.data ?? []).map((row: any) => ({
+          ...row, amount: Number(row.amount ?? 0), fee: Number(row.fee ?? 0),
+          job_status: Array.isArray(row.creator_payout_jobs) ? row.creator_payout_jobs[0]?.status ?? null : row.creator_payout_jobs?.status ?? null,
+        })));
+        setCreatorEarnings((creatorEarningsHistory.data ?? []).map((row: any) => ({
+          ...row, gross_amount_kes: Number(row.gross_amount_kes ?? 0),
+          platform_fee_kes: Number(row.platform_fee_kes ?? 0), creator_amount_kes: Number(row.creator_amount_kes ?? 0),
+        })));
+      }
       if (txns.error) {
         console.error("Could not load verified wallet transactions:", txns.error.message);
         setWalletError("Could not load your verified wallet transactions. Please refresh.");
@@ -161,6 +180,14 @@ function WalletPage() {
           {walletLoading && <p className="py-5 text-center text-sm text-muted-foreground">Loading verified transactions…</p>}
           {!walletLoading && liveTxns.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">No verified {currency} transactions yet.</p>}
           <ul className="divide-y divide-border">{liveTxns.slice(0, 8).map((t) => <li key={t.id} className="flex items-center gap-3 py-3"><span className={t.kind === "in" ? "rounded-full bg-emerald-500/15 p-2 text-emerald-400" : "rounded-full bg-muted p-2"}>{t.kind === "in" ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{t.label}</p><p className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString()}</p></div><p className={`text-right text-sm font-semibold ${t.kind === "in" ? "text-emerald-400" : ""}`}>{t.kind === "in" ? "+" : "−"}{formatCurrency(t.amount, currency)}</p></li>)}</ul>
+        </Panel>
+        <Panel className="space-y-4">
+          <div><p className="font-semibold">Creator earnings history</p><p className="mt-1 text-xs text-muted-foreground">Verified creator share, platform fees and gross payment amounts.</p></div>
+          {creatorHistoryError && <p role="alert" className="text-xs text-destructive">{creatorHistoryError}</p>}
+          {creatorEarnings.length === 0 ? <p className="py-3 text-center text-xs text-muted-foreground">No verified creator earnings recorded yet.</p> : <ul className="divide-y divide-border">{creatorEarnings.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div className="min-w-0"><p className="text-sm font-medium">Creator revenue</p><p className="text-[11px] text-muted-foreground">{new Date(row.created_at).toLocaleString()}</p><p className="mt-1 text-[10px] text-muted-foreground">Gross {formatCurrency(row.gross_amount_kes, "KES")} · Fee {formatCurrency(row.platform_fee_kes, "KES")}</p></div><p className="text-sm font-semibold text-emerald-400">+{formatCurrency(row.creator_amount_kes, "KES")}</p></li>)}</ul>}
+          <div className="border-t pt-3"><p className="font-semibold">Withdrawal requests</p><p className="mt-1 text-xs text-muted-foreground">Requests are reserved for review; no automatic transfer is currently enabled.</p>
+            {creatorPayouts.length === 0 ? <p className="py-3 text-center text-xs text-muted-foreground">No withdrawal requests yet.</p> : <ul className="divide-y divide-border">{creatorPayouts.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3"><div className="min-w-0"><p className="text-sm font-medium">{row.payout_channel} ·•••• {row.destination_last4 ?? "••••"}</p><p className="text-[11px] text-muted-foreground">{new Date(row.created_at).toLocaleString()} · {(row.job_status ?? row.status).replaceAll("_", " ")}</p></div><p className="text-sm font-semibold">{formatCurrency(row.amount, "KES")}</p></li>)}</ul>}
+          </div>
         </Panel>
         <div className="grid gap-3 sm:grid-cols-2">
           <Panel className="min-w-0 overflow-hidden space-y-3"><p className="flex items-center gap-2 font-semibold"><TrendingUp className="h-4 w-4 text-emerald-400" /> Add funds</p><p className="text-xs text-muted-foreground">Top up your Nexora wallet using supported payment methods.</p><PaystackTopUp /></Panel>
