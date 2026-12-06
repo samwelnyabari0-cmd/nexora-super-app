@@ -108,6 +108,9 @@ Deno.serve(async (req: Request) => {
         destination.provider !== "M-Pesa_Daraja" || destination.encryption_key_version !== "v1") {
       throw new Error("The approved payout destination is unavailable or no longer verified.");
     }
+    if (!Number.isInteger(Number(job.amount)) || Number(job.amount) < 1) {
+      throw new Error("Safaricom B2C requires a positive whole-KES amount.");
+    }
     const phone = await decryptPhone(destination.encrypted_account, encryptionKey!);
 
     const tokenResponse = await fetch("https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials", {
