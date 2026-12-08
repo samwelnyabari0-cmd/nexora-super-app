@@ -11,6 +11,8 @@ type KycStatus = "unverified" | "pending" | "verified" | "rejected";
 type SelectedFiles = Record<Side, File | null>;
 type Previews = Record<Side, string | null>;
 
+const KYC_SUBMISSIONS_ENABLED = import.meta.env.VITE_KYC_SUBMISSIONS_ENABLED === "true";
+
 export function PlatformSafetyControls() {
   const [selectedCategory, setSelectedCategory] = useState(categories[0]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -64,6 +66,10 @@ export function PlatformSafetyControls() {
 
   async function submitKyc(event: React.FormEvent) {
     event.preventDefault();
+    if (!KYC_SUBMISSIONS_ENABLED) {
+      toast.error("KYC submissions are temporarily unavailable.");
+      return;
+    }
     if (!files.front) {
       toast.error("Add the front of your document before submitting.");
       return;
@@ -121,11 +127,13 @@ export function PlatformSafetyControls() {
       <div className="grid gap-3 md:grid-cols-2">
         <article className="rounded-xl border bg-background/70 p-3">
           <div className="flex items-center gap-2"><FileCheck2 className="h-4 w-4 text-emerald-300" /><h4 className="text-sm font-semibold">KYC identity verification</h4></div>
-          <p className="mt-2 text-xs text-muted-foreground">Government ID or passport approval is required before Tier A/B cash withdrawals.</p>
-          {kycStatus === "unverified" && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Submit ID for review</Button>}
+          <p className="mt-2 text-xs text-muted-foreground">Identity and verified 18+ age are part of payout eligibility. Additional account-standing and payout-destination checks also apply.</p>
+          {kycStatus === "unverified" && KYC_SUBMISSIONS_ENABLED && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Submit ID for review</Button>}
+          {kycStatus === "unverified" && !KYC_SUBMISSIONS_ENABLED && <p className="mt-3 text-xs text-amber-300">Identity submissions are temporarily unavailable while Nexora completes its privacy notice and document-retention safeguards.</p>}
           {kycStatus === "pending" && <p className="mt-3 flex items-center gap-2 text-xs text-amber-300"><BadgeCheck className="h-4 w-4" /> Review pending</p>}
           {kycStatus === "rejected" && <p className="mt-3 text-xs text-rose-300">Your previous submission was not approved. You can submit updated documents for another review.</p>}
-          {kycStatus === "rejected" && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Resubmit ID for review</Button>}
+          {kycStatus === "rejected" && KYC_SUBMISSIONS_ENABLED && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Resubmit ID for review</Button>}
+          {kycStatus === "rejected" && !KYC_SUBMISSIONS_ENABLED && <p className="mt-3 text-xs text-amber-300">Resubmissions are temporarily paused while Nexora completes its privacy and retention safeguards.</p>}
           {kycStatus === "verified" && <p className="mt-3 flex items-center gap-2 text-xs text-emerald-300"><BadgeCheck className="h-4 w-4" /> Identity verified</p>}
         </article>
         <article className="rounded-xl border bg-background/70 p-3">
