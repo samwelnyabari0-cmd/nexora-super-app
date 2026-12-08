@@ -80,3 +80,76 @@ create index if not exists kyc_review_audit_logs_verification_created_idx
 alter table public.kyc_review_audit_logs enable row level security;
 revoke all on public.kyc_review_audit_logs from anon, authenticated;
 grant all on public.kyc_review_audit_logs to service_role;
+
+
+-- Atomic reviewer decision + audit. Only the service-role-backed Admin API may call this.
+create or replace function public.review_kyc_verification(
+  p_verification_id uuid,
+  p_reviewer_id uuid,
+  p_decision text,
+  p_age_assurance_status text,
+  p_reason_code text default null,
+  p_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_record public.kyc_verifications%rowtype;
+  v_new_status text;
+begin
+  if not public.is_platform_super_admin(p_reviewer_id) then
+    raise exception 'Super Admin permission required';
+  end if;
+  if p_decision not in ('approved','rejected') then
+    raise exception 'Invalid KYC decision';
+  end if;
+  if p_age_assurance_status not in ('verified_18_plus','under_18','review_required','not_verified') then
+    raise exception 'Invalid age assurance decision';
+  end if;
+  if p_decision = 'approved' and p_age_assurance_status not in ('verified_18_plus','under_18') then
+    raise exception 'An approval requires the reviewer to record the age result from the identity document';
+  end if;
+  if p_note is not null and char_length(p_note) > 2000 then
+    raise exception 'Review note is too long';
+  end if;
+
+  select * into v_record
+  from public.kyc_verifications
+  where id = p_verification_id
+  for update;
+  if not found then raise exception 'KYC submission not found'; end if;
+  if v_record.status <> 'pending' then raise exception 'Only pending submissions can be reviewed'; end if;
+
+  v_new_status := case when p_decision = 'approved' then 'verified' else 'rejected' end;
+
+  update public.kyc_verifications
+  set status = v_new_status,
+      age_assurance_status = p_age_assurance_status,
+      reviewed_by = p_reviewer_id,
+      reviewed_at = now(),
+      review_note = nullif(btrim(p_note), ''),
+      rejection_reason_code = case when p_decision = 'rejected' then nullif(btrim(p_reason_code), '') else null end
+  where id = p_verification_id;
+
+  insert into public.kyc_review_audit_logs (
+    verification_id, subject_user_id, reviewer_id, action, previous_status,
+    new_status, age_assurance_status, reason_code, note
+  ) values (
+    p_verification_id, v_record.user_id, p_reviewer_id, p_decision, v_record.status,
+    v_new_status, p_age_assurance_status, nullif(btrim(p_reason_code), ''), nullif(btrim(p_note), '')
+  );
+
+  return jsonb_build_object(
+    'verification_id', p_verification_id,
+    'user_id', v_record.user_id,
+    'status', v_new_status,
+    'age_assurance_status', p_age_assurance_status
+  );
+end;
+$$;
+
+revoke all on function public.review_kyc_verification(uuid,uuid,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.review_kyc_verification(uuid,uuid,text,text,text,text) to service_role;
