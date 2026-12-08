@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.mpesa-b2c-timeout]
 verify_jwt = false
+
+[functions.kyc-document-retention]
+verify_jwt = false
