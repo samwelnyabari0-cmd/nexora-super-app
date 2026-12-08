@@ -13,14 +13,6 @@ import {
   saveMarketplaceCampaignDraft,
 } from "@/lib/creator-marketplace.functions";
 
-type BrandData = {
-  business_id: string;
-  brand_name: string;
-  description: string;
-  website_url: string | null;
-  topic_tags: string[];
-};
-
 type Campaign = {
   id: string;
   title: string;
@@ -45,7 +37,6 @@ export function BrandMarketplace() {
   const [accountType, setAccountType] = useState("personal");
   const [featureEnabled, setFeatureEnabled] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState("not_submitted");
-  const [brand, setBrand] = useState<BrandData | null>(null);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [brandName, setBrandName] = useState("");
   const [brandDescription, setBrandDescription] = useState("");
@@ -65,7 +56,6 @@ export function BrandMarketplace() {
       setAccountType(result.accountType);
       setFeatureEnabled(result.featureEnabled);
       setApprovalStatus(result.approval.status);
-      setBrand(result.brand);
       setBrandName(result.brand?.brand_name ?? result.displayName ?? "");
       setBrandDescription(result.brand?.description ?? "");
       setWebsiteUrl(result.brand?.website_url ?? "");
@@ -91,7 +81,6 @@ export function BrandMarketplace() {
       const result = await saveBrand({
         data: { brandName, description: brandDescription, websiteUrl, topicTags: [] },
       });
-      setBrand(result.brand);
       toast.success("Brand profile saved.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save brand profile.");
