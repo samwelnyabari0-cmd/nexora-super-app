@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
-import { evaluateCreatorMarketplaceEligibility, type CreatorMarketplaceEligibilitySnapshot } from "./authorization";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  assertApprovedMarketplaceBrand,
+  assertMarketplaceEnabled,
+  evaluateCreatorMarketplaceEligibility,
+  type CreatorMarketplaceEligibilitySnapshot,
+} from "./authorization";
+
+const adminFrom = vi.fn();
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: { from: (...args: unknown[]) => adminFrom(...args) },
+}));
 
 const eligibleSnapshot: CreatorMarketplaceEligibilitySnapshot = {
   accountType: "creator",
@@ -36,5 +46,43 @@ describe("Creator Marketplace eligibility", () => {
       new Date("2026-12-08T00:00:00.000Z"),
     );
     expect(result.eligible).toBe(false);
+  });
+});
+
+describe("Creator Marketplace feature and brand gates", () => {
+  beforeEach(() => adminFrom.mockReset());
+
+  it("fails closed when the feature flag is off", async () => {
+    const supabase = {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { enabled: false }, error: null }) }) }) }),
+    };
+    await expect(assertMarketplaceEnabled(supabase)).rejects.toThrow("currently unavailable");
+  });
+
+  it("fails closed when the feature flag cannot be read", async () => {
+    const supabase = {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: new Error("offline") }) }) }) }),
+    };
+    await expect(assertMarketplaceEnabled(supabase)).rejects.toThrow("currently unavailable");
+  });
+
+  it("does not treat a Business account as an approved marketplace brand", async () => {
+    const supabase = {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { account_type: "business" }, error: null }) }) }) }),
+    };
+    adminFrom.mockReturnValue({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { status: "pending" }, error: null }) }) }),
+    });
+    await expect(assertApprovedMarketplaceBrand("business-id", supabase)).rejects.toThrow("must be approved");
+  });
+
+  it("fails closed if the trusted approval record cannot be read", async () => {
+    const supabase = {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { account_type: "business" }, error: null }) }) }) }),
+    };
+    adminFrom.mockReturnValue({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: new Error("offline") }) }) }),
+    });
+    await expect(assertApprovedMarketplaceBrand("business-id", supabase)).rejects.toThrow("must be approved");
   });
 });
