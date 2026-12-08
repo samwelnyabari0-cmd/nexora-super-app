@@ -192,3 +192,44 @@ Provider marketing coverage is not a substitute for written confirmation of the 
 ### Migration-history caution
 
 The live Supabase migration history reports Marketplace migrations at `20261208102326` (setup foundation), `20261208105833` (brand approvals), `20261208110503` (campaign workflows), and `20261208111958` (creator discovery). The repository copy inspected for campaign workflows is named `20261208150000_creator_marketplace_campaign_workflows.sql`. This timestamp/name mismatch must be reconciled against the full repository migration directory and deployed migration ledger before any Stage 3 DDL is authored or applied. Do not re-run or rename already-applied production migrations.
+
+
+## Task 1 audit update — 2026-12-08 (second pass)
+
+### KYC storage and lifecycle findings
+
+- The current R2 helper exposes only upload-URL creation and upload completion. The inspected src/lib/kyc-r2.functions.ts contains no signed-read, object-delete, retention, or data-subject deletion operation. The full application-wide deletion lifecycle still needs a repository-wide trace before any claim that KYC objects are purged.
+- Production kyc_verifications remains a minimal metadata table. Its RLS policies allow users to insert and select their own rows, plus the suspended-account restriction. Do not let clients write normalized provider decisions or review outcomes when adding provider-backed checks.
+- Production Storage also has a kyc-documents bucket with own-folder INSERT and SELECT policies; the inspected policy set has no corresponding user DELETE policy. This is distinct from the Cloudflare R2 path used by the current helper and must not be assumed to be the same storage lifecycle.
+- No identity objects or document contents were accessed. The next audit must map every front_path/back_path reference, bucket usage, account deletion handler, R2 lifecycle rule, and any administrative evidence reader before changing retention or deletion behavior.
+
+### Age, contact, standing, and payout checks
+
+- The current account-health model explicitly treats age assurance as a separate age_safety area and reports it as not_verified until a dedicated age-assurance process exists. The evaluate_account_health function does not verify a person's age.
+- The account-health contact signal is true when either email or phone is confirmed. That is suitable only as a general contact signal; it does not satisfy the paid Marketplace rule requiring both verified email and verified phone.
+- The creator Marketplace page presents email verification, phone verification, KYC, payout method/Wallet, age 18+, and account-standing as separate prerequisites. Preserve the separate server-side checks; do not infer them from the UI.
+- creator_payout_destinations stores encrypted account data, a masked last-four value, is_verified, verification timestamps, and provider-validation metadata. A separate creator_payout_destination_reviews table records reviewer, decision, note, and ownership confirmation. Payout readiness must consume the authoritative verified destination state and must not be inferred from a submitted destination alone.
+- The inspected Paystack creator monetization initializer checks the creator application status and the existence of a kyc_verifications row with status='verified'. It does not, in that inspected path, enforce the full Stage 3 combination of age 18+, both contact confirmations, current account standing, business/representative checks, verified payout destination, and Marketplace approval. This existing monetization flow is not a substitute for the new Marketplace policy gate.
+
+### Admin audit and approval findings
+
+- Nexora Admin has a central audit-log reader that reads platform_admin_audit_logs and moderation_audit_logs and merges up to 500 rows from each source. The endpoint itself is bounded but currently uses fixed limits rather than cursor pagination.
+- The inspected POST /api/admin/marketplace-brand-approvals writes the authoritative approval row through the service-role client and records reviewer fields on that row. It does not insert a corresponding platform_admin_audit_logs event in the inspected handler. Marketplace approve/reject/revoke actions therefore need an explicit append-only audit event as part of the future Admin write transaction or a database-side audited function/trigger.
+- The Admin queue still requests up to 500 Business profiles and displays all statuses. It must become a server-paginated exception queue before scale; do not simply raise the 500-row limit.
+
+### Migration-history reconciliation status
+
+- The production migration ledger and repository filenames have matching Marketplace migration names, but their numeric timestamp prefixes differ: production ledger versions are 20261208102326, 20261208105833, 20261208110503, and 20261208111958; repository files use 20261208110000, 20261208120000, 20261208150000, and 20261208160000 respectively.
+- This is a verified timestamp/version drift, not a reason to re-run the migrations. Before authoring Stage 3 DDL, establish which exact SQL content was applied for each ledger entry (compare deployed schema/function definitions and repository migration content), then record a safe forward-only migration naming convention. Never rename or replay applied production migrations.
+
+### Task 1 status after second pass
+
+- [x] Confirmed current KYC table columns and user-facing RLS boundaries.
+- [x] Inspected current R2 helper: upload only; read/delete/retention not implemented in that helper.
+- [x] Inspected account-health age/contact semantics and payout destination data model.
+- [x] Inspected Admin audit reader and Marketplace approval write handler; identified missing explicit Marketplace audit event.
+- [x] Compared production Marketplace migration ledger names/versions with repository filenames; timestamp drift confirmed.
+- [ ] Complete repository-wide KYC object deletion/retention trace and identify any admin evidence reader.
+- [ ] Compare exact applied Marketplace SQL definitions with repository migration files before writing new DDL.
+
+No production schema, storage policy, feature flag, provider configuration, or application code was changed in this second audit pass.
