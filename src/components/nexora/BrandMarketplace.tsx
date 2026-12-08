@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, BriefcaseBusiness, Loader2, Megaphone, ShieldCheck, Store } from "lucide-react";
 import { toast } from "sonner";
@@ -58,7 +58,7 @@ export function BrandMarketplace() {
   const [visibility, setVisibility] = useState<"public" | "invitation_only">("public");
   const [deadline, setDeadline] = useState("");
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const result = await loadBrand();
@@ -80,9 +80,9 @@ export function BrandMarketplace() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [loadBrand, loadCampaigns]);
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   async function saveBrandProfile() {
     if (brandName.trim().length < 2) return toast.error("Enter your brand or business name.");
