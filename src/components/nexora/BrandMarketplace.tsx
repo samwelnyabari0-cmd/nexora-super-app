@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, BriefcaseBusiness, Loader2, Megaphone, ShieldCheck, Store } from "lucide-react";
+import { BadgeCheck, BriefcaseBusiness, Loader2, Megaphone, ShieldCheck, Store, Users, UserPlus, Inbox } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,12 @@ import {
   saveMarketplaceBrandProfile,
   saveMarketplaceCampaignDraft,
 } from "@/lib/creator-marketplace.functions";
+import {
+  listEligibleMarketplaceCreators,
+  listMarketplaceApplicationsForMyBrand,
+  reviewMarketplaceApplication,
+  sendMarketplaceInvitation,
+} from "@/lib/creator-marketplace-opportunities.functions";
 
 type Campaign = {
   id: string;
@@ -30,6 +36,10 @@ export function BrandMarketplace() {
   const saveBrand = useServerFn(saveMarketplaceBrandProfile);
   const saveDraft = useServerFn(saveMarketplaceCampaignDraft);
   const publish = useServerFn(publishMarketplaceCampaign);
+  const loadCreators = useServerFn(listEligibleMarketplaceCreators);
+  const loadApplications = useServerFn(listMarketplaceApplicationsForMyBrand);
+  const sendInvite = useServerFn(sendMarketplaceInvitation);
+  const reviewApplication = useServerFn(reviewMarketplaceApplication);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -38,6 +48,12 @@ export function BrandMarketplace() {
   const [featureEnabled, setFeatureEnabled] = useState(false);
   const [approvalStatus, setApprovalStatus] = useState("not_submitted");
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [creators, setCreators] = useState<any[]>([]);
+  const [applications, setApplications] = useState<any[]>([]);
+  const [selectedCampaignId, setSelectedCampaignId] = useState("");
+  const [inviteMessage, setInviteMessage] = useState("");
+  const [invitingId, setInvitingId] = useState<string | null>(null);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [brandName, setBrandName] = useState("");
   const [brandDescription, setBrandDescription] = useState("");
   const [websiteUrl, setWebsiteUrl] = useState("");
@@ -60,10 +76,17 @@ export function BrandMarketplace() {
       setBrandDescription(result.brand?.description ?? "");
       setWebsiteUrl(result.brand?.website_url ?? "");
       if (result.featureEnabled && result.approval.status === "approved" && result.accountType === "business") {
-        const campaignResult = await loadCampaigns();
+        const [campaignResult, creatorResult, applicationResult] = await Promise.all([
+          loadCampaigns(), loadCreators({ data: { limit: 30 } }), loadApplications(),
+        ]);
         setCampaigns(campaignResult.campaigns);
+        setCreators(creatorResult.creators);
+        setApplications(applicationResult.applications);
+        setSelectedCampaignId((current) => current || campaignResult.campaigns.find((item: Campaign) => item.status === "published")?.id || "");
       } else {
         setCampaigns([]);
+        setCreators([]);
+        setApplications([]);
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load Brand Marketplace.");
@@ -184,6 +207,27 @@ export function BrandMarketplace() {
               {campaigns.length === 0 ? <p className="rounded-xl border bg-background/50 p-3 text-xs text-muted-foreground">No campaign briefs yet.</p> : campaigns.map((campaign) => <article key={campaign.id} className="space-y-2 rounded-xl border bg-background/70 p-3">
                 <div className="flex items-start justify-between gap-2"><div><p className="text-sm font-semibold">{campaign.title}</p><p className="text-[11px] text-muted-foreground">{campaign.visibility === "public" ? "Public brief" : "Invitation only"} · {campaign.currency} {Number(campaign.budget_min).toLocaleString()}–{Number(campaign.budget_max).toLocaleString()}</p></div><span className="rounded-full bg-muted px-2 py-1 text-[10px] capitalize">{campaign.status}</span></div>
                 {campaign.status === "draft" && <Button type="button" size="sm" disabled={publishingId === campaign.id} onClick={() => void publishCampaign(campaign.id)}>{publishingId === campaign.id && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}Publish brief</Button>}
+              </article>)}
+            </div>
+
+            <div className="space-y-3 rounded-xl border bg-background/70 p-3">
+              <div className="flex items-center gap-2"><Users className="h-4 w-4 text-cyan-300" /><h4 className="text-sm font-semibold">Discover eligible creators</h4></div>
+              <p className="text-[11px] text-muted-foreground">Only creators meeting the 1,000-follower and public-profile requirements appear here.</p>
+              <label className="block space-y-1 text-xs text-muted-foreground">Invite them to campaign<select value={selectedCampaignId} onChange={event => setSelectedCampaignId(event.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground"><option value="">Select a published campaign</option>{campaigns.filter(item => item.status === "published").map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+              <Textarea value={inviteMessage} onChange={event => setInviteMessage(event.target.value)} maxLength={2000} placeholder="Optional private invitation message" />
+              {creators.length === 0 ? <p className="rounded-lg border p-3 text-xs text-muted-foreground">No creators currently meet all Marketplace eligibility requirements.</p> : creators.map((creator) => <div key={creator.user_id} className="flex items-center justify-between gap-3 border-t pt-3">
+                <div className="min-w-0"><p className="truncate text-sm font-semibold">{creator.display_name || creator.handle}</p><p className="truncate text-[11px] text-muted-foreground">@{creator.handle} · {creator.profile_category} · {Number(creator.follower_count).toLocaleString()} followers</p><p className="truncate text-[10px] text-muted-foreground">{(creator.topic_tags || []).join(" · ")}</p></div>
+                <Button type="button" size="sm" variant="outline" disabled={!selectedCampaignId || invitingId === creator.user_id} onClick={async () => { setInvitingId(creator.user_id); try { await sendInvite({ data: { campaignId: selectedCampaignId, creatorId: creator.user_id, message: inviteMessage, currency: "KES", offerAmount: null } }); toast.success("Private invitation sent."); setInviteMessage(""); await refresh(); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not send invitation."); } finally { setInvitingId(null); } }}><UserPlus className="mr-1 h-3.5 w-3.5" /> Invite</Button>
+              </div>)}
+            </div>
+
+            <div className="space-y-3 rounded-xl border bg-background/70 p-3">
+              <div className="flex items-center gap-2"><Inbox className="h-4 w-4 text-violet-300" /><h4 className="text-sm font-semibold">Applications received</h4></div>
+              {applications.length === 0 ? <p className="text-xs text-muted-foreground">No creator applications yet.</p> : applications.map((application) => <article key={application.id} className="space-y-2 border-t pt-3">
+                <div className="flex items-start justify-between gap-2"><div><p className="text-sm font-semibold">{application.creator?.display_name || application.creator?.handle || "Creator"}</p><p className="text-[11px] text-muted-foreground">@{application.creator?.handle || "creator"} · {application.campaign?.title || "Campaign"}</p></div><span className="rounded-full bg-muted px-2 py-1 text-[10px] capitalize">{application.status}</span></div>
+                <p className="whitespace-pre-wrap text-xs text-muted-foreground">{application.proposal}</p>
+                {application.proposed_rate !== null && <p className="text-xs font-semibold">Proposed rate: {application.proposed_currency} {Number(application.proposed_rate).toLocaleString()}</p>}
+                {["submitted", "shortlisted"].includes(application.status) && <div className="flex flex-wrap gap-2">{(["shortlisted", "accepted", "rejected"] as const).map(decision => <Button key={decision} type="button" size="sm" variant={decision === "accepted" ? "default" : "outline"} disabled={reviewingId === application.id} onClick={async () => { setReviewingId(application.id); try { await reviewApplication({ data: { applicationId: application.id, decision, response: "" } }); toast.success("Application " + decision + "."); await refresh(); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not review application."); } finally { setReviewingId(null); } }}>{decision}</Button>)}</div>}
               </article>)}
             </div>
           </> : <div className="rounded-xl border bg-background/50 p-3 text-xs text-muted-foreground">Campaign publishing, creator discovery and invitations require both an active Marketplace launch and independent Nexora Admin brand approval.</div>}
