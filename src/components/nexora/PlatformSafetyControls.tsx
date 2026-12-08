@@ -15,6 +15,9 @@ export function PlatformSafetyControls() {
   const [selectedCategory, setSelectedCategory] = useState(categories[0]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [docType, setDocType] = useState("national_id");
+  const [legalName, setLegalName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [consent, setConsent] = useState(false);
   const [files, setFiles] = useState<SelectedFiles>({ front: null, back: null });
   const [previews, setPreviews] = useState<Previews>({ front: null, back: null });
   const [isUploading, setIsUploading] = useState(false);
@@ -78,6 +81,10 @@ export function PlatformSafetyControls() {
           backKey: signed.back?.key ?? null,
           documentType: docType as "national_id" | "passport" | "drivers_license",
           category: selectedCategory as (typeof categories)[number],
+          legalName,
+          dateOfBirth,
+          consentVersion: "manual-kyc-v1",
+          consent,
         },
       });
       setKycStatus("pending");
@@ -126,6 +133,12 @@ export function PlatformSafetyControls() {
               <Button variant="ghost" size="icon" aria-label="Close" onClick={() => setIsModalOpen(false)}><X /></Button>
             </div>
             <form onSubmit={submitKyc} className="space-y-4 pt-4">
+              <label className="block text-xs font-medium">Full legal name (as shown on your document)
+                <input required minLength={2} maxLength={160} autoComplete="name" value={legalName} onChange={(event) => setLegalName(event.target.value)} className="mt-1 w-full rounded-lg border bg-background p-2.5 text-sm" />
+              </label>
+              <label className="block text-xs font-medium">Date of birth
+                <input required type="date" max={new Date().toISOString().slice(0, 10)} value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} className="mt-1 w-full rounded-lg border bg-background p-2.5 text-sm" />
+              </label>
               <label className="block text-xs font-medium">Document type
                 <select value={docType} onChange={(event) => setDocType(event.target.value)} className="mt-1 w-full rounded-lg border bg-background p-2.5 text-sm">
                   <option value="national_id">National ID Card</option>
@@ -142,10 +155,14 @@ export function PlatformSafetyControls() {
                 <DocumentDrop side="front" file={files.front} preview={previews.front} inputRef={frontInputRef} onSelect={selectFile} onRemove={removeFile} />
                 <DocumentDrop side="back" file={files.back} preview={previews.back} inputRef={backInputRef} onSelect={selectFile} onRemove={removeFile} optional={docType === "passport"} />
               </div>
-              <p className="text-xs text-muted-foreground">Documents upload directly to private Cloudflare R2 using short-lived signed URLs. Supabase stores only the verification record and object keys.</p>
+              <p className="text-xs text-muted-foreground">Your ID images are uploaded to private Cloudflare R2. Nexora stores your legal name and date of birth in a restricted verification record. We do not ask you to type your ID number.</p>
+              <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required className="mt-0.5" />
+                <span>I consent to Nexora processing my identity document, legal name and date of birth for manual identity and age review. Access is restricted to authorised reviewers and information is retained only as described in Nexora&apos;s verification privacy notice.</span>
+              </label>
               <div className="flex justify-end gap-2 border-t pt-3">
                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={!files.front || isUploading}>{isUploading ? "Uploading securely…" : "Submit for review"}</Button>
+                <Button type="submit" disabled={!files.front || !legalName.trim() || !dateOfBirth || !consent || isUploading}>{isUploading ? "Uploading securely…" : "Submit for review"}</Button>
               </div>
             </form>
           </div>
