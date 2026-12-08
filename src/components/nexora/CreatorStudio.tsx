@@ -77,7 +77,6 @@ export function CreatorStudio() {
       toast.error("Enter a valid Kenyan M-Pesa number.");
       return;
     }
-    }
     if (!normalizedConfirmation || normalizedPhone !== normalizedConfirmation) {
       toast.error("The M-Pesa numbers do not match. Check both entries.");
       return;
