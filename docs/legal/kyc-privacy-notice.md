@@ -6,12 +6,10 @@
 
 ## 1. Who is responsible
 
-Nexora's operating legal entity and its privacy contact must be identified here before this notice is published or identity documents are collected:
+- **Data controller:** Samwel Nyabari, operating Nexora under the trading name **S&D Nex**.
+- **Privacy contact:** [nexoratech@gmail.com](mailto:nexoratech@gmail.com)
 
-- **Data controller:** [Insert Nexora's registered legal entity name and address]
-- **Privacy contact:** [Insert monitored privacy email or support channel]
-
-Do not publish this notice with these placeholders. Nexora must provide a working contact route for privacy requests.
+S&D Nex is identified here as an operating/trading name, not as a claim that it is a registered company. The data controller's appropriate postal or physical contact details must be confirmed and added before publication.
 
 ## 2. Information collected
 
@@ -38,7 +36,7 @@ Identity verification alone does not guarantee access to payouts, monetisation o
 
 Identity document images are intended to be stored in a private Cloudflare R2 bucket. Verification metadata and review records are stored in Nexora's Supabase database. Access to documents is restricted to authorised Nexora reviewers and protected server-side services. Document previews use short-lived access links.
 
-Cloudflare and Supabase may process or store information in locations outside Kenya. Nexora must configure its providers and contractual safeguards appropriately and provide further transfer information on request.
+Cloudflare and Supabase may process or store information in locations outside Kenya. The data controller must confirm the applicable provider locations and contractual safeguards and provide further transfer information on request.
 
 Nexora does not intend to make identity document images public or use them for advertising.
 
@@ -54,7 +52,7 @@ Deletion is subject to any lawful preservation requirement. Nexora should record
 
 You may choose not to submit identity documents. If you do not submit them, features that require identity or age verification may remain unavailable.
 
-Subject to applicable law, you may request access to, correction of, or deletion of your personal information, or raise an objection or complaint. Contact the privacy contact listed in Section 1. Nexora may need to retain limited records where a lawful exception applies.
+Subject to applicable law, you may request access to, correction of, or deletion of your personal information, or raise an objection or complaint. Contact the privacy contact listed in Section 1. The data controller may need to retain limited records where a lawful exception applies.
 
 ## 7. Security
 
@@ -66,4 +64,4 @@ Nexora may update this notice when its verification process or legal obligations
 
 ---
 
-**Publication gate:** Before enabling live KYC submissions, Nexora must replace the controller and privacy-contact placeholders, confirm the provider and international-transfer disclosures, publish this notice at a user-accessible URL, and ensure the KYC form links to that exact published version. This template is an operational draft, not a legal opinion or a substitute for review under Kenya's Data Protection Act and applicable regulations.
+**Publication gate:** This draft now identifies Samwel Nyabari as the individual data controller, S&D Nex as the operating/trading name, and nexoratech@gmail.com as the privacy contact. Before enabling live KYC submissions, confirm and add the data controller's appropriate postal or physical contact details, confirm provider locations and international-transfer disclosures, publish this notice at a user-accessible URL, and ensure the KYC form links to that exact published version. This template is an operational draft, not a legal opinion or a substitute for review under Kenya's Data Protection Act and applicable regulations.
