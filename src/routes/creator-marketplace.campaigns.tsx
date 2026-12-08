@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, BriefcaseBusiness, Loader2, Search, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -33,7 +33,7 @@ function MarketplaceCampaignDiscovery() {
   const [proposal, setProposal] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const state = await loadBrand();
@@ -45,9 +45,9 @@ function MarketplaceCampaignDiscovery() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load campaigns.");
     } finally { setLoading(false); }
-  }
+  }, [loadBrand, loadCampaigns, search]);
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [load]);
 
   async function searchCampaigns() {
     setSearching(true);
