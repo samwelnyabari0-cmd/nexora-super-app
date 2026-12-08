@@ -19,6 +19,10 @@ alter table public.kyc_verifications
   add constraint kyc_verifications_age_assurance_status
     check (age_assurance_status in ('not_verified','verified_18_plus','under_18','review_required'));
 
+create unique index if not exists kyc_verifications_one_active_per_user_idx
+  on public.kyc_verifications (user_id)
+  where status in ('pending','verified');
+
 create index if not exists kyc_verifications_review_queue_idx
   on public.kyc_verifications (created_at desc)
   where status = 'pending';
