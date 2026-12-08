@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft, ArrowUpRight, Send, Globe, Wallet, Smartphone, Info,
   Megaphone, Crown, Repeat2, Tag, Gift, Heart, ChevronRight, CheckCircle2,
-  Circle, LockKeyhole, Settings2, TrendingUp, ShieldCheck,
+  Circle, LockKeyhole, Settings2, TrendingUp, ShieldCheck, Zap,
 } from "lucide-react";
 import { DemoBadge, PageHeader, Panel } from "@/components/nexora/ui";
 import { PaystackTopUp } from "@/components/nexora/PaystackTopUp";
