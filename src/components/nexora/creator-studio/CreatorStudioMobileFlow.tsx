@@ -325,6 +325,16 @@ export default function CreatorStudioMobileFlow(props: Props) {
                 </label>
               </div>
 
+              <details className="rounded-xl border bg-card p-3">
+                <summary className="cursor-pointer text-sm font-semibold">Before you publish · quick checklist</summary>
+                <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
+                  <li>✓ Start with a clear opening hook.</li>
+                  <li>✓ Write a useful, easy-to-read caption.</li>
+                  <li>✓ Add relevant tags for discovery in Advanced settings.</li>
+                  <li>✓ Check the crop, framing and audio in the Edit step.</li>
+                </ul>
+              </details>
+
               <label className="flex items-start gap-3 rounded-xl border bg-card p-3 text-sm">
                 <input
                   type="checkbox"

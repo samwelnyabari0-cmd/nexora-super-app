@@ -17,6 +17,7 @@ import { Route as CallsRouteImport } from './routes/calls'
 import { Route as ClubsRouteImport } from './routes/clubs'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as BusinessSuiteRouteImport } from './routes/business-suite'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as HubRouteImport } from './routes/hub'
@@ -72,6 +73,11 @@ const CreateRoute = CreateRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BusinessSuiteRoute = BusinessSuiteRouteImport.update({
+  id: '/business-suite',
+  path: '/business-suite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreRoute = ExploreRouteImport.update({
@@ -193,6 +199,7 @@ export interface FileRoutesByFullPath {
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
   '/dashboard': typeof DashboardRoute
+  '/business-suite': typeof BusinessSuiteRoute
   '/explore': typeof ExploreRoute
   '/help': typeof HelpRoute
   '/hub': typeof HubRoute
@@ -218,6 +225,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/business-suite': typeof BusinessSuiteRoute
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
   '/calls': typeof CallsRoute
@@ -249,6 +257,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/business-suite': typeof BusinessSuiteRoute
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
@@ -632,6 +641,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClubsRoute: ClubsRoute,
   CreateRoute: CreateRoute,
   DashboardRoute: DashboardRoute,
+  BusinessSuiteRoute: BusinessSuiteRoute,
   ExploreRoute: ExploreRoute,
   HelpRoute: HelpRoute,
   HubRoute: HubRoute,
