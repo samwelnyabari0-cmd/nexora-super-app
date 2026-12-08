@@ -225,6 +225,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/business-suite': typeof BusinessSuiteRoute
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
   '/calls': typeof CallsRoute
@@ -256,6 +257,7 @@ export interface FileRoutesByTo {
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/business-suite': typeof BusinessSuiteRoute
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
