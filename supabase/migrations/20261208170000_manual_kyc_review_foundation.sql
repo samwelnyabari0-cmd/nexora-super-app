@@ -153,3 +153,88 @@ $$;
 
 revoke all on function public.review_kyc_verification(uuid,uuid,text,text,text,text) from public, anon, authenticated;
 grant execute on function public.review_kyc_verification(uuid,uuid,text,text,text,text) to service_role;
+
+
+-- Fail-closed payout eligibility guard. Rechecked when a payout is created and
+-- again when its job is queued/claimed, so later account changes block transfer.
+create or replace function public.creator_payout_eligibility_ok(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_user_id is not null
+    and exists (
+      select 1
+      from auth.users u
+      where u.id = p_user_id
+        and u.email_confirmed_at is not null
+        and u.phone_confirmed_at is not null
+        and u.deleted_at is null
+        and (u.banned_until is null or u.banned_until <= now())
+    )
+    and exists (
+      select 1
+      from public.kyc_verifications k
+      where k.user_id = p_user_id
+        and k.status = 'verified'
+        and k.age_assurance_status = 'verified_18_plus'
+    )
+    and exists (
+      select 1
+      from public.account_health_decisions h
+      where h.user_id = p_user_id
+        and h.area = 'age_safety'
+        and h.status = 'eligible'
+    )
+    and exists (
+      select 1
+      from public.account_health_decisions h
+      where h.user_id = p_user_id
+        and h.area = 'monetization_wallet'
+        and h.status = 'eligible'
+    );
+$$;
+
+revoke all on function public.creator_payout_eligibility_ok(uuid) from public, anon, authenticated;
+grant execute on function public.creator_payout_eligibility_ok(uuid) to service_role;
+
+create or replace function public.guard_creator_payout_eligibility()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_creator_id uuid;
+begin
+  if tg_table_name = 'creator_payouts' then
+    v_creator_id := new.creator_id;
+    if not public.creator_payout_eligibility_ok(v_creator_id) then
+      raise exception 'Payouts require verified identity and 18+ age, confirmed email and phone, and eligible account standing.';
+    end if;
+  elsif tg_table_name = 'creator_payout_jobs' then
+    if new.status in ('queued','processing')
+       and (tg_op = 'INSERT' or old.status is distinct from new.status) then
+      select p.creator_id into v_creator_id
+      from public.creator_payouts p
+      where p.id = new.payout_id;
+      if not public.creator_payout_eligibility_ok(v_creator_id) then
+        raise exception 'Payout eligibility changed or is incomplete; the transfer job cannot proceed.';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists creator_payouts_require_eligibility on public.creator_payouts;
+create trigger creator_payouts_require_eligibility
+before insert on public.creator_payouts
+for each row execute function public.guard_creator_payout_eligibility();
+
+drop trigger if exists creator_payout_jobs_require_eligibility on public.creator_payout_jobs;
+create trigger creator_payout_jobs_require_eligibility
+before insert or update of status on public.creator_payout_jobs
+for each row execute function public.guard_creator_payout_eligibility();
