@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertMarketplaceCampaignCanPublish } from "@/features/creator-marketplace/brandCampaigns";
 import {
   assertApprovedMarketplaceBrand,
   assertMarketplaceEnabled,
@@ -151,10 +152,7 @@ export const publishMarketplaceCampaign = createServerFn({ method: "POST" })
       .select("id,status,application_deadline").eq("id", data.campaignId)
       .eq("brand_id", context.userId).maybeSingle();
     if (campaignError || !campaign) throw new Error("Campaign not found for your brand.");
-    if (!["draft", "paused"].includes(campaign.status)) throw new Error("Only draft or paused campaigns can be published.");
-    if (campaign.application_deadline && new Date(campaign.application_deadline).getTime() <= Date.now()) {
-      throw new Error("Choose an application deadline in the future before publishing.");
-    }
+    assertMarketplaceCampaignCanPublish(campaign.status, campaign.application_deadline);
     const { data: updated, error } = await admin.from("creator_marketplace_campaigns")
       .update({ status: "published", published_at: new Date().toISOString() })
       .eq("id", campaign.id).eq("brand_id", context.userId)
