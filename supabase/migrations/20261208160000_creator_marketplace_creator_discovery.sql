@@ -64,7 +64,7 @@ as $$
     and (select count(*) from public.user_follows f where f.following_id = p.id) >= 1000
     and (select count(*) from public.posts po where po.author_id = p.id and coalesce(po.audience,'public') <> 'private') >= 10
     and (select count(*) from public.posts po where po.author_id = p.id and coalesce(po.audience,'public') <> 'private' and po.created_at >= now() - interval '30 days') >= 3
-  order by follower_count desc, p.created_at asc
+  order by 7 desc, p.created_at asc
   limit greatest(1, least(coalesce(p_limit, 50), 50));
 $$;
 
