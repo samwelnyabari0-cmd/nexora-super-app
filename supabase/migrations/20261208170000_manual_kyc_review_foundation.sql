@@ -177,7 +177,7 @@ create index if not exists kyc_verifications_due_document_deletion_idx
   where documents_delete_after is not null and documents_deleted_at is null;
 
 -- Store a separate random bearer secret in Vault; never expose it to clients.
-do $
+do $$
 begin
   if not exists (
     select 1 from vault.decrypted_secrets
@@ -190,14 +190,14 @@ begin
     );
   end if;
 end;
-$;
+$$;
 
 create or replace function public.verify_kyc_retention_secret(p_token text)
 returns boolean
 language sql
 security definer
 set search_path = ''
-as $
+as $$
   select p_token is not null
     and p_token = (
       select decrypted_secret
@@ -205,7 +205,7 @@ as $
       where name = 'nexora_kyc_retention_secret'
       limit 1
     );
-$;
+$$;
 revoke all on function public.verify_kyc_retention_secret(text) from public, anon, authenticated;
 grant execute on function public.verify_kyc_retention_secret(text) to service_role;
 
@@ -222,7 +222,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_record public.kyc_verifications%rowtype;
   v_new_status text;
@@ -281,10 +281,10 @@ begin
     'documents_delete_after', now() + interval '90 days'
   );
 end;
-$;
+$$;
 
 -- Hourly worker handles due documents and orphaned, never-submitted uploads.
-do $
+do $$
 declare
   v_job_id bigint;
 begin
@@ -309,7 +309,7 @@ begin
     $job$
   );
 end;
-$;
+$$;
 
 -- Fail-closed payout eligibility guard. Rechecked when a payout is created and
 -- again when its job is queued/claimed, so later account changes block transfer.
