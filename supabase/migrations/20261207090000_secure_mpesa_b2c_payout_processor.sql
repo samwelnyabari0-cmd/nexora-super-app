@@ -58,7 +58,7 @@ declare
   v_payout public.creator_payouts%rowtype;
   v_job public.creator_payout_jobs%rowtype;
 begin
-  if p_admin_user_id is null or not public.is_platform_admin(p_admin_user_id) then
+  if p_admin_user_id is null or not public.is_platform_super_admin(p_admin_user_id) then
     raise exception 'Administrator access required.' using errcode = '42501';
   end if;
   if p_payout_id is null then
@@ -369,7 +369,7 @@ declare
   v_payout public.creator_payouts%rowtype;
   v_job public.creator_payout_jobs%rowtype;
 begin
-  if p_admin_user_id is null or not public.is_platform_admin(p_admin_user_id) then
+  if p_admin_user_id is null or not public.is_platform_super_admin(p_admin_user_id) then
     raise exception 'Administrator access required.' using errcode = '42501';
   end if;
   if p_decision not in ('completed','failed') then
