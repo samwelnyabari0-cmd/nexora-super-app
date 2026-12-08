@@ -33,7 +33,7 @@ function getR2Config() {
     bucket,
     client: new S3Client({
       region: "auto",
-      endpoint: `https://\${accountId}.r2.cloudflarestorage.com`,
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
       credentials: { accessKeyId, secretAccessKey },
     }),
   };
@@ -50,7 +50,7 @@ export const createKycUploadUrls = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { client, bucket } = getR2Config();
     const upload = async (side: "front" | "back", file: { contentType: keyof typeof MIME_TYPES; size: number }) => {
-      const key = `\${context.userId}/\${crypto.randomUUID()}/\${side}.\${MIME_TYPES[file.contentType]}`;
+      const key = `${context.userId}/${crypto.randomUUID()}/${side}.${MIME_TYPES[file.contentType]}`;
       const command = new PutObjectCommand({
         Bucket: bucket,
         Key: key,
@@ -81,7 +81,7 @@ export const completeKycUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => completeInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const parsedDob = new Date(`\${data.dateOfBirth}T00:00:00.000Z`);
+    const parsedDob = new Date(`${data.dateOfBirth}T00:00:00.000Z`);
     if (Number.isNaN(parsedDob.getTime()) || parsedDob.toISOString().slice(0, 10) !== data.dateOfBirth) {
       throw new Error("Enter a valid date of birth.");
     }
@@ -89,7 +89,7 @@ export const completeKycUpload = createServerFn({ method: "POST" })
     const earliestAllowed = new Date(Date.UTC(today.getUTCFullYear() - 120, today.getUTCMonth(), today.getUTCDate()));
     if (parsedDob > today || parsedDob < earliestAllowed) throw new Error("Enter a valid date of birth.");
 
-    const userPrefix = `\${context.userId}/`;
+    const userPrefix = `${context.userId}/`;
     const keys = [data.frontKey, data.backKey].filter((key): key is string => key !== null);
     if (keys.some((key) => !key.startsWith(userPrefix)) || new Set(keys).size !== keys.length) {
       throw new Error("Invalid KYC document key.");
