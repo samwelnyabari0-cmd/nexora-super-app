@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertMarketplaceCampaignCanPublish } from "@/features/creator-marketplace/brandCampaigns";
+import { assertMarketplaceCampaignCanPublish, isValidMarketplaceBudgetRange } from "@/features/creator-marketplace/brandCampaigns";
 import {
   assertApprovedMarketplaceBrand,
   assertMarketplaceEnabled,
@@ -30,7 +30,7 @@ const campaignDraftInput = z.object({
   endsAt: z.string().datetime().nullable().optional(),
   visibility: z.enum(["public", "invitation_only"]).default("public"),
   requirements: z.string().max(3000).default(""),
-}).refine((value) => value.budgetMax >= value.budgetMin, {
+}).refine((value) => isValidMarketplaceBudgetRange(value.budgetMin, value.budgetMax), {
   message: "Maximum budget must be at least the minimum budget.",
   path: ["budgetMax"],
 }).refine((value) => !value.endsAt || !value.startsAt || value.endsAt >= value.startsAt, {
