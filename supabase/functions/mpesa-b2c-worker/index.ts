@@ -108,6 +108,21 @@ Deno.serve(async (req: Request) => {
         destination.provider !== "M-Pesa_Daraja" || destination.encryption_key_version !== "v1") {
       throw new Error("The approved payout destination is unavailable or no longer verified.");
     }
+
+    // Recheck the full account/KYC/age eligibility immediately before any provider request.
+    const { data: payoutEligible, error: eligibilityError } = await admin.rpc(
+      "creator_payout_eligibility_ok",
+      { p_user_id: job.creator_id },
+    );
+    if (eligibilityError || payoutEligible !== true) {
+      await markNeedsReview(
+        admin,
+        job.payout_id,
+        "creator_payout_eligibility_changed",
+        "Eligibility could not be confirmed immediately before transfer. Manual review is required.",
+      );
+      return json({ success: false, claimed: true, status: "needs_review", message: "Payout eligibility must be rechecked before transfer." }, 202);
+    }
     if (!Number.isInteger(Number(job.amount)) || Number(job.amount) < 1) {
       throw new Error("Safaricom B2C requires a positive whole-KES amount.");
     }
