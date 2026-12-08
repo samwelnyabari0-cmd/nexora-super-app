@@ -29,6 +29,10 @@ export function CreatorStudio() {
   const [savedDestinationLast4, setSavedDestinationLast4] = useState<string | null>(null);
   const [destinationVerified, setDestinationVerified] = useState(false);
   const [providerValidationStatus, setProviderValidationStatus] = useState<string | null>(null);
+  const [maskedRecipientName, setMaskedRecipientName] = useState<string | null>(null);
+  const [confirmationToken, setConfirmationToken] = useState<string | null>(null);
+  const [checkingSafaricom, setCheckingSafaricom] = useState(false);
+  const [confirmingSafaricomName, setConfirmingSafaricomName] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -47,6 +51,7 @@ export function CreatorStudio() {
         setSavedDestinationLast4(destination?.destination_last4 ?? null);
         setDestinationVerified(destination?.is_verified === true);
         setProviderValidationStatus(destination?.provider_validation_status ?? null);
+        setMaskedRecipientName(destination?.provider_validation_name_masked ?? null);
       } catch (error) {
         if (!active) return;
         const message = error instanceof Error ? error.message : "Could not load the saved payout method.";
@@ -100,6 +105,8 @@ export function CreatorStudio() {
       setSavedDestinationLast4(data.destination_last4);
       setDestinationVerified(false);
       setProviderValidationStatus(data.provider_validation_status ?? "not_supported");
+      setMaskedRecipientName(null);
+      setConfirmationToken(null);
       setMpesaPhone("");
       setConfirmMpesaPhone("");
       setConfirmPayoutNumber(false);
@@ -113,11 +120,59 @@ export function CreatorStudio() {
     }
   }
 
+  async function checkSavedDestinationWithSafaricom() {
+    if (checkingSafaricom || !savedDestinationLast4 || destinationVerified) return;
+    setCheckingSafaricom(true);
+    setConfirmationToken(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("check-creator-payout-hakikisha", { body: {} });
+      if (error) throw error;
+      if (!data?.success || !data?.confirmation_token || !data?.masked_recipient_name) {
+        throw new Error(data?.message || data?.error || "Safaricom could not verify this destination yet.");
+      }
+      setMaskedRecipientName(data.masked_recipient_name);
+      setConfirmationToken(data.confirmation_token);
+      setProviderValidationStatus("awaiting_user_confirmation");
+      toast.success("Safaricom returned a masked registered name. Check it before confirming.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Safaricom verification is unavailable.";
+      toast.error(message);
+    } finally {
+      setCheckingSafaricom(false);
+    }
+  }
+
+  async function confirmSavedDestinationName() {
+    if (!confirmationToken || confirmingSafaricomName) return;
+    setConfirmingSafaricomName(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("confirm-creator-payout-hakikisha", {
+        body: { confirmation_token: confirmationToken, accepted: true },
+      });
+      if (error) throw error;
+      if (!data?.success || data?.destination_verified !== true) {
+        throw new Error(data?.error || "Could not confirm the M-Pesa destination.");
+      }
+      setDestinationVerified(true);
+      setProviderValidationStatus("verified");
+      setMaskedRecipientName(data.masked_recipient_name ?? maskedRecipientName);
+      setConfirmationToken(null);
+      toast.success("M-Pesa destination verified. No payout was sent.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not confirm the M-Pesa destination.";
+      toast.error(message);
+    } finally {
+      setConfirmingSafaricomName(false);
+    }
+  }
+
   const payoutStatus = destinationVerified
-    ? "Destination verified"
-    : providerValidationStatus === "not_supported"
-      ? "Number confirmed · provider validation unavailable · payouts not ready"
-      : "Awaiting destination and provider verification";
+    ? "Safaricom name confirmed · destination verified"
+    : providerValidationStatus === "awaiting_user_confirmation"
+      ? "Safaricom returned a name · your confirmation is needed"
+      : providerValidationStatus === "not_supported"
+        ? "Number confirmed · provider validation not yet completed · payouts not ready"
+        : "Awaiting destination and provider verification";
 
   return (
     <section className="space-y-4 rounded-2xl border border-purple-500/30 bg-gradient-to-br from-purple-500/10 via-background to-indigo-500/10 p-4" aria-labelledby="creator-studio-title">
@@ -127,7 +182,7 @@ export function CreatorStudio() {
       <div className="grid grid-cols-2 gap-2"><Link to="/create" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-3 text-xs font-semibold text-white shadow-lg shadow-violet-950/25">＋ Create content</Link><Link to="/create" className="flex items-center justify-center gap-2 rounded-xl border border-purple-400/20 bg-purple-500/10 px-3 py-3 text-xs font-semibold text-purple-100">Resume drafts <span className="rounded-full bg-purple-400/20 px-1.5 py-0.5 text-[10px]">{drafts.length}</span></Link></div>
       <div className="rounded-xl border border-white/10 bg-background/50 p-3"><p className="mb-2 text-xs font-semibold">Before you publish</p><div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground"><span>✓ Strong opening hook</span><span>✓ Clear caption</span><span>✓ Relevant tags</span><span>✓ Preview crop & audio</span></div></div>
       <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-xl border p-3"><p className="flex items-center gap-2 text-sm font-semibold"><CircleDollarSign className="h-4 w-4 text-emerald-400" /> Monetization suite</p><p className="mt-1 text-xs text-muted-foreground">Memberships from $2.99–$49.99, virtual gifts, micro-tips and paywalled posts/videos.</p><div className="mt-3 grid grid-cols-2 gap-2 text-xs"><span className="rounded-lg bg-muted p-2">15% Starter fee</span><span className="rounded-lg bg-emerald-500/10 p-2 text-emerald-300">55% ad split</span></div></div><div className="rounded-xl border p-3"><p className="flex items-center gap-2 text-sm font-semibold"><Wallet className="h-4 w-4 text-amber-300" /> Wallet payouts</p><p className="mt-1 text-xs text-muted-foreground">Withdrawals start at KES 1,000. Payouts are not sent until the destination and provider are verified.</p><button type="button" onClick={() => setShowPayoutForm((open) => !open)} aria-expanded={showPayoutForm} disabled={loadingPayoutMethod} className="mt-3 rounded-lg border px-2 py-1 text-xs disabled:opacity-50">{loadingPayoutMethod ? "Checking saved method..." : showPayoutForm ? "Close payout setup" : savedDestinationLast4 ? "View saved M-Pesa method" : "Set M-Pesa payout method"}</button>
-        {showPayoutForm && savedDestinationLast4 && <div className="mt-3 rounded-lg border bg-background/60 p-3 text-xs"><p className="font-medium">Saved M-Pesa destination</p><p className="mt-1 text-muted-foreground">Ending •••• {savedDestinationLast4}</p><p className="mt-1 text-muted-foreground">{payoutStatus}</p><p className="mt-2 text-[11px] text-muted-foreground">Your full number remains encrypted and is not displayed here. Do not enter it again unless you intend to replace the saved destination.</p></div>}
+        {showPayoutForm && savedDestinationLast4 && <div className="mt-3 rounded-lg border bg-background/60 p-3 text-xs"><p className="font-medium">Saved M-Pesa destination</p><p className="mt-1 text-muted-foreground">Ending •••• {savedDestinationLast4}</p><p className="mt-1 text-muted-foreground">{payoutStatus}</p>{maskedRecipientName && <p className="mt-2 rounded-lg bg-muted/60 p-2 text-xs">Safaricom registered name: <strong>{maskedRecipientName}</strong></p>}<p className="mt-2 text-[11px] text-muted-foreground">Your full number remains encrypted and is not displayed here. Do not enter it again unless you intend to replace the saved destination.</p>{!destinationVerified && <button type="button" onClick={checkSavedDestinationWithSafaricom} disabled={checkingSafaricom || confirmingSafaricomName} className="mt-3 w-full rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">{checkingSafaricom ? "Checking with Safaricom..." : "Verify saved number with Safaricom"}</button>}{confirmationToken && maskedRecipientName && <div className="mt-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3"><p className="text-xs">Does this masked registered name belong to your M-Pesa account?</p><button type="button" onClick={confirmSavedDestinationName} disabled={confirmingSafaricomName} className="mt-2 w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{confirmingSafaricomName ? "Confirming securely..." : "Yes, this is my M-Pesa name"}</button><p className="mt-1 text-[10px] text-muted-foreground">Confirmation expires after 10 minutes. No money is transferred.</p></div>}</div>}
         {showPayoutForm && !savedDestinationLast4 && <form onSubmit={saveMpesaDestination} className="mt-3 space-y-2">
           <label htmlFor="creator-mpesa-phone" className="block text-xs font-medium">Kenyan M-Pesa phone number</label>
           <input id="creator-mpesa-phone" type="tel" inputMode="tel" autoComplete="tel" value={mpesaPhone} onChange={(event) => setMpesaPhone(event.target.value)} placeholder="07XXXXXXXX" maxLength={20} required className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-purple-500" />
