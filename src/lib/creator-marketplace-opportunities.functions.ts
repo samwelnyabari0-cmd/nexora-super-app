@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { assertApplicationCanBeReviewed, assertCampaignAcceptsApplications } from "@/features/creator-marketplace/creatorOpportunities";
+import { assertApplicationCanBeReviewed, assertCampaignAcceptsApplications, assertInvitationCanBeAnswered } from "@/features/creator-marketplace/creatorOpportunities";
 import {
   assertApprovedMarketplaceBrand,
   assertCreatorMarketplaceEligible,
@@ -170,14 +170,13 @@ export const respondToMarketplaceInvitation = createServerFn({ method: "POST" })
     const { data: invitation, error: invitationError } = await admin.from("creator_marketplace_invitations")
       .select("id,status,expires_at").eq("id", data.invitationId)
       .eq("creator_id", context.userId).maybeSingle();
-    if (invitationError || !invitation || invitation.status !== "pending") {
-      throw new Error("This invitation is no longer awaiting your response.");
-    }
+    if (invitationError || !invitation) throw new Error("This invitation is no longer awaiting your response.");
     if (invitation.expires_at && new Date(invitation.expires_at).getTime() <= Date.now()) {
       await admin.from("creator_marketplace_invitations").update({ status: "expired" })
         .eq("id", invitation.id).eq("creator_id", context.userId).eq("status", "pending");
       throw new Error("This invitation has expired.");
     }
+    assertInvitationCanBeAnswered(invitation.status, invitation.expires_at);
     const { data: updated, error } = await admin.from("creator_marketplace_invitations")
       .update({ status: data.decision }).eq("id", invitation.id)
       .eq("creator_id", context.userId).eq("status", "pending")
