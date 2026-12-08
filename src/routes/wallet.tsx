@@ -232,29 +232,68 @@ function WalletPage() {
         <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Your monetization roadmap</p><p className="mt-1 text-sm text-muted-foreground">Progress is calculated from your account records. Verification and admin approval are checked separately.</p></div>
         <div className="space-y-3">
           <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Monetization suite</p><p className="mt-1 text-sm text-muted-foreground">Creator earning options and fee tiers in one place.</p></div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Crown className="h-4 w-4 text-violet-300" /> Memberships</p><p className="text-sm">Monthly supporter plans from <strong>$2.99–$49.99</strong>.</p><p className="text-xs text-muted-foreground">Subscription counts above reflect active records. Plan pricing and creator enrolment remain subject to the existing subscription setup.</p><a href="/subscriptions" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300">Open memberships <ChevronRight className="h-3 w-3" /></a></Panel>
-            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Heart className="h-4 w-4 text-pink-300" /> Tips & paid content</p><p className="text-sm">Micro-tips and paywalled posts or videos.</p><p className="text-xs text-muted-foreground">These are shown as planned monetization options; checkout and access controls must be enabled before charging supporters.</p><a href="/create" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300">Open publishing <ChevronRight className="h-3 w-3" /></a></Panel>
-            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-sky-300" /> Advertising revenue</p><p className="text-2xl font-bold">55% <span className="text-xs font-medium text-muted-foreground">creator share target</span></p><p className="text-xs text-muted-foreground">Ad revenue eligibility is assessed separately; this target is not a promise of earnings or an active ad payout.</p><span className="inline-flex w-fit items-center rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-300">Eligibility review required</span></Panel>
-            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Zap className="h-4 w-4 text-yellow-300" /> Ecosystem fee tiers</p><div className="grid grid-cols-2 gap-2 text-xs"><span className="rounded-lg bg-muted p-2">Starter<br/><b>15% fee</b></span><span className="rounded-lg bg-muted p-2">Catalyst<br/><b>12% fee</b></span><span className="rounded-lg bg-muted p-2">Pro<br/><b>8% fee</b></span><span className="rounded-lg bg-primary/15 p-2 text-primary">VIP<br/><b>5% fee</b></span></div><p className="text-[10px] text-muted-foreground">Applicable platform fee tier is confirmed by Nexora's monetization rules before settlement.</p></Panel>
+          <div className="space-y-2">
+            {[
+              { title: "Memberships", summary: "Monthly supporter plans · $2.99–$49.99", icon: Crown, href: "/subscriptions", action: "Open memberships", detail: "Subscription counts reflect active records. Plan pricing and creator enrolment remain subject to the existing subscription setup." },
+              { title: "Tips & paid content", summary: "Supporter tips and paywalled posts or videos", icon: Heart, href: "/create", action: "Open publishing", detail: "Checkout and access controls must be enabled before charging supporters. These options are planned and are not currently accepting payments." },
+              { title: "Advertising revenue", summary: "55% creator share target · eligibility review", icon: Megaphone, href: "", action: "", detail: "The 55% figure is a target, not a promise of earnings or an active ad payout. Ad revenue eligibility is assessed separately." },
+            ].map((item) => <details key={item.title} className="group rounded-xl border bg-card px-3 py-2.5">
+              <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-violet-300"><item.icon className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{item.title}</span><span className="block truncate text-[11px] text-muted-foreground">{item.summary}</span></span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+              </summary>
+              <div className="ml-12 mt-2 space-y-2 border-t pt-2">
+                <p className="text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
+                {item.href && <a href={item.href} className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300">{item.action} <ChevronRight className="h-3 w-3" /></a>}
+                {!item.href && <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-300">Eligibility review required</span>}
+              </div>
+            </details>)}
+            <details className="group rounded-xl border bg-card px-3 py-2.5">
+              <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-yellow-500/10 text-yellow-300"><Zap className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Ecosystem fee tiers</span><span className="block text-[11px] text-muted-foreground">Starter 15% · Catalyst 12% · Pro 8% · VIP 5%</span></span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+              </summary>
+              <p className="ml-12 mt-2 border-t pt-2 text-xs text-muted-foreground">Applicable platform fee tier is confirmed by Nexora's monetization rules before settlement.</p>
+            </details>
           </div>
         </div>
-        <Panel className="space-y-3">
-          <div className="flex items-center gap-2"><Gift className="h-5 w-5 text-pink-300"/><div><p className="font-semibold">Nexora Gems & gifting</p><p className="text-xs text-muted-foreground">Gems gifting is planned for verified Paystack or M-Pesa funding.</p></div></div>
-          <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Gems balance</p><p className="mt-1 text-lg font-semibold">Not enabled yet</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Gift configuration</p><p className="mt-1 text-sm font-semibold">Awaiting verified payments integration</p></div></div>
-          <p className="text-xs text-muted-foreground">Gifts, tips and Gems transfers are not accepting payments yet. No money or Gems can be sent from this panel until the verified payment and ledger flows are connected.</p>
-          <button type="button" disabled className="w-full rounded-xl border px-3 py-2 text-xs font-semibold opacity-50" title="Gifting will be enabled after verified Paystack/M-Pesa integration">Configure gifts · coming soon</button>
-        </Panel>
-        <Panel className="space-y-4 border-violet-400/30">
-          <div className="flex items-center justify-between gap-3"><div><p className="font-semibold">Creator subscription eligibility</p><p className="mt-1 text-xs text-muted-foreground">Application status: <span className="capitalize text-foreground">{applicationLabel}</span></p></div><span className="rounded-full bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-300">{completedRequirements}/5</span></div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all" style={{ width: `${completedRequirements / 5 * 100}%` }} /></div>
-          <div className="space-y-3">{requirements.map((item) => <div key={item.label} className="flex items-start gap-3"><span className={item.done ? "mt-0.5 text-emerald-400" : "mt-0.5 text-muted-foreground"}>{item.done ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}</span><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="text-sm font-medium">{item.label}</p><span className="text-[11px] text-muted-foreground">{item.done ? "Complete" : "In progress"}</span></div><p className="mt-0.5 text-xs text-muted-foreground">{item.detail}</p>{item.progress !== undefined && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500" style={{ width: `${item.progress}%` }} /></div>}</div></div>)}</div>
-          <p className="rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground">Final approval also requires age 18+, verified email and phone, completed identity and payout verification, and no active serious policy violations. Those checks are not inferred from this progress meter.</p>
-          <a href="/profile-settings" className="inline-flex items-center gap-1 text-sm font-semibold text-violet-300">Open creator settings <ChevronRight className="h-4 w-4" /></a>
+        <div className="grid grid-cols-2 gap-2">
+          <details className="group rounded-xl border bg-card p-3">
+            <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-pink-500/10 text-pink-300"><Gift className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs font-semibold">Nexora Gems</span><span className="text-[10px] text-muted-foreground">Coming soon</span></span>
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
+            </summary>
+            <div className="mt-2 border-t pt-2 text-[11px] leading-relaxed text-muted-foreground">Gems balance is not enabled. Gifting awaits verified Paystack/M-Pesa funding and ledger integration. No money or Gems can be sent yet.</div>
+          </details>
+          <div className="rounded-xl border bg-card p-3">
+            <div className="flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-300"><LockKeyhole className="h-4 w-4" /></span><div className="min-w-0"><p className="text-xs font-semibold">Gifting status</p><p className="text-[10px] text-muted-foreground">Not enabled yet</p></div></div>
+            <p className="mt-2 text-[10px] text-muted-foreground">Payments and transfers remain disabled pending verification.</p>
+          </div>
+        </div>
+        <Panel className="space-y-3 border-violet-400/30">
+          <div className="flex items-center justify-between gap-3"><div><p className="font-semibold">Creator subscription eligibility</p><p className="mt-0.5 text-[11px] text-muted-foreground">Application: <span className="capitalize text-foreground">{applicationLabel}</span></p></div><span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-300">{completedRequirements}/5</span></div>
+          <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all" style={{ width: `${completedRequirements / 5 * 100}%` }} /></div>
+          <div className="space-y-2">{requirements.map((item) => <div key={item.label} className="flex items-center gap-2.5">
+            <span className={item.done ? "text-emerald-400" : "text-muted-foreground"}>{item.done ? <CheckCircle2 className="h-4 w-4" /> : <Circle className="h-4 w-4" />}</span>
+            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">{item.label}</p><span className="shrink-0 text-[10px] text-muted-foreground">{item.done ? "Complete" : "In progress"}</span></div>{item.progress !== undefined && <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500" style={{ width: `${item.progress}%` }} /></div>}<p className="text-[10px] text-muted-foreground">{item.detail}</p></div>
+          </div>)}</div>
+          <details className="rounded-lg bg-muted/50 px-3 py-2"><summary className="cursor-pointer text-xs font-semibold">Additional requirements</summary><p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">Final approval also requires age 18+, verified email and phone, completed identity and payout verification, and no active serious policy violations. These checks are not inferred from this progress meter.</p></details>
+          <a href="/profile-settings" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300">Open creator settings <ChevronRight className="h-3 w-3" /></a>
         </Panel>
         <p className="pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">More ways to earn</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[{ title: "Affiliate & Store", desc: "Earn commission when your audience buys tagged products", icon: Tag }, { title: "Badges", desc: "Let supporters show appreciation during live broadcasts", icon: Heart }, { title: "Creator Marketplace", desc: "Get discovered by brands for campaign opportunities", icon: Repeat2 }].map((item) => <Panel key={item.title} className="flex items-start gap-3 opacity-80"><span className="rounded-xl bg-muted p-2 text-muted-foreground"><item.icon className="h-5 w-5" /></span><div className="min-w-0 flex-1"><p className="font-semibold">{item.title}</p><p className="mt-1 text-xs text-muted-foreground">{item.desc}</p><p className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"><LockKeyhole className="h-3 w-3" /> Not enabled yet</p></div></Panel>)}
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { title: "Affiliate & Store", desc: "Product commissions", icon: Tag },
+            { title: "Badges", desc: "Live supporter recognition", icon: Heart },
+            { title: "Creator Marketplace", desc: "Brand campaign discovery", icon: Repeat2 },
+          ].map((item) => <div key={item.title} className="min-w-0 rounded-xl border bg-card p-3 opacity-85">
+            <div className="flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><item.icon className="h-4 w-4" /></span><span className="min-w-0 text-xs font-semibold leading-tight">{item.title}</span></div>
+            <p className="mt-2 truncate text-[10px] text-muted-foreground">{item.desc}</p>
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-[9px] font-semibold text-muted-foreground"><LockKeyhole className="h-3 w-3" /> Not enabled yet</span>
+          </div>)}
         </div>
       </div>}
 
