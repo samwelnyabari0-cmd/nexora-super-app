@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { DemoBadge, PageHeader, Panel } from "@/components/nexora/ui";
 import { PaystackTopUp } from "@/components/nexora/PaystackTopUp";
+import { CreatorPayoutDestinationSettings } from "@/components/nexora/CreatorPayoutDestinationSettings";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 
@@ -159,7 +160,7 @@ function WalletPage() {
 
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-5 overflow-x-clip">
-      <PageHeader title="Monetization & Payouts" action={<DemoBadge>Creator finance</DemoBadge>} />
+      <PageHeader title="Nexora Wallet" action={<DemoBadge>Money & trust centre</DemoBadge>} />
       <section className="relative overflow-hidden rounded-3xl border border-emerald-300/20 bg-[radial-gradient(circle_at_90%_0%,rgba(16,185,129,.3),transparent_45%),linear-gradient(120deg,#111827,#071b1b_65%,#0b3029)] p-5 shadow-[0_16px_60px_rgba(0,0,0,.24)] sm:p-6">
         <div className="pointer-events-none absolute -right-8 -top-10 h-40 w-40 rounded-full bg-emerald-400/10 blur-3xl" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
@@ -229,6 +230,21 @@ function WalletPage() {
 
       {tab === "programs" && <div className="space-y-4">
         <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Your monetization roadmap</p><p className="mt-1 text-sm text-muted-foreground">Progress is calculated from your account records. Verification and admin approval are checked separately.</p></div>
+        <div className="space-y-3">
+          <div><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Monetization suite</p><p className="mt-1 text-sm text-muted-foreground">Creator earning options and fee tiers in one place.</p></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Crown className="h-4 w-4 text-violet-300" /> Memberships</p><p className="text-sm">Monthly supporter plans from <strong>$2.99–$49.99</strong>.</p><p className="text-xs text-muted-foreground">Subscription counts above reflect active records. Plan pricing and creator enrolment remain subject to the existing subscription setup.</p><a href="/subscriptions" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300">Open memberships <ChevronRight className="h-3 w-3" /></a></Panel>
+            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Heart className="h-4 w-4 text-pink-300" /> Tips & paid content</p><p className="text-sm">Micro-tips and paywalled posts or videos.</p><p className="text-xs text-muted-foreground">These are shown as planned monetization options; checkout and access controls must be enabled before charging supporters.</p><a href="/create" className="inline-flex items-center gap-1 text-xs font-semibold text-violet-300">Open publishing <ChevronRight className="h-3 w-3" /></a></Panel>
+            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Megaphone className="h-4 w-4 text-sky-300" /> Advertising revenue</p><p className="text-2xl font-bold">55% <span className="text-xs font-medium text-muted-foreground">creator share target</span></p><p className="text-xs text-muted-foreground">Ad revenue eligibility is assessed separately; this target is not a promise of earnings or an active ad payout.</p><span className="inline-flex w-fit items-center rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-300">Eligibility review required</span></Panel>
+            <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Zap className="h-4 w-4 text-yellow-300" /> Ecosystem fee tiers</p><div className="grid grid-cols-2 gap-2 text-xs"><span className="rounded-lg bg-muted p-2">Starter<br/><b>15% fee</b></span><span className="rounded-lg bg-muted p-2">Catalyst<br/><b>12% fee</b></span><span className="rounded-lg bg-muted p-2">Pro<br/><b>8% fee</b></span><span className="rounded-lg bg-primary/15 p-2 text-primary">VIP<br/><b>5% fee</b></span></div><p className="text-[10px] text-muted-foreground">Applicable platform fee tier is confirmed by Nexora's monetization rules before settlement.</p></Panel>
+          </div>
+        </div>
+        <Panel className="space-y-3">
+          <div className="flex items-center gap-2"><Gift className="h-5 w-5 text-pink-300"/><div><p className="font-semibold">Nexora Gems & gifting</p><p className="text-xs text-muted-foreground">Gems gifting is planned for verified Paystack or M-Pesa funding.</p></div></div>
+          <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Gems balance</p><p className="mt-1 text-lg font-semibold">Not enabled yet</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Gift configuration</p><p className="mt-1 text-sm font-semibold">Awaiting verified payments integration</p></div></div>
+          <p className="text-xs text-muted-foreground">Gifts, tips and Gems transfers are not accepting payments yet. No money or Gems can be sent from this panel until the verified payment and ledger flows are connected.</p>
+          <button type="button" disabled className="w-full rounded-xl border px-3 py-2 text-xs font-semibold opacity-50" title="Gifting will be enabled after verified Paystack/M-Pesa integration">Configure gifts · coming soon</button>
+        </Panel>
         <Panel className="space-y-4 border-violet-400/30">
           <div className="flex items-center justify-between gap-3"><div><p className="font-semibold">Creator subscription eligibility</p><p className="mt-1 text-xs text-muted-foreground">Application status: <span className="capitalize text-foreground">{applicationLabel}</span></p></div><span className="rounded-full bg-violet-500/15 px-3 py-1 text-xs font-semibold text-violet-300">{completedRequirements}/5</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all" style={{ width: `${completedRequirements / 5 * 100}%` }} /></div>
@@ -243,17 +259,12 @@ function WalletPage() {
       </div>}
 
       {tab === "settings" && <div className="space-y-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Payout preferences</p>
-        <Panel className="space-y-4">
-          <div className="flex items-start gap-3"><span className="rounded-xl bg-emerald-500/15 p-2 text-emerald-400"><Smartphone className="h-5 w-5" /></span><div className="min-w-0 flex-1"><p className="font-semibold">M-Pesa payout destination</p><p className="mt-1 text-xs text-muted-foreground">Your saved payout destination is masked for security.</p></div><span className={payoutDestination?.is_verified ? "rounded-full bg-emerald-500/15 px-2 py-1 text-[10px] text-emerald-300" : "rounded-full bg-amber-500/15 px-2 py-1 text-[10px] text-amber-300"}>{payoutDestination?.is_verified ? "Verified" : "Not verified"}</span></div>
-          {payoutDestination ? <div className="rounded-xl border bg-muted/40 p-3"><p className="text-sm font-medium">{payoutDestination.provider} ·•••• {payoutDestination.destination_last4 ?? "••••"}</p><p className="mt-1 text-xs text-muted-foreground">Provider check: {payoutDestination.provider_validation_status ?? "Not available"}</p></div> : <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">No default payout destination found. Set up and verify your payout method in Creator Studio.</p>}
-          <a href="/profile/verification" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-muted"><ShieldCheck className="h-4 w-4" /> Manage verification</a>
-          <a href="/profile" className="ml-2 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-muted"><Settings2 className="h-4 w-4" /> Creator settings</a>
-        </Panel>
-        <Panel className="space-y-2 border-amber-400/20">
-          <p className="flex items-center gap-2 font-semibold"><Info className="h-4 w-4 text-amber-300" /> Withdrawals</p>
-          <p className="text-sm text-muted-foreground">Your verified balance is shown above. Automated creator payout requests are not yet connected to the payout processor, so no withdrawal is submitted from this screen yet.</p>
-          <p className="text-xs text-muted-foreground">We will enable the withdrawal action only after the server-side payout request, fee calculation, status tracking and provider confirmation flow is ready.</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Payouts & identity safety</p>
+        <CreatorPayoutDestinationSettings />
+        <Panel className="space-y-3 border-amber-400/20">
+          <p className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4 text-amber-300" /> KYC · identity verification</p>
+          <p className="text-sm text-muted-foreground">Government-issued ID or passport verification is required before Tier A or Tier B cash withdrawals. Your identity review is handled in the secure verification centre.</p>
+          <a href="/profile/verification" className="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold hover:bg-muted"><ShieldCheck className="h-4 w-4" /> Open identity verification</a>
         </Panel>
         <Panel className="space-y-2"><p className="flex items-center gap-2 font-semibold"><Globe className="h-4 w-4 text-cyan-300" /> Wallet currency & settlement</p><select aria-label="Wallet currency" value={currency} onChange={(event) => setCurrency(event.target.value as (typeof CURRENCIES)[number])} className="w-full rounded-xl border bg-background px-3 py-2 text-sm">{CURRENCIES.map((item) => <option key={item} value={item}>{item}</option>)}</select><p className="text-xs text-muted-foreground">Gateway: {gatewayFor(currency)} · FX and provider fees are shown before any supported settlement.</p></Panel>
       </div>}
