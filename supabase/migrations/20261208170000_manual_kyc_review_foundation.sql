@@ -360,20 +360,39 @@ set search_path = ''
 as $$
 declare
   v_creator_id uuid;
+  v_destination_id uuid;
 begin
   if tg_table_name = 'creator_payouts' then
     v_creator_id := new.creator_id;
+    v_destination_id := new.destination_id;
     if not public.creator_payout_eligibility_ok(v_creator_id) then
       raise exception 'Payouts require verified identity and 18+ age, confirmed email and phone, and eligible account standing.';
+    end if;
+    if not exists (
+      select 1 from public.creator_payout_destinations d
+      where d.id = v_destination_id
+        and d.creator_id = v_creator_id
+        and d.is_verified = true
+    ) then
+      raise exception 'A verified payout destination is required.';
     end if;
   elsif tg_table_name = 'creator_payout_jobs' then
     if new.status in ('queued','processing')
        and (tg_op = 'INSERT' or old.status is distinct from new.status) then
-      select p.creator_id into v_creator_id
+      select p.creator_id, p.destination_id
+        into v_creator_id, v_destination_id
       from public.creator_payouts p
       where p.id = new.payout_id;
       if not public.creator_payout_eligibility_ok(v_creator_id) then
         raise exception 'Payout eligibility changed or is incomplete; the transfer job cannot proceed.';
+      end if;
+      if not exists (
+        select 1 from public.creator_payout_destinations d
+        where d.id = v_destination_id
+          and d.creator_id = v_creator_id
+          and d.is_verified = true
+      ) then
+        raise exception 'The verified payout destination is no longer valid.';
       end if;
     end if;
   end if;
