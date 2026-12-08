@@ -22,7 +22,7 @@ security definer
 set search_path = public
 set row_security = off
 as $$
-  select exists (
+  select (p_business_id = auth.uid() or auth.role() = 'service_role') and exists (
     select 1
     from public.creator_marketplace_brand_approvals a
     join public.profiles p on p.id = a.business_id
@@ -40,7 +40,7 @@ security definer
 set search_path = public
 set row_security = off
 as $$
-  select exists (
+  select (p_user_id = auth.uid() or auth.role() = 'service_role') and exists (
     select 1
     from public.profiles p
     where p.id = p_user_id
@@ -99,7 +99,8 @@ create table if not exists public.creator_marketplace_campaigns (
   published_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint creator_marketplace_campaign_dates_check check (ends_at is null or starts_at is null or ends_at >= starts_at)
+  constraint creator_marketplace_campaign_dates_check check (ends_at is null or starts_at is null or ends_at >= starts_at),
+  constraint creator_marketplace_campaigns_id_brand_unique unique (id, brand_id)
 );
 
 create table if not exists public.creator_marketplace_invitations (
@@ -134,10 +135,6 @@ create table if not exists public.creator_marketplace_applications (
   updated_at timestamptz not null default now(),
   unique (campaign_id, creator_id)
 );
-
--- Required by the composite invitation foreign key and by common inbox lookups.
-alter table public.creator_marketplace_campaigns
-  add constraint creator_marketplace_campaigns_id_brand_unique unique (id, brand_id);
 
 create unique index if not exists creator_marketplace_active_invitation_unique
   on public.creator_marketplace_invitations(campaign_id, creator_id)
