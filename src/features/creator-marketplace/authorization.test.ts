@@ -6,7 +6,7 @@ import {
   type CreatorMarketplaceEligibilitySnapshot,
 } from "./authorization";
 
-const adminFrom = vi.fn();
+const { adminFrom } = vi.hoisted(() => ({ adminFrom: vi.fn() }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { from: (...args: unknown[]) => adminFrom(...args) },
 }));
