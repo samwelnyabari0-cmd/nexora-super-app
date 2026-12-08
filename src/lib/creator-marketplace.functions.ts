@@ -47,7 +47,7 @@ export const getMyMarketplaceBrand = createServerFn({ method: "GET" })
       context.supabase.from("profiles").select("account_type,display_name,handle").eq("id", context.userId).maybeSingle(),
       context.supabase.from("nexora_feature_flags").select("enabled").eq("flag_key", "creator_marketplace_enabled").maybeSingle(),
       admin.from("creator_marketplace_brands").select("business_id,brand_name,description,website_url,topic_tags").eq("business_id", context.userId).maybeSingle(),
-      admin.from("creator_marketplace_brand_approvals").select("status,review_note,reviewed_at").eq("business_id", context.userId).maybeSingle(),
+      admin.from("creator_marketplace_brand_approvals").select("status,reviewed_at").eq("business_id", context.userId).maybeSingle(),
     ]);
     if (profileResult.error || flagResult.error || brandResult.error || approvalResult.error) {
       throw new Error("Could not load your Brand Marketplace status.");
@@ -58,7 +58,7 @@ export const getMyMarketplaceBrand = createServerFn({ method: "GET" })
       handle: profileResult.data?.handle ?? "",
       featureEnabled: flagResult.data?.enabled === true,
       brand: brandResult.data ?? null,
-      approval: approvalResult.data ?? { status: "not_submitted", review_note: null, reviewed_at: null },
+      approval: approvalResult.data ?? { status: "not_submitted", reviewed_at: null },
     };
   });
 
