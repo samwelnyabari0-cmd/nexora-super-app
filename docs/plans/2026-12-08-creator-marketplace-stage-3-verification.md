@@ -187,3 +187,8 @@ Provider marketing coverage is not a substitute for written confirmation of the 
 - [ ] Map the production schema migration history to the repository migration files before adding any schema migration; avoid timestamp/version drift.
 
 **No identity documents were read or downloaded during this audit. No personal identity values were queried.**
+
+
+### Migration-history caution
+
+The live Supabase migration history reports Marketplace migrations at `20261208102326` (setup foundation), `20261208105833` (brand approvals), `20261208110503` (campaign workflows), and `20261208111958` (creator discovery). The repository copy inspected for campaign workflows is named `20261208150000_creator_marketplace_campaign_workflows.sql`. This timestamp/name mismatch must be reconciled against the full repository migration directory and deployed migration ledger before any Stage 3 DDL is authored or applied. Do not re-run or rename already-applied production migrations.
