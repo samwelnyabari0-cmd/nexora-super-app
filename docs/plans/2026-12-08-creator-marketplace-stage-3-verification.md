@@ -233,3 +233,13 @@ The live Supabase migration history reports Marketplace migrations at `202612081
 - [ ] Compare exact applied Marketplace SQL definitions with repository migration files before writing new DDL.
 
 No production schema, storage policy, feature flag, provider configuration, or application code was changed in this second audit pass.
+
+
+## Task 1 audit update — account deletion and age data trace
+
+- The deployed delete-account Edge Function recursively lists and deletes the user's files from Supabase Storage buckets, including kyc-documents, before deleting the Auth user. It does not call the Cloudflare R2 API or enumerate/delete the R2 keys created by src/lib/kyc-r2.functions.ts. Those R2 keys are namespaced as user UUID / random UUID / front|back filename. Unless a separate verified R2 lifecycle/deletion mechanism exists outside the inspected repository, account deletion can leave KYC document objects in R2 after the database/Auth account is removed. This is a privacy and retention blocker that must be resolved before provider integration or Marketplace launch.
+- The account-deletion function deletes the Supabase Storage kyc-documents bucket content, but the current R2 helper stores its objects in a separate Cloudflare bucket. Do not treat the Supabase Storage cleanup as R2 cleanup.
+- A production schema query found no birth_date, date_of_birth, age, or DOB-like columns on profiles. The existing age_safety account-health status is therefore not an age check; Stage 3 needs a provider-backed or otherwise approved age-assurance result with explicit freshness/expiry and policy semantics, not a client-entered profile date.
+- No age or identity values were read. The finding is based only on schema metadata and the account-deletion function source.
+
+**New release blocker:** implement and test a server-side R2 deletion/retention path for KYC objects, including retries and orphan reconciliation, and document a verified retention/deletion SLA before any production provider data is collected.
