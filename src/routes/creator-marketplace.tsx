@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronRight, Circle, LockKeyhole, Save, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Circle, LockKeyhole, Save, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -113,7 +113,7 @@ function CreatorMarketplaceSetup() {
     toast.success("Creator Marketplace media kit saved.");
   }
 
-  const field = (label: string, key: keyof MarketplaceProfile, currency: string) => (
+  type RateField = "rate_reel_kes" | "rate_post_kes" | "rate_video_kes" | "min_budget_kes" | "rate_reel_usd" | "rate_post_usd" | "rate_video_usd" | "min_budget_usd";\n  const field = (label: string, key: RateField, currency: string) => (
     <label className="block min-w-0 space-y-1"><span className="text-xs font-medium">{label} · {currency}</span><input type="number" min="0" step="0.01" inputMode="decimal" value={String(profile[key] ?? 0)} onChange={(e) => update(key, Number(e.target.value))} className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
   );
 
