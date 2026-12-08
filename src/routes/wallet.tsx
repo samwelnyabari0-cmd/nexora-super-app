@@ -273,12 +273,6 @@ function WalletPage() {
             <p className="mt-2 text-[10px] text-muted-foreground">Payments and transfers remain disabled pending verification.</p>
           </div>
         </div>
-        <Panel className="space-y-3">
-          <div className="flex items-center gap-2"><Gift className="h-5 w-5 text-pink-300"/><div><p className="font-semibold">Nexora Gems & gifting</p><p className="text-xs text-muted-foreground">Gems gifting is planned for verified Paystack or M-Pesa funding.</p></div></div>
-          <div className="grid gap-2 sm:grid-cols-2"><div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Gems balance</p><p className="mt-1 text-lg font-semibold">Not enabled yet</p></div><div className="rounded-xl bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Gift configuration</p><p className="mt-1 text-sm font-semibold">Awaiting verified payments integration</p></div></div>
-          <p className="text-xs text-muted-foreground">Gifts, tips and Gems transfers are not accepting payments yet. No money or Gems can be sent from this panel until the verified payment and ledger flows are connected.</p>
-          <button type="button" disabled className="w-full rounded-xl border px-3 py-2 text-xs font-semibold opacity-50" title="Gifting will be enabled after verified Paystack/M-Pesa integration">Configure gifts · coming soon</button>
-        </Panel>
         <Panel className="space-y-3 border-violet-400/30">
           <div className="flex items-center justify-between gap-3"><div><p className="font-semibold">Creator subscription eligibility</p><p className="mt-0.5 text-[11px] text-muted-foreground">Application: <span className="capitalize text-foreground">{applicationLabel}</span></p></div><span className="rounded-full bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-300">{completedRequirements}/5</span></div>
           <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-all" style={{ width: `${completedRequirements / 5 * 100}%` }} /></div>
