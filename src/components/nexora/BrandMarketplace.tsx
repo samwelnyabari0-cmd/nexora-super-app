@@ -93,7 +93,7 @@ export function BrandMarketplace() {
     } finally {
       setLoading(false);
     }
-  }, [loadBrand, loadCampaigns]);
+  }, [loadBrand, loadCampaigns, loadCreators, loadApplications]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
