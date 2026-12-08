@@ -78,7 +78,7 @@ export function BrandMarketplace() {
     if (brandName.trim().length < 2) return toast.error("Enter your brand or business name.");
     setSaving(true);
     try {
-      const result = await saveBrand({
+      await saveBrand({
         data: { brandName, description: brandDescription, websiteUrl, topicTags: [] },
       });
       toast.success("Brand profile saved.");
