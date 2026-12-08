@@ -3,11 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Camera, FileCheck2, Gift, Radio, ShieldCheck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { createKycUploadUrls, completeKycUpload } from "@/lib/kyc-r2.functions";
+import { createKycUploadUrls, completeKycUpload, getMyKycStatus } from "@/lib/kyc-r2.functions";
 
 const categories = ["Tech & Gaming", "Sports & Health", "Arts & Creative", "Business / Sales", "Music & Audio", "Education & Lifestyle"];
 type Side = "front" | "back";
-type KycStatus = "unverified" | "pending" | "verified";
+type KycStatus = "unverified" | "pending" | "verified" | "rejected";
 type SelectedFiles = Record<Side, File | null>;
 type Previews = Record<Side, string | null>;
 
@@ -26,10 +26,20 @@ export function PlatformSafetyControls() {
   const backInputRef = useRef<HTMLInputElement>(null);
   const createUploadUrls = useServerFn(createKycUploadUrls);
   const completeUpload = useServerFn(completeKycUpload);
+  const loadKycStatus = useServerFn(getMyKycStatus);
 
   useEffect(() => () => {
     Object.values(previews).forEach((preview) => preview && URL.revokeObjectURL(preview));
   }, [previews]);
+
+  useEffect(() => {
+    let active = true;
+    void loadKycStatus().then((result) => {
+      if (!active) return;
+      setKycStatus(result.status === "pending" || result.status === "verified" || result.status === "rejected" ? result.status : "unverified");
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [loadKycStatus]);
 
   function selectFile(file: File | undefined, side: Side) {
     if (!file) return;
@@ -114,6 +124,8 @@ export function PlatformSafetyControls() {
           <p className="mt-2 text-xs text-muted-foreground">Government ID or passport approval is required before Tier A/B cash withdrawals.</p>
           {kycStatus === "unverified" && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Submit ID for review</Button>}
           {kycStatus === "pending" && <p className="mt-3 flex items-center gap-2 text-xs text-amber-300"><BadgeCheck className="h-4 w-4" /> Review pending</p>}
+          {kycStatus === "rejected" && <p className="mt-3 text-xs text-rose-300">Your previous submission was not approved. You can submit updated documents for another review.</p>}
+          {kycStatus === "rejected" && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Resubmit ID for review</Button>}
           {kycStatus === "verified" && <p className="mt-3 flex items-center gap-2 text-xs text-emerald-300"><BadgeCheck className="h-4 w-4" /> Identity verified</p>}
         </article>
         <article className="rounded-xl border bg-background/70 p-3">
