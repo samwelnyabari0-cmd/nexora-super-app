@@ -158,6 +158,10 @@ grant execute on function public.review_kyc_verification(uuid,uuid,text,text,tex
 
 
 -- Schedule identity-document deletion 90 days after a final decision.
+-- The retention worker clears object-key references after successful deletion.
+-- Existing front_path values remain intact until the 90-day deletion has completed.
+alter table public.kyc_verifications alter column front_path drop not null;
+
 alter table public.kyc_verifications
   add column if not exists documents_delete_after timestamptz,
   add column if not exists documents_deleted_at timestamptz,
