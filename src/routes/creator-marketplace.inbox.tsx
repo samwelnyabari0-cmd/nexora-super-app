@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Clock3, Inbox, Loader2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -32,7 +32,7 @@ function CreatorMarketplaceInbox() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const state = await loadBrand();
@@ -48,8 +48,8 @@ function CreatorMarketplaceInbox() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load your Marketplace inbox.");
     } finally { setLoading(false); }
-  }
-  useEffect(() => { void refresh(); }, []);
+  }, [loadBrand, loadInbox]);
+  useEffect(() => { void refresh(); }, [refresh]);
 
   async function respondToInvitation(invitationId: string, decision: "accepted" | "declined") {
     setBusyId(invitationId);
