@@ -83,49 +83,46 @@ Deno.serve(async (req: Request) => {
     let deletionFailures = 0;
     let orphanedUploadsDeleted = 0;
 
-    // Delete evidence only after the final decision's 90-day deadline.
-    while (true) {
-      const { data: due, error } = await admin
-        .from("kyc_verifications")
-        .select("id,front_path,back_path,document_deletion_attempts")
-        .lte("documents_delete_after", now.toISOString())
-        .is("documents_deleted_at", null)
-        .order("documents_delete_after", { ascending: true })
-        .limit(PAGE_SIZE);
-      if (error) throw new Error("Could not load due KYC document deletions.");
-      if (!due?.length) break;
+    // Process one bounded batch per run. Failed rows remain due and are retried
+    // on the next hourly run; successful rows are marked complete.
+    const { data: due, error: dueError } = await admin
+      .from("kyc_verifications")
+      .select("id,front_path,back_path,document_deletion_attempts")
+      .lte("documents_delete_after", now.toISOString())
+      .is("documents_deleted_at", null)
+      .order("documents_delete_after", { ascending: true })
+      .limit(PAGE_SIZE);
+    if (dueError) throw new Error("Could not load due KYC document deletions.");
 
-      for (const row of due) {
-        const keys = [row.front_path, row.back_path].filter(
-          (key): key is string => typeof key === "string" && key.length > 0,
-        );
-        try {
-          await deleteKeys(client, bucket, keys);
-          const { error: updateError } = await admin
-            .from("kyc_verifications")
-            .update({
-              front_path: null,
-              back_path: null,
-              documents_deleted_at: now.toISOString(),
-              document_deletion_last_error: null,
-            })
-            .eq("id", row.id)
-            .is("documents_deleted_at", null);
-          if (updateError) throw new Error("R2 deletion completed but the database receipt could not be saved.");
-          deletedDocuments += keys.length;
-        } catch {
-          deletionFailures += 1;
-          await admin
-            .from("kyc_verifications")
-            .update({
-              document_deletion_attempts: (row.document_deletion_attempts ?? 0) + 1,
-              document_deletion_last_error: "Deletion attempt failed; will retry automatically.",
-            })
-            .eq("id", row.id)
-            .is("documents_deleted_at", null);
-        }
+    for (const row of due ?? []) {
+      const keys = [row.front_path, row.back_path].filter(
+        (key): key is string => typeof key === "string" && key.length > 0,
+      );
+      try {
+        await deleteKeys(client, bucket, keys);
+        const { error: updateError } = await admin
+          .from("kyc_verifications")
+          .update({
+            front_path: null,
+            back_path: null,
+            documents_deleted_at: now.toISOString(),
+            document_deletion_last_error: null,
+          })
+          .eq("id", row.id)
+          .is("documents_deleted_at", null);
+        if (updateError) throw new Error("R2 deletion completed but the database receipt could not be saved.");
+        deletedDocuments += keys.length;
+      } catch {
+        deletionFailures += 1;
+        await admin
+          .from("kyc_verifications")
+          .update({
+            document_deletion_attempts: (row.document_deletion_attempts ?? 0) + 1,
+            document_deletion_last_error: "Deletion attempt failed; will retry automatically.",
+          })
+          .eq("id", row.id)
+          .is("documents_deleted_at", null);
       }
-      if (due.length < PAGE_SIZE) break;
     }
 
     // Build a reference set so uploads that belong to pending reviews are never removed.
