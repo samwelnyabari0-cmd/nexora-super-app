@@ -155,6 +155,158 @@ revoke all on function public.review_kyc_verification(uuid,uuid,text,text,text,t
 grant execute on function public.review_kyc_verification(uuid,uuid,text,text,text,text) to service_role;
 
 
+
+
+-- Schedule identity-document deletion 90 days after a final decision.
+alter table public.kyc_verifications
+  add column if not exists documents_delete_after timestamptz,
+  add column if not exists documents_deleted_at timestamptz,
+  add column if not exists document_deletion_attempts integer not null default 0,
+  add column if not exists document_deletion_last_error text;
+
+alter table public.kyc_verifications
+  add constraint kyc_document_deletion_attempts_nonnegative
+  check (document_deletion_attempts >= 0);
+
+create index if not exists kyc_verifications_due_document_deletion_idx
+  on public.kyc_verifications (documents_delete_after)
+  where documents_delete_after is not null and documents_deleted_at is null;
+
+-- Store a separate random bearer secret in Vault; never expose it to clients.
+do $
+begin
+  if not exists (
+    select 1 from vault.decrypted_secrets
+    where name = 'nexora_kyc_retention_secret'
+  ) then
+    perform vault.create_secret(
+      encode(gen_random_bytes(32), 'hex'),
+      'nexora_kyc_retention_secret',
+      'Bearer secret used only by the scheduled Nexora KYC document-retention worker'
+    );
+  end if;
+end;
+$;
+
+create or replace function public.verify_kyc_retention_secret(p_token text)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $
+  select p_token is not null
+    and p_token = (
+      select decrypted_secret
+      from vault.decrypted_secrets
+      where name = 'nexora_kyc_retention_secret'
+      limit 1
+    );
+$;
+revoke all on function public.verify_kyc_retention_secret(text) from public, anon, authenticated;
+grant execute on function public.verify_kyc_retention_secret(text) to service_role;
+
+-- Every final review decision starts the 90-day evidence-retention clock.
+create or replace function public.review_kyc_verification(
+  p_verification_id uuid,
+  p_reviewer_id uuid,
+  p_decision text,
+  p_age_assurance_status text,
+  p_reason_code text default null,
+  p_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_record public.kyc_verifications%rowtype;
+  v_new_status text;
+begin
+  if not public.is_platform_super_admin(p_reviewer_id) then
+    raise exception 'Super Admin permission required';
+  end if;
+  if p_decision not in ('approved','rejected') then
+    raise exception 'Invalid KYC decision';
+  end if;
+  if p_age_assurance_status not in ('verified_18_plus','under_18','review_required','not_verified') then
+    raise exception 'Invalid age assurance decision';
+  end if;
+  if p_decision = 'approved' and p_age_assurance_status not in ('verified_18_plus','under_18') then
+    raise exception 'An approval requires the reviewer to record the age result from the identity document';
+  end if;
+  if p_note is not null and char_length(p_note) > 2000 then
+    raise exception 'Review note is too long';
+  end if;
+
+  select * into v_record
+  from public.kyc_verifications
+  where id = p_verification_id
+  for update;
+  if not found then raise exception 'KYC submission not found'; end if;
+  if v_record.status <> 'pending' then raise exception 'Only pending submissions can be reviewed'; end if;
+
+  v_new_status := case when p_decision = 'approved' then 'verified' else 'rejected' end;
+
+  update public.kyc_verifications
+  set status = v_new_status,
+      age_assurance_status = p_age_assurance_status,
+      reviewed_by = p_reviewer_id,
+      reviewed_at = now(),
+      review_note = nullif(btrim(p_note), ''),
+      rejection_reason_code = case when p_decision = 'rejected' then nullif(btrim(p_reason_code), '') else null end,
+      documents_delete_after = now() + interval '90 days',
+      documents_deleted_at = null,
+      document_deletion_attempts = 0,
+      document_deletion_last_error = null
+  where id = p_verification_id;
+
+  insert into public.kyc_review_audit_logs (
+    verification_id, subject_user_id, reviewer_id, action, previous_status,
+    new_status, age_assurance_status, reason_code, note
+  ) values (
+    p_verification_id, v_record.user_id, p_reviewer_id, p_decision, v_record.status,
+    v_new_status, p_age_assurance_status, nullif(btrim(p_reason_code), ''), nullif(btrim(p_note), '')
+  );
+
+  return jsonb_build_object(
+    'verification_id', p_verification_id,
+    'user_id', v_record.user_id,
+    'status', v_new_status,
+    'age_assurance_status', p_age_assurance_status,
+    'documents_delete_after', now() + interval '90 days'
+  );
+end;
+$;
+
+-- Hourly worker handles due documents and orphaned, never-submitted uploads.
+do $
+declare
+  v_job_id bigint;
+begin
+  select jobid into v_job_id from cron.job where jobname = 'nexora-kyc-document-retention';
+  if v_job_id is not null then
+    perform cron.unschedule(v_job_id);
+  end if;
+  perform cron.schedule(
+    'nexora-kyc-document-retention',
+    '15 * * * *',
+    $job$
+      select net.http_post(
+        url := (select decrypted_secret from vault.decrypted_secrets where name = 'project_url') || '/functions/v1/kyc-document-retention',
+        headers := jsonb_build_object(
+          'Content-Type','application/json',
+          'apikey',(select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
+          'Authorization','Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'nexora_kyc_retention_secret')
+        ),
+        body := jsonb_build_object('source','cron'),
+        timeout_milliseconds := 120000
+      ) as request_id;
+    $job$
+  );
+end;
+$;
+
 -- Fail-closed payout eligibility guard. Rechecked when a payout is created and
 -- again when its job is queued/claimed, so later account changes block transfer.
 create or replace function public.creator_payout_eligibility_ok(p_user_id uuid)
