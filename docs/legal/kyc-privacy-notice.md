@@ -9,7 +9,7 @@
 - **Data controller:** Samwel Nyabari, operating Nexora under the trading name **S&D Nex**.
 - **Privacy contact:** [nexoratech@gmail.com](mailto:nexoratech@gmail.com)
 
-S&D Nex is identified here as an operating/trading name, not as a claim that it is a registered company. The data controller's appropriate postal or physical contact details must be confirmed and added before publication.
+S&D Nex is identified here only as the operating/trading name used by Samwel Nyabari; this notice does not claim that S&D Nex is a registered company. The privacy contact channel for questions and rights requests is the email address above. No postal address is currently provided.
 
 ## 2. Information collected
 
@@ -64,4 +64,4 @@ Nexora may update this notice when its verification process or legal obligations
 
 ---
 
-**Publication gate:** This draft now identifies Samwel Nyabari as the individual data controller, S&D Nex as the operating/trading name, and nexoratech@gmail.com as the privacy contact. Before enabling live KYC submissions, confirm and add the data controller's appropriate postal or physical contact details, confirm provider locations and international-transfer disclosures, publish this notice at a user-accessible URL, and ensure the KYC form links to that exact published version. This template is an operational draft, not a legal opinion or a substitute for review under Kenya's Data Protection Act and applicable regulations.
+**Publication gate:** This draft identifies Samwel Nyabari as the individual data controller, S&D Nex as the trading name, and nexoratech@gmail.com as the privacy contact. Before enabling live KYC submissions, confirm provider locations and international-transfer disclosures, publish this notice at a user-accessible URL, ensure the KYC form links to that exact version, and obtain an appropriate review under Kenya's Data Protection Act and applicable regulations. This is an operational draft, not a legal opinion.
