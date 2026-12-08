@@ -289,7 +289,11 @@ function WalletPage() {
             { title: "Affiliate & Store", desc: "Product commissions", icon: Tag },
             { title: "Badges", desc: "Live supporter recognition", icon: Heart },
             { title: "Creator Marketplace", desc: "Brand campaign discovery", icon: Repeat2 },
-          ].map((item) => <div key={item.title} className="min-w-0 rounded-xl border bg-card p-3 opacity-85">
+          ].map((item) => item.title === "Creator Marketplace" ? <a key={item.title} href="/creator-marketplace" className="min-w-0 rounded-xl border bg-card p-3 transition hover:border-violet-400/50 hover:bg-muted/40">
+            <div className="flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/10 text-violet-300"><item.icon className="h-4 w-4" /></span><span className="min-w-0 flex-1 text-xs font-semibold leading-tight">{item.title}</span><ChevronRight className="h-3.5 w-3.5 text-muted-foreground" /></div>
+            <p className="mt-2 truncate text-[10px] text-muted-foreground">{item.desc}</p>
+            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-1 text-[9px] font-semibold text-amber-300">Setup · Discovery locked</span>
+          </a> : <div key={item.title} className="min-w-0 rounded-xl border bg-card p-3 opacity-85">
             <div className="flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><item.icon className="h-4 w-4" /></span><span className="min-w-0 text-xs font-semibold leading-tight">{item.title}</span></div>
             <p className="mt-2 truncate text-[10px] text-muted-foreground">{item.desc}</p>
             <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-[9px] font-semibold text-muted-foreground"><LockKeyhole className="h-3 w-3" /> Not enabled yet</span>
