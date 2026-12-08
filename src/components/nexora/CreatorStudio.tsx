@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useWorkspace } from "@/features/core/workspace";
 import { Link } from "@tanstack/react-router";
-import { BarChart3, CalendarClock, Crown, Gauge, MessageSquare, Pin, PlaySquare, Settings2 } from "lucide-react";
+import { BarChart3, CalendarClock, Crown, Gauge, MessageSquare, Pin, PlaySquare } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { PlatformSafetyControls } from "@/components/nexora/PlatformSafetyControls";
 
@@ -17,107 +17,6 @@ export function CreatorStudio() {
   const [dmSorting, setDmSorting] = useState(true);
   const [subscriberComments, setSubscriberComments] = useState(false);
   const [pinnedRow, setPinnedRow] = useState(true);
-  function notifyAction(action: string) {
-    toast.success(`${action} is ready to configure`);
-  }
-
-  async function saveMpesaDestination(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (savingPayoutMethod) return;
-
-    const phone = mpesaPhone.trim();
-    const normalizedPhone = normalizeKenyanMpesaNumber(phone);
-    const normalizedConfirmation = normalizeKenyanMpesaNumber(confirmMpesaPhone);
-    if (!isValidKenyanMpesaNumber(normalizedPhone)) {
-      toast.error("Enter a valid Kenyan M-Pesa number.");
-      return;
-    }
-    if (!normalizedConfirmation || normalizedPhone !== normalizedConfirmation) {
-      toast.error("The M-Pesa numbers do not match. Check both entries.");
-      return;
-    }
-    if (!confirmPayoutNumber) {
-      toast.error("Please confirm that this is the correct M-Pesa number.");
-      return;
-    }
-
-    setSavingPayoutMethod(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("register-creator-payout-destination", {
-        body: { phone, phoneConfirmation: confirmMpesaPhone, acceptedResponsibility: confirmPayoutNumber },
-      });
-
-      if (error) throw error;
-      if (!data?.success || !data?.destination_last4) {
-        throw new Error(data?.error || "Could not save the payout method.");
-      }
-
-      setSavedDestinationLast4(data.destination_last4);
-      setDestinationVerified(false);
-      setProviderValidationStatus(data.provider_validation_status ?? "not_supported");
-      setMaskedRecipientName(null);
-      setConfirmationToken(null);
-      setMpesaPhone("");
-      setConfirmMpesaPhone("");
-      setConfirmPayoutNumber(false);
-      setShowPayoutForm(false);
-      toast.success("M-Pesa number saved securely. Provider validation is still unavailable.");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not save the payout method.";
-      toast.error(message);
-    } finally {
-      setSavingPayoutMethod(false);
-    }
-  }
-
-  async function checkSavedDestinationWithSafaricom() {
-    if (checkingSafaricom || !savedDestinationLast4 || destinationVerified) return;
-    setCheckingSafaricom(true);
-    setConfirmationToken(null);
-    try {
-      const { data, error } = await supabase.functions.invoke("check-creator-payout-hakikisha", { body: {} });
-      if (error) throw error;
-      if (!data?.success || !data?.confirmation_token || !data?.masked_recipient_name) {
-        if (data?.provider_status) setProviderValidationStatus(data.provider_status);
-        setMaskedRecipientName(null);
-        throw new Error(data?.message || data?.error || "Safaricom could not verify this destination yet.");
-      }
-      setMaskedRecipientName(data.masked_recipient_name);
-      setConfirmationToken(data.confirmation_token);
-      setProviderValidationStatus("awaiting_user_confirmation");
-      toast.success("Safaricom returned a masked registered name. Check it before confirming.");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Safaricom verification is unavailable.";
-      toast.error(message);
-    } finally {
-      setCheckingSafaricom(false);
-    }
-  }
-
-  async function confirmSavedDestinationName() {
-    if (!confirmationToken || confirmingSafaricomName) return;
-    setConfirmingSafaricomName(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("confirm-creator-payout-hakikisha", {
-        body: { confirmation_token: confirmationToken, accepted: true },
-      });
-      if (error) throw error;
-      if (!data?.success || data?.destination_verified !== true) {
-        throw new Error(data?.error || "Could not confirm the M-Pesa destination.");
-      }
-      setDestinationVerified(true);
-      setProviderValidationStatus("verified");
-      setMaskedRecipientName(data.masked_recipient_name ?? maskedRecipientName);
-      setConfirmationToken(null);
-      toast.success("M-Pesa destination verified. No payout was sent.");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Could not confirm the M-Pesa destination.";
-      toast.error(message);
-    } finally {
-      setConfirmingSafaricomName(false);
-    }
-  }
-
   return (
     <section className="space-y-4 rounded-2xl border border-purple-500/30 bg-gradient-to-br from-purple-500/10 via-background to-indigo-500/10 p-4" aria-labelledby="creator-studio-title">
       <PlatformSafetyControls />
@@ -126,7 +25,6 @@ export function CreatorStudio() {
       <div className="grid grid-cols-2 gap-2"><Link to="/create" className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-3 text-xs font-semibold text-white shadow-lg shadow-violet-950/25">＋ Create content</Link><Link to="/create" className="flex items-center justify-center gap-2 rounded-xl border border-purple-400/20 bg-purple-500/10 px-3 py-3 text-xs font-semibold text-purple-100">Resume drafts <span className="rounded-full bg-purple-400/20 px-1.5 py-0.5 text-[10px]">{drafts.length}</span></Link></div>
       <div className="rounded-xl border p-3"><p className="font-semibold">Monetization & payouts</p><p className="mt-1 text-xs text-muted-foreground">Manage earnings, memberships, gifts, fee tiers, payout methods and identity verification from the single Nexora Wallet.</p><Link to="/wallet" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-2 text-xs font-semibold text-white">Open Wallet →</Link></div>
       <div className="space-y-2 rounded-xl border p-3"><p className="flex items-center gap-2 text-sm font-semibold"><MessageSquare className="h-4 w-4 text-sky-300" /> Audience management</p><label className="flex items-center justify-between gap-3 text-xs">DM Inbox: Primary, General, Requests<Switch checked={dmSorting} onCheckedChange={setDmSorting} /></label><label className="flex items-center justify-between gap-3 text-xs">Subscriber-only comments<Switch checked={subscriberComments} onCheckedChange={setSubscriberComments} /></label><label className="flex items-center justify-between gap-3 text-xs"><span className="flex items-center gap-1"><Pin className="h-3.5 w-3.5" /> Featured pinned row (up to 3)</span><Switch checked={pinnedRow} onCheckedChange={setPinnedRow} /></label></div>
-      <div className="flex flex-wrap gap-2"><button type="button" onClick={() => notifyAction("Gift configuration")} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs"><Gift className="h-3.5 w-3.5" /> Configure gifts</button><button type="button" onClick={() => notifyAction("Ad revenue eligibility")} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs"><Radio className="h-3.5 w-3.5" /> Ad revenue eligibility</button><button type="button" onClick={() => notifyAction("Studio settings")} className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs"><Settings2 className="h-3.5 w-3.5" /> Studio settings</button></div>
     </section>
   );
 }
