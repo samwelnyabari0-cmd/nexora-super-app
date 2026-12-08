@@ -12,8 +12,9 @@ import { compact } from "@/features/core/data";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
+import { CreatorStudio } from "@/components/nexora/CreatorStudio";
 
-type DashboardTab = "Home" | "Performance" | "Content" | "Audience";
+type DashboardTab = "Home" | "Performance" | "Content" | "Audience" | "Studio";
 type PerformanceMetric = "views" | "interactions";
 type ContentSort = "latest" | "views" | "likes" | "comments" | "interactions" | "shares" | "retention";
 type ContentFormat = "All" | "Reels" | "Videos" | "Posts" | "Live";
@@ -22,7 +23,7 @@ type InsightPost = { id: string; caption: string | null; content_type: string; c
 type FormatPerformance = { label: string; engagements: number; posts: number; icon: typeof Play };
 
 export const Route = createFileRoute("/dashboard")({
-  validateSearch: (search: Record<string, unknown>) => ({ postId: typeof search.postId === "string" ? search.postId : "", tab: ["Home", "Performance", "Content", "Audience"].includes(String(search.tab)) ? String(search.tab) as DashboardTab : "Home" }),
+  validateSearch: (search: Record<string, unknown>) => ({ postId: typeof search.postId === "string" ? search.postId : "", tab: ["Home", "Performance", "Content", "Audience", "Studio"].includes(String(search.tab)) ? String(search.tab) as DashboardTab : "Home" }),
   head: () => ({
     meta: [
       { title: "Creator dashboard — NEXORA" },
@@ -693,7 +694,7 @@ function Dashboard() {
       )}
 
       {!postId && <nav className="grid grid-cols-4 rounded-2xl border border-white/10 bg-gradient-to-r from-[#171522] to-[#111820] p-1.5 shadow-inner" role="tablist" aria-label="Creator analytics">
-        {(["Home", "Performance", "Content", "Audience"] as const).map((item) => (
+        {(["Home", "Performance", "Content", "Audience", "Studio"] as const).map((item) => (
           <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => setTab(item)}
             className={`min-w-0 rounded-lg px-1 py-2.5 text-[11px] font-semibold transition-colors sm:text-sm ${tab === item ? "bg-violet-600 text-white shadow" : "text-white/45 hover:text-white/80"}`}>
             {item}
@@ -818,6 +819,16 @@ function Dashboard() {
           </Link>) : <EmptyInsight>No content matches this filter yet.</EmptyInsight>}</div>
           <p className="text-[10px] text-white/35">Total watch time is aggregated from recorded player signals. Viewer-level retention curves and skip rate are not yet measured reliably. Completed plays remain a raw count.</p>
         </div>
+      )}
+
+      {!postId && tab === "Studio" && (
+        <section className="space-y-3" aria-label="Creator Studio controls">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Studio controls</h2>
+            <p className="mt-1 text-xs text-white/50">Publishing tools, community settings and creator account controls.</p>
+          </div>
+          <CreatorStudio />
+        </section>
       )}
 
       {!postId && tab === "Audience" && (
