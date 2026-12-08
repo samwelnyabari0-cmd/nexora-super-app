@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { assertApplicationCanBeReviewed, assertCampaignAcceptsApplications } from "@/features/creator-marketplace/creatorOpportunities";
 import {
   assertApprovedMarketplaceBrand,
   assertCreatorMarketplaceEligible,
@@ -43,11 +44,9 @@ export const applyToMarketplaceCampaign = createServerFn({ method: "POST" })
     const db = context.supabase as any;
     const { data: campaign, error: campaignError } = await db.from("creator_marketplace_campaigns")
       .select("id,status,visibility,application_deadline")
-      .eq("id", data.campaignId).eq("status", "published").eq("visibility", "public").maybeSingle();
+      .eq("id", data.campaignId).maybeSingle();
     if (campaignError || !campaign) throw new Error("This public campaign is no longer accepting applications.");
-    if (campaign.application_deadline && new Date(campaign.application_deadline).getTime() <= Date.now()) {
-      throw new Error("The application deadline has passed.");
-    }
+    assertCampaignAcceptsApplications(campaign.status, campaign.visibility, campaign.application_deadline);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: application, error } = await (supabaseAdmin as any).from("creator_marketplace_applications")
       .insert({
@@ -233,9 +232,8 @@ export const reviewMarketplaceApplication = createServerFn({ method: "POST" })
     const admin = supabaseAdmin as any;
     const { data: application, error: applicationError } = await admin.from("creator_marketplace_applications")
       .select("id,campaign_id,status").eq("id", data.applicationId).maybeSingle();
-    if (applicationError || !application || !["submitted", "shortlisted"].includes(application.status)) {
-      throw new Error("This application cannot be reviewed.");
-    }
+    if (applicationError || !application) throw new Error("This application cannot be reviewed.");
+    assertApplicationCanBeReviewed(application.status);
     const { data: campaign, error: campaignError } = await admin.from("creator_marketplace_campaigns")
       .select("id").eq("id", application.campaign_id).eq("brand_id", context.userId).maybeSingle();
     if (campaignError || !campaign) throw new Error("You can review applications only for your own campaigns.");
