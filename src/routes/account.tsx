@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { KeyRound, LogOut, Mail, ShieldCheck } from "lucide-react";
+import { KeyRound, LogOut, Mail, ShieldCheck, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { PageHeader, Panel } from "@/components/nexora/ui";
@@ -96,6 +96,8 @@ function SecurityTab() {
   const [factors, setFactors] = useState<Factor[]>([]);
   const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
   const [code, setCode] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   async function loadFactors() {
     const { data } = await supabase.auth.mfa.listFactors();
@@ -138,6 +140,35 @@ function SecurityTab() {
     void loadFactors();
   }
 
+  async function deleteAccount() {
+    if (deleteConfirmation !== "DELETE MY ACCOUNT") {
+      toast.error("Type DELETE MY ACCOUNT exactly to confirm.");
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      const { error } = await supabase.functions.invoke("delete-account", {
+        body: { confirmation: deleteConfirmation },
+      });
+      if (error) {
+        let message = error.message || "Could not delete this account.";
+        try {
+          const detail = await (error as any).context?.json?.();
+          if (typeof detail?.error === "string") message = detail.error;
+        } catch {
+          // Keep the function's standard error message if no response body is available.
+        }
+        throw new Error(message);
+      }
+      await supabase.auth.signOut({ scope: "local" });
+      window.location.assign("/auth");
+    } catch (error) {
+      console.error("Permanent account deletion failed:", error);
+      toast.error(error instanceof Error ? error.message : "Could not delete this account.");
+      setDeletingAccount(false);
+    }
+  }
+
   const active = factors.find((f) => f.status === "verified");
 
   return (
@@ -164,6 +195,20 @@ function SecurityTab() {
         ) : (
           <Button onClick={() => void startEnroll()}>Set up authenticator app</Button>
         )}
+      </Panel>
+      <Panel className="space-y-3 border border-destructive/40">
+        <div>
+          <h2 className="flex items-center gap-2 font-semibold text-destructive"><Trash2 size={16} /> Delete account permanently</h2>
+          <p className="mt-1 text-sm text-muted-foreground">This permanently deletes your NEXORA sign-in and profile, posts and account-owned uploads. You will be signed out on your devices. Deleted data cannot be restored.</p>
+          <p className="mt-2 text-xs text-muted-foreground">If you own a Squad, ownership will be transferred to an active member. Squads without another active member will be removed with their content.</p>
+        </div>
+        <label className="block space-y-1 text-sm font-medium">
+          Type DELETE MY ACCOUNT to continue
+          <Input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" spellCheck={false} placeholder="DELETE MY ACCOUNT" />
+        </label>
+        <Button type="button" variant="destructive" className="w-full" disabled={deletingAccount || deleteConfirmation !== "DELETE MY ACCOUNT"} onClick={() => void deleteAccount()}>
+          {deletingAccount ? "Deleting account…" : "Permanently delete my account"}
+        </Button>
       </Panel>
     </div>
   );
