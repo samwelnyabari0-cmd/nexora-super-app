@@ -132,3 +132,21 @@ export const completeKycUpload = createServerFn({ method: "POST" })
       throw error;
     }
   });
+
+
+export const getMyKycStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await (context.supabase as any)
+      .from("kyc_verifications")
+      .select("status,age_assurance_status,created_at")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error("Could not load your identity verification status.");
+    return {
+      status: data?.status ?? "unverified",
+      ageAssuranceStatus: data?.age_assurance_status ?? "not_verified",
+    };
+  });
