@@ -154,3 +154,36 @@
 - Sumsub verification flow: https://docs.sumsub.com/docs/how-id-verification-works
 
 Provider marketing coverage is not a substitute for written confirmation of the exact contracted product, country, document, business structure, and data-source availability.
+
+
+---
+
+## Task 1 audit findings — 2026-12-08
+
+**Status: partially complete; no database or production changes made.**
+
+### Confirmed production database contracts
+
+- `kyc_verifications` currently contains only `id`, `user_id`, `document_type`, `category`, `front_path`, `back_path`, `status`, and `created_at`. It has no provider, provider-case, consent, policy-version, normalized decision, expiry, or audit-event fields.
+- The existing `src/lib/kyc-r2.functions.ts` uploads front/back images to private Cloudflare R2 paths and inserts a `pending` row after server-side object metadata checks.
+- KYC RLS currently allows a user to insert/select their own rows, with a restrictive suspended-account policy. Provider decisions must therefore be written only by a trusted server path; clients must not be allowed to set provider outcomes.
+- `creator_marketplace_brand_approvals` is a single authoritative row per `business_id`, with `pending/approved/rejected/revoked` status, private review note, reviewer identity/timestamp, approval identity/timestamp, revocation timestamp, and update timestamp.
+- The brand approval table has RLS enabled, no client-facing policies, and table grants for `service_role` only. Preserve this boundary.
+- Production `creator_marketplace_enabled` is currently `false`; leave it OFF.
+
+### Confirmed Nexora Admin behavior
+
+- `GET /api/admin/marketplace-brand-approvals` currently fetches up to 500 Business profiles, then joins approval and merchant context.
+- The current Admin queue displays all Business profiles, including not-submitted and already-approved accounts; it is not yet an exception-only queue.
+- `POST /api/admin/marketplace-brand-approvals` requires Super Admin auth, validates the business profile, and writes the approval row using the Admin service-role client. Current decisions are manual approve/reject/revoke.
+- Merchant verification is displayed as context only and is explicitly not treated as marketplace approval.
+- This is a sound trusted write boundary to extend, but the 500-profile fetch and all-business queue must be replaced with indexed, cursor-paginated exception queries before large-scale rollout.
+
+### Remaining Task 1 checks
+
+- [ ] Inspect the complete R2 signed-read/delete lifecycle, object retention, and data-subject deletion path.
+- [ ] Inspect current age assurance, verified phone/email, account-standing, payout-destination and individual KYC review flows.
+- [ ] Confirm the Admin audit-log mechanism and whether marketplace decision changes are already written to it.
+- [ ] Map the production schema migration history to the repository migration files before adding any schema migration; avoid timestamp/version drift.
+
+**No identity documents were read or downloaded during this audit. No personal identity values were queried.**
