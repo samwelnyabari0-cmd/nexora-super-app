@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { PlatformSafetyControls } from "@/components/nexora/PlatformSafetyControls";
 import { supabase } from "@/integrations/supabase/client";
+import { isValidKenyanMpesaNumber, normalizeKenyanMpesaNumber } from "@/lib/kenyan-mpesa";
 
 const tools = [
   ["Performance dashboard", "Views, watch time, engagement and audience growth", BarChart3],
@@ -70,9 +71,9 @@ export function CreatorStudio() {
     if (savingPayoutMethod) return;
 
     const phone = mpesaPhone.trim();
-    const normalizedPhone = phone.replace(/[\\s()+-]/g, "");
-    const normalizedConfirmation = confirmMpesaPhone.trim().replace(/[\\s()+-]/g, "");
-    if (!/^(07|01)\\d{8}$|^254(7|1)\\d{8}$/.test(normalizedPhone)) {
+    const normalizedPhone = normalizeKenyanMpesaNumber(phone);
+    const normalizedConfirmation = normalizeKenyanMpesaNumber(confirmMpesaPhone);
+    if (!isValidKenyanMpesaNumber(normalizedPhone)) {
       toast.error("Enter a valid Kenyan M-Pesa number.");
       return;
     }
