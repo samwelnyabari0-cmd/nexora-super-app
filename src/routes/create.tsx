@@ -757,6 +757,15 @@ const previewFilter =
             
           }}
         >
+          <details className="rounded-xl border bg-card p-3">
+            <summary className="cursor-pointer text-sm font-semibold">Before you publish · quick checklist</summary>
+            <ul className="mt-3 grid grid-cols-1 gap-2 text-xs text-muted-foreground sm:grid-cols-2">
+              <li>✓ Start with a clear opening hook.</li>
+              <li>✓ Write a useful, easy-to-read caption.</li>
+              <li>✓ Add relevant tags for discovery.</li>
+              <li>✓ Preview the crop, framing and audio.</li>
+            </ul>
+          </details>
           <label className="block space-y-2 text-sm font-semibold">
             Caption
             <textarea
