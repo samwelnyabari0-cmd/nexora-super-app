@@ -48,6 +48,9 @@ export const createKycUploadUrls = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => uploadInputSchema.parse(input))
   .handler(async ({ data, context }) => {
+    if (process.env.KYC_SUBMISSIONS_ENABLED !== "true") {
+      throw new Error("KYC submissions are temporarily unavailable while privacy and retention safeguards are completed.");
+    }
     const { client, bucket } = getR2Config();
     const upload = async (side: "front" | "back", file: { contentType: keyof typeof MIME_TYPES; size: number }) => {
       const key = `${context.userId}/${crypto.randomUUID()}/${side}.${MIME_TYPES[file.contentType]}`;
@@ -81,6 +84,9 @@ export const completeKycUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => completeInputSchema.parse(input))
   .handler(async ({ data, context }) => {
+    if (process.env.KYC_SUBMISSIONS_ENABLED !== "true") {
+      throw new Error("KYC submissions are temporarily unavailable while privacy and retention safeguards are completed.");
+    }
     const parsedDob = new Date(`${data.dateOfBirth}T00:00:00.000Z`);
     if (Number.isNaN(parsedDob.getTime()) || parsedDob.toISOString().slice(0, 10) !== data.dateOfBirth) {
       throw new Error("Enter a valid date of birth.");
