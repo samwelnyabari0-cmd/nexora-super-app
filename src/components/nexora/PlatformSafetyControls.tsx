@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Camera, FileCheck2, Gift, Radio, ShieldCheck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Link } from "@tanstack/react-router";
 import { createKycUploadUrls, completeKycUpload, getMyKycStatus } from "@/lib/kyc-r2.functions";
 
 const categories = ["Tech & Gaming", "Sports & Health", "Arts & Creative", "Business / Sales", "Music & Audio", "Education & Lifestyle"];
@@ -178,7 +179,7 @@ export function PlatformSafetyControls() {
               <p className="text-xs text-muted-foreground">Your ID images are uploaded to private Cloudflare R2. Nexora stores your legal name and date of birth in a restricted verification record. We do not ask you to type your ID number.</p>
               <label className="flex items-start gap-2 text-xs text-muted-foreground">
                 <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required className="mt-0.5" />
-                <span>I consent to Nexora processing my identity document, legal name and date of birth for manual identity and age review. Access is restricted to authorised reviewers and information is retained only as described in Nexora&apos;s verification privacy notice.</span>
+                <span>I consent to Nexora processing my identity document, legal name and date of birth for manual identity and age review. Access is restricted to authorised reviewers and information is retained as described in the <Link to="/privacy" target="_blank" className="font-semibold text-primary underline">Identity Verification Privacy Notice</Link> (version manual-kyc-v1).</span>
               </label>
               <div className="flex justify-end gap-2 border-t pt-3">
                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
