@@ -7,6 +7,8 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "npm:@aws-sdk/client-s3@3.750.0";
+
 const buckets = [
   "academy-resources",
   "academy-videos",
@@ -50,6 +52,52 @@ async function deleteRows(client: ReturnType<typeof createClient>, table: string
   if (error && error.code !== "42P01") {
     throw new Error(`Could not remove account data from ${table}: ${error.message}`);
   }
+}
+
+async function deleteOwnedR2Objects(userId: string) {
+  const accountId = Deno.env.get("CLOUDFLARE_R2_ACCOUNT_ID");
+  const accessKeyId = Deno.env.get("CLOUDFLARE_R2_ACCESS_KEY_ID");
+  const secretAccessKey = Deno.env.get("CLOUDFLARE_R2_SECRET_ACCESS_KEY");
+  const bucket = Deno.env.get("CLOUDFLARE_R2_BUCKET_NAME");
+  if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
+    throw new Error("Cloudflare R2 deletion is not configured. Check the four CLOUDFLARE_R2_* Edge Function secrets.");
+  }
+
+  const client = new S3Client({
+    region: "auto",
+    endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId, secretAccessKey },
+  });
+  const prefix = `${userId}/`;
+  let continuationToken: string | undefined;
+
+  do {
+    const page = await client.send(new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: prefix,
+      ContinuationToken: continuationToken,
+    }));
+    const keys = (page.Contents ?? [])
+      .map((object) => object.Key)
+      .filter((key): key is string => Boolean(key));
+
+    for (let index = 0; index < keys.length; index += 1000) {
+      const batch = keys.slice(index, index + 1000);
+      if (batch.length === 0) continue;
+      const result = await client.send(new DeleteObjectsCommand({
+        Bucket: bucket,
+        Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true },
+      }));
+      if (result.Errors?.length) {
+        throw new Error(`Cloudflare R2 could not delete ${result.Errors.length} account object(s).`);
+      }
+    }
+
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+    if (page.IsTruncated && !continuationToken) {
+      throw new Error("Cloudflare R2 returned a truncated object list without a continuation token.");
+    }
+  } while (continuationToken);
 }
 
 Deno.serve(async (req: Request) => {
@@ -151,6 +199,10 @@ Deno.serve(async (req: Request) => {
     const { error: creatorViewsError } = await admin.from("user_media_post_views")
       .delete().eq("creator_id", user.id);
     if (creatorViewsError && creatorViewsError.code !== "42P01") throw creatorViewsError;
+
+    // Remove private KYC evidence from Cloudflare R2 before deleting the Auth user.
+    // A failure stops account deletion so the operation can be retried safely.
+    await deleteOwnedR2Objects(user.id);
 
     // First-party upload paths are namespaced by the authenticated user UUID.
     for (const bucket of buckets) {
