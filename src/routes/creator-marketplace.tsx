@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronRight, Circle, LockKeyhole, Save, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, Check, ChevronRight, Circle, Inbox, LockKeyhole, Save, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -122,6 +122,10 @@ function CreatorMarketplaceSetup() {
 
   return <main className="mx-auto w-full max-w-2xl space-y-4 px-3 pb-24 pt-4 sm:px-5">
     <header className="flex items-center gap-3 border-b pb-3"><Link to="/wallet" aria-label="Back to Wallet" className="rounded-full p-2 hover:bg-muted"><ArrowLeft className="h-5 w-5" /></Link><div className="min-w-0 flex-1"><h1 className="text-base font-semibold">Creator Marketplace</h1><p className="text-[11px] text-muted-foreground">Brand campaign setup & media kit</p></div><span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-300">Setup</span></header>
+    <nav className="grid grid-cols-2 gap-2" aria-label="Marketplace navigation">
+      <Link to="/creator-marketplace/campaigns" className="flex items-center justify-center gap-2 rounded-xl border bg-card px-3 py-3 text-xs font-semibold"><BriefcaseBusiness className="h-4 w-4 text-cyan-300" /> Browse campaigns</Link>
+      <Link to="/creator-marketplace/inbox" className="flex items-center justify-center gap-2 rounded-xl border bg-card px-3 py-3 text-xs font-semibold"><Inbox className="h-4 w-4 text-violet-300" /> My opportunities</Link>
+    </nav>
     {loading ? <p className="py-10 text-center text-sm text-muted-foreground">Loading your eligibility…</p> : <>
       <section className="space-y-3 border-b pb-4">
         <button type="button" className="flex w-full items-center gap-3 text-left" onClick={(e) => (e.currentTarget.nextElementSibling as HTMLElement | null)?.classList.toggle("hidden")}>
