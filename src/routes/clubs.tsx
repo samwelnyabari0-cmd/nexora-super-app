@@ -1,6 +1,6 @@
 import { ClubAdminPanel } from "@/components/nexora/ClubAdminPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MapPin, Send, Trophy, Users, CalendarDays, Copy, ExternalLink, Plus, Lock, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, PageHeader, Panel } from "@/components/nexora/ui";
@@ -146,7 +146,7 @@ function ClubsPage() {
       <PageHeader title="Squads & Communities" subtitle="Create communities, manage roles, host events and connect with members." />
       <div className="flex flex-wrap gap-2"><Button onClick={() => setShowCreateClub((value) => !value)}><Plus className="mr-2 h-4 w-4" />Create a squad</Button><Link to="/match-center" className="inline-flex items-center rounded-xl border px-4 py-2 text-sm font-medium hover:bg-muted">Nexora Arena</Link></div>
       {createClubPanel}
-      <div className="mb-5 grid gap-2 sm:grid-cols-3">
+      <div className="mb-5 grid max-h-44 gap-2 overflow-y-auto overscroll-contain pr-1 sm:grid-cols-3" aria-label="Your squads">
         {data.directory.map((club) => (
           <button key={club.id} type="button" onClick={() => setSel(club.id)} aria-pressed={club.id === guild.id}
             className={"min-w-0 rounded-2xl border p-3 text-left transition " + (club.id === guild.id ? "border-accent bg-card" : "bg-card/50 hover:bg-card")}>
@@ -217,7 +217,7 @@ function ClubsPage() {
             </form>
           )}
           {data.loading ? <p className="py-4 text-sm text-muted-foreground">Loading shared events...</p> : events.length ? (
-            <ul className="grid gap-2 md:grid-cols-2">
+            <ul className="grid max-h-[min(55dvh,28rem)] gap-2 overflow-y-auto overscroll-contain pr-1 md:grid-cols-2">
               {events.map((event) => {
                 const mine = data.myRsvps[event.id];
                 const counts = data.rsvpCounts[event.id] ?? { going: 0, maybe: 0, cant_make_it: 0 };
@@ -237,7 +237,7 @@ function ClubsPage() {
           {!active && <p className="mt-2 text-xs text-muted-foreground">Join this squad and get approved to RSVP.</p>}
         </Panel>
 
-        <Panel className="md:col-span-2">
+        <Panel className="md:col-span-2 min-h-0">
           <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-display font-semibold">Squad channel</h3><p className="text-xs text-muted-foreground">Messages update across squad members</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{active ? "Realtime" : "Members only"}</span></div>
           <Channel key={guild.id} guildId={guild.id} msgs={realtime.messages} onSend={send} name={passport.name} disabled={!active} canManage={canCreateEvents} onPin={realtime.pinMessage} />
           {realtime.error && <p className="mt-2 text-xs text-destructive">{realtime.error}</p>}
@@ -266,16 +266,23 @@ function Channel({
 }) {
   const [t, setT] = useState("");
   const [announcement, setAnnouncement] = useState(false);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const container = messagesRef.current;
+    if (container) container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+  }, [msgs]);
   const submit = () => {
     if (!t.trim()) return;
     onSend(t.trim(), announcement && canManage);
     setT("");
   };
   return (
-    <>
+    <div className="flex min-h-0 flex-col">
       <div
-        className="max-h-64 space-y-2 overflow-y-auto"
+        ref={messagesRef}
+        className="h-[min(42dvh,22rem)] min-h-36 space-y-2 overflow-y-auto overscroll-contain rounded-xl border bg-background/40 p-3"
         aria-label={`${guildId} channel messages`}
+        aria-live="polite"
       >
         {msgs.length ? msgs.map((m) => (
           <Bubble key={m.id} m={m} name={name} canManage={canManage} onPin={onPin} />
@@ -308,7 +315,7 @@ function Channel({
           <Send className="h-4 w-4" />
         </Button>
       </form>
-    </>
+    </div>
   );
 }
 
