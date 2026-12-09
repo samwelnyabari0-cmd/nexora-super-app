@@ -415,9 +415,10 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
             .eq("creator_id", data.creatorId)
             .maybeSingle(),
           admin.from("kyc_verifications")
-            .select("id")
+            .select("id, age_assurance_status")
             .eq("user_id", data.creatorId)
             .eq("status", "verified")
+            .eq("age_assurance_status", "verified_18_plus")
             .limit(1)
             .maybeSingle(),
         ]);

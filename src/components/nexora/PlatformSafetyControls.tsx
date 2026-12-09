@@ -3,18 +3,24 @@ import { useServerFn } from "@tanstack/react-start";
 import { BadgeCheck, Camera, FileCheck2, Gift, Radio, ShieldCheck, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { createKycUploadUrls, completeKycUpload } from "@/lib/kyc-r2.functions";
+import { Link } from "@tanstack/react-router";
+import { createKycUploadUrls, completeKycUpload, getMyKycStatus } from "@/lib/kyc-r2.functions";
 
 const categories = ["Tech & Gaming", "Sports & Health", "Arts & Creative", "Business / Sales", "Music & Audio", "Education & Lifestyle"];
 type Side = "front" | "back";
-type KycStatus = "unverified" | "pending" | "verified";
+type KycStatus = "unverified" | "pending" | "verified" | "rejected";
 type SelectedFiles = Record<Side, File | null>;
 type Previews = Record<Side, string | null>;
+
+const KYC_SUBMISSIONS_ENABLED = import.meta.env.VITE_KYC_SUBMISSIONS_ENABLED === "true";
 
 export function PlatformSafetyControls() {
   const [selectedCategory, setSelectedCategory] = useState(categories[0]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [docType, setDocType] = useState("national_id");
+  const [legalName, setLegalName] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [consent, setConsent] = useState(false);
   const [files, setFiles] = useState<SelectedFiles>({ front: null, back: null });
   const [previews, setPreviews] = useState<Previews>({ front: null, back: null });
   const [isUploading, setIsUploading] = useState(false);
@@ -23,10 +29,20 @@ export function PlatformSafetyControls() {
   const backInputRef = useRef<HTMLInputElement>(null);
   const createUploadUrls = useServerFn(createKycUploadUrls);
   const completeUpload = useServerFn(completeKycUpload);
+  const loadKycStatus = useServerFn(getMyKycStatus);
 
   useEffect(() => () => {
     Object.values(previews).forEach((preview) => preview && URL.revokeObjectURL(preview));
   }, [previews]);
+
+  useEffect(() => {
+    let active = true;
+    void loadKycStatus().then((result) => {
+      if (!active) return;
+      setKycStatus(result.status === "pending" || result.status === "verified" || result.status === "rejected" ? result.status : "unverified");
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [loadKycStatus]);
 
   function selectFile(file: File | undefined, side: Side) {
     if (!file) return;
@@ -51,6 +67,10 @@ export function PlatformSafetyControls() {
 
   async function submitKyc(event: React.FormEvent) {
     event.preventDefault();
+    if (!KYC_SUBMISSIONS_ENABLED) {
+      toast.error("KYC submissions are temporarily unavailable.");
+      return;
+    }
     if (!files.front) {
       toast.error("Add the front of your document before submitting.");
       return;
@@ -78,6 +98,10 @@ export function PlatformSafetyControls() {
           backKey: signed.back?.key ?? null,
           documentType: docType as "national_id" | "passport" | "drivers_license",
           category: selectedCategory as (typeof categories)[number],
+          legalName,
+          dateOfBirth,
+          consentVersion: "manual-kyc-v1",
+          consent,
         },
       });
       setKycStatus("pending");
@@ -104,9 +128,13 @@ export function PlatformSafetyControls() {
       <div className="grid gap-3 md:grid-cols-2">
         <article className="rounded-xl border bg-background/70 p-3">
           <div className="flex items-center gap-2"><FileCheck2 className="h-4 w-4 text-emerald-300" /><h4 className="text-sm font-semibold">KYC identity verification</h4></div>
-          <p className="mt-2 text-xs text-muted-foreground">Government ID or passport approval is required before Tier A/B cash withdrawals.</p>
-          {kycStatus === "unverified" && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Submit ID for review</Button>}
+          <p className="mt-2 text-xs text-muted-foreground">Identity and verified 18+ age are part of payout eligibility. Additional account-standing and payout-destination checks also apply.</p>
+          {kycStatus === "unverified" && KYC_SUBMISSIONS_ENABLED && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Submit ID for review</Button>}
+          {kycStatus === "unverified" && !KYC_SUBMISSIONS_ENABLED && <p className="mt-3 text-xs text-amber-300">Identity submissions are temporarily unavailable while Nexora completes its privacy notice and document-retention safeguards.</p>}
           {kycStatus === "pending" && <p className="mt-3 flex items-center gap-2 text-xs text-amber-300"><BadgeCheck className="h-4 w-4" /> Review pending</p>}
+          {kycStatus === "rejected" && <p className="mt-3 text-xs text-rose-300">Your previous submission was not approved. You can submit updated documents for another review.</p>}
+          {kycStatus === "rejected" && KYC_SUBMISSIONS_ENABLED && <Button type="button" size="sm" className="mt-3" onClick={() => setIsModalOpen(true)}><Upload /> Resubmit ID for review</Button>}
+          {kycStatus === "rejected" && !KYC_SUBMISSIONS_ENABLED && <p className="mt-3 text-xs text-amber-300">Resubmissions are temporarily paused while Nexora completes its privacy and retention safeguards.</p>}
           {kycStatus === "verified" && <p className="mt-3 flex items-center gap-2 text-xs text-emerald-300"><BadgeCheck className="h-4 w-4" /> Identity verified</p>}
         </article>
         <article className="rounded-xl border bg-background/70 p-3">
@@ -126,6 +154,12 @@ export function PlatformSafetyControls() {
               <Button variant="ghost" size="icon" aria-label="Close" onClick={() => setIsModalOpen(false)}><X /></Button>
             </div>
             <form onSubmit={submitKyc} className="space-y-4 pt-4">
+              <label className="block text-xs font-medium">Full legal name (as shown on your document)
+                <input required minLength={2} maxLength={160} autoComplete="name" value={legalName} onChange={(event) => setLegalName(event.target.value)} className="mt-1 w-full rounded-lg border bg-background p-2.5 text-sm" />
+              </label>
+              <label className="block text-xs font-medium">Date of birth
+                <input required type="date" max={new Date().toISOString().slice(0, 10)} value={dateOfBirth} onChange={(event) => setDateOfBirth(event.target.value)} className="mt-1 w-full rounded-lg border bg-background p-2.5 text-sm" />
+              </label>
               <label className="block text-xs font-medium">Document type
                 <select value={docType} onChange={(event) => setDocType(event.target.value)} className="mt-1 w-full rounded-lg border bg-background p-2.5 text-sm">
                   <option value="national_id">National ID Card</option>
@@ -142,10 +176,14 @@ export function PlatformSafetyControls() {
                 <DocumentDrop side="front" file={files.front} preview={previews.front} inputRef={frontInputRef} onSelect={selectFile} onRemove={removeFile} />
                 <DocumentDrop side="back" file={files.back} preview={previews.back} inputRef={backInputRef} onSelect={selectFile} onRemove={removeFile} optional={docType === "passport"} />
               </div>
-              <p className="text-xs text-muted-foreground">Documents upload directly to private Cloudflare R2 using short-lived signed URLs. Supabase stores only the verification record and object keys.</p>
+              <p className="text-xs text-muted-foreground">Your ID images are uploaded to private Cloudflare R2. Nexora stores your legal name and date of birth in a restricted verification record. We do not ask you to type your ID number.</p>
+              <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required className="mt-0.5" />
+                <span>I consent to Nexora processing my identity document, legal name and date of birth for manual identity and age review. Access is restricted to authorised reviewers and information is retained as described in the <Link to="/privacy" target="_blank" className="font-semibold text-primary underline">Identity Verification Privacy Notice</Link> (version manual-kyc-v1).</span>
+              </label>
               <div className="flex justify-end gap-2 border-t pt-3">
                 <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={!files.front || isUploading}>{isUploading ? "Uploading securely…" : "Submit for review"}</Button>
+                <Button type="submit" disabled={!files.front || !legalName.trim() || !dateOfBirth || !consent || isUploading}>{isUploading ? "Uploading securely…" : "Submit for review"}</Button>
               </div>
             </form>
           </div>
