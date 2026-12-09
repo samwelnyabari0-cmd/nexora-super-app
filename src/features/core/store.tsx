@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cleanupR2MediaObjects } from "@/lib/r2-media.functions";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
+import { resolveMediaPostId } from "@/lib/media-post-id";
 import { useSession } from "@/lib/session";
 import {
   addCommentToPost,
@@ -562,14 +563,18 @@ if (bookmarkError) {
           toast.error("Sign in to delete this post.");
           return false;
         }
-        const isDbId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        // Resolve presentation/feed ids to the canonical persisted media row id.
+        // Without this, a non-UUID card id could remove only the local feed card
+        // while leaving its user_media_posts row visible in Creator Studio.
+        const mediaPostId = resolveMediaPostId(posts, id);
+        const isDbId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mediaPostId);
         let r2Keys: string[] = [];
         if (isDbId) {
           // Read storage references before deleting the row; RLS scopes this to the owner.
           const { data: post, error: lookupError } = await (supabase as any)
             .from("user_media_posts")
             .select("id, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key")
-            .eq("id", id)
+            .eq("id", mediaPostId)
             .eq("user_id", user.id)
             .maybeSingle();
           if (lookupError) {
@@ -585,7 +590,7 @@ if (bookmarkError) {
           const { data, error } = await (supabase as any)
             .from("user_media_posts")
             .delete()
-            .eq("id", id)
+            .eq("id", mediaPostId)
             .eq("user_id", user.id)
             .select("id");
           if (error) {
@@ -598,7 +603,7 @@ if (bookmarkError) {
           }
         }
 
-        setPosts((current) => current.filter((post) => post.id !== id));
+        setPosts((current) => current.filter((post) => post.id !== id && post.mediaPostId !== mediaPostId));
         emit("post.delete", id);
 
         if (r2Keys.length) {
