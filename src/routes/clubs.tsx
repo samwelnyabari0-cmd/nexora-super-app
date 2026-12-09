@@ -284,7 +284,6 @@ function ClubsPage() {
     </div>
   );
 }
-}
 
 function Channel({
   guildId,
