@@ -144,8 +144,6 @@ function ClubsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-  return (
-    <div className="mx-auto max-w-5xl space-y-4">
       {activeSection === "home" ? (
         <>
       <PageHeader title="Squads & Communities" subtitle="Create communities, manage roles, host events and connect with members." />
@@ -166,16 +164,12 @@ function ClubsPage() {
 
       <Panel className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Selected squad</p>
-            <h2 className="mt-1 truncate font-display text-xl font-bold">{guild.name}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">{memberCount} active members · {guild.city || "Community squad"}</p>
-          </div>
+          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Selected squad</p><h2 className="mt-1 truncate font-display text-xl font-bold">{guild.name}</h2><p className="mt-1 text-xs text-muted-foreground">{memberCount} active members · {guild.city || "Community squad"}</p></div>
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-lg"><Trophy className="h-6 w-6" /></span>
         </div>
       </Panel>
       <div>
-        <div className="mb-3"><h2 className="font-display text-lg font-bold">Squad sections</h2><p className="text-xs text-muted-foreground">Choose where you want to go.</p></div>
+        <div className="mb-3"><h2 className="font-display text-lg font-bold">Squad sections</h2><p className="text-xs text-muted-foreground">Choose a section to continue.</p></div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
             { id: "overview", label: "Overview", detail: "Squad details and status", Icon: Info, tone: "from-violet-500 to-indigo-600" },
@@ -186,8 +180,7 @@ function ClubsPage() {
           ].map(({ id, label, detail, Icon, tone }) => (
             <button key={id} type="button" onClick={() => setActiveSection(id as typeof activeSection)} className="group min-w-0 rounded-2xl border bg-card p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <span className={`mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${tone} text-white shadow-md transition group-hover:scale-105`}><Icon className="h-6 w-6" /></span>
-              <span className="block text-sm font-bold">{label}</span>
-              <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{detail}</span>
+              <span className="block text-sm font-bold">{label}</span><span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{detail}</span>
               {id === "channel" && (data.unreadCounts[guild.id] ?? 0) > 0 && <span className="mt-2 inline-flex rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">{data.unreadCounts[guild.id]} unread</span>}
             </button>
           ))}
@@ -201,7 +194,26 @@ function ClubsPage() {
         <Button type="button" size="icon" variant="outline" aria-label="Back to Squads Home" onClick={() => setActiveSection("home")}><ArrowLeft className="h-5 w-5" /></Button>
         <div className="min-w-0"><p className="text-xs text-muted-foreground">Squads Home</p><h2 className="truncate font-display text-lg font-bold">{({ overview: "Squad overview", members: "Members & roles", events: "Fixtures & events", venue: "Venue & map", channel: "Squad channel" } as Record<string, string>)[activeSection]}</h2></div>
       </div>
-          {activeSection === "overview" && <div className="space-y-4">{overview}        <Panel>
+          {activeSection === "overview" && <div className="space-y-4">      <Panel>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-xl font-bold">{guild.name}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{guild.blurb}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" />{memberCount} active members · {guild.city}</p>
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <span className="rounded-full border px-3 py-1.5 text-xs">{statusLabel}</span>
+            <Button className="flex-1 sm:flex-none" variant={active ? "outline" : "default"} onClick={() => void joinOrLeave()} disabled={status === "pending" || status === "banned" || (active && data.membership?.role === "creator")}>
+              {active ? "Leave squad" : status === "pending" ? "Awaiting approval" : status === "banned" ? "Access restricted" : "Request to join"}
+            </Button>
+          </div>
+        </div>
+        {data.error && <p className="mt-3 text-xs text-destructive">{data.error}</p>}
+        {status === "pending" && <p className="mt-2 text-xs text-muted-foreground">Your request is saved to Supabase and awaits approval.</p>}
+        {!data.authenticated && <p className="mt-2 text-xs text-muted-foreground">Sign in to join, RSVP and post in the squad channel.</p>}
+      </Panel>
+
+        <Panel>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-display font-semibold">Squad information</h3><span className="rounded-full bg-muted px-2.5 py-1 text-xs">Shared</span></div>
           <div className="space-y-3 text-sm">
             <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Active members</span><strong>{memberCount}</strong></div>
@@ -212,10 +224,7 @@ function ClubsPage() {
         </Panel>
 
 </div>}
-          {activeSection === "members" && <div className="space-y-4">      {data.authenticated && <ClubAdminPanel clubId={guild.id} />}
-
-      <div className="grid gap-4 md:grid-cols-2">
-</div>}
+          {activeSection === "members" && <div className="space-y-4">{data.authenticated && <ClubAdminPanel clubId={guild.id} />}</div>}
           {activeSection === "venue" && <div className="space-y-4">        <Panel>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-display font-semibold">Shared venue</h3><span className="text-xs text-muted-foreground">Squad location</span></div>
           <div className="overflow-hidden rounded-xl border bg-muted"><div className="aspect-[4/3]"><iframe title={"Map for " + guild.name} className="h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" src={"https://www.google.com/maps?q=" + encodeURIComponent(guild.venue + ", " + guild.city) + "&output=embed"} /></div></div>
@@ -269,8 +278,7 @@ function ClubsPage() {
           <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-display font-semibold">Squad channel</h3><p className="text-xs text-muted-foreground">Messages update across squad members</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{active ? "Realtime" : "Members only"}</span></div>
           <Channel key={guild.id} guildId={guild.id} msgs={realtime.messages} onSend={send} name={passport.name} disabled={!active} canManage={canCreateEvents} onPin={realtime.pinMessage} />
           {realtime.error && <p className="mt-2 text-xs text-destructive">{realtime.error}</p>}
-        </Panel>
-      </div></div>}
+        </Panel></div>}
         </>
       )}
     </div>
