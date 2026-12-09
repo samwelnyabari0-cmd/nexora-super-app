@@ -590,7 +590,7 @@ if (bookmarkError) {
           const { data, error } = await (supabase as any)
             .from("user_media_posts")
             .delete()
-            .eq("id", id)
+            .eq("id", mediaPostId)
             .eq("user_id", user.id)
             .select("id");
           if (error) {
