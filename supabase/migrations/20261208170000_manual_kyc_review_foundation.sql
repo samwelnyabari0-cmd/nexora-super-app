@@ -249,6 +249,14 @@ begin
   for update;
   if not found then raise exception 'KYC submission not found'; end if;
   if v_record.status <> 'pending' then raise exception 'Only pending submissions can be reviewed'; end if;
+  if p_decision = 'approved' and (
+    v_record.legal_name is null
+    or v_record.date_of_birth is null
+    or v_record.consented_at is null
+    or v_record.consent_version is distinct from 'manual-kyc-v1'
+  ) then
+    raise exception 'The applicant must submit the current identity form and consent before approval';
+  end if;
 
   v_new_status := case when p_decision = 'approved' then 'verified' else 'rejected' end;
 
