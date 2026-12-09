@@ -316,10 +316,17 @@ function Dashboard() {
   useEffect(() => { if (!postId) setTab(requestedTab); }, [requestedTab, postId]);
 
   const own = useMemo(() => posts.filter((post) => post.creatorId === "me"), [posts]);
+  const ownPostIdsKey = useMemo(() => own.map((post) => post.id).sort().join("|"), [own]);
 
-  // Keep creator analytics aligned with the authoritative published-content rows.
-  // Realtime updates handle deletes from other screens/devices; focus and the
-  // manual refresh action provide a safe fallback if realtime is unavailable.
+  // When another Nexora screen deletes one of the creator's posts, the shared
+  // feed store changes immediately. Refresh analytics from the database so
+  // deleted rows and their per-post summaries disappear from this dashboard.
+  useEffect(() => {
+    setContentRefreshKey((current) => current + 1);
+  }, [ownPostIdsKey]);
+
+  // Realtime insert/update notifications and focus refreshes keep this view
+  // current across tabs/devices. Manual refresh remains available as a fallback.
   useEffect(() => {
     if (!user?.id) return;
     const refresh = () => setContentRefreshKey((current) => current + 1);
@@ -327,7 +334,12 @@ function Dashboard() {
       .channel(`creator-dashboard-content-${user.id}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "user_media_posts", filter: `user_id=eq.${user.id}` },
+        { event: "INSERT", schema: "public", table: "user_media_posts", filter: `user_id=eq.${user.id}` },
+        refresh,
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "user_media_posts", filter: `user_id=eq.${user.id}` },
         refresh,
       )
       .subscribe();
