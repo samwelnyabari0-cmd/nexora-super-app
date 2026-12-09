@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type PointerEvent, type ReactNode } from 
 import {
   ArrowLeft, Users, UserPlus, FileText, Heart, MessageCircle, Share2, Bookmark,
   TrendingUp, Play, Image as ImageIcon, Video, Clock3, Eye, Wallet,
-  Download, Info, Sparkles, Timer, ArrowUpRight,
+  Download, Info, Sparkles, Timer, ArrowUpRight, RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useApp } from "@/features/core/store";
@@ -293,6 +293,7 @@ function Dashboard() {
   const [earnings, setEarnings] = useState({ total: 0, subscriptions: 0, tips: 0 });
   const [earningsLoading, setEarningsLoading] = useState(true);
   const [insightPosts, setInsightPosts] = useState<InsightPost[]>([]);
+  const [contentRefreshKey, setContentRefreshKey] = useState(0);
   const [period, setPeriod] = useState("30");
   const [dailyEngagement, setDailyEngagement] = useState<DailyPoint[]>([]);
   const [dailyViews, setDailyViews] = useState<DailyPoint[]>([]);
@@ -316,8 +317,32 @@ function Dashboard() {
 
   const own = useMemo(() => posts.filter((post) => post.creatorId === "me"), [posts]);
 
-
-
+  // Keep creator analytics aligned with the authoritative published-content rows.
+  // Realtime updates handle deletes from other screens/devices; focus and the
+  // manual refresh action provide a safe fallback if realtime is unavailable.
+  useEffect(() => {
+    if (!user?.id) return;
+    const refresh = () => setContentRefreshKey((current) => current + 1);
+    const channel = supabase
+      .channel(`creator-dashboard-content-${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_media_posts", filter: `user_id=eq.${user.id}` },
+        refresh,
+      )
+      .subscribe();
+    const onFocus = () => refresh();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -425,7 +450,7 @@ function Dashboard() {
     }
     void loadAnalytics();
     return () => { cancelled = true; };
-  }, [period, sessionReady, user?.id]);
+  }, [period, sessionReady, user?.id, contentRefreshKey]);
 
 
   useEffect(() => {
@@ -478,7 +503,7 @@ function Dashboard() {
     }
     void loadAudienceGrowth();
     return () => { cancelled = true; };
-  }, [period, sessionReady, user?.id]);
+  }, [period, sessionReady, user?.id, contentRefreshKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -543,7 +568,7 @@ function Dashboard() {
     }
     void loadViews();
     return () => { cancelled = true; };
-  }, [period, postId, sessionReady, user?.id]);
+  }, [period, postId, sessionReady, user?.id, contentRefreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -804,7 +829,7 @@ function Dashboard() {
 
       {!postId && tab === "Content" && (
         <div className="space-y-3">
-          <section className="flex items-center justify-between gap-3"><div><h2 className="text-sm font-semibold">Your content</h2><p className="mt-1 text-[11px] text-white/40">{contentRows.length} published items · real post counters</p></div><button type="button" onClick={() => {
+          <section className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Your content</h2><p className="mt-1 text-[11px] text-white/40">{contentRows.length} published items · real post counters</p></div><button type="button" disabled={viewsLoading} onClick={() => setContentRefreshKey((current) => current + 1)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 disabled:opacity-50" aria-label="Refresh creator content analytics"><RefreshCw className={`h-3.5 w-3.5 ${viewsLoading ? "animate-spin" : ""}`} /> Refresh</button><button type="button" onClick={() => {
             const headers = ["Content ID","Type","Caption","Published","Views","Likes","Comments","Shares","Completed plays"];
             const rows = contentRows.map((post) => [post.id,post.content_type,post.caption ?? "",post.created_at ?? "",post.view_count ?? 0,post.like_count ?? 0,post.comment_count ?? 0,post.share_count ?? 0,post.completion_count ?? 0]);
             const csv = [headers,...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g,'""')}"`).join(",")).join("\n");
