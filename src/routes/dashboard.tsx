@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type PointerEvent, type ReactNode } from "react";
 import {
-  ArrowLeft, Users, UserPlus, FileText, Heart, MessageCircle, Share2, Bookmark,
+  ArrowLeft, Home as HomeIcon, Users, UserPlus, FileText, Heart, MessageCircle, Share2, Bookmark,
   TrendingUp, Play, Image as ImageIcon, Video, Clock3, Eye, Wallet,
   Download, Info, Sparkles, Timer, ArrowUpRight, RefreshCw,
 } from "lucide-react";
@@ -730,11 +730,20 @@ function Dashboard() {
         </section>
       )}
 
-      {!postId && <nav className="grid grid-cols-4 rounded-2xl border border-white/10 bg-gradient-to-r from-[#171522] to-[#111820] p-1.5 shadow-inner" role="tablist" aria-label="Creator analytics">
-        {(["Home", "Performance", "Content", "Audience", "Studio"] as const).map((item) => (
-          <button key={item} type="button" role="tab" aria-selected={tab === item} onClick={() => setTab(item)}
-            className={`min-w-0 rounded-lg px-1 py-2.5 text-[11px] font-semibold transition-colors sm:text-sm ${tab === item ? "bg-violet-600 text-white shadow" : "text-white/45 hover:text-white/80"}`}>
-            {item}
+      {!postId && <nav className="grid grid-cols-5 gap-1.5 rounded-2xl border border-white/10 bg-gradient-to-r from-[#171522] via-[#171725] to-[#111820] p-2 shadow-inner" role="tablist" aria-label="Creator analytics">
+        {([
+          { name: "Home", icon: HomeIcon, tone: "from-violet-500/25 to-purple-500/10", iconTone: "text-violet-200", active: "border-violet-300/40 bg-violet-500/20 shadow-[0_0_18px_rgba(139,92,246,0.18)]" },
+          { name: "Performance", icon: TrendingUp, tone: "from-cyan-500/25 to-blue-500/10", iconTone: "text-cyan-200", active: "border-cyan-300/40 bg-cyan-500/20 shadow-[0_0_18px_rgba(34,211,238,0.16)]" },
+          { name: "Content", icon: FileText, tone: "from-amber-500/25 to-orange-500/10", iconTone: "text-amber-200", active: "border-amber-300/40 bg-amber-500/20 shadow-[0_0_18px_rgba(245,158,11,0.16)]" },
+          { name: "Audience", icon: Users, tone: "from-emerald-500/25 to-teal-500/10", iconTone: "text-emerald-200", active: "border-emerald-300/40 bg-emerald-500/20 shadow-[0_0_18px_rgba(16,185,129,0.16)]" },
+          { name: "Studio", icon: Sparkles, tone: "from-fuchsia-500/25 to-pink-500/10", iconTone: "text-fuchsia-200", active: "border-fuchsia-300/40 bg-fuchsia-500/20 shadow-[0_0_18px_rgba(217,70,239,0.16)]" },
+        ] as const).map(({ name, icon: Icon, tone, iconTone, active }) => (
+          <button key={name} type="button" role="tab" aria-label={name} aria-selected={tab === name} onClick={() => setTab(name)}
+            className={`group flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border px-0.5 py-2.5 text-[10px] font-bold transition-all duration-200 sm:gap-2 sm:py-3 sm:text-xs ${tab === name ? active + " text-white" : "border-transparent text-white/55 hover:border-white/10 hover:bg-white/[0.04] hover:text-white/90"}`}>
+            <span className={`grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-gradient-to-br ${tone} transition-transform duration-200 group-hover:scale-105 sm:h-10 sm:w-10`}>
+              <Icon className={`h-5 w-5 ${iconTone}`} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <span className="truncate">{name}</span>
           </button>
         ))}
       </nav>}
