@@ -47,7 +47,7 @@ function VerificationPrivacyNotice() {
         <section>
           <h2 className="text-lg font-semibold">5. Retention and deletion</h2>
           <p>The approved operational retention rule is to delete identity document images 90 days after the final verification decision (approval or rejection). If there is no final decision, this 90-day period has not started. A minimal verification and audit record may be retained where necessary for security, disputes, fraud prevention, legal obligations or accountability. Any retained record should be limited to what is necessary and should not include document images or full document numbers.</p>
-          <p>Deletion is subject to lawful preservation requirements. Failed deletions should be recorded and investigated. This notice describes the approved retention policy; it does not mean that the automated deletion process is already active.</p>
+          <p>Deletion is subject to lawful preservation requirements. An automated retention worker is configured to run hourly, process document images whose 90-day retention period has ended, record deletion outcomes, and retry failures. The worker's operation does not remove the need to investigate failed deletions or honour lawful preservation requirements.</p>
         </section>
 
         <section>
