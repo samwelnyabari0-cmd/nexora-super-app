@@ -22,12 +22,12 @@ function json(status: number, body: Record<string, unknown>) {
 }
 
 function getR2() {
-  const accountId = Deno.env.get("R2_ACCOUNT_ID");
-  const accessKeyId = Deno.env.get("R2_ACCESS_KEY_ID");
-  const secretAccessKey = Deno.env.get("R2_SECRET_ACCESS_KEY");
-  const bucket = Deno.env.get("R2_BUCKET_NAME");
+  const accountId = Deno.env.get("CLOUDFLARE_R2_ACCOUNT_ID");
+  const accessKeyId = Deno.env.get("CLOUDFLARE_R2_ACCESS_KEY_ID");
+  const secretAccessKey = Deno.env.get("CLOUDFLARE_R2_SECRET_ACCESS_KEY");
+  const bucket = Deno.env.get("CLOUDFLARE_R2_BUCKET_NAME");
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
-    throw new Error("Cloudflare R2 retention storage is not configured.");
+    throw new Error("Cloudflare R2 retention storage is not configured. Check the existing CLOUDFLARE_R2_* Edge Function secrets.");
   }
   return {
     bucket,
