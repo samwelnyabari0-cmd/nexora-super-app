@@ -1057,6 +1057,10 @@ if (bookmarkError) {
     }),
     [
       posts,
+      postsLoading,
+      hasMorePosts,
+      loadingMorePosts,
+      loadMorePosts,
       liked,
       saved,
       reposted,
