@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cleanupR2MediaObjects } from "@/lib/r2-media.functions";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
+import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
 import { resolveMediaPostId } from "@/lib/media-post-id";
 import { useSession } from "@/lib/session";
 import {
@@ -393,32 +394,38 @@ if (bookmarkError) {
           p_offset: 0,
         });
         if (error) throw error;
-        const authorIds = [...new Set((rows ?? []).map((row: any) => row.user_id).filter(Boolean))];
-        const { data: profiles, error: profilesError } = await (supabase as any).rpc("get_post_author_profiles", {
-          target_user_ids: authorIds,
-        });
-        if (profilesError) console.error("Could not refresh Home feed authors:", profilesError.message);
-        const profileById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
-        const hydrated = await Promise.all((rows ?? []).map(async (row: any) => {
+        const feedRows = rows ?? [];
+        const authorIds = [...new Set(feedRows.map((row: any) => row.user_id).filter(Boolean))];
+        const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(feedRows);
+        const [profilesResult, mediaSigned, thumbnailSigned] = await Promise.all([
+          (supabase as any).rpc("get_post_author_profiles", { target_user_ids: authorIds }),
+          mediaPaths.length
+            ? supabase.storage.from("post-media").createSignedUrls(mediaPaths, 3600)
+            : Promise.resolve({ data: [] }),
+          thumbnailPaths.length
+            ? supabase.storage.from("post-media").createSignedUrls(thumbnailPaths, 3600)
+            : Promise.resolve({ data: [] }),
+        ]);
+        if (profilesResult.error) console.error("Could not refresh Home feed authors:", profilesResult.error.message);
+        const profileById = new Map((profilesResult.data ?? []).map((profile: any) => [profile.id, profile]));
+        const mediaUrlByPath = createSignedStorageUrlMap(mediaSigned.data);
+        const thumbnailUrlByPath = createSignedStorageUrlMap(thumbnailSigned.data);
+        const hydrated = await Promise.all(feedRows.map(async (row: any) => {
           let image: string | undefined;
           let thumbnailUrl: string | undefined;
           if (row.media_storage_provider === "r2") {
             image = await getFreshR2MediaPlaybackUrl(row.id, "media");
           } else if (row.media_url) {
-            if (/^https?:\/\//i.test(row.media_url)) image = row.media_url;
-            else {
-              const { data } = await supabase.storage.from("post-media").createSignedUrl(row.media_storage_key || row.media_url, 3600);
-              image = data?.signedUrl ?? undefined;
-            }
+            image = /^https?:\/\//i.test(row.media_url)
+              ? row.media_url
+              : mediaUrlByPath.get(row.media_storage_key || row.media_url);
           }
           if (row.thumbnail_storage_provider === "r2") {
             thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
           } else if (row.thumbnail_url) {
-            if (/^https?:\/\//i.test(row.thumbnail_url)) thumbnailUrl = row.thumbnail_url;
-            else {
-              const { data } = await supabase.storage.from("post-media").createSignedUrl(row.thumbnail_storage_key || row.thumbnail_url, 3600);
-              thumbnailUrl = data?.signedUrl ?? undefined;
-            }
+            thumbnailUrl = /^https?:\/\//i.test(row.thumbnail_url)
+              ? row.thumbnail_url
+              : thumbnailUrlByPath.get(row.thumbnail_storage_key || row.thumbnail_url);
           }
           const author = profileById.get(row.user_id);
           return {
@@ -520,12 +527,7 @@ if (bookmarkError) {
         return;
       }
       const authorIds = [...new Set(page.map((row: any) => row.user_id).filter(Boolean))];
-      const mediaPaths = [...new Set(page
-        .filter((row: any) => row.media_storage_provider !== "r2" && row.media_url && !row.media_url.startsWith("http://") && !row.media_url.startsWith("https://"))
-        .map((row: any) => row.media_storage_key || row.media_url))];
-      const thumbnailPaths = [...new Set(page
-        .filter((row: any) => row.thumbnail_storage_provider !== "r2" && row.thumbnail_url && !row.thumbnail_url.startsWith("http://") && !row.thumbnail_url.startsWith("https://"))
-        .map((row: any) => row.thumbnail_storage_key || row.thumbnail_url))];
+      const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(page);
       const [{ data: profiles }, { data: likedRows }, { data: repostRows }, { data: bookmarks }, mediaSigned, thumbnailSigned] = await Promise.all([
         (supabase as any).rpc("get_post_author_profiles", { target_user_ids: authorIds }),
         (supabase as any).from("user_media_post_likes").select("post_id")
@@ -538,8 +540,8 @@ if (bookmarkError) {
         thumbnailPaths.length ? supabase.storage.from("post-media").createSignedUrls(thumbnailPaths, 3600) : Promise.resolve({ data: [] }),
       ]);
       const profileById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
-      const mediaUrlByPath = new Map((mediaSigned.data ?? []).map((item: any) => [item.path, item.signedUrl]));
-      const thumbnailUrlByPath = new Map((thumbnailSigned.data ?? []).map((item: any) => [item.path, item.signedUrl]));
+      const mediaUrlByPath = createSignedStorageUrlMap(mediaSigned.data);
+      const thumbnailUrlByPath = createSignedStorageUrlMap(thumbnailSigned.data);
       const hydrated = await Promise.all(page.map(async (row: any) => {
         let image: string | undefined;
         let thumbnailUrl: string | undefined;
