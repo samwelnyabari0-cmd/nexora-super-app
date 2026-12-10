@@ -1,5 +1,6 @@
 import { ClubAdminPanel } from "@/components/nexora/ClubAdminPanel";
 import { ClubProfileSettings } from "@/components/nexora/ClubProfileSettings";
+import { ClubSubgroupsPanel } from "@/components/nexora/ClubSubgroupsPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Info, MessageCircle, MapPin, Send, Trophy, Users, CalendarDays, Copy, ExternalLink, Plus, Lock, Globe, Settings2, ShieldCheck, Trash2 } from "lucide-react";
@@ -165,10 +166,15 @@ function ClubsPage() {
       </div>
 
 
-      <Panel className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Selected squad</p><h2 className="mt-1 truncate font-display text-xl font-bold">{guild.name}</h2><p className="mt-1 text-xs text-muted-foreground">{memberCount} active members · {guild.city || "Community squad"}</p></div>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-lg"><Trophy className="h-6 w-6" /></span>
+      <Panel className="overflow-hidden border-primary/20 bg-card p-0">
+        <div className="relative h-40 overflow-hidden bg-gradient-to-r from-cyan-500/30 via-primary/20 to-violet-500/30">
+          {guild.cover_url && <img src={guild.cover_url} alt={guild.name + " cover"} className="h-full w-full object-cover" />}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10" />
+          <span className="absolute bottom-3 right-3 rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white">{guild.kind}</span>
+        </div>
+        <div className="flex items-center gap-3 p-4">
+          {guild.avatar_url ? <img src={guild.avatar_url} alt={guild.name + " profile"} className="-mt-10 h-16 w-16 rounded-2xl border-4 border-card bg-card object-cover" /> : <span className="-mt-10 grid h-16 w-16 place-items-center rounded-2xl border-4 border-card bg-gradient-to-br from-amber-400 to-orange-600 text-white"><Trophy className="h-7 w-7" /></span>}
+          <div className="min-w-0 flex-1"><h2 className="truncate font-display text-xl font-bold">{guild.name}</h2><p className="mt-1 text-sm text-muted-foreground">{guild.blurb || "A Nexora community."}</p><p className="mt-1 text-xs text-muted-foreground">{memberCount} members · {guild.city || "Community squad"}</p></div>
         </div>
       </Panel>
       <div>
@@ -226,6 +232,7 @@ function ClubsPage() {
             <p className="border-t pt-3 text-xs text-muted-foreground">Membership and RSVPs are stored in Supabase. Payments and dues collection are disabled for now.</p>
           </div>
         </Panel>
+        <Panel><ClubSubgroupsPanel clubId={guild.id} canManage={active && data.membership?.role === "creator"} isMember={active} /></Panel>
 
 </div>}
           {activeSection === "members" && <div className="space-y-4">{data.authenticated && <ClubAdminPanel clubId={guild.id} />}{!data.authenticated && <Panel><p className="text-sm text-muted-foreground">Sign in to view the member directory. Squad rosters are visible to approved members only.</p></Panel>}</div>}
@@ -239,6 +246,7 @@ function ClubsPage() {
               venue={guild.venue}
               blurb={guild.blurb}
               avatarUrl={guild.avatar_url}
+              coverUrl={guild.cover_url}
               canEdit={active && data.membership?.role === "creator"}
               onSaved={async () => { await data.refreshDirectory(); await data.refreshClub(); }}
               onDeleted={async () => { await data.refreshDirectory(); setSel(""); setActiveSection("home"); }}
