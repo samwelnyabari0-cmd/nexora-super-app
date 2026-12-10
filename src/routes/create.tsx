@@ -560,7 +560,7 @@ const previewFilter =
                     if (posterBlob) {
                       const posterType = posterBlob.type === "image/webp" ? "image/webp" : "image/jpeg";
                       const coverSigned = await createR2MediaUploadUrl({
-                        data: { contentType: posterType, size: posterBlob.size },
+                        data: { contentType: posterType, size: posterBlob.size, countsTowardDailyLimit: false },
                       });
                       pendingR2Keys.push(coverSigned.key);
                       setUploadStatus("Uploading media poster...");
@@ -572,7 +572,7 @@ const previewFilter =
                       );
                       completedUploadBytes += posterBlob.size;
                       const coverVerified = await verifyR2MediaUpload({
-                        data: { key: coverSigned.key, contentType: posterType, size: posterBlob.size },
+                        data: { key: coverSigned.key, contentType: posterType, size: posterBlob.size, countsTowardDailyLimit: false },
                       });
                       if (!coverVerified.verified) throw new Error("Media poster could not be verified.");
                       thumbnailStorageProvider = "r2";
