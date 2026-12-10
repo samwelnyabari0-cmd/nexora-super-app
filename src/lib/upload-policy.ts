@@ -33,6 +33,8 @@ export function accountTierFromUser(user: { app_metadata?: Record<string, unknow
     return raw;
   }
 
+  if (metadata.account_type === "creator" || metadata.account_type === "business") return "creator";
+
   return "personal";
 }
 
