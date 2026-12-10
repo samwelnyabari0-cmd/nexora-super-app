@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { getContentDeletionEligibility, type PublicationStatus } from "./creatorContent";
+import { uploadAccountStorageFile, deleteAccountStorageFile } from "@/lib/account-storage-upload";
 
 type Lesson = { id: string; course_id: string; title: string; lesson_order: number; video_url?: string; publication_status: PublicationStatus; published_at: string | null };
 type Resource = { id: string; course_id: string; resource_name: string; file_type: string; file_size_bytes: number; r2_object_key?: string; display_order?: number; publication_status: PublicationStatus; published_at: string | null };
@@ -55,15 +56,14 @@ export function CreatorChildContentManager({ lessons, resources, filter, activeT
         const blob = await response.blob();
         const path = item.video_url.includes("/") ? item.video_url.slice(0, item.video_url.lastIndexOf("/") + 1) : "";
         newPath = `${path}${crypto.randomUUID()}-copy-${item.title.replace(/[^a-z0-9._-]/gi, "-")}.mp4`;
-        const { error: uploadError } = await supabase.storage.from("academy-videos").upload(newPath, blob, { contentType: blob.type || "video/mp4", upsert: false });
-        if (uploadError) throw uploadError;
+        await uploadAccountStorageFile("academy-videos", newPath, blob, { contentType: blob.type || "video/mp4", upsert: false });
       }
       const { error } = await (supabase as any).from("edu_lessons").insert({
         course_id: item.course_id, title: `${item.title} (Copy)`, lesson_order: Math.max(0, ...lessons.filter((row) => row.course_id === item.course_id).map((row) => row.lesson_order)) + 1,
         video_url: newPath, duration_seconds: 0, is_preview: false, publication_status: "draft",
       });
       if (error) {
-        if (newPath) await supabase.storage.from("academy-videos").remove([newPath]);
+        if (newPath) await deleteAccountStorageFile("academy-videos", newPath).catch(() => undefined);
         throw error;
       }
       toast.success("Lesson duplicated as a draft. Learner progress was not copied.");
@@ -83,15 +83,14 @@ export function CreatorChildContentManager({ lessons, resources, filter, activeT
       const blob = await response.blob();
       const path = item.r2_object_key.includes("/") ? item.r2_object_key.slice(0, item.r2_object_key.lastIndexOf("/") + 1) : "";
       const newPath = `${path}${crypto.randomUUID()}-copy-${item.resource_name.replace(/[^a-z0-9._-]/gi, "-")}`;
-      const { error: uploadError } = await supabase.storage.from("academy-resources").upload(newPath, blob, { contentType: blob.type || "application/octet-stream", upsert: false });
-      if (uploadError) throw uploadError;
+      await uploadAccountStorageFile("academy-resources", newPath, blob, { contentType: blob.type || "application/octet-stream", upsert: false });
       const { error: insertError } = await (supabase as any).from("edu_resources").insert({
         course_id: item.course_id, resource_name: `${item.resource_name} (Copy)`, file_type: item.file_type,
         r2_object_key: newPath, file_size_bytes: blob.size, access_tier: "enrolled", publication_status: "draft",
         display_order: Math.max(0, ...resources.filter((row) => row.course_id === item.course_id).map((row) => row.display_order ?? 0)) + 1,
       });
       if (insertError) {
-        await supabase.storage.from("academy-resources").remove([newPath]);
+        await deleteAccountStorageFile("academy-resources", newPath).catch(() => undefined);
         throw insertError;
       }
       toast.success("Resource duplicated as a draft with its own file copy.");
@@ -148,8 +147,11 @@ export function CreatorChildContentManager({ lessons, resources, filter, activeT
       const path = kind === "lesson" ? (item as Lesson).video_url : (item as Resource).r2_object_key;
       if (path) {
         const bucket = kind === "lesson" ? "academy-videos" : "academy-resources";
-        const { error: storageError } = await supabase.storage.from(bucket).remove([path]);
-        if (storageError) toast.error("Record deleted, but its stored file could not be removed. Contact support to clean up the unused file.");
+        try {
+          await deleteAccountStorageFile(bucket as "academy-videos" | "academy-resources", path);
+        } catch {
+          toast.error("Record deleted, but its stored file could not be removed. Its storage usage remains charged until cleanup succeeds.");
+        }
       }
       toast.success(`${kind === "lesson" ? "Lesson" : "Resource"} deleted.`);
       await onChanged();
