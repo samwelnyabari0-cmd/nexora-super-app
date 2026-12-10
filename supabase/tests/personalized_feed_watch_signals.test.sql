@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(16);
+SELECT plan(18);
 
 SELECT has_table('public', 'user_media_post_watch_signals',
   'daily watch-time and replay signals are stored separately');
@@ -61,6 +61,13 @@ SELECT ok(
 SELECT ok(
   position('get_creator_exposure_bonus' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) > 0,
   'organic ranking applies a bounded creator exposure fairness adjustment'
+);
+
+SELECT has_trigger('public', 'user_media_post_views', 'capture_creator_feed_exposure',
+  'verified post views are captured for creator exposure fairness');
+SELECT ok(
+  position('8.0 / sqrt' in pg_get_functiondef('private.get_creator_exposure_bonus(uuid[])'::regprocedure)) > 0,
+  'creator exposure bonus is capped at eight points and decays with recent unique reach'
 );
 
 SELECT * FROM finish();
