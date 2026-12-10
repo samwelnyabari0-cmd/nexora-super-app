@@ -30,6 +30,7 @@ import { hasStoredChatLock } from "@/components/nexora/chat-lock";
 import { useChatLock } from "@/hooks/useChatLock";
 import { flushOfflineMessages, isLikelyNetworkFailure, queueTextMessage } from "@/lib/offline-messages";
 import { toast } from "sonner";
+import { uploadAccountStorageFile, deleteAccountStorageFile } from "@/lib/account-storage-upload";
 import { isSafeProfileReturnPath } from "@/lib/profile-navigation";
 import type { CallInvite } from "@/components/nexora/CallSession";
 
@@ -808,6 +809,10 @@ if (recipient === user.id) {
     if (!window.confirm("Delete this message for everyone in the conversation?")) return;
     const { data, error: deleteError } = await (supabase as any).rpc("delete_direct_message", { p_message_id: message.id });
     if (deleteError) { setError(deleteError.message || "Your message could not be deleted."); return; }
+    if (message.media_path) {
+      try { await deleteAccountStorageFile("chat-media", message.media_path); }
+      catch { toast.error("Message deleted, but its attachment could not be removed. Its storage remains charged until cleanup succeeds."); }
+    }
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, body: "", media_path: null, media_type: null, attachment_name: null, attachment_mime_type: null, attachment_size_bytes: null, location_latitude: null, location_longitude: null, location_accuracy_m: null, location_captured_at: null, location_session_id: null, shared_content_source: null, shared_content_id: null, shared_content_type: null, deleted_at: data } : item));
     setMediaUrls((current) => { const next = { ...current }; delete next[message.id]; return next; });
   }
@@ -993,13 +998,10 @@ if (recipient === user.id) {
         if (downloadError || !file) throw new Error("The attachment could not be copied for forwarding.");
         const extension = message.media_path.split(".").pop()?.toLowerCase() || "bin";
         copiedMediaPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage
-          .from("chat-media")
-          .upload(copiedMediaPath, file, {
-            contentType: message.attachment_mime_type || file.type || "application/octet-stream",
-            upsert: false,
-          });
-        if (uploadError) throw new Error("The attachment could not be copied for forwarding.");
+        await uploadAccountStorageFile("chat-media", copiedMediaPath, file, {
+          contentType: message.attachment_mime_type || file.type || "application/octet-stream",
+          upsert: false,
+        });
       }
       const payload = {
         sender_id: user.id,
@@ -1032,7 +1034,7 @@ if (recipient === user.id) {
       setForwardingMessage(null);
     } catch (reason) {
       if (copiedMediaPath) {
-        await supabase.storage.from("chat-media").remove([copiedMediaPath]);
+        await deleteAccountStorageFile("chat-media", copiedMediaPath).catch(() => undefined);
       }
       setError(reason instanceof Error ? reason.message : "Message could not be forwarded.");
     } finally {
@@ -1219,14 +1221,18 @@ if (recipient === user.id) {
     const result = mediaPath
       ? await uploadThenInsertAttachment(
           async () => {
-            const { error } = await supabase.storage.from("chat-media").upload(mediaPath!, attachment!, {
-              contentType: uploadContentType ? uploadContentType : attachment!.type ? attachment!.type : "application/octet-stream",
-              upsert: false,
-            });
-            return { error };
+            try {
+              await uploadAccountStorageFile("chat-media", mediaPath!, attachment!, {
+                contentType: uploadContentType || attachment!.type || "application/octet-stream",
+                upsert: false,
+              });
+              return { error: null };
+            } catch (error) {
+              return { error };
+            }
           },
           insertMessage,
-          async () => { await supabase.storage.from("chat-media").remove([mediaPath!]); },
+          async () => { await deleteAccountStorageFile("chat-media", mediaPath!); },
         )
       : await insertMessage();
 

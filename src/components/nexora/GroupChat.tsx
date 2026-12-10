@@ -26,6 +26,7 @@ import { ChatLockPanel } from "@/components/nexora/ChatLockPanel";
 import { useChatLock } from "@/hooks/useChatLock";
 import { flushOfflineMessages, isLikelyNetworkFailure, queueTextMessage } from "@/lib/offline-messages";
 import { toast } from "sonner";
+import { uploadAccountStorageFile, deleteAccountStorageFile } from "@/lib/account-storage-upload";
 import { profilePathForUser } from "@/lib/profile-navigation";
 
 type GroupMessage = {
@@ -451,6 +452,10 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
     if (!window.confirm("Delete this message for everyone in the group?")) return;
     const { data, error: deleteError } = await (supabase as any).rpc("delete_group_message", { p_message_id: message.id });
     if (deleteError) { setError(deleteError.message || "Your message could not be deleted."); return; }
+    if (message.media_path) {
+      try { await deleteAccountStorageFile("chat-media", message.media_path); }
+      catch { toast.error("Message deleted, but its attachment could not be removed. Its storage remains charged until cleanup succeeds."); }
+    }
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, body: "", media_path: null, media_type: null, attachment_name: null, attachment_mime_type: null, attachment_size_bytes: null, location_latitude: null, location_longitude: null, location_accuracy_m: null, location_captured_at: null, location_session_id: null, shared_content_source: null, shared_content_id: null, shared_content_type: null, deleted_at: data } : item));
     setMediaUrls((current) => { const next = { ...current }; delete next[message.id]; return next; });
   }
@@ -637,14 +642,18 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
     const result = mediaPath
       ? await uploadThenInsertAttachment(
           async () => {
-            const { error } = await supabase.storage.from("chat-media").upload(mediaPath!, attachment!, {
-              contentType: uploadContentType ?? (attachment!.type || "application/octet-stream"),
-              upsert: false,
-            });
-            return { error };
+            try {
+              await uploadAccountStorageFile("chat-media", mediaPath!, attachment!, {
+                contentType: uploadContentType ?? (attachment!.type || "application/octet-stream"),
+                upsert: false,
+              });
+              return { error: null };
+            } catch (error) {
+              return { error };
+            }
           },
           insertMessage,
-          async () => { await supabase.storage.from("chat-media").remove([mediaPath!]); },
+          async () => { await deleteAccountStorageFile("chat-media", mediaPath!); },
         )
       : await insertMessage();
 
