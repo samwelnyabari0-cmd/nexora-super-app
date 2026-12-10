@@ -1,3 +1,5 @@
+import { abortR2MultipartUpload, completeR2MultipartUpload, createR2MediaUploadUrl, createR2MultipartUpload, verifyR2MediaUpload } from "@/lib/r2-media.functions";
+
 export function uploadFileWithProgress(
   url: string,
   file: Blob,
@@ -53,4 +55,73 @@ export function uploadFileWithProgress(
     request.addEventListener("timeout", () => reject(new Error("Storage upload timed out. Please retry on a stable connection.")));
     request.send(file);
   });
+}
+
+
+const MAX_SINGLE_R2_PUT_BYTES = 5 * 1024 ** 3;
+type R2MediaContentType =
+  | "video/mp4" | "video/webm" | "video/quicktime" | "video/x-matroska"
+  | "image/jpeg" | "image/png" | "image/webp" | "image/avif";
+
+export async function uploadFileInParts(
+  file: Blob,
+  parts: Array<{ partNumber: number; url: string }>,
+  partSize: number,
+  onProgress: (loaded: number, total: number) => void,
+): Promise<void> {
+  const loadedByPart = new Array(parts.length).fill(0);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < parts.length) {
+      const index = nextIndex++;
+      const part = parts[index];
+      const start = index * partSize;
+      const chunk = file.slice(start, Math.min(file.size, start + partSize));
+      await uploadFileWithProgress(part.url, chunk, {}, (loaded) => {
+        loadedByPart[index] = loaded;
+        onProgress(loadedByPart.reduce((sum, value) => sum + value, 0), file.size);
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, parts.length) }, () => worker()));
+}
+
+export async function uploadR2MediaFile(
+  file: File,
+  onProgress: (loaded: number, total: number) => void,
+) {
+  const contentType = file.type as R2MediaContentType;
+  if (file.size <= MAX_SINGLE_R2_PUT_BYTES) {
+    const signed = await createR2MediaUploadUrl({
+      data: { contentType, size: file.size },
+    });
+    await uploadFileWithProgress(signed.uploadUrl, file, signed.uploadHeaders, onProgress);
+    const verified = await verifyR2MediaUpload({
+      data: { key: signed.key, contentType, size: file.size },
+    });
+    if (!verified.verified) throw new Error("R2 upload could not be verified.");
+    return verified;
+  }
+
+  const multipart = await createR2MultipartUpload({
+    data: { contentType, size: file.size },
+  });
+  try {
+    await uploadFileInParts(file, multipart.parts, multipart.partSize, onProgress);
+    const completed = await completeR2MultipartUpload({
+      data: {
+        key: multipart.key,
+        uploadId: multipart.uploadId,
+        contentType,
+        size: file.size,
+      },
+    });
+    if (!completed.verified) throw new Error("R2 multipart upload could not be verified.");
+    return completed;
+  } catch (error) {
+    await abortR2MultipartUpload({
+      data: { key: multipart.key, uploadId: multipart.uploadId },
+    }).catch(() => undefined);
+    throw error;
+  }
 }
