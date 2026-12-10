@@ -65,6 +65,7 @@ function getR2MediaConfig() {
 const uploadInputSchema = z.object({
   contentType: mediaTypeSchema,
   size: z.number().int().positive().max(MAX_SINGLE_PUT_BYTES),
+  countsTowardDailyLimit: z.boolean().optional().default(true),
 });
 
 export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
@@ -75,8 +76,10 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
-    const { error: reservationError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
-    if (reservationError) throw new Error(reservationError.message || "Daily media upload limit reached.");
+    if (data.countsTowardDailyLimit) {
+      const { error: reservationError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
+      if (reservationError) throw new Error(reservationError.message || "Daily media upload limit reached.");
+    }
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,
@@ -86,7 +89,7 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
     try {
       uploadUrl = await getSignedUrl(client, command, { expiresIn: 300 });
     } catch (error) {
-      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
       throw error;
     }
 
@@ -108,6 +111,7 @@ const completeInputSchema = z.object({
   key: z.string().min(1).max(512),
   contentType: mediaTypeSchema,
   size: z.number().int().positive().max(MAX_SINGLE_PUT_BYTES),
+  countsTowardDailyLimit: z.boolean().optional().default(true),
 });
 
 export const verifyR2MediaUpload = createServerFn({ method: "POST" })
@@ -130,13 +134,15 @@ export const verifyR2MediaUpload = createServerFn({ method: "POST" })
       size: data.size,
     }, object)) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
-      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
       throw new Error("Uploaded media failed server-side verification.");
     }
-    const { error: completionError } = await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key });
+    const { error: completionError } = data.countsTowardDailyLimit
+      ? await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key })
+      : { error: null };
     if (completionError) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
-      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
       throw new Error(completionError.message || "Could not finalize daily upload allowance.");
     }
 
