@@ -11,6 +11,7 @@ export type ClubDirectoryItem = {
   venue: string;
   blurb: string;
   avatar_url: string | null;
+  cover_url: string | null;
   latitude: number | null;
   longitude: number | null;
   active_member_count: number;
