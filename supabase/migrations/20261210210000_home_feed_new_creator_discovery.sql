@@ -62,6 +62,13 @@ begin
     from creator_ordered candidate
     where candidate.creator_round = 1
       and candidate.user_id <> v_user
+      and exists (
+        select 1
+        from public.profiles discoverable_profile
+        where discoverable_profile.id = candidate.user_id
+          and discoverable_profile.discoverable = true
+          and not coalesce(discoverable_profile.private_profile, false)
+      )
       and not exists (
         select 1
         from public.follows followed
