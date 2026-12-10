@@ -5,6 +5,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isValidR2PostObjectKey, isVerifiedR2Upload } from "@/lib/r2-media-policy";
+import { accountTierFromUser } from "@/lib/upload-policy";
 
 // R2 single PUT is limited to 5 GB. Larger Studio uploads use multipart parts.
 const MAX_SINGLE_PUT_BYTES = 5 * 1024 ** 3;
@@ -130,6 +131,12 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => multipartInputSchema.parse(input))
   .handler(async ({ data, context }) => {
+    const tier = accountTierFromUser({
+      app_metadata: context.claims.app_metadata as Record<string, unknown> | undefined,
+    });
+    if (tier !== "studio_vip") {
+      throw new Error("Uploads larger than 5 GB require an active Studio VIP plan.");
+    }
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
