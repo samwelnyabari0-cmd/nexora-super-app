@@ -38,10 +38,10 @@ begin
   v_tier := coalesce(v_meta->>'account_tier', v_meta->>'account_type', 'personal');
   v_expiry := nullif(v_meta->>'subscription_expires_at', '')::timestamptz;
 
-  if v_tier = 'creator' then return 20; end if;
-  if v_tier = 'creator_pro' and v_expiry > now() then return 50; end if;
-  if v_tier = 'studio_vip' and v_expiry > now() then return 100; end if;
-  return 5;
+  if v_tier = 'creator' then return 7; end if;
+  if v_tier in ('creator_pro', 'pro') and v_expiry > now() then return 15; end if;
+  if v_tier in ('studio_vip', 'vip') and v_expiry > now() then return 30; end if;
+  return 3;
 end;
 $$;
 
