@@ -11,6 +11,18 @@ create policy "Squad members delete own messages and managers moderate"
   );
 grant delete on public.club_messages to authenticated;
 
+drop policy if exists "Squad managers remove other members" on public.club_memberships;
+create policy "Squad managers remove other members"
+  on public.club_memberships for delete to authenticated
+  using (
+    user_id <> (select auth.uid())
+    and role <> 'creator'
+    and (
+      private.is_club_creator(club_id)
+      or (private.is_club_admin(club_id) and role = 'member')
+    )
+  );
+
 -- Allow the immutable owner field to change only inside the ownership-transfer RPC.
 create or replace function private.prevent_club_owner_change()
 returns trigger
