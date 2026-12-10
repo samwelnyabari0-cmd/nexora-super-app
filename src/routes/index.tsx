@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { SearchX, Users } from "lucide-react";
 import { feedFilters } from "@/features/core/data";
 import { useWorkspace } from "@/features/core/workspace";
@@ -59,6 +59,17 @@ function Home() {
   const [people, setPeople] = useState<DirectoryPerson[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || !app.hasMorePosts || app.loadingMorePosts) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void app.loadMorePosts();
+    }, { rootMargin: "700px 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [app.hasMorePosts, app.loadingMorePosts, app.loadMorePosts]);
 
   useEffect(() => {
     let active = true;
@@ -181,6 +192,11 @@ function Home() {
               {index === 14 && newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
             </Fragment>
           ))}{shown.length > 0 && shown.length < 4 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}</>}
+        </div>
+        <div ref={loadMoreRef} className="py-5 text-center" aria-live="polite">
+          {app.loadingMorePosts ? <p className="text-sm text-muted-foreground">Loading older posts…</p> : app.hasMorePosts ? (
+            <Button variant="outline" className="rounded-full" onClick={() => void app.loadMorePosts()}>Load older posts</Button>
+          ) : posts.length > 0 ? <p className="text-xs text-muted-foreground">You’re all caught up.</p> : null}
         </div>
       </div>
 
