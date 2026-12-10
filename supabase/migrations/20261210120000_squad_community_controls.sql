@@ -22,7 +22,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_transfer boolean := current_setting('nexora.club_owner_transfer', true) = coalesce(old.club_id, new.club_id);
+  v_transfer boolean := coalesce(current_setting('nexora.club_owner_transfer', true), '') = coalesce(old.club_id, new.club_id);
 begin
   if tg_op = 'UPDATE' then
     if old.user_id is distinct from new.user_id or old.club_id is distinct from new.club_id then
