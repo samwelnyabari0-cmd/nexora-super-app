@@ -156,7 +156,7 @@ declare
   v_limit integer;
   v_used integer;
 begin
-  if new.bucket_id <> 'post-media' then return new; end if;
+  if new.bucket_id <> 'post-media' or new.name like '%-poster.%' then return new; end if;
 
   v_user_id := coalesce(nullif(new.owner_id, '')::uuid, new.owner);
   if v_user_id is null then
