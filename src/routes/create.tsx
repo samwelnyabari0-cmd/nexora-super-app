@@ -15,6 +15,7 @@ import { CoverPicker } from "@/components/nexora/src/components/nexora/src/compo
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { accountTierFromUser, DAILY_MEDIA_UPLOAD_LIMITS, UPLOAD_POLICY } from "@/lib/upload-policy";
+import { getStorageUsageWarning } from "@/lib/storage-usage";
 import { ContentTypePicker } from "@/components/nexora/ContentTypePicker";
 import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type UploadClassification } from "@/lib/post-types";
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syncMyR2StorageUsage } from "@/lib/r2-media.functions";
@@ -130,6 +131,7 @@ function Create() {
   const storageLabel = storageUsage
     ? `${(storageUsage.used_bytes / 1024 ** 3).toFixed(2)} GB used of ${(storageUsage.quota_bytes / 1024 ** 3).toFixed(0)} GB; ${(storageUsage.available_bytes / 1024 ** 3).toFixed(2)} GB available`
     : "Storage usage loading...";
+  const storageWarning = storageUsage ? getStorageUsageWarning(storageUsage) : null;
   const uploadTier = accountTierFromUser(user, profileAccountType);
   const appMetadata = user?.app_metadata ?? {};
   const rawPlan = String(
@@ -308,7 +310,7 @@ const previewFilter =
         caption={caption} onCaptionChange={setCaption} tags={tags} onTagsChange={setTags}
         audience={audience} onAudienceChange={setAudience}
         shareToAcademicHub={shareToAcademicHub} onShareToAcademicHubChange={setShareToAcademicHub}
-        uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: up to ${DAILY_MEDIA_UPLOAD_LIMITS[uploadTier]} media files per day (carousel files count individually). Format limits: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}. Storage: ${storageLabel}.`}
+        uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: up to ${DAILY_MEDIA_UPLOAD_LIMITS[uploadTier]} media files per day (carousel files count individually). Format limits: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}. Storage: ${storageLabel}.${storageWarning ? ` ${storageWarning}` : ""}`}
         error={error} note={note} uploadProgress={uploadProgress} uploadStatus={uploadStatus}
         publishDisabled={!caption.trim() || queued || uploadProgress !== null}
         saveDraftDisabled={(!caption.trim() && !media) || queued || savingDraft}
@@ -462,6 +464,20 @@ const previewFilter =
           <p className="rounded-lg border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
             {uploadTier.replaceAll("_", " ")} plan: {uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, {uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, {uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos daily. Max combined upload size: {uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}. Storage: {storageLabel}.
           </p>
+          {storageWarning && (
+            <p
+              role="status"
+              aria-live="polite"
+              className={cn(
+                "rounded-lg border p-3 text-xs",
+                storageUsage && getStorageUsageWarning(storageUsage)?.startsWith("Storage is 95") 
+                  ? "border-destructive/40 bg-destructive/5 text-destructive"
+                  : "border-amber-500/40 bg-amber-500/5 text-amber-700 dark:text-amber-300",
+              )}
+            >
+              {storageWarning}
+            </p>
+          )}
           
           <TierGatedCreatorStudio
             userPlan={userPlan}
