@@ -45,6 +45,8 @@ begin
     select
       candidate.id,
       candidate.user_id,
+      candidate.caption,
+      candidate.tags,
       candidate.feed_score,
       candidate.original_position,
       row_number() over (
