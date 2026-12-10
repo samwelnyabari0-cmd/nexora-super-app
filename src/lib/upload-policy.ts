@@ -23,7 +23,7 @@ export const FILE_SIZE_LIMIT_MESSAGE = "File size exceeds your plan limit. Upgra
 
 export function accountTierFromUser(user: { app_metadata?: Record<string, unknown> } | null | undefined): UploadAccountTier {
   const metadata = user?.app_metadata ?? {};
-  const raw = metadata.account_tier ?? metadata.account_type;
+  const raw = metadata.account_tier;
 
   if (raw === "creator") return "creator";
 
