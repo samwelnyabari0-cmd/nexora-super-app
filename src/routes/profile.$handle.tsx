@@ -832,6 +832,8 @@ if (loading) {
         </div>
       </section>
 
+      <div className="px-4 pt-3"><SuggestedAccounts variant="strip" /></div>
+
       {socialTab && (
         <section className="mx-4 rounded-xl border border-slate-800 bg-slate-900 p-3">
           <div className="mb-2 flex items-center justify-between">
