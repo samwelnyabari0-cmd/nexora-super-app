@@ -126,6 +126,7 @@ function PublicProfile({
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [hasMorePosts, setHasMorePosts] = useState(true);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("posts");
@@ -229,6 +230,7 @@ function PublicProfile({
   useEffect(() => {
     let cancelled = false;
     setLoading(page === 0);
+    setLoadingMorePosts(page > 0);
     setError("");
     if (page === 0) {
       setProfile(null);
@@ -285,12 +287,14 @@ function PublicProfile({
         // Avoid requesting private posts or media for non-owners. RLS remains authoritative.
         if (isPrivate && !isOwner) {
           setLoading(false);
+          setLoadingMorePosts(false);
           return;
         }
 
         if (tab === "reposts") {
           setPosts([]);
           setLoading(false);
+          setLoadingMorePosts(false);
           return;
         }
         const strictType =
@@ -321,6 +325,7 @@ function PublicProfile({
         if (postsError) {
           setError("Posts are temporarily unavailable.");
           setLoading(false);
+          setLoadingMorePosts(false);
           return;
         }
 
@@ -383,11 +388,13 @@ function PublicProfile({
           });
           setHasMorePosts((rows ?? []).length === 60);
           setLoading(false);
+          setLoadingMorePosts(false);
         }
       } catch {
         if (!cancelled) {
           setError("The profile could not be loaded. Please try again.");
           setLoading(false);
+          setLoadingMorePosts(false);
         }
       }
     })();
@@ -451,7 +458,7 @@ function PublicProfile({
 
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current;
-    if (!sentinel || loading || !hasMorePosts || tab === "reposts") return;
+    if (!sentinel || loading || loadingMorePosts || !hasMorePosts || tab === "reposts") return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         setPage((current) => current + 1);
@@ -459,7 +466,7 @@ function PublicProfile({
     }, { rootMargin: "700px 0px" });
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [loading, hasMorePosts, tab, posts.length]);
+  }, [loading, loadingMorePosts, hasMorePosts, tab, posts.length]);
 
   const visiblePosts = useMemo(() => {
     switch (tab) {
@@ -1096,7 +1103,7 @@ if (loading) {
           )}
           {tab !== "reposts" && (
             <div ref={loadMoreSentinelRef} className="flex min-h-12 items-center justify-center px-4 py-4" aria-live="polite">
-              {loading && page > 0 ? <span className="text-xs text-slate-400">Loading older posts…</span> : null}
+              {loadingMorePosts ? <span className="text-xs text-slate-400">Loading older posts…</span> : null}
               {!hasMorePosts && visiblePosts.length > 0 ? <span className="text-xs text-slate-500">You’re all caught up.</span> : null}
             </div>
           )}
