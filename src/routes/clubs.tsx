@@ -1,4 +1,5 @@
 import { ClubAdminPanel } from "@/components/nexora/ClubAdminPanel";
+import { ClubProfileSettings } from "@/components/nexora/ClubProfileSettings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Info, MessageCircle, MapPin, Send, Trophy, Users, CalendarDays, Copy, ExternalLink, Plus, Lock, Globe, Settings2, ShieldCheck, Trash2 } from "lucide-react";
@@ -229,6 +230,19 @@ function ClubsPage() {
 </div>}
           {activeSection === "members" && <div className="space-y-4">{data.authenticated && <ClubAdminPanel clubId={guild.id} />}{!data.authenticated && <Panel><p className="text-sm text-muted-foreground">Sign in to view the member directory. Squad rosters are visible to approved members only.</p></Panel>}</div>}
           {activeSection === "settings" && <div className="space-y-4">
+            <ClubProfileSettings
+              key={guild.id}
+              clubId={guild.id}
+              name={guild.name}
+              kind={guild.kind}
+              city={guild.city}
+              venue={guild.venue}
+              blurb={guild.blurb}
+              avatarUrl={guild.avatar_url}
+              canEdit={active && data.membership?.role === "creator"}
+              onSaved={async () => { await data.refreshDirectory(); await data.refreshClub(); }}
+              onDeleted={async () => { await data.refreshDirectory(); setSel(""); setActiveSection("home"); }}
+            />
             <Panel>
               <div className="flex items-start gap-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-700 text-white"><ShieldCheck className="h-5 w-5" /></span>
