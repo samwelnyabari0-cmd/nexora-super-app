@@ -589,8 +589,8 @@ if (bookmarkError) {
         } as unknown as Post;
       }));
       const pageIds = new Set(page.map((row: any) => row.id));
-      setLiked((current) => new Set([...current, ...(likedIds ?? []).filter((id: string) => pageIds.has(id))]));
-      setReposted((current) => new Set([...current, ...(repostIds ?? []).filter((id: string) => pageIds.has(id))]));
+      setLiked((current) => new Set([...current, ...(likedRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
+      setReposted((current) => new Set([...current, ...(repostRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
       setSaved((current) => new Set([...current, ...(bookmarks ?? []).map((row: any) => row.post_id)]));
       setPosts((current) => {
         const existing = new Set(current.map((post) => post.id));
