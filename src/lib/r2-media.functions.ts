@@ -247,7 +247,8 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
     }
 
     return {
-      provider: "r2" as const,      key,
+      provider: "r2" as const,
+      key,
       uploadId: created.UploadId,
       partSize: R2_MULTIPART_PART_BYTES,
       parts,
