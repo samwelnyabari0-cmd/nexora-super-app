@@ -271,6 +271,18 @@ if (bookmarkError) {
 } else {
   setSaved(new Set((myBookmarks ?? []).map((item: any) => item.post_id)));
 }
+      const { mediaPaths: initialMediaPaths, thumbnailPaths: initialThumbnailPaths } =
+        collectFeedStorageSigningPaths(savedPosts ?? []);
+      const [initialMediaSigned, initialThumbnailSigned] = await Promise.all([
+        initialMediaPaths.length
+          ? supabase.storage.from("post-media").createSignedUrls(initialMediaPaths, 3600)
+          : Promise.resolve({ data: [] }),
+        initialThumbnailPaths.length
+          ? supabase.storage.from("post-media").createSignedUrls(initialThumbnailPaths, 3600)
+          : Promise.resolve({ data: [] }),
+      ]);
+      const initialMediaUrlByPath = createSignedStorageUrlMap(initialMediaSigned.data);
+      const initialThumbnailUrlByPath = createSignedStorageUrlMap(initialThumbnailSigned.data);
       if (savedPosts?.length) {
         const hydratedPosts = await Promise.all(
           savedPosts.map(async (row: any) => {
@@ -283,8 +295,7 @@ if (bookmarkError) {
               if (/^https?:\/\//i.test(media)) {
                 image = media;
               } else {
-                const { data } = await supabase.storage.from("post-media").createSignedUrl(row.media_storage_key || media, 3600);
-                image = data?.signedUrl ?? undefined;
+                image = initialMediaUrlByPath.get(row.media_storage_key || media);
               }
             }
             if (row.thumbnail_storage_provider === "r2") {
@@ -292,9 +303,7 @@ if (bookmarkError) {
             } else if (row.thumbnail_url) {
               if (/^https?:\/\//i.test(row.thumbnail_url)) thumbnailUrl = row.thumbnail_url;
               else {
-                const { data: thumbData } = await supabase.storage.from("post-media")
-                  .createSignedUrl(row.thumbnail_storage_key || row.thumbnail_url, 3600);
-                thumbnailUrl = thumbData?.signedUrl ?? undefined;
+                thumbnailUrl = initialThumbnailUrlByPath.get(row.thumbnail_storage_key || row.thumbnail_url);
               }
             }
             return {
