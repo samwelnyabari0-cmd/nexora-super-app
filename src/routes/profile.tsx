@@ -245,10 +245,25 @@ useEffect(() => {
     try {
       const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const path = `${user.id}/avatar-${crypto.randomUUID()}.${extension}`;
+      const { error: reserveError } = await (supabase as any).rpc("reserve_account_storage", {
+        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: path, p_bytes: file.size,
+      });
+      if (reserveError) throw reserveError;
       const { error: uploadError } = await supabase.storage
         .from("post-media")
         .upload(path, file, { upsert: false, contentType: file.type || "image/jpeg" });
-      if (uploadError) throw uploadError;
+      if (uploadError) {
+        await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: path });
+        throw uploadError;
+      }
+      const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
+        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: path, p_actual_bytes: file.size,
+      });
+      if (storageCommitError) {
+        await supabase.storage.from("post-media").remove([path]);
+        await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: path });
+        throw storageCommitError;
+      }
 
       const { data } = supabase.storage.from("post-media").getPublicUrl(path);
       const { error: profileError } = await (supabase as any)
@@ -257,6 +272,20 @@ useEffect(() => {
         .eq("id", user.id);
       if (profileError) throw profileError;
 
+      const oldAvatarMarker = "/storage/v1/object/public/post-media/";
+      if (avatarUrl?.includes(oldAvatarMarker)) {
+        const oldAvatarPathRaw = avatarUrl.split(oldAvatarMarker)[1]?.split("?")[0] ?? "";
+        let oldAvatarPath = oldAvatarPathRaw;
+        try { oldAvatarPath = decodeURIComponent(oldAvatarPathRaw); } catch { /* Keep the raw storage path. */ }
+        if (oldAvatarPath.startsWith(`${user.id}/avatar-`) && oldAvatarPath !== path) {
+          const { error: oldAvatarDeleteError } = await supabase.storage.from("post-media").remove([oldAvatarPath]);
+          if (!oldAvatarDeleteError) {
+            await (supabase as any).rpc("release_account_storage_object", {
+              p_provider: "supabase", p_bucket_id: "post-media", p_object_key: oldAvatarPath,
+            });
+          }
+        }
+      }
       setAvatarUrl(data.publicUrl);
       updatePassport({ avatarUrl: data.publicUrl });
       toast.success("Profile photo saved.");

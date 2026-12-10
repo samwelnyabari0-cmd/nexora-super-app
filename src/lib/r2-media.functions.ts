@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
-import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListPartsCommand, PutObjectCommand, S3Client, UploadPartCommand } from "@aws-sdk/client-s3";
+import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListPartsCommand, ListObjectsV2Command, PutObjectCommand, S3Client, UploadPartCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -76,9 +76,16 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
+    const { error: storageReservationError } = await (context.supabase as any).rpc("reserve_account_storage", {
+      p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key, p_bytes: data.size,
+    });
+    if (storageReservationError) throw new Error(storageReservationError.message || "Your account storage limit has been reached.");
     if (data.countsTowardDailyLimit) {
       const { error: reservationError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
-      if (reservationError) throw new Error(reservationError.message || "Daily media upload limit reached.");
+      if (reservationError) {
+        await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key });
+        throw new Error(reservationError.message || "Daily media upload limit reached.");
+      }
     }
     const command = new PutObjectCommand({
       Bucket: bucket,
@@ -90,6 +97,7 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
       uploadUrl = await getSignedUrl(client, command, { expiresIn: 300 });
     } catch (error) {
       if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key }).catch(() => undefined);
       throw error;
     }
 
@@ -135,14 +143,26 @@ export const verifyR2MediaUpload = createServerFn({ method: "POST" })
     }, object)) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
       if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
       throw new Error("Uploaded media failed server-side verification.");
+    }
+    const { error: storageCompletionError } = await (context.supabase as any).rpc("complete_account_storage_upload", {
+      p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key, p_actual_bytes: object.ContentLength ?? data.size,
+    });
+    if (storageCompletionError) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
+      throw new Error(storageCompletionError.message || "Could not update account storage usage.");
     }
     const { error: completionError } = data.countsTowardDailyLimit
       ? await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key })
       : { error: null };
     if (completionError) {
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }))
+        .then(() => true).catch(() => false);
       if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
       throw new Error(completionError.message || "Could not finalize daily upload allowance.");
     }
 
@@ -173,8 +193,15 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
+    const { error: storageReservationError } = await (context.supabase as any).rpc("reserve_account_storage", {
+      p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key, p_bytes: data.size,
+    });
+    if (storageReservationError) throw new Error(storageReservationError.message || "Your account storage limit has been reached.");
     const { error: reservationError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
-    if (reservationError) throw new Error(reservationError.message || "Daily media upload limit reached.");
+    if (reservationError) {
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key });
+      throw new Error(reservationError.message || "Daily media upload limit reached.");
+    }
     let created: { UploadId?: string };
     try {
       created = await client.send(new CreateMultipartUploadCommand({
@@ -184,10 +211,12 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
       }));
     } catch (error) {
       await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key }).catch(() => undefined);
       throw error;
     }
     if (!created.UploadId) {
       await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key }).catch(() => undefined);
       throw new Error("R2 could not start the multipart upload.");
     }
 
@@ -213,6 +242,7 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
         UploadId: created.UploadId,
       })).catch(() => undefined);
       await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key }).catch(() => undefined);
       throw error;
     }
 
@@ -282,12 +312,24 @@ export const completeR2MultipartUpload = createServerFn({ method: "POST" })
     }, object)) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }));
       await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
       throw new Error("Completed media failed server-side verification.");
+    }
+    const { error: storageCompletionError } = await (context.supabase as any).rpc("complete_account_storage_upload", {
+      p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key, p_actual_bytes: object.ContentLength ?? data.size,
+    });
+    if (storageCompletionError) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
+      throw new Error(storageCompletionError.message || "Could not update account storage usage.");
     }
     const { error: completionError } = await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key });
     if (completionError) {
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }))
+        .then(() => true).catch(() => false);
       await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
       throw new Error(completionError.message || "Could not finalize daily upload allowance.");
     }
     return {
@@ -318,6 +360,7 @@ export const abortR2MultipartUpload = createServerFn({ method: "POST" })
       UploadId: data.uploadId,
     }));
     await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key });
+    await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
     return { aborted: true as const };
   });
 
@@ -334,8 +377,11 @@ export const releaseR2MediaUpload = createServerFn({ method: "POST" })
       throw new Error("Invalid media upload key.");
     }
     const { client, bucket } = getR2MediaConfig();
-    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+    const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }))
+      .then(() => true).catch(() => false);
     await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key });
+    await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
+    if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
     return { released: true as const };
   });
 
@@ -398,10 +444,44 @@ export const cleanupR2MediaObjects = createServerFn({ method: "POST" })
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key }));
       // Only outstanding reservations are released. Completed uploads still count for the day.
       await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: Key });
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: Key });
+      await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: Key });
     }));
     return { deleted: data.keys.length };
   });
 
+
+
+const syncStorageInputSchema = z.object({});
+export const syncMyR2StorageUsage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => syncStorageInputSchema.parse(input))
+  .handler(async ({ context }) => {
+    const { client, bucket } = getR2MediaConfig();
+    let continuationToken: string | undefined;
+    do {
+      const listed = await client.send(new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: `${context.userId}/posts/`,
+        ContinuationToken: continuationToken,
+        MaxKeys: 1000,
+      }));
+      for (const entry of listed.Contents ?? []) {
+        const key = entry.Key;
+        if (!key || !isValidR2PostObjectKey(context.userId, key)) continue;
+        const size = entry.Size;
+        if (typeof size !== "number" || size <= 0) continue;
+        const { error: registerError } = await (context.supabase as any).rpc("register_legacy_r2_storage_object", {
+          p_object_key: key, p_bytes: size,
+        });
+        if (registerError) throw new Error(registerError.message || "Could not reconcile existing R2 storage.");
+      }
+      continuationToken = listed.IsTruncated ? listed.NextContinuationToken : undefined;
+    } while (continuationToken);
+    const { data: usage, error: usageError } = await (context.supabase as any).rpc("get_my_account_storage_usage");
+    if (usageError) throw new Error(usageError.message || "Could not load account storage usage.");
+    return usage;
+  });
 
 function createPublicSupabaseClient() {
   const url = process.env.SUPABASE_URL;

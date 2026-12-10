@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { accountTierFromUser, DAILY_MEDIA_UPLOAD_LIMITS, UPLOAD_POLICY } from "@/lib/upload-policy";
 import { ContentTypePicker } from "@/components/nexora/ContentTypePicker";
 import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type UploadClassification } from "@/lib/post-types";
-import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload } from "@/lib/r2-media.functions";
+import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syncMyR2StorageUsage } from "@/lib/r2-media.functions";
 import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
@@ -75,6 +75,7 @@ function Create() {
   const [mediaClassification, setMediaClassification] = useState<UploadClassification>({ contentType: "post", aspectRatio: null, durationSeconds: null });
   const [note, setNote] = useState("");
   const [savingDraft, setSavingDraft] = useState(false);
+  const [storageUsage, setStorageUsage] = useState<{ used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number } | null>(null);
   const [isMatchReaction, setIsMatchReaction] = useState(false);
   const accept = CONTENT_TYPES.find((c) => c.id === contentType)?.accept || "image/*,video/*";
   const input = useRef<HTMLInputElement>(null);
@@ -92,6 +93,24 @@ function Create() {
     setNote("Match reaction mode: keep your clip to 15 seconds or less. Your fixture score and hashtag are prefilled.");
     window.sessionStorage.removeItem("nexora:match-reaction-caption");
   }, []);
+  useEffect(() => {
+    if (!user) { setStorageUsage(null); return; }
+    let active = true;
+    void (async () => {
+      try {
+        await syncMyR2StorageUsage({ data: {} });
+        const { data, error: usageError } = await (supabase as any).rpc("get_my_account_storage_usage");
+        if (usageError) throw usageError;
+        if (active && data) setStorageUsage(data as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
+      } catch (storageError) {
+        console.warn("Account storage usage could not be loaded:", storageError);
+      }
+    })();
+    return () => { active = false; };
+  }, [user?.id]);
+  const storageLabel = storageUsage
+    ? `${(storageUsage.used_bytes / 1024 ** 3).toFixed(2)} GB used of ${(storageUsage.quota_bytes / 1024 ** 3).toFixed(0)} GB; ${(storageUsage.available_bytes / 1024 ** 3).toFixed(2)} GB available`
+    : "Storage usage loading...";
   const uploadTier = accountTierFromUser(user);
   const appMetadata = user?.app_metadata ?? {};
   const rawPlan = String(
@@ -270,7 +289,7 @@ const previewFilter =
         caption={caption} onCaptionChange={setCaption} tags={tags} onTagsChange={setTags}
         audience={audience} onAudienceChange={setAudience}
         shareToAcademicHub={shareToAcademicHub} onShareToAcademicHubChange={setShareToAcademicHub}
-        uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: up to ${DAILY_MEDIA_UPLOAD_LIMITS[uploadTier]} media files per day (carousel files count individually). Format limits: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}.`}
+        uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: up to ${DAILY_MEDIA_UPLOAD_LIMITS[uploadTier]} media files per day (carousel files count individually). Format limits: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}. Storage: ${storageLabel}.`}
         error={error} note={note} uploadProgress={uploadProgress} uploadStatus={uploadStatus}
         publishDisabled={!caption.trim() || queued || uploadProgress !== null}
         saveDraftDisabled={(!caption.trim() && !media) || queued || savingDraft}
@@ -422,7 +441,7 @@ const previewFilter =
           )}
           {note && !error && <p className="text-sm text-muted-foreground">{note}</p>}
           <p className="rounded-lg border border-border/60 bg-muted/30 p-3 text-xs text-muted-foreground">
-            {uploadTier.replaceAll("_", " ")} plan: {uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, {uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, {uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos daily. Max combined upload size: {uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}.
+            {uploadTier.replaceAll("_", " ")} plan: {uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, {uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, {uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos daily. Max combined upload size: {uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}. Storage: {storageLabel}.
           </p>
           
           <TierGatedCreatorStudio
@@ -536,6 +555,7 @@ const previewFilter =
                 r2MediaTypes.includes(mediaFiles[0].type) &&
                 mediaFiles[0].size <= 10 * 1024 ** 3;
               const uploadedPaths: string[] = [];
+              const uploadedStorageKeys: string[] = [];
               const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
                 (mediaFiles.length === 1 ? posterBlob?.size ?? 0 : 0);
               let completedUploadBytes = 0;
@@ -592,11 +612,30 @@ const previewFilter =
                   }
                 } else {
                   const extension = file.type.split(";")[0].split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
-                  const storagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+                  const storagePath = `${user.id}/posts/${crypto.randomUUID()}.${extension}`;
+                  const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
+                    p_object_key: storagePath, p_provider: "supabase",
+                  });
+                  if (dailyReserveError) {
+                    setUploadProgress(null); setUploadStatus("");
+                    setError(dailyReserveError.message || "Your daily media upload limit has been reached.");
+                    return;
+                  }
+                  const { error: storageReserveError } = await (supabase as any).rpc("reserve_account_storage", {
+                    p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath, p_bytes: file.size,
+                  });
+                  if (storageReserveError) {
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
+                    setUploadProgress(null); setUploadStatus("");
+                    setError(storageReserveError.message || "Your account storage limit has been reached.");
+                    return;
+                  }
                   const { data: signedUpload, error: signError } = await supabase.storage
                     .from("post-media")
                     .createSignedUploadUrl(storagePath, { upsert: false });
                   if (signError || !signedUpload?.signedUrl) {
+                    await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
                     setUploadProgress(null);
                     setUploadStatus("");
                     setError("Could not prepare media upload. Please try again.");
@@ -611,9 +650,35 @@ const previewFilter =
                       (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                     );
                   } catch (uploadFailure) {
+                    await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
                     setUploadProgress(null);
                     setUploadStatus("");
                     setError(uploadFailure instanceof Error ? uploadFailure.message : "Media upload failed. Please try again.");
+                    return;
+                  }
+                  const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
+                    p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath, p_actual_bytes: file.size,
+                  });
+                  if (storageCommitError) {
+                    await supabase.storage.from("post-media").remove([storagePath]);
+                    await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
+                    setUploadProgress(null); setUploadStatus("");
+                    setError(storageCommitError.message || "Could not update your account storage usage.");
+                    return;
+                  }
+                  uploadedStorageKeys.push(storagePath);
+                  const { error: dailyCommitError } = await (supabase as any).rpc("complete_daily_media_upload", {
+                    p_object_key: storagePath, p_provider: "supabase",
+                  });
+                  if (dailyCommitError) {
+                    await supabase.storage.from("post-media").remove([storagePath]);
+                    await (supabase as any).rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
+                    uploadedStorageKeys.pop();
+                    setUploadProgress(null); setUploadStatus("");
+                    setError(dailyCommitError.message || "Could not finalize your daily upload allowance.");
                     return;
                   }
                   completedUploadBytes += file.size;
@@ -622,10 +687,19 @@ const previewFilter =
                   if (posterBlob && mediaFiles.length === 1) {
                     const posterExtension = posterBlob.type === "image/webp" ? "webp" : "jpg";
                     const coverPath = storagePath.replace(/\.[^./]+$/, "-poster." + posterExtension);
+                    const { error: posterReserveError } = await (supabase as any).rpc("reserve_account_storage", {
+                      p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath, p_bytes: posterBlob.size,
+                    });
+                    if (posterReserveError) {
+                      setUploadProgress(null); setUploadStatus("");
+                      setError(posterReserveError.message || "Not enough account storage for the video cover.");
+                      return;
+                    }
                     const { data: signedCover, error: signCoverError } = await supabase.storage
                       .from("post-media")
                       .createSignedUploadUrl(coverPath, { upsert: false });
                     if (signCoverError || !signedCover?.signedUrl) {
+                      await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
                       setUploadProgress(null);
                       setUploadStatus("");
                       setError("Could not prepare video cover upload. Please try again.");
@@ -640,11 +714,23 @@ const previewFilter =
                         (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                       );
                     } catch (coverFailure) {
+                      await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
                       setUploadProgress(null);
                       setUploadStatus("");
                       setError(coverFailure instanceof Error ? coverFailure.message : "Video cover upload failed. Please try again.");
                       return;
                     }
+                    const { error: posterCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
+                      p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath, p_actual_bytes: posterBlob.size,
+                    });
+                    if (posterCommitError) {
+                      await supabase.storage.from("post-media").remove([coverPath]);
+                      await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
+                      setUploadProgress(null); setUploadStatus("");
+                      setError(posterCommitError.message || "Could not update storage usage for the video cover.");
+                      return;
+                    }
+                    uploadedStorageKeys.push(coverPath);
                     completedUploadBytes += posterBlob.size;
                     thumbnailStorageProvider = "supabase";
                     thumbnailStorageKey = coverPath;
@@ -693,6 +779,12 @@ const previewFilter =
                 await cleanupR2MediaObjects({ data: { keys: pendingR2Keys } }).catch((cleanupError) =>
                   console.error("Could not clean up unlinked R2 media:", cleanupError),
                 );
+              }
+              if (uploadedStorageKeys.length) {
+                await supabase.storage.from("post-media").remove(uploadedStorageKeys).catch(() => undefined);
+                await Promise.all(uploadedStorageKeys.map((objectKey) =>
+                  (supabase as any).rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey })
+                ));
               }
               console.error("Post publishing failed:", publishError);
               setError(
@@ -743,6 +835,8 @@ const previewFilter =
               savedPost.id,
             );
 
+            const { data: refreshedUsage } = await (supabase as any).rpc("get_my_account_storage_usage");
+            if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
             notify("Post published", "Your post is saved to your account.");
             void nav({ to: "/" });
             
