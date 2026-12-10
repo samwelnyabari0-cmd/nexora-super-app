@@ -1,7 +1,7 @@
 import { ClubAdminPanel } from "@/components/nexora/ClubAdminPanel";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Info, MessageCircle, MapPin, Send, Trophy, Users, CalendarDays, Copy, ExternalLink, Plus, Lock, Globe } from "lucide-react";
+import { ArrowLeft, Info, MessageCircle, MapPin, Send, Trophy, Users, CalendarDays, Copy, ExternalLink, Plus, Lock, Globe, Settings2, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, PageHeader, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ const input = "w-full rounded-xl border bg-background px-3 py-2 text-sm";
 
 function ClubsPage() {
   const [sel, setSel] = useState("");
-  const [activeSection, setActiveSection] = useState<"home" | "overview" | "members" | "events" | "venue" | "channel">("home");
+  const [activeSection, setActiveSection] = useState<"home" | "overview" | "members" | "events" | "venue" | "channel" | "settings">("home");
   const data = useClubData(sel);
   const realtime = useClubRealtime(sel);
   const { passport } = useApp();
@@ -104,9 +104,11 @@ function ClubsPage() {
 
   const joinOrLeave = async () => {
     if (!data.authenticated) { toast.error("Sign in to join a squad."); return; }
-    const result = active ? await data.leaveClub() : await data.requestMembership();
+    const wasActive = active;
+    const wasPending = status === "pending";
+    const result = wasActive || wasPending ? await data.leaveClub() : await data.requestMembership();
     if (result.error) toast.error(result.error);
-    else toast.success(active ? "You left the squad." : "Membership request sent for approval.");
+    else toast.success(wasActive ? "You left the squad." : wasPending ? "Membership request cancelled." : "Membership request sent for approval.");
   };
 
   const updateRsvp = async (eventId: string, status: ClubRsvpStatus) => {
@@ -177,6 +179,7 @@ function ClubsPage() {
             { id: "events", label: "Events", detail: "Fixtures, meetups and RSVPs", Icon: CalendarDays, tone: "from-amber-400 to-orange-600" },
             { id: "venue", label: "Venue & map", detail: "Location and directions", Icon: MapPin, tone: "from-emerald-400 to-teal-600" },
             { id: "channel", label: "Squad channel", detail: "Chat with squad members", Icon: MessageCircle, tone: "from-pink-500 to-rose-600" },
+            { id: "settings", label: "Settings & privacy", detail: "Visibility and squad ownership", Icon: Settings2, tone: "from-fuchsia-500 to-purple-700" },
           ].map(({ id, label, detail, Icon, tone }) => (
             <button key={id} type="button" onClick={() => setActiveSection(id as typeof activeSection)} className="group min-w-0 rounded-2xl border bg-card p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <span className={`mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br ${tone} text-white shadow-md transition group-hover:scale-105`}><Icon className="h-6 w-6" /></span>
@@ -192,7 +195,7 @@ function ClubsPage() {
 
       <div className="flex items-center gap-3 rounded-2xl border bg-card p-3">
         <Button type="button" size="icon" variant="outline" aria-label="Back to Squads Home" onClick={() => setActiveSection("home")}><ArrowLeft className="h-5 w-5" /></Button>
-        <div className="min-w-0"><p className="text-xs text-muted-foreground">Squads Home</p><h2 className="truncate font-display text-lg font-bold">{({ overview: "Squad overview", members: "Members & roles", events: "Fixtures & events", venue: "Venue & map", channel: "Squad channel" } as Record<string, string>)[activeSection]}</h2></div>
+        <div className="min-w-0"><p className="text-xs text-muted-foreground">Squads Home</p><h2 className="truncate font-display text-lg font-bold">{({ overview: "Squad overview", members: "Members & roles", events: "Fixtures & events", venue: "Venue & map", channel: "Squad channel", settings: "Settings & privacy" } as Record<string, string>)[activeSection]}</h2></div>
       </div>
           {activeSection === "overview" && <div className="space-y-4">      <Panel>
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -203,8 +206,8 @@ function ClubsPage() {
           </div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <span className="rounded-full border px-3 py-1.5 text-xs">{statusLabel}</span>
-            <Button className="flex-1 sm:flex-none" variant={active ? "outline" : "default"} onClick={() => void joinOrLeave()} disabled={status === "pending" || status === "banned" || (active && data.membership?.role === "creator")}>
-              {active ? "Leave squad" : status === "pending" ? "Awaiting approval" : status === "banned" ? "Access restricted" : "Request to join"}
+            <Button className="flex-1 sm:flex-none" variant={active ? "outline" : "default"} onClick={() => void joinOrLeave()} disabled={status === "banned" || (active && data.membership?.role === "creator")}>
+              {active ? "Leave squad" : status === "pending" ? "Cancel request" : status === "banned" ? "Access restricted" : "Request to join"}
             </Button>
           </div>
         </div>
@@ -224,7 +227,22 @@ function ClubsPage() {
         </Panel>
 
 </div>}
-          {activeSection === "members" && <div className="space-y-4">{data.authenticated && <ClubAdminPanel clubId={guild.id} />}</div>}
+          {activeSection === "members" && <div className="space-y-4">{data.authenticated && <ClubAdminPanel clubId={guild.id} />}{!data.authenticated && <Panel><p className="text-sm text-muted-foreground">Sign in to view the member directory. Squad rosters are visible to approved members only.</p></Panel>}</div>}
+          {activeSection === "settings" && <div className="space-y-4">
+            <Panel>
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-fuchsia-500 to-purple-700 text-white"><ShieldCheck className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1"><h3 className="font-semibold">Squad visibility</h3><p className="mt-1 text-xs text-muted-foreground">Public squads can be discovered. Private squads are hidden from the public directory and are joined by invitation.</p>
+                  <p className="mt-3 text-sm">Current setting: <strong className="capitalize">{guild.visibility}</strong></p>
+                  {data.membership?.role === "creator" && active ? <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" variant={guild.visibility === "public" ? "default" : "outline"} disabled={guild.visibility === "public"} onClick={() => { if (window.confirm("Make this squad public? It will appear in the public directory and people can request to join.")) void data.setVisibility("public").then((r) => r.error ? toast.error(r.error) : toast.success("Squad is now public.")); }}><Globe className="mr-1.5 h-4 w-4" />Make public</Button>
+                    <Button size="sm" variant={guild.visibility === "private" ? "default" : "outline"} disabled={guild.visibility === "private"} onClick={() => { if (window.confirm("Make this squad private? It will disappear from public discovery. New members will need an invitation.")) void data.setVisibility("private").then((r) => r.error ? toast.error(r.error) : toast.success("Squad is now private.")); }}><Lock className="mr-1.5 h-4 w-4" />Make private</Button>
+                  </div> : <p className="mt-2 text-xs text-muted-foreground">Only the squad creator can change this setting.</p>}
+                </div>
+              </div>
+            </Panel>
+            <Panel><h3 className="font-semibold">Member safety</h3><p className="mt-1 text-sm text-muted-foreground">Members can delete their own messages. Admins and moderators can remove inappropriate messages; creators control ownership and privacy.</p></Panel>
+          </div>}
           {activeSection === "venue" && <div className="space-y-4">        <Panel>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-display font-semibold">Shared venue</h3><span className="text-xs text-muted-foreground">Squad location</span></div>
           <div className="overflow-hidden rounded-xl border bg-muted"><div className="aspect-[4/3]"><iframe title={"Map for " + guild.name} className="h-full w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" src={"https://www.google.com/maps?q=" + encodeURIComponent(guild.venue + ", " + guild.city) + "&output=embed"} /></div></div>
@@ -276,7 +294,7 @@ function ClubsPage() {
 </div>}
           {activeSection === "channel" && <div className="space-y-4">        <Panel className="md:col-span-2 min-h-0">
           <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="font-display font-semibold">Squad channel</h3><p className="text-xs text-muted-foreground">Messages update across squad members</p></div><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{active ? "Realtime" : "Members only"}</span></div>
-          <Channel key={guild.id} guildId={guild.id} msgs={realtime.messages} onSend={send} name={passport.name} disabled={!active} canManage={canCreateEvents} onPin={realtime.pinMessage} />
+          <Channel key={guild.id} guildId={guild.id} msgs={realtime.messages} onSend={send} name={passport.name} disabled={!active} canManage={canCreateEvents} onPin={realtime.pinMessage} onDelete={realtime.deleteMessage} />
           {realtime.error && <p className="mt-2 text-xs text-destructive">{realtime.error}</p>}
         </Panel></div>}
         </>
@@ -293,6 +311,7 @@ function Channel({
   disabled,
   canManage,
   onPin,
+  onDelete,
 }: {
   guildId: string;
   msgs: ChatMsg[];
@@ -301,6 +320,7 @@ function Channel({
   disabled: boolean;
   canManage: boolean;
   onPin: (messageId: string, pinned: boolean) => Promise<boolean>;
+  onDelete: (messageId: string) => Promise<boolean>;
 }) {
   const [t, setT] = useState("");
   const [announcement, setAnnouncement] = useState(false);
@@ -323,7 +343,7 @@ function Channel({
         aria-live="polite"
       >
         {msgs.length ? msgs.map((m) => (
-          <Bubble key={m.id} m={m} name={name} canManage={canManage} onPin={onPin} />
+          <Bubble key={m.id} m={m} name={name} canManage={canManage} onPin={onPin} onDelete={onDelete} />
         )) : (
           <p className="py-4 text-center text-sm text-muted-foreground">No messages yet. Start the conversation.</p>
         )}
@@ -357,8 +377,9 @@ function Channel({
   );
 }
 
-function Bubble({ m, name, canManage, onPin }: { m: ChatMsg; name: string; canManage: boolean; onPin: (messageId: string, pinned: boolean) => Promise<boolean> }) {
+function Bubble({ m, name, canManage, onPin, onDelete }: { m: ChatMsg; name: string; canManage: boolean; onPin: (messageId: string, pinned: boolean) => Promise<boolean>; onDelete: (messageId: string) => Promise<boolean> }) {
   const mine = m.from === "me";
+  const canDelete = mine || canManage;
   return (
     <div className={`flex items-end gap-2 ${mine ? "flex-row-reverse" : ""}`}>
       {mine ? (
@@ -382,7 +403,7 @@ function Bubble({ m, name, canManage, onPin }: { m: ChatMsg; name: string; canMa
         )}
         <p className="break-words">{m.text}</p>
         <div className="mt-1 flex items-center justify-between gap-2">
-          {canManage && <button type="button" className="text-[10px] underline" onClick={() => void onPin(m.id, !m.pinnedAt)}>{m.pinnedAt ? "Unpin" : "Pin"}</button>}
+          <span className="flex items-center gap-2">{canManage && <button type="button" className="text-[10px] underline" onClick={() => void onPin(m.id, !m.pinnedAt)}>{m.pinnedAt ? "Unpin" : "Pin"}</button>}{canDelete && <button type="button" aria-label="Delete message" className="inline-flex items-center gap-1 text-[10px] text-destructive underline" onClick={() => { if (window.confirm("Delete this message for everyone in the squad?")) void onDelete(m.id).then((ok) => ok ? toast.success("Message deleted.") : toast.error("Could not delete the message.")); }}><Trash2 className="h-3 w-3" />Delete</button>}</span>
           <p className={`ml-auto text-right text-[11px] ${mine ? "opacity-75" : "text-muted-foreground"}`}>
             {m.pinnedAt ? "Pinned · " : ""}{m.at}
           </p>

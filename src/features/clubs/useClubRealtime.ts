@@ -77,6 +77,17 @@ export function useClubRealtime(clubId: string) {
     return true;
   }, [clubId, user]);
 
+  const deleteMessage = useCallback(async (messageId: string) => {
+    const { data, error: deleteError } = await (supabase.from("club_messages" as never) as any)
+      .delete().eq("id", messageId).select("id").maybeSingle();
+    if (deleteError || !data) {
+      setError(deleteError?.message || "You may delete only your own messages or messages you are authorized to moderate.");
+      return false;
+    }
+    await load();
+    return true;
+  }, [load]);
+
   const pinMessage = useCallback(async (messageId: string, pinned: boolean) => {
     const { error: pinError } = await (supabase.rpc("set_club_message_pin" as never, { p_message_id: messageId, p_pinned: pinned } as never) as any);
     if (pinError) {
@@ -87,5 +98,5 @@ export function useClubRealtime(clubId: string) {
     return true;
   }, [load]);
 
-  return { authenticated: Boolean(user), messages, send, pinMessage, error };
+  return { authenticated: Boolean(user), messages, send, pinMessage, deleteMessage, error };
 }

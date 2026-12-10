@@ -190,6 +190,18 @@ export function useClubData(clubId: string) {
     return { error: null };
   }, [clubId, membership, refreshClub, refreshDirectory, user]);
 
+  const setVisibility = useCallback(async (visibility: "public" | "private") => {
+    if (!user || membership?.role !== "creator" || membership.status !== "active") {
+      return { error: "Only the active squad creator can change privacy settings." };
+    }
+    const { error: updateError } = await (supabase.from("clubs" as never) as any)
+      .update({ visibility, updated_at: new Date().toISOString() })
+      .eq("id", clubId);
+    if (updateError) return { error: updateError.message };
+    await refreshDirectory();
+    return { error: null };
+  }, [clubId, membership, refreshDirectory, user]);
+
   const createEvent = useCallback(async (event: Omit<ClubEvent, "id" | "club_id">) => {
     if (!user || membership?.status !== "active" || !["creator", "admin", "moderator"].includes(membership.role)) {
       return { error: "You do not have permission to create club events." };
@@ -217,7 +229,7 @@ export function useClubData(clubId: string) {
 
   return {
     directory, membership, events, myRsvps, rsvpCounts, unreadCounts, loading, directoryLoading, error,
-    refreshDirectory, refreshClub, requestMembership, leaveClub, setRsvp, createEvent, createClub, acceptInvitation,
+    refreshDirectory, refreshClub, requestMembership, leaveClub, setVisibility, setRsvp, createEvent, createClub, acceptInvitation,
     authenticated: Boolean(user), userId: user?.id ?? null,
   };
 }

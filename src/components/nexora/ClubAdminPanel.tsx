@@ -49,6 +49,7 @@ export function ClubAdminPanel({ clubId }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selectedAdminId, setSelectedAdminId] = useState("");
+  const [selectedOwnerId, setSelectedOwnerId] = useState("");
   const [candidateSearch, setCandidateSearch] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -224,6 +225,48 @@ export function ClubAdminPanel({ clubId }: Props) {
     await loadMembers();
   };
 
+  const transferOwnership = async () => {
+    if (!isCreator || !isActive || !selectedOwnerId) return;
+    const nextOwner = members.find((member) => member.user_id === selectedOwnerId && member.status === "active");
+    if (!nextOwner || nextOwner.role === "creator") {
+      toast.error("Choose an active member to receive ownership.");
+      return;
+    }
+    if (!window.confirm("Transfer squad ownership to this member? You will become an administrator and can leave afterward.")) return;
+    setSaving(true);
+    const { error: transferError } = await (supabase.rpc("transfer_club_ownership" as never, {
+      p_club_id: clubId, p_new_owner_id: selectedOwnerId,
+    } as never) as any);
+    setSaving(false);
+    if (transferError) {
+      toast.error(transferError.message || "Ownership transfer failed.");
+      return;
+    }
+    setSelectedOwnerId("");
+    toast.success("Squad ownership transferred. You are now an administrator.");
+    await loadMembers();
+  };
+
+  const removeMember = async (member: Membership) => {
+    const allowed = isCreator || (isAdmin && member.role === "member");
+    if (!allowed || member.user_id === user?.id || member.role === "creator") {
+      toast.error("You do not have permission to remove this member.");
+      return;
+    }
+    const label = getMemberName(member.user_id);
+    if (!window.confirm(`Remove ${label} from this squad? They will need to request or be invited to join again.`)) return;
+    setSaving(true);
+    const { error: removeError } = await (supabase.from("club_memberships" as never) as any)
+      .delete().eq("id", member.id).eq("club_id", clubId);
+    setSaving(false);
+    if (removeError) {
+      toast.error(removeError.message || "Could not remove member.");
+      return;
+    }
+    toast.success("Member removed from the squad.");
+    await loadMembers();
+  };
+
   const appointAdmin = async () => {
     if (!isCreator || !isActive || !user) {
       toast.error("Only the active creator can appoint administrators.");
@@ -377,6 +420,21 @@ export function ClubAdminPanel({ clubId }: Props) {
           {candidateSearch && adminCandidates.length === 0 && (
             <p className="text-xs text-muted-foreground">No active members match that search.</p>
           )}
+        </div>
+      )}
+
+      {isCreator && isActive && (
+        <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+          <div><h3 className="font-semibold">Transfer squad ownership</h3><p className="text-xs text-muted-foreground">Choose an active member. They become the creator; you become an administrator and may then leave.</p></div>
+          <select className="w-full rounded-lg border bg-background px-3 py-3 text-sm" value={selectedOwnerId} onChange={(event) => setSelectedOwnerId(event.target.value)}>
+            <option value="">Select a new creator</option>
+            {members.filter((member) => member.status === "active" && member.role !== "creator" && member.user_id !== user?.id).map((member) => {
+              const profile = profiles[member.user_id];
+              const label = profile?.display_name || (profile?.handle ? `@${profile.handle}` : "Nexora member");
+              return <option key={member.id} value={member.user_id}>{label} · {member.role}</option>;
+            })}
+          </select>
+          <Button type="button" size="sm" variant="outline" disabled={saving || !selectedOwnerId} onClick={() => void transferOwnership()}>Transfer ownership</Button>
         </div>
       )}
 
@@ -552,6 +610,9 @@ export function ClubAdminPanel({ clubId }: Props) {
                           Remove admin role
                         </Button>
                       )}
+                      {(isCreator || (isAdmin && member.role === "member")) && member.user_id !== user?.id && (
+                        <Button size="sm" variant="destructive" disabled={saving} onClick={() => void removeMember(member)}>Remove member</Button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -584,7 +645,7 @@ export function ClubAdminPanel({ clubId }: Props) {
                     ? "Member joined"
                     : activity.event_type === "membership_removed" || activity.event_type === "membership_deleted"
                       ? "Removed membership"
-                      : activity.event_type === "membership_role_changed" ? "Role changed" : activity.event_type === "membership_banned" ? "Member banned" : activity.event_type === "membership_restored" ? "Member restored" : "Membership updated";
+                      : activity.event_type === "membership_role_changed" ? "Role changed" : activity.event_type === "membership_banned" ? "Member banned" : activity.event_type === "membership_restored" ? "Member restored" : activity.event_type === "club_ownership_transferred" ? "Squad ownership transferred" : activity.event_type === "club_visibility_changed" ? "Squad privacy changed" : "Membership updated";
 
                 return (
                   <div
