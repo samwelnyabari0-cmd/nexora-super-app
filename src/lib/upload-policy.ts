@@ -4,10 +4,10 @@ export type UploadFormat = "short" | "feed" | "long_form";
 export const MAX_REEL_DURATION_SECONDS = 90;
 
 export const DAILY_MEDIA_UPLOAD_LIMITS = {
-  personal: 5,
-  creator: 20,
-  creator_pro: 50,
-  studio_vip: 100,
+  personal: 3,
+  creator: 7,
+  creator_pro: 15,
+  studio_vip: 30,
 } as const;
 
 export const DAILY_UPLOAD_LIMIT_MESSAGE = "You have reached your daily media upload limit for this plan. Your allowance resets at midnight UTC.";
