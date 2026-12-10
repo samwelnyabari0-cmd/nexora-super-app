@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(10);
+SELECT plan(11);
 
 SELECT has_table('public', 'user_media_post_watch_signals',
   'daily watch-time and replay signals are stored separately');
@@ -23,6 +23,10 @@ SELECT ok(
 SELECT ok(
   position('viewer_watch_seconds' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) > 0,
   'feed ranking uses the current viewer watch-time signal'
+);
+SELECT ok(
+  position('viewer_watch_ratio' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) > 0,
+  'feed ranking normalizes watch time against each video duration'
 );
 SELECT ok(
   position('creator_is_followed' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) > 0,
