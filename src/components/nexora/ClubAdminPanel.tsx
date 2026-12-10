@@ -622,7 +622,7 @@ export function ClubAdminPanel({ clubId }: Props) {
                     ? "Member joined"
                     : activity.event_type === "membership_removed" || activity.event_type === "membership_deleted"
                       ? "Removed membership"
-                      : activity.event_type === "membership_role_changed" ? "Role changed" : activity.event_type === "membership_banned" ? "Member banned" : activity.event_type === "membership_restored" ? "Member restored" : "Membership updated";
+                      : activity.event_type === "membership_role_changed" ? "Role changed" : activity.event_type === "membership_banned" ? "Member banned" : activity.event_type === "membership_restored" ? "Member restored" : activity.event_type === "club_ownership_transferred" ? "Squad ownership transferred" : activity.event_type === "club_visibility_changed" ? "Squad privacy changed" : "Membership updated";
 
                 return (
                   <div
