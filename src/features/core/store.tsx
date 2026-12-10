@@ -16,6 +16,7 @@ import { cleanupR2MediaObjects } from "@/lib/r2-media.functions";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
+import { appendUniqueFeedPosts, readFeedSessionCursor } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
 import { useSession } from "@/lib/session";
 import {
@@ -109,7 +110,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [postsLoading, setPostsLoading] = useState(false);
   const [hasMorePosts, setHasMorePosts] = useState(true);
   const [loadingMorePosts, setLoadingMorePosts] = useState(false);
-  const feedOffsetRef = useRef(0);
+  const feedSessionRef = useRef<string | null>(null);
+  const feedPositionRef = useRef(0);
   const feedLoadingRef = useRef(false);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -132,9 +134,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setConversations([]);
-    if (!user) { setPosts([]); setPostsLoading(false); setHasMorePosts(false); feedOffsetRef.current = 0; return; }
+    if (!user) { setPosts([]); setPostsLoading(false); setHasMorePosts(false); feedSessionRef.current = null; feedPositionRef.current = 0; return; }
+    feedSessionRef.current = null;
+    feedPositionRef.current = 0;
     setHasMorePosts(true);
-    feedOffsetRef.current = 0;
     setPostsLoading(true);
     void (async () => {
       try {
@@ -170,11 +173,19 @@ if (ownProfile) {
     share: ownProfile.settings?.share ?? current.share,
   }));
 }
-      const { data: savedPosts, error: feedError } = await (supabase as any)
-        .rpc("get_balanced_nexora_feed", { p_limit: 40, p_offset: 0 });
+      const { data: feedSessionId, error: feedSessionError } = await (supabase as any)
+        .rpc("create_nexora_feed_session");
+      if (feedSessionError) throw feedSessionError;
+      if (!feedSessionId) throw new Error("Could not create a Home feed session.");
+      feedSessionRef.current = feedSessionId;
+      const { data: savedPosts, error: feedError } = await (supabase as any).rpc(
+        "get_nexora_feed_session_page",
+        { p_session_id: feedSessionId, p_after_position: 0, p_limit: 40 },
+      );
       if (feedError) throw feedError;
-      feedOffsetRef.current = savedPosts?.length ?? 0;
-      setHasMorePosts((savedPosts?.length ?? 0) === 40);
+      const initialFeedCursor = readFeedSessionCursor(savedPosts ?? [], 0);
+      feedPositionRef.current = initialFeedCursor.position;
+      setHasMorePosts(initialFeedCursor.hasMore);
 
       // Publish lightweight post cards as soon as the feed query returns.
       // Profile, reaction and signed-media hydration must not make a real feed
@@ -398,9 +409,12 @@ if (bookmarkError) {
       if (refreshing) { refreshAgain = true; return; }
       refreshing = true;
       try {
-        const { data: rows, error } = await (supabase as any).rpc("get_balanced_nexora_feed", {
+        const sessionId = feedSessionRef.current;
+        if (!sessionId) return;
+        const { data: rows, error } = await (supabase as any).rpc("get_nexora_feed_session_page", {
+          p_session_id: sessionId,
+          p_after_position: 0,
           p_limit: 40,
-          p_offset: 0,
         });
         if (error) throw error;
         const feedRows = rows ?? [];
@@ -470,7 +484,9 @@ if (bookmarkError) {
           } as unknown as Post;
         }));
         if (!disposed) {
-          setHasMorePosts((rows?.length ?? 0) === 40);
+          const refreshedCursor = readFeedSessionCursor(feedRows, 0);
+          feedPositionRef.current = Math.max(feedPositionRef.current, refreshedCursor.position);
+          setHasMorePosts(refreshedCursor.hasMore);
           setPosts((current) => {
             const freshIds = new Set(hydrated.map((post) => post.id));
             const refreshed = hydrated.map((post) => ({
@@ -518,16 +534,18 @@ if (bookmarkError) {
   }, [user?.id]);
 
   const loadMorePosts = useCallback(async () => {
-    if (!user?.id || feedLoadingRef.current || !hasMorePosts) return;
+    const sessionId = feedSessionRef.current;
+    if (!user?.id || !sessionId || feedLoadingRef.current || !hasMorePosts) return;
     feedLoadingRef.current = true;
     setLoadingMorePosts(true);
     try {
-      // Re-read a small overlap to tolerate new posts arriving while the user scrolls.
-      // IDs are deduplicated before appending so refreshes cannot duplicate cards.
-      const offset = Math.max(0, feedOffsetRef.current - 20);
-      const { data: rows, error } = await (supabase as any).rpc("get_balanced_nexora_feed", {
+      // Continue from the last committed snapshot position. A failed request
+      // leaves this cursor untouched so retrying cannot skip older posts.
+      const afterPosition = feedPositionRef.current;
+      const { data: rows, error } = await (supabase as any).rpc("get_nexora_feed_session_page", {
+        p_session_id: sessionId,
+        p_after_position: afterPosition,
         p_limit: 40,
-        p_offset: offset,
       });
       if (error) throw error;
       const page = rows ?? [];
@@ -603,12 +621,10 @@ if (bookmarkError) {
       setLiked((current) => new Set([...current, ...(likedRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
       setReposted((current) => new Set([...current, ...(repostRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
       setSaved((current) => new Set([...current, ...(bookmarks ?? []).map((row: any) => row.post_id)]));
-      setPosts((current) => {
-        const existing = new Set(current.map((post) => post.id));
-        return [...current, ...hydrated.filter((post) => !existing.has(post.id))];
-      });
-      feedOffsetRef.current = offset + page.length;
-      setHasMorePosts(page.length === 40);
+      setPosts((current) => appendUniqueFeedPosts(current, hydrated));
+      const nextFeedCursor = readFeedSessionCursor(page, afterPosition);
+      feedPositionRef.current = nextFeedCursor.position;
+      setHasMorePosts(nextFeedCursor.hasMore);
     } catch (error) {
       console.error("Could not load older Home posts:", error);
       toast.error("Older posts could not be loaded. Please try again.");
