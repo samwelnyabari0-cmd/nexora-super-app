@@ -31,6 +31,8 @@ begin
     select
       feed.id,
       feed.user_id,
+      feed.caption,
+      feed.tags,
       coalesce(feed.feed_score, 0) as feed_score,
       (batch.batch_index * 500 + feed.ordinality)::integer as original_position
     from generate_series(0, 9) as batch(batch_index)
@@ -56,10 +58,27 @@ begin
       candidate.id,
       candidate.feed_score,
       candidate.original_position,
+      coalesce(interest_match.match_count, 0)::integer as interest_match_count,
       row_number() over (
-        order by candidate.original_position, candidate.id
+        order by coalesce(interest_match.match_count, 0) desc,
+                 candidate.original_position, candidate.id
       ) as discovery_order
     from creator_ordered candidate
+    left join lateral (
+      select count(*)::integer as match_count
+      from public.profiles viewer_profile
+      cross join lateral unnest(coalesce(viewer_profile.interests, array[]::text[])) as interest(value)
+      where viewer_profile.id = v_user
+        and nullif(btrim(interest.value), '') is not null
+        and (
+          position(lower(btrim(interest.value)) in lower(coalesce(candidate.caption, ''))) > 0
+          or exists (
+            select 1
+            from unnest(coalesce(candidate.tags, array[]::text[])) as candidate_tag(value)
+            where position(lower(btrim(interest.value)) in lower(candidate_tag.value)) > 0
+          )
+        )
+    ) interest_match on true
     where candidate.creator_round = 1
       and candidate.user_id <> v_user
       and exists (
