@@ -18,7 +18,7 @@ import { accountTierFromUser, UPLOAD_POLICY } from "@/lib/upload-policy";
 import { ContentTypePicker } from "@/components/nexora/ContentTypePicker";
 import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type UploadClassification } from "@/lib/post-types";
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload } from "@/lib/r2-media.functions";
-import { uploadFileWithProgress } from "@/lib/media-upload";
+import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
@@ -534,7 +534,7 @@ const previewFilter =
               const useR2 =
                 mediaFiles.length === 1 &&
                 r2MediaTypes.includes(mediaFiles[0].type) &&
-                mediaFiles[0].size <= 5 * 1024 ** 3;
+                mediaFiles[0].size <= 10 * 1024 ** 3;
               const uploadedPaths: string[] = [];
               const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
                 (mediaFiles.length === 1 ? posterBlob?.size ?? 0 : 0);
@@ -546,21 +546,12 @@ const previewFilter =
                 if (useR2) {
                   setUploadStatus("Uploading media...");
                   try {
-                    const signed = await createR2MediaUploadUrl({
-                      data: { contentType: file.type as "video/mp4" | "video/webm" | "video/quicktime" | "video/x-matroska" | "image/jpeg" | "image/png" | "image/webp" | "image/avif", size: file.size },
-                    });
-                    pendingR2Keys.push(signed.key);
-                    await uploadFileWithProgress(
-                      signed.uploadUrl,
+                    const verified = await uploadR2MediaFile(
                       file,
-                      signed.uploadHeaders,
                       (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                     );
+                    pendingR2Keys.push(verified.key);
                     completedUploadBytes += file.size;
-                    const verified = await verifyR2MediaUpload({
-                      data: { key: signed.key, contentType: file.type as "video/mp4" | "video/webm" | "video/quicktime" | "video/x-matroska" | "image/jpeg" | "image/png" | "image/webp" | "image/avif", size: file.size },
-                    });
-                    if (!verified.verified) throw new Error("R2 upload could not be verified.");
 
                     mediaStorageProvider = "r2";
                     mediaStorageKey = verified.key;
