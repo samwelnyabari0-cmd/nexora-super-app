@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(11);
+SELECT plan(16);
 
 SELECT has_table('public', 'user_media_post_watch_signals',
   'daily watch-time and replay signals are stored separately');
@@ -44,6 +44,23 @@ SELECT ok(
 SELECT ok(
   position('p.view_count' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) = 0,
   'raw view counts are not used as recommendation ranking signals'
+);
+
+SELECT has_table('private', 'creator_feed_exposure_daily',
+  'creator exposure is tracked in a non-public aggregate table');
+SELECT has_function('private', 'record_creator_feed_exposure', array[]::text[],
+  'post views update creator exposure without exposing viewer-level rows');
+SELECT has_function('private', 'get_creator_exposure_bonus', array['uuid[]'],
+  'feed ranking reads a bounded creator exposure adjustment');
+SELECT ok(
+  (SELECT relrowsecurity FROM pg_class WHERE oid = 'private.creator_feed_exposure_daily'::regclass)
+  AND NOT has_table_privilege('authenticated', 'private.creator_feed_exposure_daily', 'select')
+  AND NOT has_table_privilege('authenticated', 'private.creator_feed_exposure_daily', 'insert'),
+  'creator exposure rows remain inaccessible to client roles'
+);
+SELECT ok(
+  position('get_creator_exposure_bonus' in pg_get_functiondef('public.get_balanced_nexora_feed(integer,integer)'::regprocedure)) > 0,
+  'organic ranking applies a bounded creator exposure fairness adjustment'
 );
 
 SELECT * FROM finish();
