@@ -359,6 +359,122 @@ if (bookmarkError) {
     })();
   }, [user]);
 
+  // Keep the Home feed live after the initial hydration. Realtime handles
+  // normal publish/edit/delete events; a quiet 30s catch-up covers mobile drops.
+  useEffect(() => {
+    if (!user?.id) return;
+    let disposed = false;
+    let refreshing = false;
+    let refreshAgain = false;
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const refreshFeed = async () => {
+      if (refreshing) { refreshAgain = true; return; }
+      refreshing = true;
+      try {
+        const { data: rows, error } = await (supabase as any).rpc("get_balanced_nexora_feed", {
+          p_limit: 500,
+          p_offset: 0,
+        });
+        if (error) throw error;
+        const authorIds = [...new Set((rows ?? []).map((row: any) => row.user_id).filter(Boolean))];
+        const { data: profiles, error: profilesError } = await (supabase as any).rpc("get_post_author_profiles", {
+          target_user_ids: authorIds,
+        });
+        if (profilesError) console.error("Could not refresh Home feed authors:", profilesError.message);
+        const profileById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+        const hydrated = await Promise.all((rows ?? []).map(async (row: any) => {
+          let image: string | undefined;
+          let thumbnailUrl: string | undefined;
+          if (row.media_storage_provider === "r2") {
+            image = await getFreshR2MediaPlaybackUrl(row.id, "media");
+          } else if (row.media_url) {
+            if (/^https?:\/\//i.test(row.media_url)) image = row.media_url;
+            else {
+              const { data } = await supabase.storage.from("post-media").createSignedUrl(row.media_storage_key || row.media_url, 3600);
+              image = data?.signedUrl ?? undefined;
+            }
+          }
+          if (row.thumbnail_storage_provider === "r2") {
+            thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
+          } else if (row.thumbnail_url) {
+            if (/^https?:\/\//i.test(row.thumbnail_url)) thumbnailUrl = row.thumbnail_url;
+            else {
+              const { data } = await supabase.storage.from("post-media").createSignedUrl(row.thumbnail_storage_key || row.thumbnail_url, 3600);
+              thumbnailUrl = data?.signedUrl ?? undefined;
+            }
+          }
+          const author = profileById.get(row.user_id);
+          return {
+            id: row.id,
+            mediaPostId: row.id,
+            mediaStorageProvider: row.media_storage_provider ?? "supabase",
+            creatorId: row.user_id === user.id ? "me" : row.user_id,
+            creatorName: author?.display_name ?? "NEXORA member",
+            creatorHandle: author?.handle ?? "",
+            creatorAvatarUrl: author?.avatar_url ?? null,
+            caption: row.caption ?? "",
+            image,
+            thumbnailUrl,
+            mediaType: row.media_type ?? undefined,
+            kind: row.content_type === "reel" ? "short" : row.content_type === "video" ? "video" : "post",
+            duration: row.duration_seconds == null ? undefined : `${Math.floor(row.duration_seconds / 60)}:${String(row.duration_seconds % 60).padStart(2, "0")}`,
+            audience: row.audience ?? "public",
+            tags: row.tags ?? [],
+            filter: "original",
+            format: "landscape",
+            aspectRatio: row.aspect_ratio ?? null,
+            frameRatio: row.framing_aspect_ratio ?? "original",
+            focalX: Number(row.focal_x ?? 50),
+            focalY: Number(row.focal_y ?? 50),
+            zoom: Number(row.zoom ?? 1),
+            dominantColor: row.dominant_color ?? null,
+            likes: Number(row.like_count ?? 0),
+            comments: [],
+            shares: Number(row.share_count ?? 0),
+            reposts: Number(row.repost_count ?? 0),
+            views: Number(row.view_count ?? 0),
+            createdAt: row.created_at,
+          } as unknown as Post;
+        }));
+        if (!disposed) {
+          setPosts((current) => hydrated.map((post) => ({
+            ...post,
+            comments: current.find((old) => old.id === post.id)?.comments ?? [],
+          })));
+        }
+      } catch (error) {
+        console.error("Live Home feed refresh failed:", error);
+      } finally {
+        refreshing = false;
+        if (refreshAgain && !disposed) {
+          refreshAgain = false;
+          void refreshFeed();
+        }
+      }
+    };
+
+    const scheduleRefresh = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => void refreshFeed(), 350);
+    };
+
+    const channel = supabase
+      .channel(`home-feed-live-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_media_posts" }, scheduleRefresh)
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") void refreshFeed();
+      });
+    const catchUp = setInterval(() => void refreshFeed(), 30000);
+
+    return () => {
+      disposed = true;
+      if (debounceTimer) clearTimeout(debounceTimer);
+      clearInterval(catchUp);
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id]);
+
   const emit = useCallback((type: string, detail: string) => {
     setEvents((e) => [{ id: uid(), type, detail, at: Date.now() }, ...e].slice(0, 30));
   }, []);
