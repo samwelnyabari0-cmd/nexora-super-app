@@ -994,13 +994,10 @@ if (recipient === user.id) {
         if (downloadError || !file) throw new Error("The attachment could not be copied for forwarding.");
         const extension = message.media_path.split(".").pop()?.toLowerCase() || "bin";
         copiedMediaPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-        const { error: uploadError } = await supabase.storage
-          .from("chat-media")
-          .upload(copiedMediaPath, file, {
-            contentType: message.attachment_mime_type || file.type || "application/octet-stream",
-            upsert: false,
-          });
-        if (uploadError) throw new Error("The attachment could not be copied for forwarding.");
+        await uploadAccountStorageFile("chat-media", copiedMediaPath, file, {
+          contentType: message.attachment_mime_type || file.type || "application/octet-stream",
+          upsert: false,
+        });
       }
       const payload = {
         sender_id: user.id,
@@ -1033,7 +1030,7 @@ if (recipient === user.id) {
       setForwardingMessage(null);
     } catch (reason) {
       if (copiedMediaPath) {
-        await supabase.storage.from("chat-media").remove([copiedMediaPath]);
+        await deleteAccountStorageFile("chat-media", copiedMediaPath).catch(() => undefined);
       }
       setError(reason instanceof Error ? reason.message : "Message could not be forwarded.");
     } finally {
