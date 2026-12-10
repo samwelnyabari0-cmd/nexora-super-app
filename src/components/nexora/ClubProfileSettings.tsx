@@ -23,9 +23,11 @@ const inputClass = "w-full rounded-xl border bg-background px-3 py-2.5 text-sm";
 
 export function ClubProfileSettings({ clubId, name, kind, city, venue, blurb, avatarUrl, coverUrl, canEdit, onSaved, onDeleted }: Props) {
   const { user } = useSession();
-  const fileRef = useRef<HTMLInputElement>(null);\n  const coverFileRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const coverFileRef = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState({ name, kind, city, venue, blurb });
-  const [imageUrl, setImageUrl] = useState(avatarUrl ?? "");\n  const [coverImageUrl, setCoverImageUrl] = useState(coverUrl ?? "");
+  const [imageUrl, setImageUrl] = useState(avatarUrl ?? "");
+  const [coverImageUrl, setCoverImageUrl] = useState(coverUrl ?? "");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -80,7 +82,8 @@ export function ClubProfileSettings({ clubId, name, kind, city, venue, blurb, av
       p_city: draft.city,
       p_venue: draft.venue,
       p_blurb: draft.blurb,
-      p_avatar_url: imageUrl || null,\n      p_cover_url: coverImageUrl || null,
+      p_avatar_url: imageUrl || null,
+      p_cover_url: coverImageUrl || null,
     } as never) as any);
     setSaving(false);
     if (error) {
