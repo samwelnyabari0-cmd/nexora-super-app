@@ -3,6 +3,15 @@ export type UploadFormat = "short" | "feed" | "long_form";
 
 export const MAX_REEL_DURATION_SECONDS = 90;
 
+export const DAILY_MEDIA_UPLOAD_LIMITS = {
+  personal: 5,
+  creator: 20,
+  creator_pro: 50,
+  studio_vip: 100,
+} as const;
+
+export const DAILY_UPLOAD_LIMIT_MESSAGE = "You have reached your daily media upload limit for this plan. Your allowance resets at midnight UTC.";
+
 export const UPLOAD_POLICY = {
   personal: { short: 5, feed: 10, long_form: 2, maxBytes: 500 * 1024 ** 2, maxLongSeconds: 10 * 60 },
   creator: { short: 10, feed: 20, long_form: 5, maxBytes: 2 * 1024 ** 3, maxLongSeconds: 30 * 60 },
@@ -10,7 +19,6 @@ export const UPLOAD_POLICY = {
   studio_vip: { short: Infinity, feed: Infinity, long_form: Infinity, maxBytes: 10 * 1024 ** 3, maxLongSeconds: Infinity },
 } as const;
 
-export const DAILY_UPLOAD_LIMIT_MESSAGE = "Daily upload limit reached for your current plan. Upgrade to Nexora Pro or Studio VIP to expand your daily upload caps and server bandwidth.";
 export const FILE_SIZE_LIMIT_MESSAGE = "File size exceeds your plan limit. Upgrade your Nexora account to upload higher-resolution videos up to 10 GB.";
 
 export function accountTierFromUser(user: { app_metadata?: Record<string, unknown> } | null | undefined): UploadAccountTier {
