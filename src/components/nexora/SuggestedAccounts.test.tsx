@@ -24,7 +24,7 @@ vi.mock("@/features/social/useSocialGraph", () => ({
   }),
 }));
 vi.mock("@/components/nexora/ui", () => ({
-  Avatar: ({ name }: { name: string }) => <span>{name}</span>,
+  Avatar: ({ name }: { name: string }) => <span role="img" aria-label={name}>avatar</span>,
 }));
 
 describe("SuggestedAccounts", () => {
