@@ -169,7 +169,7 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
     const { error: reservationError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
     if (reservationError) throw new Error(reservationError.message || "Daily media upload limit reached.");
-    let created: Awaited<ReturnType<typeof client.send>>;
+    let created: { UploadId?: string };
     try {
       created = await client.send(new CreateMultipartUploadCommand({
       Bucket: bucket,
