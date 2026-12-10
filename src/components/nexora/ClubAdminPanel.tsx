@@ -247,6 +247,26 @@ export function ClubAdminPanel({ clubId }: Props) {
     await loadMembers();
   };
 
+  const removeMember = async (member: Membership) => {
+    const allowed = isCreator || (isAdmin && member.role === "member");
+    if (!allowed || member.user_id === user?.id || member.role === "creator") {
+      toast.error("You do not have permission to remove this member.");
+      return;
+    }
+    const label = getMemberName(member.user_id);
+    if (!window.confirm(`Remove ${label} from this squad? They will need to request or be invited to join again.`)) return;
+    setSaving(true);
+    const { error: removeError } = await (supabase.from("club_memberships" as never) as any)
+      .delete().eq("id", member.id).eq("club_id", clubId);
+    setSaving(false);
+    if (removeError) {
+      toast.error(removeError.message || "Could not remove member.");
+      return;
+    }
+    toast.success("Member removed from the squad.");
+    await loadMembers();
+  };
+
   const appointAdmin = async () => {
     if (!isCreator || !isActive || !user) {
       toast.error("Only the active creator can appoint administrators.");
@@ -589,6 +609,9 @@ export function ClubAdminPanel({ clubId }: Props) {
                         >
                           Remove admin role
                         </Button>
+                      )}
+                      {(isCreator || (isAdmin && member.role === "member")) && member.user_id !== user?.id && (
+                        <Button size="sm" variant="destructive" disabled={saving} onClick={() => void removeMember(member)}>Remove member</Button>
                       )}
                     </div>
                   )}
