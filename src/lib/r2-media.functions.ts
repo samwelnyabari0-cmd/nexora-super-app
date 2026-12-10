@@ -141,18 +141,28 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
     if (!created.UploadId) throw new Error("R2 could not start the multipart upload.");
 
     const partCount = Math.ceil(data.size / R2_MULTIPART_PART_BYTES);
-    const parts = await Promise.all(
-      Array.from({ length: partCount }, async (_, index) => {
-        const partNumber = index + 1;
-        const url = await getSignedUrl(client, new UploadPartCommand({
-          Bucket: bucket,
-          Key: key,
-          UploadId: created.UploadId!,
-          PartNumber: partNumber,
-        }), { expiresIn: 3600 });
-        return { partNumber, url };
-      }),
-    );
+    let parts: Array<{ partNumber: number; url: string }>;
+    try {
+      parts = await Promise.all(
+        Array.from({ length: partCount }, async (_, index) => {
+          const partNumber = index + 1;
+          const url = await getSignedUrl(client, new UploadPartCommand({
+            Bucket: bucket,
+            Key: key,
+            UploadId: created.UploadId!,
+            PartNumber: partNumber,
+          }), { expiresIn: 3600 });
+          return { partNumber, url };
+        }),
+      );
+    } catch (error) {
+      await client.send(new AbortMultipartUploadCommand({
+        Bucket: bucket,
+        Key: key,
+        UploadId: created.UploadId,
+      })).catch(() => undefined);
+      throw error;
+    }
 
     return {
       provider: "r2" as const,
