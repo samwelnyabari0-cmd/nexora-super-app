@@ -337,7 +337,7 @@ export function PostCard({ post }: { post: Post }) {
               lastPlaybackSecond.current = video.currentTime;
             }}
             onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
-            playsInline loop controls muted={videoMuted} preload="metadata"
+            playsInline loop controls muted={videoMuted} preload="none"
             onClick={(event) => {
               const video = event.currentTarget;
               if (video.paused) void video.play().catch(() => undefined);
@@ -372,7 +372,7 @@ export function PostCard({ post }: { post: Post }) {
           maxHeight: "78svh",
         }}>
           <img src={displayedMediaSource} onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
-            alt={post.caption} loading="lazy"
+            alt={post.caption} loading="lazy" decoding="async" fetchPriority="low"
             className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
             style={{
               objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
