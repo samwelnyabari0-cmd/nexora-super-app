@@ -29,8 +29,7 @@ export function accountTierFromUser(user: { app_metadata?: Record<string, unknow
 
   if (raw === "studio_vip" || raw === "creator_pro") {
     const expiresAt = Date.parse(String(metadata.subscription_expires_at ?? ""));
-    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return "personal";
-    return raw;
+    if (Number.isFinite(expiresAt) && expiresAt > Date.now()) return raw;
   }
 
   if (profileAccountType === "creator" || profileAccountType === "business" || metadata.account_type === "creator" || metadata.account_type === "business") return "creator";
