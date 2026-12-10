@@ -1,4 +1,4 @@
-import { validateUpload, type UploadAccountTier } from "@/lib/upload-policy";
+import { UPLOAD_POLICY, validateUpload, type UploadAccountTier } from "@/lib/upload-policy";
 import { aspectRatioLabel, classifyUpload } from "@/lib/media-classification";
 
 export type ContentType = "reel" | "post" | "carousel" | "video" | "collab" | "story" | "live" | "ad";
@@ -64,8 +64,22 @@ export function pickMedia(picked: File[], o: Options) {
   if (!picked[0]) return;
   const files = picked.map((f) => (f.type ? f : new File([f], f.name, { type: guessMime(f) })));
   const f = files[0];
-  const problem = validateUpload(f, o.tier);
-  if (problem) return o.setError(problem);
+  if (files.length > 10) {
+    return o.setError("A single Nexora post can contain at most 10 media files.");
+  }
+  let totalBytes = 0;
+  for (const file of files) {
+    const fileProblem = validateUpload(file, o.tier);
+    if (fileProblem) return o.setError(fileProblem);
+    totalBytes += file.size;
+  }
+  if (totalBytes > UPLOAD_POLICY[o.tier].maxBytes) {
+    const limit = UPLOAD_POLICY[o.tier].maxBytes;
+    const readableLimit = limit >= 1024 ** 3
+      ? `${limit / 1024 ** 3} GB`
+      : `${limit / 1024 ** 2} MB`;
+    return o.setError(`The combined size of all media in one post cannot exceed ${readableLimit} on your current plan. Remove files or upgrade your plan.`);
+  }
   const url = URL.createObjectURL(f);
   o.setNote("");
 
