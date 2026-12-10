@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 
@@ -17,10 +17,12 @@ export function useClubRealtime(clubId: string) {
   const { user, ready } = useSession();
   const [messages, setMessages] = useState<ClubRealtimeMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const loadingRef = useRef(false);
 
   const load = useCallback(async () => {
     if (!clubId) { setMessages([]); setError(null); return; }
-    if (!user) return;
+    if (!user || loadingRef.current) return;
+    loadingRef.current = true;
     const { data, error: queryError } = await (supabase.from("club_messages" as never) as any)
       .select("id,sender_id,sender_name,body,created_at,is_announcement,pinned_at")
       .eq("club_id", clubId)
@@ -29,6 +31,7 @@ export function useClubRealtime(clubId: string) {
       .limit(100);
     if (queryError) {
       setError("Unable to load club messages.");
+      loadingRef.current = false;
     } else {
       const senderIds = [...new Set((data ?? []).map((item: any) => item.sender_id))];
       const { data: roles } = senderIds.length
@@ -51,6 +54,8 @@ export function useClubRealtime(clubId: string) {
         pinnedAt: item.pinned_at ?? null,
         at: new Date(item.created_at).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" }),
       })));
+      setError(null);
+      loadingRef.current = false;
     }
   }, [clubId, user]);
 
@@ -61,7 +66,13 @@ export function useClubRealtime(clubId: string) {
       .channel(`club-messages-${clubId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "club_messages", filter: `club_id=eq.${clubId}` }, () => void load())
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    // Realtime is the primary path. This lightweight catch-up keeps the channel
+    // fresh if a mobile connection drops events or the Realtime socket reconnects.
+    const catchUp = window.setInterval(() => void load(), 3000);
+    return () => {
+      window.clearInterval(catchUp);
+      void supabase.removeChannel(channel);
+    };
   }, [clubId, load, ready, user]);
 
   const send = useCallback(async (body: string, isAnnouncement = false) => {
@@ -74,8 +85,11 @@ export function useClubRealtime(clubId: string) {
       setError("Message delivery failed. Please try again.");
       return false;
     }
+    // Refresh this sender immediately after the insert; other members receive
+    // the same row through Postgres Changes, with polling as a reconnect fallback.
+    await load();
     return true;
-  }, [clubId, user]);
+  }, [clubId, load, user]);
 
   const deleteMessage = useCallback(async (messageId: string) => {
     const { data, error: deleteError } = await (supabase.from("club_messages" as never) as any)
