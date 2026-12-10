@@ -82,19 +82,24 @@ declare
 begin
   if v_old_owner_id is null then raise exception 'Sign in to transfer squad ownership'; end if;
   if p_new_owner_id is null or p_new_owner_id = v_old_owner_id then raise exception 'Choose another active squad member'; end if;
-  if not exists (
-    select 1 from public.clubs c
-    join public.club_memberships m on m.club_id=c.id
-    where c.id=p_club_id and c.owner_user_id=v_old_owner_id
-      and m.user_id=v_old_owner_id and m.role='creator' and m.status='active'
-  ) then
+  perform 1 from public.clubs
+    where id=p_club_id and owner_user_id=v_old_owner_id
+    for update;
+  if not found then
     raise exception 'Only the active squad creator can transfer ownership';
   end if;
-  if not exists (
-    select 1 from public.club_memberships
+  perform 1 from public.club_memberships
+    where club_id=p_club_id and user_id=v_old_owner_id
+      and role='creator' and status='active'
+    for update;
+  if not found then
+    raise exception 'Only the active squad creator can transfer ownership';
+  end if;
+  perform 1 from public.club_memberships
     where club_id=p_club_id and user_id=p_new_owner_id and status='active'
       and role in ('member','moderator','admin')
-  ) then
+    for update;
+  if not found then
     raise exception 'The new creator must be an active squad member';
   end if;
 
