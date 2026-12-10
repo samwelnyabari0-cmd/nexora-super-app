@@ -2,6 +2,12 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SuggestedAccounts } from "./SuggestedAccounts";
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, params, to, ...props }: any) => (
+    <a href={String(to).replace("$userId", params?.userId ?? "")} {...props}>{children}</a>
+  ),
+}));
+
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   from: vi.fn(),
