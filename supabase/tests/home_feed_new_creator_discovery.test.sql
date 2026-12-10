@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(7);
+SELECT plan(8);
 
 SELECT has_function(
   'public',
@@ -29,6 +29,12 @@ SELECT ok(
   position('discoverable_profile.discoverable' in lower(pg_get_functiondef('public.create_nexora_feed_session()'::regprocedure))) > 0
   AND position('discoverable_profile.private_profile' in lower(pg_get_functiondef('public.create_nexora_feed_session()'::regprocedure))) > 0,
   'discovery only includes explicitly discoverable public profiles'
+);
+
+SELECT ok(
+  position('viewer_profile.interests' in lower(pg_get_functiondef('public.create_nexora_feed_session()'::regprocedure))) > 0
+  AND position('interest_match_count' in lower(pg_get_functiondef('public.create_nexora_feed_session()'::regprocedure))) > 0,
+  'new-creator slots prioritize matches to the viewer profile interests'
 );
 
 SELECT ok(
