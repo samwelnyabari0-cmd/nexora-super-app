@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { toast } from "sonner";
 import { CreatorContentManager } from "@/features/academy/CreatorContentManager";
+import { uploadAccountStorageFile, deleteAccountStorageFile } from "@/lib/account-storage-upload";
 
 export const Route = createFileRoute("/creator/academy")({
   head: () => ({ meta: [{ title: "Instructor Portal — NEXORA" }, { name: "description", content: "Create Nexora Academy courses and securely publish lessons and resources." }] }),
@@ -39,17 +40,21 @@ function InstructorAcademy() {
       if (courseError) throw courseError;
       for (const [index, lesson] of lessons.entries()) {
         const path = `${user.id}/${course.id}/lessons/${crypto.randomUUID()}-${lesson.file.name}`;
-        const { error: uploadError } = await supabase.storage.from("academy-videos").upload(path, lesson.file, { contentType: lesson.file.type, upsert: false });
-        if (uploadError) throw uploadError;
+        await uploadAccountStorageFile("academy-videos", path, lesson.file, { contentType: lesson.file.type, upsert: false });
         const { error: lessonError } = await (supabase as any).from("edu_lessons").insert({ course_id: course.id, title: lesson.title, lesson_order: index + 1, video_url: path, duration_seconds: 0, is_preview: index < 2, publication_status: "published" });
-        if (lessonError) throw lessonError;
+        if (lessonError) {
+          await deleteAccountStorageFile("academy-videos", path).catch(() => undefined);
+          throw lessonError;
+        }
       }
       for (const resource of resources) {
         const path = `${user.id}/${course.id}/resources/${crypto.randomUUID()}-${resource.name}`;
-        const { error: uploadError } = await supabase.storage.from("academy-resources").upload(path, resource, { contentType: resource.type, upsert: false });
-        if (uploadError) throw uploadError;
+        await uploadAccountStorageFile("academy-resources", path, resource, { contentType: resource.type, upsert: false });
         const { error: resourceError } = await (supabase as any).from("edu_resources").insert({ course_id: course.id, resource_name: resource.name, file_type: resource.name.split(".").pop()?.toLowerCase() ?? "file", r2_object_key: path, file_size_bytes: resource.size, access_tier: "enrolled", publication_status: "published" });
-        if (resourceError) throw resourceError;
+        if (resourceError) {
+          await deleteAccountStorageFile("academy-resources", path).catch(() => undefined);
+          throw resourceError;
+        }
       }
       const { error: publishError } = await (supabase as any)
         .from("edu_courses")
