@@ -26,6 +26,7 @@ import { ChatLockPanel } from "@/components/nexora/ChatLockPanel";
 import { useChatLock } from "@/hooks/useChatLock";
 import { flushOfflineMessages, isLikelyNetworkFailure, queueTextMessage } from "@/lib/offline-messages";
 import { toast } from "sonner";
+import { uploadAccountStorageFile, deleteAccountStorageFile } from "@/lib/account-storage-upload";
 import { profilePathForUser } from "@/lib/profile-navigation";
 
 type GroupMessage = {
@@ -637,14 +638,18 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
     const result = mediaPath
       ? await uploadThenInsertAttachment(
           async () => {
-            const { error } = await supabase.storage.from("chat-media").upload(mediaPath!, attachment!, {
-              contentType: uploadContentType ?? (attachment!.type || "application/octet-stream"),
-              upsert: false,
-            });
-            return { error };
+            try {
+              await uploadAccountStorageFile("chat-media", mediaPath!, attachment!, {
+                contentType: uploadContentType ?? (attachment!.type || "application/octet-stream"),
+                upsert: false,
+              });
+              return { error: null };
+            } catch (error) {
+              return { error };
+            }
           },
           insertMessage,
-          async () => { await supabase.storage.from("chat-media").remove([mediaPath!]); },
+          async () => { await deleteAccountStorageFile("chat-media", mediaPath!); },
         )
       : await insertMessage();
 
