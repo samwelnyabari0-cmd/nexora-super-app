@@ -241,7 +241,7 @@ function ClubsPage() {
                 </div>
               </div>
             </Panel>
-            <Panel><h3 className="font-semibold">Member safety</h3><p className="mt-1 text-sm text-muted-foreground">Approved members can report inappropriate messages to squad administrators. Admins and moderators can remove messages; creators control ownership and privacy.</p></Panel>
+            <Panel><h3 className="font-semibold">Member safety</h3><p className="mt-1 text-sm text-muted-foreground">Members can delete their own messages. Admins and moderators can remove inappropriate messages; creators control ownership and privacy.</p></Panel>
           </div>}
           {activeSection === "venue" && <div className="space-y-4">        <Panel>
           <div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-display font-semibold">Shared venue</h3><span className="text-xs text-muted-foreground">Squad location</span></div>
