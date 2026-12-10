@@ -194,9 +194,9 @@ export function useClubData(clubId: string) {
     if (!user || membership?.role !== "creator" || membership.status !== "active") {
       return { error: "Only the active squad creator can change privacy settings." };
     }
-    const { error: updateError } = await (supabase.rpc("set_club_visibility" as never, {
-      p_club_id: clubId, p_visibility: visibility,
-    } as never) as any);
+    const { error: updateError } = await (supabase.from("clubs" as never) as any)
+      .update({ visibility, updated_at: new Date().toISOString() })
+      .eq("id", clubId);
     if (updateError) return { error: updateError.message };
     await refreshDirectory();
     return { error: null };
