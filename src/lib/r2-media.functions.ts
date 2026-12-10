@@ -1,14 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
-import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMultipartUploadCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListPartsCommand, PutObjectCommand, S3Client, UploadPartCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isValidR2PostObjectKey, isVerifiedR2Upload } from "@/lib/r2-media-policy";
 
-// A single R2 PutObject upload supports files up to 5 GB.
-// Multipart upload will be a separate implementation before larger files are enabled.
-const MAX_R2_MEDIA_BYTES = 5 * 1024 ** 3;
+// R2 single PUT is limited to 5 GB. Larger Studio uploads use multipart parts.
+const MAX_SINGLE_PUT_BYTES = 5 * 1024 ** 3;
+const MAX_R2_MEDIA_BYTES = 10 * 1024 ** 3;
+const R2_MULTIPART_PART_BYTES = 64 * 1024 ** 2;
 const MEDIA_TYPES = {
   "video/mp4": "mp4",
   "video/webm": "webm",
@@ -51,7 +52,7 @@ function getR2MediaConfig() {
 
 const uploadInputSchema = z.object({
   contentType: mediaTypeSchema,
-  size: z.number().int().positive().max(MAX_R2_MEDIA_BYTES),
+  size: z.number().int().positive().max(MAX_SINGLE_PUT_BYTES),
 });
 
 export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
@@ -116,6 +117,136 @@ export const verifyR2MediaUpload = createServerFn({ method: "POST" })
       size: object.ContentLength,
       verified: true as const,
     };
+  });
+
+
+
+const multipartInputSchema = z.object({
+  contentType: mediaTypeSchema,
+  size: z.number().int().gt(MAX_SINGLE_PUT_BYTES).max(MAX_R2_MEDIA_BYTES),
+});
+
+export const createR2MultipartUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => multipartInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const { client, bucket } = getR2MediaConfig();
+    const extension = MEDIA_TYPES[data.contentType];
+    const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
+    const created = await client.send(new CreateMultipartUploadCommand({
+      Bucket: bucket,
+      Key: key,
+      ContentType: data.contentType,
+    }));
+    if (!created.UploadId) throw new Error("R2 could not start the multipart upload.");
+
+    const partCount = Math.ceil(data.size / R2_MULTIPART_PART_BYTES);
+    const parts = await Promise.all(
+      Array.from({ length: partCount }, async (_, index) => {
+        const partNumber = index + 1;
+        const url = await getSignedUrl(client, new UploadPartCommand({
+          Bucket: bucket,
+          Key: key,
+          UploadId: created.UploadId!,
+          PartNumber: partNumber,
+        }), { expiresIn: 3600 });
+        return { partNumber, url };
+      }),
+    );
+
+    return {
+      provider: "r2" as const,
+      key,
+      uploadId: created.UploadId,
+      partSize: R2_MULTIPART_PART_BYTES,
+      parts,
+      expiresInSeconds: 3600,
+    };
+  });
+
+const multipartCompleteSchema = z.object({
+  key: z.string().min(1).max(512),
+  uploadId: z.string().min(1).max(512),
+  contentType: mediaTypeSchema,
+  size: z.number().int().gt(MAX_SINGLE_PUT_BYTES).max(MAX_R2_MEDIA_BYTES),
+});
+
+export const completeR2MultipartUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => multipartCompleteSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    if (!isValidR2PostObjectKey(context.userId, data.key)) {
+      throw new Error("Invalid media object key.");
+    }
+    const { client, bucket } = getR2MediaConfig();
+    const listed = await client.send(new ListPartsCommand({
+      Bucket: bucket,
+      Key: data.key,
+      UploadId: data.uploadId,
+    }));
+    const uploadedParts = (listed.Parts ?? []).filter((part) =>
+      typeof part.PartNumber === "number" && typeof part.ETag === "string"
+    );
+    const expectedParts = Math.ceil(data.size / R2_MULTIPART_PART_BYTES);
+    const uploadedBytes = uploadedParts.reduce((sum, part) => sum + (part.Size ?? 0), 0);
+    if (
+      listed.IsTruncated ||
+      uploadedParts.length !== expectedParts ||
+      uploadedBytes !== data.size ||
+      uploadedParts.some((part, index) => part.PartNumber !== index + 1)
+    ) {
+      throw new Error("Multipart upload is incomplete or has an unexpected size.");
+    }
+
+    await client.send(new CompleteMultipartUploadCommand({
+      Bucket: bucket,
+      Key: data.key,
+      UploadId: data.uploadId,
+      MultipartUpload: {
+        Parts: uploadedParts.map((part) => ({
+          PartNumber: part.PartNumber!,
+          ETag: part.ETag!,
+        })),
+      },
+    }));
+
+    const object = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: data.key }));
+    if (!isVerifiedR2Upload({
+      ownerId: context.userId,
+      contentType: data.contentType,
+      size: data.size,
+    }, object)) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }));
+      throw new Error("Completed media failed server-side verification.");
+    }
+    return {
+      provider: "r2" as const,
+      key: data.key,
+      contentType: data.contentType,
+      size: object.ContentLength,
+      verified: true as const,
+    };
+  });
+
+const abortMultipartSchema = z.object({
+  key: z.string().min(1).max(512),
+  uploadId: z.string().min(1).max(512),
+});
+
+export const abortR2MultipartUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => abortMultipartSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    if (!isValidR2PostObjectKey(context.userId, data.key)) {
+      throw new Error("Invalid media object key.");
+    }
+    const { client, bucket } = getR2MediaConfig();
+    await client.send(new AbortMultipartUploadCommand({
+      Bucket: bucket,
+      Key: data.key,
+      UploadId: data.uploadId,
+    }));
+    return { aborted: true as const };
   });
 
 
