@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Sparkles, UserPlus, X } from "lucide-react";
-import { toast } from "sonner";
 import { Avatar } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -115,7 +114,6 @@ function SuggestedAccountCard({
   const name = person.display_name || person.handle;
   async function follow() {
     await graph.toggleFollow();
-    if (!graph.error) toast.success(graph.isPending ? "Follow request updated." : "Follow status updated.");
   }
 
   if (compact) {
@@ -131,8 +129,8 @@ function SuggestedAccountCard({
           <span className="w-full truncate text-xs font-semibold">{name}</span>
           <span className="w-full truncate text-[10px] text-muted-foreground">@{person.handle}</span>
         </Link>
-        <Button size="sm" className="mt-3 h-8 w-full rounded-full text-xs" disabled={graph.loading} onClick={() => void follow()}>
-          <UserPlus className="mr-1 h-3.5 w-3.5" /> Follow
+        <Button size="sm" variant={graph.isFollowing ? "outline" : "default"} className="mt-3 h-8 w-full rounded-full text-xs" disabled={graph.loading} onClick={() => void follow()}>
+          <UserPlus className="mr-1 h-3.5 w-3.5" /> {graph.isFollowing ? "Following" : graph.isPending ? "Requested" : "Follow"}
         </Button>
       </article>
     );
@@ -148,8 +146,8 @@ function SuggestedAccountCard({
         <span className="block truncate text-xs text-muted-foreground">@{person.handle}</span>
         <span className="mt-0.5 block text-[10px] text-muted-foreground">{person.account_type === "creator" ? "Creator to discover" : "Suggested for you"}</span>
       </Link>
-      <Button size="sm" className="shrink-0 rounded-full" disabled={graph.loading} onClick={() => void follow()}>
-        <UserPlus className="mr-1 h-3.5 w-3.5" /> Follow
+      <Button size="sm" variant={graph.isFollowing ? "outline" : "default"} className="shrink-0 rounded-full" disabled={graph.loading} onClick={() => void follow()}>
+        <UserPlus className="mr-1 h-3.5 w-3.5" /> {graph.isFollowing ? "Following" : graph.isPending ? "Requested" : "Follow"}
       </Button>
       <button type="button" onClick={onDismiss} aria-label={`Dismiss suggestion for @${person.handle}`} className="shrink-0 rounded-full p-1.5 text-muted-foreground hover:bg-muted">
         <X className="h-4 w-4" />
