@@ -814,6 +814,7 @@ if (bookmarkError) {
         const mediaPostId = resolveMediaPostId(posts, id);
         const isDbId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mediaPostId);
         let r2Keys: string[] = [];
+        let supabaseKeys: string[] = [];
         if (isDbId) {
           // Read storage references before deleting the row; RLS scopes this to the owner.
           const { data: post, error: lookupError } = await (supabase as any)
@@ -831,7 +832,7 @@ if (bookmarkError) {
             return false;
           }
           r2Keys = getR2PostObjectKeys(post);
-          const supabaseKeys = new Set<string>();
+          const supabaseKeySet = new Set<string>();
           const collectSupabaseKeys = (value: unknown) => {
             if (typeof value !== "string" || !value) return;
             let candidates: string[] = [value];
@@ -845,17 +846,18 @@ if (bookmarkError) {
               const marker = candidate.includes(publicMarker) ? publicMarker : candidate.includes(signedMarker) ? signedMarker : null;
               const rawPath = marker ? candidate.slice(candidate.indexOf(marker) + marker.length).split("?")[0] : candidate;
               const decodedPath = (() => { try { return decodeURIComponent(rawPath); } catch { return rawPath; } })();
-              if (decodedPath.startsWith(`${user.id}/`) && !decodedPath.includes("..")) supabaseKeys.add(decodedPath);
+              if (decodedPath.startsWith(`${user.id}/`) && !decodedPath.includes("..")) supabaseKeySet.add(decodedPath);
             }
           };
           if (post.media_storage_provider === "supabase") {
-            if (post.media_storage_key) supabaseKeys.add(post.media_storage_key);
+            if (post.media_storage_key) supabaseKeySet.add(post.media_storage_key);
             collectSupabaseKeys(post.media_url);
           }
           if (post.thumbnail_storage_provider === "supabase") {
-            if (post.thumbnail_storage_key) supabaseKeys.add(post.thumbnail_storage_key);
+            if (post.thumbnail_storage_key) supabaseKeySet.add(post.thumbnail_storage_key);
             collectSupabaseKeys(post.thumbnail_url);
           }
+          supabaseKeys = [...supabaseKeySet];
 
           const { data, error } = await (supabase as any)
             .from("user_media_posts")
@@ -883,6 +885,20 @@ if (bookmarkError) {
             console.error("Post deleted but R2 media cleanup failed:", cleanupError);
             toast.error("Post deleted, but its media cleanup failed. Please contact support.");
             return true;
+          }
+        }
+
+        if (supabaseKeys.length) {
+          const { error: storageDeleteError } = await supabase.storage.from("post-media").remove(supabaseKeys);
+          if (storageDeleteError) {
+            console.error("Post deleted but Supabase media cleanup failed:", storageDeleteError);
+            toast.error("Post deleted, but some stored media could not be removed.");
+          } else {
+            await Promise.all(supabaseKeys.map((objectKey) =>
+              (supabase as any).rpc("release_account_storage_object", {
+                p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+              })
+            ));
           }
         }
 
