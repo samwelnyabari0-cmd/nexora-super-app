@@ -96,8 +96,14 @@ begin
   for update of c;
   if not found then raise exception 'Only the active squad creator can delete this squad'; end if;
 
-  -- Invitations use ON DELETE RESTRICT; remove them before deleting the club.
+  -- Several legacy squad tables intentionally use ON DELETE RESTRICT. Remove
+  -- all dependent community data in one transaction before deleting the club.
   delete from public.club_invitations where club_id=p_club_id;
+  delete from public.club_events where club_id=p_club_id;
+  delete from public.club_messages where club_id=p_club_id;
+  delete from public.club_memberships where club_id=p_club_id;
+  -- Membership deletion triggers audit rows; remove the complete audit history too.
+  delete from public.club_membership_activity where club_id=p_club_id;
   delete from public.clubs where id=p_club_id;
 end;
 $$;
