@@ -76,6 +76,7 @@ function Create() {
   const [note, setNote] = useState("");
   const [savingDraft, setSavingDraft] = useState(false);
   const [storageUsage, setStorageUsage] = useState<{ used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number } | null>(null);
+  const [profileAccountType, setProfileAccountType] = useState<string | null>(null);
   const [isMatchReaction, setIsMatchReaction] = useState(false);
   const accept = CONTENT_TYPES.find((c) => c.id === contentType)?.accept || "image/*,video/*";
   const input = useRef<HTMLInputElement>(null);
@@ -94,6 +95,24 @@ function Create() {
     window.sessionStorage.removeItem("nexora:match-reaction-caption");
   }, []);
   useEffect(() => {
+    if (!user?.id) { setProfileAccountType(null); return; }
+    let active = true;
+    void (async () => {
+      const { data, error: profileError } = await (supabase as any)
+        .from("profiles")
+        .select("account_type")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!active) return;
+      if (profileError) {
+        console.warn("Account role could not be loaded for upload limits:", profileError);
+        return;
+      }
+      setProfileAccountType(typeof data?.account_type === "string" ? data.account_type : null);
+    })();
+    return () => { active = false; };
+  }, [user?.id]);
+  useEffect(() => {
     if (!user) { setStorageUsage(null); return; }
     let active = true;
     void (async () => {
@@ -111,7 +130,7 @@ function Create() {
   const storageLabel = storageUsage
     ? `${(storageUsage.used_bytes / 1024 ** 3).toFixed(2)} GB used of ${(storageUsage.quota_bytes / 1024 ** 3).toFixed(0)} GB; ${(storageUsage.available_bytes / 1024 ** 3).toFixed(2)} GB available`
     : "Storage usage loading...";
-  const uploadTier = accountTierFromUser(user);
+  const uploadTier = accountTierFromUser(user, profileAccountType);
   const appMetadata = user?.app_metadata ?? {};
   const rawPlan = String(
     appMetadata.subscription_tier ?? appMetadata.plan ?? "free"

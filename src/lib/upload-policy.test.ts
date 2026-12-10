@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_REEL_DURATION_SECONDS, uploadFormat, validateUpload } from "./upload-policy";
+import { accountTierFromUser, MAX_REEL_DURATION_SECONDS, uploadFormat, validateUpload } from "./upload-policy";
 
 describe("strict short-form upload policy", () => {
   it("allows vertical clips up to and including 90 seconds as Shorts", () => {
@@ -23,5 +23,20 @@ describe("strict short-form upload policy", () => {
   it("still enforces each plan's maximum long-form duration", () => {
     expect(validateUpload({ size: 1024, type: "video/mp4" }, "personal", 601, 1920, 1080))
       .toContain("up to 10 minutes");
+  });
+});
+
+describe("account upload tier resolution", () => {
+  it("uses the profile role when auth app metadata does not include account_type", () => {
+    expect(accountTierFromUser({ app_metadata: {} }, "creator")).toBe("creator");
+    expect(accountTierFromUser({ app_metadata: {} }, "business")).toBe("creator");
+  });
+
+  it("keeps Personal limits for personal profiles", () => {
+    expect(accountTierFromUser({ app_metadata: {} }, "personal")).toBe("personal");
+  });
+
+  it("preserves paid tier precedence over the free profile role", () => {
+    expect(accountTierFromUser({ app_metadata: { account_tier: "creator" } }, "personal")).toBe("creator");
   });
 });
