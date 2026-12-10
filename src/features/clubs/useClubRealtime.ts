@@ -85,8 +85,11 @@ export function useClubRealtime(clubId: string) {
       setError("Message delivery failed. Please try again.");
       return false;
     }
+    // Refresh this sender immediately after the insert; other members receive
+    // the same row through Postgres Changes, with polling as a reconnect fallback.
+    await load();
     return true;
-  }, [clubId, user]);
+  }, [clubId, load, user]);
 
   const deleteMessage = useCallback(async (messageId: string) => {
     const { data, error: deleteError } = await (supabase.from("club_messages" as never) as any)
