@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(6);
+SELECT plan(7);
 
 SELECT has_function(
   'public',
@@ -23,6 +23,12 @@ SELECT ok(
 SELECT ok(
   position('public.follows' in lower(pg_get_functiondef('public.create_nexora_feed_session()'::regprocedure))) > 0,
   'discovery excludes creators the viewer already follows'
+);
+
+SELECT ok(
+  position('discoverable_profile.discoverable' in lower(pg_get_functiondef('public.create_nexora_feed_session()'::regprocedure))) > 0
+  AND position('discoverable_profile.private_profile' in lower(pg_get_functiondef('public.create_nexora_feed_session()'::regprocedure))) > 0,
+  'discovery only includes explicitly discoverable public profiles'
 );
 
 SELECT ok(
