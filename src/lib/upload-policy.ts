@@ -21,7 +21,7 @@ export const UPLOAD_POLICY = {
 
 export const FILE_SIZE_LIMIT_MESSAGE = "File size exceeds your plan limit. Upgrade your Nexora account to upload higher-resolution videos up to 10 GB.";
 
-export function accountTierFromUser(user: { app_metadata?: Record<string, unknown> } | null | undefined): UploadAccountTier {
+export function accountTierFromUser(user: { app_metadata?: Record<string, unknown> } | null | undefined, profileAccountType?: string | null): UploadAccountTier {
   const metadata = user?.app_metadata ?? {};
   const raw = metadata.account_tier;
 
@@ -33,7 +33,7 @@ export function accountTierFromUser(user: { app_metadata?: Record<string, unknow
     return raw;
   }
 
-  if (metadata.account_type === "creator" || metadata.account_type === "business") return "creator";
+  if (profileAccountType === "creator" || profileAccountType === "business" || metadata.account_type === "creator" || metadata.account_type === "business") return "creator";
 
   return "personal";
 }
