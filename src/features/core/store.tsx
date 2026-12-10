@@ -389,7 +389,7 @@ if (bookmarkError) {
           if (row.media_storage_provider === "r2") {
             image = await getFreshR2MediaPlaybackUrl(row.id, "media");
           } else if (row.media_url) {
-            if (/^https?:\\/\\//i.test(row.media_url)) image = row.media_url;
+            if (/^https?:\/\//i.test(row.media_url)) image = row.media_url;
             else {
               const { data } = await supabase.storage.from("post-media").createSignedUrl(row.media_storage_key || row.media_url, 3600);
               image = data?.signedUrl ?? undefined;
@@ -398,7 +398,7 @@ if (bookmarkError) {
           if (row.thumbnail_storage_provider === "r2") {
             thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
           } else if (row.thumbnail_url) {
-            if (/^https?:\\/\\//i.test(row.thumbnail_url)) thumbnailUrl = row.thumbnail_url;
+            if (/^https?:\/\//i.test(row.thumbnail_url)) thumbnailUrl = row.thumbnail_url;
             else {
               const { data } = await supabase.storage.from("post-media").createSignedUrl(row.thumbnail_storage_key || row.thumbnail_url, 3600);
               thumbnailUrl = data?.signedUrl ?? undefined;
