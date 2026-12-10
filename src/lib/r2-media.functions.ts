@@ -159,9 +159,10 @@ export const verifyR2MediaUpload = createServerFn({ method: "POST" })
       ? await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key })
       : { error: null };
     if (completionError) {
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }))
+        .then(() => true).catch(() => false);
       if (data.countsTowardDailyLimit) await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
-      await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
+      if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
       throw new Error(completionError.message || "Could not finalize daily upload allowance.");
     }
 
@@ -324,9 +325,10 @@ export const completeR2MultipartUpload = createServerFn({ method: "POST" })
     }
     const { error: completionError } = await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key });
     if (completionError) {
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }))
+        .then(() => true).catch(() => false);
       await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
-      await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
+      if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
       throw new Error(completionError.message || "Could not finalize daily upload allowance.");
     }
     return {
@@ -374,10 +376,11 @@ export const releaseR2MediaUpload = createServerFn({ method: "POST" })
       throw new Error("Invalid media upload key.");
     }
     const { client, bucket } = getR2MediaConfig();
-    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+    const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }))
+      .then(() => true).catch(() => false);
     await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key });
     await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
-    await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
+    if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
     return { released: true as const };
   });
 
