@@ -91,19 +91,22 @@ export function ClubAdminPanel({ clubId }: Props) {
     const userIds = [...new Set(rows.map((member) => member.user_id))];
 
     if (userIds.length) {
-      const { data: profileData } = await (
-        supabase.from("profiles" as never) as any
-      )
-        .select("id,display_name,handle,avatar_url")
-        .in("id", userIds);
+      // Profiles are intentionally private by default. Fetch only the limited
+      // member-directory fields through an RPC that verifies active squad access.
+      const { data: profileData, error: profileError } = await (
+        supabase.rpc("get_club_member_profiles" as never, { p_club_id: clubId } as never) as any
+      );
 
-      const profileMap: Record<string, Profile> = {};
-
-      (profileData ?? []).forEach((profile: Profile) => {
-        profileMap[profile.id] = profile;
-      });
-
-      setProfiles(profileMap);
+      if (profileError) {
+        setError("Unable to load squad member profiles. Please try again.");
+        setProfiles({});
+      } else {
+        const profileMap: Record<string, Profile> = {};
+        (profileData ?? []).forEach((profile: Profile) => {
+          profileMap[profile.id] = profile;
+        });
+        setProfiles(profileMap);
+      }
     } else {
       setProfiles({});
     }
@@ -525,9 +528,6 @@ export function ClubAdminPanel({ clubId }: Props) {
                           @{profile.handle}
                         </p>
                       )}
-                      <p className="break-all text-[10px] text-muted-foreground">
-                        {member.user_id}
-                      </p>
                     </div>
                   </div>
 
