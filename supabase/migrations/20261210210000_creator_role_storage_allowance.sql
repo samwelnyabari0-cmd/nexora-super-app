@@ -1,0 +1,44 @@
+-- Grant free Creator-profile accounts the Creator storage allowance while keeping paid tiers subscription-driven.
+create or replace function private.account_storage_quota_bytes(p_user_id uuid)
+returns bigint
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog
+as $function$
+declare
+  v_tier text;
+begin
+  select lower(coalesce(
+    case
+      when active_sub.tier in ('studio_vip', 'vip', 'studio', 'creator_pro', 'pro', 'creator')
+        then active_sub.tier
+      else null
+    end,
+    case
+      when u.raw_app_meta_data->>'account_tier' in ('studio_vip', 'vip', 'studio', 'creator_pro', 'pro', 'creator')
+        then u.raw_app_meta_data->>'account_tier'
+      else null
+    end,
+    case when lower(coalesce(p.account_type, '')) = 'creator' then 'creator' else 'personal' end
+  ))
+  into v_tier
+  from auth.users u
+  left join public.profiles p on p.id = u.id
+  left join lateral (
+    select s.tier
+    from public.subscriptions s
+    where s.user_id = u.id
+      and s.status in ('active', 'trialing')
+      and (s.current_period_end is null or s.current_period_end > now())
+    order by s.updated_at desc
+    limit 1
+  ) active_sub on true
+  where u.id = p_user_id;
+
+  if v_tier in ('studio_vip', 'vip', 'studio') then return 250::bigint * 1024^3; end if;
+  if v_tier in ('creator_pro', 'pro') then return 50::bigint * 1024^3; end if;
+  if v_tier = 'creator' then return 10::bigint * 1024^3; end if;
+  return 2::bigint * 1024^3;
+end;
+$function$;
