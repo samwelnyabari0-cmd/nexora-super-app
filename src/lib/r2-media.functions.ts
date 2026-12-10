@@ -447,6 +447,44 @@ export const cleanupR2MediaObjects = createServerFn({ method: "POST" })
   });
 
 
+
+const syncStorageInputSchema = z.object({});
+export const syncMyR2StorageUsage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => syncStorageInputSchema.parse(input))
+  .handler(async ({ context }) => {
+    const { client, bucket } = getR2MediaConfig();
+    const { data: posts, error } = await (context.supabase as any)
+      .from("user_media_posts")
+      .select("media_storage_key, thumbnail_storage_key, media_storage_provider, thumbnail_storage_provider")
+      .eq("user_id", context.userId)
+      .or("media_storage_provider.eq.r2,thumbnail_storage_provider.eq.r2")
+      .limit(5000);
+    if (error) throw new Error("Could not reconcile existing R2 media storage.");
+    const keys = new Set<string>();
+    for (const post of posts ?? []) {
+      if (post.media_storage_provider === "r2" && typeof post.media_storage_key === "string") keys.add(post.media_storage_key);
+      if (post.thumbnail_storage_provider === "r2" && typeof post.thumbnail_storage_key === "string") keys.add(post.thumbnail_storage_key);
+    }
+    for (const key of keys) {
+      if (!isValidR2PostObjectKey(context.userId, key)) continue;
+      try {
+        const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+        if (typeof head.ContentLength === "number" && head.ContentLength > 0) {
+          const { error: registerError } = await (context.supabase as any).rpc("register_legacy_r2_storage_object", {
+            p_object_key: key, p_bytes: head.ContentLength,
+          });
+          if (registerError) throw new Error(registerError.message);
+        }
+      } catch (error) {
+        console.warn("Skipping unavailable legacy R2 object during storage reconciliation.", error);
+      }
+    }
+    const { data: usage, error: usageError } = await (context.supabase as any).rpc("get_my_account_storage_usage");
+    if (usageError) throw new Error(usageError.message || "Could not load account storage usage.");
+    return usage;
+  });
+
 function createPublicSupabaseClient() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY;
