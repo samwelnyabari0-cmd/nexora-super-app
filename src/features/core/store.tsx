@@ -388,6 +388,9 @@ if (bookmarkError) {
         })));
       }
       } catch (error) {
+        feedSessionRef.current = null;
+        feedPositionRef.current = 0;
+        setHasMorePosts(false);
         console.error("NEXORA feed hydration failed:", error);
         toast.error("Some feed data could not be loaded. Please refresh to retry.");
       } finally {
@@ -627,7 +630,13 @@ if (bookmarkError) {
       setHasMorePosts(nextFeedCursor.hasMore);
     } catch (error) {
       console.error("Could not load older Home posts:", error);
-      toast.error("Older posts could not be loaded. Please try again.");
+      const message = error instanceof Error ? error.message : String((error as any)?.message ?? "");
+      if (message.includes("Feed session expired or unavailable")) {
+        setHasMorePosts(false);
+        toast.error("Your Home feed session expired. Refresh the page to start a new one.");
+      } else {
+        toast.error("Older posts could not be loaded. Please try again.");
+      }
     } finally {
       feedLoadingRef.current = false;
       setLoadingMorePosts(false);
