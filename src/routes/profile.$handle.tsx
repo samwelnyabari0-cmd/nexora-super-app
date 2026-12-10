@@ -17,6 +17,7 @@ import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { ProfilePostEngagement } from "@/components/nexora/ProfilePostEngagement";
 import { PublicProfileTabs } from "@/components/nexora/PublicProfileTabs";
+import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -62,7 +63,7 @@ type ProfilePost = {
   views: number | null;
 };
 type Tab = "posts" | "reels" | "videos" | "collabs" | "reposts";
-type SocialTab = "followers" | "following";
+type SocialTab = "followers" | "following" | "suggested";
 type Presentation = "social" | "media" | "studio";
 
 export const Route = createFileRoute("/profile/$handle")({
@@ -407,6 +408,12 @@ function PublicProfile({
   useEffect(() => {
     let cancelled = false;
     const canViewConnections = owner || !privateProfile || graph.isFollowing;
+    if (socialTab === "suggested") {
+      setConnections([]);
+      setConnectionsError("");
+      setConnectionsLoading(false);
+      return;
+    }
     if (!profile || !socialTab || !canViewConnections) {
       setConnections([]);
       setConnectionsError("");
@@ -791,6 +798,13 @@ if (loading) {
             ))}
           </div>
         )}
+        <button
+          type="button"
+          onClick={() => setSocial("suggested")}
+          className="inline-flex items-center gap-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-300 transition hover:bg-violet-500/20"
+        >
+          <span aria-hidden="true">✦</span> Suggested accounts
+        </button>
         <div className="flex gap-3 overflow-x-auto pb-1 pt-1" aria-label="Creator shortcuts">
           {[
             { label: "Courses", tab: "store" as const, mark: "✦" },
@@ -822,7 +836,7 @@ if (loading) {
         <section className="mx-4 rounded-xl border border-slate-800 bg-slate-900 p-3">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-xs font-semibold">
-              {socialTab === "followers" ? "Followers" : "Following"}
+              {socialTab === "followers" ? "Followers" : socialTab === "following" ? "Following" : "Suggested accounts"}
             </h2>
             <button
               type="button"
@@ -832,7 +846,9 @@ if (loading) {
               Close
             </button>
           </div>
-          {user && (owner || !privateProfile || graph.isFollowing) ? (
+          {socialTab === "suggested" ? (
+            <SuggestedAccounts variant="list" />
+          ) : user && (owner || !privateProfile || graph.isFollowing) ? (
             connectionsLoading ? (
               <p className="text-xs text-slate-400">Loading…</p>
             ) : connectionsError ? (
