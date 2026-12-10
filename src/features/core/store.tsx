@@ -556,6 +556,7 @@ if (bookmarkError) {
         setHasMorePosts(false);
         return;
       }
+      const nextFeedCursor = readFeedSessionCursor(page, afterPosition);
       const authorIds = [...new Set(page.map((row: any) => row.user_id).filter(Boolean))];
       const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(page);
       const [{ data: profiles }, { data: likedRows }, { data: repostRows }, { data: bookmarks }, mediaSigned, thumbnailSigned] = await Promise.all([
@@ -625,7 +626,6 @@ if (bookmarkError) {
       setReposted((current) => new Set([...current, ...(repostRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
       setSaved((current) => new Set([...current, ...(bookmarks ?? []).map((row: any) => row.post_id)]));
       setPosts((current) => appendUniqueFeedPosts(current, hydrated));
-      const nextFeedCursor = readFeedSessionCursor(page, afterPosition);
       feedPositionRef.current = nextFeedCursor.position;
       setHasMorePosts(nextFeedCursor.hasMore);
     } catch (error) {
