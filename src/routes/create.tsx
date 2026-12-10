@@ -99,7 +99,7 @@ function Create() {
     void (async () => {
       try {
         await syncMyR2StorageUsage({ data: {} });
-        const { data, error: usageError } = await supabase.rpc("get_my_account_storage_usage");
+        const { data, error: usageError } = await (supabase as any).rpc("get_my_account_storage_usage");
         if (usageError) throw usageError;
         if (active && data) setStorageUsage(data as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
       } catch (storageError) {
@@ -613,7 +613,7 @@ const previewFilter =
                 } else {
                   const extension = file.type.split(";")[0].split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
                   const storagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
-                  const { error: storageReserveError } = await supabase.rpc("reserve_account_storage", {
+                  const { error: storageReserveError } = await (supabase as any).rpc("reserve_account_storage", {
                     p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath, p_bytes: file.size,
                   });
                   if (storageReserveError) {
@@ -625,7 +625,7 @@ const previewFilter =
                     .from("post-media")
                     .createSignedUploadUrl(storagePath, { upsert: false });
                   if (signError || !signedUpload?.signedUrl) {
-                    await supabase.rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
                     setUploadProgress(null);
                     setUploadStatus("");
                     setError("Could not prepare media upload. Please try again.");
@@ -640,18 +640,18 @@ const previewFilter =
                       (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                     );
                   } catch (uploadFailure) {
-                    await supabase.rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
                     setUploadProgress(null);
                     setUploadStatus("");
                     setError(uploadFailure instanceof Error ? uploadFailure.message : "Media upload failed. Please try again.");
                     return;
                   }
-                  const { error: storageCommitError } = await supabase.rpc("complete_account_storage_upload", {
+                  const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
                     p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath, p_actual_bytes: file.size,
                   });
                   if (storageCommitError) {
                     await supabase.storage.from("post-media").remove([storagePath]);
-                    await supabase.rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
                     setUploadProgress(null); setUploadStatus("");
                     setError(storageCommitError.message || "Could not update your account storage usage.");
                     return;
@@ -663,7 +663,7 @@ const previewFilter =
                   if (posterBlob && mediaFiles.length === 1) {
                     const posterExtension = posterBlob.type === "image/webp" ? "webp" : "jpg";
                     const coverPath = storagePath.replace(/\.[^./]+$/, "-poster." + posterExtension);
-                    const { error: posterReserveError } = await supabase.rpc("reserve_account_storage", {
+                    const { error: posterReserveError } = await (supabase as any).rpc("reserve_account_storage", {
                       p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath, p_bytes: posterBlob.size,
                     });
                     if (posterReserveError) {
@@ -675,7 +675,7 @@ const previewFilter =
                       .from("post-media")
                       .createSignedUploadUrl(coverPath, { upsert: false });
                     if (signCoverError || !signedCover?.signedUrl) {
-                      await supabase.rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
+                      await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
                       setUploadProgress(null);
                       setUploadStatus("");
                       setError("Could not prepare video cover upload. Please try again.");
@@ -690,18 +690,18 @@ const previewFilter =
                         (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                       );
                     } catch (coverFailure) {
-                      await supabase.rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
+                      await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
                       setUploadProgress(null);
                       setUploadStatus("");
                       setError(coverFailure instanceof Error ? coverFailure.message : "Video cover upload failed. Please try again.");
                       return;
                     }
-                    const { error: posterCommitError } = await supabase.rpc("complete_account_storage_upload", {
+                    const { error: posterCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
                       p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath, p_actual_bytes: posterBlob.size,
                     });
                     if (posterCommitError) {
                       await supabase.storage.from("post-media").remove([coverPath]);
-                      await supabase.rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
+                      await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: coverPath });
                       setUploadProgress(null); setUploadStatus("");
                       setError(posterCommitError.message || "Could not update storage usage for the video cover.");
                       return;
@@ -759,7 +759,7 @@ const previewFilter =
               if (uploadedStorageKeys.length) {
                 await supabase.storage.from("post-media").remove(uploadedStorageKeys).catch(() => undefined);
                 await Promise.all(uploadedStorageKeys.map((objectKey) =>
-                  supabase.rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey })
+                  (supabase as any).rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey })
                 ));
               }
               console.error("Post publishing failed:", publishError);
@@ -811,7 +811,7 @@ const previewFilter =
               savedPost.id,
             );
 
-            const { data: refreshedUsage } = await supabase.rpc("get_my_account_storage_usage");
+            const { data: refreshedUsage } = await (supabase as any).rpc("get_my_account_storage_usage");
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
             notify("Post published", "Your post is saved to your account.");
             void nav({ to: "/" });
