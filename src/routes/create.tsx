@@ -612,11 +612,20 @@ const previewFilter =
                   }
                 } else {
                   const extension = file.type.split(";")[0].split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
-                  const storagePath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+                  const storagePath = `${user.id}/posts/${crypto.randomUUID()}.${extension}`;
+                  const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
+                    p_object_key: storagePath, p_provider: "supabase",
+                  });
+                  if (dailyReserveError) {
+                    setUploadProgress(null); setUploadStatus("");
+                    setError(dailyReserveError.message || "Your daily media upload limit has been reached.");
+                    return;
+                  }
                   const { error: storageReserveError } = await (supabase as any).rpc("reserve_account_storage", {
                     p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath, p_bytes: file.size,
                   });
                   if (storageReserveError) {
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
                     setUploadProgress(null); setUploadStatus("");
                     setError(storageReserveError.message || "Your account storage limit has been reached.");
                     return;
@@ -626,6 +635,7 @@ const previewFilter =
                     .createSignedUploadUrl(storagePath, { upsert: false });
                   if (signError || !signedUpload?.signedUrl) {
                     await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
                     setUploadProgress(null);
                     setUploadStatus("");
                     setError("Could not prepare media upload. Please try again.");
@@ -641,6 +651,7 @@ const previewFilter =
                     );
                   } catch (uploadFailure) {
                     await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
                     setUploadProgress(null);
                     setUploadStatus("");
                     setError(uploadFailure instanceof Error ? uploadFailure.message : "Media upload failed. Please try again.");
@@ -652,11 +663,24 @@ const previewFilter =
                   if (storageCommitError) {
                     await supabase.storage.from("post-media").remove([storagePath]);
                     await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
                     setUploadProgress(null); setUploadStatus("");
                     setError(storageCommitError.message || "Could not update your account storage usage.");
                     return;
                   }
                   uploadedStorageKeys.push(storagePath);
+                  const { error: dailyCommitError } = await (supabase as any).rpc("complete_daily_media_upload", {
+                    p_object_key: storagePath, p_provider: "supabase",
+                  });
+                  if (dailyCommitError) {
+                    await supabase.storage.from("post-media").remove([storagePath]);
+                    await (supabase as any).rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: "post-media", p_object_key: storagePath });
+                    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: storagePath, p_provider: "supabase" });
+                    uploadedStorageKeys.pop();
+                    setUploadProgress(null); setUploadStatus("");
+                    setError(dailyCommitError.message || "Could not finalize your daily upload allowance.");
+                    return;
+                  }
                   completedUploadBytes += file.size;
                   const { data: publicData } = supabase.storage.from("post-media").getPublicUrl(storagePath);
                   uploadedPaths.push(publicData.publicUrl);
