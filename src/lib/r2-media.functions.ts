@@ -5,7 +5,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isValidR2PostObjectKey, isVerifiedR2Upload } from "@/lib/r2-media-policy";
-import { accountTierFromUser } from "@/lib/upload-policy";
+import { accountTierFromUser, UPLOAD_POLICY } from "@/lib/upload-policy";
 
 // R2 single PUT is limited to 5 GB. Larger Studio uploads use multipart parts.
 const MAX_SINGLE_PUT_BYTES = 5 * 1024 ** 3;
@@ -31,6 +31,17 @@ const mediaTypeSchema = z.enum([
   "image/webp",
   "image/avif",
 ]);
+
+function assertR2UploadWithinPlan(claims: Record<string, unknown>, size: number) {
+  const appMetadata = claims.app_metadata as Record<string, unknown> | undefined;
+  const tier = accountTierFromUser({ app_metadata: appMetadata });
+  const maxBytes = UPLOAD_POLICY[tier].maxBytes;
+  if (size > maxBytes) {
+    const readable = maxBytes >= 1024 ** 3 ? `${maxBytes / 1024 ** 3} GB` : `${maxBytes / 1024 ** 2} MB`;
+    throw new Error(`This upload exceeds your ${tier.replaceAll("_", " ")} plan limit of ${readable}. Choose a smaller file or upgrade your plan.`);
+  }
+  return tier;
+}
 
 function getR2MediaConfig() {
   const accountId = process.env.R2_ACCOUNT_ID;
@@ -60,6 +71,7 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => uploadInputSchema.parse(input))
   .handler(async ({ data, context }) => {
+    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
@@ -87,13 +99,14 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
 const completeInputSchema = z.object({
   key: z.string().min(1).max(512),
   contentType: mediaTypeSchema,
-  size: z.number().int().positive().max(MAX_R2_MEDIA_BYTES),
+  size: z.number().int().positive().max(MAX_SINGLE_PUT_BYTES),
 });
 
 export const verifyR2MediaUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => completeInputSchema.parse(input))
   .handler(async ({ data, context }) => {
+    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
     if (!isValidR2PostObjectKey(context.userId, data.key)) {
       throw new Error("Invalid media object key.");
     }
@@ -131,9 +144,7 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => multipartInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const tier = accountTierFromUser({
-      app_metadata: context.claims.app_metadata as Record<string, unknown> | undefined,
-    });
+    const tier = assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
     if (tier !== "studio_vip") {
       throw new Error("Uploads larger than 5 GB require an active Studio VIP plan.");
     }
@@ -192,6 +203,8 @@ export const completeR2MultipartUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => multipartCompleteSchema.parse(input))
   .handler(async ({ data, context }) => {
+    const tier = assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    if (tier !== "studio_vip") throw new Error("Only active Studio VIP accounts can complete uploads larger than 5 GB.");
     if (!isValidR2PostObjectKey(context.userId, data.key)) {
       throw new Error("Invalid media object key.");
     }
