@@ -1,5 +1,7 @@
 import { ClubAdminPanel } from "@/components/nexora/ClubAdminPanel";
 import { ClubProfileSettings } from "@/components/nexora/ClubProfileSettings";
+import { ClubSubgroupsPanel } from "@/components/nexora/ClubSubgroupsPanel";
+import { ClubMemberDirectory } from "@/components/nexora/ClubMemberDirectory";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Info, MessageCircle, MapPin, Send, Trophy, Users, CalendarDays, Copy, ExternalLink, Plus, Lock, Globe, Settings2, ShieldCheck, Trash2 } from "lucide-react";
@@ -157,7 +159,7 @@ function ClubsPage() {
           <button key={club.id} type="button" onClick={() => { setSel(club.id); setActiveSection("home"); }} aria-pressed={club.id === guild.id}
             className={"min-w-0 rounded-2xl border p-3 text-left transition " + (club.id === guild.id ? "border-accent bg-card" : "bg-card/50 hover:bg-card")}>
             <span className="flex min-w-0 items-center gap-2">
-              <span className="bg-brand grid h-8 w-8 shrink-0 place-items-center rounded-xl text-primary-foreground"><Trophy className="h-4 w-4" /></span>
+              <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand text-primary-foreground">{club.avatar_url ? <img src={club.avatar_url} alt="" className="h-full w-full object-cover" /> : <Trophy className="h-4 w-4" />}</span>
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{club.name}</span><span className="block text-xs capitalize text-muted-foreground">{club.kind} · {club.active_member_count} members · {club.visibility}</span>{(data.unreadCounts[club.id] ?? 0) > 0 && <span className="mt-1 inline-flex rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">{data.unreadCounts[club.id]} unread</span>}</span>
             </span>
           </button>
@@ -165,12 +167,18 @@ function ClubsPage() {
       </div>
 
 
-      <Panel className="border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Selected squad</p><h2 className="mt-1 truncate font-display text-xl font-bold">{guild.name}</h2><p className="mt-1 text-xs text-muted-foreground">{memberCount} active members · {guild.city || "Community squad"}</p></div>
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 text-white shadow-lg"><Trophy className="h-6 w-6" /></span>
+      <Panel className="overflow-hidden border-primary/20 bg-card p-0">
+        <div className="relative h-40 overflow-hidden bg-gradient-to-r from-cyan-500/30 via-primary/20 to-violet-500/30">
+          {guild.cover_url && <img src={guild.cover_url} alt={guild.name + " cover"} className="h-full w-full object-cover" />}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/10" />
+          <span className="absolute bottom-3 right-3 rounded-full bg-black/40 px-3 py-1 text-xs font-medium text-white">{guild.kind}</span>
+        </div>
+        <div className="flex items-center gap-3 p-4">
+          {guild.avatar_url ? <img src={guild.avatar_url} alt={guild.name + " profile"} className="-mt-10 h-16 w-16 rounded-2xl border-4 border-card bg-card object-cover" /> : <span className="-mt-10 grid h-16 w-16 place-items-center rounded-2xl border-4 border-card bg-gradient-to-br from-amber-400 to-orange-600 text-white"><Trophy className="h-7 w-7" /></span>}
+          <div className="min-w-0 flex-1"><h2 className="truncate font-display text-xl font-bold">{guild.name}</h2><p className="mt-1 text-sm text-muted-foreground">{guild.blurb || "A Nexora community."}</p><p className="mt-1 text-xs text-muted-foreground">{memberCount} members · {guild.city || "Community squad"}</p></div>
         </div>
       </Panel>
+      {active ? <div className="space-y-5"><Panel><ClubSubgroupsPanel clubId={guild.id} canManage={data.membership?.role === "creator"} isMember={true} /></Panel><Panel><ClubMemberDirectory clubId={guild.id} /></Panel></div> : <Panel><p className="text-sm text-muted-foreground">Join this Squad to view its subgroups and member directory.</p></Panel>}
       <div>
         <div className="mb-3"><h2 className="font-display text-lg font-bold">Squad sections</h2><p className="text-xs text-muted-foreground">Choose a section to continue.</p></div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -226,6 +234,7 @@ function ClubsPage() {
             <p className="border-t pt-3 text-xs text-muted-foreground">Membership and RSVPs are stored in Supabase. Payments and dues collection are disabled for now.</p>
           </div>
         </Panel>
+        <Panel><ClubSubgroupsPanel clubId={guild.id} canManage={active && data.membership?.role === "creator"} isMember={active} /></Panel>
 
 </div>}
           {activeSection === "members" && <div className="space-y-4">{data.authenticated && <ClubAdminPanel clubId={guild.id} />}{!data.authenticated && <Panel><p className="text-sm text-muted-foreground">Sign in to view the member directory. Squad rosters are visible to approved members only.</p></Panel>}</div>}
@@ -239,6 +248,7 @@ function ClubsPage() {
               venue={guild.venue}
               blurb={guild.blurb}
               avatarUrl={guild.avatar_url}
+              coverUrl={guild.cover_url}
               canEdit={active && data.membership?.role === "creator"}
               onSaved={async () => { await data.refreshDirectory(); await data.refreshClub(); }}
               onDeleted={async () => { await data.refreshDirectory(); setSel(""); setActiveSection("home"); }}
