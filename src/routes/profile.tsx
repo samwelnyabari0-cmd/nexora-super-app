@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { moreLinks } from "@/components/nexora/AppShell";
 import { Avatar, Chip, PageHeader, Panel } from "@/components/nexora/ui";
 import { ProfileBadges } from "@/components/nexora/ProfileBadges";
+import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { Switch } from "@/components/ui/switch";
@@ -103,7 +104,7 @@ function Profile() {
     Boolean(user?.user_metadata?.private_profile),
   );
   const [savingPrivacy, setSavingPrivacy] = useState(false);
-  const [socialTab, setSocialTab] = useState<"posts" | "reels" | "videos" | "collabs" | "saved" | "followers" | "following">("posts");
+  const [socialTab, setSocialTab] = useState<"posts" | "reels" | "videos" | "collabs" | "saved" | "followers" | "following" | "suggested">("posts");
   const [exploreOpen, setExploreOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [accountType, setAccountType] = useState<"personal" | "creator" | "business">(user?.user_metadata?.account_type ?? "personal");
@@ -449,12 +450,15 @@ useEffect(() => {
         </div>
       </Panel>
 
+      <SuggestedAccounts variant="strip" />
+
       <Panel className="space-y-4">
         <div className="flex items-center justify-around gap-1 overflow-x-auto border-y py-1">
           {(
             [
               { value: "followers", label: "Followers", Icon: Users },
               { value: "following", label: "Following", Icon: UserPlus },
+              { value: "suggested", label: "Suggested", Icon: UserPlus },
               { value: "saved", label: "Saved", Icon: Bookmark },
               { value: "posts", label: "Posts", Icon: Grid3X3 },
               { value: "reels", label: "Reels", Icon: Film },
@@ -479,6 +483,7 @@ useEffect(() => {
         {(socialTab === "posts" || socialTab === "reels" || socialTab === "videos" || socialTab === "collabs" || socialTab === "saved") && (
           <ProfileMediaExperience tab={socialTab} />
         )}
+        {socialTab === "suggested" && <SuggestedAccounts variant="list" />}
         {(socialTab === "followers" || socialTab === "following") && (
           <div className="space-y-2 py-2">
             {connectionsLoading ? (
