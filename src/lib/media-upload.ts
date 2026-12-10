@@ -1,4 +1,4 @@
-import { abortR2MultipartUpload, completeR2MultipartUpload, createR2MediaUploadUrl, createR2MultipartUpload, verifyR2MediaUpload } from "@/lib/r2-media.functions";
+import { abortR2MultipartUpload, completeR2MultipartUpload, createR2MediaUploadUrl, createR2MultipartUpload, releaseR2MediaUpload, verifyR2MediaUpload } from "@/lib/r2-media.functions";
 
 export function uploadFileWithProgress(
   url: string,
@@ -95,12 +95,17 @@ export async function uploadR2MediaFile(
     const signed = await createR2MediaUploadUrl({
       data: { contentType, size: file.size },
     });
-    await uploadFileWithProgress(signed.uploadUrl, file, signed.uploadHeaders, onProgress);
-    const verified = await verifyR2MediaUpload({
-      data: { key: signed.key, contentType, size: file.size },
-    });
-    if (!verified.verified) throw new Error("R2 upload could not be verified.");
-    return verified;
+    try {
+      await uploadFileWithProgress(signed.uploadUrl, file, signed.uploadHeaders, onProgress);
+      const verified = await verifyR2MediaUpload({
+        data: { key: signed.key, contentType, size: file.size },
+      });
+      if (!verified.verified) throw new Error("R2 upload could not be verified.");
+      return verified;
+    } catch (error) {
+      await releaseR2MediaUpload({ data: { key: signed.key } }).catch(() => undefined);
+      throw error;
+    }
   }
 
   const multipart = await createR2MultipartUpload({
