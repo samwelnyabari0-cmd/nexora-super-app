@@ -14,7 +14,7 @@ import { StudioCapture } from "@/components/nexora/StudioCapture";
 import { CoverPicker } from "@/components/nexora/src/components/nexora/src/components/nexora/CoverPicker";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { accountTierFromUser, UPLOAD_POLICY } from "@/lib/upload-policy";
+import { accountTierFromUser, DAILY_MEDIA_UPLOAD_LIMITS, UPLOAD_POLICY } from "@/lib/upload-policy";
 import { ContentTypePicker } from "@/components/nexora/ContentTypePicker";
 import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type UploadClassification } from "@/lib/post-types";
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload } from "@/lib/r2-media.functions";
@@ -270,7 +270,7 @@ const previewFilter =
         caption={caption} onCaptionChange={setCaption} tags={tags} onTagsChange={setTags}
         audience={audience} onAudienceChange={setAudience}
         shareToAcademicHub={shareToAcademicHub} onShareToAcademicHubChange={setShareToAcademicHub}
-        uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos daily. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}.`}
+        uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: up to ${DAILY_MEDIA_UPLOAD_LIMITS[uploadTier]} media files per day (carousel files count individually). Format limits: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}.`}
         error={error} note={note} uploadProgress={uploadProgress} uploadStatus={uploadStatus}
         publishDisabled={!caption.trim() || queued || uploadProgress !== null}
         saveDraftDisabled={(!caption.trim() && !media) || queued || savingDraft}
@@ -560,7 +560,7 @@ const previewFilter =
                     if (posterBlob) {
                       const posterType = posterBlob.type === "image/webp" ? "image/webp" : "image/jpeg";
                       const coverSigned = await createR2MediaUploadUrl({
-                        data: { contentType: posterType, size: posterBlob.size },
+                        data: { contentType: posterType, size: posterBlob.size, countsTowardDailyLimit: false },
                       });
                       pendingR2Keys.push(coverSigned.key);
                       setUploadStatus("Uploading media poster...");
@@ -572,7 +572,7 @@ const previewFilter =
                       );
                       completedUploadBytes += posterBlob.size;
                       const coverVerified = await verifyR2MediaUpload({
-                        data: { key: coverSigned.key, contentType: posterType, size: posterBlob.size },
+                        data: { key: coverSigned.key, contentType: posterType, size: posterBlob.size, countsTowardDailyLimit: false },
                       });
                       if (!coverVerified.verified) throw new Error("Media poster could not be verified.");
                       thumbnailStorageProvider = "r2";
