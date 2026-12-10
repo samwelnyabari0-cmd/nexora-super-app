@@ -124,6 +124,10 @@ function PublicProfile({
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [posts, setPosts] = useState<ProfilePost[]>([]);
   const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const [hasMorePosts, setHasMorePosts] = useState(true);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("posts");
   const [profileTab, setProfileTab] = useState<"grid" | "reels" | "store" | "communities">("grid");
@@ -225,10 +229,14 @@ function PublicProfile({
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(page === 0);
+    setLoadingMorePosts(page > 0);
     setError("");
-    setProfile(null);
-    setPosts([]);
+    if (page === 0) {
+      setProfile(null);
+      setPosts([]);
+      setHasMorePosts(true);
+    }
 
     void (async () => {
       try {
@@ -279,12 +287,14 @@ function PublicProfile({
         // Avoid requesting private posts or media for non-owners. RLS remains authoritative.
         if (isPrivate && !isOwner) {
           setLoading(false);
+          setLoadingMorePosts(false);
           return;
         }
 
         if (tab === "reposts") {
           setPosts([]);
           setLoading(false);
+          setLoadingMorePosts(false);
           return;
         }
         const strictType =
@@ -310,11 +320,12 @@ function PublicProfile({
                 : [strictType],
           )
           .order("created_at", { ascending: false })
-          .limit(60);
+          .range(page * 60, page * 60 + 59);
         if (cancelled) return;
         if (postsError) {
           setError("Posts are temporarily unavailable.");
           setLoading(false);
+          setLoadingMorePosts(false);
           return;
         }
 
@@ -370,13 +381,20 @@ function PublicProfile({
         );
 
         if (!cancelled) {
-          setPosts(hydrated);
+          setPosts((current) => {
+            if (page === 0) return hydrated;
+            const existingIds = new Set(current.map((post) => post.id));
+            return [...current, ...hydrated.filter((post) => !existingIds.has(post.id))];
+          });
+          setHasMorePosts((rows ?? []).length === 60);
           setLoading(false);
+          setLoadingMorePosts(false);
         }
       } catch {
         if (!cancelled) {
           setError("The profile could not be loaded. Please try again.");
           setLoading(false);
+          setLoadingMorePosts(false);
         }
       }
     })();
@@ -384,7 +402,7 @@ function PublicProfile({
     return () => {
       cancelled = true;
     };
-  }, [handle, profileId, user?.id, tab]);
+  }, [handle, profileId, user?.id, tab, page]);
 
   useEffect(() => {
     let cancelled = false;
@@ -437,6 +455,18 @@ function PublicProfile({
       cancelled = true;
     };
   }, [profile, socialTab, owner, privateProfile, graph.isFollowing, connectionsReload]);
+
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    if (!sentinel || loading || loadingMorePosts || !hasMorePosts || tab === "reposts") return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setPage((current) => current + 1);
+      }
+    }, { rootMargin: "700px 0px" });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loading, loadingMorePosts, hasMorePosts, tab, posts.length]);
 
   const visiblePosts = useMemo(() => {
     switch (tab) {
@@ -892,6 +922,7 @@ if (loading) {
             activeTab={profileTab}
             onChange={(nextTab) => {
               setProfileTab(nextTab);
+              setPage(0);
               setTab(nextTab === "reels" ? "reels" : "posts");
             }}
           />
@@ -1069,6 +1100,12 @@ if (loading) {
                 </div>
               )}
             </section>
+          )}
+          {tab !== "reposts" && (
+            <div ref={loadMoreSentinelRef} className="flex min-h-12 items-center justify-center px-4 py-4" aria-live="polite">
+              {loadingMorePosts ? <span className="text-xs text-slate-400">Loading older posts…</span> : null}
+              {!hasMorePosts && visiblePosts.length > 0 ? <span className="text-xs text-slate-500">You’re all caught up.</span> : null}
+            </div>
           )}
         </>
       )}
