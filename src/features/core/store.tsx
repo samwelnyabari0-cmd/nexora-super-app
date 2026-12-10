@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -56,6 +57,8 @@ export type RelayItem = {
 type State = {
   posts: Post[];
   postsLoading: boolean;
+  hasMorePosts: boolean;
+  loadingMorePosts: boolean;
   liked: Set<string>;
   saved: Set<string>;
   reposted: Set<string>;
@@ -69,6 +72,7 @@ type State = {
 };
 
 type Ctx = State & {
+  loadMorePosts(): Promise<void>;
   toggleLike(id: string): void;
   toggleSave(id: string): void;
   addComment(id: string, text: string): void;
@@ -102,6 +106,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const { user } = useSession();
   const [posts, setPosts] = useState<Post[]>([]);
   const [postsLoading, setPostsLoading] = useState(false);
+  const [hasMorePosts, setHasMorePosts] = useState(true);
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const feedOffsetRef = useRef(0);
+  const feedLoadingRef = useRef(false);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [reposted, setReposted] = useState<Set<string>>(new Set());
@@ -123,7 +131,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setConversations([]);
-    if (!user) { setPosts([]); setPostsLoading(false); return; }
+    if (!user) { setPosts([]); setPostsLoading(false); setHasMorePosts(false); feedOffsetRef.current = 0; return; }
+    setHasMorePosts(true);
+    feedOffsetRef.current = 0;
     setPostsLoading(true);
     void (async () => {
       try {
@@ -160,8 +170,10 @@ if (ownProfile) {
   }));
 }
       const { data: savedPosts, error: feedError } = await (supabase as any)
-        .rpc("get_balanced_nexora_feed", { p_limit: 500, p_offset: 0 });
+        .rpc("get_balanced_nexora_feed", { p_limit: 40, p_offset: 0 });
       if (feedError) throw feedError;
+      feedOffsetRef.current = savedPosts?.length ?? 0;
+      setHasMorePosts((savedPosts?.length ?? 0) === 40);
 
       // Publish lightweight post cards as soon as the feed query returns.
       // Profile, reaction and signed-media hydration must not make a real feed
@@ -208,13 +220,16 @@ if (ownProfile) {
           .from("message_threads")
           .select("id, conversation_key, body, metadata, created_at")
           .eq("sender_id", user.id)
-          .order("created_at", { ascending: true }),
+          .order("created_at", { ascending: false })
+          .limit(500),
         supabase.rpc("get_my_liked_user_media_posts"),
         getMyRepostedPostIds().catch(() => []),
         (supabase as any)
           .from("user_media_post_comments")
           .select("id, post_id, user_id, text, created_at")
-          .order("created_at", { ascending: true }),
+          .in("post_id", (savedPosts ?? []).map((post: any) => post.id))
+          .order("created_at", { ascending: true })
+          .limit(1000),
       ]);
 
       setLiked(
@@ -247,7 +262,8 @@ const commentProfileById = new Map(
       const { data: myBookmarks, error: bookmarkError } = await (supabase as any)
   .from("user_media_post_bookmarks")
   .select("post_id")
-  .eq("user_id", user.id);
+  .eq("user_id", user.id)
+  .in("post_id", (savedPosts ?? []).map((post: any) => post.id));
 
 if (bookmarkError) {
   console.error("Could not load bookmarks:", bookmarkError.message);
@@ -330,7 +346,7 @@ if (bookmarkError) {
         setPosts([]);
       }
       if (savedMessages?.length) {
-        const grouped = savedMessages.reduce((groups: Record<string, any[]>, row: any) => {
+        const grouped = savedMessages.slice().reverse().reduce((groups: Record<string, any[]>, row: any) => {
           (groups[row.conversation_key] ??= []).push(row);
           return groups;
         }, {});
@@ -373,7 +389,7 @@ if (bookmarkError) {
       refreshing = true;
       try {
         const { data: rows, error } = await (supabase as any).rpc("get_balanced_nexora_feed", {
-          p_limit: 500,
+          p_limit: 40,
           p_offset: 0,
         });
         if (error) throw error;
@@ -438,10 +454,15 @@ if (bookmarkError) {
           } as unknown as Post;
         }));
         if (!disposed) {
-          setPosts((current) => hydrated.map((post) => ({
-            ...post,
-            comments: current.find((old) => old.id === post.id)?.comments ?? [],
-          })));
+          setHasMorePosts((rows?.length ?? 0) === 40);
+          setPosts((current) => {
+            const freshIds = new Set(hydrated.map((post) => post.id));
+            const refreshed = hydrated.map((post) => ({
+              ...post,
+              comments: current.find((old) => old.id === post.id)?.comments ?? [],
+            }));
+            return [...refreshed, ...current.filter((post) => !freshIds.has(post.id))];
+          });
         }
       } catch (error) {
         console.error("Live Home feed refresh failed:", error);
@@ -461,7 +482,12 @@ if (bookmarkError) {
 
     const channel = supabase
       .channel(`home-feed-live-${user.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "user_media_posts" }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "user_media_posts" }, (payload: any) => {
+        if (payload.eventType === "DELETE" && payload.old?.id) {
+          setPosts((current) => current.filter((post) => post.id !== payload.old.id));
+        }
+        scheduleRefresh();
+      })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void refreshFeed();
       });
@@ -474,6 +500,106 @@ if (bookmarkError) {
       void supabase.removeChannel(channel);
     };
   }, [user?.id]);
+
+  const loadMorePosts = useCallback(async () => {
+    if (!user?.id || feedLoadingRef.current || !hasMorePosts) return;
+    feedLoadingRef.current = true;
+    setLoadingMorePosts(true);
+    try {
+      // Re-read a small overlap to tolerate new posts arriving while the user scrolls.
+      // IDs are deduplicated before appending so refreshes cannot duplicate cards.
+      const offset = Math.max(0, feedOffsetRef.current - 20);
+      const { data: rows, error } = await (supabase as any).rpc("get_balanced_nexora_feed", {
+        p_limit: 40,
+        p_offset: offset,
+      });
+      if (error) throw error;
+      const page = rows ?? [];
+      if (!page.length) {
+        setHasMorePosts(false);
+        return;
+      }
+      const authorIds = [...new Set(page.map((row: any) => row.user_id).filter(Boolean))];
+      const [{ data: profiles }, { data: likedIds }, repostIds, { data: bookmarks }] = await Promise.all([
+        (supabase as any).rpc("get_post_author_profiles", { target_user_ids: authorIds }),
+        supabase.rpc("get_my_liked_user_media_posts"),
+        getMyRepostedPostIds().catch(() => []),
+        (supabase as any).from("user_media_post_bookmarks").select("post_id")
+          .eq("user_id", user.id).in("post_id", page.map((row: any) => row.id)),
+      ]);
+      const profileById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+      const hydrated = await Promise.all(page.map(async (row: any) => {
+        let image: string | undefined;
+        let thumbnailUrl: string | undefined;
+        if (row.media_storage_provider === "r2") image = await getFreshR2MediaPlaybackUrl(row.id, "media");
+        else if (row.media_url) {
+          if (/^https?:\/\//i.test(row.media_url)) image = row.media_url;
+          else {
+            const { data } = await supabase.storage.from("post-media")
+              .createSignedUrl(row.media_storage_key || row.media_url, 3600);
+            image = data?.signedUrl ?? undefined;
+          }
+        }
+        if (row.thumbnail_storage_provider === "r2") thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
+        else if (row.thumbnail_url) {
+          if (/^https?:\/\//i.test(row.thumbnail_url)) thumbnailUrl = row.thumbnail_url;
+          else {
+            const { data } = await supabase.storage.from("post-media")
+              .createSignedUrl(row.thumbnail_storage_key || row.thumbnail_url, 3600);
+            thumbnailUrl = data?.signedUrl ?? undefined;
+          }
+        }
+        const author = profileById.get(row.user_id);
+        return {
+          id: row.id,
+          mediaPostId: row.id,
+          mediaStorageProvider: row.media_storage_provider ?? "supabase",
+          creatorId: row.user_id === user.id ? "me" : row.user_id,
+          creatorName: author?.display_name ?? "NEXORA member",
+          creatorHandle: author?.handle ?? "",
+          creatorAvatarUrl: author?.avatar_url ?? null,
+          caption: row.caption ?? "",
+          image,
+          thumbnailUrl,
+          mediaType: row.media_type ?? undefined,
+          kind: row.content_type === "reel" ? "short" : row.content_type === "video" ? "video" : "post",
+          duration: row.duration_seconds == null ? undefined : `${Math.floor(row.duration_seconds / 60)}:${String(row.duration_seconds % 60).padStart(2, "0")}`,
+          audience: row.audience ?? "public",
+          tags: row.tags ?? [],
+          filter: "original",
+          format: "landscape",
+          aspectRatio: row.aspect_ratio ?? null,
+          frameRatio: row.framing_aspect_ratio ?? "original",
+          focalX: Number(row.focal_x ?? 50),
+          focalY: Number(row.focal_y ?? 50),
+          zoom: Number(row.zoom ?? 1),
+          dominantColor: row.dominant_color ?? null,
+          likes: Number(row.like_count ?? 0),
+          comments: [],
+          shares: Number(row.share_count ?? 0),
+          reposts: Number(row.repost_count ?? 0),
+          views: Number(row.view_count ?? 0),
+          createdAt: row.created_at,
+        } as unknown as Post;
+      }));
+      const pageIds = new Set(page.map((row: any) => row.id));
+      setLiked((current) => new Set([...current, ...(likedIds ?? []).filter((id: string) => pageIds.has(id))]));
+      setReposted((current) => new Set([...current, ...(repostIds ?? []).filter((id: string) => pageIds.has(id))]));
+      setSaved((current) => new Set([...current, ...(bookmarks ?? []).map((row: any) => row.post_id)]));
+      setPosts((current) => {
+        const existing = new Set(current.map((post) => post.id));
+        return [...current, ...hydrated.filter((post) => !existing.has(post.id))];
+      });
+      feedOffsetRef.current = offset + page.length;
+      setHasMorePosts(page.length === 40);
+    } catch (error) {
+      console.error("Could not load older Home posts:", error);
+      toast.error("Older posts could not be loaded. Please try again.");
+    } finally {
+      feedLoadingRef.current = false;
+      setLoadingMorePosts(false);
+    }
+  }, [user?.id, hasMorePosts]);
 
   const emit = useCallback((type: string, detail: string) => {
     setEvents((e) => [{ id: uid(), type, detail, at: Date.now() }, ...e].slice(0, 30));
@@ -491,6 +617,8 @@ if (bookmarkError) {
     () => ({
       posts,
       postsLoading,
+      hasMorePosts,
+      loadingMorePosts,
       liked,
       saved,
       reposted,
@@ -502,6 +630,7 @@ if (bookmarkError) {
       relay,
       events,
       emit,
+      loadMorePosts,
             toggleLike: (id) => {
         const isCurrentlyLiked = liked.has(id);
         toggle(setLiked, id);
@@ -928,6 +1057,10 @@ if (bookmarkError) {
     }),
     [
       posts,
+      postsLoading,
+      hasMorePosts,
+      loadingMorePosts,
+      loadMorePosts,
       liked,
       saved,
       reposted,
