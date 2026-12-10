@@ -46,6 +46,7 @@ insert into private.creator_feed_exposure_daily (creator_id, viewer_id, viewed_o
 select distinct creator_id, viewer_id, viewed_on
 from public.user_media_post_views
 where creator_id is not null and viewer_id is not null and creator_id <> viewer_id
+  and viewed_on >= timezone('utc', now())::date - 6
 on conflict (creator_id, viewer_id, viewed_on) do nothing;
 
 create or replace function private.get_creator_exposure_bonus(p_creator_ids uuid[])
