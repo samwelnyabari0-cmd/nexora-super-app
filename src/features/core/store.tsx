@@ -521,10 +521,10 @@ if (bookmarkError) {
       }
       const authorIds = [...new Set(page.map((row: any) => row.user_id).filter(Boolean))];
       const mediaPaths = [...new Set(page
-        .filter((row: any) => row.media_storage_provider !== "r2" && row.media_url && !/^https?:\\/\\//i.test(row.media_url))
+        .filter((row: any) => row.media_storage_provider !== "r2" && row.media_url && !row.media_url.startsWith("http://") && !row.media_url.startsWith("https://"))
         .map((row: any) => row.media_storage_key || row.media_url))];
       const thumbnailPaths = [...new Set(page
-        .filter((row: any) => row.thumbnail_storage_provider !== "r2" && row.thumbnail_url && !/^https?:\\/\\//i.test(row.thumbnail_url))
+        .filter((row: any) => row.thumbnail_storage_provider !== "r2" && row.thumbnail_url && !row.thumbnail_url.startsWith("http://") && !row.thumbnail_url.startsWith("https://"))
         .map((row: any) => row.thumbnail_storage_key || row.thumbnail_url))];
       const [{ data: profiles }, { data: likedRows }, { data: repostRows }, { data: bookmarks }, mediaSigned, thumbnailSigned] = await Promise.all([
         (supabase as any).rpc("get_post_author_profiles", { target_user_ids: authorIds }),
@@ -545,13 +545,13 @@ if (bookmarkError) {
         let thumbnailUrl: string | undefined;
         if (row.media_storage_provider === "r2") image = await getFreshR2MediaPlaybackUrl(row.id, "media");
         else if (row.media_url) {
-          image = /^https?:\\/\\//i.test(row.media_url)
+          image = (row.media_url.startsWith("http://") || row.media_url.startsWith("https://"))
             ? row.media_url
             : mediaUrlByPath.get(row.media_storage_key || row.media_url);
         }
         if (row.thumbnail_storage_provider === "r2") thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
         else if (row.thumbnail_url) {
-          thumbnailUrl = /^https?:\\/\\//i.test(row.thumbnail_url)
+          thumbnailUrl = (row.thumbnail_url.startsWith("http://") || row.thumbnail_url.startsWith("https://"))
             ? row.thumbnail_url
             : thumbnailUrlByPath.get(row.thumbnail_storage_key || row.thumbnail_url);
         }
