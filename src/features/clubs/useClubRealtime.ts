@@ -78,9 +78,10 @@ export function useClubRealtime(clubId: string) {
   }, [clubId, user]);
 
   const deleteMessage = useCallback(async (messageId: string) => {
-    const { error: deleteError } = await (supabase.rpc("delete_club_message" as never, { p_message_id: messageId } as never) as any);
-    if (deleteError) {
-      setError(deleteError.message || "Could not delete the message.");
+    const { data, error: deleteError } = await (supabase.from("club_messages" as never) as any)
+      .delete().eq("id", messageId).select("id").maybeSingle();
+    if (deleteError || !data) {
+      setError(deleteError?.message || "You may delete only your own messages or messages you are authorized to moderate.");
       return false;
     }
     await load();
