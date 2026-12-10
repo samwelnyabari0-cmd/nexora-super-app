@@ -49,6 +49,7 @@ export function ClubAdminPanel({ clubId }: Props) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selectedAdminId, setSelectedAdminId] = useState("");
+  const [selectedOwnerId, setSelectedOwnerId] = useState("");
   const [candidateSearch, setCandidateSearch] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -224,6 +225,28 @@ export function ClubAdminPanel({ clubId }: Props) {
     await loadMembers();
   };
 
+  const transferOwnership = async () => {
+    if (!isCreator || !isActive || !selectedOwnerId) return;
+    const nextOwner = members.find((member) => member.user_id === selectedOwnerId && member.status === "active");
+    if (!nextOwner || nextOwner.role === "creator") {
+      toast.error("Choose an active member to receive ownership.");
+      return;
+    }
+    if (!window.confirm("Transfer squad ownership to this member? You will become an administrator and can leave afterward.")) return;
+    setSaving(true);
+    const { error: transferError } = await (supabase.rpc("transfer_club_ownership" as never, {
+      p_club_id: clubId, p_new_owner_id: selectedOwnerId,
+    } as never) as any);
+    setSaving(false);
+    if (transferError) {
+      toast.error(transferError.message || "Ownership transfer failed.");
+      return;
+    }
+    setSelectedOwnerId("");
+    toast.success("Squad ownership transferred. You are now an administrator.");
+    await loadMembers();
+  };
+
   const appointAdmin = async () => {
     if (!isCreator || !isActive || !user) {
       toast.error("Only the active creator can appoint administrators.");
@@ -377,6 +400,21 @@ export function ClubAdminPanel({ clubId }: Props) {
           {candidateSearch && adminCandidates.length === 0 && (
             <p className="text-xs text-muted-foreground">No active members match that search.</p>
           )}
+        </div>
+      )}
+
+      {isCreator && isActive && (
+        <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
+          <div><h3 className="font-semibold">Transfer squad ownership</h3><p className="text-xs text-muted-foreground">Choose an active member. They become the creator; you become an administrator and may then leave.</p></div>
+          <select className="w-full rounded-lg border bg-background px-3 py-3 text-sm" value={selectedOwnerId} onChange={(event) => setSelectedOwnerId(event.target.value)}>
+            <option value="">Select a new creator</option>
+            {members.filter((member) => member.status === "active" && member.role !== "creator" && member.user_id !== user?.id).map((member) => {
+              const profile = profiles[member.user_id];
+              const label = profile?.display_name || (profile?.handle ? `@${profile.handle}` : "Nexora member");
+              return <option key={member.id} value={member.user_id}>{label} · {member.role}</option>;
+            })}
+          </select>
+          <Button type="button" size="sm" variant="outline" disabled={saving || !selectedOwnerId} onClick={() => void transferOwnership()}>Transfer ownership</Button>
         </div>
       )}
 
