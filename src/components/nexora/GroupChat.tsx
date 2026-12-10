@@ -452,6 +452,10 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
     if (!window.confirm("Delete this message for everyone in the group?")) return;
     const { data, error: deleteError } = await (supabase as any).rpc("delete_group_message", { p_message_id: message.id });
     if (deleteError) { setError(deleteError.message || "Your message could not be deleted."); return; }
+    if (message.media_path) {
+      try { await deleteAccountStorageFile("chat-media", message.media_path); }
+      catch { toast.error("Message deleted, but its attachment could not be removed. Its storage remains charged until cleanup succeeds."); }
+    }
     setMessages((current) => current.map((item) => item.id === message.id ? { ...item, body: "", media_path: null, media_type: null, attachment_name: null, attachment_mime_type: null, attachment_size_bytes: null, location_latitude: null, location_longitude: null, location_accuracy_m: null, location_captured_at: null, location_session_id: null, shared_content_source: null, shared_content_id: null, shared_content_type: null, deleted_at: data } : item));
     setMediaUrls((current) => { const next = { ...current }; delete next[message.id]; return next; });
   }
