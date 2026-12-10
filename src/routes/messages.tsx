@@ -30,6 +30,7 @@ import { hasStoredChatLock } from "@/components/nexora/chat-lock";
 import { useChatLock } from "@/hooks/useChatLock";
 import { flushOfflineMessages, isLikelyNetworkFailure, queueTextMessage } from "@/lib/offline-messages";
 import { toast } from "sonner";
+import { uploadAccountStorageFile, deleteAccountStorageFile } from "@/lib/account-storage-upload";
 import { isSafeProfileReturnPath } from "@/lib/profile-navigation";
 import type { CallInvite } from "@/components/nexora/CallSession";
 
@@ -1219,14 +1220,18 @@ if (recipient === user.id) {
     const result = mediaPath
       ? await uploadThenInsertAttachment(
           async () => {
-            const { error } = await supabase.storage.from("chat-media").upload(mediaPath!, attachment!, {
-              contentType: uploadContentType ? uploadContentType : attachment!.type ? attachment!.type : "application/octet-stream",
-              upsert: false,
-            });
-            return { error };
+            try {
+              await uploadAccountStorageFile("chat-media", mediaPath!, attachment!, {
+                contentType: uploadContentType || attachment!.type || "application/octet-stream",
+                upsert: false,
+              });
+              return { error: null };
+            } catch (error) {
+              return { error };
+            }
           },
           insertMessage,
-          async () => { await supabase.storage.from("chat-media").remove([mediaPath!]); },
+          async () => { await deleteAccountStorageFile("chat-media", mediaPath!); },
         )
       : await insertMessage();
 
