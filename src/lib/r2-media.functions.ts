@@ -75,12 +75,20 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
+    const { error: reservationError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
+    if (reservationError) throw new Error(reservationError.message || "Daily media upload limit reached.");
     const command = new PutObjectCommand({
       Bucket: bucket,
       Key: key,
       ContentType: data.contentType,
     });
-    const uploadUrl = await getSignedUrl(client, command, { expiresIn: 300 });
+    let uploadUrl: string;
+    try {
+      uploadUrl = await getSignedUrl(client, command, { expiresIn: 300 });
+    } catch (error) {
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      throw error;
+    }
 
     return {
       provider: "r2" as const,
@@ -121,7 +129,15 @@ export const verifyR2MediaUpload = createServerFn({ method: "POST" })
       contentType: data.contentType,
       size: data.size,
     }, object)) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
       throw new Error("Uploaded media failed server-side verification.");
+    }
+    const { error: completionError } = await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key });
+    if (completionError) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      throw new Error(completionError.message || "Could not finalize daily upload allowance.");
     }
 
     return {
@@ -151,12 +167,23 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
-    const created = await client.send(new CreateMultipartUploadCommand({
+    const { error: reservationError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
+    if (reservationError) throw new Error(reservationError.message || "Daily media upload limit reached.");
+    let created: Awaited<ReturnType<typeof client.send>>;
+    try {
+      created = await client.send(new CreateMultipartUploadCommand({
       Bucket: bucket,
       Key: key,
       ContentType: data.contentType,
-    }));
-    if (!created.UploadId) throw new Error("R2 could not start the multipart upload.");
+      }));
+    } catch (error) {
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      throw error;
+    }
+    if (!created.UploadId) {
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      throw new Error("R2 could not start the multipart upload.");
+    }
 
     const partCount = Math.ceil(data.size / R2_MULTIPART_PART_BYTES);
     let parts: Array<{ partNumber: number; url: string }>;
@@ -179,6 +206,7 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
         Key: key,
         UploadId: created.UploadId,
       })).catch(() => undefined);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
       throw error;
     }
 
@@ -247,7 +275,14 @@ export const completeR2MultipartUpload = createServerFn({ method: "POST" })
       size: data.size,
     }, object)) {
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key }));
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
       throw new Error("Completed media failed server-side verification.");
+    }
+    const { error: completionError } = await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key });
+    if (completionError) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      throw new Error(completionError.message || "Could not finalize daily upload allowance.");
     }
     return {
       provider: "r2" as const,
@@ -276,9 +311,27 @@ export const abortR2MultipartUpload = createServerFn({ method: "POST" })
       Key: data.key,
       UploadId: data.uploadId,
     }));
+    await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key });
     return { aborted: true as const };
   });
 
+
+
+const releaseUploadSchema = z.object({ key: z.string().min(1).max(512) });
+
+export const releaseR2MediaUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => releaseUploadSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const prefix = `${context.userId}/posts/`;
+    if (!data.key.startsWith(prefix) || data.key.includes("..")) {
+      throw new Error("Invalid media upload key.");
+    }
+    const { client, bucket } = getR2MediaConfig();
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+    await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key });
+    return { released: true as const };
+  });
 
 const playbackInputSchema = z.object({
   postId: z.string().uuid(),
@@ -335,9 +388,11 @@ export const cleanupR2MediaObjects = createServerFn({ method: "POST" })
       throw new Error("Invalid media cleanup key.");
     }
     const { client, bucket } = getR2MediaConfig();
-    await Promise.all(data.keys.map((Key) =>
-      client.send(new DeleteObjectCommand({ Bucket: bucket, Key }))
-    ));
+    await Promise.all(data.keys.map(async (Key) => {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key }));
+      // Only outstanding reservations are released. Completed uploads still count for the day.
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: Key });
+    }));
     return { deleted: data.keys.length };
   });
 
