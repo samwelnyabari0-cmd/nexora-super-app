@@ -1,0 +1,71 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  createSignedUrl: vi.fn(),
+  getFreshR2MediaPlaybackUrl: vi.fn(),
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    storage: {
+      from: vi.fn(() => ({
+        createSignedUrl: mocks.createSignedUrl,
+      })),
+    },
+  },
+}));
+vi.mock("@/lib/r2-media-playback", () => ({
+  getFreshR2MediaPlaybackUrl: mocks.getFreshR2MediaPlaybackUrl,
+}));
+
+import { firstPostMediaValue, resolvePostMediaAsset, resolvePostMediaPreview } from "./post-media-resolver";
+
+describe("post media resolver", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://signed.example/fresh" }, error: null });
+    mocks.getFreshR2MediaPlaybackUrl.mockResolvedValue("https://r2.example/fresh");
+  });
+
+  it("normalizes legacy JSON media arrays to the first usable asset", () => {
+    expect(firstPostMediaValue(JSON.stringify(["", "posts/second.jpg"]))).toBe("posts/second.jpg");
+    expect(firstPostMediaValue("posts/single.jpg")).toBe("posts/single.jpg");
+    expect(firstPostMediaValue(null)).toBeUndefined();
+  });
+
+  it("returns public URLs directly without trying to sign them", async () => {
+    await expect(resolvePostMediaAsset({
+      postId: "post-1", asset: "media", value: "https://cdn.example/photo.jpg",
+    })).resolves.toBe("https://cdn.example/photo.jpg");
+    expect(mocks.createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("creates a fresh Supabase signature from the canonical storage key", async () => {
+    await expect(resolvePostMediaAsset({
+      postId: "post-2", asset: "media", value: "https://expired.example/photo.jpg",
+      storageKey: "posts/photo.jpg", provider: "supabase",
+    })).resolves.toBe("https://signed.example/fresh");
+    expect(mocks.createSignedUrl).toHaveBeenCalledWith("posts/photo.jpg", 3600);
+  });
+
+  it("uses the R2 playback resolver for R2 assets", async () => {
+    await expect(resolvePostMediaAsset({
+      postId: "post-3", asset: "thumbnail", value: "posts/thumb.jpg", provider: "r2",
+    })).resolves.toBe("https://r2.example/fresh");
+    expect(mocks.getFreshR2MediaPlaybackUrl).toHaveBeenCalledWith("post-3", "thumbnail");
+    expect(mocks.createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the media asset when a thumbnail is missing", async () => {
+    mocks.createSignedUrl
+      .mockResolvedValueOnce({ data: { signedUrl: "https://signed.example/media.jpg" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("thumbnail missing") });
+    const result = await resolvePostMediaPreview({
+      postId: "post-4",
+      mediaUrl: "posts/media.jpg",
+      thumbnailUrl: null,
+      mediaStorageProvider: "supabase",
+    });
+    expect(result.previewSrc).toBe("https://signed.example/media.jpg");
+  });
+});
