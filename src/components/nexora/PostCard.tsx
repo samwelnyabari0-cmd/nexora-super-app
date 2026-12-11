@@ -38,11 +38,12 @@ import { sharePost } from "@/lib/social-activity";
 import { typeFromTags, visibleTags } from "@/lib/post-types";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getFrameAspectRatio, getMediaAspectRatioValue, normalizeMediaFraming } from "@/lib/media-framing";
-import { recordUserMediaPostView } from "@/lib/post-views";
+import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
+import type { CreatorAnalyticsSource } from "@/lib/creator-analytics";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { profilePathForUser } from "@/lib/profile-navigation";
 
-export function PostCard({ post }: { post: Post }) {
+export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; analyticsSource?: CreatorAnalyticsSource }) {
   const { liked, saved, reposted, toggleLike, toggleSave, repost, deletePost, addComment, passport } =
     useApp();
   const fallbackCreator = creatorById(post.creatorId);
@@ -120,7 +121,8 @@ export function PostCard({ post }: { post: Post }) {
         timer = setTimeout(() => {
           recorded = true;
           timer = undefined;
-          void recordUserMediaPostView(trackedPostId);
+          void recordUserMediaPostView(trackedPostId, analyticsSource);
+          void recordUserMediaPostImpression(trackedPostId, analyticsSource);
         }, 1200);
       } else if ((!entry.isIntersecting || entry.intersectionRatio < 0.55) && timer) {
         clearTimeout(timer);
@@ -132,7 +134,7 @@ export function PostCard({ post }: { post: Post }) {
       observer.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [post.id, post.mediaPostId, post.mediaType, user?.id]);
+  }, [post.id, post.mediaPostId, post.mediaType, analyticsSource, user?.id]);
 
   const isLiked = liked.has(post.id);
   const isSaved = saved.has(post.id);
@@ -303,7 +305,7 @@ export function PostCard({ post }: { post: Post }) {
           maxHeight: "78svh",
         }}>
           <video ref={videoRef} src={displayedMediaSource} poster={post.thumbnailUrl} onPlay={(event) => {
-            if (user?.id) void recordUserMediaPostView(post.mediaPostId || post.id);
+            if (user?.id) void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource);
             lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
             lastPlaybackSecond.current = event.currentTarget.currentTime;
           }}
