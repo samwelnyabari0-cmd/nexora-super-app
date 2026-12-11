@@ -36,6 +36,16 @@ describe("feed video playback coordinator", () => {
     expect(coordinator.getActiveVideo()).toBe(second);
   });
 
+  it("autoplays at exactly the existing 70 percent threshold", () => {
+    const coordinator = createFeedVideoPlaybackCoordinator();
+    const video = makeVideo();
+    coordinator.register(video);
+
+    coordinator.updateVisibility(video, 0.7);
+
+    expect(video.paused).toBe(false);
+  });
+
   it("does not autoplay below the unchanged 70 percent threshold", () => {
     const coordinator = createFeedVideoPlaybackCoordinator();
     const video = makeVideo();
