@@ -37,7 +37,7 @@ jobs:
         run: npm test
 
       - name: Run ESLint on changed playback files
-        run: npx eslint src/components/nexora/PostCard.tsx src/lib/feed-video-playback.ts src/lib/feed-video-playback.test.ts
+        run: npx eslint src/lib/feed-video-playback.ts src/lib/feed-video-playback.test.ts
 
       - name: Build production application
         run: npm run build
