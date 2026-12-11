@@ -42,7 +42,7 @@ import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/po
 import type { CreatorAnalyticsSource } from "@/lib/creator-analytics";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { profilePathForUser } from "@/lib/profile-navigation";
-import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
+import { FEED_VIDEO_ACTIVE_THRESHOLD, shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
 
 export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; analyticsSource?: CreatorAnalyticsSource }) {
   const { liked, saved, reposted, toggleLike, toggleSave, repost, deletePost, addComment, passport } =
@@ -96,11 +96,11 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     const observer = new IntersectionObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
-      if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+      if (entry.isIntersecting && entry.intersectionRatio >= FEED_VIDEO_ACTIVE_THRESHOLD) {
         video.muted = videoMuted;
         void video.play().catch(() => undefined);
       } else video.pause();
-    }, { threshold: [0, 0.55, 1] });
+    }, { threshold: [0, FEED_VIDEO_ACTIVE_THRESHOLD, 1] });
     observer.observe(video);
     return () => { observer.disconnect(); video.pause(); };
   }, [displayedMediaSource, videoMuted]);
