@@ -63,6 +63,7 @@ function Videos() {
   const [liked, setLiked] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [reposted, setReposted] = useState<string[]>([]);
+  const [repostCounts, setRepostCounts] = useState<Record<string, number>>({});
   const [creatorProfiles, setCreatorProfiles] = useState<Record<string, { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }>>({});
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -218,6 +219,12 @@ function Videos() {
         : current.filter((id) => id !== postId));
       return toast.error("Could not update your repost.");
     }
+    // The RPC returns the canonical aggregate count; use it for the active item.
+    const { data: latestCount, error: countError } = await (supabase as any)
+      .from("user_media_posts").select("repost_count").eq("id", postId).maybeSingle();
+    if (!countError && typeof latestCount?.repost_count === "number") {
+      setRepostCounts((current) => ({ ...current, [postId]: latestCount.repost_count }));
+    }
     toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
   async function shareVideo() {
@@ -294,7 +301,7 @@ function Videos() {
               <button type="button" onClick={() => void saveActiveOffline()} disabled={savingOffline} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60"><Download className="h-4 w-4" /> {savingOffline ? "Saving…" : "Save offline"}</button>
               <button type="button" onClick={() => setAutoPlayNext((enabled) => !enabled)} aria-pressed={autoPlayNext} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${autoPlayNext ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}><ListVideo className="h-4 w-4" /> Auto-play next {autoPlayNext ? "On" : "Off"}</button>
               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium text-muted-foreground"><Eye className="h-4 w-4" /> {Number(active.view_count ?? 0).toLocaleString()} views</span>
-              <button type="button" onClick={() => void repostVideo(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${reposted.includes(active.id) ? "text-emerald-600" : ""}`}><Repeat2 className="h-4 w-4" /> Repost</button>
+              <button type="button" onClick={() => void repostVideo(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${reposted.includes(active.id) ? "text-emerald-600" : ""}`}><Repeat2 className="h-4 w-4" /> Repost {Number(repostCounts[active.id] ?? active.repost_count ?? 0)}</button>
               <button type="button" onClick={() => void toggleSave(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${saved.includes(active.id) ? "text-amber-600" : ""}`}><Bookmark className="h-4 w-4" /> {saved.includes(active.id) ? "Saved" : "Save"}</button>
             </div>
             <MediaComments postId={active.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [active.id]: count }))} />
