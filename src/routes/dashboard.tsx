@@ -630,6 +630,7 @@ function Dashboard() {
   const fmtKes = (value: number) => `KSh ${Math.round(value).toLocaleString()}`;
   const attributionByPost = useMemo(() => new Map((creatorAttribution?.content ?? []).map((metric) => [metric.post_id, metric] as const)), [creatorAttribution]);
   const topTrafficSource = creatorAttribution?.trafficSources[0];
+  const insightPostAttribution = insightPost ? creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id) : undefined;
   const contentRows = useMemo(() => {
     const filtered = insightPosts.filter((post) => {
       if (contentFormat === "All") return true;
@@ -713,7 +714,7 @@ function Dashboard() {
               <MetricCard label="Comments" value={compact(insightPost.comment_count ?? 0)} icon={MessageCircle} />
               <MetricCard label="Shares" value={compact(insightPost.share_count ?? 0)} icon={Share2} />
               <MetricCard label="Completed plays" value={compact(insightPost.completion_count ?? 0)} icon={Play} note="Raw completed-play count" />
-              <MetricCard label="Unique reach" value={audienceLoading ? "—" : compact(creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.unique_reach ?? 0)} icon={Users} note="Signed-in distinct viewers" />
+              <MetricCard label="Unique reach" value={audienceLoading ? "—" : compact(insightPostAttribution?.unique_reach ?? 0)} icon={Users} note="Signed-in distinct viewers" />
               <MetricCard label="Impressions" value={audienceLoading ? "—" : compact(creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.impressions ?? 0)} icon={Eye} note="Signed-in visible displays" />
               <MetricCard label="Avg watch" value={audienceLoading ? "—" : formatWatchDuration(creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.average_watch_seconds ?? 0)} icon={Timer} note="Per recorded viewer-day" />
               <MetricCard label="Completion rate" value={audienceLoading ? "—" : `${creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.completion_rate ?? 0}%`} icon={Play} />
@@ -721,9 +722,9 @@ function Dashboard() {
             </div>
             <section className="rounded-xl border border-white/[0.08] bg-[#14141B] p-3">
               <h3 className="text-xs font-semibold">This post’s traffic sources</h3>
-              {creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.traffic_sources.length ? (
+              {insightPostAttribution?.traffic_sources.length ? (
                 <div className="mt-2 space-y-2">
-                  {creatorAttribution.content.find((metric) => metric.post_id === insightPost.id)!.traffic_sources.map((source) => (
+                  {insightPostAttribution!.traffic_sources.map((source) => (
                     <div key={source.source} className="flex items-center justify-between gap-3 text-[11px]">
                       <span className="text-white/65">{formatCreatorTrafficSource(source.source)}</span>
                       <span className="tabular-nums text-white/50">{compact(source.views)} views</span>
