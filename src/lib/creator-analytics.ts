@@ -83,7 +83,7 @@ export function normalizeCreatorAttribution(value: unknown): CreatorAttribution 
       date: String(row.date ?? ""),
       follows: numeric(row.follows),
       unfollows: numeric(row.unfollows),
-      net: numeric(row.net) - (Number(row.net) < 0 ? 0 : 0),
+      net: Number(row.net) || 0,
     };
   }) : [];
   const trafficSources = Array.isArray(data.traffic_sources) ? data.traffic_sources.map((entry) => {
