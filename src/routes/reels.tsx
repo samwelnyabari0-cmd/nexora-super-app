@@ -61,6 +61,21 @@ function Reels() {
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
   const qualifiedViewsRef = useRef(new Set<string>());
+  useEffect(() => {
+    const channel = supabase
+      .channel(`reels-engagement-counts-${user?.id ?? "guest"}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "user_media_posts" }, (payload: any) => {
+        const row = payload.new;
+        if (!row?.id) return;
+        setLikeCounts((current) => ({ ...current, [row.id]: Number(row.like_count ?? 0) }));
+        setCommentCounts((current) => ({ ...current, [row.id]: Number(row.comment_count ?? 0) }));
+        setShareCounts((current) => ({ ...current, [row.id]: Number(row.share_count ?? 0) }));
+        setRepostCounts((current) => ({ ...current, [row.id]: Number(row.repost_count ?? 0) }));
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
   const itemIdsKey = items.map((item) => item.id).join("|") + "::" + comedyVideos.map((item) => item.provider_id).join("|") + "::edu:" + educationVideos.map((item) => item.provider_id).join("|");
 
   useEffect(() => {
