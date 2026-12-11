@@ -629,7 +629,7 @@ function Dashboard() {
   const datedViewsTotal = dailyViews.reduce((sum, point) => sum + point.count, 0);
   const fmtKes = (value: number) => `KSh ${Math.round(value).toLocaleString()}`;
   const attributionByPost = useMemo(() => new Map((creatorAttribution?.content ?? []).map((metric) => [metric.post_id, metric] as const)), [creatorAttribution]);
-  const topTrafficSource = creatorAttribution?.trafficSources[0];
+  const topTrafficSource = creatorAttribution?.trafficSources.find((source) => source.source !== "unknown");
   const insightPostAttribution = insightPost ? creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id) : undefined;
   const contentRows = useMemo(() => {
     const filtered = insightPosts.filter((post) => {
