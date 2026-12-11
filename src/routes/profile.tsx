@@ -37,6 +37,7 @@ import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { Switch } from "@/components/ui/switch";
 import { PostCard } from "@/components/nexora/PostCard";
+import { ProfilePostDetail } from "@/components/nexora/ProfilePostDetail";
 import { OwnCollabsGrid } from "@/components/nexora/OwnCollabsGrid";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
@@ -566,7 +567,19 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const strictType: StrictFeedType = tab === "reels" ? "reel" : tab === "videos" ? "video" : tab === "collabs" ? "collab" : "post";
-  const { items: strictItems, loading: strictLoading, error: strictError } = useStrictMediaItems(strictType, user?.id, tab !== "saved" && Boolean(user?.id));
+  const { items: strictItems, loading: strictLoading, error: strictError, loadMediaUrl, refreshItemUrl } = useStrictMediaItems(strictType, user?.id, tab !== "saved" && Boolean(user?.id));
+  const [detailMediaUrl, setDetailMediaUrl] = useState<Record<string, string>>({});
+  const [detailOverrides, setDetailOverrides] = useState<Record<string, Record<string, unknown>>>({});
+  const selectedStrictPost = selectedPost ? strictItems.find((item) => item.id === selectedPost.id) : null;
+
+  useEffect(() => {
+    if (!selectedStrictPost) return;
+    let active = true;
+    void loadMediaUrl(selectedStrictPost).then((url) => {
+      if (active && url) setDetailMediaUrl((current) => ({ ...current, [selectedStrictPost.id]: url }));
+    });
+    return () => { active = false; };
+  }, [selectedStrictPost?.id, loadMediaUrl]);
   const strictIds = new Set(strictItems.map((item) => item.id));
 
   const activeItems = posts.filter((post) => {
@@ -733,168 +746,83 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
         )}
       </div>
 
-      {/* Full-screen vertical feed viewer */}
-      {viewerIndex !== null && selectedPost && (
-        <div className="fixed inset-0 z-[100] flex flex-col bg-black text-white">
-          <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent p-4">
-            <span className="rounded-full bg-white/10 px-3 py-2 text-xs font-semibold uppercase">
-              {tab} · Swipe up or down
-            </span>
-
-            <button
-              type="button"
-              onClick={() => setViewerIndex(null)}
-              aria-label="Close viewer"
-              className="rounded-full border border-white/20 bg-black/50 p-2"
-            >
-              <X className="h-5 w-5" />
-            </button>
+      {/* Owner profile post detail — same owner-aware viewer as public profiles. */}
+      {viewerIndex !== null && selectedPost && selectedStrictPost && user && (
+        <div className="fixed inset-0 z-[100] h-[100dvh] overflow-y-auto bg-black text-white">
+          <div className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-black/90 px-4 py-2 backdrop-blur">
+            <span className="text-sm font-semibold">Posts</span>
+            <button type="button" onClick={() => { setViewerIndex(null); setCommentsOpen(false); }}
+              aria-label="Back to profile grid" className="rounded-full bg-white/10 px-4 py-2 text-xs font-semibold">← Back</button>
           </div>
-
-          <div
-            ref={feedRef}
-            className="h-full flex-1 snap-y snap-mandatory overflow-y-auto"
+          <ProfilePostDetail
+            post={{
+              ...selectedStrictPost,
+              ...(detailOverrides[selectedStrictPost.id] ?? {}),
+              likes: Number(detailOverrides[selectedStrictPost.id]?.likes ?? selectedStrictPost.like_count ?? 0),
+              comments: Number(detailOverrides[selectedStrictPost.id]?.comments ?? selectedStrictPost.comment_count ?? 0),
+              shares: Number(selectedStrictPost.share_count ?? 0),
+              reposts: Number(selectedStrictPost.repost_count ?? 0),
+              views: Number(selectedStrictPost.view_count ?? 0),
+              mediaSrc: detailMediaUrl[selectedStrictPost.id] ?? selectedStrictPost.mediaSrc,
+            }}
+            author={{
+              handle: user.user_metadata?.handle ?? user.email?.split("@")[0] ?? "creator",
+              display_name: user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? "NEXORA creator",
+              avatar_url: user.user_metadata?.avatar_url ?? null,
+              account_type: user.user_metadata?.account_type ?? "creator",
+            }}
+            isOwner={selectedStrictPost.user_id === user.id}
+            isFollowing
+            onFollow={() => undefined}
+            liked={liked.has(selectedStrictPost.id)}
+            saved={saved.has(selectedStrictPost.id)}
+            reposted={reposted.has(selectedStrictPost.id)}
+            onLike={() => toggleLike(selectedStrictPost.id)}
+            onComment={() => setCommentsOpen(true)}
+            onShare={() => share(selectedStrictPost.id)}
+            onSave={() => toggleSave(selectedStrictPost.id)}
+            onRepost={() => repost(selectedStrictPost.id)}
+            onSettingChange={async (postId, key, value) => {
+              if (selectedStrictPost.user_id !== user.id) throw new Error("Only the post owner can change these settings.");
+              const { error } = await (supabase as any).from("user_media_posts")
+                .update({ [key]: value }).eq("id", postId).eq("user_id", user.id);
+              if (error) throw error;
+              setDetailOverrides((current) => ({ ...current, [postId]: { ...current[postId], [key]: value } }));
+              toast.success("Post setting updated.");
+            }}
+            onDelete={async (postId) => {
+              if (selectedStrictPost.user_id !== user.id) throw new Error("Only the owner can delete this post.");
+              if (!window.confirm("Delete this post permanently? This cannot be undone.")) return;
+              const { error } = await (supabase as any).from("user_media_posts")
+                .delete().eq("id", postId).eq("user_id", user.id);
+              if (error) throw error;
+              setViewerIndex(null);
+              setCommentsOpen(false);
+              toast.success("Post deleted.");
+              window.location.reload();
+            }}
+            onBoost={() => { void navigate({ to: "/promote-content" }); }}
+            onInsights={() => { void navigate({ to: "/dashboard", search: { postId: selectedStrictPost.id } }); }}
+            onEdit={async (postId, caption) => {
+              const { error } = await (supabase as any).from("user_media_posts")
+                .update({ caption: caption.trim() }).eq("id", postId).eq("user_id", user.id);
+              if (error) throw error;
+              setDetailOverrides((current) => ({ ...current, [postId]: { ...current[postId], caption: caption.trim() } }));
+            }}
+            onAdjustPreview={() => { void navigate({ to: "/create" }); }}
+            onPlaybackError={(failedUrl) => void refreshItemUrl(selectedStrictPost, "media", failedUrl)}
           >
-            {activeItems.map((post) => {
-              const isVideo =
-                post.kind === "short" ||
-                post.kind === "video" ||
-                post.mediaType?.startsWith("video/");
-
-              return (
-                <article
-                  key={post.id}
-                  className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-black"
-                >
-                  {post.image ? (
-                    isVideo ? (
-                      <video
-                        src={post.image}
-                        controls
-                        playsInline
-                        className="h-full w-full object-contain"
-                      />
-                    ) : (
-                      <img
-                        src={post.image}
-                        alt={post.caption || "NEXORA content"}
-                        className="h-full w-full object-contain"
-                      />
-                    )
-                  ) : (
-                    <div className="max-w-sm p-8 text-center text-lg">
-                      {post.caption}
-                    </div>
-                  )}
-
-                  {/* Engagement actions */}
-                  <div className="absolute bottom-28 right-3 z-20 flex flex-col items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={() => toggleLike(post.id)}
-                      className="flex flex-col items-center gap-1"
-                      aria-label="Like post"
-                    >
-                      <span className="rounded-full bg-black/60 p-3">
-                        <Heart
-                          className={`h-5 w-5 ${
-                            liked.has(post.id) ? "fill-pink-500 text-pink-500" : ""
-                          }`}
-                        />
-                      </span>
-                      <span className="text-xs">{post.likes}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setCommentsOpen(true)}
-                      className="flex flex-col items-center gap-1"
-                      aria-label="Open comments"
-                      aria-haspopup="dialog"
-                    >
-                      <span className="rounded-full bg-black/60 p-3">
-                        <MessageCircle className="h-5 w-5" />
-                      </span>
-                      <span className="text-xs">{commentCounts[post.id] ?? post.comments.length}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => repost(post.id)}
-                      className="flex flex-col items-center gap-1"
-                      aria-label="Repost"
-                    >
-                      <span className="rounded-full bg-black/60 p-3">
-                        <Repeat2
-                          className={`h-5 w-5 ${
-                            reposted.has(post.id) ? "text-emerald-400" : ""
-                          }`}
-                        />
-                      </span>
-                      <span className="text-xs">{post.shares}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => void share(post.id)}
-                      className="rounded-full bg-black/60 p-3"
-                      aria-label="Share post"
-                    >
-                      <Share2 className="h-5 w-5" />
-                    </button>
-
-                    <div className="flex flex-col items-center gap-1 text-xs text-slate-300">
-                      <Eye className="h-5 w-5" />
-                      —
-                    </div>
-
-                    {tab === "saved" ? (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmId(post.id)}
-                        className="flex flex-col items-center gap-1 text-amber-300"
-                      >
-                        <Bookmark className="h-5 w-5" />
-                        <span className="text-[10px]">Unsave</span>
-                      </button>
-                    ) : user && post.creatorId === "me" ? (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmId(post.id)}
-                        className="flex flex-col items-center gap-1 text-red-400"
-                      >
-                        <Trash2 className="h-5 w-5" />
-                        <span className="text-[10px]">Delete</span>
-                      </button>
-                    ) : null}
-                  </div>
-
-                  {/* Caption */}
-                  <div className="absolute bottom-0 left-0 right-16 z-10 space-y-2 bg-gradient-to-t from-black/95 to-transparent p-4 pb-8">
-                    <p className="text-xs font-semibold">
-                      @{user?.user_metadata?.handle ?? "NEXORA creator"}
-                    </p>
-
-                    <p className="whitespace-pre-wrap text-sm">
-                      {post.caption}
-                    </p>
-
-                    <div className="flex flex-wrap gap-2">
-                      {post.tags.map((tag) => (
-                        <span key={tag} className="text-xs text-cyan-300">
-                          #{tag}
-                        </span>
-                      ))}
-                    </div>
-
-                    <p className="text-[10px] text-slate-400">
-                      <time dateTime={post.createdAt} title={formatExactDateTime(post.createdAt)}>{formatRelativeTime(post.createdAt)}</time>
-                    </p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+            <MediaComments
+              postId={selectedStrictPost.id}
+              open={commentsOpen}
+              variant="sheet"
+              onClose={() => setCommentsOpen(false)}
+              onCountChange={(count) => setDetailOverrides((current) => ({
+                ...current,
+                [selectedStrictPost.id]: { ...current[selectedStrictPost.id], comments: count },
+              }))}
+            />
+          </ProfilePostDetail>
         </div>
       )}
 
