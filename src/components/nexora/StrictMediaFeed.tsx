@@ -162,6 +162,30 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
     return () => { active = false; };
   }, [contentType, userId, enabled]);
 
+  useEffect(() => {
+    if (!enabled) return;
+    const channel = supabase
+      .channel(`strict-media-engagement-${contentType}-${userId ?? "public"}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "user_media_posts" },
+        (payload: any) => {
+          const row = payload.new;
+          if (!row?.id) return;
+          setItems((current) => current.map((item) => item.id !== row.id ? item : {
+            ...item,
+            like_count: Number(row.like_count ?? item.like_count ?? 0),
+            comment_count: Number(row.comment_count ?? item.comment_count ?? 0),
+            share_count: Number(row.share_count ?? item.share_count ?? 0),
+            repost_count: Number(row.repost_count ?? item.repost_count ?? 0),
+            view_count: Number(row.view_count ?? item.view_count ?? 0),
+          }));
+        },
+      )
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [contentType, userId, enabled]);
+
   const loadMediaUrl = useCallback(async (item: StrictMediaItem) => {
     if (item.mediaSrc) return item.mediaSrc;
     const pending = pendingMediaUrls.current.get(item.id);
