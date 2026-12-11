@@ -487,7 +487,7 @@ if (bookmarkError) {
             createdAt: row.created_at,
           } as unknown as Post;
         }));
-        if (!disposed) {
+        if (!disposed && feedSessionRef.current === sessionId) {
           const refreshedCursor = readFeedSessionCursor(feedRows, 0);
           feedPositionRef.current = resetCursorOnNextRefresh
             ? refreshedCursor.position
