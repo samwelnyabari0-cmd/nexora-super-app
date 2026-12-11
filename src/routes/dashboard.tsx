@@ -303,7 +303,6 @@ function Dashboard() {
   const [formatPerformance, setFormatPerformance] = useState<FormatPerformance[]>([]);
   const [engagementBreakdown, setEngagementBreakdown] = useState({ likes: 0, comments: 0, shares: 0 });
   const [newFollowers, setNewFollowers] = useState(0);
-  const [audienceDaily, setAudienceDaily] = useState<DailyPoint[]>([]);
   const [audienceHourly, setAudienceHourly] = useState<{ hour: number; count: number }[]>([]);
   const [audienceSummary, setAudienceSummary] = useState({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null as number | null, bestHourSample: 0, bestHourReady: false });
   const [creatorAttribution, setCreatorAttribution] = useState<CreatorAttribution | null>(null);
@@ -470,7 +469,8 @@ function Dashboard() {
   useEffect(() => {
     let cancelled = false;
     async function loadAudienceGrowth() {
-      if (!sessionReady || !user?.id) return;
+      if (!sessionReady) return;
+      if (!user?.id) { setCreatorAttribution(null); setAudienceLoading(false); return; }
       setAudienceLoading(true);
       try {
         const eatToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -485,21 +485,12 @@ function Dashboard() {
         if (cancelled) return;
         setCreatorAttribution(normalizeCreatorAttribution(attributionData));
         const result = data as {
-          daily_activity?: { date: string; count: number }[];
           hourly_activity?: { hour: number; count: number }[];
           new_follows?: number; likes?: number; comments?: number; shares?: number; saves?: number;
           watch_seconds?: number; watch_completions?: number; watch_replays?: number;
           event_count?: number; active_days?: number; best_hour_eat?: number | null;
           best_hour_sample_size?: number; best_hour_ready?: boolean;
         };
-        const daily = result.daily_activity ?? [];
-        const counts = new Map(daily.map((point) => [point.date, Number(point.count) || 0]));
-        const points: DailyPoint[] = [];
-        for (let cursor = startDate; cursor <= endDate; cursor = new Date(cursor.getTime() + 86_400_000)) {
-          const key = toDate(cursor);
-          points.push({ date: key, count: counts.get(key) ?? 0 });
-        }
-        setAudienceDaily(points);
         setNewFollowers(Number(result.new_follows ?? 0));
         setAudienceHourly(result.hourly_activity ?? []);
         setAudienceSummary({
@@ -512,7 +503,7 @@ function Dashboard() {
         });
       } catch (error) {
         if (!cancelled) {
-          setAudienceDaily([]); setAudienceHourly([]); setNewFollowers(0); setCreatorAttribution(null);
+          setAudienceHourly([]); setNewFollowers(0); setCreatorAttribution(null);
           setAudienceSummary({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null, bestHourSample: 0, bestHourReady: false });
           setAnalyticsError(error instanceof Error ? error.message : "Could not load audience activity.");
         }
