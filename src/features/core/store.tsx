@@ -322,6 +322,7 @@ if (bookmarkError) {
               id: row.id,
               mediaPostId: row.id,
               mediaStorageProvider: row.media_storage_provider ?? "supabase",
+              mediaStorageKey: row.media_storage_key ?? null,
               creatorId: row.user_id === user.id ? "me" : (row.user_id ?? "me"),
               creatorName: row.user_id === user.id ? (ownProfile?.display_name ?? passport.name) : (postAuthorById.get(row.user_id)?.display_name ?? "NEXORA member"),
               creatorHandle: row.user_id === user.id ? (ownProfile?.handle ?? passport.handle) : (postAuthorById.get(row.user_id)?.handle ?? ""),
