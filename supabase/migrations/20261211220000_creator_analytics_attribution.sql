@@ -86,6 +86,7 @@ DECLARE
   v_private boolean;
 BEGIN
   IF v_viewer IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF public.is_my_account_suspended() THEN RAISE EXCEPTION 'Account suspended'; END IF;
   IF p_event_type NOT IN ('impression', 'view') THEN RAISE EXCEPTION 'Invalid content event type'; END IF;
   IF p_source NOT IN ('home_feed', 'reels', 'explore', 'search', 'profile', 'external', 'videos', 'unknown') THEN
     RAISE EXCEPTION 'Invalid content source';
