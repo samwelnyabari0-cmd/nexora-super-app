@@ -18,6 +18,13 @@ export function firstPostMediaValue(value: string | null | undefined): string | 
   return value;
 }
 
+function storageKeyFromSupabaseUrl(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  const match = value.match(/\\/storage\\/v1\\/object\\/(?:sign|public)\\/post-media\\/([^?]+)/i);
+  if (!match?.[1]) return undefined;
+  try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+}
+
 export async function resolvePostMediaAsset(args: {
   postId: string;
   asset: PostMediaAsset;
@@ -27,7 +34,7 @@ export async function resolvePostMediaAsset(args: {
   expiresIn?: number;
 }): Promise<string | undefined> {
   const source = firstPostMediaValue(args.value);
-  const storageKey = args.storageKey || (source && !/^https?:\/\//i.test(source) ? source : undefined);
+  const storageKey = args.storageKey || storageKeyFromSupabaseUrl(source) || (source && !/^https?:\/\//i.test(source) ? source : undefined);
 
   if (args.provider === "r2") {
     const fresh = await getFreshR2MediaPlaybackUrl(args.postId, args.asset);
