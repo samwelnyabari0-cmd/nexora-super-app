@@ -719,6 +719,19 @@ function Dashboard() {
               <MetricCard label="Completion rate" value={audienceLoading ? "—" : `${creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.completion_rate ?? 0}%`} icon={Play} />
               <MetricCard label="Replay rate" value={audienceLoading ? "—" : `${creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.replay_rate ?? 0}%`} icon={RefreshCw} />
             </div>
+            <section className="rounded-xl border border-white/[0.08] bg-[#14141B] p-3">
+              <h3 className="text-xs font-semibold">This post’s traffic sources</h3>
+              {creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id)?.traffic_sources.length ? (
+                <div className="mt-2 space-y-2">
+                  {creatorAttribution.content.find((metric) => metric.post_id === insightPost.id)!.traffic_sources.map((source) => (
+                    <div key={source.source} className="flex items-center justify-between gap-3 text-[11px]">
+                      <span className="text-white/65">{formatCreatorTrafficSource(source.source)}</span>
+                      <span className="tabular-nums text-white/50">{compact(source.views)} views</span>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-[11px] text-white/40">Per-post source data appears as signed-in views are recorded.</p>}
+            </section>
           </> : viewsLoading ? <EmptyInsight>Loading this content’s insights…</EmptyInsight> : <EmptyInsight>{analyticsError || "This content is unavailable or does not belong to your account."}</EmptyInsight>}
           <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)]">
             <div className="flex items-center justify-between gap-3">
