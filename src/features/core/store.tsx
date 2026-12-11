@@ -16,7 +16,7 @@ import { cleanupR2MediaObjects } from "@/lib/r2-media.functions";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
-import { appendUniqueFeedPosts, readFeedSessionCursor } from "@/lib/feed-session";
+import { appendUniqueFeedPosts, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
 import { useSession } from "@/lib/session";
 import {
@@ -406,6 +406,7 @@ if (bookmarkError) {
     let disposed = false;
     let refreshing = false;
     let refreshAgain = false;
+    let resetCursorOnNextRefresh = false;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
     const refreshFeed = async () => {
@@ -486,9 +487,12 @@ if (bookmarkError) {
             createdAt: row.created_at,
           } as unknown as Post;
         }));
-        if (!disposed) {
+        if (!disposed && feedSessionRef.current === sessionId) {
           const refreshedCursor = readFeedSessionCursor(feedRows, 0);
-          feedPositionRef.current = Math.max(feedPositionRef.current, refreshedCursor.position);
+          feedPositionRef.current = resetCursorOnNextRefresh
+            ? refreshedCursor.position
+            : Math.max(feedPositionRef.current, refreshedCursor.position);
+          resetCursorOnNextRefresh = false;
           setHasMorePosts(refreshedCursor.hasMore);
           setPosts((current) => {
             const freshIds = new Set(hydrated.map((post) => post.id));
@@ -515,13 +519,33 @@ if (bookmarkError) {
       debounceTimer = setTimeout(() => void refreshFeed(), 350);
     };
 
+    const scheduleNewSessionRefresh = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        void (async () => {
+          try {
+            const { data: nextSessionId, error } = await (supabase as any).rpc("create_nexora_feed_session");
+            if (error) throw error;
+            if (!nextSessionId || disposed) return;
+            feedSessionRef.current = nextSessionId;
+            feedPositionRef.current = 0;
+            resetCursorOnNextRefresh = true;
+            await refreshFeed();
+          } catch (error) {
+            console.error("Could not start a fresh Home feed session:", error);
+          }
+        })();
+      }, 350);
+    };
+
     const channel = supabase
       .channel(`home-feed-live-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "user_media_posts" }, (payload: any) => {
         if (payload.eventType === "DELETE" && payload.old?.id) {
           setPosts((current) => current.filter((post) => post.id !== payload.old.id));
         }
-        scheduleRefresh();
+        if (shouldRotateFeedSession(payload.eventType)) scheduleNewSessionRefresh();
+        else scheduleRefresh();
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void refreshFeed();

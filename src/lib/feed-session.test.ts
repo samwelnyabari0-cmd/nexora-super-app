@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendUniqueFeedPosts, readFeedSessionCursor } from "./feed-session";
+import { appendUniqueFeedPosts, readFeedSessionCursor, shouldRotateFeedSession } from "./feed-session";
 
 describe("stable Home feed session helpers", () => {
   it("uses the last server position and has_more flag instead of inferring from page length", () => {
@@ -18,6 +18,12 @@ describe("stable Home feed session helpers", () => {
       .toThrow("Feed session returned a non-advancing position.");
     expect(() => readFeedSessionCursor([{ session_position: Number.NaN, has_more: true }], 0))
       .toThrow("Feed session returned a non-advancing position.");
+  });
+
+  it("starts a fresh session for newly published posts but keeps edits and deletes in the current snapshot", () => {
+    expect(shouldRotateFeedSession("INSERT")).toBe(true);
+    expect(shouldRotateFeedSession("UPDATE")).toBe(false);
+    expect(shouldRotateFeedSession("DELETE")).toBe(false);
   });
 
   it("appends only unseen post IDs while preserving the existing order", () => {

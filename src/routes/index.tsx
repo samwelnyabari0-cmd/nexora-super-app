@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { SearchX, Users } from "lucide-react";
+import { RefreshCw, SearchX, Users } from "lucide-react";
 import { feedFilters } from "@/features/core/data";
 import { useWorkspace } from "@/features/core/workspace";
 import { Button } from "@/components/ui/button";
@@ -155,10 +155,16 @@ function Home() {
           </div>
         </section>
 
-        <div className="no-scrollbar -mx-4 mb-5 flex gap-2 overflow-x-auto px-4" role="toolbar" aria-label="Feed filters">
-          {feedFilters.map((item) => (
-            <Chip key={item} active={filter === item} onClick={() => setFilter(item)}>{item}</Chip>
-          ))}
+        <div className="mb-5 flex min-w-0 items-center gap-2">
+          <div className="no-scrollbar -mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4" role="toolbar" aria-label="Feed filters">
+            {feedFilters.map((item) => (
+              <Chip key={item} active={filter === item} onClick={() => setFilter(item)}>{item}</Chip>
+            ))}
+          </div>
+          <Button variant="ghost" size="sm" className="shrink-0 rounded-full" onClick={() => window.location.reload()} aria-label="Refresh feed" title="Refresh feed">
+            <RefreshCw className="h-4 w-4" />
+            <span className="sr-only">Refresh feed</span>
+          </Button>
         </div>
 
         <div className="space-y-4" aria-live="polite" aria-busy={feedLoading}>
