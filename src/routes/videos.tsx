@@ -236,9 +236,11 @@ function Videos() {
   async function repostVideo(postId: string) {
     if (!user) return toast.error("Sign in to repost.");
     const wasReposted = reposted.includes(postId);
+    const previousCount = Number(repostCounts[postId] ?? items.find((item) => item.id === postId)?.repost_count ?? 0);
     setReposted((current) => wasReposted
       ? current.filter((id) => id !== postId)
       : [...current, postId]);
+    setRepostCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasReposted ? -1 : 1)) }));
     const { data: updatedCount, error: repostError } = await (supabase as any).rpc(
       wasReposted ? "unrepost_user_media_post" : "repost_user_media_post",
       { target_post_id: postId },
@@ -247,6 +249,7 @@ function Videos() {
       setReposted((current) => wasReposted
         ? [...current, postId]
         : current.filter((id) => id !== postId));
+      setRepostCounts((current) => ({ ...current, [postId]: previousCount }));
       return toast.error("Could not update your repost.");
     }
     if (typeof updatedCount === "number") {
@@ -261,11 +264,15 @@ function Videos() {
       if (navigator.share) await navigator.share({ title: "NEXORA Video", text: active.caption || "Watch this video", url });
       else { await navigator.clipboard.writeText(url); toast.success("Video link copied."); }
       if (user) {
+        const previousCount = Number(shareCounts[active.id] ?? active.share_count ?? 0);
+        setShareCounts((current) => ({ ...current, [active.id]: previousCount + 1 }));
         const { data, error: shareError } = await (supabase as any).rpc(
           "increment_user_media_post_shares", { target_post_id: active.id },
         );
-        if (shareError) toast.error("Shared, but the share count could not be updated.");
-        else if (typeof data === "number") setShareCounts((current) => ({ ...current, [active.id]: data }));
+        if (shareError) {
+          setShareCounts((current) => ({ ...current, [active.id]: previousCount }));
+          toast.error("Shared, but the share count could not be updated.");
+        } else if (typeof data === "number") setShareCounts((current) => ({ ...current, [active.id]: data }));
       }
     } catch (shareError) { if ((shareError as Error).name !== "AbortError") toast.error("Could not share video."); }
   }
