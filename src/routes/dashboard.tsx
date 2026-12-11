@@ -14,8 +14,7 @@ import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { CreatorStudio } from "@/components/nexora/CreatorStudio";
 import { formatCreatorTrafficSource, normalizeCreatorAttribution, type CreatorAttribution } from "@/lib/creator-analytics";
-import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
-import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { goBackOrFallback } from "@/lib/navigation-history";
 
 type DashboardTab = "Home" | "Performance" | "Content" | "Audience" | "Studio";
@@ -568,30 +567,27 @@ function Dashboard() {
         if (postId && !rawOwned.length) throw new Error("This content could not be found in your account.");
 
         // Resolve the same private Supabase Storage and Cloudflare R2 media
-        // references used by the feed before rendering Creator Studio previews.
-        const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(rawOwned);
-        const [mediaSigned, thumbnailSigned] = await Promise.all([
-          mediaPaths.length ? supabase.storage.from("post-media").createSignedUrls(mediaPaths, 3600) : Promise.resolve({ data: [] }),
-          thumbnailPaths.length ? supabase.storage.from("post-media").createSignedUrls(thumbnailPaths, 3600) : Promise.resolve({ data: [] }),
-        ]);
-        const mediaUrlByPath = createSignedStorageUrlMap(mediaSigned.data);
-        const thumbnailUrlByPath = createSignedStorageUrlMap(thumbnailSigned.data);
+        // references used by the feed, including fresh signatures for older posts.
         const owned = await Promise.all(rawOwned.map(async (post) => {
-          let mediaUrl = post.media_url && isHttpUrl(post.media_url)
-            ? post.media_url
-            : (post.media_storage_key || post.media_url ? mediaUrlByPath.get(post.media_storage_key || post.media_url || "") ?? null : null);
-          let thumbnailUrl = post.thumbnail_url && isHttpUrl(post.thumbnail_url)
-            ? post.thumbnail_url
-            : (post.thumbnail_storage_key || post.thumbnail_url ? thumbnailUrlByPath.get(post.thumbnail_storage_key || post.thumbnail_url || "") ?? null : null);
-
-          if (post.media_storage_provider === "r2") {
-            mediaUrl = await getFreshR2MediaPlaybackUrl(post.id, "media") ?? null;
-          }
-          if (post.thumbnail_storage_provider === "r2") {
-            thumbnailUrl = await getFreshR2MediaPlaybackUrl(post.id, "thumbnail") ?? null;
-          }
-
-          return { ...post, media_url: mediaUrl, thumbnail_url: thumbnailUrl };
+          const [mediaUrl, thumbnailUrl] = await Promise.all([
+            resolvePostMediaAsset({
+              postId: post.id,
+              asset: "media",
+              value: post.media_url,
+              storageKey: post.media_storage_key,
+              provider: post.media_storage_provider,
+              expiresIn: 3600,
+            }),
+            resolvePostMediaAsset({
+              postId: post.id,
+              asset: "thumbnail",
+              value: post.thumbnail_url,
+              storageKey: post.thumbnail_storage_key,
+              provider: post.thumbnail_storage_provider,
+              expiresIn: 3600,
+            }),
+          ]);
+          return { ...post, media_url: mediaUrl ?? null, thumbnail_url: thumbnailUrl ?? mediaUrl ?? null };
         }));
         if (cancelled) return;
         setInsightPosts(owned);
