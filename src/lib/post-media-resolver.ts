@@ -20,7 +20,7 @@ export function firstPostMediaValue(value: string | null | undefined): string | 
 
 function storageKeyFromSupabaseUrl(value: string | undefined): string | undefined {
   if (!value) return undefined;
-  const match = value.match(/\\/storage\\/v1\\/object\\/(?:sign|public)\\/post-media\\/([^?]+)/i);
+  const match = value.match(/\/storage\/v1\/object\/(?:sign|public)\/post-media\/([^?]+)/i);
   if (!match?.[1]) return undefined;
   try { return decodeURIComponent(match[1]); } catch { return match[1]; }
 }
