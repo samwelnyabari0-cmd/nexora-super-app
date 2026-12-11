@@ -260,7 +260,6 @@ function PublicProfile({
     if (!asset || !failedUrl) return;
     const provider =
       asset === "media" ? post.media_storage_provider : post.thumbnail_storage_provider;
-    if (!provider && !post.media_storage_key && !post.thumbnail_storage_key) return;
     const attemptKey = `${post.id}:${asset}:${failedUrl}`;
     if (attemptedMediaRefresh.current.has(attemptKey)) return;
     attemptedMediaRefresh.current.add(attemptKey);
