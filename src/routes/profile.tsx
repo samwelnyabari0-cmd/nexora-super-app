@@ -37,6 +37,7 @@ import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { Switch } from "@/components/ui/switch";
 import { PostCard } from "@/components/nexora/PostCard";
+import { OwnCollabsGrid } from "@/components/nexora/OwnCollabsGrid";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
 import { useStrictMediaItems, type StrictFeedType } from "@/components/nexora/StrictMediaFeed";
@@ -625,6 +626,8 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
 
     toast.success("Content deleted.");
   }
+
+  if (tab === "collabs") return <OwnCollabsGrid />;
 
   return (
     <>

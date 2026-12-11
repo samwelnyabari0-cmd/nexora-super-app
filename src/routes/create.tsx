@@ -25,6 +25,7 @@ import { createMediaPoster } from "@/lib/media-poster";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getMediaAspectRatioValue, normalizeMediaFraming, type MediaFrameRatio } from "@/lib/media-framing";
 import { CaptionField, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
+import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
@@ -80,6 +81,7 @@ function Create() {
   const [storageUsage, setStorageUsage] = useState<{ used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number } | null>(null);
   const [profileAccountType, setProfileAccountType] = useState<string | null>(null);
   const [isMatchReaction, setIsMatchReaction] = useState(false);
+  const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
   const accept = CONTENT_TYPES.find((c) => c.id === contentType)?.accept || "image/*,video/*";
   const input = useRef<HTMLInputElement>(null);
   const publishFormRef = useRef<HTMLFormElement>(null);
@@ -221,6 +223,7 @@ function Create() {
     setFocalY(50);
     setZoom(1);
     setDominantColor("#171717");
+    setSelectedCollaboratorIds([]);
     setError("");
   };
   const handleCapture = (url: string, type: string) => {
@@ -849,6 +852,23 @@ const previewFilter =
               }
             }
 
+            let collabInvitesSent = true;
+            if (selectedCollaboratorIds.length > 0) {
+              const inviteRows = selectedCollaboratorIds.map((collaboratorId) => ({
+                post_id: savedPost.id,
+                collaborator_id: collaboratorId,
+                invited_by: user.id,
+                status: "pending",
+              }));
+              const { error: inviteError } = await (supabase as any)
+                .from("user_media_post_collaborators")
+                .insert(inviteRows);
+              if (inviteError) {
+                collabInvitesSent = false;
+                console.error("Post published but collaborator invitations failed:", inviteError);
+              }
+            }
+
             createPost(
               {
                 caption: caption.trim(),
@@ -875,7 +895,8 @@ const previewFilter =
 
             const { data: refreshedUsage } = await (supabase as any).rpc("get_my_account_storage_usage");
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
-            notify("Post published", "Your post is saved to your account.");
+            notify("Post published", collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
+            setSelectedCollaboratorIds([]);
             void nav({ to: "/" });
             
           }}
@@ -908,6 +929,9 @@ const previewFilter =
               className="w-full rounded-lg border bg-card px-3 py-2"
             />
           </label>
+          {(contentType === "post" || contentType === "reel") && user?.id && (
+            <CollabInvitePicker userId={user.id} selectedIds={selectedCollaboratorIds} onChange={setSelectedCollaboratorIds} />
+          )}
           <label className="flex items-start gap-3 rounded-xl border bg-card p-3 text-sm">
             <input
               type="checkbox"

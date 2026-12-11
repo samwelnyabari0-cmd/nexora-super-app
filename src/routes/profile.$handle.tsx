@@ -139,6 +139,7 @@ function PublicProfile({
   const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
   const [savedPostIds, setSavedPostIds] = useState<string[]>([]);
   const [repostedPostIds, setRepostedPostIds] = useState<string[]>([]);
+  const [collaboratorsByPost, setCollaboratorsByPost] = useState<Record<string, Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>>>({});
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [engagementBusyIds, setEngagementBusyIds] = useState<string[]>([]);
   const [zoomedPostId, setZoomedPostId] = useState<string | null>(null);
@@ -183,6 +184,45 @@ function PublicProfile({
   const graph = useSocialGraph(profile?.id);
   const attemptedMediaRefresh = useRef(new Set<string>());
   const postIdsKey = posts.map((post) => post.id).join("|");
+  useEffect(() => {
+    let active = true;
+    const postIds = posts.filter((post) => post.content_type === "post" || post.content_type === "reel").map((post) => post.id);
+    if (!postIds.length) {
+      setCollaboratorsByPost({});
+      return;
+    }
+    void (async () => {
+      const { data: memberships, error } = await (supabase as any)
+        .from("user_media_post_collaborators")
+        .select("post_id, collaborator_id, invited_by")
+        .in("post_id", postIds)
+        .eq("status", "accepted");
+      if (error) {
+        console.warn("Could not load Collabs co-authors:", error.message);
+        return;
+      }
+      const ids = [...new Set((memberships ?? []).flatMap((row: { collaborator_id: string; invited_by: string }) => [row.invited_by, row.collaborator_id]))];
+      const { data: profiles, error: profilesError } = ids.length
+        ? await (supabase as any).rpc("get_post_author_profiles", { target_user_ids: ids })
+        : { data: [], error: null };
+      if (!active) return;
+      if (profilesError) {
+        console.warn("Could not resolve Collabs co-author profiles:", profilesError.message);
+        return;
+      }
+      const byId = new Map((profiles ?? []).map((person: { id: string }) => [person.id, person]));
+      const next: Record<string, Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>> = {};
+      for (const membership of memberships ?? []) {
+        const people = [membership.invited_by, membership.collaborator_id]
+          .map((id: string) => byId.get(id))
+          .filter(Boolean) as Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>;
+        next[membership.post_id] = [...new Map([...(next[membership.post_id] ?? []), ...people].map((person) => [person.id, person])).values()];
+      }
+      setCollaboratorsByPost(next);
+    })();
+    return () => { active = false; };
+  }, [postIdsKey]);
+
 
   useEffect(() => {
     let active = true;
@@ -326,22 +366,37 @@ function PublicProfile({
               : tab === "collabs"
                 ? "collab"
                 : "post";
-        const { data: rows, error: postsError } = await (supabase as any)
-          .from("user_media_posts")
-          .select(
-            "id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count",
-          )
-          .eq("user_id", found.id)
-          .in(
-            "content_type",
-            tab === "posts"
-              ? ["post", "reel", "video", "collab"]
-              : tab === "reels"
-                ? ["reel", "video"]
-                : [strictType],
-          )
-          .order("created_at", { ascending: false })
-          .range(page * 60, page * 60 + 59);
+        let rows: any[] | null = null;
+        let postsError: any = null;
+        if (tab === "collabs") {
+          const { data: memberships, error: membershipError } = await (supabase as any)
+            .from("user_media_post_collaborators")
+            .select("post_id")
+            .eq("status", "accepted")
+            .or(`collaborator_id.eq.${found.id},invited_by.eq.${found.id}`)
+            .order("created_at", { ascending: false });
+          if (membershipError) postsError = membershipError;
+          else {
+            const postIds = [...new Set((memberships ?? []).map((item: { post_id: string }) => item.post_id))];
+            if (postIds.length) {
+              const result = await (supabase as any).from("user_media_posts")
+                .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count")
+                .in("id", postIds).in("content_type", ["post", "reel"])
+                .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
+              rows = result.data;
+              postsError = result.error;
+            } else rows = [];
+          }
+        } else {
+          const result = await (supabase as any)
+            .from("user_media_posts")
+            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count")
+            .eq("user_id", found.id)
+            .in("content_type", tab === "posts" ? ["post", "reel", "video", "collab"] : tab === "reels" ? ["reel", "video"] : [strictType])
+            .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
+          rows = result.data;
+          postsError = result.error;
+        }
         if (cancelled) return;
         if (postsError) {
           setError("Posts are temporarily unavailable.");
@@ -508,17 +563,17 @@ function PublicProfile({
       case "videos":
         return posts.filter((post) => post.content_type === "video");
       case "collabs":
-        return posts.filter((post) => post.content_type === "collab");
+        return posts.filter((post) => Boolean(collaboratorsByPost[post.id]?.length));
       case "reposts":
         return [];
       default:
         return posts;
     }
-  }, [posts, tab]);
+  }, [posts, tab, collaboratorsByPost]);
 
   const totalLikes = posts.reduce((total, post) => total + post.likes, 0);
   const totalShares = posts.reduce((total, post) => total + post.shares, 0);
-  const totalCollabs = posts.filter((post) => post.content_type === "collab").length; 
+  const totalCollabs = Object.keys(collaboratorsByPost).length; 
 if (loading) {
     return (
       <div className="mx-auto max-w-3xl space-y-2 p-4 text-sm text-muted-foreground" role="status">
@@ -967,7 +1022,7 @@ if (loading) {
             onChange={(nextTab) => {
               setProfileTab(nextTab);
               setPage(0);
-              setTab(nextTab === "reels" ? "reels" : "posts");
+              setTab(nextTab === "reels" ? "reels" : nextTab === "collabs" ? "collabs" : "posts");
             }}
           />
 
@@ -1120,7 +1175,11 @@ if (loading) {
                   {post.media_type?.startsWith("video/") && (
                     <Video className="absolute right-2 top-2 h-4 w-4 text-white drop-shadow" />
                   )}
-                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/30 to-transparent p-1.5 text-[10px] text-slate-100">
+                  {collaboratorsByPost[post.id]?.length ? (
+                    <span className="absolute left-1.5 top-1.5 max-w-[90%] truncate rounded-full bg-black/75 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">
+                      Collab · {collaboratorsByPost[post.id].map((person) => "@" + (person.handle ?? "creator")).join(" & ")}
+                    </span>
+                  ) : null}\n                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/30 to-transparent p-1.5 text-[10px] text-slate-100">
                     <span>
                       <Heart className="mr-0.5 inline h-3 w-3 text-pink-400" />
                       {compactCount(post.likes)}
@@ -1224,6 +1283,17 @@ if (loading) {
                     {formatRelativeTime(post.created_at)}
                   </time>
                 </div>
+                {collaboratorsByPost[post.id]?.length ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-white/75">
+                    <span className="font-semibold">With</span>
+                    {collaboratorsByPost[post.id].map((person) => (
+                      <Link key={person.id} to="/u/$userId" reloadDocument params={{ userId: person.id }} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 hover:bg-white/20">
+                        <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={20} />
+                        @{person.handle ?? person.id.slice(0, 8)}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
                 {post.caption && (
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-white">
                     {post.caption}
