@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Heart, MessageCircle, Share2, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
-import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { resolvePostMediaPreview } from "@/lib/post-media-resolver";
 
 type Author = { id: string; handle: string | null; display_name: string | null; avatar_url: string | null };
 type Item = { id: string; user_id: string; caption: string | null; content_type: "post" | "reel"; media_type: string | null; mediaSrc?: string; like_count: number; comment_count: number; share_count: number; authors: Author[]; canLeave: boolean };
@@ -28,12 +28,15 @@ export function OwnCollabsGrid() {
       if (profilesError) throw profilesError;
       const byId = new Map((profiles ?? []).map((person: Author) => [person.id, person]));
       const hydrated = await Promise.all((rows ?? []).map(async (row: any) => {
-        let mediaSrc: string | undefined;
-        if (row.media_storage_provider === "r2") mediaSrc = await getFreshR2MediaPlaybackUrl(row.id, "media");
-        else if (row.media_url && row.media_url.startsWith("http")) mediaSrc = row.media_url;
-        else if (row.media_url || row.media_storage_key) { const { data } = await supabase.storage.from("post-media").createSignedUrl(row.media_storage_key || row.media_url, 900); mediaSrc = data?.signedUrl; }
-        if (!mediaSrc && row.thumbnail_storage_provider === "r2") mediaSrc = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
-        else if (!mediaSrc && row.thumbnail_url?.startsWith("http")) mediaSrc = row.thumbnail_url;
+        const { previewSrc: mediaSrc } = await resolvePostMediaPreview({
+          postId: row.id,
+          mediaUrl: row.media_url,
+          mediaStorageKey: row.media_storage_key,
+          mediaStorageProvider: row.media_storage_provider,
+          thumbnailUrl: row.thumbnail_url,
+          thumbnailStorageKey: row.thumbnail_storage_key,
+          thumbnailStorageProvider: row.thumbnail_storage_provider,
+        });
         const postMemberships = (memberships ?? []).filter((entry: { post_id: string }) => entry.post_id === row.id);
         const ids = [...new Set(postMemberships.flatMap((entry: { collaborator_id: string; invited_by: string }) => [entry.invited_by, entry.collaborator_id]))];
         return { ...row, mediaSrc, authors: ids.map((id: string) => byId.get(id)).filter(Boolean) as Author[], canLeave: postMemberships.some((entry: { collaborator_id: string }) => entry.collaborator_id === user.id) };
