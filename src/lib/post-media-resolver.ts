@@ -27,7 +27,7 @@ export async function resolvePostMediaAsset(args: {
   expiresIn?: number;
 }): Promise<string | undefined> {
   const source = firstPostMediaValue(args.value);
-  const storageKey = args.storageKey || source;
+  const storageKey = args.storageKey || (source && !/^https?:\/\//i.test(source) ? source : undefined);
 
   if (args.provider === "r2") {
     const fresh = await getFreshR2MediaPlaybackUrl(args.postId, args.asset);
