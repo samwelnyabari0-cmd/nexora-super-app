@@ -28,7 +28,10 @@ export function createFeedVideoPlaybackCoordinator() {
     let next: HTMLVideoElement | null = null;
     let highestRatio = -1;
     for (const [video, entry] of entries) {
-      if (entry.ratio >= FEED_VIDEO_ACTIVE_THRESHOLD && (next === null || entry.ratio > highestRatio)) {
+      if (
+        entry.ratio >= FEED_VIDEO_ACTIVE_THRESHOLD &&
+        (next === null || entry.ratio > highestRatio)
+      ) {
         next = video;
         highestRatio = entry.ratio;
       }
