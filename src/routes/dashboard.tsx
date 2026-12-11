@@ -22,7 +22,6 @@ type PerformanceMetric = "views" | "interactions";
 type ContentSort = "latest" | "views" | "likes" | "comments" | "interactions" | "shares" | "retention";
 type ContentFormat = "All" | "Reels" | "Videos" | "Posts" | "Live";
 type DailyPoint = { date: string; count: number };
-const isHttpUrl = (value: string) => value.startsWith("https://") || value.startsWith("http://");
 
 type InsightPost = { id: string; caption: string | null; content_type: string; media_type?: string | null; created_at: string; view_count: number | null; like_count: number | null; comment_count: number | null; share_count: number | null; thumbnail_url?: string | null; media_url?: string | null; media_storage_provider?: string | null; media_storage_key?: string | null; thumbnail_storage_provider?: string | null; thumbnail_storage_key?: string | null; completion_count?: number | null; duration_seconds?: number | null };
 type FormatPerformance = { label: string; engagements: number; posts: number; icon: typeof Play };
