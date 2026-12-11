@@ -42,7 +42,13 @@ import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/po
 import type { CreatorAnalyticsSource } from "@/lib/creator-analytics";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { profilePathForUser } from "@/lib/profile-navigation";
-import { FEED_VIDEO_ACTIVE_THRESHOLD, shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
+import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
+import {
+  registerFeedVideo,
+  requestFeedVideoPlayback,
+  setFeedVideoReducedMotion,
+  updateFeedVideoVisibility,
+} from "@/lib/feed-video-playback";
 
 export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; analyticsSource?: CreatorAnalyticsSource }) {
   const { liked, saved, reposted, toggleLike, toggleSave, repost, deletePost, addComment, passport } =
@@ -92,17 +98,25 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   };
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
+    if (!video) return;
+    const unregister = registerFeedVideo(video, videoMuted);
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    setFeedVideoReducedMotion(Boolean(motionQuery?.matches));
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      setFeedVideoReducedMotion(event.matches);
+    };
+    motionQuery?.addEventListener?.("change", handleMotionChange);
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
-      if (entry.isIntersecting && entry.intersectionRatio >= FEED_VIDEO_ACTIVE_THRESHOLD) {
-        video.muted = videoMuted;
-        void video.play().catch(() => undefined);
-      } else video.pause();
-    }, { threshold: [0, FEED_VIDEO_ACTIVE_THRESHOLD, 1] });
-    observer.observe(video);
-    return () => { observer.disconnect(); video.pause(); };
+      updateFeedVideoVisibility(video, entry.isIntersecting ? entry.intersectionRatio : 0, videoMuted);
+    }, { threshold: [0, 0.55, 0.7, 1] });
+    observer?.observe(video);
+    return () => {
+      observer?.disconnect();
+      motionQuery?.removeEventListener?.("change", handleMotionChange);
+      unregister();
+    };
   }, [displayedMediaSource, videoMuted]);
 
 
@@ -378,7 +392,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             onEnded={() => { if (post.kind === "short") setVideoEnded(true); }}
             onClick={(event) => {
               const video = event.currentTarget;
-              if (video.paused) void video.play().catch(() => undefined);
+              if (video.paused) requestFeedVideoPlayback(video, videoMuted);
               else video.pause();
             }}
             className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
@@ -389,11 +403,11 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             }} />
           <button type="button" onClick={() => setVideoMuted((muted) => !muted)}
             aria-label={videoMuted ? "Unmute video" : "Mute video"}
-            className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-full bg-black/65 text-white backdrop-blur">
+            className="feed-video-mute-control absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-black/75 text-white shadow-lg backdrop-blur focus-visible:ring-2 focus-visible:ring-white">
             {videoMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
           </button>
           {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
-          {videoEnded && post.kind === "short" && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 p-5 text-center text-white backdrop-blur-sm"><p className="text-lg font-semibold">You’ve reached the end</p><button type="button" onClick={() => { window.location.href = "/reels"; }} className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">Watch more reels</button><button type="button" onClick={() => { const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }} className="rounded-full border border-white/70 px-5 py-2 text-sm font-medium">Watch again</button></div>}
+          {videoEnded && post.kind === "short" && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 p-5 text-center text-white backdrop-blur-sm"><p className="text-lg font-semibold">You’ve reached the end</p><button type="button" onClick={() => { window.location.href = "/reels"; }} className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">Watch more reels</button><button type="button" onClick={() => { const video = videoRef.current; if (video) { video.currentTime = 0; requestFeedVideoPlayback(video, videoMuted); } }} className="rounded-full border border-white/70 px-5 py-2 text-sm font-medium">Watch again</button></div>}
           {post.kind === "short" && (
             <button type="button" onClick={() => { window.location.href = "/reels?post=" + encodeURIComponent(post.id); }}
               aria-label="Open Reel full screen"
