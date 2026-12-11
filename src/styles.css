@@ -288,3 +288,17 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     transition-duration: 0ms;
   }
 }
+
+
+/* Keep feed video controls comfortably tappable on touch screens. */
+.feed-video-mute-control {
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-video-mute-control {
+    transition: none !important;
+  }
+}
