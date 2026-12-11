@@ -183,6 +183,11 @@ Deno.serve(async (req: Request) => {
       await deleteRows(admin, table, column, user.id);
     }
 
+    // Follow analytics has no Auth foreign keys so it can survive the follow-delete trigger safely;
+    // remove both sides explicitly during account deletion.
+    await deleteRows(admin, "creator_follow_events", "creator_id", user.id);
+    await deleteRows(admin, "creator_follow_events", "follower_id", user.id);
+
     // Remove user-authored media and account-scoped activity not covered by Auth cascades.
     for (const [table, column] of [
       ["user_media_posts", "user_id"],
