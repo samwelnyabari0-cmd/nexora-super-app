@@ -1,3 +1,5 @@
+export type CreatorAnalyticsSource = "home_feed" | "reels" | "explore" | "search" | "profile" | "external" | "videos" | "unknown";
+
 export type CreatorTrafficSource = {
   source: string;
   views: number;
