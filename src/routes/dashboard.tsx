@@ -724,7 +724,7 @@ function Dashboard() {
               <h3 className="text-xs font-semibold">This post’s traffic sources</h3>
               {insightPostAttribution?.traffic_sources.length ? (
                 <div className="mt-2 space-y-2">
-                  {insightPostAttribution!.traffic_sources.map((source) => (
+                  {insightPostAttribution.traffic_sources.map((source) => (
                     <div key={source.source} className="flex items-center justify-between gap-3 text-[11px]">
                       <span className="text-white/65">{formatCreatorTrafficSource(source.source)}</span>
                       <span className="tabular-nums text-white/50">{compact(source.views)} views</span>
