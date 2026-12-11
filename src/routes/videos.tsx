@@ -64,6 +64,7 @@ function Videos() {
   const [saved, setSaved] = useState<string[]>([]);
   const [reposted, setReposted] = useState<string[]>([]);
   const [repostCounts, setRepostCounts] = useState<Record<string, number>>({});
+  const [shareCounts, setShareCounts] = useState<Record<string, number>>({});
   const [creatorProfiles, setCreatorProfiles] = useState<Record<string, { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }>>({});
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -73,6 +74,21 @@ function Videos() {
   const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
   const qualifiedViewsRef = useRef(new Set<string>());
+  useEffect(() => {
+    const channel = supabase
+      .channel(`videos-engagement-counts-${user?.id ?? "guest"}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "user_media_posts" }, (payload: any) => {
+        const row = payload.new;
+        if (!row?.id) return;
+        setLikeCounts((current) => ({ ...current, [row.id]: Number(row.like_count ?? 0) }));
+        setCommentCounts((current) => ({ ...current, [row.id]: Number(row.comment_count ?? 0) }));
+        setShareCounts((current) => ({ ...current, [row.id]: Number(row.share_count ?? 0) }));
+        setRepostCounts((current) => ({ ...current, [row.id]: Number(row.repost_count ?? 0) }));
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
 
   useEffect(() => {
     setActiveId(requestedPostId ?? null);
@@ -223,7 +239,7 @@ function Videos() {
     setReposted((current) => wasReposted
       ? current.filter((id) => id !== postId)
       : [...current, postId]);
-    const { error: repostError } = await (supabase as any).rpc(
+    const { data: updatedCount, error: repostError } = await (supabase as any).rpc(
       wasReposted ? "unrepost_user_media_post" : "repost_user_media_post",
       { target_post_id: postId },
     );
@@ -233,11 +249,8 @@ function Videos() {
         : current.filter((id) => id !== postId));
       return toast.error("Could not update your repost.");
     }
-    // The RPC returns the canonical aggregate count; use it for the active item.
-    const { data: latestCount, error: countError } = await (supabase as any)
-      .from("user_media_posts").select("repost_count").eq("id", postId).maybeSingle();
-    if (!countError && typeof latestCount?.repost_count === "number") {
-      setRepostCounts((current) => ({ ...current, [postId]: latestCount.repost_count }));
+    if (typeof updatedCount === "number") {
+      setRepostCounts((current) => ({ ...current, [postId]: updatedCount }));
     }
     toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
@@ -247,7 +260,13 @@ function Videos() {
     try {
       if (navigator.share) await navigator.share({ title: "NEXORA Video", text: active.caption || "Watch this video", url });
       else { await navigator.clipboard.writeText(url); toast.success("Video link copied."); }
-      if (user) await (supabase as any).rpc("increment_user_media_post_shares", { target_post_id: active.id });
+      if (user) {
+        const { data, error: shareError } = await (supabase as any).rpc(
+          "increment_user_media_post_shares", { target_post_id: active.id },
+        );
+        if (shareError) toast.error("Shared, but the share count could not be updated.");
+        else if (typeof data === "number") setShareCounts((current) => ({ ...current, [active.id]: data }));
+      }
     } catch (shareError) { if ((shareError as Error).name !== "AbortError") toast.error("Could not share video."); }
   }
   function downloadVideo() {
@@ -310,7 +329,7 @@ function Videos() {
             <div aria-label="Video actions" className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto border-y py-3">
               <button type="button" onClick={() => void toggleLike(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${liked.includes(active.id) ? "text-primary" : ""}`}><Heart className={`h-4 w-4 ${liked.includes(active.id) ? "fill-current" : ""}`} /> {Number(likeCounts[active.id] ?? active.like_count ?? 0).toLocaleString()} Like</button>
               <button type="button" onClick={() => setCommentsOpen((open) => !open)} aria-label="Open comments" aria-expanded={commentsOpen} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><MessageCircle className="h-4 w-4" /> {Number(commentCounts[active.id] ?? active.comment_count ?? 0).toLocaleString()} Comments</button>
-              <button type="button" onClick={() => void shareVideo()} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Share2 className="h-4 w-4" /> Share</button>
+              <button type="button" onClick={() => void shareVideo()} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Share2 className="h-4 w-4" /> Share {Number(shareCounts[active.id] ?? active.share_count ?? 0)}</button>
               <button type="button" onClick={downloadVideo} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Download className="h-4 w-4" /> Download</button>
               <button type="button" onClick={() => void saveActiveOffline()} disabled={savingOffline} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60"><Download className="h-4 w-4" /> {savingOffline ? "Saving…" : "Save offline"}</button>
               <button type="button" onClick={() => setAutoPlayNext((enabled) => !enabled)} aria-pressed={autoPlayNext} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${autoPlayNext ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}><ListVideo className="h-4 w-4" /> Auto-play next {autoPlayNext ? "On" : "Off"}</button>
