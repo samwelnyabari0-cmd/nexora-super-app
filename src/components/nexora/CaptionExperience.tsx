@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export const NEXORA_CAPTION_MAX_LENGTH = 2200;
 
@@ -34,6 +34,7 @@ export function CaptionField({
   placeholder?: string;
   className?: string;
 }) {
+  const counterId = useId();
   return (
     <div className="space-y-1.5">
       <textarea
@@ -43,9 +44,9 @@ export function CaptionField({
         rows={rows}
         placeholder={placeholder}
         className={className}
-        aria-describedby="nexora-caption-counter"
+        aria-describedby={counterId}
       />
-      <p id="nexora-caption-counter" className="text-right text-[11px] text-muted-foreground" aria-live="polite">
+      <p id={counterId} className="text-right text-[11px] text-muted-foreground" aria-live="polite">
         {value.length.toLocaleString()} / {NEXORA_CAPTION_MAX_LENGTH.toLocaleString()}
       </p>
     </div>
