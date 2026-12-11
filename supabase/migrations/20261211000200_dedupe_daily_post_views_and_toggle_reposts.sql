@@ -1,12 +1,23 @@
 -- Count one qualified view per signed-in viewer per post per UTC day.
 -- Older versions counted every player callback, inflating counts on replays
 -- and when a screen mounted more than once.
-delete from public.user_media_post_views a
-using public.user_media_post_views b
-where a.post_id = b.post_id
-  and a.viewer_id = b.viewer_id
-  and a.viewed_on = b.viewed_on
-  and a.ctid > b.ctid;
+with duplicate_rows as (
+  delete from public.user_media_post_views a
+  using public.user_media_post_views b
+  where a.post_id = b.post_id
+    and a.viewer_id = b.viewer_id
+    and a.viewed_on = b.viewed_on
+    and a.ctid > b.ctid
+  returning a.post_id
+), duplicate_counts as (
+  select post_id, count(*)::integer as removed_count
+  from duplicate_rows
+  group by post_id
+)
+update public.user_media_posts p
+set view_count = greatest(0, coalesce(p.view_count, 0) - duplicate_counts.removed_count)
+from duplicate_counts
+where p.id = duplicate_counts.post_id;
 
 drop index if exists public.user_media_post_views_playback_id_key;
 create unique index if not exists user_media_post_views_unique_daily
