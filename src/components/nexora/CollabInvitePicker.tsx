@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Search, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 
 type Candidate = { id: string; handle: string | null; display_name: string | null; avatar_url: string | null };
 
