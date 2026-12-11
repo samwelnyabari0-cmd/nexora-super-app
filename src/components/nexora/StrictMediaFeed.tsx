@@ -97,7 +97,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
         } else {
           const query = (supabase as any)
             .from("user_media_posts")
-            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count")
+            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
             .eq("content_type", contentType)
             .eq("audience", "public")
             .order("created_at", { ascending: false })
@@ -109,9 +109,10 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
       } else {
         const { data: profileRows, error: profileError } = await (supabase as any)
           .from("user_media_posts")
-          .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count")
+          .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
           .eq("content_type", contentType)
           .eq("user_id", userId)
+          .eq("is_archived", false)
           .order("created_at", { ascending: false })
           .limit(48);
         data = profileRows;
@@ -179,6 +180,13 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
             share_count: Number(row.share_count ?? item.share_count ?? 0),
             repost_count: Number(row.repost_count ?? item.repost_count ?? 0),
             view_count: Number(row.view_count ?? item.view_count ?? 0),
+            is_pinned: Boolean(row.is_pinned ?? item.is_pinned),
+            hide_likes: Boolean(row.hide_likes ?? item.hide_likes),
+            hide_shares: Boolean(row.hide_shares ?? item.hide_shares),
+            comments_disabled: Boolean(row.comments_disabled ?? item.comments_disabled),
+            downloads_disabled: Boolean(row.downloads_disabled ?? item.downloads_disabled),
+            is_archived: Boolean(row.is_archived ?? item.is_archived),
+            partnership_label_enabled: Boolean(row.partnership_label_enabled ?? item.partnership_label_enabled),
           }));
         },
       )
