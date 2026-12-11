@@ -305,7 +305,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           maxHeight: "78svh",
         }}>
           <video ref={videoRef} src={displayedMediaSource} poster={post.thumbnailUrl} onPlay={(event) => {
-            if (user?.id) void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource);
+            if (user?.id) { void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource); void recordUserMediaPostImpression(post.mediaPostId || post.id, analyticsSource); }
             lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
             lastPlaybackSecond.current = event.currentTarget.currentTime;
           }}
