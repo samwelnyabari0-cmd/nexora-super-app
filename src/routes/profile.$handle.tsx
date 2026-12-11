@@ -149,9 +149,7 @@ function PublicProfile({
   const [collaboratorsByPost, setCollaboratorsByPost] = useState<Record<string, Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>>>({});
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [engagementBusyIds, setEngagementBusyIds] = useState<string[]>([]);
-  const [zoomedPostId, setZoomedPostId] = useState<string | null>(null);
   const postViewerRef = useRef<HTMLDivElement | null>(null);
-  const postViewerItemRefs = useRef<Record<string, HTMLElement | null>>({});
   useEffect(() => {
     const channel = supabase
       .channel(`profile-engagement-counts-${profile?.id ?? handle}`)
@@ -279,12 +277,6 @@ function PublicProfile({
     const match = posts.find((post) => post.id === requestedPostId);
     if (match) setSelectedPost(match);
   }, [loading, posts, requestedPostId]);
-
-  useEffect(() => {
-    if (!selectedPost) return;
-    setZoomedPostId(null);
-    postViewerItemRefs.current[selectedPost.id]?.scrollIntoView({ block: "start" });
-  }, [selectedPost?.id]);
 
   useEffect(() => {
     if (!selectedPost) return;
@@ -1286,7 +1278,7 @@ if (loading) {
             </button>
           </div>
 
-          {visiblePosts.map((post, index) => (
+          {visiblePosts.map((post) => (
             <ProfilePostDetail
               key={post.id}
               post={post}
