@@ -664,6 +664,9 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
         ) : (
           <div className="grid grid-cols-3 gap-1 pb-5">
             {activeItems.map((post, index) => {
+              const strictItem = strictItems.find((item) => item.id === post.id);
+              const previewSrc = strictItem?.thumbnailSrc || post.image;
+              const mediaSrc = strictItem?.mediaSrc || post.image;
               const isVideo =
                 post.kind === "short" ||
                 post.kind === "video" ||
@@ -679,23 +682,22 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border/70 bg-muted text-left shadow-sm transition hover:border-primary/40"
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
-                  {post.image ? (
-                    isVideo ? (
-                      <video
-                        src={post.image}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
-                    ) : (
-                      <img
-                        src={post.image}
-                        alt={post.caption || "NEXORA post"}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
-                    )
+                  {isVideo && mediaSrc ? (
+                    <video
+                      src={mediaSrc}
+                      poster={strictItem?.thumbnailSrc}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover transition group-hover:scale-105"
+                    />
+                  ) : previewSrc ? (
+                    <img
+                      src={previewSrc}
+                      alt={post.caption || "NEXORA post"}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition group-hover:scale-105"
+                    />
                   ) : (
                     <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/40 to-muted p-2 text-center text-xs">
                       {post.caption || "NEXORA post"}
