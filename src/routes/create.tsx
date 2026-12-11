@@ -303,6 +303,9 @@ const previewFilter =
         previewFilter={previewFilter}
         contentType={contentType}
         onContentTypeChange={(next) => next === "live" ? void nav({ to: "/live" }) : setContentType(next)}
+        userId={user?.id}
+        selectedCollaboratorIds={selectedCollaboratorIds}
+        onCollaboratorsChange={setSelectedCollaboratorIds}
         drafts={drafts.map((item) => ({ id: item.id, caption: item.caption }))}
         onRestoreDraft={(draftId) => void restoreDraft(draftId)}
         onCapture={handleCapture} onCaptureError={setError} onUploadFiles={uploadSelectedFiles}
