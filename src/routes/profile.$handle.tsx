@@ -544,18 +544,24 @@ if (loading) {
     if (engagementBusyIds.includes(post.id)) return;
     setEngagementBusyIds((current) => [...current, post.id]);
     const wasLiked = likedPostIds.includes(post.id);
+    const previousCount = Number(post.likes ?? 0);
+    const optimisticCount = Math.max(0, previousCount + (wasLiked ? -1 : 1));
+    setLikedPostIds((current) => wasLiked ? current.filter((id) => id !== post.id) : [...current, post.id]);
+    setPosts((current) => current.map((item) => item.id === post.id ? { ...item, likes: optimisticCount } : item));
+    setSelectedPost((current) => current?.id === post.id ? { ...current, likes: optimisticCount } : current);
     try {
       const { data, error: actionError } = await (supabase as any).rpc(
         wasLiked ? "unlike_user_media_post" : "like_user_media_post",
         { target_post_id: post.id },
       );
       if (actionError) throw actionError;
-      setLikedPostIds((current) => wasLiked ? current.filter((id) => id !== post.id) : [...current, post.id]);
-      if (typeof data === "number") {
-        setPosts((current) => current.map((item) => item.id === post.id ? { ...item, likes: data } : item));
-        setSelectedPost((current) => current?.id === post.id ? { ...current, likes: data } : current);
-      }
+      const finalCount = typeof data === "number" ? data : optimisticCount;
+      setPosts((current) => current.map((item) => item.id === post.id ? { ...item, likes: finalCount } : item));
+      setSelectedPost((current) => current?.id === post.id ? { ...current, likes: finalCount } : current);
     } catch {
+      setLikedPostIds((current) => wasLiked ? [...current, post.id] : current.filter((id) => id !== post.id));
+      setPosts((current) => current.map((item) => item.id === post.id ? { ...item, likes: previousCount } : item));
+      setSelectedPost((current) => current?.id === post.id ? { ...current, likes: previousCount } : current);
       toast.error("Could not update your like.");
     } finally {
       setEngagementBusyIds((current) => current.filter((id) => id !== post.id));
