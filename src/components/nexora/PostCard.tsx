@@ -44,6 +44,7 @@ import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-t
 import { profilePathForUser } from "@/lib/profile-navigation";
 import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
 import { CaptionField, CaptionText, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
+import { CollabCoauthorLine } from "@/components/nexora/CollabCoauthorLine";
 import {
   registerFeedVideo,
   requestFeedVideoPlayback,
@@ -344,6 +345,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   return (
     <article ref={cardRef} className={cn("media-feed-item w-full min-w-0 max-w-full overflow-hidden", isHomeFeed ? "rounded-none border-0 bg-transparent sm:rounded-3xl sm:border sm:bg-card" : "rounded-3xl border bg-card")}>
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
+      <CollabCoauthorLine postId={post.mediaPostId || post.id} currentUserId={user?.id} />
       {mediaSource && post.mediaType?.startsWith("video/") ? (
         <div onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
