@@ -35,3 +35,7 @@ export function appendUniqueFeedPosts<T extends { id: string }>(
 
   return [...current, ...additions];
 }
+
+export function shouldRotateFeedSession(eventType: string): boolean {
+  return eventType === "INSERT";
+}
