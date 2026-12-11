@@ -577,7 +577,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
 
   useEffect(() => {
-    if (selectedPost && user?.id && selectedPost.creatorId !== "me") void recordUserMediaPostView(selectedPost.id);
+    if (selectedPost && user?.id && selectedPost.creatorId !== "me") void recordUserMediaPostView(selectedPost.id, "profile");
   }, [selectedPost?.id, user?.id]);
 
   useEffect(() => {
