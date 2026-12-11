@@ -21,16 +21,16 @@ export function collectFeedStorageSigningPaths(rows: readonly FeedMediaSigningRo
   for (const row of rows) {
     if (
       row.media_storage_provider !== "r2" &&
-      row.media_url &&
-      !isPublicUrl(row.media_url)
+      (row.media_url || row.media_storage_key) &&
+      !isPublicUrl(row.media_url ?? "")
     ) {
       mediaPaths.add(row.media_storage_key || row.media_url);
     }
 
     if (
       row.thumbnail_storage_provider !== "r2" &&
-      row.thumbnail_url &&
-      !isPublicUrl(row.thumbnail_url)
+      (row.thumbnail_url || row.thumbnail_storage_key) &&
+      !isPublicUrl(row.thumbnail_url ?? "")
     ) {
       thumbnailPaths.add(row.thumbnail_storage_key || row.thumbnail_url);
     }
