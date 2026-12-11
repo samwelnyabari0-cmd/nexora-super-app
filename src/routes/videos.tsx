@@ -63,6 +63,8 @@ function Videos() {
   const [liked, setLiked] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
   const [reposted, setReposted] = useState<string[]>([]);
+  const [repostCounts, setRepostCounts] = useState<Record<string, number>>({});
+  const [shareCounts, setShareCounts] = useState<Record<string, number>>({});
   const [creatorProfiles, setCreatorProfiles] = useState<Record<string, { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }>>({});
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -71,6 +73,22 @@ function Videos() {
   const [autoPlayNext, setAutoPlayNext] = useState(true);
   const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
+  const qualifiedViewsRef = useRef(new Set<string>());
+  useEffect(() => {
+    const channel = supabase
+      .channel(`videos-engagement-counts-${user?.id ?? "guest"}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "user_media_posts" }, (payload: any) => {
+        const row = payload.new;
+        if (!row?.id) return;
+        setLikeCounts((current) => ({ ...current, [row.id]: Number(row.like_count ?? 0) }));
+        setCommentCounts((current) => ({ ...current, [row.id]: Number(row.comment_count ?? 0) }));
+        setShareCounts((current) => ({ ...current, [row.id]: Number(row.share_count ?? 0) }));
+        setRepostCounts((current) => ({ ...current, [row.id]: Number(row.repost_count ?? 0) }));
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
 
   useEffect(() => {
     setActiveId(requestedPostId ?? null);
@@ -153,6 +171,10 @@ function Videos() {
   }
   function trackVideoWatch(postId: string, video: HTMLVideoElement) {
     if (!user?.id) return;
+    if (video.currentTime >= 3 && !qualifiedViewsRef.current.has(postId)) {
+      qualifiedViewsRef.current.add(postId);
+      void recordUserMediaPostView(postId, "videos");
+    }
     const state = watchProgressRef.current.get(postId) ?? {
       lastPingSecond: Math.floor(video.currentTime),
       lastPlaybackSecond: video.currentTime,
@@ -188,9 +210,18 @@ function Videos() {
   async function toggleLike(postId: string) {
     if (!user) return toast.error("Sign in to like videos.");
     const wasLiked = liked.includes(postId);
-    const { data, error: likeError } = await (supabase as any).rpc(wasLiked ? "unlike_user_media_post" : "like_user_media_post", { target_post_id: postId });
-    if (likeError) return toast.error("Could not update your like.");
+    const previousCount = Number(likeCounts[postId] ?? items.find((item) => item.id === postId)?.like_count ?? 0);
     setLiked((current) => wasLiked ? current.filter((id) => id !== postId) : [...current, postId]);
+    setLikeCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasLiked ? -1 : 1)) }));
+    const { data, error: likeError } = await (supabase as any).rpc(
+      wasLiked ? "unlike_user_media_post" : "like_user_media_post",
+      { target_post_id: postId },
+    );
+    if (likeError) {
+      setLiked((current) => wasLiked ? [...current, postId] : current.filter((id) => id !== postId));
+      setLikeCounts((current) => ({ ...current, [postId]: previousCount }));
+      return toast.error("Could not update your like.");
+    }
     if (typeof data === "number") setLikeCounts((current) => ({ ...current, [postId]: data }));
   }
   async function toggleSave(postId: string) {
@@ -204,10 +235,27 @@ function Videos() {
   }
   async function repostVideo(postId: string) {
     if (!user) return toast.error("Sign in to repost.");
-    if (reposted.includes(postId)) return toast.error("You have already reposted this video.");
-    const { error: repostError } = await (supabase as any).rpc("repost_user_media_post", { target_post_id: postId });
-    if (repostError) return toast.error("Could not repost this video.");
-    setReposted((current) => [...current, postId]);
+    const wasReposted = reposted.includes(postId);
+    const previousCount = Number(repostCounts[postId] ?? items.find((item) => item.id === postId)?.repost_count ?? 0);
+    setReposted((current) => wasReposted
+      ? current.filter((id) => id !== postId)
+      : [...current, postId]);
+    setRepostCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasReposted ? -1 : 1)) }));
+    const { data: updatedCount, error: repostError } = await (supabase as any).rpc(
+      wasReposted ? "unrepost_user_media_post" : "repost_user_media_post",
+      { target_post_id: postId },
+    );
+    if (repostError) {
+      setReposted((current) => wasReposted
+        ? [...current, postId]
+        : current.filter((id) => id !== postId));
+      setRepostCounts((current) => ({ ...current, [postId]: previousCount }));
+      return toast.error("Could not update your repost.");
+    }
+    if (typeof updatedCount === "number") {
+      setRepostCounts((current) => ({ ...current, [postId]: updatedCount }));
+    }
+    toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
   async function shareVideo() {
     if (!active) return;
@@ -215,7 +263,17 @@ function Videos() {
     try {
       if (navigator.share) await navigator.share({ title: "NEXORA Video", text: active.caption || "Watch this video", url });
       else { await navigator.clipboard.writeText(url); toast.success("Video link copied."); }
-      if (user) await (supabase as any).rpc("increment_user_media_post_shares", { target_post_id: active.id });
+      if (user) {
+        const previousCount = Number(shareCounts[active.id] ?? active.share_count ?? 0);
+        setShareCounts((current) => ({ ...current, [active.id]: previousCount + 1 }));
+        const { data, error: shareError } = await (supabase as any).rpc(
+          "increment_user_media_post_shares", { target_post_id: active.id },
+        );
+        if (shareError) {
+          setShareCounts((current) => ({ ...current, [active.id]: previousCount }));
+          toast.error("Shared, but the share count could not be updated.");
+        } else if (typeof data === "number") setShareCounts((current) => ({ ...current, [active.id]: data }));
+      }
     } catch (shareError) { if ((shareError as Error).name !== "AbortError") toast.error("Could not share video."); }
   }
   function downloadVideo() {
@@ -263,7 +321,7 @@ function Videos() {
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
             <div className="aspect-video">
-              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) { void recordUserMediaPostView(active.id, "videos"); void recordUserMediaPostImpression(active.id, "videos"); } const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
+              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostImpression(active.id, "videos"); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
             </div>
           </div>
           <div className="space-y-3">
@@ -278,12 +336,12 @@ function Videos() {
             <div aria-label="Video actions" className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto border-y py-3">
               <button type="button" onClick={() => void toggleLike(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${liked.includes(active.id) ? "text-primary" : ""}`}><Heart className={`h-4 w-4 ${liked.includes(active.id) ? "fill-current" : ""}`} /> {Number(likeCounts[active.id] ?? active.like_count ?? 0).toLocaleString()} Like</button>
               <button type="button" onClick={() => setCommentsOpen((open) => !open)} aria-label="Open comments" aria-expanded={commentsOpen} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><MessageCircle className="h-4 w-4" /> {Number(commentCounts[active.id] ?? active.comment_count ?? 0).toLocaleString()} Comments</button>
-              <button type="button" onClick={() => void shareVideo()} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Share2 className="h-4 w-4" /> Share</button>
+              <button type="button" onClick={() => void shareVideo()} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Share2 className="h-4 w-4" /> Share {Number(shareCounts[active.id] ?? active.share_count ?? 0)}</button>
               <button type="button" onClick={downloadVideo} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Download className="h-4 w-4" /> Download</button>
               <button type="button" onClick={() => void saveActiveOffline()} disabled={savingOffline} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60"><Download className="h-4 w-4" /> {savingOffline ? "Saving…" : "Save offline"}</button>
               <button type="button" onClick={() => setAutoPlayNext((enabled) => !enabled)} aria-pressed={autoPlayNext} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${autoPlayNext ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}><ListVideo className="h-4 w-4" /> Auto-play next {autoPlayNext ? "On" : "Off"}</button>
               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium text-muted-foreground"><Eye className="h-4 w-4" /> {Number(active.view_count ?? 0).toLocaleString()} views</span>
-              <button type="button" onClick={() => void repostVideo(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${reposted.includes(active.id) ? "text-emerald-600" : ""}`}><Repeat2 className="h-4 w-4" /> Repost</button>
+              <button type="button" onClick={() => void repostVideo(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${reposted.includes(active.id) ? "text-emerald-600" : ""}`}><Repeat2 className="h-4 w-4" /> Repost {Number(repostCounts[active.id] ?? active.repost_count ?? 0)}</button>
               <button type="button" onClick={() => void toggleSave(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${saved.includes(active.id) ? "text-amber-600" : ""}`}><Bookmark className="h-4 w-4" /> {saved.includes(active.id) ? "Saved" : "Save"}</button>
             </div>
             <MediaComments postId={active.id} open={commentsOpen} onClose={() => setCommentsOpen(false)} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [active.id]: count }))} />

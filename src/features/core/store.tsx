@@ -25,6 +25,7 @@ import {
   likePost,
   repostPost,
   sharePost,
+  unrepostPost,
   unlikePost,
 } from "@/lib/social-activity";
 import {
@@ -848,24 +849,30 @@ if (bookmarkError) {
           return;
         }
 
-        if (reposted.has(id)) {
-          toast("You already reposted this post.");
-          return;
-        }
+        const wasReposted = reposted.has(id);
+        setReposted((current) => {
+          const next = new Set(current);
+          if (wasReposted) next.delete(id);
+          else next.add(id);
+          return next;
+        });
 
         try {
-          const updatedCount = await repostPost(id);
-
-          setReposted((current) => new Set(current).add(id));
+          const updatedCount = wasReposted ? await unrepostPost(id) : await repostPost(id);
           setPosts((ps) =>
             ps.map((p) =>
               p.id === id ? { ...p, reposts: updatedCount } : p,
             ),
           );
-
-          toast.success("Reposted to your followers");
-          emit("post.repost", id);
+          toast.success(wasReposted ? "Repost removed" : "Reposted to your followers");
+          emit(wasReposted ? "post.unrepost" : "post.repost", id);
         } catch {
+          setReposted((current) => {
+            const next = new Set(current);
+            if (wasReposted) next.add(id);
+            else next.delete(id);
+            return next;
+          });
           toast.error("Repost could not be saved. Please try again.");
         }
       },

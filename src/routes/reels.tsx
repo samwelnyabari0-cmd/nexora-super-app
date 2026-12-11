@@ -46,6 +46,7 @@ function Reels() {
   const [liked, setLiked] = useState<string[]>([]);
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [shareCounts, setShareCounts] = useState<Record<string, number>>({});
+  const [repostCounts, setRepostCounts] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState<string[]>([]);
   const [reposted, setReposted] = useState<string[]>([]);
   const [creatorProfiles, setCreatorProfiles] = useState<Record<string, { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }>>({});
@@ -59,6 +60,22 @@ function Reels() {
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
+  const qualifiedViewsRef = useRef(new Set<string>());
+  useEffect(() => {
+    const channel = supabase
+      .channel(`reels-engagement-counts-${user?.id ?? "guest"}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "user_media_posts" }, (payload: any) => {
+        const row = payload.new;
+        if (!row?.id) return;
+        setLikeCounts((current) => ({ ...current, [row.id]: Number(row.like_count ?? 0) }));
+        setCommentCounts((current) => ({ ...current, [row.id]: Number(row.comment_count ?? 0) }));
+        setShareCounts((current) => ({ ...current, [row.id]: Number(row.share_count ?? 0) }));
+        setRepostCounts((current) => ({ ...current, [row.id]: Number(row.repost_count ?? 0) }));
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
   const itemIdsKey = items.map((item) => item.id).join("|") + "::" + comedyVideos.map((item) => item.provider_id).join("|") + "::edu:" + educationVideos.map((item) => item.provider_id).join("|");
 
   useEffect(() => {
@@ -192,6 +209,10 @@ function Reels() {
 
   function trackReelWatch(postId: string, video: HTMLVideoElement) {
     if (!user?.id) return;
+    if (video.currentTime >= 3 && !qualifiedViewsRef.current.has(postId)) {
+      qualifiedViewsRef.current.add(postId);
+      void recordUserMediaPostView(postId, "reels");
+    }
     const state = watchProgressRef.current.get(postId) ?? {
       lastPingSecond: Math.floor(video.currentTime),
       lastPlaybackSecond: video.currentTime,
@@ -227,12 +248,18 @@ function Reels() {
   async function toggleLike(postId: string) {
     if (!user) return toast.error("Sign in to like Reels.");
     const wasLiked = liked.includes(postId);
+    const previousCount = Number(likeCounts[postId] ?? items.find((item) => item.id === postId)?.like_count ?? 0);
+    setLiked((current) => wasLiked ? current.filter((id) => id !== postId) : [...current, postId]);
+    setLikeCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasLiked ? -1 : 1)) }));
     const { data, error: rpcError } = await (supabase as any).rpc(
       wasLiked ? "unlike_user_media_post" : "like_user_media_post",
       { target_post_id: postId },
     );
-    if (rpcError) return toast.error("Could not update your like.");
-    setLiked((current) => wasLiked ? current.filter((id) => id !== postId) : [...current, postId]);
+    if (rpcError) {
+      setLiked((current) => wasLiked ? [...current, postId] : current.filter((id) => id !== postId));
+      setLikeCounts((current) => ({ ...current, [postId]: previousCount }));
+      return toast.error("Could not update your like.");
+    }
     if (typeof data === "number") setLikeCounts((current) => ({ ...current, [postId]: data }));
   }
 
@@ -242,9 +269,13 @@ function Reels() {
       if (navigator.share) await navigator.share({ title: "NEXORA Reel", text: caption || "Watch this Reel", url });
       else { await navigator.clipboard.writeText(url); toast.success("Reel link copied."); }
       if (user) {
+        const previousCount = Number(shareCounts[postId] ?? items.find((item) => item.id === postId)?.share_count ?? 0);
+        setShareCounts((current) => ({ ...current, [postId]: previousCount + 1 }));
         const { data, error: shareError } = await (supabase as any).rpc("increment_user_media_post_shares", { target_post_id: postId });
-        if (shareError) toast.error("Link shared, but the share count could not be updated.");
-        else if (typeof data === "number") setShareCounts((current) => ({ ...current, [postId]: data }));
+        if (shareError) {
+          setShareCounts((current) => ({ ...current, [postId]: previousCount }));
+          toast.error("Link shared, but the share count could not be updated.");
+        } else if (typeof data === "number") setShareCounts((current) => ({ ...current, [postId]: data }));
       }
     } catch (reason) {
       if ((reason as Error).name !== "AbortError") toast.error("Could not share this Reel.");
@@ -263,10 +294,25 @@ function Reels() {
 
   async function toggleRepost(postId: string) {
     if (!user) return toast.error("Sign in to repost.");
-    if (reposted.includes(postId)) return toast.error("You have already reposted this Reel.");
-    const { data, error: repostError } = await (supabase as any).rpc("repost_user_media_post", { target_post_id: postId });
-    if (repostError) return toast.error("Could not repost this Reel.");
-    setReposted((current) => [...current, postId]);
+    const wasReposted = reposted.includes(postId);
+    const previousCount = Number(repostCounts[postId] ?? items.find((item) => item.id === postId)?.repost_count ?? 0);
+    setReposted((current) => wasReposted
+      ? current.filter((id) => id !== postId)
+      : [...current, postId]);
+    setRepostCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasReposted ? -1 : 1)) }));
+    const { data, error: repostError } = await (supabase as any).rpc(
+      wasReposted ? "unrepost_user_media_post" : "repost_user_media_post",
+      { target_post_id: postId },
+    );
+    if (repostError) {
+      setReposted((current) => wasReposted
+        ? [...current, postId]
+        : current.filter((id) => id !== postId));
+      setRepostCounts((current) => ({ ...current, [postId]: previousCount }));
+      return toast.error("Could not update your repost.");
+    }
+    if (typeof data === "number") setRepostCounts((current) => ({ ...current, [postId]: data }));
+    toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
 
   async function saveReelOffline(item: (typeof items)[number]) {
@@ -331,7 +377,7 @@ function Reels() {
                 onPlay={(event) => {
                   if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
                   setPlayBlockedId(null);
-                  if (user?.id) { void recordUserMediaPostView(item.id, "reels"); void recordUserMediaPostImpression(item.id, "reels"); }
+                  if (user?.id) void recordUserMediaPostImpression(item.id, "reels");
                   const state = watchProgressRef.current.get(item.id) ?? {
                     lastPingSecond: Math.floor(event.currentTarget.currentTime),
                     lastPlaybackSecond: event.currentTarget.currentTime,
@@ -377,7 +423,7 @@ function Reels() {
               <button type="button" onClick={() => void toggleLike(item.id)} aria-label={liked.includes(item.id) ? "Unlike Reel" : "Like Reel"} className="flex flex-col items-center gap-1"><Heart className={`h-7 w-7 ${liked.includes(item.id) ? "fill-pink-500 text-pink-500" : "text-white"}`} /><span className="text-[11px]">{Number(likeCounts[item.id] ?? item.like_count ?? 0)}</span></button>
               <button type="button" onClick={() => setCommentsReelId(item.id)} aria-label="Open comments" aria-haspopup="dialog" className="flex flex-col items-center gap-1"><MessageCircle className="h-7 w-7" /><span className="text-[11px]">{Number(commentCounts[item.id] ?? item.comment_count ?? 0)}</span></button>
               <button type="button" onClick={() => void shareReel(item.id, item.caption)} aria-label="Share Reel" className="flex flex-col items-center gap-1"><Share2 className="h-7 w-7" /><span className="text-[11px]">{Number(shareCounts[item.id] ?? item.share_count ?? 0)}</span></button>
-              <button type="button" onClick={() => void toggleRepost(item.id)} aria-label="Repost Reel" className={`flex flex-col items-center gap-1 ${reposted.includes(item.id) ? "text-emerald-400" : ""}`}><Repeat2 className="h-7 w-7" /><span className="text-[11px]">{Number(item.repost_count ?? 0)}</span></button>
+              <button type="button" onClick={() => void toggleRepost(item.id)} aria-label="Repost Reel" className={`flex flex-col items-center gap-1 ${reposted.includes(item.id) ? "text-emerald-400" : ""}`}><Repeat2 className="h-7 w-7" /><span className="text-[11px]">{Number(repostCounts[item.id] ?? item.repost_count ?? 0)}</span></button>
               <button type="button" onClick={() => void toggleSave(item.id)} aria-label={saved.includes(item.id) ? "Unsave Reel" : "Save Reel"} className={`flex flex-col items-center gap-1 ${saved.includes(item.id) ? "text-amber-300" : ""}`}><Bookmark className={`h-7 w-7 ${saved.includes(item.id) ? "fill-current" : ""}`} /><span className="text-[11px]">{saved.includes(item.id) ? "Saved" : "Save"}</span></button>
               <button type="button" onClick={() => {
                 const nextMuted = !isMuted;
