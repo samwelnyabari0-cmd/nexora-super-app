@@ -23,7 +23,7 @@ SET search_path = ''
 AS $$
 BEGIN
   -- Skip service-role cascades and maintenance deletes (including account deletion).
-  IF auth.uid() IS NULL THEN
+  IF auth.uid() IS NULL OR pg_trigger_depth() > 1 THEN
     IF TG_OP = 'INSERT' THEN RETURN NEW; ELSE RETURN OLD; END IF;
   END IF;
 
