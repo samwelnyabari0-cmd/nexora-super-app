@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS public.creator_follow_events (
 );
 CREATE INDEX IF NOT EXISTS creator_follow_events_creator_time_idx
   ON public.creator_follow_events (creator_id, occurred_at DESC);
+CREATE INDEX IF NOT EXISTS creator_follow_events_follower_idx
+  ON public.creator_follow_events (follower_id);
 ALTER TABLE public.creator_follow_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.creator_follow_events FROM PUBLIC, anon, authenticated;
 
