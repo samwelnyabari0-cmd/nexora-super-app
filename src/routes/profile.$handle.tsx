@@ -184,6 +184,45 @@ function PublicProfile({
   const graph = useSocialGraph(profile?.id);
   const attemptedMediaRefresh = useRef(new Set<string>());
   const postIdsKey = posts.map((post) => post.id).join("|");
+  useEffect(() => {
+    let active = true;
+    const postIds = posts.filter((post) => post.content_type === "post" || post.content_type === "reel").map((post) => post.id);
+    if (!postIds.length) {
+      setCollaboratorsByPost({});
+      return;
+    }
+    void (async () => {
+      const { data: memberships, error } = await (supabase as any)
+        .from("user_media_post_collaborators")
+        .select("post_id, collaborator_id, invited_by")
+        .in("post_id", postIds)
+        .eq("status", "accepted");
+      if (error) {
+        console.warn("Could not load Collabs co-authors:", error.message);
+        return;
+      }
+      const ids = [...new Set((memberships ?? []).flatMap((row: { collaborator_id: string; invited_by: string }) => [row.invited_by, row.collaborator_id]))];
+      const { data: profiles, error: profilesError } = ids.length
+        ? await (supabase as any).rpc("get_post_author_profiles", { target_user_ids: ids })
+        : { data: [], error: null };
+      if (!active) return;
+      if (profilesError) {
+        console.warn("Could not resolve Collabs co-author profiles:", profilesError.message);
+        return;
+      }
+      const byId = new Map((profiles ?? []).map((person: { id: string }) => [person.id, person]));
+      const next: Record<string, Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>> = {};
+      for (const membership of memberships ?? []) {
+        const people = [membership.invited_by, membership.collaborator_id]
+          .map((id: string) => byId.get(id))
+          .filter(Boolean) as Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>;
+        next[membership.post_id] = [...new Map([...(next[membership.post_id] ?? []), ...people].map((person) => [person.id, person])).values()];
+      }
+      setCollaboratorsByPost(next);
+    })();
+    return () => { active = false; };
+  }, [postIdsKey]);
+
 
   useEffect(() => {
     let active = true;
