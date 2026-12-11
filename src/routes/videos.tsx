@@ -189,9 +189,18 @@ function Videos() {
   async function toggleLike(postId: string) {
     if (!user) return toast.error("Sign in to like videos.");
     const wasLiked = liked.includes(postId);
-    const { data, error: likeError } = await (supabase as any).rpc(wasLiked ? "unlike_user_media_post" : "like_user_media_post", { target_post_id: postId });
-    if (likeError) return toast.error("Could not update your like.");
+    const previousCount = Number(likeCounts[postId] ?? items.find((item) => item.id === postId)?.like_count ?? 0);
     setLiked((current) => wasLiked ? current.filter((id) => id !== postId) : [...current, postId]);
+    setLikeCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasLiked ? -1 : 1)) }));
+    const { data, error: likeError } = await (supabase as any).rpc(
+      wasLiked ? "unlike_user_media_post" : "like_user_media_post",
+      { target_post_id: postId },
+    );
+    if (likeError) {
+      setLiked((current) => wasLiked ? [...current, postId] : current.filter((id) => id !== postId));
+      setLikeCounts((current) => ({ ...current, [postId]: previousCount }));
+      return toast.error("Could not update your like.");
+    }
     if (typeof data === "number") setLikeCounts((current) => ({ ...current, [postId]: data }));
   }
   async function toggleSave(postId: string) {
