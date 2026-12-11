@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark,
@@ -22,6 +22,7 @@ import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentLibrary";
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
+import { goBackOrFallback } from "@/lib/navigation-history";
 
 const categories = [
   { label: "Home", icon: House, terms: [] as string[] },
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/videos")({
     category: typeof search.category === "string" ? search.category : undefined,
     view: search.view === "library" || search.view === "discovery" ? search.view : undefined,
     libraryFilter: search.libraryFilter === "Movies" || search.libraryFilter === "Episodes" ? search.libraryFilter : "All",
+    returnTo: typeof search.returnTo === "string" && search.returnTo.startsWith("/") && !search.returnTo.startsWith("//") ? search.returnTo : undefined,
   }),
   head: () => ({ meta: [{ title: "Videos — NEXORA" }, { name: "description", content: "Discover, search and watch videos on NEXORA." }] }),
   component: Videos,
@@ -51,7 +53,8 @@ function Videos() {
   const { items, loading, error, refreshItemUrl, loadMediaUrl } = useStrictMediaItems("video");
   const { user } = useSession();
   const navigate = useNavigate({ from: "/videos" });
-  const { post: requestedPostId, category: requestedCategory, view: requestedView, libraryFilter: requestedLibraryFilter } = Route.useSearch();
+  const { post: requestedPostId, category: requestedCategory, view: requestedView, libraryFilter: requestedLibraryFilter, returnTo } = Route.useSearch();
+  const router = useRouter();
   const [activeId, setActiveId] = useState<string | null>(requestedPostId ?? null);
   const [searchText, setSearchText] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
@@ -130,6 +133,19 @@ function Videos() {
     await navigate({ to: "/videos", search: { post: postId }, replace: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  function handleBackFromVideo() {
+    if (returnTo) {
+      setActiveId(null);
+      goBackOrFallback(
+        () => router.history.back(),
+        () => { void navigate({ to: returnTo as any }); },
+        window.history.state,
+      );
+      return;
+    }
+    void backToVideos();
+  }
+
   async function backToVideos() {
     setActiveId(null);
     await navigate({ to: "/videos", search: { post: undefined }, replace: false });
@@ -235,12 +251,12 @@ function Videos() {
     }
   }
 
-  if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={() => void backToVideos()} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
+  if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={handleBackFromVideo} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
 
   if (active) return (
     <main className="mx-auto max-w-7xl space-y-5">
       <header className="flex items-center justify-between gap-3">
-        <button onClick={() => void backToVideos()} className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Videos</button>
+        <button onClick={handleBackFromVideo} className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Videos</button>
         <Link to="/videos" className="text-lg font-black tracking-tight">NEXORA <span className="text-primary">Videos</span></Link>
       </header>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">

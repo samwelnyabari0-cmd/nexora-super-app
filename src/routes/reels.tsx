@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Heart, MessageCircle, Share2, Film, BarChart3, Bookmark, Repeat2, Eye, Volume2, VolumeX, Download } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { MediaComments } from "@/components/nexora/MediaComments";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { saveCommuteMedia } from "@/lib/offline-storage";
 import { SponsoredBoostReel } from "@/components/nexora/SponsoredBoostReel";
+import { goBackOrFallback } from "@/lib/navigation-history";
 
 type ComedyReelVideo = { provider_id: string; match_label: string; source_name: string; thumbnail_url: string | null; video_url: string; published_at: string };
 
@@ -26,11 +27,15 @@ function getYoutubeId(value: string) {
 }
 
 export const Route = createFileRoute("/reels")({
+  validateSearch: (search: Record<string, unknown>) => ({ post: typeof search.post === "string" ? search.post : undefined }),
   head: () => ({ meta: [{ title: "Reels — NEXORA" }, { name: "description", content: "Vertical short-form videos on NEXORA." }] }),
   component: Reels,
 });
 
 function Reels() {
+  const navigate = useNavigate();
+  const router = useRouter();
+  const { post: requestedId } = Route.useSearch();
   const { user } = useSession();
   const { items, loading, error, loadMediaUrl } = useStrictMediaItems("reel");
   const [comedyVideos, setComedyVideos] = useState<ComedyReelVideo[]>([]);
@@ -284,17 +289,24 @@ function Reels() {
     }
   }
 
+  function handleBack() {
+    goBackOrFallback(
+      () => router.history.back(),
+      () => { void navigate({ to: "/explore" }); },
+      window.history.state,
+    );
+  }
+
   if ((loading || comedyLoading || educationLoading) && !items.length && !comedyVideos.length && !educationVideos.length) return <div className="py-16 text-center text-sm text-muted-foreground">Loading Reels…</div>;
   if (error && !items.length && !comedyVideos.length && !educationVideos.length) return <div role="alert" className="py-16 text-center text-sm text-muted-foreground">{error}</div>;
   if (!items.length && !comedyVideos.length && !educationVideos.length) return <div className="mx-auto max-w-md py-16 text-center"><Film className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Reels yet</h1><p className="mt-1 text-sm text-muted-foreground">Vertical videos and comedy Shorts will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create a Reel</Link></div>;
 
-  const requestedId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("post") : null;
   const ordered = requestedId ? [...items].sort((a, b) => Number(b.id === requestedId) - Number(a.id === requestedId)) : items;
 
   return (
     <main className="fixed inset-0 z-[60] h-[100svh] bg-black text-white">
       <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent p-4">
-        <Link to="/explore" aria-label="Back to Explore" className="rounded-full bg-black/50 p-2"><ArrowLeft className="h-5 w-5" /></Link>
+        <button type="button" onClick={handleBack} aria-label="Go back" className="rounded-full bg-black/50 p-2"><ArrowLeft className="h-5 w-5" /></button>
         <span className="rounded-full bg-black/50 px-3 py-1.5 text-xs font-semibold">NEXORA REELS</span>
         <Link to="/create" className="rounded-full bg-black/50 px-3 py-2 text-xs font-semibold">＋ Create</Link>
       </div>

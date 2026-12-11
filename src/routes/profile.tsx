@@ -312,7 +312,7 @@ useEffect(() => {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-3">
       <PageHeader
         title="Profile"
         action={
@@ -359,7 +359,7 @@ useEffect(() => {
           </div>
         }
       />
-      <Panel className="space-y-4">
+      <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
         <ProfileIdentityHeader
           profile={{ displayName: passport.name, handle: passport.handle, avatarUrl }}
           counts={{ posts: posts.filter((post) => post.creatorId === "me").length, followers, following }}
@@ -452,8 +452,8 @@ useEffect(() => {
 
       <SuggestedAccounts variant="strip" />
 
-      <Panel className="space-y-4">
-        <div className="flex items-center justify-around gap-1 overflow-x-auto border-y py-1">
+      <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
+        <div className="grid grid-cols-4 gap-1 border-y py-1 sm:grid-cols-8">
           {(
             [
               { value: "followers", label: "Followers", Icon: Users },
@@ -472,10 +472,10 @@ useEffect(() => {
               variant="ghost"
               size="sm"
               aria-pressed={socialTab === value}
-              className={`h-14 min-w-[68px] shrink-0 flex-col gap-1 rounded-none border-b-2 px-2 ${socialTab === value ? "border-primary text-primary" : "border-transparent text-muted-foreground"}`}
+              className={`h-14 min-w-0 flex-col gap-1 rounded-lg border-b-2 px-1 transition-colors ${socialTab === value ? "border-primary bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:bg-muted/70"}`}
               onClick={() => setSocialTab(value as typeof socialTab)}
             >
-              <IconComponent className="h-5 w-5" />
+              <IconComponent className={`h-5 w-5 ${socialTab === value ? "text-primary" : value === "reels" ? "text-fuchsia-400" : value === "videos" ? "text-cyan-400" : value === "followers" ? "text-sky-400" : value === "following" ? "text-emerald-400" : value === "saved" ? "text-amber-400" : value === "collabs" ? "text-violet-400" : "text-muted-foreground"}`} />
               <span className="text-[10px] sm:text-xs">{label}</span>
             </Button>
           ))}
@@ -544,6 +544,7 @@ useEffect(() => {
 type ProfileMediaTab = "posts" | "reels" | "videos" | "collabs" | "saved";
 
 function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
+  const navigate = useNavigate();
   const {
     posts,
     saved,
@@ -656,9 +657,9 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   key={post.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => tab === "videos" ? (window.location.href = `/videos?post=${encodeURIComponent(post.id)}`) : tab === "reels" ? (window.location.href = `/reels?post=${encodeURIComponent(post.id)}`) : setViewerIndex(index)}
-                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); tab === "videos" ? (window.location.href = `/videos?post=${encodeURIComponent(post.id)}`) : tab === "reels" ? (window.location.href = `/reels?post=${encodeURIComponent(post.id)}`) : setViewerIndex(index); } }}
-                  className={`group relative ${tab === "reels" ? "aspect-[9/16]" : tab === "videos" ? "aspect-video" : "aspect-square"} overflow-hidden rounded-xl border bg-muted text-left`}
+                  onClick={() => tab === "videos" ? void navigate({ to: "/videos", search: { post: post.id, returnTo: "/profile" } }) : tab === "reels" ? void navigate({ to: "/reels", search: { post: post.id } }) : setViewerIndex(index)}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); tab === "videos" ? void navigate({ to: "/videos", search: { post: post.id, returnTo: "/profile" } }) : tab === "reels" ? void navigate({ to: "/reels", search: { post: post.id } }) : setViewerIndex(index); } }}
+                  className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border/70 bg-muted text-left shadow-sm transition hover:border-primary/40"
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
                   {post.image ? (

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Camera, ShieldCheck, UserRound, BriefcaseBusiness, Sparkles, Link2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useApp } from "@/features/core/store";
 import { normalizeEducationSkills } from "@/features/academy/educatorDirectory";
+import { goBackOrFallback } from "@/lib/navigation-history";
 
 export const Route = createFileRoute("/profile-settings")({
   head: () => ({ meta: [{ title: "Profile settings — NEXORA" }] }),
@@ -27,6 +28,8 @@ const categories = [
 ] as const;
 
 function ProfileSettings() {
+  const navigate = useNavigate();
+  const router = useRouter();
   const { user } = useSession();
   const { passport, updatePassport } = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -105,6 +108,14 @@ function ProfileSettings() {
     }
     setFollowRequests((current) => current.filter((request) => request.id !== requestId));
     toast.success(decision === "approve" ? "Follow request approved." : "Follow request declined.");
+  }
+
+  function handleBack() {
+    goBackOrFallback(
+      () => router.history.back(),
+      () => { void navigate({ to: "/profile" }); },
+      window.history.state,
+    );
   }
 
   async function save() {
@@ -205,7 +216,7 @@ function ProfileSettings() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex items-center gap-3">
-        <Button asChild variant="outline" size="icon"><Link to="/profile" aria-label="Back to profile"><ArrowLeft className="h-4 w-4" /></Link></Button>
+        <Button type="button" variant="outline" size="icon" onClick={handleBack} aria-label="Go back"><ArrowLeft className="h-4 w-4" /></Button>
         <PageHeader title="Profile settings" subtitle="Manage your public identity and profile experience." />
       </div>
 
