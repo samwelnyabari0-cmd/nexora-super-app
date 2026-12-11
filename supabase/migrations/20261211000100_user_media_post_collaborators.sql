@@ -85,6 +85,9 @@ begin
   if post_owner is null then
     raise exception 'Post not found';
   end if;
+  if tg_op = 'INSERT' and new.status <> 'pending' then
+    raise exception 'New collaboration invitations must start as pending';
+  end if;
   if post_owner <> new.invited_by then
     raise exception 'Only the original creator can invite collaborators';
   end if;
