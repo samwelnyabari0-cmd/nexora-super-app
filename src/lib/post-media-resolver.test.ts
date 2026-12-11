@@ -48,6 +48,15 @@ describe("post media resolver", () => {
     expect(mocks.createSignedUrl).toHaveBeenCalledWith("posts/photo.jpg", 3600);
   });
 
+  it("refreshes legacy Supabase signed URLs when the storage key is embedded in the URL", async () => {
+    await expect(resolvePostMediaAsset({
+      postId: "post-legacy",
+      asset: "media",
+      value: "https://project.supabase.co/storage/v1/object/sign/post-media/posts%2Flegacy.jpg?token=expired",
+    })).resolves.toBe("https://signed.example/fresh");
+    expect(mocks.createSignedUrl).toHaveBeenCalledWith("posts/legacy.jpg", 3600);
+  });
+
   it("uses the R2 playback resolver for R2 assets", async () => {
     await expect(resolvePostMediaAsset({
       postId: "post-3", asset: "thumbnail", value: "posts/thumb.jpg", provider: "r2",
