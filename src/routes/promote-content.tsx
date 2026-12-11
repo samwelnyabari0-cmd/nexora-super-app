@@ -82,7 +82,7 @@ function PromoteContentPage() {
         const key = asset === "thumbnail" ? post.thumbnail_storage_key : post.media_storage_key;
         if (provider === "r2") return getFreshR2MediaPlaybackUrl(post.id, asset);
         if (!value) return undefined;
-        if (/^https?:\\/\\//i.test(value)) return value;
+        if (/^https?:\/\//i.test(value)) return value;
         const { data, error } = await supabase.storage.from("post-media").createSignedUrl(key || value, 900);
         return error ? undefined : data?.signedUrl ?? undefined;
       };
