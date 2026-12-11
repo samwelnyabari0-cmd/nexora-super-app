@@ -317,9 +317,9 @@ export default function CreatorStudioMobileFlow(props: Props) {
                 </div>
                 <label className="min-w-0 flex-1 space-y-2 text-sm font-medium">
                   Caption
-                  <textarea
+                  <CaptionField
                     value={props.caption}
-                    onChange={(event) => props.onCaptionChange(event.target.value)}
+                    onChange={props.onCaptionChange}
                     rows={4}
                     placeholder="What's the scene?"
                     className="w-full resize-none rounded-xl border bg-card p-3 text-sm font-normal outline-none focus:ring-2 focus:ring-primary"
