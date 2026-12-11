@@ -470,7 +470,7 @@ function Dashboard() {
     let cancelled = false;
     async function loadAudienceGrowth() {
       if (!sessionReady) return;
-      if (!user?.id) { setCreatorAttribution(null); setAudienceLoading(false); return; }
+      if (!user?.id) { setCreatorAttribution(null); setAudienceHourly([]); setNewFollowers(0); setAudienceSummary({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null, bestHourSample: 0, bestHourReady: false }); setAudienceLoading(false); return; }
       setAudienceLoading(true);
       try {
         const eatToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
