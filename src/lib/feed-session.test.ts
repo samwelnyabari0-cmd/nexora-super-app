@@ -20,7 +20,13 @@ describe("stable Home feed session helpers", () => {
       .toThrow("Feed session returned a non-advancing position.");
   });
 
-  it("starts a fresh session for newly published posts but keeps edits and deletes in the current snapshot", () => {\n    expect(shouldRotateFeedSession("INSERT")).toBe(true);\n    expect(shouldRotateFeedSession("UPDATE")).toBe(false);\n    expect(shouldRotateFeedSession("DELETE")).toBe(false);\n  });\n\n  it("appends only unseen post IDs while preserving the existing order", () => {
+  it("starts a fresh session for newly published posts but keeps edits and deletes in the current snapshot", () => {
+    expect(shouldRotateFeedSession("INSERT")).toBe(true);
+    expect(shouldRotateFeedSession("UPDATE")).toBe(false);
+    expect(shouldRotateFeedSession("DELETE")).toBe(false);
+  });
+
+  it("appends only unseen post IDs while preserving the existing order", () => {
     const current = [{ id: "a" }, { id: "b" }];
     const incoming = [{ id: "b" }, { id: "c" }, { id: "c" }, { id: "d" }];
 
