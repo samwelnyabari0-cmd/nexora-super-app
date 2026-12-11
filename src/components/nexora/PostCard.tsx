@@ -140,13 +140,27 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const isLiked = liked.has(post.id);
   const isSaved = saved.has(post.id);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
+  const [videoEnded, setVideoEnded] = useState(false);
   const heartBurstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const handleMediaDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("button")) return;
+  const lastTouchTap = useRef(0);
+  const triggerHeartBurst = () => {
     if (shouldLikeOnDoubleTap(isLiked)) toggleLike(post.id);
     setShowHeartBurst(true);
     if (heartBurstTimer.current) clearTimeout(heartBurstTimer.current);
     heartBurstTimer.current = setTimeout(() => setShowHeartBurst(false), 650);
+  };
+  const handleMediaDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button")) return;
+    triggerHeartBurst();
+  };
+  const handleMediaTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button")) return;
+    const now = Date.now();
+    if (now - lastTouchTap.current < 320) {
+      event.preventDefault();
+      triggerHeartBurst();
+      lastTouchTap.current = 0;
+    } else lastTouchTap.current = now;
   };
   useEffect(() => () => {
     if (heartBurstTimer.current) clearTimeout(heartBurstTimer.current);
@@ -315,7 +329,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     <article ref={cardRef} className="media-feed-item w-full min-w-0 max-w-full overflow-hidden rounded-none border-0 bg-transparent sm:rounded-3xl sm:border sm:bg-card">
       <div className="px-3 py-3 sm:p-4 sm:pb-3">{header}</div>
       {mediaSource && post.mediaType?.startsWith("video/") ? (
-        <div onDoubleClick={handleMediaDoubleClick} className="relative w-full overflow-hidden bg-muted" style={{
+        <div onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: mediaFrameRatio ?? undefined,
           width: "100%",
@@ -324,6 +338,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           maxHeight: "78svh",
         }}>
           <video ref={videoRef} src={displayedMediaSource} poster={post.thumbnailUrl} onPlay={(event) => {
+            setVideoEnded(false);
             if (user?.id) { void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource); void recordUserMediaPostImpression(post.mediaPostId || post.id, analyticsSource); }
             lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
             lastPlaybackSecond.current = event.currentTarget.currentTime;
@@ -358,7 +373,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               lastPlaybackSecond.current = video.currentTime;
             }}
             onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
-            playsInline loop controls muted={videoMuted} preload="none"
+            playsInline loop={post.kind !== "short"} controls muted={videoMuted} preload="none"
+            onEnded={() => { if (post.kind === "short") setVideoEnded(true); }}
             onClick={(event) => {
               const video = event.currentTarget;
               if (video.paused) void video.play().catch(() => undefined);
@@ -376,6 +392,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             {videoMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
           </button>
           {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
+          {videoEnded && post.kind === "short" && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 p-5 text-center text-white backdrop-blur-sm"><p className="text-lg font-semibold">You’ve reached the end</p><button type="button" onClick={() => { window.location.href = "/reels"; }} className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black">Watch more reels</button><button type="button" onClick={() => { const video = videoRef.current; if (video) { video.currentTime = 0; void video.play().catch(() => undefined); } }} className="rounded-full border border-white/70 px-5 py-2 text-sm font-medium">Watch again</button></div>}
           {post.kind === "short" && (
             <button type="button" onClick={() => { window.location.href = "/reels?post=" + encodeURIComponent(post.id); }}
               aria-label="Open Reel full screen"
@@ -406,7 +423,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       ) : null}
       <div className="space-y-2 px-3 py-3 sm:p-4 sm:pt-3">
         {actions}
-        <p className={cn("leading-relaxed", !post.image && "text-lg font-medium")}>
+        <p className={cn("line-clamp-2 leading-relaxed", !post.image && "text-lg font-medium")}>
           {post.caption}
         </p>
         {post.creatorId === "me" && (
