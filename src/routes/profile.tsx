@@ -359,7 +359,7 @@ useEffect(() => {
           </div>
         }
       />
-      <Panel className="space-y-3">
+      <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
         <ProfileIdentityHeader
           profile={{ displayName: passport.name, handle: passport.handle, avatarUrl }}
           counts={{ posts: posts.filter((post) => post.creatorId === "me").length, followers, following }}
@@ -452,7 +452,7 @@ useEffect(() => {
 
       <SuggestedAccounts variant="strip" />
 
-      <Panel className="space-y-4">
+      <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
         <div className="grid grid-cols-4 gap-1 border-y py-1 sm:grid-cols-8">
           {(
             [
@@ -475,7 +475,7 @@ useEffect(() => {
               className={`h-14 min-w-0 flex-col gap-1 rounded-lg border-b-2 px-1 transition-colors ${socialTab === value ? "border-primary bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:bg-muted/70"}`}
               onClick={() => setSocialTab(value as typeof socialTab)}
             >
-              <IconComponent className="h-5 w-5" />
+              <IconComponent className={`h-5 w-5 ${socialTab === value ? "text-primary" : value === "reels" ? "text-fuchsia-400" : value === "videos" ? "text-cyan-400" : value === "followers" ? "text-sky-400" : value === "following" ? "text-emerald-400" : value === "saved" ? "text-amber-400" : value === "collabs" ? "text-violet-400" : "text-muted-foreground"}`} />
               <span className="text-[10px] sm:text-xs">{label}</span>
             </Button>
           ))}
