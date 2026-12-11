@@ -137,6 +137,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     };
   }, [post.id, post.mediaPostId, post.mediaType, analyticsSource, user?.id]);
 
+  const isHomeFeed = analyticsSource === "home_feed";
   const isLiked = liked.has(post.id);
   const isSaved = saved.has(post.id);
   const [showHeartBurst, setShowHeartBurst] = useState(false);
@@ -326,8 +327,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   if (notInterested) return null;
 
   return (
-    <article ref={cardRef} className="media-feed-item w-full min-w-0 max-w-full overflow-hidden rounded-none border-0 bg-transparent sm:rounded-3xl sm:border sm:bg-card">
-      <div className="px-3 py-3 sm:p-4 sm:pb-3">{header}</div>
+    <article ref={cardRef} className={cn("media-feed-item w-full min-w-0 max-w-full overflow-hidden", isHomeFeed ? "rounded-none border-0 bg-transparent sm:rounded-3xl sm:border sm:bg-card" : "rounded-3xl border bg-card")}>
+      <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
       {mediaSource && post.mediaType?.startsWith("video/") ? (
         <div onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
@@ -421,7 +422,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
         </div>
       ) : null}
-      <div className="space-y-2 px-3 py-3 sm:p-4 sm:pt-3">
+      <div className={cn("space-y-2", isHomeFeed ? "px-3 py-3 sm:p-4 sm:pt-3" : "p-4 pt-3")}>
         {actions}
         <p className={cn("line-clamp-2 leading-relaxed", !post.image && "text-lg font-medium")}>
           {post.caption}
