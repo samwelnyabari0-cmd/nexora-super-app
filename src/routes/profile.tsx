@@ -570,7 +570,6 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
   const { items: strictItems, loading: strictLoading, error: strictError, loadMediaUrl, refreshItemUrl } = useStrictMediaItems(strictType, user?.id, tab !== "saved" && Boolean(user?.id));
   const [detailMediaUrl, setDetailMediaUrl] = useState<Record<string, string>>({});
   const [detailOverrides, setDetailOverrides] = useState<Record<string, Record<string, unknown>>>({});
-  const selectedStrictPost = selectedPost ? strictItems.find((item) => item.id === selectedPost.id) : null;
 
   useEffect(() => {
     if (!selectedStrictPost) return;
@@ -590,6 +589,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
 
   const selectedPost =
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
+  const selectedStrictPost = selectedPost ? strictItems.find((item) => item.id === selectedPost.id) : null;
 
   useEffect(() => {
     if (selectedPost && user?.id && selectedPost.creatorId !== "me") { void recordUserMediaPostView(selectedPost.id, "profile"); void recordUserMediaPostImpression(selectedPost.id, "profile"); }
