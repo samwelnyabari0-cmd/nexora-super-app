@@ -35,9 +35,9 @@ describe("creator analytics metrics", () => {
       new_follows: 2,
       unfollows: 5,
       net_followers: -3,
-      content: [{ post_id: "post-1", impressions: 8, unique_reach: 4, attributed_views: 6 }],
+      content: [{ post_id: "post-1", impressions: 8, unique_reach: 4, attributed_views: 6, traffic_sources: [{ source: "reels", views: 4 }] }],
     });
     expect(result.netFollowers).toBe(-3);
-    expect(result.content[0]).toMatchObject({ post_id: "post-1", impressions: 8, unique_reach: 4 });
+    expect(result.content[0]).toMatchObject({ post_id: "post-1", impressions: 8, unique_reach: 4, traffic_sources: [{ source: "reels", views: 4 }] });
   });
 });
