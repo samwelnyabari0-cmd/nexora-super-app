@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { Avatar } from "@/components/nexora/ui";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { MediaComments } from "@/components/nexora/MediaComments";
-import { ProfilePostEngagement } from "@/components/nexora/ProfilePostEngagement";
+import { ProfilePostDetail } from "@/components/nexora/ProfilePostDetail";
 import { PublicProfileTabs } from "@/components/nexora/PublicProfileTabs";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
@@ -61,6 +61,13 @@ type ProfilePost = {
   shares: number;
   reposts: number;
   views: number | null;
+  is_pinned?: boolean;
+  hide_likes?: boolean;
+  hide_shares?: boolean;
+  comments_disabled?: boolean;
+  downloads_disabled?: boolean;
+  is_archived?: boolean;
+  partnership_label_enabled?: boolean;
 };
 type Tab = "posts" | "reels" | "videos" | "collabs" | "reposts";
 type SocialTab = "followers" | "following" | "suggested";
@@ -380,7 +387,7 @@ function PublicProfile({
             const postIds = [...new Set((memberships ?? []).map((item: { post_id: string }) => item.post_id))];
             if (postIds.length) {
               const result = await (supabase as any).from("user_media_posts")
-                .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count")
+                .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
                 .in("id", postIds).in("content_type", ["post", "reel"])
                 .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
               rows = result.data;
@@ -390,7 +397,7 @@ function PublicProfile({
         } else {
           const result = await (supabase as any)
             .from("user_media_posts")
-            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count")
+            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
             .eq("user_id", found.id)
             .in("content_type", tab === "posts" ? ["post", "reel", "video", "collab"] : tab === "reels" ? ["reel", "video"] : [strictType])
             .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
@@ -452,6 +459,13 @@ function PublicProfile({
               shares: Number((post as any).share_count ?? 0),
               reposts: Number((post as any).repost_count ?? 0),
               views: Number((post as any).view_count ?? 0),
+              is_pinned: Boolean((post as any).is_pinned),
+              hide_likes: Boolean((post as any).hide_likes),
+              hide_shares: Boolean((post as any).hide_shares),
+              comments_disabled: Boolean((post as any).comments_disabled),
+              downloads_disabled: Boolean((post as any).downloads_disabled),
+              is_archived: Boolean((post as any).is_archived),
+              partnership_label_enabled: Boolean((post as any).partnership_label_enabled),
             };
           }),
         );
@@ -554,8 +568,8 @@ function PublicProfile({
     switch (tab) {
       case "posts":
         return posts.filter((post) =>
-          ["post", "reel", "video", "collab"].includes(post.content_type),
-        );
+          ["post", "reel", "video", "collab"].includes(post.content_type) && !post.is_archived,
+        ).sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
       case "reels":
         return posts.filter(
           (post) => post.content_type === "reel" || post.content_type === "video",
@@ -711,6 +725,42 @@ if (loading) {
     } catch (reason) {
       if ((reason as DOMException).name !== "AbortError") toast.error("Could not share this post.");
     }
+  }
+
+  async function updateProfilePostSetting(
+    postId: string,
+    key: "is_pinned" | "hide_likes" | "hide_shares" | "comments_disabled" | "downloads_disabled" | "is_archived" | "partnership_label_enabled",
+    value: boolean,
+  ) {
+    if (!user?.id) throw new Error("Sign in required.");
+    const { error: updateError } = await (supabase as any)
+      .from("user_media_posts")
+      .update({ [key]: value })
+      .eq("id", postId)
+      .eq("user_id", user.id);
+    if (updateError) throw updateError;
+    const apply = (post: ProfilePost) => post.id === postId ? { ...post, [key]: value } : post;
+    setPosts((current) => current.map(apply));
+    setSelectedPost((current) => current?.id === postId ? apply(current) : current);
+    toast.success(value
+      ? key === "is_pinned" ? "Post pinned to your main grid." : key === "is_archived" ? "Post archived." : "Post setting updated."
+      : key === "is_pinned" ? "Post unpinned." : key === "is_archived" ? "Post restored." : "Post setting updated.");
+  }
+
+  async function deleteProfilePost(postId: string) {
+    if (!user?.id || !window.confirm("Delete this post permanently? This cannot be undone.")) return;
+    const { error: deleteError } = await (supabase as any)
+      .from("user_media_posts")
+      .delete()
+      .eq("id", postId)
+      .eq("user_id", user.id);
+    if (deleteError) {
+      toast.error("Post could not be deleted.");
+      return;
+    }
+    setPosts((current) => current.filter((post) => post.id !== postId));
+    setSelectedPost(null);
+    toast.success("Post deleted.");
   }
 
   const handleCommentCountChange = (postId: string, count: number) => {
@@ -1237,61 +1287,39 @@ if (loading) {
           </div>
 
           {visiblePosts.map((post, index) => (
-            <article
+            <ProfilePostDetail
               key={post.id}
-              ref={(node) => { postViewerItemRefs.current[post.id] = node; }}
-              data-profile-post-id={post.id}
-              className="relative flex min-h-[100dvh] snap-start snap-always flex-col items-center justify-center gap-4 px-3 pb-8 pt-20"
-            >
-              <div className="absolute right-4 top-[calc(env(safe-area-inset-top)+16px)] z-10 rounded-full bg-white/10 px-3 py-1 text-xs text-white/80">
-                {index + 1} / {visiblePosts.length}
-              </div>
-
-              <div className="flex max-h-[78dvh] min-h-[35dvh] w-full max-w-4xl items-center justify-center overflow-auto rounded-xl">
-                {post.mediaSrc ? (
-                  post.media_type?.startsWith("video/") ? (
-                    <ProfileAutoplayVideo
-                      src={post.mediaSrc}
-                      onPlaybackError={(failedUrl) => void refreshProfileMedia(post, failedUrl)}
-                      className="max-h-[78dvh] w-full bg-black object-contain"
-                    />
-                  ) : (
-                    <img
-                      src={post.mediaSrc}
-                      alt={post.caption || "Creator post"}
-                      onError={(event) => void refreshProfileMedia(post, event.currentTarget.currentSrc)}
-                      onClick={() => setZoomedPostId((current) => current === post.id ? null : post.id)}
-                      loading="lazy"
-                      className={zoomedPostId === post.id
-                        ? "max-h-none w-[150%] max-w-none cursor-zoom-out object-contain transition-transform"
-                        : "max-h-[78dvh] max-w-full cursor-zoom-in object-contain transition-transform"}
-                    />
-                  )
-                ) : (
-                  <div className="max-w-2xl rounded-xl border border-white/15 bg-white/5 p-8 text-center text-sm">
-                    {post.caption || "This post has no media attached."}
-                  </div>
-                )}
-              </div>
-
-              <div className="w-full max-w-3xl space-y-3 px-2">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-semibold text-white/80">
-                    {post.content_type === "reel" ? "REEL" : post.content_type === "video" ? "VIDEO" : post.content_type === "collab" ? "COLLABORATION" : "POST"}
-                  </span>
-                  <time className="text-[11px] text-white/50" dateTime={post.created_at}>
-                    {formatRelativeTime(post.created_at)}
-                  </time>
-                </div>
-                {collaboratorsByPost[post.id]?.length ? (
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-white/75">
-                    <span className="font-semibold">With</span>
-                    {collaboratorsByPost[post.id].map((person) => (
-                      <Link key={person.id} to="/u/$userId" reloadDocument params={{ userId: person.id }} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 hover:bg-white/20">
-                        <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={20} />
-                        @{person.handle ?? person.id.slice(0, 8)}
-                      </Link>
-                    ))}
+              post={post}
+              author={profile}
+              isOwner={Boolean(user?.id && post.user_id === user.id)}
+              isFollowing={graph.isFollowing}
+              onFollow={() => { void graph.toggleFollow(); }}
+              liked={likedPostIds.includes(post.id)}
+              saved={savedPostIds.includes(post.id)}
+              reposted={repostedPostIds.includes(post.id)}
+              onLike={() => void togglePostLike(post)}
+              onComment={() => setCommentsPostId(post.id)}
+              onShare={() => void shareProfilePost(post)}
+              onSave={() => void togglePostSave(post)}
+              onRepost={() => void togglePostRepost(post)}
+              onSettingChange={updateProfilePostSetting}
+              onDelete={deleteProfilePost}
+              onBoost={() => { void navigate({ to: "/promote-content" }); }}
+              onInsights={() => { setPresentation("studio"); setSelectedPost(null); }}
+              onEdit={() => { void navigate({ to: "/create" }); }}
+              onAdjustPreview={() => { void navigate({ to: "/create" }); }}
+              onPlaybackError={(failedUrl) => void refreshProfileMedia(post, failedUrl)}
+              children={
+                <MediaComments
+                  postId={post.id}
+                  open={commentsPostId === post.id}
+                  variant="sheet"
+                  onClose={() => setCommentsPostId(null)}
+                  onCountChange={(count) => handleCommentCountChange(post.id, count)}
+                />
+              }
+            />
+          ))}
                   </div>
                 ) : null}
                 {post.caption && (
@@ -1340,58 +1368,6 @@ if (loading) {
         ☁️ Offline Relay: Queue empty
       </footer>
     </main>
-  );
-}
-
-function ProfileAutoplayVideo({
-  src,
-  className,
-  onPlaybackError,
-}: {
-  src: string;
-  className?: string;
-  onPlaybackError: (failedUrl: string) => void;
-}) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || typeof IntersectionObserver === "undefined") return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.target !== video) continue;
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-            video.muted = true;
-            void video.play().catch(() => {
-              // Playback can require a tap on browsers with stricter media policies.
-            });
-          } else {
-            video.pause();
-          }
-        }
-      },
-      { threshold: [0, 0.6, 1] },
-    );
-
-    observer.observe(video);
-    return () => {
-      observer.disconnect();
-      video.pause();
-    };
-  }, [src]);
-
-  return (
-    <video
-      ref={videoRef}
-      src={src}
-      controls
-      playsInline
-      preload="none"
-      onError={(event) => onPlaybackError(event.currentTarget.currentSrc)}
-      className={className}
-    />
   );
 }
 
