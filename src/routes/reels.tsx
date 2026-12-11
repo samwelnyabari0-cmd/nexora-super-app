@@ -269,9 +269,13 @@ function Reels() {
       if (navigator.share) await navigator.share({ title: "NEXORA Reel", text: caption || "Watch this Reel", url });
       else { await navigator.clipboard.writeText(url); toast.success("Reel link copied."); }
       if (user) {
+        const previousCount = Number(shareCounts[postId] ?? items.find((item) => item.id === postId)?.share_count ?? 0);
+        setShareCounts((current) => ({ ...current, [postId]: previousCount + 1 }));
         const { data, error: shareError } = await (supabase as any).rpc("increment_user_media_post_shares", { target_post_id: postId });
-        if (shareError) toast.error("Link shared, but the share count could not be updated.");
-        else if (typeof data === "number") setShareCounts((current) => ({ ...current, [postId]: data }));
+        if (shareError) {
+          setShareCounts((current) => ({ ...current, [postId]: previousCount }));
+          toast.error("Link shared, but the share count could not be updated.");
+        } else if (typeof data === "number") setShareCounts((current) => ({ ...current, [postId]: data }));
       }
     } catch (reason) {
       if ((reason as Error).name !== "AbortError") toast.error("Could not share this Reel.");
@@ -291,9 +295,11 @@ function Reels() {
   async function toggleRepost(postId: string) {
     if (!user) return toast.error("Sign in to repost.");
     const wasReposted = reposted.includes(postId);
+    const previousCount = Number(repostCounts[postId] ?? items.find((item) => item.id === postId)?.repost_count ?? 0);
     setReposted((current) => wasReposted
       ? current.filter((id) => id !== postId)
       : [...current, postId]);
+    setRepostCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasReposted ? -1 : 1)) }));
     const { data, error: repostError } = await (supabase as any).rpc(
       wasReposted ? "unrepost_user_media_post" : "repost_user_media_post",
       { target_post_id: postId },
@@ -302,6 +308,7 @@ function Reels() {
       setReposted((current) => wasReposted
         ? [...current, postId]
         : current.filter((id) => id !== postId));
+      setRepostCounts((current) => ({ ...current, [postId]: previousCount }));
       return toast.error("Could not update your repost.");
     }
     if (typeof data === "number") setRepostCounts((current) => ({ ...current, [postId]: data }));
