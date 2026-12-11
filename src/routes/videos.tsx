@@ -72,6 +72,7 @@ function Videos() {
   const [autoPlayNext, setAutoPlayNext] = useState(true);
   const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
+  const qualifiedViewsRef = useRef(new Set<string>());
 
   useEffect(() => {
     setActiveId(requestedPostId ?? null);
@@ -154,6 +155,10 @@ function Videos() {
   }
   function trackVideoWatch(postId: string, video: HTMLVideoElement) {
     if (!user?.id) return;
+    if (video.currentTime >= 3 && !qualifiedViewsRef.current.has(postId)) {
+      qualifiedViewsRef.current.add(postId);
+      void recordUserMediaPostView(postId, "videos");
+    }
     const state = watchProgressRef.current.get(postId) ?? {
       lastPingSecond: Math.floor(video.currentTime),
       lastPlaybackSecond: video.currentTime,
@@ -290,7 +295,7 @@ function Videos() {
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
             <div className="aspect-video">
-              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) { void recordUserMediaPostView(active.id, "videos"); void recordUserMediaPostImpression(active.id, "videos"); } const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
+              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostImpression(active.id, "videos"); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
             </div>
           </div>
           <div className="space-y-3">
