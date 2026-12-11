@@ -139,6 +139,7 @@ function PublicProfile({
   const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
   const [savedPostIds, setSavedPostIds] = useState<string[]>([]);
   const [repostedPostIds, setRepostedPostIds] = useState<string[]>([]);
+  const [collaboratorsByPost, setCollaboratorsByPost] = useState<Record<string, Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>>>({});
   const [commentsPostId, setCommentsPostId] = useState<string | null>(null);
   const [engagementBusyIds, setEngagementBusyIds] = useState<string[]>([]);
   const [zoomedPostId, setZoomedPostId] = useState<string | null>(null);
@@ -326,22 +327,37 @@ function PublicProfile({
               : tab === "collabs"
                 ? "collab"
                 : "post";
-        const { data: rows, error: postsError } = await (supabase as any)
-          .from("user_media_posts")
-          .select(
-            "id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count",
-          )
-          .eq("user_id", found.id)
-          .in(
-            "content_type",
-            tab === "posts"
-              ? ["post", "reel", "video", "collab"]
-              : tab === "reels"
-                ? ["reel", "video"]
-                : [strictType],
-          )
-          .order("created_at", { ascending: false })
-          .range(page * 60, page * 60 + 59);
+        let rows: any[] | null = null;
+        let postsError: any = null;
+        if (tab === "collabs") {
+          const { data: memberships, error: membershipError } = await (supabase as any)
+            .from("user_media_post_collaborators")
+            .select("post_id")
+            .eq("status", "accepted")
+            .or(`collaborator_id.eq.${found.id},invited_by.eq.${found.id}`)
+            .order("created_at", { ascending: false });
+          if (membershipError) postsError = membershipError;
+          else {
+            const postIds = [...new Set((memberships ?? []).map((item: { post_id: string }) => item.post_id))];
+            if (postIds.length) {
+              const result = await (supabase as any).from("user_media_posts")
+                .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count")
+                .in("id", postIds).in("content_type", ["post", "reel"])
+                .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
+              rows = result.data;
+              postsError = result.error;
+            } else rows = [];
+          }
+        } else {
+          const result = await (supabase as any)
+            .from("user_media_posts")
+            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count")
+            .eq("user_id", found.id)
+            .in("content_type", tab === "posts" ? ["post", "reel", "video", "collab"] : tab === "reels" ? ["reel", "video"] : [strictType])
+            .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
+          rows = result.data;
+          postsError = result.error;
+        }
         if (cancelled) return;
         if (postsError) {
           setError("Posts are temporarily unavailable.");
@@ -967,7 +983,7 @@ if (loading) {
             onChange={(nextTab) => {
               setProfileTab(nextTab);
               setPage(0);
-              setTab(nextTab === "reels" ? "reels" : "posts");
+              setTab(nextTab === "reels" ? "reels" : nextTab === "collabs" ? "collabs" : "posts");
             }}
           />
 
@@ -1224,6 +1240,17 @@ if (loading) {
                     {formatRelativeTime(post.created_at)}
                   </time>
                 </div>
+                {tab === "collabs" && collaboratorsByPost[post.id]?.length ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-white/75">
+                    <span className="font-semibold">With</span>
+                    {collaboratorsByPost[post.id].map((person) => (
+                      <Link key={person.id} to="/u/$userId" reloadDocument params={{ userId: person.id }} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 hover:bg-white/20">
+                        <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={20} />
+                        @{person.handle ?? person.id.slice(0, 8)}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
                 {post.caption && (
                   <p className="whitespace-pre-wrap text-sm leading-relaxed text-white">
                     {post.caption}
