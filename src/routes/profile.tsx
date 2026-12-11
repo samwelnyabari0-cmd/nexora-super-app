@@ -657,8 +657,8 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   key={post.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => tab === "videos" ? void navigate({ to: "/videos", search: { post: post.id, returnTo: "/profile" } }) : tab === "reels" ? void navigate({ to: "/reels", search: { post: post.id } }) : setViewerIndex(index)}
-                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); tab === "videos" ? void navigate({ to: "/videos", search: { post: post.id, returnTo: "/profile" } }) : tab === "reels" ? void navigate({ to: "/reels", search: { post: post.id } }) : setViewerIndex(index); } }}
+                  onClick={() => tab === "videos" ? void navigate({ to: "/videos", search: { post: post.id, returnTo: "/profile" } }) : setViewerIndex(index)}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); tab === "videos" ? void navigate({ to: "/videos", search: { post: post.id, returnTo: "/profile" } }) : setViewerIndex(index); } }}
                   className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border/70 bg-muted text-left shadow-sm transition hover:border-primary/40"
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
