@@ -890,10 +890,9 @@ const previewFilter =
           </details>
           <label className="block space-y-2 text-sm font-semibold">
             Caption
-            <textarea
-              aria-label="Caption"
+            <CaptionField
               value={caption}
-              onChange={(e) => setCaption(e.target.value)}
+              onChange={setCaption}
               rows={5}
               className="w-full rounded-xl border bg-card p-3"
               placeholder="What’s the scene?"
