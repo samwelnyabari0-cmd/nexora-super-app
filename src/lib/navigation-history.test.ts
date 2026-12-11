@@ -6,7 +6,7 @@ describe("goBackOrFallback", () => {
     const back = vi.fn();
     const fallback = vi.fn();
 
-    goBackOrFallback(back, fallback, 3);
+    goBackOrFallback(back, fallback, { __TSR_index: 3 });
 
     expect(back).toHaveBeenCalledOnce();
     expect(fallback).not.toHaveBeenCalled();
@@ -16,7 +16,7 @@ describe("goBackOrFallback", () => {
     const back = vi.fn();
     const fallback = vi.fn();
 
-    goBackOrFallback(back, fallback, 1);
+    goBackOrFallback(back, fallback, { __TSR_index: 0 });
 
     expect(fallback).toHaveBeenCalledOnce();
     expect(back).not.toHaveBeenCalled();
