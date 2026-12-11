@@ -170,6 +170,9 @@ export function ProfilePostDetail({
         )}
       </div>
 
+      {post.partnership_label_enabled && (
+        <div className="w-full max-w-3xl px-2 text-[11px] font-medium text-white/65">Partnership</div>
+      )}
       {isOwner && (
         <div className="flex w-full max-w-3xl items-center justify-between border-b border-white/10 px-2 py-2.5">
           <button type="button" onClick={onInsights} className="inline-flex items-center gap-1.5 text-sm font-semibold">
