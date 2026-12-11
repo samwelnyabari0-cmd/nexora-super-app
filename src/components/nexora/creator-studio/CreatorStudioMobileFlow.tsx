@@ -18,6 +18,8 @@ import type { MediaFrameRatio } from "@/lib/media-framing";
 import type { ContentType } from "@/lib/post-types";
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 
+import { CaptionField } from "@/components/nexora/CaptionExperience";
+
 type Step = "select" | "edit" | "publish";
 
 type DraftItem = { id: string; caption: string };
@@ -315,9 +317,9 @@ export default function CreatorStudioMobileFlow(props: Props) {
                 </div>
                 <label className="min-w-0 flex-1 space-y-2 text-sm font-medium">
                   Caption
-                  <textarea
+                  <CaptionField
                     value={props.caption}
-                    onChange={(event) => props.onCaptionChange(event.target.value)}
+                    onChange={props.onCaptionChange}
                     rows={4}
                     placeholder="What's the scene?"
                     className="w-full resize-none rounded-xl border bg-card p-3 text-sm font-normal outline-none focus:ring-2 focus:ring-primary"
