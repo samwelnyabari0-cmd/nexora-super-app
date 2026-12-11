@@ -243,7 +243,7 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
         const tile = (
           <div className={`group relative ${tall ? "row-span-2" : wide ? "col-span-2" : ""} h-full min-h-0 overflow-hidden rounded-xl border border-white/10`}
             style={{ backgroundColor: item.dominant_color || "#14141f" }}>
-            {preview && item.media_type?.startsWith("video/") ? (
+            {preview && item.media_type?.startsWith("video/") && item.mediaSrc ? (
               <video src={item.mediaSrc} poster={item.thumbnailSrc} onError={(event) => void refreshItemUrl(item, "media", event.currentTarget.currentSrc)} onMouseEnter={(event) => void event.currentTarget.play().catch(() => undefined)} onMouseLeave={(event) => event.currentTarget.pause()} muted playsInline preload="metadata" className="h-full w-full"
                 style={{ objectFit: fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }} />
             ) : preview ? (
