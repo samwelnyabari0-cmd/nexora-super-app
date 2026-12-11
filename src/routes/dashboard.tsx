@@ -14,13 +14,17 @@ import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { CreatorStudio } from "@/components/nexora/CreatorStudio";
 import { formatCreatorTrafficSource, normalizeCreatorAttribution, type CreatorAttribution } from "@/lib/creator-analytics";
+import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
+import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 
 type DashboardTab = "Home" | "Performance" | "Content" | "Audience" | "Studio";
 type PerformanceMetric = "views" | "interactions";
 type ContentSort = "latest" | "views" | "likes" | "comments" | "interactions" | "shares" | "retention";
 type ContentFormat = "All" | "Reels" | "Videos" | "Posts" | "Live";
 type DailyPoint = { date: string; count: number };
-type InsightPost = { id: string; caption: string | null; content_type: string; created_at: string; view_count: number | null; like_count: number | null; comment_count: number | null; share_count: number | null; thumbnail_url?: string | null; media_url?: string | null; completion_count?: number | null; duration_seconds?: number | null };
+const isHttpUrl = (value: string) => value.startsWith("https://") || value.startsWith("http://");
+
+type InsightPost = { id: string; caption: string | null; content_type: string; media_type?: string | null; created_at: string; view_count: number | null; like_count: number | null; comment_count: number | null; share_count: number | null; thumbnail_url?: string | null; media_url?: string | null; media_storage_provider?: string | null; media_storage_key?: string | null; thumbnail_storage_provider?: string | null; thumbnail_storage_key?: string | null; completion_count?: number | null; duration_seconds?: number | null };
 type FormatPerformance = { label: string; engagements: number; posts: number; icon: typeof Play };
 
 export const Route = createFileRoute("/dashboard")({
@@ -59,6 +63,35 @@ function EmptyInsight({ children }: { children: ReactNode }) {
     <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-4 py-7 text-center">
       <Clock3 className="mx-auto mb-2 h-5 w-5 text-white/35" />
       <p className="text-sm text-white/60">{children}</p>
+    </div>
+  );
+}
+
+function ContentThumbnail({ post, className }: { post: InsightPost; className: string }) {
+  const isVideo = ["video", "reel"].includes(post.content_type.toLowerCase());
+  const previewUrl = post.thumbnail_url || (!isVideo ? post.media_url : null);
+  const PreviewIcon = isVideo ? Play : ImageIcon;
+
+  return (
+    <div className={`relative overflow-hidden rounded-lg bg-gradient-to-br from-[#29243B] via-[#171A27] to-[#101820] ${className}`}>
+      <div className="absolute inset-0 grid place-items-center text-white/45">
+        <PreviewIcon className="h-5 w-5" aria-hidden="true" />
+      </div>
+      {previewUrl && (
+        <img
+          src={previewUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={(event) => event.currentTarget.remove()}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      {isVideo && post.duration_seconds ? (
+        <span className="absolute bottom-1 right-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] text-white">
+          {Math.floor(post.duration_seconds / 60)}:{String(post.duration_seconds % 60).padStart(2, "0")}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -520,14 +553,42 @@ function Dashboard() {
       setViewsLoading(true);
       try {
         let query = (supabase as any).from("user_media_posts")
-          .select("id,caption,content_type,created_at,view_count,like_count,comment_count,share_count,thumbnail_url,media_url,completion_count,duration_seconds")
+          .select("id,caption,content_type,media_type,created_at,view_count,like_count,comment_count,share_count,thumbnail_url,media_url,media_storage_provider,media_storage_key,thumbnail_storage_provider,thumbnail_storage_key,completion_count,duration_seconds")
           .eq("user_id", user.id);
         if (postId) query = query.eq("id", postId);
         const { data: postsData, error: postsError } = await query.order("created_at", { ascending: true });
         if (postsError) throw postsError;
-        const owned = (postsData ?? []) as InsightPost[];
-        if (!cancelled) setInsightPosts(owned);
-        if (postId && !owned.length) throw new Error("This content could not be found in your account.");
+        const rawOwned = (postsData ?? []) as InsightPost[];
+        if (postId && !rawOwned.length) throw new Error("This content could not be found in your account.");
+
+        // Resolve the same private Supabase Storage and Cloudflare R2 media
+        // references used by the feed before rendering Creator Studio previews.
+        const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(rawOwned);
+        const [mediaSigned, thumbnailSigned] = await Promise.all([
+          mediaPaths.length ? supabase.storage.from("post-media").createSignedUrls(mediaPaths, 3600) : Promise.resolve({ data: [] }),
+          thumbnailPaths.length ? supabase.storage.from("post-media").createSignedUrls(thumbnailPaths, 3600) : Promise.resolve({ data: [] }),
+        ]);
+        const mediaUrlByPath = createSignedStorageUrlMap(mediaSigned.data);
+        const thumbnailUrlByPath = createSignedStorageUrlMap(thumbnailSigned.data);
+        const owned = await Promise.all(rawOwned.map(async (post) => {
+          let mediaUrl = post.media_url && isHttpUrl(post.media_url)
+            ? post.media_url
+            : (post.media_storage_key || post.media_url ? mediaUrlByPath.get(post.media_storage_key || post.media_url || "") ?? null : null);
+          let thumbnailUrl = post.thumbnail_url && isHttpUrl(post.thumbnail_url)
+            ? post.thumbnail_url
+            : (post.thumbnail_storage_key || post.thumbnail_url ? thumbnailUrlByPath.get(post.thumbnail_storage_key || post.thumbnail_url || "") ?? null : null);
+
+          if (post.media_storage_provider === "r2") {
+            mediaUrl = await getFreshR2MediaPlaybackUrl(post.id, "media") ?? null;
+          }
+          if (post.thumbnail_storage_provider === "r2") {
+            thumbnailUrl = await getFreshR2MediaPlaybackUrl(post.id, "thumbnail") ?? null;
+          }
+
+          return { ...post, media_url: mediaUrl, thumbnail_url: thumbnailUrl };
+        }));
+        if (cancelled) return;
+        setInsightPosts(owned);
         const ids = owned.map((post) => post.id);
         if (!ids.length) {
           if (!cancelled) { setInsightPost(null); setInsightPosts([]); setDailyViews([]); }
@@ -823,7 +884,7 @@ function Dashboard() {
             <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Top performing content</h2><button type="button" onClick={() => { setContentSort("interactions"); setTab("Content"); }} className="text-xs font-medium text-violet-300">View all</button></div>
             {topContentRows.length ? <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
               {topContentRows.map((post, index) => <Link key={post.id} to="/dashboard" search={{ postId: post.id }} className="w-[148px] shrink-0 snap-start rounded-xl border border-white/10 bg-[#14141B] p-2">
-                <div className="relative aspect-[5/4] overflow-hidden rounded-lg bg-white/5">{post.thumbnail_url || post.media_url ? <img src={post.thumbnail_url || post.media_url || ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/35"><Play className="h-5 w-5" /></div>}<span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px]">#{index + 1}</span></div>
+                <div className="relative"><ContentThumbnail post={post} className="aspect-[5/4]" /><span className="absolute left-1.5 top-1.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[9px]">#{index + 1}</span></div>
                 <p className="mt-1.5 truncate text-[11px] font-semibold">{post.caption || `Your ${post.content_type}`}</p>
                 <p className="mt-1 text-[10px] text-white/45">{compact((post.like_count ?? 0) + (post.comment_count ?? 0) + (post.share_count ?? 0))} interactions · {compact(post.view_count ?? 0)} views</p>
               </Link>)}
@@ -877,7 +938,7 @@ function Dashboard() {
           <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1">{(["All","Reels","Videos","Posts","Live"] as const).map((format) => <button key={format} type="button" onClick={() => setContentFormat(format)} className={`shrink-0 snap-start rounded-full px-3 py-1.5 text-[11px] font-semibold ${contentFormat === format ? "bg-violet-600 text-white" : "border border-white/10 bg-[#14141B] text-white/55"}`}>{format}</button>)}</div>
           <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1">{([{key:"latest",label:"Latest"},{key:"views",label:"Top views"},{key:"likes",label:"Most liked"},{key:"comments",label:"Most commented"},{key:"interactions",label:"Top interactions"},{key:"shares",label:"Most shared"},{key:"retention",label:"Completed plays"}] as const).map(({key,label}) => <button key={key} type="button" onClick={() => setContentSort(key)} className={`shrink-0 snap-start rounded-full border px-3 py-1.5 text-[11px] ${contentSort === key ? "border-violet-400/60 bg-violet-500/10 text-violet-200" : "border-white/10 text-white/50"}`}>{label}</button>)}</div>
           <div className="space-y-2">{contentRows.length ? contentRows.map((post) => <Link key={post.id} to="/dashboard" search={{postId:post.id}} className="flex items-center gap-3 rounded-xl border border-white/[0.09] bg-gradient-to-r from-[#191827] to-[#13141B] p-2.5 transition-all duration-200 hover:border-violet-400/30 hover:bg-[#1A1925]">
-            <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/5">{post.thumbnail_url || post.media_url ? <img src={post.thumbnail_url || post.media_url || ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/35">{post.content_type === "reel" ? <Play className="h-5 w-5" /> : <Video className="h-5 w-5" />}</div>}</div>
+            <ContentThumbnail post={post} className="h-16 w-14 shrink-0" />
             <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{post.caption || `Your ${post.content_type}`}</p><span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-[9px] text-white/55">{post.content_type}</span></div><p className="mt-1 text-[10px] text-white/40">{post.created_at ? new Date(post.created_at).toLocaleDateString() : "Date unavailable"} · {compact(post.view_count ?? 0)} views</p><div className="mt-1 flex flex-wrap gap-3 text-[10px] text-white/50"><span>♥ {compact(post.like_count ?? 0)}</span><span>▤ {compact(post.comment_count ?? 0)}</span><span>↗ {compact(post.share_count ?? 0)}</span><span>✓ {compact(post.completion_count ?? 0)} completed plays</span></div>{attributionByPost.has(post.id) && <p className="mt-1 text-[10px] text-cyan-200/75">{compact(attributionByPost.get(post.id)?.unique_reach ?? 0)} reach · {compact(attributionByPost.get(post.id)?.impressions ?? 0)} impressions · {attributionByPost.get(post.id)?.completion_rate ?? 0}% completion{attributionByPost.get(post.id)?.traffic_sources[0]?.source ? ` · ${formatCreatorTrafficSource(attributionByPost.get(post.id)?.traffic_sources[0]?.source ?? "unknown")}` : ""}</p>}</div>
           </Link>) : <EmptyInsight>No content matches this filter yet.</EmptyInsight>}</div>
           <p className="text-[10px] text-white/35">Reach, impressions and traffic-source history begin at rollout; older view totals are not backfilled into attribution. Total watch time is aggregated from recorded player signals. Viewer-level retention curves and skip rate are not yet measured reliably. Completed plays remain a raw count.</p>

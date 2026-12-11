@@ -10,11 +10,13 @@ describe("feed media signing helpers", () => {
       { media_storage_provider: "supabase", media_url: "https://cdn.example/a.jpg" },
       { thumbnail_storage_provider: "supabase", thumbnail_url: "thumbs/a.jpg", thumbnail_storage_key: "thumbs/a.jpg" },
       { thumbnail_storage_provider: "supabase", thumbnail_url: "http://cdn.example/thumb.jpg" },
+      { media_storage_provider: "supabase", media_url: null, media_storage_key: "posts/key-only.jpg" },
+      { thumbnail_storage_provider: "supabase", thumbnail_url: null, thumbnail_storage_key: "thumbs/key-only.jpg" },
     ]);
 
     expect(paths).toEqual({
-      mediaPaths: ["posts/a.jpg"],
-      thumbnailPaths: ["thumbs/a.jpg"],
+      mediaPaths: ["posts/a.jpg", "posts/key-only.jpg"],
+      thumbnailPaths: ["thumbs/a.jpg", "thumbs/key-only.jpg"],
     });
   });
 

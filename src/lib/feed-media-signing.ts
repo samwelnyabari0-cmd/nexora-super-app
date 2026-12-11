@@ -19,20 +19,14 @@ export function collectFeedStorageSigningPaths(rows: readonly FeedMediaSigningRo
   const thumbnailPaths = new Set<string>();
 
   for (const row of rows) {
-    if (
-      row.media_storage_provider !== "r2" &&
-      row.media_url &&
-      !isPublicUrl(row.media_url)
-    ) {
-      mediaPaths.add(row.media_storage_key || row.media_url);
+    const mediaPath = row.media_storage_key || row.media_url;
+    if (row.media_storage_provider !== "r2" && mediaPath && !isPublicUrl(row.media_url ?? "")) {
+      mediaPaths.add(mediaPath);
     }
 
-    if (
-      row.thumbnail_storage_provider !== "r2" &&
-      row.thumbnail_url &&
-      !isPublicUrl(row.thumbnail_url)
-    ) {
-      thumbnailPaths.add(row.thumbnail_storage_key || row.thumbnail_url);
+    const thumbnailPath = row.thumbnail_storage_key || row.thumbnail_url;
+    if (row.thumbnail_storage_provider !== "r2" && thumbnailPath && !isPublicUrl(row.thumbnail_url ?? "")) {
+      thumbnailPaths.add(thumbnailPath);
     }
   }
 
