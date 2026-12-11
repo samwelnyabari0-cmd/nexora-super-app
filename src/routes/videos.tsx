@@ -204,10 +204,21 @@ function Videos() {
   }
   async function repostVideo(postId: string) {
     if (!user) return toast.error("Sign in to repost.");
-    if (reposted.includes(postId)) return toast.error("You have already reposted this video.");
-    const { error: repostError } = await (supabase as any).rpc("repost_user_media_post", { target_post_id: postId });
-    if (repostError) return toast.error("Could not repost this video.");
-    setReposted((current) => [...current, postId]);
+    const wasReposted = reposted.includes(postId);
+    setReposted((current) => wasReposted
+      ? current.filter((id) => id !== postId)
+      : [...current, postId]);
+    const { error: repostError } = await (supabase as any).rpc(
+      wasReposted ? "unrepost_user_media_post" : "repost_user_media_post",
+      { target_post_id: postId },
+    );
+    if (repostError) {
+      setReposted((current) => wasReposted
+        ? [...current, postId]
+        : current.filter((id) => id !== postId));
+      return toast.error("Could not update your repost.");
+    }
+    toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
   async function shareVideo() {
     if (!active) return;
