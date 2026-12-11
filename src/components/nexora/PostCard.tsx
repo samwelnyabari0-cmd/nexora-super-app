@@ -43,6 +43,7 @@ import type { CreatorAnalyticsSource } from "@/lib/creator-analytics";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { profilePathForUser } from "@/lib/profile-navigation";
 import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
+import { CaptionField, CaptionText, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 import {
   registerFeedVideo,
   requestFeedVideoPlayback,
@@ -438,9 +439,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       ) : null}
       <div className={cn("space-y-2", isHomeFeed ? "px-3 py-3 sm:p-4 sm:pt-3" : "p-4 pt-3")}>
         {actions}
-        <p className={cn("line-clamp-2 leading-relaxed", !post.image && "text-lg font-medium")}>
-          {post.caption}
-        </p>
+        <CaptionText caption={post.caption} className={cn("leading-relaxed", !post.image && "text-lg font-medium")} />
         {post.creatorId === "me" && (
           <p className="text-xs text-warning">
             {post.audience === "private"
@@ -531,8 +530,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent>
           <DialogTitle>Edit {post.kind === "short" ? "reel" : post.kind}</DialogTitle>
-          <textarea className="min-h-28 w-full rounded-xl border bg-background p-3" value={editedCaption} onChange={(event) => setEditedCaption(event.target.value)} aria-label="Edit caption" />
-          <Button onClick={async () => { if (!user || !editedCaption.trim()) return; const { error } = await (supabase as any).from("user_media_posts")
+          <CaptionField value={editedCaption} onChange={setEditedCaption} rows={5} placeholder="Write your caption…" className="min-h-28 w-full rounded-xl border bg-background p-3" />
+          <Button disabled={!isCaptionWithinLimit(editedCaption)} onClick={async () => { if (!user || !editedCaption.trim() || !isCaptionWithinLimit(editedCaption)) return; const { error } = await (supabase as any).from("user_media_posts")
             .update({ caption: editedCaption.trim() })
             .eq("id", post.id)
             .eq("user_id", user.id); if (error) toast.error("Could not save changes"); else { toast.success("Post updated"); setEditing(false); window.location.reload(); } }}>Save changes</Button>
