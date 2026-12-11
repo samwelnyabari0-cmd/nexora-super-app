@@ -740,6 +740,20 @@ if (loading) {
       : key === "is_pinned" ? "Post unpinned." : key === "is_archived" ? "Post restored." : "Post setting updated.");
   }
 
+  async function editProfilePost(postId: string, caption: string) {
+    if (!user?.id) throw new Error("Sign in required.");
+    if (caption.length > 2200) throw new Error("Caption is too long.");
+    const { error: updateError } = await (supabase as any)
+      .from("user_media_posts")
+      .update({ caption: caption.trim() })
+      .eq("id", postId)
+      .eq("user_id", user.id);
+    if (updateError) throw updateError;
+    const apply = (post: ProfilePost) => post.id === postId ? { ...post, caption: caption.trim() } : post;
+    setPosts((current) => current.map(apply));
+    setSelectedPost((current) => current?.id === postId ? apply(current) : current);
+  }
+
   async function deleteProfilePost(postId: string) {
     if (!user?.id || !window.confirm("Delete this post permanently? This cannot be undone.")) return;
     const { error: deleteError } = await (supabase as any)
@@ -1298,7 +1312,7 @@ if (loading) {
               onDelete={deleteProfilePost}
               onBoost={() => { void navigate({ to: "/promote-content" }); }}
               onInsights={() => { setPresentation("studio"); setSelectedPost(null); }}
-              onEdit={() => { void navigate({ to: "/create" }); }}
+              onEdit={editProfilePost}
               onAdjustPreview={() => { void navigate({ to: "/create" }); }}
               onPlaybackError={(failedUrl) => void refreshProfileMedia(post, failedUrl)}
             >
