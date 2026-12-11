@@ -1279,7 +1279,7 @@ if (loading) {
                     {formatRelativeTime(post.created_at)}
                   </time>
                 </div>
-                {tab === "collabs" && collaboratorsByPost[post.id]?.length ? (
+                {collaboratorsByPost[post.id]?.length ? (
                   <div className="flex flex-wrap items-center gap-2 text-xs text-white/75">
                     <span className="font-semibold">With</span>
                     {collaboratorsByPost[post.id].map((person) => (
