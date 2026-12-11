@@ -1277,7 +1277,6 @@ if (loading) {
               Close ✕
             </button>
           </div>
-
           {visiblePosts.map((post) => (
             <ProfilePostDetail
               key={post.id}
@@ -1301,57 +1300,15 @@ if (loading) {
               onEdit={() => { void navigate({ to: "/create" }); }}
               onAdjustPreview={() => { void navigate({ to: "/create" }); }}
               onPlaybackError={(failedUrl) => void refreshProfileMedia(post, failedUrl)}
-              children={
-                <MediaComments
-                  postId={post.id}
-                  open={commentsPostId === post.id}
-                  variant="sheet"
-                  onClose={() => setCommentsPostId(null)}
-                  onCountChange={(count) => handleCommentCountChange(post.id, count)}
-                />
-              }
-            />
-          ))}
-                  </div>
-                ) : null}
-                {post.caption && (
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-white">
-                    {post.caption}
-                  </p>
-                )}
-                {!!post.tags?.length && (
-                  <p className="text-xs text-sky-300">
-                    {post.tags.map((tag) => "#" + tag).join(" ")}
-                  </p>
-                )}
-                <ProfilePostEngagement
-                  liked={likedPostIds.includes(post.id)}
-                  saved={savedPostIds.includes(post.id)}
-                  reposted={repostedPostIds.includes(post.id)}
-                  likes={post.likes}
-                  comments={post.comments ?? 0}
-                  shares={post.shares}
-                  reposts={post.reposts}
-                  busy={engagementBusyIds.includes(post.id)}
-                  onLike={() => void togglePostLike(post)}
-                  onComment={() => setCommentsPostId(post.id)}
-                  onShare={() => void shareProfilePost(post)}
-                  onSave={() => void togglePostSave(post)}
-                  onRepost={() => void togglePostRepost(post)}
-                />
-                {post.duration_seconds ? <p className="text-right text-[11px] text-white/45">{Math.round(post.duration_seconds)} sec</p> : null}
-                <MediaComments
-                  postId={post.id}
-                  open={commentsPostId === post.id}
-                  variant="sheet"
-                  onClose={() => setCommentsPostId(null)}
-                  onCountChange={(count) => handleCommentCountChange(post.id, count)}
-                />
-                {zoomedPostId === post.id && (
-                  <p className="text-center text-[11px] text-white/50">Tap the photo again to return to fit view.</p>
-                )}
-              </div>
-            </article>
+            >
+              <MediaComments
+                postId={post.id}
+                open={commentsPostId === post.id}
+                variant="sheet"
+                onClose={() => setCommentsPostId(null)}
+                onCountChange={(count) => handleCommentCountChange(post.id, count)}
+              />
+            </ProfilePostDetail>
           ))}
         </div>
       )}
