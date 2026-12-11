@@ -58,7 +58,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
     failedUrl: string,
   ) => {
     const provider = asset === "media" ? item.media_storage_provider : item.thumbnail_storage_provider;
-    if (!provider || !failedUrl) return;
+    if (!failedUrl) return;
     const attemptKey = `${item.id}:${asset}:${failedUrl}`;
     if (attemptedRefresh.current.has(attemptKey)) return;
     attemptedRefresh.current.add(attemptKey);
