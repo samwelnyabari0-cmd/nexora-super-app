@@ -13,6 +13,7 @@ export type CreatorContentMetric = {
   average_watch_seconds: number;
   completion_rate: number;
   replay_rate: number;
+  traffic_sources: CreatorTrafficSource[];
 };
 
 export type CreatorAttribution = {
@@ -102,6 +103,10 @@ export function normalizeCreatorAttribution(value: unknown): CreatorAttribution 
       average_watch_seconds: numeric(row.average_watch_seconds),
       completion_rate: numeric(row.completion_rate),
       replay_rate: numeric(row.replay_rate),
+      traffic_sources: Array.isArray(row.traffic_sources) ? row.traffic_sources.map((source) => {
+        const sourceRow = source as Record<string, unknown>;
+        return { source: String(sourceRow.source ?? "unknown"), views: numeric(sourceRow.views) };
+      }) : [],
     };
   }) : [];
   return {
