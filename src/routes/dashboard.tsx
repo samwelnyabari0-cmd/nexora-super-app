@@ -13,6 +13,7 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { CreatorStudio } from "@/components/nexora/CreatorStudio";
+import { formatCreatorTrafficSource, normalizeCreatorAttribution, type CreatorAttribution } from "@/lib/creator-analytics";
 
 type DashboardTab = "Home" | "Performance" | "Content" | "Audience" | "Studio";
 type PerformanceMetric = "views" | "interactions";
@@ -305,6 +306,7 @@ function Dashboard() {
   const [audienceDaily, setAudienceDaily] = useState<DailyPoint[]>([]);
   const [audienceHourly, setAudienceHourly] = useState<{ hour: number; count: number }[]>([]);
   const [audienceSummary, setAudienceSummary] = useState({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null as number | null, bestHourSample: 0, bestHourReady: false });
+  const [creatorAttribution, setCreatorAttribution] = useState<CreatorAttribution | null>(null);
   const [audienceLoading, setAudienceLoading] = useState(true);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
@@ -478,7 +480,10 @@ function Dashboard() {
         const toDate = (date: Date) => date.toISOString().slice(0, 10);
         const { data, error } = await (supabase as any).rpc("get_creator_audience_insights", { p_start_date: toDate(startDate), p_end_date: eatToday });
         if (error) throw error;
+        const { data: attributionData, error: attributionError } = await (supabase as any).rpc("get_creator_analytics_attribution", { p_start_date: toDate(startDate), p_end_date: eatToday });
+        if (attributionError) throw attributionError;
         if (cancelled) return;
+        setCreatorAttribution(normalizeCreatorAttribution(attributionData));
         const result = data as {
           daily_activity?: { date: string; count: number }[];
           hourly_activity?: { hour: number; count: number }[];
@@ -507,7 +512,7 @@ function Dashboard() {
         });
       } catch (error) {
         if (!cancelled) {
-          setAudienceDaily([]); setAudienceHourly([]); setNewFollowers(0);
+          setAudienceDaily([]); setAudienceHourly([]); setNewFollowers(0); setCreatorAttribution(null);
           setAudienceSummary({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null, bestHourSample: 0, bestHourReady: false });
           setAnalyticsError(error instanceof Error ? error.message : "Could not load audience activity.");
         }
@@ -632,6 +637,8 @@ function Dashboard() {
   const datedTotal = dailyEngagement.reduce((sum, point) => sum + point.count, 0);
   const datedViewsTotal = dailyViews.reduce((sum, point) => sum + point.count, 0);
   const fmtKes = (value: number) => `KSh ${Math.round(value).toLocaleString()}`;
+  const attributionByPost = useMemo(() => new Map((creatorAttribution?.content ?? []).map((metric) => [metric.post_id, metric])), [creatorAttribution]);
+  const topTrafficSource = creatorAttribution?.trafficSources[0];
   const contentRows = useMemo(() => {
     const filtered = insightPosts.filter((post) => {
       if (contentFormat === "All") return true;
@@ -667,6 +674,7 @@ function Dashboard() {
     ...(lowInteractionPost ? [{ title: "Strengthen the call to action", detail: "One of your viewed posts has relatively fewer recorded likes, comments and shares. Try ending your next caption with one specific question or useful next step.", action: "Review content", tab: "content" as const }] : []),
     ...(audienceSummary.bestHourReady && audienceSummary.bestHour !== null ? [{ title: "Test your strongest audience hour", detail: `Your recorded activity is strongest around ${String(audienceSummary.bestHour).padStart(2, "0")}:00 EAT. Try publishing then and compare the next few posts; this is a test, not a guarantee.`, action: "View audience activity", tab: "audience" as const }] : []),
     ...(bestPost ? [{ title: "Learn from your top post", detail: `“${(bestPost.caption || bestPost.content_type).slice(0, 72)}” leads your current content by tracked interactions. Reuse its topic or opening style without reposting it unchanged.`, action: "Open top post insights", tab: "top" as const }] : []),
+    ...(topTrafficSource ? [{ title: `Test your ${formatCreatorTrafficSource(topTrafficSource.source)} traffic`, detail: `${compact(topTrafficSource.views)} attributed content views came from ${formatCreatorTrafficSource(topTrafficSource.source)} in this period. Keep testing content formats that fit this discovery surface.`, action: "Review traffic sources", tab: "audience" as const }] : []),
   ].slice(0, 3);
   const coachMessage = own.length === 0
     ? "Your creator journey starts with one post. Publish a Reel, video or photo to begin collecting performance signals."
