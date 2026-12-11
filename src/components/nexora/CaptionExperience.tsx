@@ -1,6 +1,15 @@
 import { useId, useState } from "react";
 
 export const NEXORA_CAPTION_MAX_LENGTH = 2200;
+export const NEXORA_HASHTAG_MAX_COUNT = 5;
+
+export function getNexoraHashtagCount(value: string) {
+  return [...value.matchAll(/(^|[^\p{L}\p{N}_])#[\p{L}\p{N}_]+/gu)].length;
+}
+
+export function isCaptionWithinHashtagLimit(value: string) {
+  return getNexoraHashtagCount(value) <= NEXORA_HASHTAG_MAX_COUNT;
+}
 
 export function isCaptionWithinLimit(value: string) {
   return value.length <= NEXORA_CAPTION_MAX_LENGTH;
@@ -46,9 +55,17 @@ export function CaptionField({
         className={className}
         aria-describedby={counterId}
       />
-      <p id={counterId} className="text-right text-[11px] text-muted-foreground" aria-live="polite">
-        {value.length.toLocaleString()} / {NEXORA_CAPTION_MAX_LENGTH.toLocaleString()}
-      </p>
+      <div id={counterId} className="flex flex-wrap justify-between gap-2 text-[11px]" aria-live="polite">
+        <span className={isCaptionWithinHashtagLimit(value) ? "text-muted-foreground" : "font-semibold text-destructive"}>
+          {getNexoraHashtagCount(value)} / {NEXORA_HASHTAG_MAX_COUNT} hashtags
+        </span>
+        <span className="text-muted-foreground">
+          {value.length.toLocaleString()} / {NEXORA_CAPTION_MAX_LENGTH.toLocaleString()} characters
+        </span>
+      </div>
+      {!isCaptionWithinHashtagLimit(value) && (
+        <p className="text-xs text-destructive" role="alert">Use no more than 5 hashtags in a caption.</p>
+      )}
     </div>
   );
 }
