@@ -20,6 +20,11 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
+  -- Skip service-role cascades and maintenance deletes (including account deletion).
+  IF auth.uid() IS NULL THEN
+    IF TG_OP = 'INSERT' THEN RETURN NEW; ELSE RETURN OLD; END IF;
+  END IF;
+
   IF TG_OP = 'INSERT' THEN
     INSERT INTO public.creator_follow_events (creator_id, follower_id, event_type, occurred_at)
     VALUES (NEW.following_id, NEW.follower_id, 'follow', coalesce(NEW.created_at, now()));
