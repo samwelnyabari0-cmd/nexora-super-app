@@ -68,6 +68,16 @@ export async function repostPost(postId: string): Promise<number> {
   return Number(data ?? 0);
 }
 
+export async function unrepostPost(postId: string): Promise<number> {
+  const { data, error } = await supabase.rpc(
+    "unrepost_user_media_post",
+    { target_post_id: postId },
+  );
+
+  if (error) throw error;
+  return Number(data ?? 0);
+}
+
 export async function getMyRepostedPostIds(): Promise<string[]> {
   const { data, error } = await supabase.rpc(
     "get_my_reposted_user_media_posts",
