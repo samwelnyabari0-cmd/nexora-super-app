@@ -557,23 +557,24 @@ function PublicProfile({
   }, [loading, loadingMorePosts, hasMorePosts, tab, posts.length]);
 
   const visiblePosts = useMemo(() => {
+    const activePosts = posts.filter((post) => !post.is_archived);
     switch (tab) {
       case "posts":
-        return posts.filter((post) =>
-          ["post", "reel", "video", "collab"].includes(post.content_type) && !post.is_archived,
+        return activePosts.filter((post) =>
+          ["post", "reel", "video", "collab"].includes(post.content_type),
         ).sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
       case "reels":
-        return posts.filter(
+        return activePosts.filter(
           (post) => post.content_type === "reel" || post.content_type === "video",
         );
       case "videos":
-        return posts.filter((post) => post.content_type === "video");
+        return activePosts.filter((post) => post.content_type === "video");
       case "collabs":
-        return posts.filter((post) => Boolean(collaboratorsByPost[post.id]?.length));
+        return activePosts.filter((post) => Boolean(collaboratorsByPost[post.id]?.length));
       case "reposts":
         return [];
       default:
-        return posts;
+        return activePosts;
     }
   }, [posts, tab, collaboratorsByPost]);
 
