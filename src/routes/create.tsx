@@ -24,7 +24,7 @@ import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getMediaAspectRatioValue, normalizeMediaFraming, type MediaFrameRatio } from "@/lib/media-framing";
-import { CaptionField, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
+import { CaptionField, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
@@ -313,7 +313,7 @@ const previewFilter =
         shareToAcademicHub={shareToAcademicHub} onShareToAcademicHubChange={setShareToAcademicHub}
         uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: up to ${DAILY_MEDIA_UPLOAD_LIMITS[uploadTier]} media files per day (carousel files count individually). Format limits: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}. Storage: ${storageLabel}.${storageWarning ? ` ${storageWarning}` : ""}`}
         error={error} note={note} uploadProgress={uploadProgress} uploadStatus={uploadStatus}
-        publishDisabled={!caption.trim() || queued || uploadProgress !== null}
+        publishDisabled={!caption.trim() || !isCaptionWithinLimit(caption) || !isCaptionWithinHashtagLimit(caption) || queued || uploadProgress !== null}
         saveDraftDisabled={(!caption.trim() && !media) || queued || savingDraft}
         onPublish={() => publishFormRef.current?.requestSubmit()}
         onSaveDraft={() => saveDraftButtonRef.current?.click()}
@@ -551,6 +551,7 @@ const previewFilter =
             e.preventDefault();
             if (!caption.trim() || queued) return;
             if (!isCaptionWithinLimit(caption)) { setError("Captions can contain up to 2,200 characters."); return; }
+            if (!isCaptionWithinHashtagLimit(caption)) { setError("Use no more than 5 hashtags in a caption."); return; }
             if (isMatchReaction && (!mediaType?.startsWith("video/") || mediaClassification.durationSeconds === null || mediaClassification.durationSeconds > 15)) {
               setError("Choose a video clip with a confirmed duration of 15 seconds or less for a match reaction.");
               return;
