@@ -19,6 +19,7 @@ import type { ContentType } from "@/lib/post-types";
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 
 import { CaptionField } from "@/components/nexora/CaptionExperience";
+import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 
 type Step = "select" | "edit" | "publish";
 
@@ -37,6 +38,9 @@ type Props = {
   previewFilter: string;
   contentType: ContentType;
   onContentTypeChange: (value: ContentType) => void;
+  userId?: string;
+  selectedCollaboratorIds: string[];
+  onCollaboratorsChange: (ids: string[]) => void;
   drafts: DraftItem[];
   onRestoreDraft: (id: string) => void;
   onCapture: (url: string, type: string) => void;
@@ -366,6 +370,13 @@ export default function CreatorStudioMobileFlow(props: Props) {
                     Tags
                     <input value={props.tags} onChange={(event) => props.onTagsChange(event.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal" />
                   </label>
+                  {(props.contentType === "post" || props.contentType === "reel") && props.userId && (
+                    <CollabInvitePicker
+                      userId={props.userId}
+                      selectedIds={props.selectedCollaboratorIds}
+                      onChange={props.onCollaboratorsChange}
+                    />
+                  )}
                   <label className="block space-y-1 text-xs font-medium">
                     Audience
                     <select value={props.audience} onChange={(event) => props.onAudienceChange(event.target.value === "private" ? "private" : "public")} className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal">
