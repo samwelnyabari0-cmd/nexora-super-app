@@ -263,10 +263,25 @@ function Reels() {
 
   async function toggleRepost(postId: string) {
     if (!user) return toast.error("Sign in to repost.");
-    if (reposted.includes(postId)) return toast.error("You have already reposted this Reel.");
-    const { data, error: repostError } = await (supabase as any).rpc("repost_user_media_post", { target_post_id: postId });
-    if (repostError) return toast.error("Could not repost this Reel.");
-    setReposted((current) => [...current, postId]);
+    const wasReposted = reposted.includes(postId);
+    setReposted((current) => wasReposted
+      ? current.filter((id) => id !== postId)
+      : [...current, postId]);
+    const { data, error: repostError } = await (supabase as any).rpc(
+      wasReposted ? "unrepost_user_media_post" : "repost_user_media_post",
+      { target_post_id: postId },
+    );
+    if (repostError) {
+      setReposted((current) => wasReposted
+        ? [...current, postId]
+        : current.filter((id) => id !== postId));
+      return toast.error("Could not update your repost.");
+    }
+    if (typeof data === "number") {
+      // Keep the visible Reel's canonical count in sync with the database response.
+      setLikeCounts((current) => current);
+    }
+    toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
 
   async function saveReelOffline(item: (typeof items)[number]) {
