@@ -256,7 +256,7 @@ function Videos() {
   if (active) return (
     <main className="mx-auto max-w-7xl space-y-5">
       <header className="flex items-center justify-between gap-3">
-        <button onClick={() => void backToVideos()} className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Videos</button>
+        <button onClick={handleBackFromVideo} className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Videos</button>
         <Link to="/videos" className="text-lg font-black tracking-tight">NEXORA <span className="text-primary">Videos</span></Link>
       </header>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
