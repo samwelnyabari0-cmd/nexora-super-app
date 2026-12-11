@@ -144,6 +144,26 @@ function PublicProfile({
   const [zoomedPostId, setZoomedPostId] = useState<string | null>(null);
   const postViewerRef = useRef<HTMLDivElement | null>(null);
   const postViewerItemRefs = useRef<Record<string, HTMLElement | null>>({});
+  useEffect(() => {
+    const channel = supabase
+      .channel(`profile-engagement-counts-${profile?.id ?? handle}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "user_media_posts" }, (payload: any) => {
+        const row = payload.new;
+        if (!row?.id) return;
+        const counts = {
+          likes: Number(row.like_count ?? 0),
+          comments: Number(row.comment_count ?? 0),
+          shares: Number(row.share_count ?? 0),
+          reposts: Number(row.repost_count ?? 0),
+          views: Number(row.view_count ?? 0),
+        };
+        setPosts((current) => current.map((post) => post.id === row.id ? { ...post, ...counts } : post));
+        setSelectedPost((current) => current?.id === row.id ? { ...current, ...counts } : current);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [profile?.id, handle]);
+
   const [connections, setConnections] = useState<
     Array<{
       id: string;
