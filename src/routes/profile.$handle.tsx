@@ -21,7 +21,7 @@ import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { useSession } from "@/lib/session";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
@@ -260,11 +260,10 @@ function PublicProfile({
     if (!asset || !failedUrl) return;
     const provider =
       asset === "media" ? post.media_storage_provider : post.thumbnail_storage_provider;
-    if (provider !== "r2") return;
     const attemptKey = `${post.id}:${asset}:${failedUrl}`;
     if (attemptedMediaRefresh.current.has(attemptKey)) return;
     attemptedMediaRefresh.current.add(attemptKey);
-    const freshUrl = await getFreshR2MediaPlaybackUrl(post.id, asset);
+    const freshUrl = await resolvePostMediaAsset({ postId: post.id, asset, value: asset === "media" ? post.media_url : post.thumbnail_url, storageKey: asset === "media" ? post.media_storage_key : post.thumbnail_storage_key, provider, expiresIn: 3600 });
     if (!freshUrl || freshUrl === failedUrl) return;
     const updatePost = (entry: ProfilePost) =>
       entry.id === post.id ? { ...entry, mediaSrc: freshUrl } : entry;
@@ -416,13 +415,7 @@ function PublicProfile({
               storageKey: string | null | undefined,
               asset: "media" | "thumbnail",
             ) => {
-              if (provider === "r2") return getFreshR2MediaPlaybackUrl(post.id, asset);
-              if (!value) return undefined;
-              if (/^https?:\/\//i.test(value)) return value;
-              const { data } = await supabase.storage
-                .from("post-media")
-                .createSignedUrl(storageKey || value, 900);
-              return data?.signedUrl ?? undefined;
+              return resolvePostMediaAsset({ postId: post.id, asset, value, storageKey, provider, expiresIn: 3600 });
             };
             const [mediaSrc, thumbnailSrc] = await Promise.all([
               resolveUrl(

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Megaphone, Play } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
-import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 
 type SponsoredReel = {
   campaign_id: string; post_id: string; owner_id: string; caption: string | null;
@@ -28,16 +28,9 @@ export function SponsoredBoostReel() {
       if (!active || error || !data?.length) return;
       const row = data[0];
       setAd(row);
-      const resolve = async (url: string | null, key: string | null, provider: string | null, postId: string, asset: "media" | "thumbnail") => {
-        if (provider === "r2") return getFreshR2MediaPlaybackUrl(postId, asset);
-        if (!url && !key) return "";
-        if (url && (url.startsWith("https://") || url.startsWith("http://"))) return url;
-        const { data: signed } = await supabase.storage.from("post-media").createSignedUrl(key || url || "", 900);
-        return signed?.signedUrl ?? "";
-      };
       const [src, thumb] = await Promise.all([
-        resolve(row.media_url, row.media_storage_key, row.media_storage_provider, row.post_id, "media"),
-        resolve(row.thumbnail_url, row.thumbnail_storage_key, row.thumbnail_storage_provider, row.post_id, "thumbnail"),
+        resolvePostMediaAsset({ postId: row.post_id, asset: "media", value: row.media_url, storageKey: row.media_storage_key, provider: row.media_storage_provider, expiresIn: 3600 }),
+        resolvePostMediaAsset({ postId: row.post_id, asset: "thumbnail", value: row.thumbnail_url, storageKey: row.thumbnail_storage_key, provider: row.thumbnail_storage_provider, expiresIn: 3600 }),
       ]);
       if (active) { setMedia(src ?? ""); setPoster(thumb ?? ""); }
     }).catch(() => undefined);

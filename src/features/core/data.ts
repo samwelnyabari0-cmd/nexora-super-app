@@ -17,6 +17,7 @@ export type Post = {
   mediaType?: string;
   mediaPostId?: string;
   mediaStorageProvider?: "supabase" | "r2" | null;
+  mediaStorageKey?: string | null;
   filter?: string;
   format?: string;
   aspectRatio?: string | null;

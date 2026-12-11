@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Film, Play, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 
 export type StrictFeedType = "post" | "reel" | "video" | "collab";
 export type StrictMediaItem = {
@@ -42,11 +42,7 @@ async function resolveStorageUrl(
   provider?: "supabase" | "r2" | null,
   storageKey?: string | null,
 ): Promise<string | undefined> {
-  if (provider === "r2") return getFreshR2MediaPlaybackUrl(postId, asset);
-  if (!value) return undefined;
-  if (/^https?:\/\//i.test(value)) return value;
-  const { data, error } = await supabase.storage.from("post-media").createSignedUrl(storageKey || value, 900);
-  return error ? undefined : data?.signedUrl ?? undefined;
+  return resolvePostMediaAsset({ postId, asset, value, provider, storageKey, expiresIn: 3600 });
 }
 
 export function useStrictMediaItems(contentType: StrictFeedType, userId?: string, enabled = true) {
@@ -62,11 +58,22 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
     failedUrl: string,
   ) => {
     const provider = asset === "media" ? item.media_storage_provider : item.thumbnail_storage_provider;
-    if (provider !== "r2" || !failedUrl) return;
+    if (!failedUrl) return;
     const attemptKey = `${item.id}:${asset}:${failedUrl}`;
     if (attemptedRefresh.current.has(attemptKey)) return;
     attemptedRefresh.current.add(attemptKey);
-    const freshUrl = await getFreshR2MediaPlaybackUrl(item.id, asset);
+    let freshUrl = await resolveStorageUrl(
+      asset === "media" ? item.media_url : item.thumbnail_url,
+      item.id,
+      asset,
+      provider,
+      asset === "media" ? item.media_storage_key : item.thumbnail_storage_key,
+    );
+    // If a thumbnail was removed or its object is unavailable, use the
+    // canonical media asset rather than leaving a blank tile.
+    if (!freshUrl && asset === "thumbnail") {
+      freshUrl = await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key);
+    }
     if (!freshUrl || freshUrl === failedUrl) return;
     setItems((current) => current.map((entry) => entry.id !== item.id
       ? entry
@@ -141,18 +148,22 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
 
       for (let offset = 0; offset < initialItems.length; offset += 8) {
         const batch = initialItems.slice(offset, offset + 8);
-        const resolved = await Promise.all(batch.map(async (item) => ({
-          id: item.id,
-          thumbnailSrc: item.thumbnailSrc || (!item.thumbnail_url && !item.thumbnail_storage_key ? undefined : await resolveStorageUrl(
-            item.thumbnail_url, item.id, "thumbnail",
-            item.thumbnail_storage_provider, item.thumbnail_storage_key,
-          )),
-        })));
+        const resolved = await Promise.all(batch.map(async (item) => {
+          const thumbnailSrc = item.thumbnailSrc || (item.thumbnail_url || item.thumbnail_storage_key
+            ? await resolveStorageUrl(item.thumbnail_url, item.id, "thumbnail", item.thumbnail_storage_provider, item.thumbnail_storage_key)
+            : undefined);
+          const needsMediaFallback = !thumbnailSrc && (item.media_url || item.media_storage_key);
+          const mediaSrc = item.mediaSrc || (needsMediaFallback
+            ? await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key)
+            : undefined);
+          return { id: item.id, thumbnailSrc, mediaSrc };
+        }));
         if (!active) return;
-        const byId = new Map(resolved.map((entry) => [entry.id, entry.thumbnailSrc]));
-        setItems((current) => current.map((item) =>
-          byId.get(item.id) ? { ...item, thumbnailSrc: byId.get(item.id) } : item,
-        ));
+        const byId = new Map(resolved.map((entry) => [entry.id, entry]));
+        setItems((current) => current.map((item) => {
+          const urls = byId.get(item.id);
+          return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc } : item;
+        }));
       }
     })().catch(() => {
       if (active) {
@@ -243,7 +254,7 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
         const tile = (
           <div className={`group relative ${tall ? "row-span-2" : wide ? "col-span-2" : ""} h-full min-h-0 overflow-hidden rounded-xl border border-white/10`}
             style={{ backgroundColor: item.dominant_color || "#14141f" }}>
-            {preview && item.media_type?.startsWith("video/") ? (
+            {preview && item.media_type?.startsWith("video/") && item.mediaSrc ? (
               <video src={item.mediaSrc} poster={item.thumbnailSrc} onError={(event) => void refreshItemUrl(item, "media", event.currentTarget.currentSrc)} onMouseEnter={(event) => void event.currentTarget.play().catch(() => undefined)} onMouseLeave={(event) => event.currentTarget.pause()} muted playsInline preload="metadata" className="h-full w-full"
                 style={{ objectFit: fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }} />
             ) : preview ? (

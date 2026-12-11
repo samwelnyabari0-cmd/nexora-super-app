@@ -14,17 +14,28 @@ export type SignedStorageUrlResult = {
 
 const isPublicUrl = (value: string) => /^https?:\/\//i.test(value);
 
+function firstStoredPath(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (Array.isArray(parsed)) return parsed.find((entry): entry is string => typeof entry === "string" && entry.length > 0);
+  } catch {
+    // Legacy rows may contain a single URL or storage path.
+  }
+  return value;
+}
+
 export function collectFeedStorageSigningPaths(rows: readonly FeedMediaSigningRow[]) {
   const mediaPaths = new Set<string>();
   const thumbnailPaths = new Set<string>();
 
   for (const row of rows) {
-    const mediaPath = row.media_storage_key || row.media_url;
+    const mediaPath = row.media_storage_key || firstStoredPath(row.media_url);
     if (row.media_storage_provider !== "r2" && mediaPath && !isPublicUrl(row.media_url ?? "")) {
       mediaPaths.add(mediaPath);
     }
 
-    const thumbnailPath = row.thumbnail_storage_key || row.thumbnail_url;
+    const thumbnailPath = row.thumbnail_storage_key || firstStoredPath(row.thumbnail_url);
     if (row.thumbnail_storage_provider !== "r2" && thumbnailPath && !isPublicUrl(row.thumbnail_url ?? "")) {
       thumbnailPaths.add(thumbnailPath);
     }
