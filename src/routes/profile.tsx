@@ -571,14 +571,6 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
   const [detailMediaUrl, setDetailMediaUrl] = useState<Record<string, string>>({});
   const [detailOverrides, setDetailOverrides] = useState<Record<string, Record<string, unknown>>>({});
 
-  useEffect(() => {
-    if (!selectedStrictPost) return;
-    let active = true;
-    void loadMediaUrl(selectedStrictPost).then((url) => {
-      if (active && url) setDetailMediaUrl((current) => ({ ...current, [selectedStrictPost.id]: url }));
-    });
-    return () => { active = false; };
-  }, [selectedStrictPost?.id, loadMediaUrl]);
   const strictIds = new Set(strictItems.map((item) => item.id));
 
   const activeItems = posts.filter((post) => {
@@ -590,6 +582,15 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
   const selectedPost =
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
   const selectedStrictPost = selectedPost ? strictItems.find((item) => item.id === selectedPost.id) : null;
+
+  useEffect(() => {
+    if (!selectedStrictPost) return;
+    let active = true;
+    void loadMediaUrl(selectedStrictPost).then((url) => {
+      if (active && url) setDetailMediaUrl((current) => ({ ...current, [selectedStrictPost.id]: url }));
+    });
+    return () => { active = false; };
+  }, [selectedStrictPost?.id, loadMediaUrl]);
 
   useEffect(() => {
     if (selectedPost && user?.id && selectedPost.creatorId !== "me") { void recordUserMediaPostView(selectedPost.id, "profile"); void recordUserMediaPostImpression(selectedPost.id, "profile"); }
