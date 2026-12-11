@@ -78,7 +78,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const lastPlaybackSecond = useRef(0);
   const cardRef = useRef<HTMLElement>(null);
   const isDbPost = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(post.id);
-  const [videoMuted, setVideoMuted] = useState(false);
+  const [videoMuted, setVideoMuted] = useState(true);
   const displayedMediaSource = refreshedMediaUrl ?? mediaSource;
   const mediaFrameRatio = post.frameRatio && post.frameRatio !== "original"
     ? getFrameAspectRatio(post.frameRatio as any, getMediaAspectRatioValue(post.aspectRatio))
@@ -150,7 +150,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     heartBurstTimer.current = setTimeout(() => setShowHeartBurst(false), 650);
   };
   const handleMediaDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("button")) return;
+    if ((event.target as HTMLElement).closest("button") || Date.now() - lastTouchTap.current < 500) return;
     triggerHeartBurst();
   };
   const handleMediaTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
@@ -159,7 +159,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     if (now - lastTouchTap.current < 320) {
       event.preventDefault();
       triggerHeartBurst();
-      lastTouchTap.current = 0;
+      lastTouchTap.current = now;
     } else lastTouchTap.current = now;
   };
   useEffect(() => () => {
@@ -310,7 +310,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       </Action>
       <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1.5 text-xs text-muted-foreground" aria-label={`${compact(post.views ?? 0)} views`}><Eye className="h-4 w-4" /><span className="tabular-nums">{compact(post.views ?? 0)}</span></span>
       <Action label={reposted.has(post.id) ? "Already reposted" : "Repost"} onClick={() => repost(post.id)} count={post.reposts ?? 0} active={reposted.has(post.id)} disabled={reposted.has(post.id)}>
-        <Repeat2 className="h-5 w-5" />
+        <Repeat2 className={cn("h-5 w-5", reposted.has(post.id) && "animate-pop")} />
       </Action>
       <button
         onClick={() => toggleSave(post.id)}
