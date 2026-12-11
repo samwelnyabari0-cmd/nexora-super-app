@@ -1,11 +1,12 @@
 import { Grid3X3, PlaySquare, ShoppingBag, Users } from "lucide-react";
 
-export type PublicProfileTab = "grid" | "reels" | "store" | "communities";
+export type PublicProfileTab = "grid" | "reels" | "collabs" | "store" | "communities";
 type PublicProfileTabChange = React.Dispatch<React.SetStateAction<PublicProfileTab>>;
 
 const TABS = [
   { id: "grid", label: "Grid", Icon: Grid3X3 },
   { id: "reels", label: "Reels", Icon: PlaySquare },
+  { id: "collabs", label: "Collabs", Icon: Users },
   { id: "store", label: "Store", Icon: ShoppingBag },
   { id: "communities", label: "Communities", Icon: Users },
 ] as const;
@@ -21,7 +22,7 @@ export function PublicProfileTabs({
     <nav
       aria-label="Profile content"
       role="tablist"
-      className="sticky top-12 z-20 grid h-11 grid-cols-4 border-y border-slate-800 bg-slate-950/95 backdrop-blur"
+      className="sticky top-12 z-20 grid h-11 grid-cols-5 border-y border-slate-800 bg-slate-950/95 backdrop-blur"
     >
       {TABS.map(({ id, label, Icon }) => (
         <button
