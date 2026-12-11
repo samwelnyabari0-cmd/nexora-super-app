@@ -36,7 +36,7 @@ import { SceneToAction } from "./SceneToAction";
 import { ShareSheet } from "./ShareSheet";
 import { sharePost } from "@/lib/social-activity";
 import { typeFromTags, visibleTags } from "@/lib/post-types";
-import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { getFrameAspectRatio, getMediaAspectRatioValue, normalizeMediaFraming } from "@/lib/media-framing";
 import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
 import type { CreatorAnalyticsSource } from "@/lib/creator-analytics";
@@ -92,10 +92,10 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     ? getFrameAspectRatio(post.frameRatio as any, getMediaAspectRatioValue(post.aspectRatio))
     : getMediaAspectRatioValue(post.aspectRatio);
   const refreshMediaUrl = async (failedUrl: string) => {
-    if (post.mediaStorageProvider !== "r2" || !post.mediaPostId || !failedUrl) return;
+    if (!post.mediaPostId || !failedUrl) return;
     if (attemptedRefresh.current.has(failedUrl)) return;
     attemptedRefresh.current.add(failedUrl);
-    const freshUrl = await getFreshR2MediaPlaybackUrl(post.mediaPostId, "media");
+    const freshUrl = await resolvePostMediaAsset({ postId: post.mediaPostId, asset: "media", value: post.image, storageKey: post.mediaStorageKey, provider: post.mediaStorageProvider, expiresIn: 3600 });
     if (freshUrl && freshUrl !== failedUrl) setRefreshedMediaUrl(freshUrl);
   };
   useEffect(() => {
