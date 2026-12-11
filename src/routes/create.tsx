@@ -24,6 +24,7 @@ import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getMediaAspectRatioValue, normalizeMediaFraming, type MediaFrameRatio } from "@/lib/media-framing";
+import { CaptionField, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
@@ -549,6 +550,7 @@ const previewFilter =
           onSubmit={async (e) => {
             e.preventDefault();
             if (!caption.trim() || queued) return;
+            if (!isCaptionWithinLimit(caption)) { setError("Captions can contain up to 2,200 characters."); return; }
             if (isMatchReaction && (!mediaType?.startsWith("video/") || mediaClassification.durationSeconds === null || mediaClassification.durationSeconds > 15)) {
               setError("Choose a video clip with a confirmed duration of 15 seconds or less for a match reaction.");
               return;
