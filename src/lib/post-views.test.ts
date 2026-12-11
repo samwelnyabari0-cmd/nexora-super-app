@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
@@ -8,8 +8,10 @@ import { recordUserMediaPostImpression, recordUserMediaPostView } from "./post-v
 describe("creator content event attribution", () => {
   beforeEach(() => {
     rpc.mockReset().mockResolvedValue({ error: null });
-    vi.stubGlobal("crypto", { randomUUID: () => "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" });
+    vi.spyOn(globalThis.crypto, "randomUUID").mockReturnValue("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
   });
+
+  afterEach(() => vi.restoreAllMocks());
 
   it("does not record events for an empty post id", async () => {
     await recordUserMediaPostView("");
