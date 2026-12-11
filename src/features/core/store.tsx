@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { cleanupR2MediaObjects } from "@/lib/r2-media.functions";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { firstPostMediaValue } from "@/lib/post-media-resolver";
 import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
 import { appendUniqueFeedPosts, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
@@ -300,7 +301,7 @@ if (bookmarkError) {
           savedPosts.map(async (row: any) => {
             let image: string | undefined;
             let thumbnailUrl: string | undefined;
-            const media = row.media_url ?? undefined;
+            const media = firstPostMediaValue(row.media_url);
             if (row.media_storage_provider === "r2") {
               image = await getFreshR2MediaPlaybackUrl(row.id, "media");
             } else if (media) {
@@ -313,9 +314,10 @@ if (bookmarkError) {
             if (row.thumbnail_storage_provider === "r2") {
               thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
             } else if (row.thumbnail_url) {
-              if (/^https?:\/\//i.test(row.thumbnail_url)) thumbnailUrl = row.thumbnail_url;
-              else {
-                thumbnailUrl = initialThumbnailUrlByPath.get(row.thumbnail_storage_key || row.thumbnail_url);
+              const thumbnailValue = firstPostMediaValue(row.thumbnail_url);
+              if (thumbnailValue && /^https?:\/\//i.test(thumbnailValue)) thumbnailUrl = thumbnailValue;
+              else if (thumbnailValue) {
+                thumbnailUrl = initialThumbnailUrlByPath.get(row.thumbnail_storage_key || thumbnailValue);
               }
             }
             return {
