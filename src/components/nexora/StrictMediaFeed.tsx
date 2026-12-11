@@ -62,7 +62,18 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
     const attemptKey = `${item.id}:${asset}:${failedUrl}`;
     if (attemptedRefresh.current.has(attemptKey)) return;
     attemptedRefresh.current.add(attemptKey);
-    const freshUrl = await resolveStorageUrl(asset === "media" ? item.media_url : item.thumbnail_url, item.id, asset, provider, asset === "media" ? item.media_storage_key : item.thumbnail_storage_key);
+    let freshUrl = await resolveStorageUrl(
+      asset === "media" ? item.media_url : item.thumbnail_url,
+      item.id,
+      asset,
+      provider,
+      asset === "media" ? item.media_storage_key : item.thumbnail_storage_key,
+    );
+    // If a thumbnail was removed or its object is unavailable, use the
+    // canonical media asset rather than leaving a blank tile.
+    if (!freshUrl && asset === "thumbnail") {
+      freshUrl = await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key);
+    }
     if (!freshUrl || freshUrl === failedUrl) return;
     setItems((current) => current.map((entry) => entry.id !== item.id
       ? entry
