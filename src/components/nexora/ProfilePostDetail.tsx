@@ -55,7 +55,7 @@ export function ProfilePostDetail({
   onDelete: (postId: string) => Promise<void>;
   onBoost: () => void;
   onInsights: () => void;
-  onEdit: () => void;
+  onEdit: (postId: string, caption: string) => Promise<void>;
   onAdjustPreview: () => void;
   onPlaybackError: (failedUrl: string) => void;
   children?: ReactNode;
@@ -65,6 +65,8 @@ export function ProfilePostDetail({
   const [ended, setEnded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editedCaption, setEditedCaption] = useState(post.caption ?? "");
   const video = Boolean(post.media_type?.startsWith("video/"));
   const handle = author.handle ? `@${author.handle}` : author.display_name || "NEXORA creator";
 
@@ -231,7 +233,7 @@ export function ProfilePostDetail({
                 <MenuAction icon={<Send />} label={post.hide_shares ? "Show share count" : "Hide share count"} onClick={() => void changeSetting("hide_shares")} disabled={busy} />
                 <MenuAction icon={<MessageSquareOff />} label={post.comments_disabled ? "Turn on commenting" : "Turn off commenting"} onClick={() => void changeSetting("comments_disabled")} disabled={busy} />
                 <MenuAction icon={<Download />} label={post.downloads_disabled ? "Turn on downloading" : "Turn off downloading"} onClick={() => void changeSetting("downloads_disabled")} disabled={busy} />
-                <MenuAction icon={<Pencil />} label="Edit" onClick={() => { setMenuOpen(false); onEdit(); }} />
+                <MenuAction icon={<Pencil />} label="Edit" onClick={() => { setMenuOpen(false); setEditedCaption(post.caption ?? ""); setEditing(true); }} />
                 <MenuAction icon={<Crop />} label="Adjust preview" onClick={() => { setMenuOpen(false); onAdjustPreview(); }} />
                 <MenuAction icon={<BarChart2 />} label="View Insights" onClick={() => { setMenuOpen(false); onInsights(); }} />
                 <MenuAction icon={<UserCheck />} label={post.partnership_label_enabled ? "Remove partnership label" : "Partnership label and ads"} onClick={() => void changeSetting("partnership_label_enabled")} disabled={busy} />
@@ -246,6 +248,26 @@ export function ProfilePostDetail({
                 <MenuAction icon={<Flag />} label="Report" destructive onClick={() => void reportPost()} />
               </div>
             )}
+          </section>
+        </div>
+      )}
+      {editing && (
+        <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black/75 p-4" role="dialog" aria-modal="true" aria-label="Edit post">
+          <section className="w-full max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#17171f] p-4 text-white">
+            <h2 className="text-sm font-semibold">Edit post caption</h2>
+            <textarea value={editedCaption} onChange={(event) => setEditedCaption(event.target.value)} maxLength={2200}
+              className="min-h-32 w-full rounded-xl border border-white/15 bg-black/30 p-3 text-sm outline-none focus:border-indigo-400"
+              aria-label="Post caption" />
+            <p className="text-right text-[10px] text-white/45">{editedCaption.length}/2,200</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-white/15 px-4 py-2 text-xs">Cancel</button>
+              <button type="button" disabled={busy || editedCaption.length > 2200} onClick={async () => {
+                setBusy(true);
+                try { await onEdit(post.id, editedCaption); setEditing(false); toast.success("Post updated."); }
+                catch { toast.error("Post could not be updated."); }
+                finally { setBusy(false); }
+              }} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold disabled:opacity-50">Save changes</button>
+            </div>
           </section>
         </div>
       )}
