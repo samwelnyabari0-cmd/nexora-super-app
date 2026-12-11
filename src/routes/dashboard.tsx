@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type PointerEvent, type ReactNode } from "react";
 import {
   ArrowLeft, Home as HomeIcon, Users, UserPlus, FileText, Heart, MessageCircle, Share2, Bookmark,
@@ -16,6 +16,7 @@ import { CreatorStudio } from "@/components/nexora/CreatorStudio";
 import { formatCreatorTrafficSource, normalizeCreatorAttribution, type CreatorAttribution } from "@/lib/creator-analytics";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { goBackOrFallback } from "@/lib/navigation-history";
 
 type DashboardTab = "Home" | "Performance" | "Content" | "Audience" | "Studio";
 type PerformanceMetric = "views" | "interactions";
@@ -317,8 +318,13 @@ async function fetchPagedRows(table: "user_media_post_likes" | "user_media_post_
 }
 
 function Dashboard() {
+  const navigate = useNavigate();
+  const router = useRouter();
   const { postId, tab: requestedTab } = Route.useSearch();
   const [tab, setTab] = useState<DashboardTab>(requestedTab);
+  function handleBack() {
+    goBackOrFallback(() => router.history.back(), () => { void navigate({ to: "/profile" }); }, window.history.state);
+  }
   const [performanceMetric, setPerformanceMetric] = useState<PerformanceMetric>("views");
   const [contentSort, setContentSort] = useState<ContentSort>("latest");
   const [contentFormat, setContentFormat] = useState<ContentFormat>("All");
@@ -740,7 +746,7 @@ function Dashboard() {
       <header className="flex min-w-0 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Button asChild variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-white/80 hover:bg-white/10 hover:text-white">
-            <Link to="/profile" aria-label="Back to profile"><ArrowLeft className="h-5 w-5" /></Link>
+            <button type="button" onClick={handleBack} aria-label="Go back" className="rounded-full p-2 text-white/80 transition hover:bg-white/10 hover:text-white"><ArrowLeft className="h-5 w-5" /></button>
           </Button>
           <div className="min-w-0">
             <p className="mb-0.5 text-[9px] font-bold tracking-[0.24em] text-violet-300/80">NEXORA CREATOR STUDIO</p>
