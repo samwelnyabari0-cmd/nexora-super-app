@@ -318,7 +318,7 @@ function Reels() {
                 onPlay={(event) => {
                   if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
                   setPlayBlockedId(null);
-                  if (user?.id) void recordUserMediaPostView(item.id);
+                  if (user?.id) void recordUserMediaPostView(item.id, "reels");
                   const state = watchProgressRef.current.get(item.id) ?? {
                     lastPingSecond: Math.floor(event.currentTarget.currentTime),
                     lastPlaybackSecond: event.currentTarget.currentTime,
