@@ -60,6 +60,7 @@ function Reels() {
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
+  const qualifiedViewsRef = useRef(new Set<string>());
   const itemIdsKey = items.map((item) => item.id).join("|") + "::" + comedyVideos.map((item) => item.provider_id).join("|") + "::edu:" + educationVideos.map((item) => item.provider_id).join("|");
 
   useEffect(() => {
@@ -193,6 +194,10 @@ function Reels() {
 
   function trackReelWatch(postId: string, video: HTMLVideoElement) {
     if (!user?.id) return;
+    if (video.currentTime >= 3 && !qualifiedViewsRef.current.has(postId)) {
+      qualifiedViewsRef.current.add(postId);
+      void recordUserMediaPostView(postId, "reels");
+    }
     const state = watchProgressRef.current.get(postId) ?? {
       lastPingSecond: Math.floor(video.currentTime),
       lastPlaybackSecond: video.currentTime,
@@ -350,7 +355,7 @@ function Reels() {
                 onPlay={(event) => {
                   if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
                   setPlayBlockedId(null);
-                  if (user?.id) { void recordUserMediaPostView(item.id, "reels"); void recordUserMediaPostImpression(item.id, "reels"); }
+                  if (user?.id) void recordUserMediaPostImpression(item.id, "reels");
                   const state = watchProgressRef.current.get(item.id) ?? {
                     lastPingSecond: Math.floor(event.currentTarget.currentTime),
                     lastPlaybackSecond: event.currentTarget.currentTime,
