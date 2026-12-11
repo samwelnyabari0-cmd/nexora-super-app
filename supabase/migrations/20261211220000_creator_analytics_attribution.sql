@@ -239,7 +239,16 @@ BEGIN
         'attributed_views', c.attributed_views,
         'average_watch_seconds', CASE WHEN coalesce(w.viewer_days, 0) > 0 THEN round(w.watch_seconds::numeric / w.viewer_days, 1) ELSE 0 END,
         'completion_rate', CASE WHEN coalesce(w.viewer_days, 0) > 0 THEN round(100.0 * w.completed_viewer_days / w.viewer_days, 1) ELSE 0 END,
-        'replay_rate', CASE WHEN coalesce(w.viewer_days, 0) > 0 THEN round(100.0 * w.replay_viewer_days / w.viewer_days, 1) ELSE 0 END
+        'replay_rate', CASE WHEN coalesce(w.viewer_days, 0) > 0 THEN round(100.0 * w.replay_viewer_days / w.viewer_days, 1) ELSE 0 END,
+        'traffic_sources', coalesce((
+          SELECT jsonb_agg(jsonb_build_object('source', src.source, 'views', src.views) ORDER BY src.views DESC, src.source)
+          FROM (
+            SELECT e.source, count(*)::int AS views
+            FROM content_events e
+            WHERE e.post_id = c.post_id AND e.event_type = 'view'
+            GROUP BY e.source
+          ) src
+        ), '[]'::jsonb)
       ) ORDER BY c.impressions DESC, c.unique_reach DESC)
       FROM content_rollup c LEFT JOIN content_watch w ON w.post_id = c.post_id
     ), '[]'::jsonb)
