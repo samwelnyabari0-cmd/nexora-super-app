@@ -18,6 +18,8 @@ import type { MediaFrameRatio } from "@/lib/media-framing";
 import type { ContentType } from "@/lib/post-types";
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 
+import { CaptionField } from "@/components/nexora/CaptionExperience";
+
 type Step = "select" | "edit" | "publish";
 
 type DraftItem = { id: string; caption: string };
