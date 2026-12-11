@@ -1175,7 +1175,11 @@ if (loading) {
                   {post.media_type?.startsWith("video/") && (
                     <Video className="absolute right-2 top-2 h-4 w-4 text-white drop-shadow" />
                   )}
-                  {collaboratorsByPost[post.id]?.length ? (\n                    <span className="absolute left-1.5 top-1.5 max-w-[90%] truncate rounded-full bg-black/75 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">\n                      Collab · {collaboratorsByPost[post.id].map((person) => "@" + (person.handle ?? "creator")).join(" & ")}\n                    </span>\n                  ) : null}\n                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/30 to-transparent p-1.5 text-[10px] text-slate-100">
+                  {collaboratorsByPost[post.id]?.length ? (
+                    <span className="absolute left-1.5 top-1.5 max-w-[90%] truncate rounded-full bg-black/75 px-2 py-1 text-[9px] font-semibold text-white backdrop-blur">
+                      Collab · {collaboratorsByPost[post.id].map((person) => "@" + (person.handle ?? "creator")).join(" & ")}
+                    </span>
+                  ) : null}\n                  <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/30 to-transparent p-1.5 text-[10px] text-slate-100">
                     <span>
                       <Heart className="mr-0.5 inline h-3 w-3 text-pink-400" />
                       {compactCount(post.likes)}
