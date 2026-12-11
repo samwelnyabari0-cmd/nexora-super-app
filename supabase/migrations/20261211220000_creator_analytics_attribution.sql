@@ -32,6 +32,8 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.capture_creator_follow_event() FROM PUBLIC, anon, authenticated;
+
 DROP TRIGGER IF EXISTS creator_follow_events_after_insert ON public.follows;
 CREATE TRIGGER creator_follow_events_after_insert
 AFTER INSERT ON public.follows
@@ -214,6 +216,8 @@ BEGIN
     'watch_viewer_days', (SELECT viewer_days FROM watch_totals),
     'average_watch_seconds', CASE WHEN (SELECT viewer_days FROM watch_totals) > 0
       THEN round((SELECT watch_seconds::numeric FROM watch_totals) / (SELECT viewer_days FROM watch_totals), 1) ELSE 0 END,
+    'completed_viewer_days', (SELECT completed_viewer_days FROM watch_totals),
+    'replay_viewer_days', (SELECT replay_viewer_days FROM watch_totals),
     'completion_rate', CASE WHEN (SELECT viewer_days FROM watch_totals) > 0
       THEN round(100.0 * (SELECT completed_viewer_days FROM watch_totals) / (SELECT viewer_days FROM watch_totals), 1) ELSE 0 END,
     'replay_rate', CASE WHEN (SELECT viewer_days FROM watch_totals) > 0
