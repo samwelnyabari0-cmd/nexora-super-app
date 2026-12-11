@@ -563,17 +563,17 @@ function PublicProfile({
       case "videos":
         return posts.filter((post) => post.content_type === "video");
       case "collabs":
-        return posts.filter((post) => post.content_type === "collab");
+        return posts.filter((post) => Boolean(collaboratorsByPost[post.id]?.length));
       case "reposts":
         return [];
       default:
         return posts;
     }
-  }, [posts, tab]);
+  }, [posts, tab, collaboratorsByPost]);
 
   const totalLikes = posts.reduce((total, post) => total + post.likes, 0);
   const totalShares = posts.reduce((total, post) => total + post.shares, 0);
-  const totalCollabs = posts.filter((post) => post.content_type === "collab").length; 
+  const totalCollabs = Object.keys(collaboratorsByPost).length; 
 if (loading) {
     return (
       <div className="mx-auto max-w-3xl space-y-2 p-4 text-sm text-muted-foreground" role="status">
