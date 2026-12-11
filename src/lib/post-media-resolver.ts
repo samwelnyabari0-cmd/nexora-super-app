@@ -38,8 +38,7 @@ export async function resolvePostMediaAsset(args: {
     return undefined;
   }
 
-  if (source && /^https?:\/\//i.test(source)) return source;
-  if (!storageKey) return undefined;
+  if (!storageKey) return source && /^https?:\/\//i.test(source) ? source : undefined;
 
   const { data, error } = await supabase.storage
     .from("post-media")
