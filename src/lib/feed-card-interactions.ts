@@ -2,3 +2,6 @@
 export function shouldLikeOnDoubleTap(isLiked: boolean): boolean {
   return !isLiked;
 }
+
+/** Minimum viewport visibility required before a Home Feed video autoplays. */
+export const FEED_VIDEO_ACTIVE_THRESHOLD = 0.7;
