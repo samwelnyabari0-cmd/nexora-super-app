@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { useStrictMediaItems } from "@/components/nexora/StrictMediaFeed";
-import { recordUserMediaPostView } from "@/lib/post-views";
+import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
@@ -318,7 +318,7 @@ function Reels() {
                 onPlay={(event) => {
                   if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
                   setPlayBlockedId(null);
-                  if (user?.id) void recordUserMediaPostView(item.id);
+                  if (user?.id) { void recordUserMediaPostView(item.id, "reels"); void recordUserMediaPostImpression(item.id, "reels"); }
                   const state = watchProgressRef.current.get(item.id) ?? {
                     lastPingSecond: Math.floor(event.currentTarget.currentTime),
                     lastPlaybackSecond: event.currentTarget.currentTime,

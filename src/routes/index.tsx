@@ -176,7 +176,7 @@ function Home() {
               action={<Link to="/explore" className="rounded-full border px-4 py-2 text-sm font-medium hover:bg-muted">Explore accounts</Link>} />
           ) : <>{shown.map((post, index) => (
             <Fragment key={post.id}>
-              <PostCard post={post} />
+              <PostCard post={post} analyticsSource="home_feed" />
               {index === 1 && <FootballMatchPreview />}
               {index === 2 && regularNewsStories[0] && <NewsStoryCard story={regularNewsStories[0]} />}
               {index === 3 && technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}

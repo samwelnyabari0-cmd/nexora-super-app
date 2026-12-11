@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { useStrictMediaItems } from "@/components/nexora/StrictMediaFeed";
 import { useSession } from "@/lib/session";
-import { recordUserMediaPostView } from "@/lib/post-views";
+import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
@@ -247,7 +247,7 @@ function Videos() {
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
             <div className="aspect-video">
-              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostView(active.id); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
+              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) { void recordUserMediaPostView(active.id, "videos"); void recordUserMediaPostImpression(active.id, "videos"); } const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
             </div>
           </div>
           <div className="space-y-3">

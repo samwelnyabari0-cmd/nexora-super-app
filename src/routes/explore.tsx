@@ -246,7 +246,7 @@ function Explore() {
         <Dialog open={Boolean(selectedPost)} onOpenChange={(open) => { if (!open) setSelectedPost(null); }}>
           <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
             <DialogTitle className="sr-only">Post details</DialogTitle>
-            {selectedPost && <PostCard post={selectedPost} />}
+            {selectedPost && <PostCard post={selectedPost} analyticsSource={q.trim() ? "search" : "explore"} />}
           </DialogContent>
         </Dialog>
         {!count && tab !== "All" && (

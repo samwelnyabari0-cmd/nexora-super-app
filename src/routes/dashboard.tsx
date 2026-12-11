@@ -13,6 +13,7 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { CreatorStudio } from "@/components/nexora/CreatorStudio";
+import { formatCreatorTrafficSource, normalizeCreatorAttribution, type CreatorAttribution } from "@/lib/creator-analytics";
 
 type DashboardTab = "Home" | "Performance" | "Content" | "Audience" | "Studio";
 type PerformanceMetric = "views" | "interactions";
@@ -302,9 +303,9 @@ function Dashboard() {
   const [formatPerformance, setFormatPerformance] = useState<FormatPerformance[]>([]);
   const [engagementBreakdown, setEngagementBreakdown] = useState({ likes: 0, comments: 0, shares: 0 });
   const [newFollowers, setNewFollowers] = useState(0);
-  const [audienceDaily, setAudienceDaily] = useState<DailyPoint[]>([]);
   const [audienceHourly, setAudienceHourly] = useState<{ hour: number; count: number }[]>([]);
   const [audienceSummary, setAudienceSummary] = useState({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null as number | null, bestHourSample: 0, bestHourReady: false });
+  const [creatorAttribution, setCreatorAttribution] = useState<CreatorAttribution | null>(null);
   const [audienceLoading, setAudienceLoading] = useState(true);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
@@ -468,7 +469,8 @@ function Dashboard() {
   useEffect(() => {
     let cancelled = false;
     async function loadAudienceGrowth() {
-      if (!sessionReady || !user?.id) return;
+      if (!sessionReady) return;
+      if (!user?.id) { setCreatorAttribution(null); setAudienceHourly([]); setNewFollowers(0); setAudienceSummary({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null, bestHourSample: 0, bestHourReady: false }); setAudienceLoading(false); return; }
       setAudienceLoading(true);
       try {
         const eatToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -478,23 +480,17 @@ function Dashboard() {
         const toDate = (date: Date) => date.toISOString().slice(0, 10);
         const { data, error } = await (supabase as any).rpc("get_creator_audience_insights", { p_start_date: toDate(startDate), p_end_date: eatToday });
         if (error) throw error;
+        const { data: attributionData, error: attributionError } = await (supabase as any).rpc("get_creator_analytics_attribution", { p_start_date: toDate(startDate), p_end_date: eatToday });
+        if (attributionError) throw attributionError;
         if (cancelled) return;
+        setCreatorAttribution(normalizeCreatorAttribution(attributionData));
         const result = data as {
-          daily_activity?: { date: string; count: number }[];
           hourly_activity?: { hour: number; count: number }[];
           new_follows?: number; likes?: number; comments?: number; shares?: number; saves?: number;
           watch_seconds?: number; watch_completions?: number; watch_replays?: number;
           event_count?: number; active_days?: number; best_hour_eat?: number | null;
           best_hour_sample_size?: number; best_hour_ready?: boolean;
         };
-        const daily = result.daily_activity ?? [];
-        const counts = new Map(daily.map((point) => [point.date, Number(point.count) || 0]));
-        const points: DailyPoint[] = [];
-        for (let cursor = startDate; cursor <= endDate; cursor = new Date(cursor.getTime() + 86_400_000)) {
-          const key = toDate(cursor);
-          points.push({ date: key, count: counts.get(key) ?? 0 });
-        }
-        setAudienceDaily(points);
         setNewFollowers(Number(result.new_follows ?? 0));
         setAudienceHourly(result.hourly_activity ?? []);
         setAudienceSummary({
@@ -507,7 +503,7 @@ function Dashboard() {
         });
       } catch (error) {
         if (!cancelled) {
-          setAudienceDaily([]); setAudienceHourly([]); setNewFollowers(0);
+          setAudienceHourly([]); setNewFollowers(0); setCreatorAttribution(null);
           setAudienceSummary({ likes: 0, comments: 0, shares: 0, saves: 0, watchSeconds: 0, completions: 0, replays: 0, eventCount: 0, activeDays: 0, bestHour: null, bestHourSample: 0, bestHourReady: false });
           setAnalyticsError(error instanceof Error ? error.message : "Could not load audience activity.");
         }
@@ -632,6 +628,9 @@ function Dashboard() {
   const datedTotal = dailyEngagement.reduce((sum, point) => sum + point.count, 0);
   const datedViewsTotal = dailyViews.reduce((sum, point) => sum + point.count, 0);
   const fmtKes = (value: number) => `KSh ${Math.round(value).toLocaleString()}`;
+  const attributionByPost = useMemo(() => new Map((creatorAttribution?.content ?? []).map((metric) => [metric.post_id, metric] as const)), [creatorAttribution]);
+  const topTrafficSource = creatorAttribution?.trafficSources.find((source) => source.source !== "unknown");
+  const insightPostAttribution = insightPost ? creatorAttribution?.content.find((metric) => metric.post_id === insightPost.id) : undefined;
   const contentRows = useMemo(() => {
     const filtered = insightPosts.filter((post) => {
       if (contentFormat === "All") return true;
@@ -667,6 +666,7 @@ function Dashboard() {
     ...(lowInteractionPost ? [{ title: "Strengthen the call to action", detail: "One of your viewed posts has relatively fewer recorded likes, comments and shares. Try ending your next caption with one specific question or useful next step.", action: "Review content", tab: "content" as const }] : []),
     ...(audienceSummary.bestHourReady && audienceSummary.bestHour !== null ? [{ title: "Test your strongest audience hour", detail: `Your recorded activity is strongest around ${String(audienceSummary.bestHour).padStart(2, "0")}:00 EAT. Try publishing then and compare the next few posts; this is a test, not a guarantee.`, action: "View audience activity", tab: "audience" as const }] : []),
     ...(bestPost ? [{ title: "Learn from your top post", detail: `“${(bestPost.caption || bestPost.content_type).slice(0, 72)}” leads your current content by tracked interactions. Reuse its topic or opening style without reposting it unchanged.`, action: "Open top post insights", tab: "top" as const }] : []),
+    ...(topTrafficSource ? [{ title: `Test your ${formatCreatorTrafficSource(topTrafficSource.source)} traffic`, detail: `${compact(topTrafficSource.views)} attributed content views came from ${formatCreatorTrafficSource(topTrafficSource.source)} in this period. Keep testing content formats that fit this discovery surface.`, action: "Review traffic sources", tab: "audience" as const }] : []),
   ].slice(0, 3);
   const coachMessage = own.length === 0
     ? "Your creator journey starts with one post. Publish a Reel, video or photo to begin collecting performance signals."
@@ -714,8 +714,25 @@ function Dashboard() {
               <MetricCard label="Comments" value={compact(insightPost.comment_count ?? 0)} icon={MessageCircle} />
               <MetricCard label="Shares" value={compact(insightPost.share_count ?? 0)} icon={Share2} />
               <MetricCard label="Completed plays" value={compact(insightPost.completion_count ?? 0)} icon={Play} note="Raw completed-play count" />
-              <MetricCard label="Reach" value="—" icon={Users} note="Impression attribution not connected" />
+              <MetricCard label="Unique reach" value={audienceLoading ? "—" : compact(insightPostAttribution?.unique_reach ?? 0)} icon={Users} note="Signed-in distinct viewers" />
+              <MetricCard label="Impressions" value={audienceLoading ? "—" : compact(insightPostAttribution?.impressions ?? 0)} icon={Eye} note="Signed-in visible displays" />
+              <MetricCard label="Avg watch" value={audienceLoading ? "—" : formatWatchDuration(insightPostAttribution?.average_watch_seconds ?? 0)} icon={Timer} note="Per recorded viewer-day" />
+              <MetricCard label="Completion rate" value={audienceLoading ? "—" : `${insightPostAttribution?.completion_rate ?? 0}%`} icon={Play} />
+              <MetricCard label="Replay rate" value={audienceLoading ? "—" : `${insightPostAttribution?.replay_rate ?? 0}%`} icon={RefreshCw} />
             </div>
+            <section className="rounded-xl border border-white/[0.08] bg-[#14141B] p-3">
+              <h3 className="text-xs font-semibold">This post’s traffic sources</h3>
+              {insightPostAttribution?.traffic_sources.length ? (
+                <div className="mt-2 space-y-2">
+                  {insightPostAttribution.traffic_sources.map((source) => (
+                    <div key={source.source} className="flex items-center justify-between gap-3 text-[11px]">
+                      <span className="text-white/65">{formatCreatorTrafficSource(source.source)}</span>
+                      <span className="tabular-nums text-white/50">{compact(source.views)} views</span>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-[11px] text-white/40">Per-post source data appears as signed-in views are recorded.</p>}
+            </section>
           </> : viewsLoading ? <EmptyInsight>Loading this content’s insights…</EmptyInsight> : <EmptyInsight>{analyticsError || "This content is unavailable or does not belong to your account."}</EmptyInsight>}
           <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)]">
             <div className="flex items-center justify-between gap-3">
@@ -844,15 +861,15 @@ function Dashboard() {
             <MetricCard label="Watch time" value={audienceLoading ? "—" : formatWatchDuration(audienceSummary.watchSeconds)} icon={Timer} />
             <MetricCard label="Completed plays" value={audienceLoading ? "—" : compact(audienceSummary.completions)} icon={Play} />
           </section>
-          <p className="text-[10px] text-white/35">Net follower history and unfollow events are not currently stored, so growth change is not inferred from today's follower count.</p>
+          <p className="text-[10px] text-white/35">Follower history starts at rollout; earlier follow and unfollow events are not backfilled. Reach counts distinct signed-in viewers; impressions count separately recorded signed-in displays. Anonymous exposure is not included.</p>
         </div>
       )}
 
       {!postId && tab === "Content" && (
         <div className="space-y-3">
           <section className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold">Your content</h2><p className="mt-1 text-[11px] text-white/40">{contentRows.length} published items · real post counters</p></div><button type="button" disabled={viewsLoading} onClick={() => setContentRefreshKey((current) => current + 1)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-white/70 disabled:opacity-50" aria-label="Refresh creator content analytics"><RefreshCw className={`h-3.5 w-3.5 ${viewsLoading ? "animate-spin" : ""}`} /> Refresh</button><button type="button" onClick={() => {
-            const headers = ["Content ID","Type","Caption","Published","Views","Likes","Comments","Shares","Completed plays"];
-            const rows = contentRows.map((post) => [post.id,post.content_type,post.caption ?? "",post.created_at ?? "",post.view_count ?? 0,post.like_count ?? 0,post.comment_count ?? 0,post.share_count ?? 0,post.completion_count ?? 0]);
+            const headers = ["Content ID","Type","Caption","Published","Views","Likes","Comments","Shares","Completed plays","Unique reach","Impressions","Average watch seconds","Completion rate","Replay rate","Top traffic source"];
+            const rows = contentRows.map((post) => { const metric = attributionByPost.get(post.id); return [post.id,post.content_type,post.caption ?? "",post.created_at ?? "",post.view_count ?? 0,post.like_count ?? 0,post.comment_count ?? 0,post.share_count ?? 0,post.completion_count ?? 0,metric?.unique_reach ?? 0,metric?.impressions ?? 0,metric?.average_watch_seconds ?? 0,metric?.completion_rate ?? 0,metric?.replay_rate ?? 0,metric?.traffic_sources[0] ? formatCreatorTrafficSource(metric.traffic_sources[0].source) : ""]; });
             const csv = [headers,...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g,'""')}"`).join(",")).join("\n");
             const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
             const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-content-analytics.csv"; anchor.click(); URL.revokeObjectURL(url);
@@ -861,9 +878,9 @@ function Dashboard() {
           <div className="-mx-3 flex snap-x gap-2 overflow-x-auto px-3 pb-1">{([{key:"latest",label:"Latest"},{key:"views",label:"Top views"},{key:"likes",label:"Most liked"},{key:"comments",label:"Most commented"},{key:"interactions",label:"Top interactions"},{key:"shares",label:"Most shared"},{key:"retention",label:"Completed plays"}] as const).map(({key,label}) => <button key={key} type="button" onClick={() => setContentSort(key)} className={`shrink-0 snap-start rounded-full border px-3 py-1.5 text-[11px] ${contentSort === key ? "border-violet-400/60 bg-violet-500/10 text-violet-200" : "border-white/10 text-white/50"}`}>{label}</button>)}</div>
           <div className="space-y-2">{contentRows.length ? contentRows.map((post) => <Link key={post.id} to="/dashboard" search={{postId:post.id}} className="flex items-center gap-3 rounded-xl border border-white/[0.09] bg-gradient-to-r from-[#191827] to-[#13141B] p-2.5 transition-all duration-200 hover:border-violet-400/30 hover:bg-[#1A1925]">
             <div className="h-16 w-14 shrink-0 overflow-hidden rounded-lg bg-white/5">{post.thumbnail_url || post.media_url ? <img src={post.thumbnail_url || post.media_url || ""} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/35">{post.content_type === "reel" ? <Play className="h-5 w-5" /> : <Video className="h-5 w-5" />}</div>}</div>
-            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{post.caption || `Your ${post.content_type}`}</p><span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-[9px] text-white/55">{post.content_type}</span></div><p className="mt-1 text-[10px] text-white/40">{post.created_at ? new Date(post.created_at).toLocaleDateString() : "Date unavailable"} · {compact(post.view_count ?? 0)} views</p><div className="mt-1 flex flex-wrap gap-3 text-[10px] text-white/50"><span>♥ {compact(post.like_count ?? 0)}</span><span>▤ {compact(post.comment_count ?? 0)}</span><span>↗ {compact(post.share_count ?? 0)}</span><span>✓ {compact(post.completion_count ?? 0)} completed plays</span></div></div>
+            <div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2"><p className="truncate text-xs font-semibold">{post.caption || `Your ${post.content_type}`}</p><span className="shrink-0 rounded-full bg-white/5 px-2 py-1 text-[9px] text-white/55">{post.content_type}</span></div><p className="mt-1 text-[10px] text-white/40">{post.created_at ? new Date(post.created_at).toLocaleDateString() : "Date unavailable"} · {compact(post.view_count ?? 0)} views</p><div className="mt-1 flex flex-wrap gap-3 text-[10px] text-white/50"><span>♥ {compact(post.like_count ?? 0)}</span><span>▤ {compact(post.comment_count ?? 0)}</span><span>↗ {compact(post.share_count ?? 0)}</span><span>✓ {compact(post.completion_count ?? 0)} completed plays</span></div>{attributionByPost.has(post.id) && <p className="mt-1 text-[10px] text-cyan-200/75">{compact(attributionByPost.get(post.id)?.unique_reach ?? 0)} reach · {compact(attributionByPost.get(post.id)?.impressions ?? 0)} impressions · {attributionByPost.get(post.id)?.completion_rate ?? 0}% completion{attributionByPost.get(post.id)?.traffic_sources[0]?.source ? ` · ${formatCreatorTrafficSource(attributionByPost.get(post.id)?.traffic_sources[0]?.source ?? "unknown")}` : ""}</p>}</div>
           </Link>) : <EmptyInsight>No content matches this filter yet.</EmptyInsight>}</div>
-          <p className="text-[10px] text-white/35">Total watch time is aggregated from recorded player signals. Viewer-level retention curves and skip rate are not yet measured reliably. Completed plays remain a raw count.</p>
+          <p className="text-[10px] text-white/35">Reach, impressions and traffic-source history begin at rollout; older view totals are not backfilled into attribution. Total watch time is aggregated from recorded player signals. Viewer-level retention curves and skip rate are not yet measured reliably. Completed plays remain a raw count.</p>
         </div>
       )}
 
@@ -879,12 +896,14 @@ function Dashboard() {
 
       {!postId && tab === "Audience" && (
         <div className="space-y-3">
-          <section className="grid grid-cols-2 gap-2"><MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current total" /><MetricCard label="New follows" value={audienceLoading ? "—" : compact(newFollowers)} icon={UserPlus} note={`${periodLabel} · gross follows`} /></section>
-          <section className="rounded-2xl border border-violet-300/15 bg-gradient-to-br from-[#1A1727] via-[#14141B] to-[#10151C] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)]"><div className="mb-2 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Audience activity</h2><p className="mt-1 text-[11px] text-white/45">New follows recorded · {periodLabel}</p></div><UserPlus className="h-5 w-5 text-violet-300" /></div>{audienceLoading ? <EmptyInsight>Loading audience activity…</EmptyInsight> : audienceDaily.length ? <EngagementChart data={audienceDaily} label="audience actions" /> : <EmptyInsight>Audience activity will appear here as people follow and engage with your content.</EmptyInsight>}<p className="mt-2 text-[10px] text-white/35">This chart combines recorded follows, likes, comments, shares, saves and bookmarks by day. It is an activity trend, not unique people or net follower growth.</p></section>
-          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B]/90 p-4"><h2 className="mb-3 text-sm font-semibold">Audience engagement</h2><div className="grid grid-cols-2 gap-2"><MetricCard label="Likes" value={audienceLoading ? "—" : compact(audienceSummary.likes)} icon={Heart} /><MetricCard label="Comments" value={audienceLoading ? "—" : compact(audienceSummary.comments)} icon={MessageCircle} /><MetricCard label="Shares" value={audienceLoading ? "—" : compact(audienceSummary.shares)} icon={Share2} /><MetricCard label="Saves" value={audienceLoading ? "—" : compact(audienceSummary.saves)} icon={Bookmark} /></div><p className="mt-2 text-[10px] text-white/35">Counts include recorded interactions on your published content during {periodLabel}.</p><div className="mt-3 border-t border-white/[0.07] pt-3"><h3 className="text-xs font-semibold">Followers vs. non-followers</h3><p className="mt-1 text-xs text-white/45">Reach by relationship and traffic sources still need impression-attribution events. They are not estimated.</p></div></section>
+          <section className="grid grid-cols-2 gap-2"><MetricCard label="Followers" value={socialLoading ? "—" : compact(followers)} icon={Users} note="Current total" /><MetricCard label="New follows" value={audienceLoading ? "—" : compact(creatorAttribution?.newFollows ?? newFollowers)} icon={UserPlus} note={`${periodLabel} · recorded follows`} /><MetricCard label="Unfollows" value={audienceLoading ? "—" : compact(creatorAttribution?.unfollows ?? 0)} icon={Users} note="Recorded unfollows" /><MetricCard label="Net growth" value={audienceLoading ? "—" : `${(creatorAttribution?.netFollowers ?? 0) > 0 ? "+" : ""}${compact(creatorAttribution?.netFollowers ?? 0)}`} icon={TrendingUp} note="Follows minus unfollows" /><MetricCard label="Unique reach" value={audienceLoading ? "—" : compact(creatorAttribution?.uniqueReach ?? 0)} icon={Eye} note="Signed-in distinct viewers" /><MetricCard label="Impressions" value={audienceLoading ? "—" : compact(creatorAttribution?.impressions ?? 0)} icon={ImageIcon} note="Signed-in visible displays" /></section>
+          <section className="rounded-2xl border border-violet-300/15 bg-gradient-to-br from-[#1A1727] via-[#14141B] to-[#10151C] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.18)]"><div className="mb-2 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Daily follower growth</h2><p className="mt-1 text-[11px] text-white/45">Follows, unfollows and net change · {periodLabel}</p></div><UserPlus className="h-5 w-5 text-violet-300" /></div>{audienceLoading ? <EmptyInsight>Loading follower history…</EmptyInsight> : creatorAttribution?.dailyFollowers.length ? <div className="max-h-64 space-y-2 overflow-y-auto">{creatorAttribution.dailyFollowers.slice(-14).reverse().map((day) => <div key={day.date} className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.035] px-3 py-2 text-[11px]"><span className="w-16 shrink-0 text-white/55">{formatDay(day.date)}</span><span className="text-emerald-300">+{day.follows}</span><span className="text-rose-300">−{day.unfollows}</span><span className={`font-semibold tabular-nums ${day.net < 0 ? "text-rose-300" : "text-cyan-200"}`}>{day.net > 0 ? "+" : ""}{day.net}</span></div>)}</div> : <EmptyInsight>Daily follower history starts when Nexora begins recording follow and unfollow events.</EmptyInsight>}<p className="mt-2 text-[10px] text-white/35">New history only; earlier follows and unfollows are not reconstructed.</p></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B]/90 p-4"><h2 className="mb-3 text-sm font-semibold">Audience engagement</h2><div className="grid grid-cols-2 gap-2"><MetricCard label="Likes" value={audienceLoading ? "—" : compact(audienceSummary.likes)} icon={Heart} /><MetricCard label="Comments" value={audienceLoading ? "—" : compact(audienceSummary.comments)} icon={MessageCircle} /><MetricCard label="Shares" value={audienceLoading ? "—" : compact(audienceSummary.shares)} icon={Share2} /><MetricCard label="Saves" value={audienceLoading ? "—" : compact(audienceSummary.saves)} icon={Bookmark} /></div><p className="mt-2 text-[10px] text-white/35">Counts include recorded interactions on your published content during {periodLabel}.</p><div className="mt-3 border-t border-white/[0.07] pt-3"><h3 className="text-xs font-semibold">Followers vs. non-followers</h3><p className="mt-1 text-xs text-white/45">Traffic sources are shown when an app surface is recorded. Follower-versus-non-follower reach is not yet attributed.</p></div></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B]/90 p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-semibold">Traffic sources</h2><p className="mt-1 text-[10px] text-white/40">Attributed signed-in views · {periodLabel}</p></div><Share2 className="h-4 w-4 text-cyan-300" /></div>{audienceLoading ? <EmptyInsight>Loading traffic sources…</EmptyInsight> : creatorAttribution?.trafficSources.length ? <div className="space-y-2">{creatorAttribution.trafficSources.map((source) => { const max = Math.max(1, ...creatorAttribution.trafficSources.map((item) => item.views)); return <div key={source.source}><div className="mb-1 flex justify-between text-[11px]"><span className="text-white/70">{formatCreatorTrafficSource(source.source)}</span><span className="tabular-nums text-white/50">{compact(source.views)}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-violet-400" style={{ width: `${source.views / max * 100}%` }} /></div></div>})}</div> : <EmptyInsight>Traffic-source data will appear as Nexora records content displays and views.</EmptyInsight>}<p className="mt-2 text-[10px] text-white/35">Only signed-in, recorded views are included. Sources are shown only when the app surface is explicitly recorded. Reach, impressions and source history begin at rollout; older view totals are not backfilled.</p></section>
+          <section className="rounded-2xl border border-white/[0.08] bg-[#14141B]/90 p-4"><h2 className="mb-3 text-sm font-semibold">Video retention</h2><div className="grid grid-cols-2 gap-2"><MetricCard label="Average watch" value={audienceLoading ? "—" : formatWatchDuration(creatorAttribution?.averageWatchSeconds ?? 0)} icon={Timer} note="Per recorded viewer-day" /><MetricCard label="Completion rate" value={audienceLoading ? "—" : `${creatorAttribution?.completionRate ?? 0}%`} icon={Play} note="Viewer-days with a completion" /><MetricCard label="Replay rate" value={audienceLoading ? "—" : `${creatorAttribution?.replayRate ?? 0}%`} icon={RefreshCw} note="Viewer-days with a replay" /><MetricCard label="Watch time" value={audienceLoading ? "—" : formatWatchDuration(creatorAttribution?.watchSeconds ?? audienceSummary.watchSeconds)} icon={Clock3} /></div><p className="mt-2 text-[10px] text-white/35">Rates use recorded viewer-days, not individual people across all time. They are not viewer-level drop-off curves.</p></section>
           <details className="rounded-xl border border-white/[0.08] bg-[#14141B] px-3 py-2.5">
             <summary className="cursor-pointer list-none text-xs font-semibold text-white/70">Additional insights · privacy protected</summary>
-            <p className="mt-2 text-[11px] leading-relaxed text-white/45">Audience locations, age, gender and traffic sources are not currently collected. Nexora will only display these when reliable, privacy-safe source data is available.</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-white/45">Audience age, gender and precise locations are not collected. Traffic sources are shown only when Nexora records a known entry surface.</p>
           </details>
           <section className="rounded-2xl border border-white/[0.08] bg-gradient-to-br from-[#191827] via-[#14141B] to-[#111820] p-4 shadow-[0_14px_40px_rgba(0,0,0,0.16)]"><div className="flex items-center gap-2"><Timer className="h-4 w-4 text-violet-300" /><h2 className="text-sm font-semibold">Best time to post · EAT (GMT+03:00)</h2></div><div className="mt-3">{audienceLoading ? <EmptyInsight>Analysing recorded activity…</EmptyInsight> : audienceSummary.bestHourReady && audienceSummary.bestHour !== null ? <div className="rounded-xl border border-violet-300/15 bg-violet-400/[0.07] p-3"><p className="text-lg font-bold text-violet-200">{String(audienceSummary.bestHour).padStart(2, "0")}:00–{String((audienceSummary.bestHour + 1) % 24).padStart(2, "0")}:00 EAT</p><p className="mt-1 text-[11px] text-white/55">Strongest observed activity hour · {compact(audienceSummary.bestHourSample)} events across {audienceSummary.activeDays} active days.</p></div> : <EmptyInsight>Not enough history yet. Nexora needs at least 20 recorded audience actions across 5 different days before suggesting a posting hour. Current sample: {compact(audienceSummary.eventCount)} events across {audienceSummary.activeDays} days.</EmptyInsight>}</div><div className="mt-3 grid grid-cols-6 gap-1">{Array.from({length:24},(_,hour)=>{const count=audienceHourly.find((item)=>item.hour===hour)?.count??0;const max=Math.max(1,...audienceHourly.map((item)=>item.count));return <div key={hour} className="min-w-0 text-center"><div className="flex h-8 items-end overflow-hidden rounded-md bg-white/[0.04]"><div className="w-full rounded-sm bg-gradient-to-t from-violet-600 to-cyan-300" style={{height:`${Math.max(count?8:2,(count/max)*100)}%`,opacity:count?0.95:0.16}} /></div><p className="mt-1 text-[9px] text-white/40">{hour%3===0?String(hour).padStart(2,"0"):""}</p></div>})}</div><p className="mt-2 text-[10px] text-white/35">Hourly activity uses recorded follows and content interactions, converted to East Africa Time. Recommendations appear only after a minimum sample.</p></section>
         </div>

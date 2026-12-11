@@ -38,7 +38,7 @@ import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions
 import { Switch } from "@/components/ui/switch";
 import { PostCard } from "@/components/nexora/PostCard";
 import { MediaComments } from "@/components/nexora/MediaComments";
-import { recordUserMediaPostView } from "@/lib/post-views";
+import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
 import { useStrictMediaItems, type StrictFeedType } from "@/components/nexora/StrictMediaFeed";
 import type { Post } from "@/features/core/data";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
@@ -577,7 +577,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
 
   useEffect(() => {
-    if (selectedPost && user?.id && selectedPost.creatorId !== "me") void recordUserMediaPostView(selectedPost.id);
+    if (selectedPost && user?.id && selectedPost.creatorId !== "me") { void recordUserMediaPostView(selectedPost.id, "profile"); void recordUserMediaPostImpression(selectedPost.id, "profile"); }
   }, [selectedPost?.id, user?.id]);
 
   useEffect(() => {
