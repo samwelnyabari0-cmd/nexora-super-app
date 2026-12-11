@@ -3,8 +3,8 @@
 
 CREATE TABLE IF NOT EXISTS public.creator_follow_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  creator_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  follower_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  creator_id uuid NOT NULL,
+  follower_id uuid NOT NULL,
   event_type text NOT NULL CHECK (event_type IN ('follow', 'unfollow')),
   occurred_at timestamptz NOT NULL DEFAULT now()
 );
