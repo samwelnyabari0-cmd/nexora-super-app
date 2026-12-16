@@ -83,6 +83,14 @@ type GroupInboxConversation = {
   lastMessage: string;
   lastMessageAt: string;
 };
+type ChannelInboxConversation = {
+  channelId: string;
+  name: string;
+  avatarUrl: string | null;
+  avatarIcon: string | null;
+  lastMessage: string;
+  lastMessageAt: string;
+};
 export const Route = createFileRoute("/messages")({
   validateSearch: (search: Record<string, unknown>) => ({
     recipient:
@@ -138,6 +146,7 @@ function Messages() {
   const touchStartX = useRef<number | null>(null);
   const [inbox, setInbox] = useState<InboxConversation[]>([]);
   const [groupInbox, setGroupInbox] = useState<GroupInboxConversation[]>([]);
+  const [channelInbox, setChannelInbox] = useState<ChannelInboxConversation[]>([]);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [inboxSearch, setInboxSearch] = useState("");
   const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups">("all");
@@ -464,6 +473,38 @@ function Messages() {
         } as GroupInboxConversation;
       }));
       if (!cancelled) setGroupInbox(groupRows);
+    }
+  }
+
+  // Broadcast channels are first-class inbox threads for every joined member.
+  const { data: channelMemberships, error: channelMembershipError } = await (supabase as any)
+    .from("channel_members").select("channel_id").eq("user_id", user.id);
+  if (!cancelled) {
+    if (channelMembershipError || !channelMemberships?.length) {
+      setChannelInbox([]);
+    } else {
+      const channelIds = [...new Set(channelMemberships.map((row: { channel_id: string }) => row.channel_id))];
+      const [{ data: channelRows }, { data: channelMessages }] = await Promise.all([
+        (supabase as any).from("channels")
+          .select("id,name,avatar_url,avatar_icon,created_at").in("id", channelIds),
+        (supabase as any).from("channel_messages")
+          .select("id,channel_id,body,created_at").in("channel_id", channelIds)
+          .order("created_at", { ascending: false }),
+      ]);
+      const latestByChannel = new Map<string, any>();
+      for (const message of channelMessages ?? []) if (!latestByChannel.has(message.channel_id)) latestByChannel.set(message.channel_id, message);
+      const rows = (channelRows ?? []).map((channel: any) => {
+        const latest = latestByChannel.get(channel.id);
+        return {
+          channelId: channel.id,
+          name: channel.name,
+          avatarUrl: channel.avatar_url ?? null,
+          avatarIcon: channel.avatar_icon ?? "📣",
+          lastMessage: latest?.body ?? "No updates yet",
+          lastMessageAt: latest?.created_at ?? channel.created_at,
+        } as ChannelInboxConversation;
+      }).sort((a: ChannelInboxConversation, b: ChannelInboxConversation) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+      if (!cancelled) setChannelInbox(rows);
     }
   }
 
@@ -1340,6 +1381,9 @@ if (!recipient && !group) {
   ].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
 
   const normalizedSearch = inboxSearch.trim().toLowerCase();
+  const visibleChannelInbox = channelInbox.filter((channel) =>
+    !normalizedSearch || (channel.name + " " + channel.lastMessage).toLowerCase().includes(normalizedSearch)
+  );
   const visibleInbox = combinedInbox.filter((conversation) => {
     const isGroup = conversation.kind === "group";
     if (inboxFilter === "groups" && !isGroup) return false;
@@ -1372,13 +1416,25 @@ if (!recipient && !group) {
           ))}
         </div>
       </div>
+      {!inboxLoading && visibleChannelInbox.length > 0 && (
+        <section className="mb-5 space-y-2" aria-label="Broadcast channels">
+          <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Broadcast channels</h2><span className="text-[10px] text-muted-foreground">{visibleChannelInbox.length} joined</span></div>
+          {visibleChannelInbox.map((channel) => (
+            <Link key={channel.channelId} to="/channels/$channelId" params={{ channelId: channel.channelId }} className="flex items-center gap-3 rounded-xl border bg-card p-3 transition hover:bg-muted/50">
+              <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-300">{channel.avatarUrl ? <img src={channel.avatarUrl} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatarIcon || "📣"}</span>}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{channel.name}</span><span className="block truncate text-xs text-muted-foreground">{channel.lastMessage}</span></span>
+              <Radio className="h-4 w-4 shrink-0 text-violet-400" />
+            </Link>
+          ))}
+        </section>
+      )}
       {inboxLoading ? (
         <p className="py-10 text-center text-muted-foreground">
           Loading conversations...
         </p>
-      ) : error && inbox.length === 0 && groupInbox.length === 0 ? (
+      ) : error && inbox.length === 0 && groupInbox.length === 0 && channelInbox.length === 0 ? (
         <p className="py-10 text-center text-destructive">{error}</p>
-      ) : combinedInbox.length === 0 ? (
+      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 ? (
         <div className="py-12 text-center">
           <h2 className="font-semibold">No conversations yet</h2>
           <p className="mt-2 text-sm text-muted-foreground">
