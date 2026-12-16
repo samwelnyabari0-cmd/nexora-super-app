@@ -479,11 +479,11 @@ useEffect(() => {
               variant="ghost"
               size="sm"
               aria-pressed={socialTab === value}
-              className={`h-14 min-w-0 flex-col gap-1 rounded-lg border-b-2 px-1 transition-colors ${socialTab === value ? "border-primary bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:bg-muted/70"}`}
+              className={`h-11 min-w-0 flex-col gap-0.5 rounded-md border-b-2 px-0.5 py-1 transition-colors ${socialTab === value ? "border-primary bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:bg-muted/70"}`}
               onClick={() => setSocialTab(value as typeof socialTab)}
             >
-              <IconComponent className={`h-5 w-5 ${socialTab === value ? "text-primary" : value === "reels" ? "text-fuchsia-400" : value === "videos" ? "text-cyan-400" : value === "followers" ? "text-sky-400" : value === "following" ? "text-emerald-400" : value === "saved" ? "text-amber-400" : value === "collabs" ? "text-violet-400" : "text-muted-foreground"}`} />
-              <span className="text-[10px] sm:text-xs">{label}</span>
+              <IconComponent className={`h-4 w-4 ${socialTab === value ? "text-primary" : value === "reels" ? "text-fuchsia-400" : value === "videos" ? "text-cyan-400" : value === "followers" ? "text-sky-400" : value === "following" ? "text-emerald-400" : value === "saved" ? "text-amber-400" : value === "collabs" ? "text-violet-400" : "text-muted-foreground"}`} />
+              <span className="text-[10px] leading-none">{label}</span>
             </Button>
           ))}
         </div>
