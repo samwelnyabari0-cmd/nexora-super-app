@@ -16,6 +16,7 @@ type ResolvedContent = {
   creatorName: string;
   creatorHandle: string | null;
   mediaUrl: string | null;
+  thumbnailUrl: string | null;
   mediaType: string | null;
   path: string | null;
 };
@@ -34,12 +35,7 @@ function firstMediaSource(value: string | null): string | null {
 async function resolvePrivateMedia(
   value: string | null,
   allowExternal: boolean,
-  postId?: string,
-  asset: "media" | "thumbnail" = "media",
-  provider?: "supabase" | "r2" | null,
-  storageKey?: string | null,
 ): Promise<string | null> {
-  // Legacy public posts are resolved below; user_media_posts use the shared resolver.
   const source = firstMediaSource(value);
   if (!source) return null;
   if (/^https?:\/\//i.test(source)) return allowExternal ? source : null;
@@ -110,6 +106,7 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
       }
 
       let mediaUrl: string | null = null;
+      let thumbnailUrl: string | null = null;
       if (source === "user_media_posts") {
         const resolved = await resolvePostMediaPreview({
           postId: contentId,
@@ -120,7 +117,8 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
           thumbnailStorageKey: row.thumbnail_storage_key,
           thumbnailStorageProvider: row.thumbnail_storage_provider,
         });
-        mediaUrl = resolved.previewSrc ?? null;
+        mediaUrl = resolved.mediaSrc ?? null;
+        thumbnailUrl = resolved.thumbnailSrc ?? null;
       } else {
         mediaUrl = await resolvePrivateMedia(row.media_url, row.audience === "public");
       }
@@ -131,6 +129,7 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
           creatorName,
           creatorHandle,
           mediaUrl,
+          thumbnailUrl,
           mediaType: row.media_type ?? null,
           path,
         });
@@ -163,11 +162,11 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
 
   return (
     <div className="mb-2 flex max-w-sm items-center gap-3 rounded-xl border border-current/10 bg-background/40 p-3">
-      {content.mediaUrl ? (
-        content.mediaType?.startsWith("video/") ? (
-          <video src={content.mediaUrl} muted playsInline preload="metadata" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+      {(content.thumbnailUrl || content.mediaUrl) ? (
+        content.mediaType?.startsWith("video/") && !content.thumbnailUrl ? (
+          <video src={content.mediaUrl ?? undefined} muted playsInline preload="metadata" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
         ) : (
-          <img src={content.mediaUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+          <img src={content.thumbnailUrl || content.mediaUrl || undefined} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
         )
       ) : (
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><ImageIcon className="h-5 w-5" /></span>
