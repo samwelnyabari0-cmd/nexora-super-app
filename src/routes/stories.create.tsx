@@ -294,6 +294,11 @@ function CreateStory() {
     </section>
     <StoryStickerComposer stickers={editor.interactiveStickers} onChange={(interactiveStickers) => setEditor((current) => ({ ...current, interactiveStickers }))} />
     {user?.id && <StoryMusicPicker userId={user.id} selectedTrackId={editor.music?.trackId ?? null} onSelect={(music) => setEditor((current) => ({ ...current, music }))} />}
+    {editor.music && <section className="space-y-3 rounded-2xl border p-3">
+      <h2 className="text-sm font-semibold">Trim your music</h2>
+      <label className="flex items-center gap-3 text-xs">Start at {Math.round(editor.music.startMs / 1000)}s<input type="range" min="0" max="240" step="1" value={Math.round(editor.music.startMs / 1000)} onChange={(event) => setEditor((current) => ({ ...current, music: current.music ? { ...current.music, startMs: Number(event.target.value) * 1000 } : null }))} className="min-w-0 flex-1" /></label>
+      <label className="flex items-center gap-3 text-xs">Clip length {Math.round(editor.music.durationMs / 1000)}s<input type="range" min="5" max="60" step="1" value={Math.round(editor.music.durationMs / 1000)} onChange={(event) => setEditor((current) => ({ ...current, music: current.music ? { ...current.music, durationMs: Number(event.target.value) * 1000 } : null }))} className="min-w-0 flex-1" /></label>
+    </section>}
     {file?.type.startsWith("video/") && <section className="space-y-3 rounded-2xl border p-3">
       <h2 className="text-sm font-semibold">Audio levels</h2>
       <label className="flex items-center gap-3 text-xs">Original video audio<input type="range" min="0" max="1" step="0.05" value={editor.originalAudioVolume} onChange={(event) => setEditor((current) => ({ ...current, originalAudioVolume: Number(event.target.value) }))} className="min-w-0 flex-1" /><span>{Math.round(editor.originalAudioVolume * 100)}%</span></label>
