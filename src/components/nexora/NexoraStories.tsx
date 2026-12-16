@@ -69,12 +69,12 @@ export function NexoraStories() {
   };
 
   useEffect(() => {
-    if (!story || !user?.id) return;
+    if (!story || !user?.id || group?.isOwn) return;
     setProgress(0);
     void markStoryViewed(supabase, story.id, user.id).then(() => {
       setGroups((old) => old.map((g) => ({ ...g, stories: g.stories.map((s) => s.id === story.id ? { ...s, isSeen: true } : s), hasUnseen: g.stories.some((s) => s.id !== story.id && !s.isSeen) })));
     }).catch((error) => console.warn("Story view was not recorded:", error));
-  }, [story?.id, user?.id]);
+  }, [story?.id, user?.id, group?.isOwn]);
 
   useEffect(() => {
     if (!story || story.media_type === "video" || paused || showViewers) return;
