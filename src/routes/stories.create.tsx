@@ -183,12 +183,12 @@ function CreateStory() {
       dailyReserved = true;
 
       const { error: storageReserveError } = await (supabase as any).rpc("reserve_account_storage", {
-        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey, p_bytes: file.size,
+        p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey, p_bytes: file.size,
       });
       if (storageReserveError) throw storageReserveError;
       storageReserved = true;
 
-      const { error: uploadError } = await supabase.storage.from("post-media").upload(objectKey, file, {
+      const { error: uploadError } = await supabase.storage.from("story-media").upload(objectKey, file, {
         contentType: file.type,
         upsert: false,
         cacheControl: "86400",
@@ -197,7 +197,7 @@ function CreateStory() {
       uploaded = true;
 
       const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
-        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey, p_actual_bytes: file.size,
+        p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey, p_actual_bytes: file.size,
       });
       if (storageCommitError) throw storageCommitError;
       storageCommitted = true;
@@ -208,10 +208,9 @@ function CreateStory() {
       if (dailyCommitError) throw dailyCommitError;
       dailyReserved = false;
 
-      const mediaUrl = supabase.storage.from("post-media").getPublicUrl(objectKey).data.publicUrl;
       const { data: storyRow, error: insertError } = await (supabase as any).from("stories").insert({
         user_id: user.id,
-        media_url: mediaUrl,
+        media_url: "",
         media_type: file.type.startsWith("video/") ? "video" : "image",
         duration_ms: file.type.startsWith("video/") ? 60000 : 5000,
         caption: caption.trim() || null,
@@ -219,13 +218,14 @@ function CreateStory() {
         audience: editor.audience,
         reply_permission: editor.replyPermission,
         media_storage_provider: "supabase",
+        media_storage_bucket: "story-media",
         media_storage_key: objectKey,
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       }).select("id").single();
       if (insertError || !storyRow?.id) {
-        await supabase.storage.from("post-media").remove([objectKey]);
+        await supabase.storage.from("story-media").remove([objectKey]);
         await (supabase as any).rpc("release_account_storage_object", {
-          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+          p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey,
         });
         storageCommitted = false;
         throw insertError ?? new Error("Your Story could not be saved.");
@@ -246,14 +246,14 @@ function CreateStory() {
       if (storyInserted && createdStoryId) {
         await (supabase as any).from("stories").delete().eq("id", createdStoryId).eq("user_id", user.id).catch(() => undefined);
       }
-      if (uploaded) await supabase.storage.from("post-media").remove([objectKey]).catch(() => undefined);
+      if (uploaded) await supabase.storage.from("story-media").remove([objectKey]).catch(() => undefined);
       if (storageCommitted) {
         await (supabase as any).rpc("release_account_storage_object", {
-          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+          p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey,
         }).catch(() => undefined);
       } else if (storageReserved) {
         await (supabase as any).rpc("release_account_storage_reservation", {
-          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+          p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey,
         }).catch(() => undefined);
       }
       if (dailyReserved) {
