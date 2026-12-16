@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Search, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Avatar } from "@/components/nexora/ui";
 import { supabase } from "@/integrations/supabase/client";
 
 type MemberRow = {
