@@ -55,6 +55,7 @@ type ProfilePost = {
   thumbnail_storage_provider?: "supabase" | "r2" | null;
   thumbnail_storage_key?: string | null;
   mediaSrc?: string;
+  thumbnailSrc?: string;
   mediaAsset?: "media" | "thumbnail";
   likes: number;
   comments: number | null;
@@ -255,8 +256,8 @@ function PublicProfile({
     return () => { active = false; };
   }, [postIdsKey, user?.id]);
 
-  const refreshProfileMedia = async (post: ProfilePost, failedUrl: string) => {
-    const asset = post.mediaAsset;
+  const refreshProfileMedia = async (post: ProfilePost, failedUrl: string, assetOverride?: "media" | "thumbnail") => {
+    const asset = assetOverride ?? post.mediaAsset;
     if (!asset || !failedUrl) return;
     const provider =
       asset === "media" ? post.media_storage_provider : post.thumbnail_storage_provider;
@@ -266,7 +267,11 @@ function PublicProfile({
     const freshUrl = await resolvePostMediaAsset({ postId: post.id, asset, value: asset === "media" ? post.media_url : post.thumbnail_url, storageKey: asset === "media" ? post.media_storage_key : post.thumbnail_storage_key, provider, expiresIn: 3600 });
     if (!freshUrl || freshUrl === failedUrl) return;
     const updatePost = (entry: ProfilePost) =>
-      entry.id === post.id ? { ...entry, mediaSrc: freshUrl } : entry;
+      entry.id === post.id
+        ? asset === "thumbnail"
+          ? { ...entry, thumbnailSrc: freshUrl }
+          : { ...entry, mediaSrc: freshUrl }
+        : entry;
     setPosts((current) => current.map(updatePost));
     setSelectedPost((current) => (current?.id === post.id ? updatePost(current) : current));
   };
@@ -434,6 +439,7 @@ function PublicProfile({
             return {
               ...post,
               mediaSrc: mediaSrc ?? thumbnailSrc,
+              thumbnailSrc: thumbnailSrc ?? undefined,
               mediaAsset: mediaSrc
                 ? ("media" as const)
                 : thumbnailSrc
@@ -1195,28 +1201,43 @@ if (loading) {
                   aria-label={`Open ${post.caption || "profile media"}`}
                   className={`group relative overflow-hidden bg-slate-900 text-left ${presentation === "media" ? "aspect-[3/4]" : "aspect-[3/4]"}`}
                 >
-                  {post.mediaSrc ? (
-                    post.media_type?.startsWith("video/") ? (
-                      <video
-                        src={post.mediaSrc}
-                        onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc)
-                        }
-                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                        muted
-                        playsInline
-                      />
-                    ) : (
+                  {post.media_type?.startsWith("video/") ? (
+                    post.thumbnailSrc ? (
                       <img
-                        src={post.mediaSrc}
+                        src={post.thumbnailSrc}
                         alt=""
                         onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc)
+                          void refreshProfileMedia(post, event.currentTarget.currentSrc, "thumbnail")
                         }
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform group-hover:scale-105"
                       />
+                    ) : post.mediaSrc ? (
+                      <video
+                        src={post.mediaSrc}
+                        onError={(event) =>
+                          void refreshProfileMedia(post, event.currentTarget.currentSrc, "media")
+                        }
+                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                        muted
+                        playsInline
+                        preload="metadata"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center p-2 text-center text-xs">
+                        {post.caption || "Video unavailable"}
+                      </div>
                     )
+                  ) : post.mediaSrc ? (
+                    <img
+                      src={post.mediaSrc}
+                      alt=""
+                      onError={(event) =>
+                        void refreshProfileMedia(post, event.currentTarget.currentSrc, "media")
+                      }
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                    />
                   ) : (
                     <div className="flex h-full items-center justify-center p-2 text-center text-xs">
                       {post.caption || "Text post"}
