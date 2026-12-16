@@ -45,13 +45,43 @@ function CreateStory() {
     setSaving(true);
     const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || (file.type.startsWith("video/") ? "mp4" : "jpg");
     const objectKey = user.id + "/stories/" + crypto.randomUUID() + "." + extension;
+    let dailyReserved = false;
+    let storageReserved = false;
+    let uploaded = false;
+    let storageCommitted = false;
     try {
+      const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
+        p_object_key: objectKey, p_provider: "supabase",
+      });
+      if (dailyReserveError) throw dailyReserveError;
+      dailyReserved = true;
+
+      const { error: storageReserveError } = await (supabase as any).rpc("reserve_account_storage", {
+        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey, p_bytes: file.size,
+      });
+      if (storageReserveError) throw storageReserveError;
+      storageReserved = true;
+
       const { error: uploadError } = await supabase.storage.from("post-media").upload(objectKey, file, {
         contentType: file.type,
         upsert: false,
         cacheControl: "86400",
       });
       if (uploadError) throw uploadError;
+      uploaded = true;
+
+      const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
+        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey, p_actual_bytes: file.size,
+      });
+      if (storageCommitError) throw storageCommitError;
+      storageCommitted = true;
+
+      const { error: dailyCommitError } = await (supabase as any).rpc("complete_daily_media_upload", {
+        p_object_key: objectKey, p_provider: "supabase",
+      });
+      if (dailyCommitError) throw dailyCommitError;
+      dailyReserved = false;
+
       const mediaUrl = supabase.storage.from("post-media").getPublicUrl(objectKey).data.publicUrl;
       const { error: insertError } = await (supabase as any).from("stories").insert({
         user_id: user.id,
@@ -65,11 +95,30 @@ function CreateStory() {
       });
       if (insertError) {
         await supabase.storage.from("post-media").remove([objectKey]);
+        await (supabase as any).rpc("release_account_storage_object", {
+          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+        });
+        storageCommitted = false;
         throw insertError;
       }
       toast.success("Your Story is live for 24 hours.");
       void navigate({ to: "/" });
     } catch (error) {
+      if (uploaded) await supabase.storage.from("post-media").remove([objectKey]).catch(() => undefined);
+      if (storageCommitted) {
+        await (supabase as any).rpc("release_account_storage_object", {
+          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+        }).catch(() => undefined);
+      } else if (storageReserved) {
+        await (supabase as any).rpc("release_account_storage_reservation", {
+          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+        }).catch(() => undefined);
+      }
+      if (dailyReserved) {
+        await (supabase as any).rpc("release_daily_media_upload", {
+          p_object_key: objectKey, p_provider: "supabase",
+        }).catch(() => undefined);
+      }
       toast.error(error instanceof Error ? error.message : "Could not publish your Story.");
     } finally {
       setSaving(false);
