@@ -210,10 +210,6 @@ export interface FileRoutesByFullPath {
   '/calls': typeof CallsRoute
   '/channels': typeof ChannelsRoute
   '/channels/$channelId': typeof ChannelDetailRoute
-  '/channels': typeof ChannelsRoute
-  '/channels/$channelId': typeof ChannelDetailRoute
-  '/channels': typeof ChannelsRoute
-  '/channels/$channelId': typeof ChannelDetailRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
   '/dashboard': typeof DashboardRoute
@@ -247,6 +243,8 @@ export interface FileRoutesByTo {
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
   '/calls': typeof CallsRoute
+  '/channels': typeof ChannelsRoute
+  '/channels/$channelId': typeof ChannelDetailRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
   '/dashboard': typeof DashboardRoute
@@ -280,6 +278,8 @@ export interface FileRoutesById {
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
   '/calls': typeof CallsRoute
+  '/channels': typeof ChannelsRoute
+  '/channels/$channelId': typeof ChannelDetailRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
   '/dashboard': typeof DashboardRoute
