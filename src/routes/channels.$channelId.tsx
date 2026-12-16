@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Users } from "lucide-react";
+import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +18,7 @@ function ChannelPage() {
   const { channelId } = Route.useParams();
   const { invite } = Route.useSearch();
   const { user } = useSession();
+  const navigate = useNavigate();
   const [channel, setChannel] = useState<Channel | null>(null);
   const [joined, setJoined] = useState(false);
   const [role, setRole] = useState("member");
@@ -26,6 +27,7 @@ function ChannelPage() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const owner = Boolean(user?.id && channel?.owner_id === user.id);
   const canPost = owner || role === "moderator" || Boolean(channel?.allow_member_replies && joined);
@@ -98,6 +100,18 @@ function ChannelPage() {
     setBody(""); void loadMessages();
   };
 
+  const deleteChannel = async () => {
+    if (!owner || !channel || deleting) return;
+    const confirmed = window.confirm(`Delete “${channel.name}”? This permanently removes all members, messages and channel data. This cannot be undone.`);
+    if (!confirmed) return;
+    setDeleting(true);
+    const { error } = await (supabase as any).from("channels").delete().eq("id", channel.id).eq("owner_id", user?.id);
+    setDeleting(false);
+    if (error) { toast.error("Channel could not be deleted: " + error.message); return; }
+    toast.success("Channel deleted successfully.");
+    void navigate({ to: "/channels" });
+  };
+
   const copyInvite = async () => {
     const { data, error } = await (supabase as any).rpc("get_channel_invite_code", { p_channel_id: channelId });
     if (error || !data) { toast.error(error?.message ?? "Could not create an invite link."); return; }
@@ -111,7 +125,7 @@ function ChannelPage() {
   if (!channel) return <main className="mx-auto max-w-2xl p-5"><p>Channel unavailable.</p><Button asChild variant="outline" className="mt-3"><Link to="/channels">Back to channels</Link></Button></main>;
 
   return <main className="mx-auto flex min-h-[80vh] max-w-2xl flex-col p-4 pb-24">
-    <header className="mb-4 flex items-center gap-3"><Link to="/channels" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to channels"><ArrowLeft className="h-4 w-4" /></Link><div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatar_icon || "📣"}</span>}</div><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{channel.name}</h1><p className="text-xs text-muted-foreground">{channel.is_public ? <Globe className="mr-1 inline h-3 w-3" /> : <Lock className="mr-1 inline h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"} · {channel.allow_member_replies ? "Member replies enabled" : "Creator-only updates"}</p></div></header>
+    <header className="mb-4 flex items-center gap-3"><Link to="/channels" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to channels"><ArrowLeft className="h-4 w-4" /></Link><div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatar_icon || "📣"}</span>}</div><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{channel.name}</h1><p className="text-xs text-muted-foreground">{channel.is_public ? <Globe className="mr-1 inline h-3 w-3" /> : <Lock className="mr-1 inline h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"} · {channel.allow_member_replies ? "Member replies enabled" : "Creator-only updates"}</p></div>{owner && <Button size="icon" variant="ghost" aria-label="Delete channel" disabled={deleting} onClick={() => void deleteChannel()}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</header>
     {channel.description && <p className="mb-4 rounded-xl border bg-card p-3 text-sm text-muted-foreground">{channel.description}</p>}
     {owner && !channel.is_public && <div className="mb-3 rounded-xl border bg-card p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
     {!joined ? <section className="rounded-2xl border bg-card p-6 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
