@@ -24,7 +24,9 @@ export const Route = createFileRoute("/highlights")({
 
 function HighlightsPage() {
   const { user } = useSession();
-  const [posts, setPosts] = useState<SourcePost[]>([]);\n  const [stories, setStories] = useState<SourceStory[]>([]);\n  const [selectedStories, setSelectedStories] = useState<string[]>([]);
+  const [posts, setPosts] = useState<SourcePost[]>([]);
+  const [stories, setStories] = useState<SourceStory[]>([]);
+  const [selectedStories, setSelectedStories] = useState<string[]>([]);
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -42,12 +44,16 @@ function HighlightsPage() {
         .eq("user_id", user.id)
         .in("content_type", ["post", "reel", "video", "collab"])
         .order("created_at", { ascending: false }).limit(120),
-      (supabase as any).from("stories")\n        .select("id,caption,media_url,media_type,media_storage_provider,media_storage_key,created_at")\n        .eq("user_id", user.id).order("created_at", { ascending: false }).limit(120),\n      (supabase as any).from("profile_highlights")
+      (supabase as any).from("stories")
+        .select("id,caption,media_url,media_type,media_storage_provider,media_storage_key,created_at")
+        .eq("user_id", user.id).order("created_at", { ascending: false }).limit(120),
+      (supabase as any).from("profile_highlights")
         .select("id,title,cover_url,cover_icon,cover_post_id,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }),
     ]);
     if (postResult.error) toast.error("Your posts could not be loaded: " + postResult.error.message);
-    if (storyResult.error) toast.error("Your Story archive could not be loaded: " + storyResult.error.message);\n    if (highlightResult.error) toast.error("Highlights could not be loaded: " + highlightResult.error.message);
+    if (storyResult.error) toast.error("Your Story archive could not be loaded: " + storyResult.error.message);
+    if (highlightResult.error) toast.error("Highlights could not be loaded: " + highlightResult.error.message);
     const sourceRows = (postResult.data ?? []) as SourcePost[];
     const hydrated = await Promise.all(sourceRows.map(async (post) => {
       const asset = post.thumbnail_url ? "thumbnail" as const : "media" as const;
@@ -60,7 +66,8 @@ function HighlightsPage() {
       return { ...post, preview };
     }));
     const availablePosts = hydrated.filter((post) => Boolean(post.preview));
-    setPosts(availablePosts);\n    setStories((storyResult.data ?? []) as SourceStory[]);
+    setPosts(availablePosts);
+    setStories((storyResult.data ?? []) as SourceStory[]);
     setHighlights(((highlightResult.data ?? []) as Highlight[]).map((item) => ({ ...item, cover_preview: availablePosts.find((post) => post.id === item.cover_post_id)?.preview })));
     setLoading(false);
   };
@@ -68,7 +75,9 @@ function HighlightsPage() {
   useEffect(() => { void refresh(); }, [user?.id]);
 
   const chosen = useMemo(() => posts.filter((post) => selected.includes(post.id)), [posts, selected]);
-  const chosenStories = useMemo(() => stories.filter((story) => selectedStories.includes(story.id)), [stories, selectedStories]);\n  const cover = chosen.find((post) => post.id === coverId) ?? chosen[0];\n  const coverStory = chosenStories.find((story) => story.id === coverId);
+  const chosenStories = useMemo(() => stories.filter((story) => selectedStories.includes(story.id)), [stories, selectedStories]);
+  const cover = chosen.find((post) => post.id === coverId) ?? chosen[0];
+  const coverStory = chosenStories.find((story) => story.id === coverId);
 
   const save = async () => {
     if (!user?.id) { toast.error("Sign in to create a Highlight."); return; }
