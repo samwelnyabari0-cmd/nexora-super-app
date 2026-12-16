@@ -35,12 +35,19 @@ function firstMediaSource(value: string | null): string | null {
 async function resolvePrivateMedia(
   value: string | null,
   allowExternal: boolean,
+  postId: string,
 ): Promise<string | null> {
   const source = firstMediaSource(value);
   if (!source) return null;
-  if (/^https?:\/\//i.test(source)) return allowExternal ? source : null;
-  const { data, error } = await supabase.storage.from("post-media").createSignedUrl(storageKey || source, 60);
-  return error ? null : data?.signedUrl ?? null;
+  if (/^https?:\/\//i.test(source) && !allowExternal && !/\/storage\/v1\/object\/(?:sign|public)\/post-media\//i.test(source)) {
+    return null;
+  }
+  return await resolvePostMediaAsset({
+    postId,
+    asset: "media",
+    value: source,
+    expiresIn: 3600,
+  }) ?? null;
 }
 
 export function SharedContentCard({ source, contentId, contentType }: SharedContentCardProps) {
@@ -127,7 +134,7 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
           expiresIn: 3600,
         }) ?? null;
       } else {
-        mediaUrl = await resolvePrivateMedia(row.media_url, false);
+        mediaUrl = await resolvePrivateMedia(row.media_url, false, contentId);
       }
       const path = canonicalSharedContentPath(reference, creatorId);
       if (!cancelled) {
