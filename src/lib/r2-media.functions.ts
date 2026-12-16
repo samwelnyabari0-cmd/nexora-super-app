@@ -418,6 +418,17 @@ export const createR2MediaPlaybackUrl = createServerFn({ method: "POST" })
     }
 
     const { client, bucket } = getR2MediaConfig();
+    try {
+      // Confirm the object exists before returning a URL that would leave the
+      // browser's video element waiting forever when the stored key is stale.
+      await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+      if (status === 404 || (error as { name?: string })?.name === "NotFound") {
+        throw new Error("The media file is missing from R2. Re-upload this video to restore playback.");
+      }
+      throw new Error("R2 could not verify this media file. Check storage access and try again.");
+    }
     const url = await getSignedUrl(
       client,
       new GetObjectCommand({ Bucket: bucket, Key: key }),
@@ -532,6 +543,17 @@ export const createPublicR2MediaPlaybackUrl = createServerFn({ method: "POST" })
     }
 
     const { client, bucket } = getR2MediaConfig();
+    try {
+      // Confirm the object exists before returning a URL that would leave the
+      // browser's video element waiting forever when the stored key is stale.
+      await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    } catch (error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
+      if (status === 404 || (error as { name?: string })?.name === "NotFound") {
+        throw new Error("The media file is missing from R2. Re-upload this video to restore playback.");
+      }
+      throw new Error("R2 could not verify this media file. Check storage access and try again.");
+    }
     const url = await getSignedUrl(
       client,
       new GetObjectCommand({ Bucket: bucket, Key: key }),
