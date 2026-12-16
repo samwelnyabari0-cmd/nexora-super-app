@@ -169,3 +169,30 @@ as $viewers$
 $viewers$;
 revoke all on function public.get_story_viewers(uuid) from public, anon;
 grant execute on function public.get_story_viewers(uuid) to authenticated;
+
+-- Prevent guessed Story IDs from bypassing private-account visibility through views or replies.
+drop policy if exists "Record own story view" on public.story_views;
+create policy "Record own story view" on public.story_views for insert with check (
+  auth.uid() = viewer_id and exists (
+    select 1 from public.stories s
+    join public.profiles p on p.id = s.user_id
+    where s.id = story_id and s.user_id <> auth.uid() and s.expires_at > now()
+      and (
+        coalesce(p.private_profile, false) = false
+        or exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.following_id = s.user_id)
+      )
+  )
+);
+drop policy if exists "Send story replies" on public.story_replies;
+create policy "Send story replies" on public.story_replies for insert with check (
+  sender_id = auth.uid() and sender_id <> recipient_id
+  and exists (
+    select 1 from public.stories s
+    join public.profiles p on p.id = s.user_id
+    where s.id = story_id and s.user_id = recipient_id and s.expires_at > now()
+      and (
+        coalesce(p.private_profile, false) = false
+        or exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.following_id = s.user_id)
+      )
+  )
+);
