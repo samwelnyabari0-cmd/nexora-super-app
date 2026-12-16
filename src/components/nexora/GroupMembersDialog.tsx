@@ -219,13 +219,7 @@ export function GroupMembersDialog({
                         onClick={() => void addMember(person)}
                         className="flex w-full items-center gap-2 rounded-md p-2 text-left hover:bg-muted disabled:opacity-50"
                       >
-                        {person.avatar_url ? (
-                          <img src={person.avatar_url} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-                        ) : (
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold">
-                            {(person.display_name || person.handle || "N").charAt(0).toUpperCase()}
-                          </span>
-                        )}
+                        <Avatar name={person.display_name || person.handle || "NEXORA User"} src={person.avatar_url} size={36} storyUserId={person.id} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">{person.display_name || "NEXORA User"}</span>
                           <span className="block truncate text-xs text-muted-foreground">@{person.handle}</span>
@@ -243,13 +237,7 @@ export function GroupMembersDialog({
                 <p className="py-6 text-center text-sm text-muted-foreground">Loading members...</p>
               ) : members.map((member) => (
                 <div key={member.user_id} className="flex items-center gap-3 rounded-lg p-2">
-                  {member.avatar_url ? (
-                    <img src={member.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" />
-                  ) : (
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold">
-                      {member.display_name.charAt(0).toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar name={member.display_name || member.handle || "NEXORA User"} src={member.avatar_url} size={36} storyUserId={member.user_id} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">
                       {member.display_name}{member.user_id === userId ? " (You)" : ""}
