@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type AccountStorageBucket = "chat-media" | "academy-videos" | "academy-resources" | "post-media" | "creator-music" | "creator-drafts";
+export type AccountStorageBucket = "chat-media" | "academy-videos" | "academy-resources" | "post-media" | "creator-music" | "creator-drafts" | "story-media";
 
 type UploadOptions = {
   contentType?: string;
@@ -16,7 +16,7 @@ export async function uploadAccountStorageFile(
   options: UploadOptions = {},
 ): Promise<void> {
   const trackDailyUsage = options.skipDailyLimit !== true;
-  const dailyProvider = bucket === "post-media" || bucket === "creator-music" ? "supabase" : bucket;
+  const dailyProvider = bucket === "post-media" || bucket === "creator-music" || bucket === "story-media" ? "supabase" : bucket;
 
   if (trackDailyUsage) {
     const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
