@@ -89,3 +89,31 @@ export async function sendStoryReply(
   });
   if (error) throw error;
 }
+export async function setStoryCloseFriend(
+  supabase: SupabaseClient,
+  ownerId: string,
+  friendId: string,
+  enabled: boolean,
+): Promise<void> {
+  if (ownerId === friendId) throw new Error("You cannot add yourself to Close Friends.");
+  const query = (supabase as any).from("story_close_friends");
+  const result = enabled
+    ? await query.upsert({ owner_id: ownerId, friend_id: friendId }, { onConflict: "owner_id,friend_id" })
+    : await query.delete().eq("owner_id", ownerId).eq("friend_id", friendId);
+  if (result.error) throw result.error;
+}
+
+export async function setStoryHiddenUser(
+  supabase: SupabaseClient,
+  ownerId: string,
+  hiddenUserId: string,
+  hidden: boolean,
+): Promise<void> {
+  if (ownerId === hiddenUserId) throw new Error("You cannot hide your Story from yourself.");
+  const query = (supabase as any).from("story_hidden_users");
+  const result = hidden
+    ? await query.upsert({ owner_id: ownerId, hidden_user_id: hiddenUserId }, { onConflict: "owner_id,hidden_user_id" })
+    : await query.delete().eq("owner_id", ownerId).eq("hidden_user_id", hiddenUserId);
+  if (result.error) throw result.error;
+}
+
