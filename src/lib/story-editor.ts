@@ -16,7 +16,15 @@ export type StoryOverlay = {
   mentionUserId?: string;
 };
 
-export type StoryInteractiveStickerDraft = {\n  id: string;\n  type: "poll" | "question" | "quiz";\n  prompt: string;\n  options: string[];\n  correctOptionIndex: number | null;\n};\n\nexport type StoryMusicSelection = {
+export type StoryInteractiveStickerDraft = {
+  id: string;
+  type: "poll" | "question" | "quiz";
+  prompt: string;
+  options: string[];
+  correctOptionIndex: number | null;
+};
+
+export type StoryMusicSelection = {
   trackId: string;
   title: string;
   artist: string;
@@ -50,6 +58,7 @@ export function createDefaultStoryEditorState(): StoryEditorState {
     adjustments: { brightness: 0, contrast: 0, warmth: 0, saturation: 0 },
     overlays: [],
     stickers: [],
+    interactiveStickers: [],
     music: null,
     originalAudioVolume: 1,
     audience: "everyone",
@@ -62,7 +71,8 @@ export function validateStoryEditorState(state: StoryEditorState): string | null
   if (!["everyone", "followers", "close_friends"].includes(state.audience)) return "Invalid Story audience.";
   if (!["everyone", "followers", "nobody"].includes(state.replyPermission)) return "Invalid Story reply permission.";
   if (!["original", "warm", "cool", "mono", "vivid", "fade"].includes(state.filter)) return "Invalid Story filter.";
-  if (state.overlays.length > 30) return "A Story can contain at most 30 overlays.";\n  if (state.interactiveStickers.length > 5) return "A Story can contain at most 5 interactive stickers.";
+  if (state.overlays.length > 30) return "A Story can contain at most 30 overlays.";
+  if (state.interactiveStickers.length > 5) return "A Story can contain at most 5 interactive stickers.";
   if (state.hiddenUserIds.length > 500) return "Too many hidden accounts.";
   return null;
 }
@@ -87,7 +97,8 @@ export function normalizeStoryEditorState(state: StoryEditorState): StoryEditorS
         scale: clamp(overlay.scale, 0.5, 4),
         rotation: clamp(overlay.rotation, -180, 180),
       })),
-    stickers: state.stickers.slice(0, 30),\n    interactiveStickers: state.interactiveStickers.slice(0, 5),
+    stickers: state.stickers.slice(0, 30),
+    interactiveStickers: state.interactiveStickers.slice(0, 5),
     originalAudioVolume: clamp(state.originalAudioVolume, 0, 1),
     hiddenUserIds: [...new Set(state.hiddenUserIds)].slice(0, 500),
     music: state.music
