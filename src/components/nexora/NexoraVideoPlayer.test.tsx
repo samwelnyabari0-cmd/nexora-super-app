@@ -14,7 +14,7 @@ describe("NexoraVideoPlayer", () => {
 
     expect(markup).toContain('src="https://media.example/video.mp4"');
     expect(markup).toContain('poster="https://media.example/poster.webp"');
-    expect(markup).toContain("playsinline");
+    expect(markup).toMatch(/playsinline(?:="")?/i);
     expect(markup).toContain('preload="metadata"');
     expect(markup).toContain("muted");
   });
