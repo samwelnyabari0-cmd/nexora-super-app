@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createDefaultStoryEditorState, type StoryEditorState } from "@/lib/story-editor";
 import { StoryMusicPicker } from "@/components/nexora/story-editor/StoryMusicPicker";
 import { StoryStickerComposer } from "@/components/nexora/story-editor/StoryStickerComposer";
+import { StoryAudienceManager } from "@/components/nexora/story-editor/StoryAudienceManager";
 import { createStoryInteractiveSticker } from "@/lib/story-interactions";
 import { deleteStoryDraft, listStoryDrafts, restoreStoryDraft, saveStoryDraft, type StoryDraftSummary } from "@/lib/story-drafts";
 import { ArrowLeft, ImagePlus } from "lucide-react";
@@ -35,6 +36,7 @@ function CreateStory() {
   const [overlayText, setOverlayText] = useState("");
   const previewFilter = `brightness(${100 + editor.adjustments.brightness}%) contrast(${100 + editor.adjustments.contrast}%) saturate(${100 + editor.adjustments.saturation}%) sepia(${Math.max(0, editor.adjustments.warmth) / 100})`;
   const presetFilters: Record<StoryEditorState["filter"], string> = { original: "none", warm: "sepia(.28) saturate(1.15)", cool: "hue-rotate(12deg) saturate(.9)", mono: "grayscale(1)", vivid: "saturate(1.45) contrast(1.08)", fade: "contrast(.88) brightness(1.08) saturate(.8)" };
+  const updateHiddenUserIds = useCallback((ids: string[]) => setEditor((current) => ({ ...current, hiddenUserIds: ids })), []);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -292,6 +294,7 @@ function CreateStory() {
       <label className="space-y-1 text-xs font-medium">Who can see this Story?<select value={editor.audience} onChange={(event) => setEditor((current) => ({ ...current, audience: event.target.value as StoryEditorState["audience"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="close_friends">Close Friends</option></select></label>
       <label className="space-y-1 text-xs font-medium">Who can reply?<select value={editor.replyPermission} onChange={(event) => setEditor((current) => ({ ...current, replyPermission: event.target.value as StoryEditorState["replyPermission"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="nobody">Nobody</option></select></label>
     </section>
+    {user?.id && <StoryAudienceManager userId={user.id} hiddenUserIds={editor.hiddenUserIds} onHiddenUserIdsChange={updateHiddenUserIds} />}
     <textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={500} rows={3} placeholder="Add a caption..." className="w-full resize-none rounded-2xl border bg-background p-3 text-sm outline-none focus:border-primary" />
     <p className="text-center text-xs text-muted-foreground">{draftSaving ? "Saving draft privately…" : draftRef.current.id ? "Draft saved privately" : "Draft will save automatically"}</p>
     <Button className="w-full" disabled={!file || saving || draftSaving} onClick={() => void publish()}>{saving ? "Publishing Story..." : "Share to Story"}</Button>
