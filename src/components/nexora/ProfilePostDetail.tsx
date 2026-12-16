@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Archive, BarChart2, Bookmark, Crop, Download, Eye, EyeOff, Flag, Heart,
   Link2, MessageCircle, MessageSquareOff, MoreHorizontal, Music2, Pencil,
@@ -64,8 +64,7 @@ export function ProfilePostDetail({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [muted, setMuted] = useState(true);
   const [ended, setEnded] = useState(false);
-  const [playbackFailed, setPlaybackFailed] = useState(false);
-  useEffect(() => { setPlaybackFailed(false); setEnded(false); }, [post.mediaSrc]);
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -162,19 +161,7 @@ export function ProfilePostDetail({
             onError={(event) => onPlaybackError(event.currentTarget.currentSrc)}
             className="max-h-[70dvh] max-w-full object-contain" />
         ) : <div className="p-8 text-center text-sm text-white/80">{post.caption || "This post has no media attached."}</div>}
-        {playbackFailed && video && (
-          <div role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 p-5 text-center text-white">
-            <p className="text-sm font-semibold">This video couldn't be loaded.</p>
-            <p className="max-w-xs text-xs text-white/65">Check your connection and try again. If the file is unavailable, it may need to be uploaded again.</p>
-            <button type="button" onClick={() => {
-              setPlaybackFailed(false);
-              if (videoRef.current) {
-                videoRef.current.load();
-                void videoRef.current.play().catch(() => setPlaybackFailed(true));
-              }
-            }} className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black">Try again</button>
-          </div>
-        )}
+
         {ended && video && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-black/65 text-white backdrop-blur-sm">
             <button type="button" onClick={() => { window.location.href = "/reels"; }} className="flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-black">
