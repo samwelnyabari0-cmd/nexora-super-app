@@ -14,6 +14,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiRouteImport } from './routes/ai'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CallsRouteImport } from './routes/calls'
+import { Route as ChannelDetailRouteImport } from './routes/channels.$channelId'
+import { Route as ChannelsRouteImport } from './routes/channels'
 import { Route as ClubsRouteImport } from './routes/clubs'
 import { Route as CreateRouteImport } from './routes/create'
 import { Route as DashboardRouteImport } from './routes/dashboard'
@@ -58,6 +60,16 @@ const AuthRoute = AuthRouteImport.update({
 const CallsRoute = CallsRouteImport.update({
   id: '/calls',
   path: '/calls',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChannelDetailRoute = ChannelDetailRouteImport.update({
+  id: '/channels/$channelId',
+  path: '/channels/$channelId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChannelsRoute = ChannelsRouteImport.update({
+  id: '/channels',
+  path: '/channels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClubsRoute = ClubsRouteImport.update({
@@ -196,6 +208,8 @@ export interface FileRoutesByFullPath {
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
   '/calls': typeof CallsRoute
+  '/channels': typeof ChannelsRoute
+  '/channels/$channelId': typeof ChannelDetailRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
   '/dashboard': typeof DashboardRoute
@@ -229,6 +243,8 @@ export interface FileRoutesByTo {
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
   '/calls': typeof CallsRoute
+  '/channels': typeof ChannelsRoute
+  '/channels/$channelId': typeof ChannelDetailRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
   '/dashboard': typeof DashboardRoute
@@ -262,6 +278,8 @@ export interface FileRoutesById {
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
   '/calls': typeof CallsRoute
+  '/channels': typeof ChannelsRoute
+  '/channels/$channelId': typeof ChannelDetailRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
   '/dashboard': typeof DashboardRoute
@@ -389,6 +407,8 @@ export interface RootRouteChildren {
   AiRoute: typeof AiRoute
   AuthRoute: typeof AuthRouteWithChildren
   CallsRoute: typeof CallsRoute
+  ChannelsRoute: typeof ChannelsRoute
+  ChannelDetailRoute: typeof ChannelDetailRoute
   ClubsRoute: typeof ClubsRoute
   CreateRoute: typeof CreateRoute
   DashboardRoute: typeof DashboardRoute
@@ -443,6 +463,20 @@ declare module '@tanstack/react-router' {
       path: '/calls'
       fullPath: '/calls'
       preLoaderRoute: typeof CallsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/channels': {
+      id: '/channels'
+      path: '/channels'
+      fullPath: '/channels'
+      preLoaderRoute: typeof ChannelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/channels/$channelId': {
+      id: '/channels/$channelId'
+      path: '/channels/$channelId'
+      fullPath: '/channels/$channelId'
+      preLoaderRoute: typeof ChannelDetailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clubs': {
@@ -638,6 +672,8 @@ const rootRouteChildren: RootRouteChildren = {
   AiRoute: AiRoute,
   AuthRoute: AuthRouteWithChildren,
   CallsRoute: CallsRoute,
+  ChannelsRoute: ChannelsRoute,
+  ChannelDetailRoute: ChannelDetailRoute,
   ClubsRoute: ClubsRoute,
   CreateRoute: CreateRoute,
   DashboardRoute: DashboardRoute,
