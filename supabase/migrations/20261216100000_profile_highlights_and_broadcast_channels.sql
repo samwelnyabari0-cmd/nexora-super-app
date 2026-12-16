@@ -67,9 +67,32 @@ alter table public.channels enable row level security;
 alter table public.channel_members enable row level security;
 alter table public.channel_messages enable row level security;
 
+create or replace function public.can_view_profile_highlights(p_owner_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+  select exists (
+    select 1 from public.profiles p
+    where p.id = p_owner_id
+      and (
+        coalesce(p.private_profile, false) = false
+        or p.id = auth.uid()
+        or exists (
+          select 1 from public.follows f
+          where f.follower_id = auth.uid() and f.following_id = p.id
+        )
+      )
+  );
+$;
+revoke all on function public.can_view_profile_highlights(uuid) from public;
+grant execute on function public.can_view_profile_highlights(uuid) to anon, authenticated;
+
 drop policy if exists "Highlights are publicly readable" on public.profile_highlights;
 create policy "Highlights are publicly readable" on public.profile_highlights
-  for select to anon, authenticated using (true);
+  for select to anon, authenticated using (public.can_view_profile_highlights(user_id));
 drop policy if exists "Owners manage their highlights" on public.profile_highlights;
 create policy "Owners manage their highlights" on public.profile_highlights
   for all to authenticated using ((select auth.uid()) = user_id)
@@ -78,7 +101,7 @@ create policy "Owners manage their highlights" on public.profile_highlights
 drop policy if exists "Highlight items follow parent visibility" on public.highlight_items;
 create policy "Highlight items follow parent visibility" on public.highlight_items
   for select to anon, authenticated using (
-    exists (select 1 from public.profile_highlights h where h.id = highlight_id)
+    exists (select 1 from public.profile_highlights h where h.id = highlight_id and public.can_view_profile_highlights(h.user_id))
   );
 drop policy if exists "Owners manage highlight items" on public.highlight_items;
 create policy "Owners manage highlight items" on public.highlight_items
