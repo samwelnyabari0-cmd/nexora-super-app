@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, FileVideo, Image as ImageIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { createPublicR2MediaPlaybackUrl, createR2MediaPlaybackUrl } from "@/lib/r2-media.functions";
+import { resolvePostMediaPreview } from "@/lib/post-media-resolver";
 import {
   canonicalSharedContentPath,
   isValidSharedContentReference,
@@ -16,6 +16,8 @@ type ResolvedContent = {
   creatorName: string;
   creatorHandle: string | null;
   mediaUrl: string | null;
+  thumbnailUrl: string | null;
+  mediaType: string | null;
   path: string | null;
 };
 
@@ -33,29 +35,19 @@ function firstMediaSource(value: string | null): string | null {
 async function resolvePrivateMedia(
   value: string | null,
   allowExternal: boolean,
-  postId?: string,
-  asset: "media" | "thumbnail" = "media",
-  provider?: "supabase" | "r2" | null,
-  storageKey?: string | null,
+  postId: string,
 ): Promise<string | null> {
-  if (provider === "r2" && postId) {
-    try {
-      const result = await createR2MediaPlaybackUrl({ data: { postId, asset } });
-      return result.url;
-    } catch {
-      try {
-        const result = await createPublicR2MediaPlaybackUrl({ data: { postId, asset } });
-        return result.url;
-      } catch {
-        return null;
-      }
-    }
-  }
   const source = firstMediaSource(value);
   if (!source) return null;
-  if (/^https?:\/\//i.test(source)) return allowExternal ? source : null;
-  const { data, error } = await supabase.storage.from("post-media").createSignedUrl(storageKey || source, 60);
-  return error ? null : data?.signedUrl ?? null;
+  if (/^https?:\/\//i.test(source) && !allowExternal && !/\/storage\/v1\/object\/(?:sign|public)\/post-media\//i.test(source)) {
+    return null;
+  }
+  return await resolvePostMediaAsset({
+    postId,
+    asset: "media",
+    value: source,
+    expiresIn: 3600,
+  }) ?? null;
 }
 
 export function SharedContentCard({ source, contentId, contentType }: SharedContentCardProps) {
@@ -120,20 +112,30 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
         }
       }
 
-      const useThumbnail = source !== "posts" && Boolean(row.thumbnail_url || row.thumbnail_storage_key);
-      const mediaValue = source === "posts" ? row.media_url : useThumbnail ? row.thumbnail_url : row.media_url;
-      const mediaUrl = await resolvePrivateMedia(
-        mediaValue,
-        row.audience === "public",
-        source === "user_media_posts" ? contentId : undefined,
-        useThumbnail ? "thumbnail" : "media",
-        source === "user_media_posts"
-          ? useThumbnail ? row.thumbnail_storage_provider : row.media_storage_provider
-          : undefined,
-        source === "user_media_posts"
-          ? useThumbnail ? row.thumbnail_storage_key : row.media_storage_key
-          : undefined,
-      );
+      let mediaUrl: string | null = null;
+      let thumbnailUrl: string | null = null;
+      if (source === "user_media_posts") {
+        const resolved = await resolvePostMediaPreview({
+          postId: contentId,
+          mediaUrl: row.media_url,
+          mediaStorageKey: row.media_storage_key,
+          mediaStorageProvider: row.media_storage_provider,
+          thumbnailUrl: row.thumbnail_url,
+          thumbnailStorageKey: row.thumbnail_storage_key,
+          thumbnailStorageProvider: row.thumbnail_storage_provider,
+        });
+        mediaUrl = resolved.mediaSrc ?? null;
+        thumbnailUrl = resolved.thumbnailSrc ?? null;
+      } else if (row.audience === "public") {
+        mediaUrl = await resolvePostMediaAsset({
+          postId: contentId,
+          asset: "media",
+          value: row.media_url,
+          expiresIn: 3600,
+        }) ?? null;
+      } else {
+        mediaUrl = await resolvePrivateMedia(row.media_url, false, contentId);
+      }
       const path = canonicalSharedContentPath(reference, creatorId);
       if (!cancelled) {
         setContent({
@@ -141,6 +143,8 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
           creatorName,
           creatorHandle,
           mediaUrl,
+          thumbnailUrl,
+          mediaType: row.media_type ?? null,
           path,
         });
         setLoading(false);
@@ -172,8 +176,12 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
 
   return (
     <div className="mb-2 flex max-w-sm items-center gap-3 rounded-xl border border-current/10 bg-background/40 p-3">
-      {content.mediaUrl ? (
-        <img src={content.mediaUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+      {(content.thumbnailUrl || content.mediaUrl) ? (
+        content.mediaType?.startsWith("video/") && !content.thumbnailUrl ? (
+          <video src={content.mediaUrl ?? undefined} muted playsInline preload="metadata" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+        ) : (
+          <img src={content.thumbnailUrl || content.mediaUrl || undefined} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+        )
       ) : (
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><ImageIcon className="h-5 w-5" /></span>
       )}
