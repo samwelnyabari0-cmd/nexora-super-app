@@ -4,6 +4,37 @@ alter table public.stories
   add column if not exists audience text not null default 'everyone',
   add column if not exists reply_permission text not null default 'everyone';
 
+update public.stories
+set editor_state = '{
+  "version": 1,
+  "filter": "original",
+  "adjustments": {"brightness": 0, "contrast": 0, "warmth": 0, "saturation": 0},
+  "overlays": [],
+  "stickers": [],
+  "interactiveStickers": [],
+  "music": null,
+  "originalAudioVolume": 1,
+  "audience": "everyone",
+  "replyPermission": "everyone",
+  "hiddenUserIds": []
+}'::jsonb
+where editor_state = '{}'::jsonb;
+
+alter table public.stories
+  alter column editor_state set default '{
+    "version": 1,
+    "filter": "original",
+    "adjustments": {"brightness": 0, "contrast": 0, "warmth": 0, "saturation": 0},
+    "overlays": [],
+    "stickers": [],
+    "interactiveStickers": [],
+    "music": null,
+    "originalAudioVolume": 1,
+    "audience": "everyone",
+    "replyPermission": "everyone",
+    "hiddenUserIds": []
+  }'::jsonb;
+
 alter table public.stories
   drop constraint if exists stories_audience_check,
   add constraint stories_audience_check check (audience in ('everyone', 'followers', 'close_friends')),
