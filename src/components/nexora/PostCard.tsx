@@ -276,11 +276,11 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
       {creatorProfileLink ? (
         <Link to="/u/$userId" reloadDocument params={{ userId: creatorProfileUserId! }} className="shrink-0" aria-label="Open creator profile">
-          <Avatar name={c.name} hue={c.hue} src={c.avatarUrl} size={38} />
+          <Avatar name={c.name} hue={c.hue} src={c.avatarUrl} size={38} storyUserId={creatorProfileUserId} />
         </Link>
       ) : (
         <span className="shrink-0" aria-label="Creator profile unavailable">
-          <Avatar name={c.name} hue={c.hue} src={c.avatarUrl} size={38} />
+          <Avatar name={c.name} hue={c.hue} src={c.avatarUrl} size={38} storyUserId={creatorProfileUserId} />
         </span>
       )}
       {creatorProfileLink ? (
