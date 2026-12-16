@@ -41,6 +41,7 @@ export async function saveStoryDraft(input: {
     await uploadAccountStorageFile("creator-drafts", mediaPath, input.file, {
       contentType: input.file.type,
       cacheControl: "86400",
+      skipDailyLimit: true,
     });
     uploadedNewMedia = true;
   }
