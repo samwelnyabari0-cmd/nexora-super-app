@@ -16,6 +16,7 @@ import { Avatar } from "@/components/nexora/ui";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { ProfilePostDetail } from "@/components/nexora/ProfilePostDetail";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import { PublicProfileTabs } from "@/components/nexora/PublicProfileTabs";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
@@ -1148,13 +1149,14 @@ if (loading) {
                   )}
                   {post.mediaSrc &&
                     (post.media_type?.startsWith("video/") ? (
-                      <video
-                        src={post.mediaSrc}
-                        onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc)
-                        }
+                      <NexoraVideoPlayer
+                        videoUrl={post.mediaSrc}
+                        posterUrl={post.thumbnailSrc}
+                        isActive
+                        autoPlay={false}
+                        defaultMuted
                         controls
-                        playsInline
+                        onPlaybackError={(failedUrl) => void refreshProfileMedia(post, failedUrl)}
                         className="max-h-96 w-full rounded-xl bg-black object-contain"
                       />
                     ) : (
