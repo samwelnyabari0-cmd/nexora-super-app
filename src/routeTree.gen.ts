@@ -474,7 +474,7 @@ declare module '@tanstack/react-router' {
     }
     '/channels/$channelId': {
       id: '/channels/$channelId'
-      path: '/$channelId'
+      path: '/channels/$channelId'
       fullPath: '/channels/$channelId'
       preLoaderRoute: typeof ChannelDetailRouteImport
       parentRoute: typeof rootRouteImport
