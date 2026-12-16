@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { createDefaultStoryEditorState, type StoryEditorState } from "@/lib/story-editor";
+import { StoryMusicPicker } from "@/components/nexora/story-editor/StoryMusicPicker";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -146,6 +147,12 @@ function CreateStory() {
       <div className="flex gap-2"><input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} maxLength={120} placeholder="Add text to your Story..." className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm" /><Button type="button" variant="secondary" disabled={!overlayText.trim()} onClick={() => { const text = overlayText.trim(); setEditor((current) => ({ ...current, overlays: [...current.overlays, { id: crypto.randomUUID(), type: "text", text, x: .5, y: .5, scale: 1, rotation: 0, font: "strong" }] })); setOverlayText(""); }}>Add text</Button></div>
       {editor.overlays.length > 0 && <div className="flex flex-wrap gap-2">{editor.overlays.map((overlay) => <button key={overlay.id} type="button" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.filter((item) => item.id !== overlay.id) }))} className="rounded-full bg-muted px-3 py-1 text-xs">{overlay.text} ×</button>)}</div>}
     </section>
+    {user?.id && <StoryMusicPicker userId={user.id} selectedTrackId={editor.music?.trackId ?? null} onSelect={(music) => setEditor((current) => ({ ...current, music }))} />}
+    {file?.type.startsWith("video/") && <section className="space-y-3 rounded-2xl border p-3">
+      <h2 className="text-sm font-semibold">Audio levels</h2>
+      <label className="flex items-center gap-3 text-xs">Original video audio<input type="range" min="0" max="1" step="0.05" value={editor.originalAudioVolume} onChange={(event) => setEditor((current) => ({ ...current, originalAudioVolume: Number(event.target.value) }))} className="min-w-0 flex-1" /><span>{Math.round(editor.originalAudioVolume * 100)}%</span></label>
+      {editor.music && <label className="flex items-center gap-3 text-xs">Added music<input type="range" min="0" max="1" step="0.05" value={editor.music.volume} onChange={(event) => setEditor((current) => ({ ...current, music: current.music ? { ...current.music, volume: Number(event.target.value) } : null }))} className="min-w-0 flex-1" /><span>{Math.round(editor.music.volume * 100)}%</span></label>}
+    </section>}
     <section className="grid grid-cols-1 gap-3 rounded-2xl border p-3 sm:grid-cols-2">
       <label className="space-y-1 text-xs font-medium">Who can see this Story?<select value={editor.audience} onChange={(event) => setEditor((current) => ({ ...current, audience: event.target.value as StoryEditorState["audience"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="close_friends">Close Friends</option></select></label>
       <label className="space-y-1 text-xs font-medium">Who can reply?<select value={editor.replyPermission} onChange={(event) => setEditor((current) => ({ ...current, replyPermission: event.target.value as StoryEditorState["replyPermission"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="nobody">Nobody</option></select></label>
