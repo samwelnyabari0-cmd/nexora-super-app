@@ -42,7 +42,7 @@ function HighlightsPage() {
         .in("content_type", ["post", "reel", "video", "collab"])
         .order("created_at", { ascending: false }).limit(120),
       (supabase as any).from("profile_highlights")
-        .select("id,title,cover_url,created_at")
+        .select("id,title,cover_url,cover_icon,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }),
     ]);
     if (postResult.error) toast.error("Your posts could not be loaded: " + postResult.error.message);
