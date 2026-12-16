@@ -122,6 +122,9 @@ function CreateStory() {
       toast.success("Your Story is live for 24 hours.");
       void navigate({ to: "/" });
     } catch (error) {
+      if (storyInserted && createdStoryId) {
+        await (supabase as any).from("stories").delete().eq("id", createdStoryId).eq("user_id", user.id).catch(() => undefined);
+      }
       if (uploaded) await supabase.storage.from("post-media").remove([objectKey]).catch(() => undefined);
       if (storageCommitted) {
         await (supabase as any).rpc("release_account_storage_object", {
