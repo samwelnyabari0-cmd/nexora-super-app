@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createDefaultStoryEditorState, type StoryEditorState } from "@/lib/story-editor";
 import { StoryMusicPicker } from "@/components/nexora/story-editor/StoryMusicPicker";
 import { StoryStickerComposer } from "@/components/nexora/story-editor/StoryStickerComposer";
 import { createStoryInteractiveSticker } from "@/lib/story-interactions";
+import { deleteStoryDraft, listStoryDrafts, restoreStoryDraft, saveStoryDraft, type StoryDraftSummary } from "@/lib/story-drafts";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,10 +24,106 @@ function CreateStory() {
   const [caption, setCaption] = useState("");
   const [preview, setPreview] = useState("");
   const [saving, setSaving] = useState(false);
+  const [drafts, setDrafts] = useState<StoryDraftSummary[]>([]);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const draftRef = useRef<{ id: string | null; mediaPath: string | null }>({ id: null, mediaPath: null });
+  const draftSaveInFlightRef = useRef(false);
+  const latestDraftSnapshotRef = useRef("");
+  const lastSavedDraftSnapshotRef = useRef("");
+  const [autosaveRevision, setAutosaveRevision] = useState(0);
   const [editor, setEditor] = useState<StoryEditorState>(createDefaultStoryEditorState);
   const [overlayText, setOverlayText] = useState("");
   const previewFilter = `brightness(${100 + editor.adjustments.brightness}%) contrast(${100 + editor.adjustments.contrast}%) saturate(${100 + editor.adjustments.saturation}%) sepia(${Math.max(0, editor.adjustments.warmth) / 100})`;
   const presetFilters: Record<StoryEditorState["filter"], string> = { original: "none", warm: "sepia(.28) saturate(1.15)", cool: "hue-rotate(12deg) saturate(.9)", mono: "grayscale(1)", vivid: "saturate(1.45) contrast(1.08)", fade: "contrast(.88) brightness(1.08) saturate(.8)" };
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void listStoryDrafts(user.id).then(setDrafts).catch((error) => {
+      console.warn("Story drafts could not be loaded:", error);
+    });
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id || !file) return;
+    const snapshot = JSON.stringify({
+      fileName: file.name,
+      fileSize: file.size,
+      lastModified: file.lastModified,
+      caption,
+      editor,
+    });
+    latestDraftSnapshotRef.current = snapshot;
+    const timer = window.setTimeout(async () => {
+      if (draftSaveInFlightRef.current) {
+        setAutosaveRevision((revision) => revision + 1);
+        return;
+      }
+      draftSaveInFlightRef.current = true;
+      setDraftSaving(true);
+      try {
+        const saved = await saveStoryDraft({
+          userId: user.id,
+          draftId: draftRef.current.id,
+          mediaPath: draftRef.current.mediaPath,
+          file,
+          caption,
+          editorState: editor,
+        });
+        draftRef.current = saved;
+        lastSavedDraftSnapshotRef.current = snapshot;
+        setDrafts(await listStoryDrafts(user.id));
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Story draft autosave failed.");
+      } finally {
+        draftSaveInFlightRef.current = false;
+        setDraftSaving(false);
+        if (latestDraftSnapshotRef.current !== lastSavedDraftSnapshotRef.current) {
+          setAutosaveRevision((revision) => revision + 1);
+        }
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, file, caption, editor, autosaveRevision]);
+
+  const restoreDraft = async (draft: StoryDraftSummary) => {
+    if (!user?.id) return;
+    try {
+      const restored = await restoreStoryDraft(user.id, draft.id);
+      if (preview) URL.revokeObjectURL(preview);
+      draftRef.current = { id: draft.id, mediaPath: draft.media_paths[0] ?? null };
+      setFile(restored.file);
+      setPreview(URL.createObjectURL(restored.file));
+      setCaption(draft.caption);
+      setEditor({
+        ...createDefaultStoryEditorState(),
+        ...(draft.story_editor_state ?? {}),
+        audience: draft.story_audience,
+        replyPermission: draft.story_reply_permission,
+      });
+      toast.success("Story draft restored.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not restore this Story draft.");
+    }
+  };
+
+  const removeDraft = async (draft: StoryDraftSummary) => {
+    if (!user?.id) return;
+    try {
+      await deleteStoryDraft(user.id, draft.id);
+      if (draftRef.current.id === draft.id) {
+        draftRef.current = { id: null, mediaPath: null };
+        setFile(null);
+        if (preview) URL.revokeObjectURL(preview);
+        setPreview("");
+        setCaption("");
+        setEditor(createDefaultStoryEditorState());
+      }
+      setDrafts(await listStoryDrafts(user.id));
+      toast.success("Story draft deleted.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete this Story draft.");
+    }
+  };
 
   const chooseFile = (next: File | undefined) => {
     if (!next) return;
@@ -42,6 +139,16 @@ function CreateStory() {
       toast.error("Story images must be 25 MB or smaller.");
       return;
     }
+    if (draftSaveInFlightRef.current) {
+      toast.error("Wait for the current draft save to finish before changing media.");
+      return;
+    }
+    if (draftRef.current.id && user?.id) {
+      const oldDraftId = draftRef.current.id;
+      void deleteStoryDraft(user.id, oldDraftId).then(() => listStoryDrafts(user.id).then(setDrafts)).catch(() => undefined);
+    }
+    draftRef.current = { id: null, mediaPath: null };
+    lastSavedDraftSnapshotRef.current = "";
     if (preview) URL.revokeObjectURL(preview);
     setFile(next);
     setPreview(URL.createObjectURL(next));
@@ -119,6 +226,11 @@ function CreateStory() {
       for (const sticker of editor.interactiveStickers) {
         await createStoryInteractiveSticker(storyRow.id, sticker);
       }
+      if (draftRef.current.id) {
+        await deleteStoryDraft(user.id, draftRef.current.id).catch((error) => console.warn("Published Story draft cleanup failed:", error));
+        draftRef.current = { id: null, mediaPath: null };
+      }
+      setDrafts(await listStoryDrafts(user.id).catch(() => []));
       toast.success("Your Story is live for 24 hours.");
       void navigate({ to: "/" });
     } catch (error) {
@@ -148,6 +260,13 @@ function CreateStory() {
 
   return <main className="mx-auto min-h-[80vh] max-w-xl space-y-5 p-4 pb-24">
     <header className="flex items-center gap-3"><Link to="/" aria-label="Back home" className="grid h-10 w-10 place-items-center rounded-full border"><ArrowLeft className="h-4 w-4" /></Link><div><h1 className="text-lg font-bold">Create a Story</h1><p className="text-xs text-muted-foreground">Share a moment that disappears after 24 hours.</p></div></header>
+    {drafts.length > 0 && <section className="space-y-2 rounded-2xl border p-3">
+      <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Saved Story drafts</h2><span className="text-xs text-muted-foreground">{drafts.length}</span></div>
+      {drafts.map((draft) => <div key={draft.id} className="flex items-center gap-2 rounded-xl bg-muted/40 p-2">
+        <button type="button" onClick={() => void restoreDraft(draft)} className="min-w-0 flex-1 text-left"><p className="truncate text-sm font-medium">{draft.caption || "Untitled Story"}</p><p className="text-xs text-muted-foreground">{new Date(draft.updated_at).toLocaleString()}</p></button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => void removeDraft(draft)}>Delete</Button>
+      </div>)}
+    </section>}
     <div className="relative grid min-h-[55vh] w-full place-items-center overflow-hidden rounded-3xl border bg-black/90">
       {preview ? file?.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[65vh] w-full object-contain" style={{ filter: presetFilters[editor.filter] === "none" ? previewFilter : `${presetFilters[editor.filter]} ${previewFilter}` }} /> : <img src={preview} alt="Story preview" className="max-h-[65vh] w-full object-contain" style={{ filter: presetFilters[editor.filter] === "none" ? previewFilter : `${presetFilters[editor.filter]} ${previewFilter}` }} /> : <button type="button" onClick={() => fileRef.current?.click()} className="flex flex-col items-center gap-3 p-8 text-white/70"><ImagePlus className="h-12 w-12" /><span className="font-medium">Choose a photo or video</span><span className="text-xs">Photo up to 25 MB · Video up to 250 MB</span></button>}
       {editor.overlays.map((overlay) => <span key={overlay.id} className="pointer-events-none absolute max-w-[85%] rounded-lg bg-black/40 px-3 py-2 text-center text-xl font-bold text-white" style={{ left: `${overlay.x * 100}%`, top: `${overlay.y * 100}%`, transform: "translate(-50%, -50%)" }}>{overlay.text}</span>)}
@@ -174,6 +293,7 @@ function CreateStory() {
       <label className="space-y-1 text-xs font-medium">Who can reply?<select value={editor.replyPermission} onChange={(event) => setEditor((current) => ({ ...current, replyPermission: event.target.value as StoryEditorState["replyPermission"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="nobody">Nobody</option></select></label>
     </section>
     <textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={500} rows={3} placeholder="Add a caption..." className="w-full resize-none rounded-2xl border bg-background p-3 text-sm outline-none focus:border-primary" />
-    <Button className="w-full" disabled={!file || saving} onClick={() => void publish()}>{saving ? "Publishing Story..." : "Share to Story"}</Button>
+    <p className="text-center text-xs text-muted-foreground">{draftSaving ? "Saving draft privately…" : draftRef.current.id ? "Draft saved privately" : "Draft will save automatically"}</p>
+    <Button className="w-full" disabled={!file || saving || draftSaving} onClick={() => void publish()}>{saving ? "Publishing Story..." : "Share to Story"}</Button>
   </main>;
 }
