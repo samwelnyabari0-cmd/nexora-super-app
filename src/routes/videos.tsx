@@ -23,6 +23,7 @@ import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscove
 import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentLibrary";
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { goBackOrFallback } from "@/lib/navigation-history";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 
 const categories = [
   { label: "Home", icon: House, terms: [] as string[] },
@@ -321,7 +322,36 @@ function Videos() {
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
             <div className="aspect-video">
-              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostImpression(active.id, "videos"); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
+              {active.mediaSrc && (
+                <NexoraVideoPlayer
+                  key={active.id + active.mediaSrc}
+                  videoUrl={active.mediaSrc}
+                  posterUrl={active.thumbnailSrc}
+                  isActive
+                  autoPlay
+                  defaultMuted
+                  controls
+                  showMuteButton
+                  preload="metadata"
+                  onPlaybackError={(failedUrl) => void refreshItemUrl(active, "media", failedUrl)}
+                  onPlay={(event) => {
+                    if (user?.id) void recordUserMediaPostImpression(active.id, "videos");
+                    const state = watchProgressRef.current.get(active.id) ?? {
+                      lastPingSecond: Math.floor(event.currentTarget.currentTime),
+                      lastPlaybackSecond: event.currentTarget.currentTime,
+                      completionRecorded: false,
+                    };
+                    state.lastPingSecond = Math.floor(event.currentTarget.currentTime);
+                    watchProgressRef.current.set(active.id, state);
+                  }}
+                  onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)}
+                  onEnded={() => {
+                    if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id);
+                  }}
+                  onWatchMore={recommendations.length ? () => void openVideo(recommendations[0].id) : undefined}
+                  className="h-full w-full object-contain"
+                />
+              )}
             </div>
           </div>
           <div className="space-y-3">
@@ -408,7 +438,7 @@ function Videos() {
       {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
         {filteredItems.map((item) => <button key={item.id} type="button" onClick={() => void openVideo(item.id)} className="group min-w-0 text-left">
           <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
-            {item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : item.mediaSrc ? <video src={item.mediaSrc} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Play className="h-8 w-8 text-white" /></div>}
+            {item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center gap-2 text-white/70"><Play className="h-8 w-8" /><span className="text-[10px]">Video</span></div>}
             <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">{item.duration_seconds ? `${Math.floor(item.duration_seconds / 60)}:${String(item.duration_seconds % 60).padStart(2, "0")}` : "VIDEO"}</span>
             <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition group-hover:bg-black/20 group-hover:opacity-100"><Play className="h-12 w-12 fill-white text-white drop-shadow" /></span>
           </div>
@@ -431,7 +461,7 @@ function CreatorAvatar({ profile }: { profile?: { display_name: string | null; h
 
 function VideoRecommendation({ item, onOpen, profile, compact = false }: { item: { id: string; caption: string | null; thumbnailSrc?: string; mediaSrc?: string; duration_seconds: number | null; view_count: number | null; created_at: string }; onOpen: () => void; profile?: { display_name: string | null; handle: string; avatar_url: string | null }; compact?: boolean }) {
   return <button type="button" onClick={onOpen} className={`flex w-full min-w-0 gap-3 rounded-xl text-left transition hover:bg-muted/50 ${compact ? "p-1" : "p-2"}`}>
-    <div className={`relative shrink-0 overflow-hidden rounded-lg bg-black ${compact ? "w-40" : "w-[42%] max-w-64"} aspect-video`}>{item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" className="h-full w-full object-cover" /> : item.mediaSrc ? <video src={item.mediaSrc} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : null}<span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[10px] text-white">{item.duration_seconds ? `${Math.floor(item.duration_seconds / 60)}:${String(item.duration_seconds % 60).padStart(2, "0")}` : "VIDEO"}</span></div>
+    <div className={`relative shrink-0 overflow-hidden rounded-lg bg-black ${compact ? "w-40" : "w-[42%] max-w-64"} aspect-video`}>{item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/60"><Play className="h-6 w-6" /></div>}<span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[10px] text-white">{item.duration_seconds ? `${Math.floor(item.duration_seconds / 60)}:${String(item.duration_seconds % 60).padStart(2, "0")}` : "VIDEO"}</span></div>
     <span className="min-w-0 flex-1"><span className="line-clamp-2 block text-sm font-semibold">{item.caption || "NEXORA Video"}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{profile?.display_name || profile?.handle || "NEXORA Creator"}</span><span className="mt-1 block text-xs text-muted-foreground">{Number(item.view_count ?? 0).toLocaleString()} views · {formatRelativeTime(item.created_at)}</span></span>
   </button>;
 }

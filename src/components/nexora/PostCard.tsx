@@ -45,6 +45,7 @@ import { profilePathForUser } from "@/lib/profile-navigation";
 import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
 import { CaptionField, CaptionText, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 import { CollabCoauthorLine } from "@/components/nexora/CollabCoauthorLine";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import {
   registerFeedVideo,
   requestFeedVideoPlayback,
@@ -85,6 +86,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const lastWatchPingSecond = useRef(0);
   const lastPlaybackSecond = useRef(0);
   const cardRef = useRef<HTMLElement>(null);
+  const videoMountRef = useRef<HTMLDivElement>(null);
+  const [videoVisible, setVideoVisible] = useState(false);
   const isDbPost = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(post.id);
   const [videoMuted, setVideoMuted] = useState(true);
   const displayedMediaSource = refreshedMediaUrl ?? mediaSource;
@@ -99,8 +102,24 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     if (freshUrl && freshUrl !== failedUrl) setRefreshedMediaUrl(freshUrl);
   };
   useEffect(() => {
+    if (!post.mediaType?.startsWith("video/")) return;
+    const target = videoMountRef.current;
+    if (!target) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVideoVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      setVideoVisible(Boolean(entry?.isIntersecting));
+    }, { threshold: 0.05, rootMargin: "240px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [post.id, post.mediaType, displayedMediaSource]);
+
+  useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !videoVisible) return;
     const unregister = registerFeedVideo(video, videoMuted);
     const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     setFeedVideoReducedMotion(Boolean(motionQuery?.matches));
@@ -119,7 +138,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       motionQuery?.removeEventListener?.("change", handleMotionChange);
       unregister();
     };
-  }, [displayedMediaSource, videoMuted]);
+  }, [displayedMediaSource, videoMuted, videoVisible]);
 
 
   useEffect(() => {
@@ -347,7 +366,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
       <CollabCoauthorLine postId={post.mediaPostId || post.id} currentUserId={user?.id} />
       {mediaSource && post.mediaType?.startsWith("video/") ? (
-        <div onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
+        <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: mediaFrameRatio ?? undefined,
           width: "100%",
@@ -355,55 +374,80 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           marginInline: "auto",
           maxHeight: "78svh",
         }}>
-          <video ref={videoRef} src={displayedMediaSource} poster={post.thumbnailUrl} onPlay={(event) => {
-            setVideoEnded(false);
-            if (user?.id) { void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource); void recordUserMediaPostImpression(post.mediaPostId || post.id, analyticsSource); }
-            lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
-            lastPlaybackSecond.current = event.currentTarget.currentTime;
-          }}
-            onTimeUpdate={(event) => {
-              const video = event.currentTarget;
-              const trackedPostId = post.mediaPostId || post.id;
-              const trackable = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trackedPostId);
-              const currentSecond = Math.floor(video.currentTime);
-              if (user?.id && trackable && lastPlaybackSecond.current > 5 && currentSecond < 1) {
-                void (supabase as any).rpc("record_nexora_post_watch", {
-                  p_post_id: trackedPostId, p_watch_seconds: 0, p_replay_count: 1, p_completed: false,
-                });
-                lastWatchPingSecond.current = 0;
-              }
-              const watchDelta = currentSecond - lastWatchPingSecond.current;
-              if (user?.id && trackable && watchDelta >= 10 && watchDelta <= 15) {
-                lastWatchPingSecond.current = currentSecond;
-                void (supabase as any).rpc("record_nexora_post_watch", {
-                  p_post_id: trackedPostId, p_watch_seconds: watchDelta, p_replay_count: 0, p_completed: false,
-                });
-              } else if (watchDelta > 15) {
-                lastWatchPingSecond.current = currentSecond;
-              }
-              if (!completionRecorded.current && user?.id && trackable && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
-                completionRecorded.current = true;
-                void (supabase as any).rpc("record_nexora_post_watch", {
-                  p_post_id: trackedPostId, p_watch_seconds: 0, p_replay_count: 0, p_completed: true,
-                });
-                void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: trackedPostId });
-              }
-              lastPlaybackSecond.current = video.currentTime;
-            }}
-            onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
-            playsInline loop={post.kind !== "short"} controls muted={videoMuted} preload="none"
-            onEnded={() => { if (post.kind === "short") setVideoEnded(true); }}
-            onClick={(event) => {
-              const video = event.currentTarget;
-              if (video.paused) requestFeedVideoPlayback(video, videoMuted);
-              else video.pause();
-            }}
-            className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
-            style={{
-              objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
-              objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
-              transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
-            }} />
+          {videoVisible ? (
+            <NexoraVideoPlayer
+              ref={videoRef}
+              videoUrl={displayedMediaSource}
+              posterUrl={post.thumbnailUrl}
+              isActive={false}
+              autoPlay={false}
+              muted={videoMuted}
+              showMuteButton={false}
+              showEndOverlay={false}
+              controls
+              loop={post.kind !== "short"}
+              preload="none"
+              onPlay={(event) => {
+                setVideoEnded(false);
+                if (user?.id) { void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource); void recordUserMediaPostImpression(post.mediaPostId || post.id, analyticsSource); }
+                lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
+                lastPlaybackSecond.current = event.currentTarget.currentTime;
+              }}
+              onTimeUpdate={(event) => {
+                const video = event.currentTarget;
+                const trackedPostId = post.mediaPostId || post.id;
+                const trackable = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trackedPostId);
+                const currentSecond = Math.floor(video.currentTime);
+                if (user?.id && trackable && lastPlaybackSecond.current > 5 && currentSecond < 1) {
+                  void (supabase as any).rpc("record_nexora_post_watch", {
+                    p_post_id: trackedPostId, p_watch_seconds: 0, p_replay_count: 1, p_completed: false,
+                  });
+                  lastWatchPingSecond.current = 0;
+                }
+                const watchDelta = currentSecond - lastWatchPingSecond.current;
+                if (user?.id && trackable && watchDelta >= 10 && watchDelta <= 15) {
+                  lastWatchPingSecond.current = currentSecond;
+                  void (supabase as any).rpc("record_nexora_post_watch", {
+                    p_post_id: trackedPostId, p_watch_seconds: watchDelta, p_replay_count: 0, p_completed: false,
+                  });
+                } else if (watchDelta > 15) {
+                  lastWatchPingSecond.current = currentSecond;
+                }
+                if (!completionRecorded.current && user?.id && trackable && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
+                  completionRecorded.current = true;
+                  void (supabase as any).rpc("record_nexora_post_watch", {
+                    p_post_id: trackedPostId, p_watch_seconds: 0, p_replay_count: 0, p_completed: true,
+                  });
+                  void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: trackedPostId });
+                }
+                lastPlaybackSecond.current = video.currentTime;
+              }}
+              onPlaybackError={refreshMediaUrl}
+              onEnded={() => { if (post.kind === "short") setVideoEnded(true); }}
+              onClick={(event) => {
+                const video = event.currentTarget;
+                if (video.paused) requestFeedVideoPlayback(video, videoMuted);
+                else video.pause();
+              }}
+              className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
+              style={{
+                objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
+                objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
+                transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
+              }}
+            />
+          ) : post.thumbnailUrl ? (
+            <img src={post.thumbnailUrl} alt={post.caption || "Video preview"} loading="lazy"
+              className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
+              style={{
+                objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
+                objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
+                transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
+              }}
+            />
+          ) : (
+            <div className="grid min-h-48 w-full place-items-center text-xs text-muted-foreground">Video preview</div>
+          )}
           <button type="button" onClick={() => setVideoMuted((muted) => !muted)}
             aria-label={videoMuted ? "Unmute video" : "Mute video"}
             className="feed-video-mute-control absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-black/75 text-white shadow-lg backdrop-blur focus-visible:ring-2 focus-visible:ring-white">

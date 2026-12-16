@@ -13,6 +13,7 @@ import { saveCommuteMedia } from "@/lib/offline-storage";
 import { SponsoredBoostReel } from "@/components/nexora/SponsoredBoostReel";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { CaptionText } from "@/components/nexora/CaptionExperience";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 
 type ComedyReelVideo = { provider_id: string; match_label: string; source_name: string; thumbnail_url: string | null; video_url: string; published_at: string };
 
@@ -38,7 +39,7 @@ function Reels() {
   const router = useRouter();
   const { post: requestedId } = Route.useSearch();
   const { user } = useSession();
-  const { items, loading, error, loadMediaUrl } = useStrictMediaItems("reel");
+  const { items, loading, error, loadMediaUrl, refreshItemUrl } = useStrictMediaItems("reel");
   const [comedyVideos, setComedyVideos] = useState<ComedyReelVideo[]>([]);
   const [educationVideos, setEducationVideos] = useState<ComedyReelVideo[]>([]);
   const [educationLoading, setEducationLoading] = useState(true);
@@ -197,15 +198,10 @@ function Reels() {
       void loadMediaUrl(item);
       return;
     }
-    const activeVideo = videoRefs.current.get(activeReelId);
     videoRefs.current.forEach((video, id) => { if (id !== activeReelId) video.pause(); });
-    if (!activeVideo) return;
-    activeVideo.muted = isMuted;
-    void activeVideo.play().then(() => setPlayBlockedId(null)).catch(() => {
-      // Do not silently mute when mobile autoplay with sound is blocked.
-      setPlayBlockedId(activeReelId);
-    });
-  }, [activeReelId, items, loadMediaUrl, isMuted]);
+    // NexoraVideoPlayer owns the active element's play/pause lifecycle. This
+    // effect only loads missing URLs and pauses every inactive Reel.
+  }, [activeReelId, items, loadMediaUrl]);
 
   function trackReelWatch(postId: string, video: HTMLVideoElement) {
     if (!user?.id) return;
@@ -362,18 +358,25 @@ function Reels() {
           <Fragment key={item.id}>
           <article key={item.id} data-reel-id={item.id} className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-black">
             {item.mediaSrc ? (
-              <video
+              <NexoraVideoPlayer
+                key={item.id + item.mediaSrc}
                 ref={(element) => {
                   if (element) videoRefs.current.set(item.id, element);
                   else videoRefs.current.delete(item.id);
                 }}
-                src={item.mediaSrc}
-                poster={item.thumbnailSrc}
-                controls
-                playsInline
-                loop
+                videoUrl={item.mediaSrc}
+                posterUrl={item.thumbnailSrc}
+                isActive={activeReelId === item.id}
+                autoPlay={activeReelId === item.id}
                 muted={isMuted}
+                showMuteButton={false}
+                controls
+                loop
                 preload={activeReelId === item.id ? "auto" : "none"}
+                onPlaybackError={(failedUrl) => {
+                  setPlayBlockedId(item.id);
+                  void refreshItemUrl(item, "media", failedUrl);
+                }}
                 onPlay={(event) => {
                   if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
                   setPlayBlockedId(null);

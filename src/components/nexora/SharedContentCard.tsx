@@ -176,12 +176,10 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
 
   return (
     <div className="mb-2 flex max-w-sm items-center gap-3 rounded-xl border border-current/10 bg-background/40 p-3">
-      {(content.thumbnailUrl || content.mediaUrl) ? (
-        content.mediaType?.startsWith("video/") && !content.thumbnailUrl ? (
-          <video src={content.mediaUrl ?? undefined} muted playsInline preload="metadata" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
-        ) : (
-          <img src={content.thumbnailUrl || content.mediaUrl || undefined} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
-        )
+      {(content.mediaType?.startsWith("video/") && !content.thumbnailUrl) ? (
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><FileVideo className="h-5 w-5" /></span>
+      ) : (content.thumbnailUrl || content.mediaUrl) ? (
+        <img src={content.thumbnailUrl || content.mediaUrl || undefined} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
       ) : (
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><ImageIcon className="h-5 w-5" /></span>
       )}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Heart, MessageCircle, Share2, Users } from "lucide-react";
+import { Heart, MessageCircle, Play, Share2, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { resolvePostMediaPreview } from "@/lib/post-media-resolver";
 
 type Author = { id: string; handle: string | null; display_name: string | null; avatar_url: string | null };
-type Item = { id: string; user_id: string; caption: string | null; content_type: "post" | "reel"; media_type: string | null; mediaSrc?: string; like_count: number; comment_count: number; share_count: number; authors: Author[]; canLeave: boolean };
+type Item = { id: string; user_id: string; caption: string | null; content_type: "post" | "reel"; media_type: string | null; mediaSrc?: string; thumbnailSrc?: string; like_count: number; comment_count: number; share_count: number; authors: Author[]; canLeave: boolean };
 
 export function OwnCollabsGrid() {
   const { user } = useSession();
@@ -28,7 +28,7 @@ export function OwnCollabsGrid() {
       if (profilesError) throw profilesError;
       const byId = new Map((profiles ?? []).map((person: Author) => [person.id, person]));
       const hydrated = await Promise.all((rows ?? []).map(async (row: any) => {
-        const { previewSrc: mediaSrc } = await resolvePostMediaPreview({
+        const { mediaSrc, thumbnailSrc } = await resolvePostMediaPreview({
           postId: row.id,
           mediaUrl: row.media_url,
           mediaStorageKey: row.media_storage_key,
@@ -39,7 +39,7 @@ export function OwnCollabsGrid() {
         });
         const postMemberships = (memberships ?? []).filter((entry: { post_id: string }) => entry.post_id === row.id);
         const ids = [...new Set(postMemberships.flatMap((entry: { collaborator_id: string; invited_by: string }) => [entry.invited_by, entry.collaborator_id]))];
-        return { ...row, mediaSrc, authors: ids.map((id: string) => byId.get(id)).filter(Boolean) as Author[], canLeave: postMemberships.some((entry: { collaborator_id: string }) => entry.collaborator_id === user.id) };
+        return { ...row, mediaSrc, thumbnailSrc, authors: ids.map((id: string) => byId.get(id)).filter(Boolean) as Author[], canLeave: postMemberships.some((entry: { collaborator_id: string }) => entry.collaborator_id === user.id) };
       }));
       if (active) setItems(hydrated);
     })().catch((reason) => { console.error("Could not load profile Collabs:", reason); if (active) setError("Collaborations are temporarily unavailable."); }).finally(() => { if (active) setLoading(false); });
@@ -59,7 +59,11 @@ export function OwnCollabsGrid() {
       {items.map((item) => (
         <div key={item.id} className="relative min-w-0">
           <a href={"/u/" + item.user_id + "?post=" + encodeURIComponent(item.id)} className="group relative block aspect-[3/4] overflow-hidden rounded-xl border bg-muted" aria-label={"Open collaboration: " + (item.caption ?? "Nexora post")}>
-            {item.mediaSrc ? (item.media_type?.startsWith("video/") ? <video src={item.mediaSrc} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <img src={item.mediaSrc} alt={item.caption ?? "Collaboration"} loading="lazy" className="h-full w-full object-cover" />) : <div className="flex h-full items-center justify-center p-2 text-center text-xs">{item.caption ?? "Collaboration"}</div>}
+            {item.media_type?.startsWith("video/") ? (
+              item.thumbnailSrc ? <img src={item.thumbnailSrc} alt={item.caption ?? "Collaboration"} loading="lazy" className="h-full w-full object-cover" />
+                : <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-xs"><Play className="h-7 w-7" />{item.caption ?? "Video collaboration"}</div>
+            ) : item.mediaSrc ? <img src={item.mediaSrc} alt={item.caption ?? "Collaboration"} loading="lazy" className="h-full w-full object-cover" />
+              : <div className="flex h-full items-center justify-center p-2 text-center text-xs">{item.caption ?? "Collaboration"}</div>}
             <span className="absolute left-1.5 top-1.5 max-w-[90%] truncate rounded-full bg-black/75 px-2 py-1 text-[9px] font-semibold text-white">Collab · {item.authors.map((person) => "@" + (person.handle ?? "creator")).join(" & ")}</span>
             <div className="absolute inset-x-0 bottom-0 flex justify-between bg-gradient-to-t from-black/85 to-transparent p-2 text-[10px] text-white"><span><Heart className="mr-0.5 inline h-3 w-3 text-pink-400" />{Number(item.like_count ?? 0).toLocaleString()}</span><span><MessageCircle className="mr-0.5 inline h-3 w-3 text-emerald-400" />{Number(item.comment_count ?? 0).toLocaleString()}</span><span><Share2 className="mr-0.5 inline h-3 w-3 text-amber-400" />{Number(item.share_count ?? 0).toLocaleString()}</span></div>
           </a>

@@ -242,7 +242,11 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
   return (
     <div className="grid grid-cols-3 auto-rows-[112px] gap-2 sm:auto-rows-[132px]">
       {items.map((item) => {
-        const preview = item.thumbnailSrc || item.mediaSrc;
+        const isVideo = Boolean(item.media_type?.startsWith("video/"));
+        // Grid tiles are still images only. Never mount a video element in a
+        // tiny profile/feed tile: Android WebViews often leave it black until
+        // the media stream has buffered enough bytes.
+        const preview = isVideo ? item.thumbnailSrc : item.thumbnailSrc || item.mediaSrc;
         const ratioParts = (item.framing_aspect_ratio && item.framing_aspect_ratio !== "original"
           ? item.framing_aspect_ratio : item.aspect_ratio)?.split(":").map(Number);
         const ratio = ratioParts?.length === 2 && ratioParts.every((part) => Number.isFinite(part) && part > 0)
@@ -254,11 +258,8 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
         const tile = (
           <div className={`group relative ${tall ? "row-span-2" : wide ? "col-span-2" : ""} h-full min-h-0 overflow-hidden rounded-xl border border-white/10`}
             style={{ backgroundColor: item.dominant_color || "#14141f" }}>
-            {preview && item.media_type?.startsWith("video/") && item.mediaSrc ? (
-              <video src={item.mediaSrc} poster={item.thumbnailSrc} onError={(event) => void refreshItemUrl(item, "media", event.currentTarget.currentSrc)} onMouseEnter={(event) => void event.currentTarget.play().catch(() => undefined)} onMouseLeave={(event) => event.currentTarget.pause()} muted playsInline preload="metadata" className="h-full w-full"
-                style={{ objectFit: fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }} />
-            ) : preview ? (
-              <img src={preview} alt={item.caption || `NEXORA ${label}`} onError={(event) => void refreshItemUrl(item, item.thumbnailSrc ? "thumbnail" : "media", event.currentTarget.currentSrc)} loading="lazy" className="h-full w-full"
+            {preview ? (
+              <img src={preview} alt={item.caption || `NEXORA ${label}`} onError={(event) => void refreshItemUrl(item, isVideo ? "thumbnail" : item.thumbnailSrc ? "thumbnail" : "media", event.currentTarget.currentSrc)} loading="lazy" className="h-full w-full"
                 style={{ objectFit: fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }} />
             ) : (
               <div className="flex h-full items-center justify-center p-3 text-center text-xs text-zinc-300">{item.caption || label}</div>

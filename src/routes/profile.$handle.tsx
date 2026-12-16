@@ -16,6 +16,7 @@ import { Avatar } from "@/components/nexora/ui";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { ProfilePostDetail } from "@/components/nexora/ProfilePostDetail";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import { PublicProfileTabs } from "@/components/nexora/PublicProfileTabs";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
@@ -1148,13 +1149,14 @@ if (loading) {
                   )}
                   {post.mediaSrc &&
                     (post.media_type?.startsWith("video/") ? (
-                      <video
-                        src={post.mediaSrc}
-                        onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc)
-                        }
+                      <NexoraVideoPlayer
+                        videoUrl={post.mediaSrc}
+                        posterUrl={post.thumbnailSrc}
+                        isActive
+                        autoPlay={false}
+                        defaultMuted
                         controls
-                        playsInline
+                        onPlaybackError={(failedUrl) => void refreshProfileMedia(post, failedUrl)}
                         className="max-h-96 w-full rounded-xl bg-black object-contain"
                       />
                     ) : (
@@ -1212,20 +1214,10 @@ if (loading) {
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform group-hover:scale-105"
                       />
-                    ) : post.mediaSrc ? (
-                      <video
-                        src={post.mediaSrc}
-                        onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc, "media")
-                        }
-                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                        muted
-                        playsInline
-                        preload="metadata"
-                      />
                     ) : (
-                      <div className="flex h-full items-center justify-center p-2 text-center text-xs">
-                        {post.caption || "Video unavailable"}
+                      <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-xs">
+                        <Video className="h-7 w-7 text-white/70" />
+                        {post.caption || "Video preview unavailable"}
                       </div>
                     )
                   ) : post.mediaSrc ? (
