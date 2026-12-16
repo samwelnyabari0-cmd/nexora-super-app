@@ -29,6 +29,7 @@ function CreateStory() {
   const [draftSaving, setDraftSaving] = useState(false);
   const draftRef = useRef<{ id: string | null; mediaPath: string | null }>({ id: null, mediaPath: null });
   const draftSaveInFlightRef = useRef(false);
+  const publishingRef = useRef(false);
   const latestDraftSnapshotRef = useRef("");
   const lastSavedDraftSnapshotRef = useRef("");
   const [autosaveRevision, setAutosaveRevision] = useState(0);
@@ -50,7 +51,7 @@ function CreateStory() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (!user?.id || !file) return;
+    if (!user?.id || !file || publishingRef.current) return;
     const snapshot = JSON.stringify({
       fileName: file.name,
       fileSize: file.size,
@@ -60,7 +61,7 @@ function CreateStory() {
     });
     latestDraftSnapshotRef.current = snapshot;
     const timer = window.setTimeout(async () => {
-      if (draftSaveInFlightRef.current) return;
+      if (publishingRef.current || draftSaveInFlightRef.current) return;
       draftSaveInFlightRef.current = true;
       let savedSuccessfully = false;
       setDraftSaving(true);
@@ -88,7 +89,7 @@ function CreateStory() {
       }
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [user?.id, file, caption, editor, autosaveRevision]);
+  }, [user?.id, file, caption, editor, autosaveRevision, saving]);
 
   const restoreDraft = async (draft: StoryDraftSummary) => {
     if (!user?.id) return;
@@ -162,7 +163,9 @@ function CreateStory() {
   const publish = async () => {
     if (!user?.id) { toast.error("Sign in to share a Story."); void navigate({ to: "/auth" }); return; }
     if (!file) { toast.error("Choose a photo or video first."); return; }
+    publishingRef.current = true;
     setSaving(true);
+    while (draftSaveInFlightRef.current) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || (file.type.startsWith("video/") ? "mp4" : "jpg");
     const objectKey = user.id + "/stories/" + crypto.randomUUID() + "." + extension;
     let dailyReserved = false;
@@ -259,6 +262,7 @@ function CreateStory() {
       }
       toast.error(error instanceof Error ? error.message : "Could not publish your Story.");
     } finally {
+      publishingRef.current = false;
       setSaving(false);
     }
   };
