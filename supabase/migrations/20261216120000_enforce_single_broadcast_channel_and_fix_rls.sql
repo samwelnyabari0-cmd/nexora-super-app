@@ -1,8 +1,17 @@
 -- Enforce one broadcast channel per account and correct message RLS.
 -- Existing production duplicate data was resolved before this constraint was applied.
 
-ALTER TABLE public.channels
-  ADD CONSTRAINT channels_one_per_owner UNIQUE (owner_id);
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.channels'::regclass
+      AND conname = 'channels_one_per_owner'
+  ) THEN
+    ALTER TABLE public.channels
+      ADD CONSTRAINT channels_one_per_owner UNIQUE (owner_id);
+  END IF;
+END $;
 
 DROP POLICY IF EXISTS "Joined members read channel messages" ON public.channel_messages;
 CREATE POLICY "Joined members read channel messages"
