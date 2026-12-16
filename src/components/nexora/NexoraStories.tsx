@@ -27,6 +27,8 @@ export function NexoraStories() {
   const pointerStart = useRef(0);
   const group = groups[activeGroup];
   const story = group?.stories[slide];
+  const ownGroupIndex = groups.findIndex((item) => item.isOwn);
+  const ownGroup = ownGroupIndex >= 0 ? groups[ownGroupIndex] : null;
 
   const refresh = useCallback(async () => {
     if (!user?.id) { setGroups([]); return; }
@@ -125,12 +127,14 @@ export function NexoraStories() {
   return <>
     <section aria-label="Stories" className="-mx-4 mb-5 border-b border-border/70 px-4 pb-3">
       <div className="no-scrollbar flex gap-3 overflow-x-auto">
-        <button type="button" onClick={() => navigate({ to: "/stories/create" })} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
-          <span className="relative grid h-[68px] w-[68px] place-items-center rounded-full border-2 border-dashed border-primary/70 bg-muted text-primary">
-            {user.user_metadata?.avatar_url ? <img src={String(user.user_metadata.avatar_url)} alt="" className="h-full w-full rounded-full object-cover" /> : <span className="text-xl font-bold">{String(user.user_metadata?.full_name ?? user.email ?? "Y").slice(0,1).toUpperCase()}</span>}
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground"><Plus className="h-3.5 w-3.5" /></span>
-          </span><span className="max-w-[68px] truncate text-[11px]">Your story</span>
-        </button>
+        <div className="relative w-[68px] shrink-0">
+          <button type="button" onClick={() => ownGroup ? openGroup(ownGroupIndex) : navigate({ to: "/stories/create" })} className="flex w-full flex-col items-center gap-1.5">
+            <span className={"grid h-[68px] w-[68px] place-items-center rounded-full p-[2.5px] " + (ownGroup ? ownGroup.hasUnseen ? "bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600" : "bg-muted-foreground/40" : "border-2 border-dashed border-primary/70 bg-muted")}>
+              {ownGroup?.user.avatar_url ? <img src={ownGroup.user.avatar_url} alt="" className="h-full w-full rounded-full border-[2.5px] border-background object-cover" /> : <span className="grid h-full w-full place-items-center rounded-full border-[2.5px] border-background bg-muted text-xl font-bold">{String(user.user_metadata?.full_name ?? user.email ?? "Y").slice(0,1).toUpperCase()}</span>}
+            </span><span className="max-w-[68px] truncate text-[11px]">Your story</span>
+          </button>
+          <button type="button" onClick={() => navigate({ to: "/stories/create" })} aria-label="Add to your Story" className="absolute bottom-5 right-0 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground"><Plus className="h-3.5 w-3.5" /></button>
+        </div>
         {groups.filter((item) => !item.isOwn).map((item) => {
           const index = groups.indexOf(item);
           return <button key={item.user.id} type="button" onClick={() => openGroup(index)} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
@@ -139,7 +143,7 @@ export function NexoraStories() {
             </span><span className={"max-w-[68px] truncate text-[11px] " + (item.hasUnseen ? "font-semibold" : "text-muted-foreground")}>{item.user.handle}</span>
           </button>;
         })}
-        {groups.find((item) => item.isOwn)?.stories.length ? <button type="button" onClick={() => openGroup(groups.findIndex((item) => item.isOwn))} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"><span className={"h-[68px] w-[68px] rounded-full p-[2.5px] " + (groups.find((item) => item.isOwn)?.hasUnseen ? "bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600" : "bg-muted-foreground/40")}><span className="grid h-full w-full place-items-center rounded-full border-[2.5px] border-background bg-muted text-xs">You</span></span><span className="text-[11px]">Your story</span></button> : null}
+
       </div>
     </section>
 
