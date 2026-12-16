@@ -8,7 +8,7 @@ describe("NexoraVideoPlayer", () => {
       <NexoraVideoPlayer
         videoUrl="https://media.example/video.mp4"
         posterUrl="https://media.example/poster.webp"
-        isActive={false}
+        isActive
       />,
     );
 
