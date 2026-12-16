@@ -119,8 +119,15 @@ export function SharedContentCard({ source, contentId, contentType }: SharedCont
         });
         mediaUrl = resolved.mediaSrc ?? null;
         thumbnailUrl = resolved.thumbnailSrc ?? null;
+      } else if (row.audience === "public") {
+        mediaUrl = await resolvePostMediaAsset({
+          postId: contentId,
+          asset: "media",
+          value: row.media_url,
+          expiresIn: 3600,
+        }) ?? null;
       } else {
-        mediaUrl = await resolvePrivateMedia(row.media_url, row.audience === "public");
+        mediaUrl = await resolvePrivateMedia(row.media_url, false);
       }
       const path = canonicalSharedContentPath(reference, creatorId);
       if (!cancelled) {
