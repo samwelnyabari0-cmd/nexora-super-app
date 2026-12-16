@@ -1,5 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createDefaultStoryEditorState, type StoryEditorState } from "@/lib/story-editor";
+import { StoryMusicPicker } from "@/components/nexora/story-editor/StoryMusicPicker";
+import { StoryStickerComposer } from "@/components/nexora/story-editor/StoryStickerComposer";
+import { StoryAudienceManager } from "@/components/nexora/story-editor/StoryAudienceManager";
+import { StoryQuickStickers } from "@/components/nexora/story-editor/StoryQuickStickers";
+import { createStoryInteractiveSticker } from "@/lib/story-interactions";
+import { deleteStoryDraft, listStoryDrafts, restoreStoryDraft, saveStoryDraft, type StoryDraftSummary } from "@/lib/story-drafts";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,6 +26,111 @@ function CreateStory() {
   const [caption, setCaption] = useState("");
   const [preview, setPreview] = useState("");
   const [saving, setSaving] = useState(false);
+  const [drafts, setDrafts] = useState<StoryDraftSummary[]>([]);
+  const [draftSaving, setDraftSaving] = useState(false);
+  const draftRef = useRef<{ id: string | null; mediaPath: string | null }>({ id: null, mediaPath: null });
+  const draftSaveInFlightRef = useRef(false);
+  const publishingRef = useRef(false);
+  const latestDraftSnapshotRef = useRef("");
+  const lastSavedDraftSnapshotRef = useRef("");
+  const [autosaveRevision, setAutosaveRevision] = useState(0);
+  const [editor, setEditor] = useState<StoryEditorState>(createDefaultStoryEditorState);
+  const [overlayText, setOverlayText] = useState("");
+  const [overlayFont, setOverlayFont] = useState<NonNullable<StoryEditorState["overlays"][number]["font"]>>("strong");
+  const [overlayColor, setOverlayColor] = useState("#ffffff");
+  const [overlayBackground, setOverlayBackground] = useState("rgba(0,0,0,.4)");
+  const [draggingOverlayId, setDraggingOverlayId] = useState<string | null>(null);
+  const previewFilter = `brightness(${100 + editor.adjustments.brightness}%) contrast(${100 + editor.adjustments.contrast}%) saturate(${100 + editor.adjustments.saturation}%) sepia(${Math.max(0, editor.adjustments.warmth) / 100})`;
+  const presetFilters: Record<StoryEditorState["filter"], string> = { original: "none", warm: "sepia(.28) saturate(1.15)", cool: "hue-rotate(12deg) saturate(.9)", mono: "grayscale(1)", vivid: "saturate(1.45) contrast(1.08)", fade: "contrast(.88) brightness(1.08) saturate(.8)" };
+  const updateHiddenUserIds = useCallback((ids: string[]) => setEditor((current) => ({ ...current, hiddenUserIds: ids })), []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    void listStoryDrafts(user.id).then(setDrafts).catch((error) => {
+      console.warn("Story drafts could not be loaded:", error);
+    });
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id || !file || publishingRef.current) return;
+    const snapshot = JSON.stringify({
+      fileName: file.name,
+      fileSize: file.size,
+      lastModified: file.lastModified,
+      caption,
+      editor,
+    });
+    latestDraftSnapshotRef.current = snapshot;
+    const timer = window.setTimeout(async () => {
+      if (publishingRef.current || draftSaveInFlightRef.current) return;
+      draftSaveInFlightRef.current = true;
+      let savedSuccessfully = false;
+      setDraftSaving(true);
+      try {
+        const saved = await saveStoryDraft({
+          userId: user.id,
+          draftId: draftRef.current.id,
+          mediaPath: draftRef.current.mediaPath,
+          file,
+          caption,
+          editorState: editor,
+        });
+        draftRef.current = saved;
+        lastSavedDraftSnapshotRef.current = snapshot;
+        savedSuccessfully = true;
+        setDrafts(await listStoryDrafts(user.id));
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Story draft autosave failed.");
+      } finally {
+        draftSaveInFlightRef.current = false;
+        setDraftSaving(false);
+        if (savedSuccessfully && latestDraftSnapshotRef.current !== lastSavedDraftSnapshotRef.current) {
+          setAutosaveRevision((revision) => revision + 1);
+        }
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, file, caption, editor, autosaveRevision, saving]);
+
+  const restoreDraft = async (draft: StoryDraftSummary) => {
+    if (!user?.id) return;
+    try {
+      const restored = await restoreStoryDraft(user.id, draft.id);
+      if (preview) URL.revokeObjectURL(preview);
+      draftRef.current = { id: draft.id, mediaPath: draft.media_paths[0] ?? null };
+      setFile(restored.file);
+      setPreview(URL.createObjectURL(restored.file));
+      setCaption(draft.caption);
+      setEditor({
+        ...createDefaultStoryEditorState(),
+        ...(draft.story_editor_state ?? {}),
+        audience: draft.story_audience,
+        replyPermission: draft.story_reply_permission,
+      });
+      toast.success("Story draft restored.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not restore this Story draft.");
+    }
+  };
+
+  const removeDraft = async (draft: StoryDraftSummary) => {
+    if (!user?.id) return;
+    try {
+      await deleteStoryDraft(user.id, draft.id);
+      if (draftRef.current.id === draft.id) {
+        draftRef.current = { id: null, mediaPath: null };
+        setFile(null);
+        if (preview) URL.revokeObjectURL(preview);
+        setPreview("");
+        setCaption("");
+        setEditor(createDefaultStoryEditorState());
+      }
+      setDrafts(await listStoryDrafts(user.id));
+      toast.success("Story draft deleted.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete this Story draft.");
+    }
+  };
 
   const chooseFile = (next: File | undefined) => {
     if (!next) return;
@@ -34,6 +146,16 @@ function CreateStory() {
       toast.error("Story images must be 25 MB or smaller.");
       return;
     }
+    if (draftSaveInFlightRef.current) {
+      toast.error("Wait for the current draft save to finish before changing media.");
+      return;
+    }
+    if (draftRef.current.id && user?.id) {
+      const oldDraftId = draftRef.current.id;
+      void deleteStoryDraft(user.id, oldDraftId).then(() => listStoryDrafts(user.id).then(setDrafts)).catch(() => undefined);
+    }
+    draftRef.current = { id: null, mediaPath: null };
+    lastSavedDraftSnapshotRef.current = "";
     if (preview) URL.revokeObjectURL(preview);
     setFile(next);
     setPreview(URL.createObjectURL(next));
@@ -42,13 +164,17 @@ function CreateStory() {
   const publish = async () => {
     if (!user?.id) { toast.error("Sign in to share a Story."); void navigate({ to: "/auth" }); return; }
     if (!file) { toast.error("Choose a photo or video first."); return; }
+    publishingRef.current = true;
     setSaving(true);
+    while (draftSaveInFlightRef.current) await new Promise((resolve) => window.setTimeout(resolve, 50));
     const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || (file.type.startsWith("video/") ? "mp4" : "jpg");
     const objectKey = user.id + "/stories/" + crypto.randomUUID() + "." + extension;
     let dailyReserved = false;
     let storageReserved = false;
     let uploaded = false;
     let storageCommitted = false;
+    let storyInserted = false;
+    let createdStoryId: string | null = null;
     try {
       const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
         p_object_key: objectKey, p_provider: "supabase",
@@ -57,12 +183,12 @@ function CreateStory() {
       dailyReserved = true;
 
       const { error: storageReserveError } = await (supabase as any).rpc("reserve_account_storage", {
-        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey, p_bytes: file.size,
+        p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey, p_bytes: file.size,
       });
       if (storageReserveError) throw storageReserveError;
       storageReserved = true;
 
-      const { error: uploadError } = await supabase.storage.from("post-media").upload(objectKey, file, {
+      const { error: uploadError } = await supabase.storage.from("story-media").upload(objectKey, file, {
         contentType: file.type,
         upsert: false,
         cacheControl: "86400",
@@ -71,7 +197,7 @@ function CreateStory() {
       uploaded = true;
 
       const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
-        p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey, p_actual_bytes: file.size,
+        p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey, p_actual_bytes: file.size,
       });
       if (storageCommitError) throw storageCommitError;
       storageCommitted = true;
@@ -82,36 +208,52 @@ function CreateStory() {
       if (dailyCommitError) throw dailyCommitError;
       dailyReserved = false;
 
-      const mediaUrl = supabase.storage.from("post-media").getPublicUrl(objectKey).data.publicUrl;
-      const { error: insertError } = await (supabase as any).from("stories").insert({
+      const { data: storyRow, error: insertError } = await (supabase as any).from("stories").insert({
         user_id: user.id,
-        media_url: mediaUrl,
+        media_url: "",
         media_type: file.type.startsWith("video/") ? "video" : "image",
         duration_ms: file.type.startsWith("video/") ? 60000 : 5000,
         caption: caption.trim() || null,
+        editor_state: editor,
+        audience: editor.audience,
+        reply_permission: editor.replyPermission,
         media_storage_provider: "supabase",
+        media_storage_bucket: "story-media",
         media_storage_key: objectKey,
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      });
-      if (insertError) {
-        await supabase.storage.from("post-media").remove([objectKey]);
+      }).select("id").single();
+      if (insertError || !storyRow?.id) {
+        await supabase.storage.from("story-media").remove([objectKey]);
         await (supabase as any).rpc("release_account_storage_object", {
-          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+          p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey,
         });
         storageCommitted = false;
-        throw insertError;
+        throw insertError ?? new Error("Your Story could not be saved.");
       }
+      storyInserted = true;
+      createdStoryId = storyRow.id;
+      for (const sticker of editor.interactiveStickers) {
+        await createStoryInteractiveSticker(storyRow.id, sticker);
+      }
+      if (draftRef.current.id) {
+        await deleteStoryDraft(user.id, draftRef.current.id).catch((error) => console.warn("Published Story draft cleanup failed:", error));
+        draftRef.current = { id: null, mediaPath: null };
+      }
+      setDrafts(await listStoryDrafts(user.id).catch(() => []));
       toast.success("Your Story is live for 24 hours.");
       void navigate({ to: "/" });
     } catch (error) {
-      if (uploaded) await supabase.storage.from("post-media").remove([objectKey]).catch(() => undefined);
+      if (storyInserted && createdStoryId) {
+        await (supabase as any).from("stories").delete().eq("id", createdStoryId).eq("user_id", user.id).catch(() => undefined);
+      }
+      if (uploaded) await supabase.storage.from("story-media").remove([objectKey]).catch(() => undefined);
       if (storageCommitted) {
         await (supabase as any).rpc("release_account_storage_object", {
-          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+          p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey,
         }).catch(() => undefined);
       } else if (storageReserved) {
         await (supabase as any).rpc("release_account_storage_reservation", {
-          p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
+          p_provider: "supabase", p_bucket_id: "story-media", p_object_key: objectKey,
         }).catch(() => undefined);
       }
       if (dailyReserved) {
@@ -121,17 +263,62 @@ function CreateStory() {
       }
       toast.error(error instanceof Error ? error.message : "Could not publish your Story.");
     } finally {
+      publishingRef.current = false;
       setSaving(false);
     }
   };
 
   return <main className="mx-auto min-h-[80vh] max-w-xl space-y-5 p-4 pb-24">
     <header className="flex items-center gap-3"><Link to="/" aria-label="Back home" className="grid h-10 w-10 place-items-center rounded-full border"><ArrowLeft className="h-4 w-4" /></Link><div><h1 className="text-lg font-bold">Create a Story</h1><p className="text-xs text-muted-foreground">Share a moment that disappears after 24 hours.</p></div></header>
-    <button type="button" onClick={() => fileRef.current?.click()} className="grid min-h-[55vh] w-full place-items-center overflow-hidden rounded-3xl border border-dashed bg-muted/30">
-      {preview ? file?.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[65vh] w-full object-contain" /> : <img src={preview} alt="Story preview" className="max-h-[65vh] w-full object-contain" /> : <span className="flex flex-col items-center gap-3 text-muted-foreground"><ImagePlus className="h-12 w-12" /><span className="font-medium">Choose a photo or video</span><span className="text-xs">Photo up to 25 MB · Video up to 250 MB</span></span>}
-    </button>
+    {drafts.length > 0 && <section className="space-y-2 rounded-2xl border p-3">
+      <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Saved Story drafts</h2><span className="text-xs text-muted-foreground">{drafts.length}</span></div>
+      {drafts.map((draft) => <div key={draft.id} className="flex items-center gap-2 rounded-xl bg-muted/40 p-2">
+        <button type="button" onClick={() => void restoreDraft(draft)} className="min-w-0 flex-1 text-left"><p className="truncate text-sm font-medium">{draft.caption || "Untitled Story"}</p><p className="text-xs text-muted-foreground">{new Date(draft.updated_at).toLocaleString()}</p></button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => void removeDraft(draft)}>Delete</Button>
+      </div>)}
+    </section>}
+    <div className="relative grid min-h-[55vh] w-full place-items-center overflow-hidden rounded-3xl border bg-black/90">
+      {preview ? file?.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[65vh] w-full object-contain" style={{ filter: presetFilters[editor.filter] === "none" ? previewFilter : `${presetFilters[editor.filter]} ${previewFilter}` }} /> : <img src={preview} alt="Story preview" className="max-h-[65vh] w-full object-contain" style={{ filter: presetFilters[editor.filter] === "none" ? previewFilter : `${presetFilters[editor.filter]} ${previewFilter}` }} /> : <button type="button" onClick={() => fileRef.current?.click()} className="flex flex-col items-center gap-3 p-8 text-white/70"><ImagePlus className="h-12 w-12" /><span className="font-medium">Choose a photo or video</span><span className="text-xs">Photo up to 25 MB · Video up to 250 MB</span></button>}
+      {editor.overlays.map((overlay) => <span key={overlay.id} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => { event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId); setDraggingOverlayId(overlay.id); }} onPointerMove={(event) => { if (draggingOverlayId !== overlay.id) return; const bounds = event.currentTarget.parentElement?.getBoundingClientRect(); if (!bounds) return; setEditor((current) => ({ ...current, overlays: current.overlays.map((item) => item.id === overlay.id ? { ...item, x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)), y: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)) } : item) })); }} onPointerUp={() => setDraggingOverlayId(null)} onPointerCancel={() => setDraggingOverlayId(null)} className={`absolute max-w-[85%] select-none rounded-lg px-3 py-2 text-center text-xl ${overlay.font === "classic" ? "font-serif" : overlay.font === "typewriter" ? "font-mono" : overlay.font === "modern" ? "font-sans" : "font-black"}`} style={{ left: `${overlay.x * 100}%`, top: `${overlay.y * 100}%`, color: overlay.color ?? "#fff", background: overlay.background ?? "rgba(0,0,0,.4)", transform: `translate(-50%, -50%) rotate(${overlay.rotation}deg) scale(${overlay.scale})`, touchAction: "none", cursor: "move" }}>{overlay.text}</span>)}
+      {preview && <button type="button" onClick={() => fileRef.current?.click()} className="absolute bottom-3 right-3 rounded-full bg-black/60 px-3 py-2 text-xs font-semibold text-white">Change media</button>}
+    </div>
     <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={(event) => chooseFile(event.target.files?.[0])} />
+    <section className="space-y-3 rounded-2xl border p-3">
+      <h2 className="text-sm font-semibold">Edit your Story</h2>
+      <label className="block text-xs font-medium">Filter</label>
+      <div className="flex gap-2 overflow-x-auto pb-1">{(["original", "warm", "cool", "mono", "vivid", "fade"] as const).map((filter) => <button key={filter} type="button" onClick={() => setEditor((current) => ({ ...current, filter }))} className={`rounded-full border px-3 py-1.5 text-xs capitalize ${editor.filter === filter ? "border-primary bg-primary text-primary-foreground" : "bg-background"}`}>{filter}</button>)}</div>
+      {(["brightness", "contrast", "warmth", "saturation"] as const).map((key) => <label key={key} className="flex items-center gap-3 text-xs capitalize"><span className="w-24">{key}</span><input className="min-w-0 flex-1" type="range" min="-100" max="100" value={editor.adjustments[key]} onChange={(event) => setEditor((current) => ({ ...current, adjustments: { ...current.adjustments, [key]: Number(event.target.value) } }))} /><span className="w-8 text-right tabular-nums">{editor.adjustments[key]}</span></label>)}
+      <div className="grid grid-cols-2 gap-2">
+        <select value={overlayFont} onChange={(event) => setOverlayFont(event.target.value as typeof overlayFont)} className="rounded-xl border bg-background p-2 text-xs"><option value="classic">Classic font</option><option value="modern">Modern font</option><option value="strong">Strong font</option><option value="typewriter">Typewriter font</option></select>
+        <select value={overlayColor} onChange={(event) => setOverlayColor(event.target.value)} className="rounded-xl border bg-background p-2 text-xs"><option value="#ffffff">White text</option><option value="#111111">Black text</option><option value="#ffe66d">Yellow text</option><option value="#ff8fab">Pink text</option><option value="#7bdff2">Cyan text</option></select>
+        <select value={overlayBackground} onChange={(event) => setOverlayBackground(event.target.value)} className="col-span-2 rounded-xl border bg-background p-2 text-xs"><option value="rgba(0,0,0,.4)">Dark background</option><option value="rgba(255,255,255,.85)">Light background</option><option value="rgba(124,58,237,.8)">Purple background</option><option value="transparent">No background</option></select>
+      </div>
+      <div className="flex gap-2"><input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} maxLength={120} placeholder="Add text to your Story..." className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm" /><Button type="button" variant="secondary" disabled={!overlayText.trim() || editor.overlays.length >= 30} onClick={() => { const text = overlayText.trim(); setEditor((current) => ({ ...current, overlays: [...current.overlays, { id: crypto.randomUUID(), type: "text", text, x: .5, y: .5, scale: 1, rotation: 0, font: overlayFont, color: overlayColor, background: overlayBackground }] })); setOverlayText(""); }}>Add text</Button></div>
+      {editor.overlays.length > 0 && <div className="space-y-2">{editor.overlays.map((overlay) => <div key={overlay.id} className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 p-2"><span className="min-w-0 flex-1 truncate text-xs">{overlay.text}</span><div className="flex gap-1"><button type="button" aria-label="Make text smaller" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.map((item) => item.id === overlay.id ? { ...item, scale: Math.max(.5, item.scale - .1) } : item) }))} className="rounded bg-background px-2 py-1 text-xs">A−</button><button type="button" aria-label="Make text larger" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.map((item) => item.id === overlay.id ? { ...item, scale: Math.min(4, item.scale + .1) } : item) }))} className="rounded bg-background px-2 py-1 text-xs">A+</button><button type="button" aria-label="Rotate text" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.map((item) => item.id === overlay.id ? { ...item, rotation: ((item.rotation + 15 + 180) % 360) - 180 } : item) }))} className="rounded bg-background px-2 py-1 text-xs">↻</button><button type="button" aria-label="Remove text" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.filter((item) => item.id !== overlay.id) }))} className="rounded bg-background px-2 py-1 text-xs">×</button></div></div>)}</div>}
+    </section>
+    <StoryQuickStickers onAdd={(overlay) => setEditor((current) => {
+      if (current.overlays.length >= 30) { toast.error("A Story can contain at most 30 overlays."); return current; }
+      return { ...current, overlays: [...current.overlays, overlay] };
+    })} />
+    <StoryStickerComposer stickers={editor.interactiveStickers} onChange={(interactiveStickers) => setEditor((current) => ({ ...current, interactiveStickers }))} />
+    {user?.id && <StoryMusicPicker userId={user.id} selectedTrackId={editor.music?.trackId ?? null} onSelect={(music) => setEditor((current) => ({ ...current, music }))} />}
+    {editor.music && <section className="space-y-3 rounded-2xl border p-3">
+      <h2 className="text-sm font-semibold">Trim your music</h2>
+      <label className="flex items-center gap-3 text-xs">Start at {Math.round(editor.music.startMs / 1000)}s<input type="range" min="0" max="240" step="1" value={Math.round(editor.music.startMs / 1000)} onChange={(event) => setEditor((current) => ({ ...current, music: current.music ? { ...current.music, startMs: Number(event.target.value) * 1000 } : null }))} className="min-w-0 flex-1" /></label>
+      <label className="flex items-center gap-3 text-xs">Clip length {Math.round(editor.music.durationMs / 1000)}s<input type="range" min="5" max="60" step="1" value={Math.round(editor.music.durationMs / 1000)} onChange={(event) => setEditor((current) => ({ ...current, music: current.music ? { ...current.music, durationMs: Number(event.target.value) * 1000 } : null }))} className="min-w-0 flex-1" /></label>
+    </section>}
+    {file?.type.startsWith("video/") && <section className="space-y-3 rounded-2xl border p-3">
+      <h2 className="text-sm font-semibold">Audio levels</h2>
+      <label className="flex items-center gap-3 text-xs">Original video audio<input type="range" min="0" max="1" step="0.05" value={editor.originalAudioVolume} onChange={(event) => setEditor((current) => ({ ...current, originalAudioVolume: Number(event.target.value) }))} className="min-w-0 flex-1" /><span>{Math.round(editor.originalAudioVolume * 100)}%</span></label>
+      {editor.music && <label className="flex items-center gap-3 text-xs">Added music<input type="range" min="0" max="1" step="0.05" value={editor.music.volume} onChange={(event) => setEditor((current) => ({ ...current, music: current.music ? { ...current.music, volume: Number(event.target.value) } : null }))} className="min-w-0 flex-1" /><span>{Math.round(editor.music.volume * 100)}%</span></label>}
+    </section>}
+    <section className="grid grid-cols-1 gap-3 rounded-2xl border p-3 sm:grid-cols-2">
+      <label className="space-y-1 text-xs font-medium">Who can see this Story?<select value={editor.audience} onChange={(event) => setEditor((current) => ({ ...current, audience: event.target.value as StoryEditorState["audience"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="close_friends">Close Friends</option></select></label>
+      <label className="space-y-1 text-xs font-medium">Who can reply?<select value={editor.replyPermission} onChange={(event) => setEditor((current) => ({ ...current, replyPermission: event.target.value as StoryEditorState["replyPermission"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="nobody">Nobody</option></select></label>
+    </section>
+    {user?.id && <StoryAudienceManager userId={user.id} hiddenUserIds={editor.hiddenUserIds} onHiddenUserIdsChange={updateHiddenUserIds} />}
     <textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={500} rows={3} placeholder="Add a caption..." className="w-full resize-none rounded-2xl border bg-background p-3 text-sm outline-none focus:border-primary" />
-    <Button className="w-full" disabled={!file || saving} onClick={() => void publish()}>{saving ? "Publishing Story..." : "Share to Story"}</Button>
+    <p className="text-center text-xs text-muted-foreground">{draftSaving ? "Saving draft privately…" : draftRef.current.id ? "Draft saved privately" : "Draft will save automatically"}</p>
+    <Button className="w-full" disabled={!file || saving || draftSaving} onClick={() => void publish()}>{saving ? "Publishing Story..." : "Share to Story"}</Button>
   </main>;
 }

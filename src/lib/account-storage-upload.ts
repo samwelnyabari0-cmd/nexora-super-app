@@ -1,19 +1,30 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export type AccountStorageBucket = "chat-media" | "academy-videos" | "academy-resources" | "post-media";
+export type AccountStorageBucket = "chat-media" | "academy-videos" | "academy-resources" | "post-media" | "creator-music" | "creator-drafts" | "story-media";
+
+type UploadOptions = {
+  contentType?: string;
+  cacheControl?: string;
+  upsert?: boolean;
+  skipDailyLimit?: boolean;
+};
 
 export async function uploadAccountStorageFile(
   bucket: AccountStorageBucket,
   path: string,
   file: File | Blob,
-  options: { contentType?: string; cacheControl?: string; upsert?: boolean } = {},
+  options: UploadOptions = {},
 ): Promise<void> {
-  const dailyProvider = bucket === "post-media" ? "supabase" : bucket;
-  const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
-    p_object_key: path,
-    p_provider: dailyProvider,
-  });
-  if (dailyReserveError) throw new Error(dailyReserveError.message || "Your daily upload limit has been reached.");
+  const trackDailyUsage = options.skipDailyLimit !== true;
+  const dailyProvider = bucket === "post-media" || bucket === "creator-music" || bucket === "story-media" ? "supabase" : bucket;
+
+  if (trackDailyUsage) {
+    const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
+      p_object_key: path,
+      p_provider: dailyProvider,
+    });
+    if (dailyReserveError) throw new Error(dailyReserveError.message || "Your daily upload limit has been reached.");
+  }
 
   const { error: reserveError } = await (supabase as any).rpc("reserve_account_storage", {
     p_provider: "supabase",
@@ -22,7 +33,9 @@ export async function uploadAccountStorageFile(
     p_bytes: file.size,
   });
   if (reserveError) {
-    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
+    if (trackDailyUsage) {
+      await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
+    }
     throw new Error(reserveError.message || "Your account storage limit has been reached.");
   }
 
@@ -33,7 +46,9 @@ export async function uploadAccountStorageFile(
   });
   if (uploadError) {
     await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: bucket, p_object_key: path });
-    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
+    if (trackDailyUsage) {
+      await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
+    }
     throw new Error(uploadError.message || "The file could not be uploaded.");
   }
 
@@ -47,19 +62,23 @@ export async function uploadAccountStorageFile(
     const { error: removeError } = await (supabase as any).storage.from(bucket).remove([path]);
     if (!removeError) await (supabase as any).rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: bucket, p_object_key: path });
     await (supabase as any).rpc("release_account_storage_reservation", { p_provider: "supabase", p_bucket_id: bucket, p_object_key: path });
-    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
+    if (trackDailyUsage) {
+      await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
+    }
     throw new Error(commitError.message || "Could not update your account storage usage.");
   }
 
-  const { error: dailyCommitError } = await (supabase as any).rpc("complete_daily_media_upload", {
-    p_object_key: path,
-    p_provider: dailyProvider,
-  });
-  if (dailyCommitError) {
-    const { error: removeError } = await (supabase as any).storage.from(bucket).remove([path]);
-    if (!removeError) await (supabase as any).rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: bucket, p_object_key: path });
-    await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
-    throw new Error(dailyCommitError.message || "Could not finalize your daily upload allowance.");
+  if (trackDailyUsage) {
+    const { error: dailyCommitError } = await (supabase as any).rpc("complete_daily_media_upload", {
+      p_object_key: path,
+      p_provider: dailyProvider,
+    });
+    if (dailyCommitError) {
+      const { error: removeError } = await (supabase as any).storage.from(bucket).remove([path]);
+      if (!removeError) await (supabase as any).rpc("release_account_storage_object", { p_provider: "supabase", p_bucket_id: bucket, p_object_key: path });
+      await (supabase as any).rpc("release_daily_media_upload", { p_object_key: path, p_provider: dailyProvider });
+      throw new Error(dailyCommitError.message || "Could not finalize your daily upload allowance.");
+    }
   }
 }
 

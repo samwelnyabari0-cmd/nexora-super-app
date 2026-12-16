@@ -1302,6 +1302,9 @@ export type Database = {
           id: string
           media_paths: string[]
           media_type: string | null
+          story_editor_state: Json
+          story_audience: string
+          story_reply_permission: string
           tags: string[]
           updated_at: string
           user_id: string
@@ -1316,6 +1319,9 @@ export type Database = {
           id?: string
           media_paths?: string[]
           media_type?: string | null
+          story_editor_state?: Json
+          story_audience?: string
+          story_reply_permission?: string
           tags?: string[]
           updated_at?: string
           user_id: string
@@ -1330,6 +1336,9 @@ export type Database = {
           id?: string
           media_paths?: string[]
           media_type?: string | null
+          story_editor_state?: Json
+          story_audience?: string
+          story_reply_permission?: string
           tags?: string[]
           updated_at?: string
           user_id?: string
