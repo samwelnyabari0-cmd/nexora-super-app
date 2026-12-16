@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
+import { NexoraStories } from "@/components/nexora/NexoraStories";
 
 type DirectoryPerson = {
   id: string;
@@ -134,6 +135,7 @@ function Home() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="mx-auto min-w-0 w-full max-w-xl">
+        <NexoraStories />
         <section className="mb-5" aria-label="Discover accounts">
           <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-2">
             <Link to="/explore" className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
