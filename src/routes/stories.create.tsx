@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import { createDefaultStoryEditorState, type StoryEditorState } from "@/lib/story-editor";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,10 @@ function CreateStory() {
   const [caption, setCaption] = useState("");
   const [preview, setPreview] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editor, setEditor] = useState<StoryEditorState>(createDefaultStoryEditorState);
+  const [overlayText, setOverlayText] = useState("");
+  const previewFilter = `brightness(${100 + editor.adjustments.brightness}%) contrast(${100 + editor.adjustments.contrast}%) saturate(${100 + editor.adjustments.saturation}%) sepia(${Math.max(0, editor.adjustments.warmth) / 100})`;
+  const presetFilters: Record<StoryEditorState["filter"], string> = { original: "none", warm: "sepia(.28) saturate(1.15)", cool: "hue-rotate(12deg) saturate(.9)", mono: "grayscale(1)", vivid: "saturate(1.45) contrast(1.08)", fade: "contrast(.88) brightness(1.08) saturate(.8)" };
 
   const chooseFile = (next: File | undefined) => {
     if (!next) return;
@@ -127,10 +132,24 @@ function CreateStory() {
 
   return <main className="mx-auto min-h-[80vh] max-w-xl space-y-5 p-4 pb-24">
     <header className="flex items-center gap-3"><Link to="/" aria-label="Back home" className="grid h-10 w-10 place-items-center rounded-full border"><ArrowLeft className="h-4 w-4" /></Link><div><h1 className="text-lg font-bold">Create a Story</h1><p className="text-xs text-muted-foreground">Share a moment that disappears after 24 hours.</p></div></header>
-    <button type="button" onClick={() => fileRef.current?.click()} className="grid min-h-[55vh] w-full place-items-center overflow-hidden rounded-3xl border border-dashed bg-muted/30">
-      {preview ? file?.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[65vh] w-full object-contain" /> : <img src={preview} alt="Story preview" className="max-h-[65vh] w-full object-contain" /> : <span className="flex flex-col items-center gap-3 text-muted-foreground"><ImagePlus className="h-12 w-12" /><span className="font-medium">Choose a photo or video</span><span className="text-xs">Photo up to 25 MB · Video up to 250 MB</span></span>}
-    </button>
+    <div className="relative grid min-h-[55vh] w-full place-items-center overflow-hidden rounded-3xl border bg-black/90">
+      {preview ? file?.type.startsWith("video/") ? <video src={preview} controls playsInline className="max-h-[65vh] w-full object-contain" style={{ filter: presetFilters[editor.filter] === "none" ? previewFilter : `${presetFilters[editor.filter]} ${previewFilter}` }} /> : <img src={preview} alt="Story preview" className="max-h-[65vh] w-full object-contain" style={{ filter: presetFilters[editor.filter] === "none" ? previewFilter : `${presetFilters[editor.filter]} ${previewFilter}` }} /> : <button type="button" onClick={() => fileRef.current?.click()} className="flex flex-col items-center gap-3 p-8 text-white/70"><ImagePlus className="h-12 w-12" /><span className="font-medium">Choose a photo or video</span><span className="text-xs">Photo up to 25 MB · Video up to 250 MB</span></button>}
+      {editor.overlays.map((overlay) => <span key={overlay.id} className="pointer-events-none absolute max-w-[85%] rounded-lg bg-black/40 px-3 py-2 text-center text-xl font-bold text-white" style={{ left: `${overlay.x * 100}%`, top: `${overlay.y * 100}%`, transform: "translate(-50%, -50%)" }}>{overlay.text}</span>)}
+      {preview && <button type="button" onClick={() => fileRef.current?.click()} className="absolute bottom-3 right-3 rounded-full bg-black/60 px-3 py-2 text-xs font-semibold text-white">Change media</button>}
+    </div>
     <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={(event) => chooseFile(event.target.files?.[0])} />
+    <section className="space-y-3 rounded-2xl border p-3">
+      <h2 className="text-sm font-semibold">Edit your Story</h2>
+      <label className="block text-xs font-medium">Filter</label>
+      <div className="flex gap-2 overflow-x-auto pb-1">{(["original", "warm", "cool", "mono", "vivid", "fade"] as const).map((filter) => <button key={filter} type="button" onClick={() => setEditor((current) => ({ ...current, filter }))} className={`rounded-full border px-3 py-1.5 text-xs capitalize ${editor.filter === filter ? "border-primary bg-primary text-primary-foreground" : "bg-background"}`}>{filter}</button>)}</div>
+      {(["brightness", "contrast", "warmth", "saturation"] as const).map((key) => <label key={key} className="flex items-center gap-3 text-xs capitalize"><span className="w-24">{key}</span><input className="min-w-0 flex-1" type="range" min="-100" max="100" value={editor.adjustments[key]} onChange={(event) => setEditor((current) => ({ ...current, adjustments: { ...current.adjustments, [key]: Number(event.target.value) } }))} /><span className="w-8 text-right tabular-nums">{editor.adjustments[key]}</span></label>)}
+      <div className="flex gap-2"><input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} maxLength={120} placeholder="Add text to your Story..." className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm" /><Button type="button" variant="secondary" disabled={!overlayText.trim()} onClick={() => { const text = overlayText.trim(); setEditor((current) => ({ ...current, overlays: [...current.overlays, { id: crypto.randomUUID(), type: "text", text, x: .5, y: .5, scale: 1, rotation: 0, font: "strong" }] })); setOverlayText(""); }}>Add text</Button></div>
+      {editor.overlays.length > 0 && <div className="flex flex-wrap gap-2">{editor.overlays.map((overlay) => <button key={overlay.id} type="button" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.filter((item) => item.id !== overlay.id) }))} className="rounded-full bg-muted px-3 py-1 text-xs">{overlay.text} ×</button>)}</div>}
+    </section>
+    <section className="grid grid-cols-1 gap-3 rounded-2xl border p-3 sm:grid-cols-2">
+      <label className="space-y-1 text-xs font-medium">Who can see this Story?<select value={editor.audience} onChange={(event) => setEditor((current) => ({ ...current, audience: event.target.value as StoryEditorState["audience"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="close_friends">Close Friends</option></select></label>
+      <label className="space-y-1 text-xs font-medium">Who can reply?<select value={editor.replyPermission} onChange={(event) => setEditor((current) => ({ ...current, replyPermission: event.target.value as StoryEditorState["replyPermission"] }))} className="w-full rounded-xl border bg-background p-2 text-sm"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="nobody">Nobody</option></select></label>
+    </section>
     <textarea value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={500} rows={3} placeholder="Add a caption..." className="w-full resize-none rounded-2xl border bg-background p-3 text-sm outline-none focus:border-primary" />
     <Button className="w-full" disabled={!file || saving} onClick={() => void publish()}>{saving ? "Publishing Story..." : "Share to Story"}</Button>
   </main>;
