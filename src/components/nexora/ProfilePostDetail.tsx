@@ -117,7 +117,7 @@ export function ProfilePostDetail({
     <article className="relative flex min-h-[100dvh] snap-start snap-always flex-col items-center justify-center gap-3 px-3 pb-8 pt-20">
       <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-black/80 via-black/30 to-transparent px-3 pb-8 pt-[calc(env(safe-area-inset-top)+14px)]">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Avatar name={author.display_name ?? author.handle} src={author.avatar_url} size={38} />
+          <Avatar name={author.display_name ?? author.handle} src={author.avatar_url} size={38} storyUserId={post.user_id} />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="max-w-[45vw] truncate text-sm font-bold">{handle}</span>
@@ -180,7 +180,7 @@ export function ProfilePostDetail({
         </div>
         {!isOwner && (
           <button type="button" onClick={onFollow} className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur">
-            <Avatar name={author.display_name ?? author.handle} src={author.avatar_url} size={24} />
+            <Avatar name={author.display_name ?? author.handle} src={author.avatar_url} size={24} storyUserId={post.user_id} />
             {isFollowing ? "Following" : "Like and follow"}
           </button>
         )}
@@ -236,7 +236,7 @@ export function ProfilePostDetail({
               <QuickTile icon={<QrCode className="h-5 w-5" />} label="QR code" onClick={() => { toast.info("QR sharing will be available in a future update."); setMenuOpen(false); }} />
             </div>
             <div className="flex items-center gap-3 border-y border-white/10 px-4 py-3">
-              <Avatar name={author.display_name ?? author.handle} src={author.avatar_url} size={36} />
+              <Avatar name={author.display_name ?? author.handle} src={author.avatar_url} size={36} storyUserId={post.user_id} />
               <div><p className="flex items-center gap-1 text-xs font-semibold"><Music2 className="h-3.5 w-3.5 text-white/60" /> Original audio · {handle}</p><p className="text-[11px] text-white/45">Audio</p></div>
             </div>
             {isOwner ? (
