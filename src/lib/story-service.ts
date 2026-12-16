@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { StoryEditorState } from "@/lib/story-editor";
 
 export type NexoraStory = {
   id: string;
@@ -29,13 +30,14 @@ export async function fetchStoryTray(
   if (!stories.length) return [];
 
   const ids = stories.map((story) => story.id);
-  const { data: views, error: viewsError } = await (supabase as any)
-    .from("story_views")
-    .select("story_id")
-    .eq("viewer_id", currentUserId)
-    .in("story_id", ids);
+  const [{ data: views, error: viewsError }, { data: editorRows, error: editorError }] = await Promise.all([
+    (supabase as any).from("story_views").select("story_id").eq("viewer_id", currentUserId).in("story_id", ids),
+    (supabase as any).from("stories").select("id,editor_state").in("id", ids),
+  ]);
   if (viewsError) throw viewsError;
+  if (editorError) throw editorError;
   const seen = new Set((views ?? []).map((view) => view.story_id));
+  const editorStates = new Map((editorRows ?? []).map((row: { id: string; editor_state: StoryEditorState | null }) => [row.id, row.editor_state]));
   const groups = new Map<string, StoryGroup>();
 
   for (const story of stories) {
@@ -48,7 +50,7 @@ export async function fetchStoryTray(
     };
     const isSeen = seen.has(story.id);
     group.hasUnseen ||= !isSeen;
-    group.stories.push({ ...story, isSeen });
+    group.stories.push({ ...story, editor_state: editorStates.get(story.id) ?? null, isSeen });
     groups.set(story.user_id, group);
   }
 
