@@ -8,6 +8,7 @@ import {
 import { toast } from "sonner";
 import { Avatar } from "@/components/nexora/ui";
 import { supabase } from "@/integrations/supabase/client";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 
 export type ProfilePostDetailRecord = {
   id: string;
@@ -138,15 +139,23 @@ export function ProfilePostDetail({
       <div className="relative flex max-h-[70dvh] min-h-[35dvh] w-full max-w-4xl items-center justify-center overflow-hidden rounded-xl bg-zinc-950"
         onDoubleClick={() => { if (!liked) onLike(); }}>
         {post.mediaSrc ? video ? (
-          <video ref={videoRef} src={post.mediaSrc} poster={post.thumbnail_url || undefined}
-            autoPlay muted={muted} playsInline controls preload="metadata"
+          <NexoraVideoPlayer
+            ref={videoRef}
+            videoUrl={post.mediaSrc}
+            posterUrl={post.thumbnail_url}
+            isActive
+            autoPlay
+            muted={muted}
+            showMuteButton={false}
+            showEndOverlay={false}
+            controls
+            preload="metadata"
             controlsList={post.downloads_disabled ? "nodownload" : undefined}
-            onEnded={() => setEnded(true)} onError={(event) => {
-              setPlaybackFailed(true);
-              onPlaybackError(event.currentTarget.currentSrc);
-            }}
+            onEnded={() => setEnded(true)}
+            onPlaybackError={onPlaybackError}
             onContextMenu={(event) => { if (post.downloads_disabled) event.preventDefault(); }}
-            className="max-h-[70dvh] w-full bg-black object-contain" />
+            className="max-h-[70dvh] w-full bg-black object-contain"
+          />
         ) : (
           <img src={post.mediaSrc} alt={post.caption || "Profile post"} draggable={!post.downloads_disabled}
             onContextMenu={(event) => { if (post.downloads_disabled) event.preventDefault(); }}
