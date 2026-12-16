@@ -348,8 +348,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     setCreateSheetOpen(false);
     if (option === "live") { void navigate({ to: "/live" }); return; }
     if (option === "ad") { void navigate({ to: "/promote-content" }); return; }
-    if (option === "channel") { void navigate({ to: "/clubs" }); return; }
-    if (option === "highlights") { void navigate({ to: "/profile" }); return; }
+    if (option === "channel") { void navigate({ to: "/channels" }); return; }
+    if (option === "highlights") { void navigate({ to: "/highlights" }); return; }
     try { window.sessionStorage.setItem("nexora:create-type", option); } catch { /* Storage may be unavailable. */ }
     void navigate({ to: "/create" });
   };

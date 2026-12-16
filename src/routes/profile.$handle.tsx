@@ -21,6 +21,7 @@ import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import { PublicProfileTabs } from "@/components/nexora/PublicProfileTabs";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
+import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
@@ -978,6 +979,7 @@ if (loading) {
         </div>
       </section>
 
+      <ProfileHighlightsRow profileId={profile.id} handle={profile.handle} isOwner={owner} />
       <div className="px-4 pt-3"><SuggestedAccounts variant="strip" /></div>
 
       {socialTab && (
