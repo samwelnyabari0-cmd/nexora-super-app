@@ -61,7 +61,15 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {\n  --nexora-bg: #0b0b10;\n  --nexora-surface: #14151d;\n  --nexora-elevated: #1e202b;\n  --nexora-border: rgba(255, 255, 255, 0.08);\n  --nexora-accent: #7c3aed;\n  --nexora-accent-hover: #6d28d9;\n  --nexora-text-primary: #f8fafc;\n  --nexora-text-secondary: #94a3b8;
+:root {
+  --nexora-bg: #0b0b10;
+  --nexora-surface: #14151d;
+  --nexora-elevated: #1e202b;
+  --nexora-border: rgba(255, 255, 255, 0.08);
+  --nexora-accent: #7c3aed;
+  --nexora-accent-hover: #6d28d9;
+  --nexora-text-primary: #f8fafc;
+  --nexora-text-secondary: #94a3b8;
   --radius: 1rem;
   --background: oklch(0.145 0.006 270);
   --foreground: oklch(0.96 0.005 270);
