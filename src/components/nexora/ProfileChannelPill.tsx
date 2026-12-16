@@ -34,7 +34,8 @@ export function ProfileChannelPill({ profileId }: { profileId: string }) {
     return () => { active = false; };
   }, [profileId, user?.id]);
 
-  if (loading || !channel) return null;
+  if (loading) return null;
+  if (!channel) return user?.id === profileId ? <Link to="/channels" className="inline-flex items-center gap-2 self-start rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-300"><span className="grid h-7 w-7 place-items-center rounded-full bg-violet-500/20">📣</span>Create your broadcast channel</Link> : null;
   const isOwner = user?.id === channel.owner_id;
   const openChannel = () => void navigate({ to: "/channels/$channelId", params: { channelId: channel.id } });
   const join = async () => {
