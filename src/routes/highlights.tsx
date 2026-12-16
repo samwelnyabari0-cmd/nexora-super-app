@@ -14,7 +14,7 @@ type SourcePost = {
   thumbnail_storage_key: string | null; content_type: string; created_at: string;
   is_archived: boolean | null; preview?: string;
 };
-type Highlight = { id: string; title: string; cover_url: string | null; cover_icon: string | null; created_at: string };
+type Highlight = { id: string; title: string; cover_url: string | null; cover_icon: string | null; cover_post_id: string | null; cover_preview?: string; created_at: string };
 
 export const Route = createFileRoute("/highlights")({
   head: () => ({ meta: [{ title: "Profile Highlights — NEXORA" }] }),
@@ -42,7 +42,7 @@ function HighlightsPage() {
         .in("content_type", ["post", "reel", "video", "collab"])
         .order("created_at", { ascending: false }).limit(120),
       (supabase as any).from("profile_highlights")
-        .select("id,title,cover_url,cover_icon,created_at")
+        .select("id,title,cover_url,cover_icon,cover_post_id,created_at")
         .eq("user_id", user.id).order("created_at", { ascending: false }),
     ]);
     if (postResult.error) toast.error("Your posts could not be loaded: " + postResult.error.message);
@@ -59,7 +59,7 @@ function HighlightsPage() {
       return { ...post, preview };
     }));
     setPosts(hydrated.filter((post) => Boolean(post.preview)));
-    setHighlights((highlightResult.data ?? []) as Highlight[]);
+    setHighlights(((highlightResult.data ?? []) as Highlight[]).map((item) => ({ ...item, cover_preview: posts.find((post) => post.id === item.cover_post_id)?.preview })));
     setLoading(false);
   };
 
@@ -75,7 +75,7 @@ function HighlightsPage() {
     if (!chosen.length) { toast.error("Select at least one post or reel."); return; }
     setSaving(true);
     const { data: highlight, error } = await (supabase as any).from("profile_highlights")
-      .insert({ user_id: user.id, title: cleanTitle, cover_url: coverIcon ? null : cover?.preview ?? null, cover_icon: coverIcon || null })
+      .insert({ user_id: user.id, title: cleanTitle, cover_url: coverIcon ? null : cover?.preview ?? null, cover_icon: coverIcon || null, cover_post_id: coverIcon ? null : cover?.id ?? null })
       .select("id").single();
     if (error || !highlight) {
       toast.error(error?.message ?? "Could not create Highlight.");
@@ -140,7 +140,7 @@ function HighlightsPage() {
       </section>
 
       <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-semibold">Your Highlights</h2><span className="text-xs text-muted-foreground">{highlights.length} collections</span></div>
-        {highlights.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{highlights.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border bg-card"><div className="grid aspect-[4/3] place-items-center bg-muted">{item.cover_icon ? <span className="text-5xl">{item.cover_icon}</span> : item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full object-cover" /> : <Heart className="h-7 w-7" />}</div><div className="p-3"><p className="truncate text-sm font-semibold">{item.title}</p><p className="text-[11px] text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</p></div></article>)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Your Highlights will appear here and on your profile.</p>}
+        {highlights.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{highlights.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border bg-card"><div className="grid aspect-[4/3] place-items-center bg-muted">{item.cover_icon ? <span className="text-5xl">{item.cover_icon}</span> : item.cover_preview ? <img src={item.cover_preview} alt="" className="h-full w-full object-cover" /> : item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full object-cover" /> : <Heart className="h-7 w-7" />}</div><div className="p-3"><p className="truncate text-sm font-semibold">{item.title}</p><p className="text-[11px] text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</p></div></article>)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Your Highlights will appear here and on your profile.</p>}
       </section>
     </main>
   );
