@@ -36,7 +36,7 @@ function ChannelsPage() {
         return;
       }
       if (Array.isArray(data)) setChannels(data as Channel[]);
-    } catch (error) {
+    } catch {
       if (currentRequest === requestId.current) {
         toast.error("Channels could not be loaded. Please try again.");
       }
