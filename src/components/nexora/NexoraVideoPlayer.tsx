@@ -71,9 +71,8 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     const attemptPlay = useCallback(() => {
       const video = localRef.current;
       if (!video) return;
-      video.muted = currentMuted;
       void video.play().then(() => setPlayBlocked(false)).catch(() => setPlayBlocked(true));
-    }, [currentMuted]);
+    }, []);
 
     useEffect(() => {
       setEnded(false);
