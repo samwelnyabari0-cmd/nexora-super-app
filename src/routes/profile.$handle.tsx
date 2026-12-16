@@ -1214,20 +1214,10 @@ if (loading) {
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform group-hover:scale-105"
                       />
-                    ) : post.mediaSrc ? (
-                      <video
-                        src={post.mediaSrc}
-                        onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc, "media")
-                        }
-                        className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                        muted
-                        playsInline
-                        preload="metadata"
-                      />
                     ) : (
-                      <div className="flex h-full items-center justify-center p-2 text-center text-xs">
-                        {post.caption || "Video unavailable"}
+                      <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-xs">
+                        <Video className="h-7 w-7 text-white/70" />
+                        {post.caption || "Video preview unavailable"}
                       </div>
                     )
                   ) : post.mediaSrc ? (
