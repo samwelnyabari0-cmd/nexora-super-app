@@ -23,7 +23,7 @@ export async function fetchStoryTray(
   supabase: SupabaseClient,
   currentUserId: string,
 ): Promise<StoryGroup[]> {
-  const { data, error } = await supabase.rpc("get_active_stories_tray");
+  const { data, error } = await (supabase as any).rpc("get_active_stories_tray");
   if (error) throw error;
   const stories = (data ?? []) as unknown as Omit<NexoraStory, "isSeen">[];
   if (!stories.length) return [];
@@ -65,7 +65,7 @@ export async function markStoryViewed(
   storyId: string,
   viewerId: string,
 ): Promise<void> {
-  const { error } = await supabase.from("story_views").insert({
+  const { error } = await (supabase as any).from("story_views").insert({
     story_id: storyId,
     viewer_id: viewerId,
   });
@@ -81,7 +81,7 @@ export async function sendStoryReply(
 ): Promise<void> {
   const cleanBody = body.trim();
   if (!cleanBody || cleanBody.length > 1000) throw new Error("Reply must be 1–1000 characters.");
-  const { error } = await supabase.from("story_replies").insert({
+  const { error } = await (supabase as any).from("story_replies").insert({
     story_id: story.id,
     sender_id: senderId,
     recipient_id: story.user_id,
