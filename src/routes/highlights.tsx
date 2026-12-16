@@ -65,7 +65,7 @@ function HighlightsPage() {
   useEffect(() => { void refresh(); }, [user?.id]);
 
   const chosen = useMemo(() => posts.filter((post) => selected.includes(post.id)), [posts, selected]);
-  const cover = posts.find((post) => post.id === coverId) ?? chosen[0];
+  const cover = chosen.find((post) => post.id === coverId) ?? chosen[0];
 
   const save = async () => {
     if (!user?.id) { toast.error("Sign in to create a Highlight."); return; }
