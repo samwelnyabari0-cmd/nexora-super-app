@@ -364,6 +364,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             autoPlay={false}
             muted={videoMuted}
             showMuteButton={false}
+            showEndOverlay={false}
             controls
             loop={post.kind !== "short"}
             preload="none"
