@@ -22,7 +22,7 @@ export function PublicProfileTabs({
     <nav
       aria-label="Profile content"
       role="tablist"
-      className="sticky top-12 z-20 grid h-11 grid-cols-5 border-y border-slate-800 bg-slate-950/95 backdrop-blur"
+      className="sticky top-12 z-20 grid h-10 grid-cols-5 border-y border-slate-800 bg-slate-950/95 px-1 backdrop-blur"
     >
       {TABS.map(({ id, label, Icon }) => (
         <button
@@ -31,7 +31,7 @@ export function PublicProfileTabs({
           role="tab"
           aria-selected={activeTab === id}
           onClick={() => onChange(id)}
-          className={`inline-flex min-w-0 items-center justify-center gap-1.5 border-b-2 px-1 text-[11px] font-semibold transition-colors sm:text-xs ${
+          className={`inline-flex min-w-0 items-center justify-center gap-1 border-b-2 px-0.5 py-2 text-[12px] font-semibold leading-none transition-colors ${
             activeTab === id
               ? "border-indigo-500 text-white"
               : "border-transparent text-slate-400 hover:text-slate-200"
