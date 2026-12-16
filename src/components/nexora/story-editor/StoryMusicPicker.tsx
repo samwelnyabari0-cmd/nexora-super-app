@@ -5,6 +5,7 @@ import {
   listCreatorMusicTracks,
   uploadCreatorMusicTrack,
   removeCreatorMusicTrack,
+  setCreatorMusicVisibility,
   reportCreatorMusicTrack,
   type CreatorMusicTrack,
   type CreatorMusicVisibility,
@@ -94,6 +95,7 @@ export function StoryMusicPicker({ userId, selectedTrackId, onSelect }: Props) {
         </div>
         {track.playbackUrl && <audio controls preload="none" src={track.playbackUrl} className="h-9 w-full" />}
         <div className="flex justify-end gap-2">
+          {track.owner_id === userId && <Button type="button" size="sm" variant="ghost" onClick={async () => { try { await setCreatorMusicVisibility(track.id, track.visibility === "public" ? "private" : "public", track.rights_confirmed); await refresh(); toast.success(track.visibility === "public" ? "Track made private." : "Track published."); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not change track visibility."); } }}>{track.visibility === "public" ? "Make private" : "Publish"}</Button>}
           {track.owner_id === userId
             ? <Button type="button" size="sm" variant="ghost" onClick={async () => { try { await removeCreatorMusicTrack(track); setTracks((current) => current.filter((item) => item.id !== track.id)); if (selectedTrackId === track.id) onSelect(null); toast.success("Track removed."); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not remove this track."); } }}>Remove</Button>
             : <Button type="button" size="sm" variant="ghost" onClick={async () => { try { await reportCreatorMusicTrack(track.id, userId, "I believe this track may be shared without permission."); toast.success("Report submitted."); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not submit report."); } }}>Report track</Button>}
