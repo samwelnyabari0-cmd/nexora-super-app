@@ -148,11 +148,11 @@ function HighlightsPage() {
   const remove = async (item: Highlight) => {
     if (!window.confirm('Delete the "' + item.title + '" Highlight? This removes its collection from your profile.')) return;
     const { data: mediaRows, error: mediaError } = await (supabase as any).from("highlight_items")
-      .select("post_id,media_storage_provider,media_storage_key").eq("highlight_id", item.id);
+      .select("post_id,story_id,media_storage_provider,media_storage_key").eq("highlight_id", item.id);
     if (mediaError) { toast.error("Could not inspect Highlight media: " + mediaError.message); return; }
     try {
       for (const media of mediaRows ?? []) {
-        if (!media.post_id && media.media_storage_provider === "supabase" && media.media_storage_key) {
+        if (!media.post_id && !media.story_id && media.media_storage_provider === "supabase" && media.media_storage_key) {
           await deleteAccountStorageFile("story-media", media.media_storage_key);
         }
       }
