@@ -34,6 +34,8 @@ import { Avatar, Chip, PageHeader, Panel } from "@/components/nexora/ui";
 import { ProfileBadges } from "@/components/nexora/ProfileBadges";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
+import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
+import { ProfileChannelPill } from "@/components/nexora/ProfileChannelPill";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { Switch } from "@/components/ui/switch";
 import { PostCard } from "@/components/nexora/PostCard";
@@ -451,6 +453,9 @@ useEffect(() => {
           <Button type="button" size="sm" variant="outline" onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /> Share Profile</Button>
         </div>
       </Panel>
+
+      {user?.id && <ProfileChannelPill profileId={user.id} />}
+      {user?.id && <ProfileHighlightsRow profileId={user.id} handle={passport.handle} isOwner />}
 
       <SuggestedAccounts variant="strip" />
 
