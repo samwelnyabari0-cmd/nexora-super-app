@@ -69,7 +69,7 @@ export function NexoraStories() {
 
   useEffect(() => {
     if (!story || !user?.id) return;
-    setProgress(0); setVideoDuration(null);
+    setProgress(0);
     void markStoryViewed(supabase, story.id, user.id).then(() => {
       setGroups((old) => old.map((g) => ({ ...g, stories: g.stories.map((s) => s.id === story.id ? { ...s, isSeen: true } : s), hasUnseen: g.stories.some((s) => s.id !== story.id && !s.isSeen) })));
     }).catch((error) => console.warn("Story view was not recorded:", error));
@@ -156,7 +156,7 @@ export function NexoraStories() {
           </div>
         </div>
         <div className="relative flex min-h-0 flex-1 items-center justify-center" onPointerDown={() => { pointerStart.current = Date.now(); setPaused(true); }} onPointerUp={() => setPaused(false)} onPointerCancel={() => setPaused(false)} onClick={(event) => { if (Date.now() - pointerStart.current > 250) return; const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX - rect.left < rect.width * .3) previous(); else next(); }}>
-          {story.media_type === "video" ? <video key={story.id} ref={videoRef} src={story.media_url} autoPlay playsInline muted={muted} onLoadedMetadata={(event) => setVideoDuration(event.currentTarget.duration)} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration * 100); }} onEnded={next} className="h-full w-full object-contain" /> : <img src={story.media_url} alt={story.caption ?? "Story"} className="h-full w-full object-contain" />}
+          {story.media_type === "video" ? <video key={story.id} ref={videoRef} src={story.media_url} autoPlay playsInline muted={muted} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration * 100); }} onEnded={next} className="h-full w-full object-contain" /> : <img src={story.media_url} alt={story.caption ?? "Story"} className="h-full w-full object-contain" />}
           {story.caption && <p className="pointer-events-none absolute bottom-24 mx-5 rounded-xl bg-black/50 px-3 py-2 text-center text-sm">{story.caption}</p>}
         </div>
         <div className={"absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-4 pb-5 pt-8 " + (paused ? "opacity-0" : "")}>
