@@ -14,7 +14,7 @@ type SourcePost = {
   thumbnail_storage_key: string | null; content_type: string; created_at: string;
   is_archived: boolean | null; preview?: string;
 };
-type Highlight = { id: string; title: string; cover_url: string | null; created_at: string };
+type Highlight = { id: string; title: string; cover_url: string | null; cover_icon: string | null; created_at: string };
 
 export const Route = createFileRoute("/highlights")({
   head: () => ({ meta: [{ title: "Profile Highlights — NEXORA" }] }),
@@ -28,6 +28,7 @@ function HighlightsPage() {
   const [title, setTitle] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [coverId, setCoverId] = useState("");
+  const [coverIcon, setCoverIcon] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -74,7 +75,7 @@ function HighlightsPage() {
     if (!chosen.length) { toast.error("Select at least one post or reel."); return; }
     setSaving(true);
     const { data: highlight, error } = await (supabase as any).from("profile_highlights")
-      .insert({ user_id: user.id, title: cleanTitle, cover_url: cover?.preview ?? null })
+      .insert({ user_id: user.id, title: cleanTitle, cover_url: coverIcon ? null : cover?.preview ?? null, cover_icon: coverIcon || null })
       .select("id").single();
     if (error || !highlight) {
       toast.error(error?.message ?? "Could not create Highlight.");
@@ -102,7 +103,7 @@ function HighlightsPage() {
       return;
     }
     toast.success("Highlight added to your profile.");
-    setTitle(""); setSelected([]); setCoverId("");
+    setTitle(""); setSelected([]); setCoverId(""); setCoverIcon("");
     await refresh();
     setSaving(false);
   };
@@ -117,16 +118,16 @@ function HighlightsPage() {
       <section className="rounded-2xl border bg-card p-4">
         <div className="mb-4 flex items-center gap-2"><div className="grid h-9 w-9 place-items-center rounded-xl bg-pink-500/15 text-pink-400"><Heart className="h-5 w-5" /></div><div><h2 className="font-semibold">Create a Highlight</h2><p className="text-xs text-muted-foreground">Choose a name, cover and the content to group.</p></div></div>
         <div className="mb-4 flex items-center gap-4">
-          <div className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-pink-500/70 bg-muted">{cover?.preview ? <img src={cover.preview} alt="Highlight cover preview" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Sparkles className="h-7 w-7 text-muted-foreground" /></div>}</div>
+          <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-pink-500/70 bg-muted">{coverIcon ? <span className="text-3xl" aria-label="Selected Highlight icon">{coverIcon}</span> : cover?.preview ? <img src={cover.preview} alt="Highlight cover preview" className="h-full w-full object-cover" /> : <Sparkles className="h-7 w-7 text-muted-foreground" />}</div>
           <div className="min-w-0 flex-1"><label className="mb-1 block text-xs font-medium text-muted-foreground" htmlFor="highlight-title">Highlight name</label><input id="highlight-title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={40} placeholder="Matchday, Clips, Squad..." className="w-full rounded-xl border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary" /><p className="mt-1 text-right text-[10px] text-muted-foreground">{title.length}/40</p></div>
         </div>
-        {chosen.length > 0 && <div className="mb-4"><p className="mb-2 text-xs font-semibold text-muted-foreground">Choose cover</p><div className="flex gap-2 overflow-x-auto pb-1">{chosen.map((post) => <button key={post.id} type="button" onClick={() => setCoverId(post.id)} aria-pressed={(cover?.id === post.id)} className={"h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 " + (cover?.id === post.id ? "border-pink-500" : "border-transparent")}><img src={post.preview} alt="Select as cover" className="h-full w-full object-cover" /></button>)}</div></div>}
+        <div className="mb-4"><p className="mb-2 text-xs font-semibold text-muted-foreground">Choose cover image or icon</p><div className="flex flex-wrap gap-2 pb-1">{["⭐","❤️","🎮","⚽","🎬","🎵","🏆","✨"].map((icon) => <button key={icon} type="button" onClick={() => { setCoverIcon(icon); setCoverId(""); }} aria-label={"Use " + icon + " as cover"} aria-pressed={coverIcon === icon} className={"grid h-11 w-11 place-items-center rounded-full border text-xl " + (coverIcon === icon ? "border-pink-500 bg-pink-500/15" : "border-border bg-background")}>{icon}</button>)}{chosen.map((post) => <button key={post.id} type="button" onClick={() => { setCoverId(post.id); setCoverIcon(""); }} aria-label="Use selected media as cover" aria-pressed={!coverIcon && cover?.id === post.id} className={"h-11 w-11 shrink-0 overflow-hidden rounded-full border-2 " + (!coverIcon && cover?.id === post.id ? "border-pink-500" : "border-transparent")}><img src={post.preview} alt="" className="h-full w-full object-cover" /></button>)}</div></div>
         <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Select posts and archived media</h3><span className="text-xs text-muted-foreground">{selected.length} selected</span></div>
         {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading your media…</p> : posts.length ? (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {posts.map((post) => {
               const active = selected.includes(post.id);
-              return <button key={post.id} type="button" onClick={() => { setSelected((old) => active ? old.filter((id) => id !== post.id) : [...old, post.id]); if (!active && !coverId) setCoverId(post.id); }} aria-pressed={active} className={"group relative aspect-[3/4] overflow-hidden rounded-xl border bg-muted " + (active ? "border-pink-500 ring-2 ring-pink-500/40" : "border-border")}>
+              return <button key={post.id} type="button" onClick={() => { setSelected((old) => active ? old.filter((id) => id !== post.id) : [...old, post.id]); if (!active && !coverId && !coverIcon) setCoverId(post.id); }} aria-pressed={active} className={"group relative aspect-[3/4] overflow-hidden rounded-xl border bg-muted " + (active ? "border-pink-500 ring-2 ring-pink-500/40" : "border-border")}>
                 <img src={post.preview} alt={post.caption ?? "Your post"} loading="lazy" className="h-full w-full object-cover" />
                 {post.is_archived && <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] text-white">Archived</span>}
                 {(post.media_type?.startsWith("video/") || post.content_type === "reel" || post.content_type === "video") && <Video className="absolute right-2 top-2 h-4 w-4 text-white drop-shadow" />}
@@ -139,7 +140,7 @@ function HighlightsPage() {
       </section>
 
       <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-semibold">Your Highlights</h2><span className="text-xs text-muted-foreground">{highlights.length} collections</span></div>
-        {highlights.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{highlights.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border bg-card"><div className="aspect-[4/3] bg-muted">{item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center"><Heart className="h-7 w-7" /></div>}</div><div className="p-3"><p className="truncate text-sm font-semibold">{item.title}</p><p className="text-[11px] text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</p></div></article>)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Your Highlights will appear here and on your profile.</p>}
+        {highlights.length ? <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{highlights.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border bg-card"><div className="grid aspect-[4/3] place-items-center bg-muted">{item.cover_icon ? <span className="text-5xl">{item.cover_icon}</span> : item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full object-cover" /> : <Heart className="h-7 w-7" />}</div><div className="p-3"><p className="truncate text-sm font-semibold">{item.title}</p><p className="text-[11px] text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</p></div></article>)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Your Highlights will appear here and on your profile.</p>}
       </section>
     </main>
   );
