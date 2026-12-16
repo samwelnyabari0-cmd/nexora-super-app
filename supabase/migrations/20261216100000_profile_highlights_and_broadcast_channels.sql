@@ -211,8 +211,16 @@ $$;
 revoke all on function public.join_channel_with_invite(uuid, text) from public, anon;
 grant execute on function public.join_channel_with_invite(uuid, text) to authenticated;
 
-grant select on public.profile_highlights, public.highlight_items, public.channels to anon, authenticated;
-grant insert, update, delete on public.profile_highlights, public.highlight_items, public.channels to authenticated;
+grant select on public.profile_highlights, public.highlight_items to anon, authenticated;
+grant insert, update, delete on public.profile_highlights, public.highlight_items to authenticated;
+revoke all on public.channels from anon, authenticated;
+grant select (id, owner_id, name, description, avatar_url, is_public, allow_member_replies, created_at)
+  on public.channels to anon, authenticated;
+grant insert (owner_id, name, description, avatar_url, is_public, allow_member_replies)
+  on public.channels to authenticated;
+grant update (name, description, avatar_url, is_public, allow_member_replies)
+  on public.channels to authenticated;
+grant delete on public.channels to authenticated;
 grant select, delete on public.channel_members to authenticated;
 grant select, insert, delete on public.channel_messages to authenticated;
 
