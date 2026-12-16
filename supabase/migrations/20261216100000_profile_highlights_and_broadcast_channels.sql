@@ -114,7 +114,7 @@ drop policy if exists "Members read channel memberships" on public.channel_membe
 create policy "Members read channel memberships" on public.channel_members
   for select to authenticated using (
     user_id = (select auth.uid())
-    or exists (select 1 from public.channel_members mine where mine.channel_id = channel_id and mine.user_id = (select auth.uid()))
+    or exists (select 1 from public.channels c where c.id = channel_id and c.owner_id = (select auth.uid()))
   );
 drop policy if exists "Join public channels as a member" on public.channel_members;
 create policy "Join public channels as a member" on public.channel_members
@@ -200,3 +200,32 @@ grant select on public.profile_highlights, public.highlight_items, public.channe
 grant insert, update, delete on public.profile_highlights, public.highlight_items, public.channels to authenticated;
 grant select, insert, delete on public.channel_members to authenticated;
 grant select, insert, delete on public.channel_messages to authenticated;
+
+create or replace function public.get_channel_invite_code(p_channel_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare v_code text;
+begin
+  if auth.uid() is null then raise exception 'Sign in to manage channel invitations.'; end if;
+  select invite_code into v_code from public.channels
+  where id = p_channel_id and owner_id = auth.uid() and is_public = false;
+  if v_code is null then raise exception 'Private channel not found or access denied.'; end if;
+  return v_code;
+end;
+$$;
+revoke all on function public.get_channel_invite_code(uuid) from public, anon;
+grant execute on function public.get_channel_invite_code(uuid) to authenticated;
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'channel_messages'
+     ) then
+    alter publication supabase_realtime add table public.channel_messages;
+  end if;
+end $$;
