@@ -73,7 +73,7 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $can_view$
   select exists (
     select 1 from public.profiles p
     where p.id = p_owner_id
@@ -86,7 +86,7 @@ as $
         )
       )
   );
-$;
+$can_view$;
 revoke all on function public.can_view_profile_highlights(uuid) from public;
 grant execute on function public.can_view_profile_highlights(uuid) to anon, authenticated;
 
