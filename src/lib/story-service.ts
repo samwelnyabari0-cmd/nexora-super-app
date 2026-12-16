@@ -29,7 +29,7 @@ export async function fetchStoryTray(
   if (!stories.length) return [];
 
   const ids = stories.map((story) => story.id);
-  const { data: views, error: viewsError } = await supabase
+  const { data: views, error: viewsError } = await (supabase as any)
     .from("story_views")
     .select("story_id")
     .eq("viewer_id", currentUserId)
