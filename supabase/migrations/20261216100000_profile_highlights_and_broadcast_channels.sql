@@ -221,7 +221,8 @@ grant insert (owner_id, name, description, avatar_url, is_public, allow_member_r
 grant update (name, description, avatar_url, is_public, allow_member_replies)
   on public.channels to authenticated;
 grant delete on public.channels to authenticated;
-grant select, delete on public.channel_members to authenticated;
+grant select on public.channel_members to anon, authenticated;
+grant delete on public.channel_members to authenticated;
 grant select, insert, delete on public.channel_messages to authenticated;
 
 create or replace function public.get_channel_invite_code(p_channel_id uuid)
