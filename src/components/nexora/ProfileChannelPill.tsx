@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -8,7 +8,6 @@ type ChannelSummary = { id: string; owner_id: string; name: string; description:
 
 export function ProfileChannelPill({ profileId }: { profileId: string }) {
   const { user } = useSession();
-  const navigate = useNavigate();
   const [channel, setChannel] = useState<ChannelSummary | null>(null);
   const [joined, setJoined] = useState(false);
   const [loading, setLoading] = useState(true);
