@@ -98,8 +98,8 @@ begin
     raise exception 'A Story can contain at most five interactive stickers.';
   end if;
   if p_sticker_type in ('poll','quiz') and exists (
-    select 1 from jsonb_array_elements_text(v_options) as option_value
-    where char_length(trim(option_value)) not between 1 and 80
+    select 1 from jsonb_array_elements_text(v_options) as options(value)
+    where char_length(trim(options.value)) not between 1 and 80
   ) then raise exception 'Each sticker option must contain 1–80 characters.'; end if;
   if p_sticker_type = 'quiz' and (p_correct_option_index is null or p_correct_option_index < 0 or p_correct_option_index >= jsonb_array_length(v_options)) then
     raise exception 'Choose a valid correct quiz answer.';
