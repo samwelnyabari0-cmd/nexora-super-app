@@ -18,8 +18,10 @@ function storyFilterStyle(editor?: StoryEditorState | null): string | undefined 
     vivid: "saturate(1.45) contrast(1.08)",
     fade: "contrast(.88) brightness(1.08) saturate(.8)",
   };
-  const adjustments = `brightness(${100 + editor.adjustments.brightness}%) contrast(${100 + editor.adjustments.contrast}%) saturate(${100 + editor.adjustments.saturation}%) sepia(${Math.max(0, editor.adjustments.warmth) / 100})`;
-  return [presets[editor.filter], adjustments].filter(Boolean).join(" ");
+  const adjustments = editor.adjustments ?? { brightness: 0, contrast: 0, warmth: 0, saturation: 0 };
+  const filter = editor.filter ?? "original";
+  const adjustmentStyle = `brightness(${100 + adjustments.brightness}%) contrast(${100 + adjustments.contrast}%) saturate(${100 + adjustments.saturation}%) sepia(${Math.max(0, adjustments.warmth) / 100})`;
+  return [presets[filter], adjustmentStyle].filter(Boolean).join(" ");
 }
 
 function ago(value: string) {
