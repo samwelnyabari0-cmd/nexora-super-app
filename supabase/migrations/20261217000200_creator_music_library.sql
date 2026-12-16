@@ -54,7 +54,15 @@ grant select, insert on public.creator_music_reports to authenticated;
 drop policy if exists creator_music_tracks_read_available on public.creator_music_tracks;
 create policy creator_music_tracks_read_available on public.creator_music_tracks
   for select to authenticated
-  using (owner_id = (select auth.uid()) or (visibility = 'public' and status = 'active'));
+  using (
+    owner_id = (select auth.uid())
+    or (visibility = 'public' and status = 'active')
+    or exists (
+      select 1 from public.stories s
+      where s.editor_state -> 'music' ->> 'trackId' = creator_music_tracks.id::text
+        and public.can_view_story(s.id, (select auth.uid()))
+    )
+  );
 
 drop policy if exists creator_music_tracks_insert_own on public.creator_music_tracks;
 create policy creator_music_tracks_insert_own on public.creator_music_tracks
@@ -110,7 +118,14 @@ create policy creator_music_storage_read_authorized on storage.objects
       (storage.foldername(name))[1] = (select auth.uid())::text
       or exists (
         select 1 from public.creator_music_tracks t
-        where t.storage_key = name and t.visibility = 'public' and t.status = 'active'
+        where t.storage_key = name and (
+          (t.visibility = 'public' and t.status = 'active')
+          or exists (
+            select 1 from public.stories s
+            where s.editor_state -> 'music' ->> 'trackId' = t.id::text
+              and public.can_view_story(s.id, (select auth.uid()))
+          )
+        )
       )
     )
   );
