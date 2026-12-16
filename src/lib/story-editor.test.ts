@@ -14,6 +14,7 @@ describe("Story editor state", () => {
       audience: "everyone",
       replyPermission: "everyone",
       overlays: [],
+      interactiveStickers: [],
       music: null,
     });
   });
@@ -41,4 +42,17 @@ describe("Story editor state", () => {
     ];
     expect(normalizeStoryEditorState(state).overlays.map((item) => item.id)).toEqual(["valid"]);
   });
+  it("limits the number of interactive stickers per Story", () => {
+    const state = createDefaultStoryEditorState();
+    state.interactiveStickers = Array.from({ length: 6 }, (_, index) => ({
+      id: String(index),
+      type: "question",
+      prompt: "Question",
+      options: [],
+      correctOptionIndex: null,
+    }));
+    expect(validateStoryEditorState(state)).toContain("five interactive stickers");
+    expect(normalizeStoryEditorState(state).interactiveStickers).toHaveLength(5);
+  });
+
 });
