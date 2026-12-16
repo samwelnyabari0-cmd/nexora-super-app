@@ -112,7 +112,7 @@ function HighlightsPage() {
       thumbnail_storage_provider: post.thumbnail_storage_provider, thumbnail_storage_key: post.thumbnail_storage_key, caption: post.caption, sort_order: index,
     }));
     const storyRows = chosenStories.map((story, index) => ({
-      highlight_id: highlight.id, story_id: story.id, post_id: null, media_url: story.media_url, media_type: story.media_type,
+      highlight_id: highlight.id, post_id: null, media_url: story.media_url || "", media_type: story.media_type,
       media_storage_provider: story.media_storage_provider, media_storage_key: story.media_storage_key, caption: story.caption, sort_order: chosen.length + index,
     }));
     const uploadedKeys: string[] = [];
