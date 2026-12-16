@@ -198,15 +198,10 @@ function Reels() {
       void loadMediaUrl(item);
       return;
     }
-    const activeVideo = videoRefs.current.get(activeReelId);
     videoRefs.current.forEach((video, id) => { if (id !== activeReelId) video.pause(); });
-    if (!activeVideo) return;
-    activeVideo.muted = isMuted;
-    void activeVideo.play().then(() => setPlayBlockedId(null)).catch(() => {
-      // Do not silently mute when mobile autoplay with sound is blocked.
-      setPlayBlockedId(activeReelId);
-    });
-  }, [activeReelId, items, loadMediaUrl, isMuted]);
+    // NexoraVideoPlayer owns the active element's play/pause lifecycle. This
+    // effect only loads missing URLs and pauses every inactive Reel.
+  }, [activeReelId, items, loadMediaUrl]);
 
   function trackReelWatch(postId: string, video: HTMLVideoElement) {
     if (!user?.id) return;
