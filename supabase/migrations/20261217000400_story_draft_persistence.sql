@@ -1,4 +1,5 @@
 -- Extend existing private creator drafts to retain the complete Story editor session.
+update storage.buckets set public = false, file_size_limit = 262144000 where id = 'creator-drafts';
 alter table public.creator_drafts
   add column if not exists story_editor_state jsonb not null default '{}'::jsonb,
   add column if not exists story_audience text not null default 'everyone',
