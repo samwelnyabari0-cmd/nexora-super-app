@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Eye, Heart, Plus, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
-import { fetchStoryTray, markStoryViewed, sendStoryReply, type StoryGroup, type NexoraStory } from "@/lib/story-service";
+import { fetchStoryTray, markStoryViewed, sendStoryReply, type StoryGroup } from "@/lib/story-service";
 
 function ago(value: string) {
   const minutes = Math.max(1, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
@@ -115,7 +115,7 @@ export function NexoraStories() {
     else setSlide(Math.min(slide, remaining.length - 1));
   };
 
-  const sendReply = async (event: React.FormEvent) => {
+  const sendReply = async (event: FormEvent) => {
     event.preventDefault();
     if (!story || !user?.id || !reply.trim()) return;
     try { await sendStoryReply(supabase, story, user.id, reply); setReply(""); setPaused(false); toast.success("Reply sent."); }
