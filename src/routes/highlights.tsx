@@ -58,8 +58,9 @@ function HighlightsPage() {
       });
       return { ...post, preview };
     }));
-    setPosts(hydrated.filter((post) => Boolean(post.preview)));
-    setHighlights(((highlightResult.data ?? []) as Highlight[]).map((item) => ({ ...item, cover_preview: posts.find((post) => post.id === item.cover_post_id)?.preview })));
+    const availablePosts = hydrated.filter((post) => Boolean(post.preview));
+    setPosts(availablePosts);
+    setHighlights(((highlightResult.data ?? []) as Highlight[]).map((item) => ({ ...item, cover_preview: availablePosts.find((post) => post.id === item.cover_post_id)?.preview })));
     setLoading(false);
   };
 
