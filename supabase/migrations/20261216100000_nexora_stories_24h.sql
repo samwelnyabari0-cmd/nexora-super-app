@@ -115,3 +115,40 @@ create policy "Owners update highlight items" on public.highlight_items
     and (post_id is null or exists (select 1 from public.user_media_posts p where p.id = post_id and p.user_id = (select auth.uid())))
     and (story_id is null or exists (select 1 from public.stories s where s.id = story_id and s.user_id = (select auth.uid())))
   );
+
+-- Expose only the author fields needed by the tray without weakening profiles RLS.
+create or replace function public.get_active_stories_tray()
+returns table (
+  id uuid,
+  user_id uuid,
+  media_url text,
+  media_type text,
+  duration_ms integer,
+  caption text,
+  created_at timestamptz,
+  expires_at timestamptz,
+  author jsonb
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $stories$
+  select s.id, s.user_id, s.media_url, s.media_type, s.duration_ms,
+    s.caption, s.created_at, s.expires_at,
+    jsonb_build_object('id', p.id, 'handle', p.handle, 'avatar_url', p.avatar_url)
+  from public.stories s
+  join public.profiles p on p.id = s.user_id
+  where s.expires_at > now()
+    and (
+      s.user_id = auth.uid()
+      or coalesce(p.private_profile, false) = false
+      or exists (
+        select 1 from public.follows f
+        where f.follower_id = auth.uid() and f.following_id = s.user_id
+      )
+    )
+  order by s.created_at asc;
+$stories$;
+revoke all on function public.get_active_stories_tray() from public, anon;
+grant execute on function public.get_active_stories_tray() to authenticated;
