@@ -23,6 +23,7 @@ import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscove
 import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentLibrary";
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { goBackOrFallback } from "@/lib/navigation-history";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 
 const categories = [
   { label: "Home", icon: House, terms: [] as string[] },
@@ -321,7 +322,36 @@ function Videos() {
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
             <div className="aspect-video">
-              {active.mediaSrc && <video key={active.id} src={active.mediaSrc} poster={active.thumbnailSrc} controls autoPlay playsInline onError={(event) => void refreshItemUrl(active, "media", event.currentTarget.currentSrc)} onPlay={(event) => { if (user?.id) void recordUserMediaPostImpression(active.id, "videos"); const state = watchProgressRef.current.get(active.id) ?? { lastPingSecond: Math.floor(event.currentTarget.currentTime), lastPlaybackSecond: event.currentTarget.currentTime, completionRecorded: false }; state.lastPingSecond = Math.floor(event.currentTarget.currentTime); watchProgressRef.current.set(active.id, state); }} onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)} onEnded={() => { if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id); }} className="h-full w-full object-contain" /> }
+              {active.mediaSrc && (
+                <NexoraVideoPlayer
+                  key={active.id + active.mediaSrc}
+                  videoUrl={active.mediaSrc}
+                  posterUrl={active.thumbnailSrc}
+                  isActive
+                  autoPlay
+                  defaultMuted
+                  controls
+                  showMuteButton
+                  preload="metadata"
+                  onPlaybackError={(failedUrl) => void refreshItemUrl(active, "media", failedUrl)}
+                  onPlay={(event) => {
+                    if (user?.id) void recordUserMediaPostImpression(active.id, "videos");
+                    const state = watchProgressRef.current.get(active.id) ?? {
+                      lastPingSecond: Math.floor(event.currentTarget.currentTime),
+                      lastPlaybackSecond: event.currentTarget.currentTime,
+                      completionRecorded: false,
+                    };
+                    state.lastPingSecond = Math.floor(event.currentTarget.currentTime);
+                    watchProgressRef.current.set(active.id, state);
+                  }}
+                  onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)}
+                  onEnded={() => {
+                    if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id);
+                  }}
+                  onWatchMore={recommendations.length ? () => void openVideo(recommendations[0].id) : undefined}
+                  className="h-full w-full object-contain"
+                />
+              )}
             </div>
           </div>
           <div className="space-y-3">
