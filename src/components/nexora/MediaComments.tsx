@@ -4,6 +4,7 @@ import { MessageCircle, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
+import { Avatar } from "@/components/nexora/ui";
 
 type MediaComment = {
   id: string;
@@ -114,8 +115,7 @@ export function MediaComments({
           : comments.map((comment) => {
             const name = comment.display_name || comment.handle || "NEXORA User";
             return <article key={comment.id} className="flex items-start gap-3">
-              {comment.avatar_url ? <img src={comment.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" />
-                : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold">{name.slice(0, 1).toUpperCase()}</span>}
+              <Avatar name={name} src={comment.avatar_url} size={36} storyUserId={comment.user_id} />
               <div className="min-w-0 flex-1">
                 <p className="text-sm"><span className="mr-2 font-semibold">{name}</span>{comment.content}</p>
                 <time className="mt-1 block text-[11px] text-muted-foreground">{new Date(comment.created_at).toLocaleString()}</time>
