@@ -838,7 +838,6 @@ if (loading) {
         </div>
       </header>
 
-      <ProfileHighlightsRow profileId={profile.id} handle={profile.handle} isOwner={owner} />
       <section className="space-y-3 border-b border-slate-800 px-4 pb-3 pt-4">
         <ProfileIdentityHeader
           profile={{ displayName, handle: profile.handle, avatarUrl: profile.avatar_url }}
@@ -980,6 +979,7 @@ if (loading) {
         </div>
       </section>
 
+      <ProfileHighlightsRow profileId={profile.id} handle={profile.handle} isOwner={owner} />
       <div className="px-4 pt-3"><SuggestedAccounts variant="strip" /></div>
 
       {socialTab && (
