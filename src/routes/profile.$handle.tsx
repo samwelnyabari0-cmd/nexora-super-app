@@ -8,6 +8,7 @@ import {
   LockKeyhole,
   MessageCircle,
   MoreHorizontal,
+  Plus,
   Share2,
   Video,
 } from "lucide-react";
@@ -806,6 +807,12 @@ if (loading) {
             </span>
           )}
         </div>
+        <div className="flex shrink-0 items-center gap-1">
+        {owner && (
+          <button type="button" aria-label="Create" onClick={() => window.dispatchEvent(new Event("nexora:open-create"))} className="grid h-9 w-9 place-items-center rounded-full hover:bg-slate-800">
+            <Plus className="h-5 w-5" />
+          </button>
+        )}
         <details className="group relative">
           <summary
             aria-label="Profile menu"
@@ -827,6 +834,7 @@ if (loading) {
             </p>
           </div>
         </details>
+        </div>
       </header>
 
       <section className="space-y-3 border-b border-slate-800 px-4 pb-3 pt-4">

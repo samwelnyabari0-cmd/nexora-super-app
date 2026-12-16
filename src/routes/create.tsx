@@ -75,6 +75,23 @@ function Create() {
   const [dominantColor, setDominantColor] = useState("#171717");
   const [cover, setCover] = useState<Blob | null>(null);
   const [contentType, setContentType] = useState<ContentType>("post");
+  useEffect(() => {
+    let requested = "";
+    try {
+      requested = window.sessionStorage.getItem("nexora:create-type") ?? "";
+      window.sessionStorage.removeItem("nexora:create-type");
+    } catch { /* Continue with the default post composer. */ }
+    const supported: ContentType[] = ["reel", "video", "post", "story"];
+    if (supported.includes(requested as ContentType)) {
+      const selected = requested as ContentType;
+      setContentType(selected);
+      setMediaClassification({ contentType: selected === "story" ? "post" : selected, aspectRatio: null, durationSeconds: null });
+    } else if (requested === "edits") {
+      setContentType("reel");
+      setMediaClassification({ contentType: "reel", aspectRatio: null, durationSeconds: null });
+      setNote("Edits mode: choose a video to trim, add captions and select a cover.");
+    }
+  }, []);
   const [mediaClassification, setMediaClassification] = useState<UploadClassification>({ contentType: "post", aspectRatio: null, durationSeconds: null });
   const [note, setNote] = useState("");
   const [savingDraft, setSavingDraft] = useState(false);
