@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { useSession } from "@/lib/session";
 import { ensureStoryPresence, getStoryPresence, subscribeStoryPresence } from "@/lib/story-presence";
+
+const EMPTY_STORY_PRESENCE = { active: false, unseen: false };
 import { CircleDot } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -24,10 +26,10 @@ export function Avatar({
   const viewerId = user?.id;
   const subscribe = (listener: () => void) => subscribeStoryPresence(listener);
   const getSnapshot = () => getStoryPresence(viewerId, storyUserId ?? undefined);
-  const presence = useSyncExternalStore(subscribe, getSnapshot, () => ({ active: false, unseen: false }));
+  const presence = useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_STORY_PRESENCE);
 
   useEffect(() => {
-    if (viewerId && storyUserId && viewerId !== storyUserId) ensureStoryPresence(viewerId);
+    if (viewerId && storyUserId) ensureStoryPresence(viewerId);
   }, [viewerId, storyUserId]);
 
   const initials = name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
