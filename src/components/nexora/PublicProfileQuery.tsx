@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
+import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 
 type PublicProfileRecord = {
   id: string;
@@ -394,7 +395,16 @@ function handleMediaTouchEnd(
         const visiblePosts = (data ?? []).filter(
           (post: PublicPost) => isOwner || post.audience !== "private"
         );
-        setPosts(visiblePosts);
+        const hydratedPosts = await Promise.all(visiblePosts.map(async (post: PublicPost) => ({
+          ...post,
+          media_url: await resolvePostMediaAsset({
+            postId: post.id,
+            asset: "media",
+            value: post.media_url,
+            expiresIn: 3600,
+          }) ?? null,
+        })));
+        if (!cancelled) setPosts(hydratedPosts);
       }
 
       setPostsLoading(false);
