@@ -1,4 +1,4 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Home,
@@ -30,6 +30,12 @@ import {
   ShieldCheck,
   Clapperboard,
   Video,
+  Scissors,
+  CirclePlus,
+  Heart,
+  TrendingUp,
+  Megaphone,
+  X,
 } from "lucide-react";
 import { useWorkspace } from "@/features/core/workspace";
 import { Button } from "@/components/ui/button";
@@ -72,6 +78,8 @@ const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages",
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const isPublicProfile = path.startsWith("/profile/");
   const search = useRouterState({ select: (s) => s.location.search });
   const activeConversation = path === "/messages" && Boolean(
@@ -321,6 +329,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       void supabase.removeChannel(channel);
     };
   }, [user?.id]);
+  useEffect(() => {
+    const openCreate = () => setCreateSheetOpen(true);
+    window.addEventListener("nexora:open-create", openCreate);
+    return () => window.removeEventListener("nexora:open-create", openCreate);
+  }, []);
+
+  const selectCreateOption = (option: string) => {
+    setCreateSheetOpen(false);
+    if (option === "live") { void navigate({ to: "/live" }); return; }
+    if (option === "ad") { void navigate({ to: "/promote-content" }); return; }
+    if (option === "channel") { void navigate({ to: "/clubs" }); return; }
+    if (option === "highlights") { void navigate({ to: "/profile" }); return; }
+    try { window.sessionStorage.setItem("nexora:create-type", option); } catch { /* Storage may be unavailable. */ }
+    void navigate({ to: "/create" });
+  };
+
   const noticeCount = notices.filter((n) => !n.read).length + remoteUnread;
   const unread = conversations.reduce((a, c) => a + c.unread, 0);
 
@@ -476,14 +500,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             const active = to === "/" ? path === "/" : path.startsWith(to);
             if (to === "/create")
               return (
-                <Link
+                <button
                   key={to}
-                  to={to}
+                  type="button"
                   aria-label="Create"
+                  onClick={() => setCreateSheetOpen(true)}
                   className="bg-brand -mt-1 grid h-11 w-10 shrink-0 place-items-center rounded-2xl text-primary-foreground shadow-glow sm:w-11"
                 >
                   <PlusSquare className="h-5 w-5" />
-                </Link>
+                </button>
               );
             return (
               <Link
@@ -504,6 +529,45 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
       </nav>}
+      {createSheetOpen && (
+        <div
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/65 backdrop-blur-[1px] md:items-center md:p-4"
+          onClick={() => setCreateSheetOpen(false)}
+          data-testid="nexora-create-sheet-backdrop"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create"
+            className="w-full max-w-md animate-in slide-in-from-bottom duration-200 rounded-t-3xl border border-white/10 bg-[#16171D] pb-[max(env(safe-area-inset-bottom),1.25rem)] text-white shadow-2xl md:rounded-3xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex justify-center pt-3 pb-2"><span className="h-1 w-10 rounded-full bg-white/30" /></div>
+            <div className="flex items-center justify-center border-b border-white/10 px-5 pb-3">
+              <h2 className="text-center text-base font-bold tracking-tight">Create</h2>
+              <button type="button" onClick={() => setCreateSheetOpen(false)} aria-label="Close create menu" className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="h-4 w-4" /></button>
+            </div>
+            <div className="max-h-[75vh] divide-y divide-white/10 overflow-y-auto">
+              {([
+                { id: "reel", label: "Reel", Icon: Clapperboard },
+                { id: "video", label: "Video", Icon: Video },
+                { id: "edits", label: "Edits", Icon: Scissors, badge: "New" },
+                { id: "post", label: "Post", Icon: LayoutGrid },
+                { id: "story", label: "Story", Icon: CirclePlus },
+                { id: "highlights", label: "Highlights", Icon: Heart },
+                { id: "live", label: "Live", Icon: Radio },
+                { id: "ad", label: "Ad", Icon: TrendingUp },
+                { id: "channel", label: "Channel", Icon: Megaphone },
+              ] as const).map(({ id, label, Icon, ...meta }) => (
+                <button key={id} type="button" onClick={() => selectCreateOption(id)} className="flex w-full items-center justify-between px-5 py-3.5 text-left transition hover:bg-white/5 active:bg-white/10">
+                  <span className="flex items-center gap-4"><Icon className="h-6 w-6 text-white/90" strokeWidth={1.75} /><span className="text-[15px] font-medium">{label}</span></span>
+                  {"badge" in meta && meta.badge && <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-semibold">{meta.badge}</span>}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
