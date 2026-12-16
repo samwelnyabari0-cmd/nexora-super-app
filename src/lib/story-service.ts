@@ -23,12 +23,7 @@ export async function fetchStoryTray(
   supabase: SupabaseClient,
   currentUserId: string,
 ): Promise<StoryGroup[]> {
-  const nowIso = new Date().toISOString();
-  const { data, error } = await supabase
-    .from("stories")
-    .select("id,user_id,media_url,media_type,duration_ms,caption,created_at,expires_at,author:profiles!stories_user_id_fkey(id,handle,avatar_url)")
-    .gt("expires_at", nowIso)
-    .order("created_at", { ascending: true });
+  const { data, error } = await supabase.rpc("get_active_stories_tray");
   if (error) throw error;
   const stories = (data ?? []) as unknown as Omit<NexoraStory, "isSeen">[];
   if (!stories.length) return [];
