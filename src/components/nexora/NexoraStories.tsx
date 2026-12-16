@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { Eye, Heart, Plus, Send, Trash2, Volume2, VolumeX, X } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/lib/session";
+import { fetchStoryTray, markStoryViewed, sendStoryReply, type StoryGroup, type NexoraStory } from "@/lib/story-service";
+
+function ago(value: string) {
+  const minutes = Math.max(1, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
+  return minutes < 60 ? minutes + "m" : Math.floor(minutes / 60) + "h";
+}
+
+export function NexoraStories() {
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const [groups, setGroups] = useState<StoryGroup[]>([]);
+  const [activeGroup, setActiveGroup] = useState(-1);
+  const [slide, setSlide] = useState(0);
+  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [reply, setReply] = useState("");
+  const [viewers, setViewers] = useState<{ handle: string; avatar_url: string | null; viewed_at: string }[]>([]);
+  const [showViewers, setShowViewers] = useState(false);
+  const [videoDuration, setVideoDuration] = useState<number | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const pointerStart = useRef(0);
+  const group = groups[activeGroup];
+  const story = group?.stories[slide];
+
+  const refresh = useCallback(async () => {
+    if (!user?.id) { setGroups([]); return; }
+    try { setGroups(await fetchStoryTray(supabase, user.id)); }
+    catch (error) { console.warn("Stories could not be loaded:", error); }
+  }, [user?.id]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const close = useCallback(() => {
+    setActiveGroup(-1); setShowViewers(false); setPaused(false); setReply("");
+    void refresh();
+  }, [refresh]);
+
+  const openGroup = (index: number) => {
+    const firstUnseen = groups[index]?.stories.findIndex((item) => !item.isSeen) ?? -1;
+    setActiveGroup(index); setSlide(firstUnseen >= 0 ? firstUnseen : 0);
+    setProgress(0); setPaused(false); setShowViewers(false);
+  };
+
+  const next = useCallback(() => {
+    if (!group) return;
+    if (slide < group.stories.length - 1) { setSlide((n) => n + 1); setProgress(0); return; }
+    if (activeGroup < groups.length - 1) {
+      const nextGroup = groups[activeGroup + 1];
+      const first = nextGroup.stories.findIndex((item) => !item.isSeen);
+      setActiveGroup((n) => n + 1); setSlide(first >= 0 ? first : 0); setProgress(0); return;
+    }
+    close();
+  }, [group, slide, activeGroup, groups, close]);
+
+  const previous = () => {
+    if (slide > 0) { setSlide((n) => n - 1); setProgress(0); }
+    else if (activeGroup > 0) {
+      const prev = groups[activeGroup - 1];
+      setActiveGroup((n) => n - 1); setSlide(Math.max(0, prev.stories.length - 1)); setProgress(0);
+    } else setProgress(0);
+  };
+
+  useEffect(() => {
+    if (!story || !user?.id) return;
+    setProgress(0); setVideoDuration(null);
+    void markStoryViewed(supabase, story.id, user.id).then(() => {
+      setGroups((old) => old.map((g) => ({ ...g, stories: g.stories.map((s) => s.id === story.id ? { ...s, isSeen: true } : s), hasUnseen: g.stories.some((s) => s.id !== story.id && !s.isSeen) })));
+    }).catch((error) => console.warn("Story view was not recorded:", error));
+  }, [story?.id, user?.id]);
+
+  useEffect(() => {
+    if (!story || story.media_type === "video" || paused || showViewers) return;
+    const started = performance.now() - (progress / 100) * story.duration_ms;
+    let frame = 0;
+    const tick = (now: number) => {
+      const value = Math.min(100, ((now - started) / story.duration_ms) * 100);
+      setProgress(value);
+      if (value >= 100) next();
+      else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [story?.id, story?.duration_ms, story?.media_type, paused, showViewers, next]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (paused || showViewers) video.pause();
+    else void video.play().catch(() => undefined);
+  }, [paused, showViewers, story?.id]);
+
+  const openViewers = async () => {
+    if (!story || !group?.isOwn) return;
+    const { data, error } = await (supabase as any).from("story_views")
+      .select("viewed_at,viewer:profiles!story_views_viewer_id_fkey(handle,avatar_url)")
+      .eq("story_id", story.id).order("viewed_at", { ascending: false });
+    if (error) { toast.error("Could not load Story viewers."); return; }
+    setViewers((data ?? []).map((row: any) => ({ handle: row.viewer?.handle ?? "NEXORA user", avatar_url: row.viewer?.avatar_url ?? null, viewed_at: row.viewed_at })));
+    setShowViewers(true); setPaused(true);
+  };
+
+  const removeStory = async () => {
+    if (!story || !group?.isOwn) return;
+    const { error } = await (supabase as any).from("stories").delete().eq("id", story.id).eq("user_id", user?.id);
+    if (error) { toast.error("Could not delete this Story: " + error.message); return; }
+    toast.success("Story deleted.");
+    const remaining = group.stories.filter((item) => item.id !== story.id);
+    setGroups((old) => old.map((item, index) => index === activeGroup ? { ...item, stories: remaining } : item).filter((item) => item.stories.length));
+    if (!remaining.length) close();
+    else setSlide(Math.min(slide, remaining.length - 1));
+  };
+
+  const sendReply = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!story || !user?.id || !reply.trim()) return;
+    try { await sendStoryReply(supabase, story, user.id, reply); setReply(""); setPaused(false); toast.success("Reply sent."); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not send reply."); }
+  };
+
+  if (!user?.id) return null;
+  return <>
+    <section aria-label="Stories" className="-mx-4 mb-5 border-b border-border/70 px-4 pb-3">
+      <div className="no-scrollbar flex gap-3 overflow-x-auto">
+        <button type="button" onClick={() => navigate({ to: "/stories/create" })} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+          <span className="relative grid h-[68px] w-[68px] place-items-center rounded-full border-2 border-dashed border-primary/70 bg-muted text-primary">
+            {user.user_metadata?.avatar_url ? <img src={String(user.user_metadata.avatar_url)} alt="" className="h-full w-full rounded-full object-cover" /> : <span className="text-xl font-bold">{String(user.user_metadata?.full_name ?? user.email ?? "Y").slice(0,1).toUpperCase()}</span>}
+            <span className="absolute -bottom-0.5 -right-0.5 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground"><Plus className="h-3.5 w-3.5" /></span>
+          </span><span className="max-w-[68px] truncate text-[11px]">Your story</span>
+        </button>
+        {groups.filter((item) => !item.isOwn).map((item) => {
+          const index = groups.indexOf(item);
+          return <button key={item.user.id} type="button" onClick={() => openGroup(index)} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5">
+            <span className={"h-[68px] w-[68px] rounded-full p-[2.5px] " + (item.hasUnseen ? "bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600" : "bg-muted-foreground/40")}>
+              <img src={item.user.avatar_url ?? ""} alt="" className="h-full w-full rounded-full border-[2.5px] border-background object-cover" />
+            </span><span className={"max-w-[68px] truncate text-[11px] " + (item.hasUnseen ? "font-semibold" : "text-muted-foreground")}>{item.user.handle}</span>
+          </button>;
+        })}
+        {groups.find((item) => item.isOwn)?.stories.length ? <button type="button" onClick={() => openGroup(groups.findIndex((item) => item.isOwn))} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5"><span className={"h-[68px] w-[68px] rounded-full p-[2.5px] " + (groups.find((item) => item.isOwn)?.hasUnseen ? "bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600" : "bg-muted-foreground/40")}><span className="grid h-full w-full place-items-center rounded-full border-[2.5px] border-background bg-muted text-xs">You</span></span><span className="text-[11px]">Your story</span></button> : null}
+      </div>
+    </section>
+
+    {story && group && <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black text-white" role="dialog" aria-modal="true" aria-label="Story viewer">
+      <div className="relative flex h-[100dvh] w-full max-w-lg flex-col overflow-hidden bg-black sm:h-[min(92dvh,850px)] sm:rounded-2xl">
+        <div className={"absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/80 to-transparent px-3 pb-5 pt-3 " + (paused ? "opacity-0" : "")}>
+          <div className="mb-3 flex gap-1">{group.stories.map((item, index) => <div key={item.id} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/35"><div className="h-full bg-white" style={{ width: index < slide ? "100%" : index === slide ? progress + "%" : "0%" }} /></div>)}</div>
+          <div className="flex items-center gap-2"><img src={group.user.avatar_url ?? ""} alt="" className="h-8 w-8 rounded-full object-cover" /><span className="text-xs font-semibold">{group.user.handle}</span><span className="text-xs text-white/70">{ago(story.created_at)}</span><span className="flex-1" />
+            {story.media_type === "video" && <button type="button" onClick={() => setMuted((v) => !v)} aria-label={muted ? "Unmute video" : "Mute video"}>{muted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</button>}
+            <button type="button" onClick={close} aria-label="Close Stories"><X className="h-6 w-6" /></button>
+          </div>
+        </div>
+        <div className="relative flex min-h-0 flex-1 items-center justify-center" onPointerDown={() => { pointerStart.current = Date.now(); setPaused(true); }} onPointerUp={() => setPaused(false)} onPointerCancel={() => setPaused(false)} onClick={(event) => { if (Date.now() - pointerStart.current > 250) return; const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX - rect.left < rect.width * .3) previous(); else next(); }}>
+          {story.media_type === "video" ? <video key={story.id} ref={videoRef} src={story.media_url} autoPlay playsInline muted={muted} onLoadedMetadata={(event) => setVideoDuration(event.currentTarget.duration)} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration * 100); }} onEnded={next} className="h-full w-full object-contain" /> : <img src={story.media_url} alt={story.caption ?? "Story"} className="h-full w-full object-contain" />}
+          {story.caption && <p className="pointer-events-none absolute bottom-24 mx-5 rounded-xl bg-black/50 px-3 py-2 text-center text-sm">{story.caption}</p>}
+        </div>
+        <div className={"absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-4 pb-5 pt-8 " + (paused ? "opacity-0" : "")}>
+          {group.isOwn ? <div className="flex items-center justify-between"><button type="button" onClick={() => void openViewers()} className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs"><Eye className="h-4 w-4" /> Viewers</button><button type="button" onClick={() => void removeStory()} aria-label="Delete Story" className="rounded-full bg-white/15 p-2 text-rose-300"><Trash2 className="h-4 w-4" /></button></div> :
+            <form onSubmit={sendReply} className="flex items-center gap-2"><input value={reply} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)} onChange={(event) => setReply(event.target.value)} maxLength={1000} placeholder={"Reply to " + group.user.handle + "..."} className="min-w-0 flex-1 rounded-full border border-white/50 bg-black/30 px-4 py-2.5 text-sm text-white outline-none placeholder:text-white/70" /><button type="button" onClick={() => toast("Heart reaction sent soon")} aria-label="Heart reaction" className="p-1"><Heart className="h-6 w-6" /></button><button type="submit" disabled={!reply.trim()} aria-label="Send reply" className="p-1 text-violet-300 disabled:opacity-40"><Send className="h-5 w-5" /></button></form>}
+        </div>
+        {showViewers && <div className="absolute inset-0 z-40 flex items-end bg-black/50" onClick={() => { setShowViewers(false); setPaused(false); }}><section className="max-h-[65%] w-full overflow-y-auto rounded-t-2xl bg-zinc-950 p-4" onClick={(event) => event.stopPropagation()}><div className="mb-3 flex items-center justify-between"><h3 className="font-semibold">Seen by {viewers.length}</h3><button type="button" onClick={() => { setShowViewers(false); setPaused(false); }} aria-label="Close viewers"><X className="h-5 w-5" /></button></div>{viewers.map((viewer, index) => <div key={viewer.handle + index} className="flex items-center gap-3 border-b border-white/10 py-2"><img src={viewer.avatar_url ?? ""} alt="" className="h-9 w-9 rounded-full bg-zinc-800 object-cover" /><span className="text-sm">{viewer.handle}</span><span className="ml-auto text-xs text-white/50">{ago(viewer.viewed_at)}</span></div>)}</section></div>}
+      </div>
+    </div>}
+  </>;
+}
