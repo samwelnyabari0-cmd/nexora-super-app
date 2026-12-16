@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Globe, Lock, MessageCircle, Plus, Radio, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,21 +17,38 @@ function ChannelsPage() {
   const navigate = useNavigate();
   const [channels, setChannels] = useState<Channel[]>([]);
   const [showCreate, setShowCreate] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const requestId = useRef(0);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState({ name: "", description: "", avatar_url: "", avatar_icon: "📣", is_public: true, allow_member_replies: false });
   const ownChannel = channels.find((channel) => channel.owner_id === user?.id) ?? null;
+  const discoverChannels = channels.filter((channel) => channel.owner_id !== user?.id);
 
-  const refresh = async () => {
-    setLoading(true);
-    const { data, error } = await (supabase as any).from("channels")
-      .select("id,owner_id,name,description,avatar_url,avatar_icon,is_public,allow_member_replies,created_at")
-      .order("created_at", { ascending: false }).limit(100);
-    if (error) toast.error("Channels could not be loaded: " + error.message);
-    setChannels((data ?? []) as Channel[]);
-    setLoading(false);
-  };
-  useEffect(() => { void refresh(); }, [user?.id]);
+  const refresh = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+    try {
+      const { data, error } = await (supabase as any).from("channels")
+        .select("id,owner_id,name,description,avatar_url,avatar_icon,is_public,allow_member_replies,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (currentRequest !== requestId.current) return;
+      if (error) {
+        toast.error("Channels could not be loaded: " + error.message);
+        return;
+      }
+      if (Array.isArray(data)) setChannels(data as Channel[]);
+    } catch {
+      if (currentRequest === requestId.current) {
+        toast.error("Channels could not be loaded. Please try again.");
+      }
+    } finally {
+      if (currentRequest === requestId.current) setInitialLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    return () => { requestId.current += 1; };
+  }, [refresh, user?.id]);
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -52,7 +69,7 @@ function ChannelsPage() {
   };
 
   return <main className="mx-auto min-h-[80vh] max-w-3xl space-y-5 p-4 pb-24">
-    <header className="flex items-center gap-3"><Link to="/profile" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to profile"><ArrowLeft className="h-4 w-4" /></Link><div className="min-w-0 flex-1"><h1 className="text-lg font-bold">Broadcast Channels</h1><p className="text-xs text-muted-foreground">Follow creators, get updates and build a community.</p></div>{!ownChannel && <Button size="sm" onClick={() => setShowCreate((v) => !v)}><Plus className="mr-1.5 h-4 w-4" />Create</Button>}</header>
+    <header className="flex min-w-0 items-center gap-3"><Link to="/profile" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to profile"><ArrowLeft className="h-4 w-4" /></Link><div className="min-w-0 flex-1"><h1 className="whitespace-nowrap text-lg font-bold">Broadcast Channels</h1><p className="text-xs text-muted-foreground">Follow creators, get updates and build a community.</p></div>{!ownChannel && <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setShowCreate((v) => !v)}><Plus className="mr-1.5 h-4 w-4" />Create</Button>}</header>
 
     {ownChannel && <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-500/30 bg-violet-500/10 p-3"><div className="min-w-0"><p className="text-sm font-semibold">Your channel is active</p><p className="truncate text-xs text-muted-foreground">{ownChannel.name} · one channel per account</p></div><Link to="/channels/$channelId" params={{ channelId: ownChannel.id }} reloadDocument className="relative z-10 shrink-0 rounded-full bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white">Manage</Link></div>}
 
@@ -70,12 +87,12 @@ function ChannelsPage() {
       </form>
     </section>}
 
-    <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-semibold">Discover channels</h2><span className="text-xs text-muted-foreground">{channels.length} channels</span></div>
-      {loading ? <p className="py-10 text-center text-sm text-muted-foreground">Loading channels…</p> : channels.length ? <div className="space-y-2">{channels.map((channel) => <Link key={channel.id} to="/channels/$channelId" params={{ channelId: channel.id }} reloadDocument className="relative z-10 flex items-center gap-3 rounded-2xl border bg-card p-3 transition hover:bg-muted/50">
+    <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-semibold">Discover channels</h2><span className="text-xs text-muted-foreground">{discoverChannels.length} channels</span></div>
+      {initialLoading && channels.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Loading channels…</p> : discoverChannels.length ? <div className="space-y-2">{discoverChannels.map((channel) => <Link key={channel.id} to="/channels/$channelId" params={{ channelId: channel.id }} reloadDocument className="relative z-10 flex items-center gap-3 rounded-2xl border bg-card p-3 transition hover:bg-muted/50">
         <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatar_icon || "📣"}</span>}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{channel.name}</p><p className="line-clamp-2 text-xs text-muted-foreground">{channel.description || "Creator updates and community posts."}</p><p className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">{channel.is_public ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}{channel.is_public ? "Public" : "Private"}{channel.allow_member_replies ? " · Member replies" : " · Creator posts"}{user?.id === channel.owner_id ? " · Your channel" : ""}</p></div>
         {user?.id === channel.owner_id ? <span className="rounded-full border px-2.5 py-1 text-xs font-medium">Your channel</span> : <Users className="h-4 w-4 shrink-0 text-muted-foreground" />}
-      </Link>)}</div> : <div className="rounded-2xl border border-dashed p-8 text-center"><Radio className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><p className="text-sm font-medium">No channels yet</p><p className="mt-1 text-xs text-muted-foreground">Create the first Nexora broadcast channel.</p></div>}
+      </Link>)}</div> : <div className="rounded-2xl border border-dashed p-8 text-center"><Radio className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><p className="text-sm font-medium">No channels yet</p><p className="mt-1 text-xs text-muted-foreground">Be the first to discover a creator channel on Nexora.</p></div>}
     </section>
   </main>;
 }
