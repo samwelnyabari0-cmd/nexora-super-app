@@ -5,6 +5,7 @@ export type ProfileIdentity = {
   displayName: string;
   handle?: string | null;
   avatarUrl?: string | null;
+  userId?: string | null;
 };
 
 export type ProfileIdentityCounts = {
@@ -58,7 +59,7 @@ export function ProfileIdentityHeader({
     <section className="min-w-0 space-y-3" data-profile-owner={isOwner ? "true" : "false"}>
       <div className="flex min-w-0 items-center gap-4">
         <div className="shrink-0">
-          {avatarSlot ?? <Avatar name={profile.displayName} src={profile.avatarUrl} size={80} ring />}
+          {avatarSlot ?? <Avatar name={profile.displayName} src={profile.avatarUrl} size={80} ring storyUserId={profile.userId} />}
         </div>
         <div className={`grid min-w-0 flex-1 ${hasPosts ? "grid-cols-3" : "grid-cols-2"} gap-2 sm:gap-3`}>
           {hasPosts && <Count label="Posts" value={counts.posts ?? 0} />}
