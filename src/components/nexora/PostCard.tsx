@@ -45,6 +45,7 @@ import { profilePathForUser } from "@/lib/profile-navigation";
 import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
 import { CaptionField, CaptionText, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 import { CollabCoauthorLine } from "@/components/nexora/CollabCoauthorLine";
+import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import {
   registerFeedVideo,
   requestFeedVideoPlayback,
@@ -355,12 +356,23 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           marginInline: "auto",
           maxHeight: "78svh",
         }}>
-          <video ref={videoRef} src={displayedMediaSource} poster={post.thumbnailUrl} onPlay={(event) => {
-            setVideoEnded(false);
-            if (user?.id) { void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource); void recordUserMediaPostImpression(post.mediaPostId || post.id, analyticsSource); }
-            lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
-            lastPlaybackSecond.current = event.currentTarget.currentTime;
-          }}
+          <NexoraVideoPlayer
+            ref={videoRef}
+            videoUrl={displayedMediaSource}
+            posterUrl={post.thumbnailUrl}
+            isActive={false}
+            autoPlay={false}
+            muted={videoMuted}
+            showMuteButton={false}
+            controls
+            loop={post.kind !== "short"}
+            preload="none"
+            onPlay={(event) => {
+              setVideoEnded(false);
+              if (user?.id) { void recordUserMediaPostView(post.mediaPostId || post.id, analyticsSource); void recordUserMediaPostImpression(post.mediaPostId || post.id, analyticsSource); }
+              lastWatchPingSecond.current = Math.floor(event.currentTarget.currentTime);
+              lastPlaybackSecond.current = event.currentTarget.currentTime;
+            }}
             onTimeUpdate={(event) => {
               const video = event.currentTarget;
               const trackedPostId = post.mediaPostId || post.id;
@@ -390,8 +402,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               }
               lastPlaybackSecond.current = video.currentTime;
             }}
-            onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
-            playsInline loop={post.kind !== "short"} controls muted={videoMuted} preload="none"
+            onPlaybackError={refreshMediaUrl}
             onEnded={() => { if (post.kind === "short") setVideoEnded(true); }}
             onClick={(event) => {
               const video = event.currentTarget;
@@ -403,7 +414,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
               objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
               transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
-            }} />
+            }}
+          />
           <button type="button" onClick={() => setVideoMuted((muted) => !muted)}
             aria-label={videoMuted ? "Unmute video" : "Mute video"}
             className="feed-video-mute-control absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-black/75 text-white shadow-lg backdrop-blur focus-visible:ring-2 focus-visible:ring-white">
