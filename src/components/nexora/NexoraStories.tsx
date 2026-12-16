@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { fetchStoryTray, markStoryViewed, sendStoryReply, type StoryGroup } from "@/lib/story-service";
+import { StoryStickerViewer } from "@/components/nexora/story-editor/StoryStickerViewer";
 
 function ago(value: string) {
   const minutes = Math.max(1, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
@@ -24,6 +25,8 @@ export function NexoraStories() {
   const [viewers, setViewers] = useState<{ handle: string; avatar_url: string | null; viewed_at: string }[]>([]);
   const [showViewers, setShowViewers] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const musicRef = useRef<HTMLAudioElement>(null);
+  const [musicUrl, setMusicUrl] = useState<string | null>(null);
   const pointerStart = useRef(0);
   const group = groups[activeGroup];
   const story = group?.stories[slide];
@@ -97,6 +100,42 @@ export function NexoraStories() {
     else void video.play().catch(() => undefined);
   }, [paused, showViewers, story?.id]);
 
+  useEffect(() => {
+    const trackId = story?.editor_state?.music?.trackId;
+    let active = true;
+    setMusicUrl(null);
+    if (!trackId) return () => { active = false; };
+    const loadMusic = async () => {
+      const { data: track, error } = await (supabase as any)
+        .from("creator_music_tracks")
+        .select("storage_key")
+        .eq("id", trackId)
+        .maybeSingle();
+      if (error || !track?.storage_key) return;
+      const { data: signed, error: signedError } = await supabase.storage
+        .from("creator-music")
+        .createSignedUrl(track.storage_key, 60 * 60);
+      if (!signedError && active) setMusicUrl(signed.signedUrl);
+    };
+    void loadMusic();
+    return () => { active = false; };
+  }, [story?.id, story?.editor_state?.music?.trackId]);
+
+  useEffect(() => {
+    const audio = musicRef.current;
+    if (!audio || !story?.editor_state?.music) return;
+    audio.volume = story.editor_state.music.volume;
+    if (paused || showViewers) audio.pause();
+    else void audio.play().catch(() => undefined);
+  }, [paused, showViewers, story?.id, musicUrl, story?.editor_state?.music?.volume]);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.volume = story?.editor_state?.originalAudioVolume ?? 1;
+      videoRef.current.muted = muted;
+    }
+  }, [muted, story?.id, story?.editor_state?.originalAudioVolume]);
+
   const openViewers = async () => {
     if (!story || !group?.isOwn) return;
     const { data, error } = await (supabase as any).rpc("get_story_viewers", { p_story_id: story.id });
@@ -157,7 +196,10 @@ export function NexoraStories() {
           </div>
         </div>
         <div className="relative flex min-h-0 flex-1 items-center justify-center" onPointerDown={() => { pointerStart.current = Date.now(); setPaused(true); }} onPointerUp={() => setPaused(false)} onPointerCancel={() => setPaused(false)} onClick={(event) => { if (Date.now() - pointerStart.current > 250) return; const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX - rect.left < rect.width * .3) previous(); else next(); }}>
-          {story.media_type === "video" ? <video key={story.id} ref={videoRef} src={story.media_url} autoPlay playsInline muted={muted} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration * 100); }} onEnded={next} className="h-full w-full object-contain" /> : <img src={story.media_url} alt={story.caption ?? "Story"} className="h-full w-full object-contain" />}
+          {story.media_type === "video" ? <video key={story.id} ref={videoRef} src={story.media_url} autoPlay playsInline muted={muted} style={{ filter: story.editor_state ? `brightness(${100 + story.editor_state.adjustments.brightness}%) contrast(${100 + story.editor_state.adjustments.contrast}%) saturate(${100 + story.editor_state.adjustments.saturation}%) sepia(${Math.max(0, story.editor_state.adjustments.warmth) / 100})` : undefined }} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration * 100); }} onEnded={next} className="h-full w-full object-contain" /> : <img src={story.media_url} alt={story.caption ?? "Story"} className="h-full w-full object-contain" style={{ filter: story.editor_state ? `brightness(${100 + story.editor_state.adjustments.brightness}%) contrast(${100 + story.editor_state.adjustments.contrast}%) saturate(${100 + story.editor_state.adjustments.saturation}%) sepia(${Math.max(0, story.editor_state.adjustments.warmth) / 100})` : undefined }} />}
+          {story.editor_state?.overlays?.map((overlay) => <span key={overlay.id} className="pointer-events-none absolute max-w-[85%] rounded-lg bg-black/40 px-3 py-2 text-center text-xl font-bold text-white" style={{ left: `${overlay.x * 100}%`, top: `${overlay.y * 100}%`, transform: `translate(-50%, -50%) rotate(${overlay.rotation}deg) scale(${overlay.scale})` }}>{overlay.text}</span>)}
+          {story.editor_state?.music && musicUrl && <audio key={story.id} ref={musicRef} src={musicUrl} preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = story.editor_state?.music?.startMs ? story.editor_state.music.startMs / 1000 : 0; event.currentTarget.volume = story.editor_state?.music?.volume ?? 0.8; }} onTimeUpdate={(event) => { const audio = event.currentTarget; const music = story.editor_state?.music; if (music && audio.currentTime >= (music.startMs + music.durationMs) / 1000) { audio.currentTime = music.startMs / 1000; void audio.play().catch(() => undefined); } }} className="hidden" />}
+          <StoryStickerViewer key={story.id} storyId={story.id} ownerId={story.user_id} viewerId={user.id} />
           {story.caption && <p className="pointer-events-none absolute bottom-24 mx-5 rounded-xl bg-black/50 px-3 py-2 text-center text-sm">{story.caption}</p>}
         </div>
         <div className={"absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent px-4 pb-5 pt-8 " + (paused ? "opacity-0" : "")}>
