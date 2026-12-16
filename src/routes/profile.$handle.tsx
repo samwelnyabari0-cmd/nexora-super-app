@@ -21,6 +21,7 @@ import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import { PublicProfileTabs } from "@/components/nexora/PublicProfileTabs";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
+import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
@@ -837,6 +838,7 @@ if (loading) {
         </div>
       </header>
 
+      <ProfileHighlightsRow profileId={profile.id} handle={profile.handle} isOwner={owner} />
       <section className="space-y-3 border-b border-slate-800 px-4 pb-3 pt-4">
         <ProfileIdentityHeader
           profile={{ displayName, handle: profile.handle, avatarUrl: profile.avatar_url }}
