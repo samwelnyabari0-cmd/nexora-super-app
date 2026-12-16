@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Activity, BookOpen, Bookmark, Eye, Heart, Play, Repeat2, Share2, Video, RefreshCw, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
+import { resolvePostMediaPreview } from "@/lib/post-media-resolver";
 import { recordUserMediaPostView } from "@/lib/post-views";
 import { useSession } from "@/lib/session";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
@@ -34,19 +34,6 @@ type AcademyCommunityItem = {
   thumbnailSrc?: string;
 };
 
-async function resolveAsset(
-  item: AcademyCommunityItem,
-  asset: "media" | "thumbnail",
-): Promise<string | undefined> {
-  const provider = asset === "media" ? item.media_storage_provider : item.thumbnail_storage_provider;
-  const value = asset === "media" ? item.media_url : item.thumbnail_url;
-  const key = asset === "media" ? item.media_storage_key : item.thumbnail_storage_key;
-  if (provider === "r2") return getFreshR2MediaPlaybackUrl(item.id, asset);
-  if (!value) return undefined;
-  if (value.startsWith("http://") || value.startsWith("https://")) return value;
-  const { data, error } = await supabase.storage.from("post-media").createSignedUrl(key || value, 900);
-  return error ? undefined : data?.signedUrl ?? undefined;
-}
 
 const formatCount = (value: number) => Number(value ?? 0).toLocaleString();
 
@@ -81,8 +68,20 @@ export function AcademyCommunityFeed() {
       if (!active) return;
       if (queryError) throw queryError;
       const hydrated = await Promise.all(((data ?? []) as AcademyCommunityItem[]).map(async (item) => {
-        const [mediaSrc, thumbnailSrc] = await Promise.all([resolveAsset(item, "media"), resolveAsset(item, "thumbnail")]);
-        return { ...item, mediaSrc, thumbnailSrc };
+        const resolved = await resolvePostMediaPreview({
+          postId: item.id,
+          mediaUrl: item.media_url,
+          mediaStorageKey: item.media_storage_key,
+          mediaStorageProvider: item.media_storage_provider,
+          thumbnailUrl: item.thumbnail_url,
+          thumbnailStorageKey: item.thumbnail_storage_key,
+          thumbnailStorageProvider: item.thumbnail_storage_provider,
+        });
+        return {
+          ...item,
+          mediaSrc: resolved.mediaSrc,
+          thumbnailSrc: resolved.thumbnailSrc || resolved.mediaSrc,
+        };
       }));
       if (active) setItems(hydrated);
     })().catch((cause) => {
