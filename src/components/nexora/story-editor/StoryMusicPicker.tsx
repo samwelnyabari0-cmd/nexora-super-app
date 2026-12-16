@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,7 +25,7 @@ export function StoryMusicPicker({ userId, selectedTrackId, onSelect }: Props) {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(true);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
       setTracks(await listCreatorMusicTracks());
@@ -34,9 +34,9 @@ export function StoryMusicPicker({ userId, selectedTrackId, onSelect }: Props) {
     } finally {
       setRefreshing(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { void refresh(); }, [userId]);
+  useEffect(() => { void refresh(); }, [refresh, userId]);
 
   const chooseTrack = (track: CreatorMusicTrack) => {
     onSelect({
