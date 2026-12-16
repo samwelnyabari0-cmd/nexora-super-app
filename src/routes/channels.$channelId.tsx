@@ -51,7 +51,7 @@ function ChannelPage() {
     const isMember = Boolean(member);
     setJoined(isMember);
     setRole(member?.role ?? "member");
-    if (user?.id && !isMember && (data.is_public || invite)) {
+    if (user?.id && !isMember && invite) {
       const { error: joinError } = await (supabase as any).rpc("join_channel_with_invite", {
         p_channel_id: channelId, p_invite_code: invite || null,
       });
