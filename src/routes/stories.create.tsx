@@ -60,11 +60,9 @@ function CreateStory() {
     });
     latestDraftSnapshotRef.current = snapshot;
     const timer = window.setTimeout(async () => {
-      if (draftSaveInFlightRef.current) {
-        setAutosaveRevision((revision) => revision + 1);
-        return;
-      }
+      if (draftSaveInFlightRef.current) return;
       draftSaveInFlightRef.current = true;
+      let savedSuccessfully = false;
       setDraftSaving(true);
       try {
         const saved = await saveStoryDraft({
@@ -77,13 +75,14 @@ function CreateStory() {
         });
         draftRef.current = saved;
         lastSavedDraftSnapshotRef.current = snapshot;
+        savedSuccessfully = true;
         setDrafts(await listStoryDrafts(user.id));
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Story draft autosave failed.");
       } finally {
         draftSaveInFlightRef.current = false;
         setDraftSaving(false);
-        if (latestDraftSnapshotRef.current !== lastSavedDraftSnapshotRef.current) {
+        if (savedSuccessfully && latestDraftSnapshotRef.current !== lastSavedDraftSnapshotRef.current) {
           setAutosaveRevision((revision) => revision + 1);
         }
       }
