@@ -98,11 +98,9 @@ export function NexoraStories() {
 
   const openViewers = async () => {
     if (!story || !group?.isOwn) return;
-    const { data, error } = await (supabase as any).from("story_views")
-      .select("viewed_at,viewer:profiles!story_views_viewer_id_fkey(handle,avatar_url)")
-      .eq("story_id", story.id).order("viewed_at", { ascending: false });
+    const { data, error } = await (supabase as any).rpc("get_story_viewers", { p_story_id: story.id });
     if (error) { toast.error("Could not load Story viewers."); return; }
-    setViewers((data ?? []).map((row: any) => ({ handle: row.viewer?.handle ?? "NEXORA user", avatar_url: row.viewer?.avatar_url ?? null, viewed_at: row.viewed_at })));
+    setViewers((data ?? []).map((row: any) => ({ handle: row.handle ?? "NEXORA user", avatar_url: row.avatar_url ?? null, viewed_at: row.viewed_at })));
     setShowViewers(true); setPaused(true);
   };
 
