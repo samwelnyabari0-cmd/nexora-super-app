@@ -16,7 +16,7 @@ export async function uploadAccountStorageFile(
   options: UploadOptions = {},
 ): Promise<void> {
   const trackDailyUsage = options.skipDailyLimit !== true;
-  const dailyProvider = bucket === "post-media" ? "supabase" : bucket;
+  const dailyProvider = bucket === "post-media" || bucket === "creator-music" ? "supabase" : bucket;
 
   if (trackDailyUsage) {
     const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
