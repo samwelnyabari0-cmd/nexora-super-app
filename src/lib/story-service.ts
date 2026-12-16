@@ -8,6 +8,7 @@ export type NexoraStory = {
   media_type: "image" | "video";
   duration_ms: number;
   caption: string | null;
+  editor_state?: StoryEditorState | null;
   created_at: string;
   expires_at: string;
   author: { id: string; handle: string; avatar_url: string | null } | null;
