@@ -97,3 +97,21 @@ create index if not exists idx_highlight_items_story on public.highlight_items(s
 grant select, insert, delete on public.stories to authenticated;
 grant select, insert on public.story_views to authenticated;
 grant select, insert on public.story_replies to authenticated;
+
+-- Only allow a Highlight owner to attach their own archived Stories.
+drop policy if exists "Owners create highlight items" on public.highlight_items;
+create policy "Owners create highlight items" on public.highlight_items
+  for insert to authenticated with check (
+    exists (select 1 from public.profile_highlights h where h.id = highlight_id and h.user_id = (select auth.uid()))
+    and (post_id is null or exists (select 1 from public.user_media_posts p where p.id = post_id and p.user_id = (select auth.uid())))
+    and (story_id is null or exists (select 1 from public.stories s where s.id = story_id and s.user_id = (select auth.uid())))
+  );
+drop policy if exists "Owners update highlight items" on public.highlight_items;
+create policy "Owners update highlight items" on public.highlight_items
+  for update to authenticated
+  using (exists (select 1 from public.profile_highlights h where h.id = highlight_id and h.user_id = (select auth.uid())))
+  with check (
+    exists (select 1 from public.profile_highlights h where h.id = highlight_id and h.user_id = (select auth.uid()))
+    and (post_id is null or exists (select 1 from public.user_media_posts p where p.id = post_id and p.user_id = (select auth.uid())))
+    and (story_id is null or exists (select 1 from public.stories s where s.id = story_id and s.user_id = (select auth.uid())))
+  );
