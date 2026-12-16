@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Heart, Plus, Video, X, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Heart, Plus, Video, X, ChevronLeft, ChevronRight, Pencil, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 
@@ -80,6 +80,7 @@ export function ProfileHighlightsRow({ profileId, handle, isOwner }: { profileId
         <p className="max-w-[85%] text-sm">{currentItem.caption || ""}</p>
         {currentItem.media_type === "video" && <Video className="h-5 w-5 shrink-0" />}
         {currentItem.post_id && handle && <Link to="/profile/$handle" params={{ handle }} search={{ post: currentItem.post_id }} className="shrink-0 text-xs font-semibold text-violet-300">Open post</Link>}
+        {!isOwner && <Link to="/messages" search={{ recipient: profileId, returnTo: `/u/${profileId}`, prompt: "" }} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-2 text-xs font-semibold text-white"><MessageCircle className="h-3.5 w-3.5" />Reply</Link>}
       </div>
     </div>}
   </>;
