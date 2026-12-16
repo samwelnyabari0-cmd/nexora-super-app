@@ -46,7 +46,7 @@ describe("Story editor state", () => {
     const state = createDefaultStoryEditorState();
     state.interactiveStickers = Array.from({ length: 6 }, (_, index) => ({
       id: String(index),
-      type: "question",
+      type: "question" as const,
       prompt: "Question",
       options: [],
       correctOptionIndex: null,
