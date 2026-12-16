@@ -51,7 +51,7 @@ describe("Story editor state", () => {
       options: [],
       correctOptionIndex: null,
     }));
-    expect(validateStoryEditorState(state)).toContain("five interactive stickers");
+    expect(validateStoryEditorState(state)).toContain("5 interactive stickers");
     expect(normalizeStoryEditorState(state).interactiveStickers).toHaveLength(5);
   });
 
