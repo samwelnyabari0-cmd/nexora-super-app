@@ -72,7 +72,6 @@ export function StoryStickerViewer({ storyId, ownerId, viewerId }: Props) {
       if (error) throw error;
       setMyResponses((current) => ({ ...current, [sticker.id]: data }));
       if (sticker.sticker_type !== "question") {
-        setResults((current) => ({ ...current, [sticker.id]: awaitResultsPlaceholder }));
         const counts = await fetchStoryStickerResults(sticker.id);
         setResults((current) => ({ ...current, [sticker.id]: counts }));
       }
@@ -85,7 +84,7 @@ export function StoryStickerViewer({ storyId, ownerId, viewerId }: Props) {
   };
 
   if (!stickers.length) return null;
-  return <div className="absolute inset-x-3 bottom-28 z-10 mx-auto max-h-56 max-w-md space-y-2 overflow-y-auto">
+  return <div onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} className="absolute inset-x-3 bottom-28 z-10 mx-auto max-h-56 max-w-md space-y-2 overflow-y-auto">
     {stickers.map((sticker) => {
       const mine = myResponses[sticker.id];
       const counts = results[sticker.id] ?? [];
@@ -112,4 +111,3 @@ export function StoryStickerViewer({ storyId, ownerId, viewerId }: Props) {
   </div>;
 }
 
-const awaitResultsPlaceholder: StoryStickerResult[] = [];
