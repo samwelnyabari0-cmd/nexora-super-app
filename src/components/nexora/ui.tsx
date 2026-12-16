@@ -49,18 +49,18 @@ export function Avatar({
     ? presence.unseen
       ? "bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600"
       : "bg-muted-foreground/55"
-    : ring ? "ring-brand" : "";
+    : ring && !storyUserId ? "ring-brand" : "";
   return (
     <span
       className={`inline-block rounded-full ${storyRing} ${hasStory ? "cursor-pointer" : ""}`}
-      style={{ padding: hasStory || ring ? 2.5 : 0 }}
+      style={{ padding: hasStory || (ring && !storyUserId) ? 2.5 : 0 }}
       role={hasStory ? "button" : undefined}
       tabIndex={hasStory ? 0 : undefined}
       aria-label={hasStory ? name + (presence.unseen ? ", new Story" : ", viewed Story") : undefined}
       onClick={openStory}
       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") openStory(event); }}
     >
-      <span className="block rounded-full bg-background" style={{ padding: hasStory || ring ? 2 : 0 }}>{inner}</span>
+      <span className="block rounded-full bg-background" style={{ padding: hasStory || (ring && !storyUserId) ? 2 : 0 }}>{inner}</span>
     </span>
   );
 }
