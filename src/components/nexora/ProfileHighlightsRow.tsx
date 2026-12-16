@@ -11,7 +11,7 @@ type HighlightItem = {
   thumbnail_storage_key: string | null; caption: string | null; sort_order: number;
   preview?: string;
 };
-type Highlight = { id: string; title: string; cover_url: string | null; highlight_items: HighlightItem[] };
+type Highlight = { id: string; title: string; cover_url: string | null; cover_icon: string | null; highlight_items: HighlightItem[] };
 
 export function ProfileHighlightsRow({ profileId, handle, isOwner }: { profileId: string; handle: string | null; isOwner: boolean }) {
   const [items, setItems] = useState<Highlight[]>([]);
@@ -21,7 +21,7 @@ export function ProfileHighlightsRow({ profileId, handle, isOwner }: { profileId
     let current = true;
     void (async () => {
       const { data, error } = await (supabase as any).from("profile_highlights")
-        .select("id,title,cover_url,highlight_items(id,post_id,media_url,media_type,thumbnail_url,media_storage_provider,media_storage_key,thumbnail_storage_provider,thumbnail_storage_key,caption,sort_order)")
+        .select("id,title,cover_url,cover_icon,highlight_items(id,post_id,media_url,media_type,thumbnail_url,media_storage_provider,media_storage_key,thumbnail_storage_provider,thumbnail_storage_key,caption,sort_order)")
         .eq("user_id", profileId).order("created_at", { ascending: true });
       if (error) { console.warn("Could not load profile Highlights:", error.message); return; }
       const groups = await Promise.all(((data ?? []) as Highlight[]).map(async (highlight) => {
@@ -47,7 +47,7 @@ export function ProfileHighlightsRow({ profileId, handle, isOwner }: { profileId
     <section className="border-b border-slate-800 px-4 py-4" aria-label="Profile Highlights">
       <div className="flex gap-4 overflow-x-auto pb-1">
         {isOwner && <Link to="/highlights" className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center" aria-label="Create a Highlight"><span className="grid h-16 w-16 place-items-center rounded-full border-2 border-dashed border-slate-600 bg-slate-900 text-slate-300"><Plus className="h-6 w-6" /></span><span className="w-full truncate text-[10px] text-slate-300">New</span></Link>}
-        {items.map((item) => <button key={item.id} type="button" onClick={() => setActive(item)} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center"><span className="h-16 w-16 overflow-hidden rounded-full border-2 border-pink-500/80 bg-slate-900 p-0.5">{item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full rounded-full object-cover" /> : item.highlight_items[0]?.preview ? <img src={item.highlight_items[0].preview} alt="" className="h-full w-full rounded-full object-cover" /> : <Heart className="m-auto h-6 w-6" />}</span><span className="w-full truncate text-[10px] text-slate-300">{item.title}</span></button>)}
+        {items.map((item) => <button key={item.id} type="button" onClick={() => setActive(item)} className="flex w-[68px] shrink-0 flex-col items-center gap-1.5 text-center"><span className="h-16 w-16 overflow-hidden rounded-full border-2 border-pink-500/80 bg-slate-900 p-0.5">{item.cover_icon ? <span className="grid h-full place-items-center text-2xl">{item.cover_icon}</span> : item.cover_url ? <img src={item.cover_url} alt="" className="h-full w-full rounded-full object-cover" /> : item.highlight_items[0]?.preview ? <img src={item.highlight_items[0].preview} alt="" className="h-full w-full rounded-full object-cover" /> : <Heart className="m-auto h-6 w-6" />}</span><span className="w-full truncate text-[10px] text-slate-300">{item.title}</span></button>)}
       </div>
       {!items.length && !isOwner && null}
     </section>
