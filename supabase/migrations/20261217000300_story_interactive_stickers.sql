@@ -94,6 +94,13 @@ begin
   if jsonb_typeof(v_options) <> 'array' then raise exception 'Sticker options must be a list.'; end if;
   if p_sticker_type = 'question' and jsonb_array_length(v_options) <> 0 then raise exception 'Question stickers do not use options.'; end if;
   if p_sticker_type in ('poll','quiz') and jsonb_array_length(v_options) not between 2 and 4 then raise exception 'Polls and quizzes need 2–4 options.'; end if;
+  if (select count(*) from public.story_interactive_stickers where story_id = p_story_id) >= 5 then
+    raise exception 'A Story can contain at most five interactive stickers.';
+  end if;
+  if p_sticker_type in ('poll','quiz') and exists (
+    select 1 from jsonb_array_elements_text(v_options) as option_value
+    where char_length(trim(option_value)) not between 1 and 80
+  ) then raise exception 'Each sticker option must contain 1–80 characters.'; end if;
   if p_sticker_type = 'quiz' and (p_correct_option_index is null or p_correct_option_index < 0 or p_correct_option_index >= jsonb_array_length(v_options)) then
     raise exception 'Choose a valid correct quiz answer.';
   end if;
