@@ -60,6 +60,7 @@ create policy creator_music_tracks_read_available on public.creator_music_tracks
     or exists (
       select 1 from public.stories s
       where s.editor_state -> 'music' ->> 'trackId' = creator_music_tracks.id::text
+        and creator_music_tracks.status = 'active'
         and public.can_view_story(s.id, (select auth.uid()))
     )
   );
@@ -123,6 +124,7 @@ create policy creator_music_storage_read_authorized on storage.objects
           or exists (
             select 1 from public.stories s
             where s.editor_state -> 'music' ->> 'trackId' = t.id::text
+              and t.status = 'active'
               and public.can_view_story(s.id, (select auth.uid()))
           )
         )
