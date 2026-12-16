@@ -134,7 +134,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
           crossOrigin="anonymous"
           autoPlay={false}
           muted={currentMuted}
-          playsInline
+          playsInline={true}
           preload={preload ?? (isActive ? "metadata" : "none")}
           controls={controls}
           loop={loop}
