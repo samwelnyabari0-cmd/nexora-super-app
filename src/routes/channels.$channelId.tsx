@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 
-type Channel = { id: string; owner_id: string; name: string; description: string; avatar_url: string | null; is_public: boolean; allow_member_replies: boolean; created_at: string };
+type Channel = { id: string; owner_id: string; name: string; description: string; avatar_url: string | null; avatar_icon: string | null; is_public: boolean; allow_member_replies: boolean; created_at: string };
 type Message = { id: string; channel_id: string; sender_id: string; body: string; media_url: string | null; created_at: string };
 export const Route = createFileRoute("/channels/$channelId")({
   validateSearch: (search: Record<string, unknown>) => ({ invite: typeof search.invite === "string" ? search.invite : "" }),
@@ -32,7 +32,7 @@ function ChannelPage() {
 
   const load = async () => {
     let { data, error } = await (supabase as any).from("channels")
-      .select("id,owner_id,name,description,avatar_url,is_public,allow_member_replies,created_at")
+      .select("id,owner_id,name,description,avatar_url,avatar_icon,is_public,allow_member_replies,created_at")
       .eq("id", channelId).maybeSingle();
     if ((!data || error) && invite && user?.id) {
       const inviteLookup = await (supabase as any).rpc("get_channel_by_invite", {
@@ -111,7 +111,7 @@ function ChannelPage() {
   if (!channel) return <main className="mx-auto max-w-2xl p-5"><p>Channel unavailable.</p><Button asChild variant="outline" className="mt-3"><Link to="/channels">Back to channels</Link></Button></main>;
 
   return <main className="mx-auto flex min-h-[80vh] max-w-2xl flex-col p-4 pb-24">
-    <header className="mb-4 flex items-center gap-3"><Link to="/channels" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to channels"><ArrowLeft className="h-4 w-4" /></Link><div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <Megaphone className="h-5 w-5" />}</div><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{channel.name}</h1><p className="text-xs text-muted-foreground">{channel.is_public ? <Globe className="mr-1 inline h-3 w-3" /> : <Lock className="mr-1 inline h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"} · {channel.allow_member_replies ? "Member replies enabled" : "Creator-only updates"}</p></div></header>
+    <header className="mb-4 flex items-center gap-3"><Link to="/channels" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to channels"><ArrowLeft className="h-4 w-4" /></Link><div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatar_icon || "📣"}</span>}</div><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{channel.name}</h1><p className="text-xs text-muted-foreground">{channel.is_public ? <Globe className="mr-1 inline h-3 w-3" /> : <Lock className="mr-1 inline h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"} · {channel.allow_member_replies ? "Member replies enabled" : "Creator-only updates"}</p></div></header>
     {channel.description && <p className="mb-4 rounded-xl border bg-card p-3 text-sm text-muted-foreground">{channel.description}</p>}
     {owner && !channel.is_public && <div className="mb-3 rounded-xl border bg-card p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
     {!joined ? <section className="rounded-2xl border bg-card p-6 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
