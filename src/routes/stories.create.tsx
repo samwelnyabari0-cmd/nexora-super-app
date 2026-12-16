@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { createDefaultStoryEditorState, type StoryEditorState } from "@/lib/story-editor";
 import { StoryMusicPicker } from "@/components/nexora/story-editor/StoryMusicPicker";
+import { StoryStickerComposer } from "@/components/nexora/story-editor/StoryStickerComposer";
+import { createStoryInteractiveSticker } from "@/lib/story-interactions";
 import { ArrowLeft, ImagePlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -55,6 +57,8 @@ function CreateStory() {
     let storageReserved = false;
     let uploaded = false;
     let storageCommitted = false;
+    let storyInserted = false;
+    let createdStoryId: string | null = null;
     try {
       const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
         p_object_key: objectKey, p_provider: "supabase",
@@ -89,23 +93,31 @@ function CreateStory() {
       dailyReserved = false;
 
       const mediaUrl = supabase.storage.from("post-media").getPublicUrl(objectKey).data.publicUrl;
-      const { error: insertError } = await (supabase as any).from("stories").insert({
+      const { data: storyRow, error: insertError } = await (supabase as any).from("stories").insert({
         user_id: user.id,
         media_url: mediaUrl,
         media_type: file.type.startsWith("video/") ? "video" : "image",
         duration_ms: file.type.startsWith("video/") ? 60000 : 5000,
         caption: caption.trim() || null,
+        editor_state: editor,
+        audience: editor.audience,
+        reply_permission: editor.replyPermission,
         media_storage_provider: "supabase",
         media_storage_key: objectKey,
         expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-      });
-      if (insertError) {
+      }).select("id").single();
+      if (insertError || !storyRow?.id) {
         await supabase.storage.from("post-media").remove([objectKey]);
         await (supabase as any).rpc("release_account_storage_object", {
           p_provider: "supabase", p_bucket_id: "post-media", p_object_key: objectKey,
         });
         storageCommitted = false;
-        throw insertError;
+        throw insertError ?? new Error("Your Story could not be saved.");
+      }
+      storyInserted = true;
+      createdStoryId = storyRow.id;
+      for (const sticker of editor.interactiveStickers) {
+        await createStoryInteractiveSticker(storyRow.id, sticker);
       }
       toast.success("Your Story is live for 24 hours.");
       void navigate({ to: "/" });
@@ -147,6 +159,7 @@ function CreateStory() {
       <div className="flex gap-2"><input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} maxLength={120} placeholder="Add text to your Story..." className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm" /><Button type="button" variant="secondary" disabled={!overlayText.trim()} onClick={() => { const text = overlayText.trim(); setEditor((current) => ({ ...current, overlays: [...current.overlays, { id: crypto.randomUUID(), type: "text", text, x: .5, y: .5, scale: 1, rotation: 0, font: "strong" }] })); setOverlayText(""); }}>Add text</Button></div>
       {editor.overlays.length > 0 && <div className="flex flex-wrap gap-2">{editor.overlays.map((overlay) => <button key={overlay.id} type="button" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.filter((item) => item.id !== overlay.id) }))} className="rounded-full bg-muted px-3 py-1 text-xs">{overlay.text} ×</button>)}</div>}
     </section>
+    <StoryStickerComposer stickers={editor.interactiveStickers} onChange={(interactiveStickers) => setEditor((current) => ({ ...current, interactiveStickers }))} />
     {user?.id && <StoryMusicPicker userId={user.id} selectedTrackId={editor.music?.trackId ?? null} onSelect={(music) => setEditor((current) => ({ ...current, music }))} />}
     {file?.type.startsWith("video/") && <section className="space-y-3 rounded-2xl border p-3">
       <h2 className="text-sm font-semibold">Audio levels</h2>
