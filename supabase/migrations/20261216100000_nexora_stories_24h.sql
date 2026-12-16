@@ -152,3 +152,20 @@ as $stories$
 $stories$;
 revoke all on function public.get_active_stories_tray() from public, anon;
 grant execute on function public.get_active_stories_tray() to authenticated;
+
+create or replace function public.get_story_viewers(p_story_id uuid)
+returns table (viewer_id uuid, handle text, avatar_url text, viewed_at timestamptz)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $viewers$
+  select v.viewer_id, p.handle, p.avatar_url, v.viewed_at
+  from public.story_views v
+  join public.stories s on s.id = v.story_id
+  join public.profiles p on p.id = v.viewer_id
+  where v.story_id = p_story_id and s.user_id = auth.uid()
+  order by v.viewed_at desc;
+$viewers$;
+revoke all on function public.get_story_viewers(uuid) from public, anon;
+grant execute on function public.get_story_viewers(uuid) to authenticated;
