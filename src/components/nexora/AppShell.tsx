@@ -506,7 +506,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile bottom nav */}
       {!activeConversation && <nav
         aria-label="Main"
-        className={cn("glass fixed inset-x-0 bottom-0 z-40 flex justify-around border-t px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 md:hidden", keyboardOpen && "hidden")}
+        className={cn("glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
       >
         {navItems
           .filter((n) => mobileNav.includes(n.to))
@@ -519,7 +519,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   aria-label="Create"
                   onClick={() => setCreateSheetOpen(true)}
-                  className="bg-brand -mt-1 grid h-11 w-10 shrink-0 place-items-center rounded-2xl text-primary-foreground shadow-glow sm:w-11"
+                  className="bg-brand grid h-9 w-9 shrink-0 place-items-center rounded-xl text-primary-foreground shadow-glow"
                 >
                   <PlusSquare className="h-5 w-5" />
                 </button>
@@ -530,7 +530,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex w-10 shrink-0 flex-col items-center gap-0.5 text-[10px] sm:w-11 sm:text-[11px]",
+                  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] leading-none",
                   active ? "text-foreground" : "text-muted-foreground",
                 )}
               >
