@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -65,12 +66,12 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       else if (forwardedRef) forwardedRef.current = element;
     };
 
-    const attemptPlay = () => {
+    const attemptPlay = useCallback(() => {
       const video = localRef.current;
       if (!video) return;
       video.muted = currentMuted;
       void video.play().then(() => setPlayBlocked(false)).catch(() => setPlayBlocked(true));
-    };
+    }, [currentMuted]);
 
     useEffect(() => {
       setEnded(false);
@@ -86,13 +87,16 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     useEffect(() => {
       const video = localRef.current;
       if (!video) return;
-      video.muted = currentMuted;
       if (!isActive) {
         video.pause();
         return;
       }
       if (autoPlay) attemptPlay();
-    }, [isActive, autoPlay, currentMuted, videoUrl]);
+    }, [isActive, autoPlay, attemptPlay, videoUrl]);
+
+    useEffect(() => {
+      if (localRef.current) localRef.current.muted = currentMuted;
+    }, [currentMuted]);
 
     useEffect(() => {
       const pauseWhenHidden = () => {
@@ -102,7 +106,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       };
       document.addEventListener("visibilitychange", pauseWhenHidden);
       return () => document.removeEventListener("visibilitychange", pauseWhenHidden);
-    }, [isActive, autoPlay, currentMuted]);
+    }, [isActive, autoPlay, attemptPlay]);
 
     useEffect(() => () => {
       const video = localRef.current;
