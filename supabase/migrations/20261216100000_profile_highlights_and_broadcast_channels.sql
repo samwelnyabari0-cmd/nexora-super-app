@@ -134,18 +134,10 @@ create policy "Owners delete channels" on public.channels
   for delete to authenticated using ((select auth.uid()) = owner_id);
 
 drop policy if exists "Members read channel memberships" on public.channel_members;
-create policy "Members read channel memberships" on public.channel_members
-  for select to authenticated using (
-    user_id = (select auth.uid())
-    or exists (select 1 from public.channels c where c.id = channel_id and c.owner_id = (select auth.uid()))
-  );
+create policy "Members read their own channel membership" on public.channel_members
+  for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists "Join public channels as a member" on public.channel_members;
-create policy "Join public channels as a member" on public.channel_members
-  for insert to authenticated with check (
-    user_id = (select auth.uid())
-    and role = 'member'
-    and exists (select 1 from public.channels c where c.id = channel_id and c.is_public = true)
-  );
+-- Memberships are created only through the validated join RPC or the owner trigger.
 drop policy if exists "Members leave channels" on public.channel_members;
 create policy "Members leave channels" on public.channel_members
   for delete to authenticated using (
@@ -221,7 +213,7 @@ grant execute on function public.join_channel_with_invite(uuid, text) to authent
 
 grant select on public.profile_highlights, public.highlight_items, public.channels to anon, authenticated;
 grant insert, update, delete on public.profile_highlights, public.highlight_items, public.channels to authenticated;
-grant select, insert, delete on public.channel_members to authenticated;
+grant select, delete on public.channel_members to authenticated;
 grant select, insert, delete on public.channel_messages to authenticated;
 
 create or replace function public.get_channel_invite_code(p_channel_id uuid)
