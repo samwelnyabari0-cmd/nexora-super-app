@@ -51,7 +51,7 @@ export function NexoraStories({ showTray = true }: { showTray?: boolean }) {
   const ownGroup = ownGroupIndex >= 0 ? groups[ownGroupIndex] : null;
 
   const refresh = useCallback(async () => {
-    if (!user?.id) { setGroups([]); return; }
+    if (!user?.id) { setGroups([]); return []; }
     try { const next = await fetchStoryTray(supabase, user.id); setGroups(next); return next; }
     catch (error) { console.warn("Stories could not be loaded:", error); return []; }
   }, [user?.id]);
@@ -65,11 +65,14 @@ export function NexoraStories({ showTray = true }: { showTray?: boolean }) {
       const nextGroups = await refresh();
       const index = nextGroups.findIndex((item) => item.user.id === userId);
       if (index < 0) { toast.info("This Story is no longer available."); return; }
-      openGroup(index);
+      const targetGroup = nextGroups[index];
+      const firstUnseen = targetGroup.stories.findIndex((item) => !item.isSeen);
+      setActiveGroup(index); setSlide(firstUnseen >= 0 ? firstUnseen : 0);
+      setProgress(0); setPaused(false); setShowViewers(false);
     };
     window.addEventListener("nexora:open-story", openRequestedStory);
     return () => window.removeEventListener("nexora:open-story", openRequestedStory);
-  }, [refresh, groups]);
+  }, [refresh]);
 
   const close = useCallback(() => {
     setActiveGroup(-1); setShowViewers(false); setPaused(false); setReply("");
