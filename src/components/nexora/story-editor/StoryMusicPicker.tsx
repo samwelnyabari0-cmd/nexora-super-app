@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import {
   listCreatorMusicTracks,
   uploadCreatorMusicTrack,
+  removeCreatorMusicTrack,
+  reportCreatorMusicTrack,
   type CreatorMusicTrack,
   type CreatorMusicVisibility,
 } from "@/lib/story-music";
@@ -91,6 +93,11 @@ export function StoryMusicPicker({ userId, selectedTrackId, onSelect }: Props) {
           <Button type="button" size="sm" variant={selectedTrackId === track.id ? "default" : "secondary"} onClick={() => chooseTrack(track)}>{selectedTrackId === track.id ? "Selected" : "Use track"}</Button>
         </div>
         {track.playbackUrl && <audio controls preload="none" src={track.playbackUrl} className="h-9 w-full" />}
+        <div className="flex justify-end gap-2">
+          {track.owner_id === userId
+            ? <Button type="button" size="sm" variant="ghost" onClick={async () => { try { await removeCreatorMusicTrack(track); setTracks((current) => current.filter((item) => item.id !== track.id)); if (selectedTrackId === track.id) onSelect(null); toast.success("Track removed."); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not remove this track."); } }}>Remove</Button>
+            : <Button type="button" size="sm" variant="ghost" onClick={async () => { try { await reportCreatorMusicTrack(track.id, userId, "I believe this track may be shared without permission."); toast.success("Report submitted."); } catch (error) { toast.error(error instanceof Error ? error.message : "Could not submit report."); } }}>Report track</Button>}
+        </div>
       </div>)}
     </div>
     <div className="space-y-2 border-t pt-3">
