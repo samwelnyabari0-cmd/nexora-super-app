@@ -363,14 +363,14 @@ useEffect(() => {
       />
       <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
         <ProfileIdentityHeader
-          profile={{ displayName: passport.name, handle: passport.handle, avatarUrl }}
+          profile={{ displayName: passport.name, handle: passport.handle, avatarUrl, userId: user?.id }}
           counts={{ posts: posts.filter((post) => post.creatorId === "me").length, followers, following }}
           isOwner
           onFollowersClick={() => setSocialTab("followers")}
           onFollowingClick={() => setSocialTab("following")}
           avatarSlot={(
             <div className="group relative shrink-0">
-              {avatarUrl ? <img src={avatarUrl} alt="Profile" className="h-20 w-20 rounded-full object-cover ring-2 ring-primary" /> : <Avatar name={passport.name} size={80} ring />}
+              <Avatar name={passport.name} src={avatarUrl} size={80} ring storyUserId={user?.id} />
               <span className="absolute inset-x-0 bottom-0 rounded-b-full bg-background/80 py-1 text-center text-[10px] opacity-0 transition group-hover:opacity-100">{avatarUploading ? "Uploading" : "Change"}</span>
               <input ref={avatarInput} type="file" accept="image/*" className="sr-only" aria-label="Profile picture" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAvatar(file); event.target.value = ""; }} />
             </div>
@@ -503,7 +503,7 @@ useEffect(() => {
                     {connection.avatar_url ? (
                       <img src={connection.avatar_url} alt="" className="h-11 w-11 rounded-full object-cover" />
                     ) : (
-                      <Avatar name={connection.display_name ?? connection.handle} size={44} />
+                      <Avatar name={connection.display_name ?? connection.handle} size={44} storyUserId={connection.id} />
                     )}
                   </Link>
                 ) : connection.avatar_url ? (
