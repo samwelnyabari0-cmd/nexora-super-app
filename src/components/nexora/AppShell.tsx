@@ -330,6 +330,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [user?.id]);
   useEffect(() => {
+    if (!createSheetOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCreateSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [createSheetOpen]);
+
+  useEffect(() => {
     const openCreate = () => setCreateSheetOpen(true);
     window.addEventListener("nexora:open-create", openCreate);
     return () => window.removeEventListener("nexora:open-create", openCreate);
