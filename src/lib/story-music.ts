@@ -138,3 +138,12 @@ export async function reportCreatorMusicTrack(trackId: string, reporterId: strin
   });
   if (error) throw error;
 }
+export async function removeCreatorMusicTrack(track: Pick<CreatorMusicTrack, "id" | "storage_key">): Promise<void> {
+  const { error } = await (supabase as any)
+    .from("creator_music_tracks")
+    .update({ status: "removed", visibility: "private" })
+    .eq("id", track.id);
+  if (error) throw error;
+  await deleteAccountStorageFile("creator-music", track.storage_key);
+}
+
