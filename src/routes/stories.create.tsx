@@ -4,6 +4,7 @@ import { createDefaultStoryEditorState, type StoryEditorState } from "@/lib/stor
 import { StoryMusicPicker } from "@/components/nexora/story-editor/StoryMusicPicker";
 import { StoryStickerComposer } from "@/components/nexora/story-editor/StoryStickerComposer";
 import { StoryAudienceManager } from "@/components/nexora/story-editor/StoryAudienceManager";
+import { StoryQuickStickers } from "@/components/nexora/story-editor/StoryQuickStickers";
 import { createStoryInteractiveSticker } from "@/lib/story-interactions";
 import { deleteStoryDraft, listStoryDrafts, restoreStoryDraft, saveStoryDraft, type StoryDraftSummary } from "@/lib/story-drafts";
 import { ArrowLeft, ImagePlus } from "lucide-react";
@@ -295,6 +296,10 @@ function CreateStory() {
       <div className="flex gap-2"><input value={overlayText} onChange={(event) => setOverlayText(event.target.value)} maxLength={120} placeholder="Add text to your Story..." className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm" /><Button type="button" variant="secondary" disabled={!overlayText.trim() || editor.overlays.length >= 30} onClick={() => { const text = overlayText.trim(); setEditor((current) => ({ ...current, overlays: [...current.overlays, { id: crypto.randomUUID(), type: "text", text, x: .5, y: .5, scale: 1, rotation: 0, font: overlayFont, color: overlayColor, background: overlayBackground }] })); setOverlayText(""); }}>Add text</Button></div>
       {editor.overlays.length > 0 && <div className="space-y-2">{editor.overlays.map((overlay) => <div key={overlay.id} className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 p-2"><span className="min-w-0 flex-1 truncate text-xs">{overlay.text}</span><div className="flex gap-1"><button type="button" aria-label="Make text smaller" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.map((item) => item.id === overlay.id ? { ...item, scale: Math.max(.5, item.scale - .1) } : item) }))} className="rounded bg-background px-2 py-1 text-xs">A−</button><button type="button" aria-label="Make text larger" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.map((item) => item.id === overlay.id ? { ...item, scale: Math.min(4, item.scale + .1) } : item) }))} className="rounded bg-background px-2 py-1 text-xs">A+</button><button type="button" aria-label="Rotate text" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.map((item) => item.id === overlay.id ? { ...item, rotation: ((item.rotation + 15 + 180) % 360) - 180 } : item) }))} className="rounded bg-background px-2 py-1 text-xs">↻</button><button type="button" aria-label="Remove text" onClick={() => setEditor((current) => ({ ...current, overlays: current.overlays.filter((item) => item.id !== overlay.id) }))} className="rounded bg-background px-2 py-1 text-xs">×</button></div></div>)}</div>}
     </section>
+    <StoryQuickStickers onAdd={(overlay) => setEditor((current) => {
+      if (current.overlays.length >= 30) { toast.error("A Story can contain at most 30 overlays."); return current; }
+      return { ...current, overlays: [...current.overlays, overlay] };
+    })} />
     <StoryStickerComposer stickers={editor.interactiveStickers} onChange={(interactiveStickers) => setEditor((current) => ({ ...current, interactiveStickers }))} />
     {user?.id && <StoryMusicPicker userId={user.id} selectedTrackId={editor.music?.trackId ?? null} onSelect={(music) => setEditor((current) => ({ ...current, music }))} />}
     {editor.music && <section className="space-y-3 rounded-2xl border p-3">
