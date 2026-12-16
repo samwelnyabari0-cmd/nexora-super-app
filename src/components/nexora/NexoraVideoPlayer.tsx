@@ -22,6 +22,7 @@ export type NexoraVideoPlayerProps = NativeVideoProps & {
   muted?: boolean;
   showMuteButton?: boolean;
   showEndOverlay?: boolean;
+  showPlayBlockedOverlay?: boolean;
   onMutedChange?: (muted: boolean) => void;
   onWatchMore?: () => void;
   onEnded?: () => void;
@@ -39,6 +40,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     muted: controlledMuted,
     showMuteButton = true,
     showEndOverlay = true,
+    showPlayBlockedOverlay = true,
     onMutedChange,
     onWatchMore,
     onEnded,
@@ -158,7 +160,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
           </div>
         )}
 
-        {playBlocked && !failed && isActive && (
+        {showPlayBlockedOverlay && playBlocked && !failed && isActive && (
           <button type="button" onClick={attemptPlay} className="absolute inset-0 z-10 grid place-items-center bg-black/25 text-white" aria-label="Tap to play video">
             <span className="rounded-full bg-black/75 px-5 py-3 text-sm font-semibold ring-1 ring-white/30">Tap to play</span>
           </button>
