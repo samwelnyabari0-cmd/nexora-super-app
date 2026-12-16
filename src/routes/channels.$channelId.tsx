@@ -31,11 +31,10 @@ function ChannelPage() {
   const canPost = owner || role === "moderator" || Boolean(channel?.allow_member_replies && joined);
 
   const load = async () => {
-    if (!user?.id) { setLoading(false); return; }
     let { data, error } = await (supabase as any).from("channels")
       .select("id,owner_id,name,description,avatar_url,is_public,allow_member_replies,created_at")
       .eq("id", channelId).maybeSingle();
-    if ((!data || error) && invite) {
+    if ((!data || error) && invite && user?.id) {
       const inviteLookup = await (supabase as any).rpc("get_channel_by_invite", {
         p_channel_id: channelId, p_invite_code: invite,
       });
@@ -44,13 +43,15 @@ function ChannelPage() {
     }
     if (error || !data) { toast.error(error?.message ?? "Channel not found or unavailable."); setLoading(false); return; }
     setChannel(data as Channel);
-    const { data: member, error: memberError } = await (supabase as any).from("channel_members")
-      .select("role").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle();
+    const { data: member, error: memberError } = user?.id
+      ? await (supabase as any).from("channel_members")
+          .select("role").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle()
+      : { data: null, error: null };
     if (memberError) toast.error("Membership could not be checked: " + memberError.message);
     const isMember = Boolean(member);
     setJoined(isMember);
     setRole(member?.role ?? "member");
-    if (!isMember && (data.is_public || invite)) {
+    if (user?.id && !isMember && (data.is_public || invite)) {
       const { error: joinError } = await (supabase as any).rpc("join_channel_with_invite", {
         p_channel_id: channelId, p_invite_code: invite || null,
       });
