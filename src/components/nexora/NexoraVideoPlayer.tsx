@@ -131,6 +131,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
           ref={attachRef}
           src={videoUrl}
           poster={posterUrl || undefined}
+          crossOrigin="anonymous"
           autoPlay={false}
           muted={currentMuted}
           playsInline
