@@ -33,12 +33,25 @@ export async function fetchStoryTray(
   const ids = stories.map((story) => story.id);
   const [{ data: views, error: viewsError }, { data: editorRows, error: editorError }] = await Promise.all([
     (supabase as any).from("story_views").select("story_id").eq("viewer_id", currentUserId).in("story_id", ids),
-    (supabase as any).from("stories").select("id,editor_state").in("id", ids),
+    (supabase as any).from("stories").select("id,editor_state,media_storage_bucket,media_storage_key,media_storage_provider").in("id", ids),
   ]);
   if (viewsError) throw viewsError;
   if (editorError) throw editorError;
   const seen = new Set((views ?? []).map((view) => view.story_id));
   const editorStates = new Map((editorRows ?? []).map((row: { id: string; editor_state: StoryEditorState | null }) => [row.id, row.editor_state]));
+  const signedMediaUrls = new Map<string, string>();
+  await Promise.all((editorRows ?? []).map(async (row: {
+    id: string;
+    media_storage_bucket: string | null;
+    media_storage_key: string | null;
+    media_storage_provider: string | null;
+  }) => {
+    if (row.media_storage_provider !== "supabase" || !row.media_storage_bucket || !row.media_storage_key) return;
+    const { data: signed, error: signingError } = await supabase.storage
+      .from(row.media_storage_bucket)
+      .createSignedUrl(row.media_storage_key, 60 * 60);
+    if (!signingError && signed?.signedUrl) signedMediaUrls.set(row.id, signed.signedUrl);
+  }));
   const groups = new Map<string, StoryGroup>();
 
   for (const story of stories) {
@@ -51,7 +64,7 @@ export async function fetchStoryTray(
     };
     const isSeen = seen.has(story.id);
     group.hasUnseen ||= !isSeen;
-    group.stories.push({ ...story, editor_state: editorStates.get(story.id) ?? null, isSeen });
+    group.stories.push({ ...story, media_url: signedMediaUrls.get(story.id) ?? story.media_url, editor_state: editorStates.get(story.id) ?? null, isSeen });
     groups.set(story.user_id, group);
   }
 
