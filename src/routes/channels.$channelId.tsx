@@ -32,9 +32,16 @@ function ChannelPage() {
 
   const load = async () => {
     if (!user?.id) { setLoading(false); return; }
-    const { data, error } = await (supabase as any).from("channels")
+    let { data, error } = await (supabase as any).from("channels")
       .select("id,owner_id,name,description,avatar_url,is_public,allow_member_replies,created_at")
       .eq("id", channelId).maybeSingle();
+    if ((!data || error) && invite) {
+      const inviteLookup = await (supabase as any).rpc("get_channel_by_invite", {
+        p_channel_id: channelId, p_invite_code: invite,
+      });
+      data = Array.isArray(inviteLookup.data) ? inviteLookup.data[0] : inviteLookup.data;
+      error = inviteLookup.error;
+    }
     if (error || !data) { toast.error(error?.message ?? "Channel not found or unavailable."); setLoading(false); return; }
     setChannel(data as Channel);
     const { data: member, error: memberError } = await (supabase as any).from("channel_members")
