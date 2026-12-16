@@ -370,7 +370,6 @@ function Reels() {
                 autoPlay={activeReelId === item.id}
                 muted={isMuted}
                 showMuteButton={false}
-                showPlayBlockedOverlay={false}
                 controls
                 loop
                 preload={activeReelId === item.id ? "auto" : "none"}
