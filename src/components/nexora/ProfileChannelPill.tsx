@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -8,7 +8,6 @@ type ChannelSummary = { id: string; owner_id: string; name: string; description:
 
 export function ProfileChannelPill({ profileId }: { profileId: string }) {
   const { user } = useSession();
-  const navigate = useNavigate();
   const [channel, setChannel] = useState<ChannelSummary | null>(null);
   const [joined, setJoined] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -37,7 +36,7 @@ export function ProfileChannelPill({ profileId }: { profileId: string }) {
   if (loading) return null;
   if (!channel) return user?.id === profileId ? <Link to="/channels" className="inline-flex items-center gap-2 self-start rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-1.5 text-xs font-semibold text-violet-300"><span className="grid h-7 w-7 place-items-center rounded-lg bg-violet-500/20 text-base">✨</span><span className="truncate">Create your broadcast channel</span></Link> : null;
   const isOwner = user?.id === channel.owner_id;
-  const openChannel = () => void navigate({ to: "/channels/$channelId", params: { channelId: channel.id } });
+  const openChannel = () => { window.location.assign("/channels/" + encodeURIComponent(channel.id)); };
   const join = async () => {
     if (!user?.id) { toast.error("Sign in to join this channel."); return; }
     setJoining(true);
