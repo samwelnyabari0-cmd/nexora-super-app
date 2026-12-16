@@ -72,7 +72,6 @@ function HighlightsPage() {
   };
 
   useEffect(() => { void refresh(); }, [user?.id]);
-  useEffect(() => () => directMedia.forEach((item) => URL.revokeObjectURL(item.preview)), [directMedia]);
 
   const chosen = useMemo(() => posts.filter((post) => selected.includes(post.id)), [posts, selected]);
   const chosenStories = useMemo(() => stories.filter((story) => selectedStories.includes(story.id)), [stories, selectedStories]);
@@ -89,7 +88,10 @@ function HighlightsPage() {
       if (file.size > max) { toast.error(file.name + (file.type.startsWith("video/") ? " exceeds 250 MB." : " exceeds 25 MB.")); continue; }
       accepted.push({ file, preview: URL.createObjectURL(file), mediaType: file.type.startsWith("video/") ? "video" : "image" });
     }
-    setDirectMedia((current) => [...current, ...accepted].slice(0, 20));
+    const remaining = Math.max(0, 20 - directMedia.length);
+    accepted.slice(remaining).forEach((item) => URL.revokeObjectURL(item.preview));
+    if (accepted.length > remaining) toast.error("A Highlight can contain up to 20 uploaded files.");
+    setDirectMedia((current) => [...current, ...accepted.slice(0, remaining)]);
   };
 
   const save = async () => {
@@ -99,7 +101,7 @@ function HighlightsPage() {
     if (!chosen.length && !chosenStories.length && !directMedia.length) { toast.error("Select existing media or upload photos/videos."); return; }
     setSaving(true);
     const { data: highlight, error } = await (supabase as any).from("profile_highlights")
-      .insert({ user_id: user.id, title: cleanTitle, cover_url: coverIcon ? null : coverStory?.media_url ?? cover?.preview ?? directCover?.preview ?? null, cover_icon: coverIcon || null, cover_post_id: coverIcon || coverStory || directCover ? null : cover?.id ?? null })
+      .insert({ user_id: user.id, title: cleanTitle, cover_url: coverIcon ? null : coverStory?.media_url ?? cover?.preview ?? null, cover_icon: coverIcon || null, cover_post_id: coverIcon || coverStory || directCover ? null : cover?.id ?? null })
       .select("id").single();
     if (error || !highlight) { toast.error(error?.message ?? "Could not create Highlight."); setSaving(false); return; }
 
@@ -169,7 +171,7 @@ function HighlightsPage() {
         <div className="space-y-2 rounded-xl border border-dashed p-3">
           <div className="flex items-center justify-between gap-2"><div><p className="text-sm font-semibold">Upload directly</p><p className="text-[11px] text-muted-foreground">Images up to 25 MB · videos up to 250 MB · up to 20 files</p></div><Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()}><ImagePlus className="mr-1.5 h-4 w-4" />Add media</Button></div>
           <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
-          {directMedia.length > 0 && <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{directMedia.map((item) => <div key={item.preview} className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted">{item.mediaType === "video" ? <video src={item.preview} muted playsInline className="h-full w-full object-cover" /> : <img src={item.preview} alt={item.file.name} className="h-full w-full object-cover" />}<button type="button" onClick={() => setDirectMedia((current) => current.filter((entry) => entry !== item))} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white" aria-label={"Remove " + item.file.name}><X className="h-4 w-4" /></button>{item.mediaType === "video" && <Video className="absolute bottom-1 right-1 h-4 w-4 text-white drop-shadow" />}</div>)}</div>}
+          {directMedia.length > 0 && <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{directMedia.map((item) => <div key={item.preview} className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted">{item.mediaType === "video" ? <video src={item.preview} muted playsInline className="h-full w-full object-cover" /> : <img src={item.preview} alt={item.file.name} className="h-full w-full object-cover" />}<button type="button" onClick={() => { URL.revokeObjectURL(item.preview); setDirectMedia((current) => current.filter((entry) => entry !== item)); }} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white" aria-label={"Remove " + item.file.name}><X className="h-4 w-4" /></button>{item.mediaType === "video" && <Video className="absolute bottom-1 right-1 h-4 w-4 text-white drop-shadow" />}</div>)}</div>}
         </div>
 
         <div><p className="mb-2 text-xs font-semibold text-muted-foreground">Choose cover icon</p><div className="flex flex-wrap gap-2">{["⭐","❤️","🎮","⚽","🎬","🎵","🏆","✨"].map((icon) => <button key={icon} type="button" onClick={() => { setCoverIcon(icon); setCoverId(""); }} aria-label={"Use " + icon + " as cover"} aria-pressed={coverIcon === icon} className={"grid h-10 w-10 place-items-center rounded-full border text-xl " + (coverIcon === icon ? "border-pink-500 bg-pink-500/15" : "border-border bg-background")}>{icon}</button>)}</div></div>
