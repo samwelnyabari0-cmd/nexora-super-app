@@ -840,7 +840,7 @@ if (loading) {
 
       <section className="space-y-3 border-b border-slate-800 px-4 pb-3 pt-4">
         <ProfileIdentityHeader
-          profile={{ displayName, handle: profile.handle, avatarUrl: profile.avatar_url }}
+          profile={{ displayName, handle: profile.handle, avatarUrl: profile.avatar_url, userId: profile.id }}
           counts={{ posts: posts.length, followers: graph.followers, following: graph.following }}
           isOwner={owner}
           onFollowersClick={() => setSocial("followers")}
@@ -1022,7 +1022,7 @@ if (loading) {
                         params={{ userId: person.id }}
                         className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-xs hover:bg-slate-800"
                       >
-                        <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={36} />
+                        <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={36} storyUserId={person.id} />
                         <span className="min-w-0">
                           <span className="block truncate font-semibold text-slate-100">{person.display_name ?? person.handle}</span>
                           <span className="block truncate text-slate-500">@{person.handle}</span>

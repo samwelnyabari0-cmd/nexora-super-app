@@ -29,7 +29,7 @@ function ago(value: string) {
   return minutes < 60 ? minutes + "m" : Math.floor(minutes / 60) + "h";
 }
 
-export function NexoraStories() {
+export function NexoraStories({ showTray = true }: { showTray?: boolean }) {
   const { user } = useSession();
   const navigate = useNavigate();
   const [groups, setGroups] = useState<StoryGroup[]>([]);
@@ -51,12 +51,28 @@ export function NexoraStories() {
   const ownGroup = ownGroupIndex >= 0 ? groups[ownGroupIndex] : null;
 
   const refresh = useCallback(async () => {
-    if (!user?.id) { setGroups([]); return; }
-    try { setGroups(await fetchStoryTray(supabase, user.id)); }
-    catch (error) { console.warn("Stories could not be loaded:", error); }
+    if (!user?.id) { setGroups([]); return []; }
+    try { const next = await fetchStoryTray(supabase, user.id); setGroups(next); return next; }
+    catch (error) { console.warn("Stories could not be loaded:", error); return []; }
   }, [user?.id]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    const openRequestedStory = async (event: Event) => {
+      const userId = (event as CustomEvent<{ userId?: string }>).detail?.userId;
+      if (!userId) return;
+      const nextGroups = await refresh();
+      const index = nextGroups.findIndex((item) => item.user.id === userId);
+      if (index < 0) { toast.info("This Story is no longer available."); return; }
+      const targetGroup = nextGroups[index];
+      const firstUnseen = targetGroup.stories.findIndex((item) => !item.isSeen);
+      setActiveGroup(index); setSlide(firstUnseen >= 0 ? firstUnseen : 0);
+      setProgress(0); setPaused(false); setShowViewers(false);
+    };
+    window.addEventListener("nexora:open-story", openRequestedStory);
+    return () => window.removeEventListener("nexora:open-story", openRequestedStory);
+  }, [refresh]);
 
   const close = useCallback(() => {
     setActiveGroup(-1); setShowViewers(false); setPaused(false); setReply("");
@@ -181,7 +197,7 @@ export function NexoraStories() {
 
   if (!user?.id) return null;
   return <>
-    <section aria-label="Stories" className="-mx-4 mb-5 border-b border-border/70 px-4 pb-3">
+    {showTray && <section aria-label="Stories" className="-mx-4 mb-5 border-b border-border/70 px-4 pb-3">
       <div className="no-scrollbar flex gap-3 overflow-x-auto">
         <div className="relative w-[68px] shrink-0">
           <button type="button" onClick={() => ownGroup ? openGroup(ownGroupIndex) : navigate({ to: "/stories/create" })} className="flex w-full flex-col items-center gap-1.5">
@@ -201,7 +217,7 @@ export function NexoraStories() {
         })}
 
       </div>
-    </section>
+    </section>}
 
     {story && group && <div className="fixed inset-0 z-[140] flex items-center justify-center bg-black text-white" role="dialog" aria-modal="true" aria-label="Story viewer">
       <div className="relative flex h-[100dvh] w-full max-w-lg flex-col overflow-hidden bg-black sm:h-[min(92dvh,850px)] sm:rounded-2xl">

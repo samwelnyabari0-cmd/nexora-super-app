@@ -124,7 +124,7 @@ function SuggestedAccountCard({
         </button>
         <Link to="/u/$userId" reloadDocument params={{ userId: person.id }} className="mt-1 flex flex-col items-center gap-2">
           <span className="rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px]">
-            <Avatar name={name} src={person.avatar_url} size={56} />
+            <Avatar name={name} src={person.avatar_url} size={56} storyUserId={person.id} />
           </span>
           <span className="w-full truncate text-xs font-semibold">{name}</span>
           <span className="w-full truncate text-[10px] text-muted-foreground">@{person.handle}</span>
@@ -139,7 +139,7 @@ function SuggestedAccountCard({
   return (
     <article className="flex min-w-0 items-center gap-3 rounded-xl border border-border/60 bg-card/70 p-3">
       <Link to="/u/$userId" reloadDocument params={{ userId: person.id }} className="shrink-0 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px]">
-        <Avatar name={name} src={person.avatar_url} size={44} />
+        <Avatar name={name} src={person.avatar_url} size={44} storyUserId={person.id} />
       </Link>
       <Link to="/u/$userId" reloadDocument params={{ userId: person.id }} className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold">{name}</span>

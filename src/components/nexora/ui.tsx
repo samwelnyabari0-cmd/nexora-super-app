@@ -1,4 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useSession } from "@/lib/session";
+import { ensureStoryPresence, getStoryPresence, subscribeStoryPresence } from "@/lib/story-presence";
+
+const EMPTY_STORY_PRESENCE = { active: false, unseen: false };
 import { CircleDot } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -8,31 +12,56 @@ export function Avatar({
   size = 40,
   ring,
   src,
+  storyUserId,
 }: {
   name: string;
   hue?: number;
   size?: number;
   ring?: boolean;
   src?: string | null;
+  storyUserId?: string | null;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const initials = name
-    .split(" ")
-    .map((s) => s[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const { user } = useSession();
+  const viewerId = user?.id;
+  const subscribe = (listener: () => void) => subscribeStoryPresence(listener);
+  const getSnapshot = () => getStoryPresence(viewerId, storyUserId ?? undefined);
+  const presence = useSyncExternalStore(subscribe, getSnapshot, () => EMPTY_STORY_PRESENCE);
+
+  useEffect(() => {
+    if (viewerId && storyUserId) ensureStoryPresence(viewerId);
+  }, [viewerId, storyUserId]);
+
+  const initials = name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
   const inner = src && !imageFailed ? (
     <img src={src} alt={name} loading="lazy" onError={() => setImageFailed(true)} className="block rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
     <span aria-hidden className="grid place-items-center rounded-full font-display font-semibold text-foreground" style={{ width: size, height: size, fontSize: size * 0.36, background: `linear-gradient(135deg, oklch(0.55 0.2 ${hue}), oklch(0.35 0.12 ${hue + 40}))` }}>{initials}</span>
   );
-  return ring ? (
-    <span className="ring-brand inline-block rounded-full">
-      <span className="block rounded-full bg-background p-[2px]">{inner}</span>
+  const hasStory = presence.active;
+  const openStory = (event: MouseEvent<HTMLSpanElement> | KeyboardEvent<HTMLSpanElement>) => {
+    if (!hasStory || !storyUserId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    window.dispatchEvent(new CustomEvent("nexora:open-story", { detail: { userId: storyUserId } }));
+  };
+  const storyRing = hasStory
+    ? presence.unseen
+      ? "bg-gradient-to-tr from-amber-400 via-pink-500 to-violet-600"
+      : "bg-muted-foreground/55"
+    : ring && !storyUserId ? "ring-brand" : "";
+  return (
+    <span
+      className={`inline-block rounded-full ${storyRing} ${hasStory ? "cursor-pointer" : ""}`}
+      style={{ padding: hasStory || (ring && !storyUserId) ? 2.5 : 0 }}
+      role={hasStory ? "button" : undefined}
+      tabIndex={hasStory ? 0 : undefined}
+      aria-label={hasStory ? name + (presence.unseen ? ", new Story" : ", viewed Story") : undefined}
+      onClick={openStory}
+      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") openStory(event); }}
+    >
+      <span className="block rounded-full bg-background" style={{ padding: hasStory || (ring && !storyUserId) ? 2 : 0 }}>{inner}</span>
     </span>
-  ) : (
-    inner
   );
 }
 

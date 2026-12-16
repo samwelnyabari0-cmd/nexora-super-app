@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { MediaComments } from "@/components/nexora/MediaComments";
+import { Avatar } from "@/components/nexora/ui";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { saveCommuteMedia } from "@/lib/offline-storage";
 import { WorldNewsPanel } from "@/components/nexora/WorldNewsPanel";
@@ -443,7 +444,7 @@ function Videos() {
             <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition group-hover:bg-black/20 group-hover:opacity-100"><Play className="h-12 w-12 fill-white text-white drop-shadow" /></span>
           </div>
           <div className="mt-3 flex gap-3">
-            <CreatorAvatar profile={creatorProfiles[item.user_id ?? ""]} />
+            <CreatorAvatar profile={creatorProfiles[item.user_id ?? ""]} userId={item.user_id ?? undefined} />
             <div className="min-w-0 flex-1"><h3 className="line-clamp-2 text-sm font-semibold leading-5">{item.caption || "NEXORA Video"}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{creatorProfiles[item.user_id ?? ""]?.display_name || creatorProfiles[item.user_id ?? ""]?.handle || "NEXORA Creator"}</p><p className="mt-1 text-xs text-muted-foreground">{Number(item.view_count ?? 0).toLocaleString()} views · {formatRelativeTime(item.created_at)}</p></div>
           </div>
         </button>)}
@@ -454,9 +455,9 @@ function Videos() {
   );
 }
 
-function CreatorAvatar({ profile }: { profile?: { display_name: string | null; handle: string; avatar_url: string | null } }) {
+function CreatorAvatar({ profile, userId }: { profile?: { display_name: string | null; handle: string; avatar_url: string | null }; userId?: string }) {
   const label = profile?.display_name || profile?.handle || "NEXORA Creator";
-  return profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold">{label.slice(0, 1).toUpperCase()}</span>;
+  return <Avatar name={label} src={profile?.avatar_url} size={40} storyUserId={userId} />;
 }
 
 function VideoRecommendation({ item, onOpen, profile, compact = false }: { item: { id: string; caption: string | null; thumbnailSrc?: string; mediaSrc?: string; duration_seconds: number | null; view_count: number | null; created_at: string }; onOpen: () => void; profile?: { display_name: string | null; handle: string; avatar_url: string | null }; compact?: boolean }) {
@@ -472,7 +473,7 @@ function VideoCreatorFollow({ ownerId, profile, isSelf }: { ownerId: string | nu
   const label = profile?.display_name || profile?.handle || "NEXORA Creator";
   return <div className="flex items-center gap-3">
     <Link to="/u/$userId" reloadDocument params={{ userId: ownerId }} className="flex min-w-0 items-center gap-2">
-      {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-muted font-semibold">{label.slice(0,1).toUpperCase()}</span>}
+      <Avatar name={label} src={profile?.avatar_url} size={40} storyUserId={ownerId} />
       <span className="min-w-0"><span className="block truncate text-sm font-semibold">{label}</span><span className="block text-xs text-muted-foreground">@{profile?.handle || "creator"}</span></span>
     </Link>
     {!isSelf && <button type="button" disabled={social.loading} onClick={() => void social.toggleFollow()} className="rounded-full bg-foreground px-4 py-2 text-xs font-semibold text-background">{social.isFollowing ? "Following" : social.isPending ? "Requested" : "Subscribe"}</button>}

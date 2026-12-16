@@ -213,7 +213,7 @@ function Settings() {
 
       {!normalizedQuery && (user ? (
         <div className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-[#14141D] p-4">
-          <Avatar name={shownName} src={profileAvatarUrl} size={48} />
+          <Avatar name={shownName} src={profileAvatarUrl} size={48} storyUserId={user?.id} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{shownName}</p>
             <p className="truncate text-xs text-muted-foreground">{handle}</p>
