@@ -6,6 +6,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { fetchStoryTray, markStoryViewed, sendStoryReply, type StoryGroup } from "@/lib/story-service";
 import { StoryStickerViewer } from "@/components/nexora/story-editor/StoryStickerViewer";
+import type { StoryEditorState } from "@/lib/story-editor";
+
+function storyFilterStyle(editor?: StoryEditorState | null): string | undefined {
+  if (!editor) return undefined;
+  const presets: Record<StoryEditorState["filter"], string> = {
+    original: "",
+    warm: "sepia(.28) saturate(1.15)",
+    cool: "hue-rotate(12deg) saturate(.9)",
+    mono: "grayscale(1)",
+    vivid: "saturate(1.45) contrast(1.08)",
+    fade: "contrast(.88) brightness(1.08) saturate(.8)",
+  };
+  const adjustments = `brightness(${100 + editor.adjustments.brightness}%) contrast(${100 + editor.adjustments.contrast}%) saturate(${100 + editor.adjustments.saturation}%) sepia(${Math.max(0, editor.adjustments.warmth) / 100})`;
+  return [presets[editor.filter], adjustments].filter(Boolean).join(" ");
+}
 
 function ago(value: string) {
   const minutes = Math.max(1, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
@@ -196,7 +211,7 @@ export function NexoraStories() {
           </div>
         </div>
         <div className="relative flex min-h-0 flex-1 items-center justify-center" onPointerDown={() => { pointerStart.current = Date.now(); setPaused(true); }} onPointerUp={() => setPaused(false)} onPointerCancel={() => setPaused(false)} onClick={(event) => { if (Date.now() - pointerStart.current > 250) return; const rect = event.currentTarget.getBoundingClientRect(); if (event.clientX - rect.left < rect.width * .3) previous(); else next(); }}>
-          {story.media_type === "video" ? <video key={story.id} ref={videoRef} src={story.media_url} autoPlay playsInline muted={muted} style={{ filter: story.editor_state ? `brightness(${100 + story.editor_state.adjustments.brightness}%) contrast(${100 + story.editor_state.adjustments.contrast}%) saturate(${100 + story.editor_state.adjustments.saturation}%) sepia(${Math.max(0, story.editor_state.adjustments.warmth) / 100})` : undefined }} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration * 100); }} onEnded={next} className="h-full w-full object-contain" /> : <img src={story.media_url} alt={story.caption ?? "Story"} className="h-full w-full object-contain" style={{ filter: story.editor_state ? `brightness(${100 + story.editor_state.adjustments.brightness}%) contrast(${100 + story.editor_state.adjustments.contrast}%) saturate(${100 + story.editor_state.adjustments.saturation}%) sepia(${Math.max(0, story.editor_state.adjustments.warmth) / 100})` : undefined }} />}
+          {story.media_type === "video" ? <video key={story.id} ref={videoRef} src={story.media_url} autoPlay playsInline muted={muted} style={{ filter: storyFilterStyle(story.editor_state) }} onTimeUpdate={(event) => { const video = event.currentTarget; if (video.duration) setProgress(video.currentTime / video.duration * 100); }} onEnded={next} className="h-full w-full object-contain" /> : <img src={story.media_url} alt={story.caption ?? "Story"} className="h-full w-full object-contain" style={{ filter: storyFilterStyle(story.editor_state) }} />}
           {story.editor_state?.overlays?.map((overlay) => <span key={overlay.id} className="pointer-events-none absolute max-w-[85%] rounded-lg bg-black/40 px-3 py-2 text-center text-xl font-bold text-white" style={{ left: `${overlay.x * 100}%`, top: `${overlay.y * 100}%`, transform: `translate(-50%, -50%) rotate(${overlay.rotation}deg) scale(${overlay.scale})` }}>{overlay.text}</span>)}
           {story.editor_state?.music && musicUrl && <audio key={story.id} ref={musicRef} src={musicUrl} preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = story.editor_state?.music?.startMs ? story.editor_state.music.startMs / 1000 : 0; event.currentTarget.volume = story.editor_state?.music?.volume ?? 0.8; }} onTimeUpdate={(event) => { const audio = event.currentTarget; const music = story.editor_state?.music; if (music && audio.currentTime >= (music.startMs + music.durationMs) / 1000) { audio.currentTime = music.startMs / 1000; void audio.play().catch(() => undefined); } }} className="hidden" />}
           <StoryStickerViewer key={story.id} storyId={story.id} ownerId={story.user_id} viewerId={user.id} />
