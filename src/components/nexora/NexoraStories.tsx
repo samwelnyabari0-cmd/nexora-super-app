@@ -23,7 +23,6 @@ export function NexoraStories() {
   const [reply, setReply] = useState("");
   const [viewers, setViewers] = useState<{ handle: string; avatar_url: string | null; viewed_at: string }[]>([]);
   const [showViewers, setShowViewers] = useState(false);
-  const [videoDuration, setVideoDuration] = useState<number | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const pointerStart = useRef(0);
   const group = groups[activeGroup];
