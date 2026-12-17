@@ -1,9 +1,10 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Globe, Lock, MessageCircle, Plus, Radio, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { ChannelDetail } from "@/components/nexora/ChannelDetail";
 import { useSession } from "@/lib/session";
 
 type Channel = { id: string; owner_id: string; name: string; description: string; avatar_url: string | null; avatar_icon: string | null; is_public: boolean; allow_member_replies: boolean; created_at: string };
@@ -14,7 +15,7 @@ export const Route = createFileRoute("/channels")({
 
 function ChannelsPage() {
   const { user } = useSession();
-  const navigate = useNavigate();
+  const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -65,13 +66,16 @@ function ChannelsPage() {
     setSaving(false);
     if (error || !data?.id) { toast.error(error?.message ?? "Channel creation failed."); return; }
     toast.success("Channel launched. You are its owner.");
-    void navigate({ to: "/channels/$channelId", params: { channelId: data.id } });
+    setSelectedChannel(data.id);
+    void refresh();
   };
+
+  if (selectedChannel) return <ChannelDetail key={selectedChannel} channelId={selectedChannel} onBack={() => { setSelectedChannel(null); void refresh(); }} />;
 
   return <main className="mx-auto min-h-[80vh] max-w-3xl space-y-5 p-4 pb-24">
     <header className="flex min-w-0 items-center gap-3"><Link to="/profile" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to profile"><ArrowLeft className="h-4 w-4" /></Link><div className="min-w-0 flex-1"><h1 className="whitespace-nowrap text-lg font-bold">Broadcast Channels</h1><p className="text-xs text-muted-foreground">Follow creators, get updates and build a community.</p></div>{!ownChannel && <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => setShowCreate((v) => !v)}><Plus className="mr-1.5 h-4 w-4" />Create</Button>}</header>
 
-    {ownChannel && <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-500/30 bg-violet-500/10 p-3"><div className="min-w-0"><p className="text-sm font-semibold">Your channel is active</p><p className="truncate text-xs text-muted-foreground">{ownChannel.name} · one channel per account</p></div><Link to="/channels/$channelId" params={{ channelId: ownChannel.id }} reloadDocument className="relative z-10 shrink-0 rounded-full bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white">Manage</Link></div>}
+    {ownChannel && <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-500/30 bg-violet-500/10 p-3"><div className="min-w-0"><p className="text-sm font-semibold">Your channel is active</p><p className="truncate text-xs text-muted-foreground">{ownChannel.name} · one channel per account</p></div><button type="button" onClick={() => setSelectedChannel(ownChannel.id)} className="relative z-10 shrink-0 rounded-full bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white">Manage</button></div>}
 
     {showCreate && !ownChannel && <section className="rounded-2xl border bg-card p-4"><div className="mb-4 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500/15 text-violet-400"><Radio className="h-5 w-5" /></div><div><h2 className="font-semibold">Launch a channel</h2><p className="text-xs text-muted-foreground">Your followers can join and receive your updates.</p></div></div>
       <form onSubmit={(event) => void create(event)} className="space-y-3">
@@ -88,11 +92,11 @@ function ChannelsPage() {
     </section>}
 
     <section className="space-y-3"><div className="flex items-center justify-between"><h2 className="font-semibold">Discover channels</h2><span className="text-xs text-muted-foreground">{discoverChannels.length} channels</span></div>
-      {initialLoading && channels.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Loading channels…</p> : discoverChannels.length ? <div className="space-y-2">{discoverChannels.map((channel) => <Link key={channel.id} to="/channels/$channelId" params={{ channelId: channel.id }} reloadDocument className="relative z-10 flex items-center gap-3 rounded-2xl border bg-card p-3 transition hover:bg-muted/50">
+      {initialLoading && channels.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Loading channels…</p> : discoverChannels.length ? <div className="space-y-2">{discoverChannels.map((channel) => <button type="button" key={channel.id} onClick={() => setSelectedChannel(channel.id)} className="relative z-10 flex items-center gap-3 rounded-2xl border bg-card p-3 transition hover:bg-muted/50">
         <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatar_icon || "📣"}</span>}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{channel.name}</p><p className="line-clamp-2 text-xs text-muted-foreground">{channel.description || "Creator updates and community posts."}</p><p className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">{channel.is_public ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}{channel.is_public ? "Public" : "Private"}{channel.allow_member_replies ? " · Member replies" : " · Creator posts"}{user?.id === channel.owner_id ? " · Your channel" : ""}</p></div>
         {user?.id === channel.owner_id ? <span className="rounded-full border px-2.5 py-1 text-xs font-medium">Your channel</span> : <Users className="h-4 w-4 shrink-0 text-muted-foreground" />}
-      </Link>)}</div> : <div className="rounded-2xl border border-dashed p-8 text-center"><Radio className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><p className="text-sm font-medium">No channels yet</p><p className="mt-1 text-xs text-muted-foreground">Be the first to discover a creator channel on Nexora.</p></div>}
+      </button>)}</div> : <div className="rounded-2xl border border-dashed p-8 text-center"><Radio className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><p className="text-sm font-medium">No channels yet</p><p className="mt-1 text-xs text-muted-foreground">Be the first to discover a creator channel on Nexora.</p></div>}
     </section>
   </main>;
 }
