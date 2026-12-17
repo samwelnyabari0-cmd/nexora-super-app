@@ -165,7 +165,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   if (loading) return <main className="mx-auto flex h-dvh max-w-2xl items-center justify-center px-5 pb-24 text-sm text-muted-foreground">Loading channel…</main>;
   if (!channel) return <main className="mx-auto flex h-dvh max-w-2xl flex-col items-start px-5 pt-5 pb-24"><p>Channel unavailable.</p><Button asChild variant="outline" className="mt-3"><button type="button" onClick={onBack}>Back to channels</button></Button></main>;
 
-  return <main className="mx-auto flex h-dvh min-h-0 max-w-2xl flex-col overflow-hidden gap-2 px-3 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+  return <main className="fixed inset-x-0 top-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-10 mx-auto flex min-h-0 w-full max-w-2xl flex-col gap-2 overflow-hidden overscroll-none px-3 pt-2">
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border/70 pb-2">
       <button type="button" onClick={onBack} className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-muted" aria-label="Back to channels"><ArrowLeft className="h-4 w-4" /></button>
       <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-base">{channel.avatar_icon || "📣"}</span>}</div>
@@ -180,7 +180,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     {channel.description && <p className="shrink-0 truncate px-1 text-[11px] text-muted-foreground">{channel.description}</p>}
 
     {!joined ? <section className="shrink-0 rounded-2xl border bg-card p-5 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
-      <section ref={streamRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain rounded-2xl border bg-card/50 p-2.5" aria-label="Channel updates">
+      <section ref={streamRef} className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border bg-card/50 p-2.5" aria-label="Channel updates">
         {messages.length ? messages.map((message) => {
           const messageVotes = votes.filter((vote) => vote.message_id === message.id);
           const myVote = messageVotes.find((vote) => vote.user_id === user?.id);
