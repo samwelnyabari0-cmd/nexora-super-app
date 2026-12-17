@@ -1,6 +1,5 @@
-
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Trash2, Users, MessageCircle, Settings2, BarChart3, Radio } from "lucide-react";
+import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Trash2, Users, MessageCircle, Settings2, BarChart3, Radio, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,9 +10,10 @@ type Message = { id: string; channel_id: string; sender_id: string; body: string
 type Vote = { id: string; message_id: string; user_id: string; option_index: number };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 
+const REACTIONS = ["❤️", "👏", "😂", "🔥", "💯"];
+
 export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: string; invite?: string; onBack: () => void }) {
   const { user } = useSession();
-
   const [channel, setChannel] = useState<Channel | null>(null);
   const [joined, setJoined] = useState(false);
   const [role, setRole] = useState("member");
@@ -28,7 +28,8 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const [inviteUrl, setInviteUrl] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const streamRef = useRef<HTMLDivElement | null>(null);
   const owner = Boolean(user?.id && channel?.owner_id === user.id);
   const canPost = owner || role === "moderator" || Boolean(channel?.allow_member_replies && joined);
 
@@ -82,7 +83,10 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       .subscribe((status) => { if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") toast.error("Live channel updates could not connect. Refresh to retry."); });
     return () => { void supabase.removeChannel(realtime); };
   }, [channelId, joined, user?.id, loadMessages]);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length]);
+  useEffect(() => {
+    const stream = streamRef.current;
+    if (stream) stream.scrollTo({ top: stream.scrollHeight, behavior: "smooth" });
+  }, [messages.length]);
 
   const join = async () => {
     if (!user?.id) { toast.error("Sign in to join this channel."); return; }
@@ -158,40 +162,68 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     catch { toast.info("Invite link is ready below. Copy it manually."); }
   };
 
-  if (loading) return <main className="mx-auto max-w-2xl p-5 text-sm text-muted-foreground">Loading channel…</main>;
-  if (!channel) return <main className="mx-auto max-w-2xl p-5"><p>Channel unavailable.</p><Button asChild variant="outline" className="mt-3"><button type="button" onClick={onBack}>Back to channels</button></Button></main>;
+  if (loading) return <main className="mx-auto flex h-dvh max-w-2xl items-center justify-center px-5 pb-24 text-sm text-muted-foreground">Loading channel…</main>;
+  if (!channel) return <main className="mx-auto flex h-dvh max-w-2xl flex-col items-start px-5 pt-5 pb-24"><p>Channel unavailable.</p><Button asChild variant="outline" className="mt-3"><button type="button" onClick={onBack}>Back to channels</button></Button></main>;
 
-  return <main className="mx-auto flex min-h-[80vh] max-w-2xl flex-col gap-3 p-4 pb-24">
-    <header className="flex items-center gap-3"><button type="button" onClick={onBack} className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to channels"><ArrowLeft className="h-4 w-4" /></button><div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatar_icon || "📣"}</span>}</div><div className="min-w-0 flex-1"><h1 className="truncate font-bold">{channel.name}</h1><p className="text-xs text-muted-foreground">{channel.is_public ? <Globe className="mr-1 inline h-3 w-3" /> : <Lock className="mr-1 inline h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"} · {channel.allow_member_replies ? "Member replies enabled" : "Creator-only updates"}</p></div>{owner && <Button size="icon" variant="ghost" aria-label="Delete channel" disabled={deleting} onClick={() => void deleteChannel()}><Trash2 className="h-4 w-4 text-destructive" /></Button>}</header>
-    {channel.description && <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground">{channel.description}</p>}
-    {owner && <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3"><div className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-violet-400" /><div><p className="text-sm font-semibold">Channel settings</p><p className="text-xs text-muted-foreground">Control who can reply to your updates.</p></div></div><Button size="sm" variant={channel.allow_member_replies ? "default" : "outline"} disabled={savingSettings} onClick={() => void toggleReplies()}><MessageCircle className="mr-1.5 h-4 w-4" />{savingSettings ? "Saving…" : channel.allow_member_replies ? "Replies on" : "Enable replies"}</Button></section>}
-    {owner && !channel.is_public && <div className="rounded-xl border bg-card p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
-    {!joined ? <section className="rounded-2xl border bg-card p-6 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
-      <section className="min-h-[240px] flex-1 space-y-3 overflow-y-auto rounded-2xl border bg-card p-3" aria-label="Channel updates">
+  return <main className="mx-auto flex h-dvh min-h-0 max-w-2xl flex-col overflow-hidden gap-2 px-3 pt-2 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border/70 pb-2">
+      <button type="button" onClick={onBack} className="grid h-8 w-8 shrink-0 place-items-center rounded-full hover:bg-muted" aria-label="Back to channels"><ArrowLeft className="h-4 w-4" /></button>
+      <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-400">{channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-base">{channel.avatar_icon || "📣"}</span>}</div>
+      <div className="min-w-0 flex-1 leading-tight">
+        <h1 className="truncate text-sm font-bold">{channel.name}</h1>
+        <p className="truncate text-[10px] text-muted-foreground">{channel.is_public ? "Public" : "Private"} · {channel.allow_member_replies ? "Replies enabled" : "Creator-only updates"}</p>
+      </div>
+      {owner && <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Channel settings" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground hover:bg-muted"><Settings2 className="h-4 w-4" /></button>}
+      {owner && <button type="button" onClick={() => void deleteChannel()} aria-label="Delete channel" disabled={deleting} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-destructive/10"><Trash2 className="h-4 w-4 text-destructive" /></button>}
+    </header>
+
+    {channel.description && <p className="shrink-0 truncate px-1 text-[11px] text-muted-foreground">{channel.description}</p>}
+
+    {!joined ? <section className="shrink-0 rounded-2xl border bg-card p-5 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
+      <section ref={streamRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain rounded-2xl border bg-card/50 p-2.5" aria-label="Channel updates">
         {messages.length ? messages.map((message) => {
           const messageVotes = votes.filter((vote) => vote.message_id === message.id);
           const myVote = messageVotes.find((vote) => vote.user_id === user?.id);
           const totalVotes = messageVotes.length;
-          return <article key={message.id} className={"max-w-[96%] rounded-2xl border p-3 " + (message.sender_id === user?.id ? "ml-auto bg-violet-600/10" : "bg-muted/50")}>
-            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-violet-400">{message.message_type === "poll" ? "📊 Poll" : "📣 Channel update"}</p>
-            <p className="whitespace-pre-wrap break-words text-sm">{message.body}</p>
-            {message.message_type === "poll" && <div className="mt-3 space-y-2">{(message.poll_options ?? []).map((option, index) => {
+          return <article key={message.id} className={"max-w-[92%] rounded-2xl border px-3 py-2 " + (message.sender_id === user?.id ? "ml-auto rounded-tr-sm border-violet-500/20 bg-violet-600/10" : "rounded-tl-sm bg-muted/50")}>
+            <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold text-violet-400">{message.message_type === "poll" ? <><BarChart3 className="h-3 w-3" />Poll</> : <><Megaphone className="h-3 w-3" />Channel update</>}</p>
+            <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">{message.body}</p>
+            {message.message_type === "poll" && <div className="mt-2 space-y-1">{(message.poll_options ?? []).map((option, index) => {
               const count = messageVotes.filter((vote) => vote.option_index === index).length;
               const percent = totalVotes ? Math.round(count / totalVotes * 100) : 0;
-              return <button key={index} type="button" onClick={() => void vote(message, index)} className={"w-full rounded-lg border p-2 text-left text-xs " + (myVote?.option_index === index ? "border-violet-500 bg-violet-500/10" : "bg-background")}><span className="flex justify-between gap-2"><span>{option}</span><span>{count} · {percent}%</span></span><span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-violet-500" style={{ width: percent + "%" }} /></span></button>;
-            })}<p className="text-[10px] text-muted-foreground">{totalVotes} votes · tap an option to vote or change your vote</p></div>}
-            <div className="mt-3 flex items-center gap-2">{["❤️","👏","😂","🔥","💯"].map((emoji) => { const count = reactions.filter((reaction) => reaction.message_id === message.id && reaction.emoji === emoji).length; const mine = reactions.some((reaction) => reaction.message_id === message.id && reaction.user_id === user?.id && reaction.emoji === emoji); return <button key={emoji} type="button" onClick={() => void react(message.id, emoji)} className={"rounded-full border px-2 py-1 text-xs " + (mine ? "border-violet-500 bg-violet-500/10" : "bg-background")}>{emoji}{count > 0 ? " " + count : ""}</button>; })}</div>
-            <time className="mt-2 block text-right text-[10px] text-muted-foreground">{new Date(message.created_at).toLocaleString()}</time>
+              return <button key={index} type="button" onClick={() => void vote(message, index)} className={"w-full rounded-lg border px-2 py-1.5 text-left text-[11px] " + (myVote?.option_index === index ? "border-violet-500 bg-violet-500/10" : "bg-background")}><span className="flex justify-between gap-2"><span>{option}</span><span>{count} · {percent}%</span></span><span className="mt-1 block h-1 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-violet-500" style={{ width: percent + "%" }} /></span></button>;
+            })}<p className="text-[10px] text-muted-foreground">{totalVotes} votes · tap to vote</p></div>}
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
+                {REACTIONS.map((emoji) => { const count = reactions.filter((reaction) => reaction.message_id === message.id && reaction.emoji === emoji).length; const mine = reactions.some((reaction) => reaction.message_id === message.id && reaction.user_id === user?.id && reaction.emoji === emoji); return <button key={emoji} type="button" onClick={() => void react(message.id, emoji)} aria-pressed={mine} className={"inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] " + (mine ? "border-violet-500 bg-violet-500/10" : "border-border/60 bg-background/70")}>{emoji}{count > 0 ? " " + count : ""}</button>; })}
+              </div>
+              <time className="shrink-0 text-[9px] text-muted-foreground">{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+            </div>
           </article>;
-        }) : <div className="py-12 text-center"><Megaphone className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><p className="text-sm font-medium">No updates yet</p><p className="mt-1 text-xs text-muted-foreground">{owner ? "Publish your first update or poll below." : "The creator's posts will appear here."}</p></div>}
-        <div ref={endRef} />
+        }) : <div className="grid min-h-full place-content-center py-8 text-center"><Megaphone className="mx-auto mb-2 h-7 w-7 text-muted-foreground" /><p className="text-sm font-medium">No updates yet</p><p className="mt-1 text-xs text-muted-foreground">{owner ? "Publish your first update or poll below." : "The creator's posts will appear here."}</p></div>}
       </section>
-      {canPost ? <form onSubmit={(event) => void send(event)} className="space-y-2 rounded-2xl border bg-card p-3">
-        <div className="flex gap-2"><Button type="button" size="sm" variant={composerMode === "update" ? "default" : "outline"} onClick={() => setComposerMode("update")}><Megaphone className="mr-1.5 h-4 w-4" />Update</Button><Button type="button" size="sm" variant={composerMode === "poll" ? "default" : "outline"} onClick={() => setComposerMode("poll")}><BarChart3 className="mr-1.5 h-4 w-4" />Poll</Button></div>
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={4000} placeholder={composerMode === "poll" ? "Ask your community a question…" : owner ? "Share an update with your members…" : "Reply to the channel…"} className="min-h-16 w-full resize-y rounded-xl border bg-background px-3 py-2.5 text-sm" />
-        {composerMode === "poll" && <div className="space-y-2">{pollOptions.map((option, index) => <div key={index} className="flex gap-2"><input value={option} onChange={(e) => setPollOptions((current) => current.map((value, i) => i === index ? e.target.value : value))} maxLength={100} placeholder={"Option " + (index + 1)} className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm" />{pollOptions.length > 2 && <Button type="button" size="sm" variant="ghost" onClick={() => setPollOptions((current) => current.filter((_, i) => i !== index))}>Remove</Button>}</div>)}{pollOptions.length < 6 && <Button type="button" size="sm" variant="outline" onClick={() => setPollOptions((current) => [...current, ""])}>Add option</Button>}</div>}
-        <div className="flex justify-end"><Button type="submit" disabled={sending || !body.trim() || composerMode === "poll" && pollOptions.filter((option) => option.trim()).length < 2}><Send className="mr-1.5 h-4 w-4" />{sending ? "Publishing…" : composerMode === "poll" ? "Publish poll" : owner ? "Publish update" : "Reply"}</Button></div>
-      </form> : <p className="rounded-xl border p-3 text-center text-xs text-muted-foreground">Member replies are off. The creator can enable them in Channel settings.</p>}
+      {canPost ? <form onSubmit={(event) => void send(event)} className="shrink-0 space-y-1.5 border-t border-border/70 bg-background/95 pt-2">
+        <div className="flex items-center gap-1.5">
+          <button type="button" aria-pressed={composerMode === "update"} onClick={() => setComposerMode("update")} className={"rounded-full px-3 py-1 text-[11px] font-semibold " + (composerMode === "update" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><Megaphone className="mr-1 inline h-3 w-3" />Update</button>
+          <button type="button" aria-pressed={composerMode === "poll"} onClick={() => setComposerMode("poll")} className={"rounded-full px-3 py-1 text-[11px] font-semibold " + (composerMode === "poll" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><BarChart3 className="mr-1 inline h-3 w-3" />Poll</button>
+        </div>
+        {composerMode === "poll" && <div className="grid grid-cols-2 gap-1.5">{pollOptions.map((option, index) => <div key={index} className="flex min-w-0 gap-1"><input value={option} onChange={(e) => setPollOptions((current) => current.map((value, i) => i === index ? e.target.value : value))} maxLength={100} placeholder={"Option " + (index + 1)} className="min-w-0 w-full rounded-lg border bg-card px-2 py-1.5 text-[11px]" />{pollOptions.length > 2 && <button type="button" aria-label={"Remove option " + (index + 1)} onClick={() => setPollOptions((current) => current.filter((_, i) => i !== index))} className="px-1 text-xs text-muted-foreground">×</button>}</div>)}{pollOptions.length < 6 && <button type="button" onClick={() => setPollOptions((current) => [...current, ""])} className="col-span-2 text-left text-[10px] text-violet-400">+ Add poll option</button>}</div>}
+        <div className="flex items-end gap-2">
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={1} maxLength={4000} placeholder={composerMode === "poll" ? "Ask your members a question…" : owner ? "Share an update with your members…" : "Reply to the channel…"} className="max-h-24 min-h-10 min-w-0 flex-1 resize-none rounded-2xl border bg-card px-3 py-2.5 text-xs leading-4" />
+          <Button type="submit" size="icon" aria-label="Publish update" className="h-10 w-10 shrink-0 rounded-full" disabled={sending || !body.trim() || composerMode === "poll" && pollOptions.filter((option) => option.trim()).length < 2}><Send className="h-4 w-4" /></Button>
+        </div>
+        {sending && <p className="text-[10px] text-muted-foreground">Publishing…</p>}
+      </form> : <p className="shrink-0 rounded-xl border p-2 text-center text-[11px] text-muted-foreground">Member replies are off. The creator can enable them in Channel settings.</p>}
     </>}
+
+    {settingsOpen && owner && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0" role="presentation" onClick={() => setSettingsOpen(false)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="channel-settings-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-2xl space-y-3 rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
+        <div className="flex items-center justify-between border-b pb-3"><div className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-violet-400" /><h2 id="channel-settings-title" className="text-sm font-bold">Channel settings</h2></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close settings" className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"><X className="h-4 w-4" /></button></div>
+        <div className="flex items-center justify-between gap-3 py-1"><div><p className="text-sm font-medium">Enable replies</p><p className="text-xs text-muted-foreground">Allow members to reply to your updates.</p></div><Button size="sm" variant={channel.allow_member_replies ? "default" : "outline"} disabled={savingSettings} onClick={() => void toggleReplies()}>{savingSettings ? "Saving…" : channel.allow_member_replies ? "Replies on" : "Replies off"}</Button></div>
+        <div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Channel visibility</p><p className="text-xs text-muted-foreground">{channel.is_public ? "Public channel · discoverable by everyone" : "Private channel · invite link only"}</p></div><span className="flex items-center gap-1 text-xs text-muted-foreground">{channel.is_public ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}{channel.is_public ? "Public" : "Private"}</span></div>
+        {!channel.is_public && <div className="border-t pt-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
+        <div className="border-t pt-3"><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void deleteChannel()}><Trash2 className="mr-1.5 h-4 w-4" />{deleting ? "Deleting…" : "Delete channel"}</Button></div>
+      </section>
+    </div>}
   </main>;
 }
