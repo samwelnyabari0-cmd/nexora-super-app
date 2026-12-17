@@ -179,6 +179,14 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
 
     {channel.description && <p className="shrink-0 truncate px-1 text-[11px] text-muted-foreground">{channel.description}</p>}
 
+    {owner && <section className="shrink-0 flex items-center justify-between gap-3 rounded-xl border border-violet-500/20 bg-violet-500/5 px-3 py-2">
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 text-[10px] font-medium text-emerald-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Your channel is active</p>
+        <h2 className="mt-0.5 text-xs font-bold">Nexora Channel</h2>
+      </div>
+      <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 px-3 text-xs" onClick={() => setSettingsOpen(true)}>Manage</Button>
+    </section>}
+
     {!joined ? <section className="shrink-0 rounded-2xl border bg-card p-5 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
       <section ref={streamRef} className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border bg-card/50 p-2.5" aria-label="Channel updates">
         {messages.length ? messages.map((message) => {
