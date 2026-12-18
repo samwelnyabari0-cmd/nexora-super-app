@@ -11,6 +11,7 @@ create table if not exists public.dm_conversations (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   initial_message_sent_at timestamptz,
+  request_gate_applied boolean not null default false,
   constraint dm_conversations_ordered_participants check (participant_a < participant_b),
   constraint dm_conversations_unique_pair unique (participant_a, participant_b),
   constraint dm_conversations_initiator_participant check (initiator_id in (participant_a, participant_b))
@@ -18,6 +19,8 @@ create table if not exists public.dm_conversations (
 
 alter table public.dm_conversations
   add column if not exists initial_message_sent_at timestamptz;
+alter table public.dm_conversations
+  add column if not exists request_gate_applied boolean not null default false;
 
 create index if not exists dm_conversations_incoming_requests_idx
   on public.dm_conversations (participant_b, created_at desc)
@@ -122,9 +125,9 @@ classified as (
   ) r
 )
 insert into public.dm_conversations (
-  participant_a, participant_b, initiator_id, status, intent, created_at, updated_at, initial_message_sent_at
+  participant_a, participant_b, initiator_id, status, intent, created_at, updated_at, initial_message_sent_at, request_gate_applied
 )
-select participant_a, participant_b, initiator_id, status, 'dm', created_at, updated_at, initial_message_sent_at
+select participant_a, participant_b, initiator_id, status, 'dm', created_at, updated_at, initial_message_sent_at, (status = 'pending')
 from classified
 on conflict (participant_a, participant_b) do nothing;
 
@@ -209,12 +212,13 @@ begin
     into v_trusted;
 
   insert into public.dm_conversations (
-    participant_a, participant_b, initiator_id, status, intent
+    participant_a, participant_b, initiator_id, status, intent, request_gate_applied
   )
   values (
     v_a, v_b, new.sender_id,
     case when v_trusted then 'accepted' else 'pending' end,
-    'dm'
+    'dm',
+    not v_trusted
   )
   on conflict (participant_a, participant_b) do nothing;
 
@@ -266,7 +270,7 @@ begin
     select count(*)
     from public.dm_conversations c
     where c.initiator_id = new.sender_id
-      and c.status = 'pending'
+      and c.request_gate_applied
       and c.created_at > v_now - interval '1 hour'
       and c.id <> v_conversation.id
   ) >= 5 then
@@ -467,16 +471,16 @@ begin
 
   if not v_trusted and (
     select count(*) from public.dm_conversations c
-    where c.initiator_id = v_sender_id and c.status = 'pending'
+    where c.initiator_id = v_sender_id and c.request_gate_applied
       and c.created_at > now() - interval '1 hour'
   ) >= 5 then
     raise exception 'You have reached the hourly limit for new message requests. Try again later.';
   end if;
 
   insert into public.dm_conversations (
-    participant_a, participant_b, initiator_id, status, intent
+    participant_a, participant_b, initiator_id, status, intent, request_gate_applied
   ) values (
-    v_a, v_b, v_sender_id, case when v_trusted then 'accepted' else 'pending' end, p_intent
+    v_a, v_b, v_sender_id, case when v_trusted then 'accepted' else 'pending' end, p_intent, not v_trusted
   )
   on conflict (participant_a, participant_b) do nothing
   returning id into v_conversation_id;
@@ -595,16 +599,17 @@ begin
   if not found then raise exception 'This creator could not be found.'; end if;
   if v_privacy = 'off' then raise exception 'This account is not accepting messages or inquiries.'; end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(v_sender_id::text, 0));
+
   select count(*) into v_declined_count
   from public.creator_inquiries i
   where i.sender_id = v_sender_id and i.recipient_id = p_recipient_id
     and i.status in ('declined', 'hidden');
   if v_declined_count >= 2 then v_initial_status := 'hidden'; end if;
 
-  perform pg_advisory_xact_lock(hashtextextended(v_sender_id::text, 0));
   if (
     select count(*) from public.creator_inquiries i
-    where i.sender_id = v_sender_id and i.status = 'pending'
+    where i.sender_id = v_sender_id
       and i.created_at > now() - interval '1 hour'
   ) >= 5 then raise exception 'You have reached the hourly limit for new inquiries. Try again later.'; end if;
 
