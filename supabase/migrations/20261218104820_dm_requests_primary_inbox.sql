@@ -37,6 +37,10 @@ create table if not exists public.dm_blocks (
   constraint dm_blocks_not_self check (blocker_id <> blocked_id)
 );
 alter table public.dm_blocks enable row level security;
+revoke all on table public.dm_blocks from anon, authenticated;
+drop policy if exists "No direct client access to DM blocks" on public.dm_blocks;
+create policy "No direct client access to DM blocks"
+  on public.dm_blocks for all to authenticated using (false) with check (false);
 
 alter table public.dm_conversations enable row level security;
 
@@ -45,10 +49,11 @@ create policy "DM participants can read conversation metadata"
   on public.dm_conversations for select to authenticated
   using ((select auth.uid()) in (participant_a, participant_b));
 
+revoke all on table public.dm_conversations from anon, authenticated;
 grant select on public.dm_conversations to authenticated;
 
 -- Keep request counts and accept/decline state in sync across devices.
-do $
+do $dm_conversations_pub$
 begin
   if not exists (
     select 1 from pg_publication_tables
@@ -56,7 +61,39 @@ begin
   ) then
     alter publication supabase_realtime add table public.dm_conversations;
   end if;
-end $;
+end $dm_conversations_pub$;
+
+-- Keep a permissive UPDATE policy for legitimate participant updates; the restrictive
+-- policy below narrows recipients to accepted receipts, while the trigger protects pending content.
+drop policy if exists messages_participants_update_allowed on public.direct_messages;
+create policy messages_participants_update_allowed
+  on public.direct_messages for update to authenticated
+  using (
+    (select auth.uid()) = sender_id
+    or (
+      (select auth.uid()) = recipient_id
+      and ((expires_at is null) or (expires_at > now()))
+      and exists (
+        select 1 from public.dm_conversations c
+        where c.participant_a = least(direct_messages.sender_id, direct_messages.recipient_id)
+          and c.participant_b = greatest(direct_messages.sender_id, direct_messages.recipient_id)
+          and c.status = 'accepted'
+      )
+    )
+  )
+  with check (
+    (select auth.uid()) = sender_id
+    or (
+      (select auth.uid()) = recipient_id
+      and ((expires_at is null) or (expires_at > now()))
+      and exists (
+        select 1 from public.dm_conversations c
+        where c.participant_a = least(direct_messages.sender_id, direct_messages.recipient_id)
+          and c.participant_b = greatest(direct_messages.sender_id, direct_messages.recipient_id)
+          and c.status = 'accepted'
+      )
+    )
+  );
 
 -- Pending request previews are readable, but recipients cannot create delivery/read receipts
 -- until they accept the request.
@@ -493,7 +530,7 @@ begin
 end;
 $$;
 
-revoke all on function public.start_dm_conversation(uuid, text) from public;
+revoke all on function public.start_dm_conversation(uuid, text) from public, anon, authenticated;
 grant execute on function public.start_dm_conversation(uuid, text) to authenticated;
 
 create or replace function public.cancel_empty_dm_request(p_conversation_id uuid)
@@ -518,7 +555,7 @@ begin
 end;
 $$;
 
-revoke all on function public.cancel_empty_dm_request(uuid) from public;
+revoke all on function public.cancel_empty_dm_request(uuid) from public, anon, authenticated;
 grant execute on function public.cancel_empty_dm_request(uuid) to authenticated;
 
 -- Structured creator inquiries are kept separate from normal direct-message threads.
@@ -545,12 +582,14 @@ create index if not exists creator_inquiries_sender_pending_idx
   where status = 'pending';
 
 alter table public.creator_inquiries enable row level security;
+drop policy if exists "Inquiry participants can read their inquiries" on public.creator_inquiries;
 create policy "Inquiry participants can read their inquiries"
   on public.creator_inquiries for select to authenticated
   using ((select auth.uid()) in (sender_id, recipient_id));
+revoke all on table public.creator_inquiries from anon, authenticated;
 grant select on public.creator_inquiries to authenticated;
 
-do $
+do $creator_inquiries_pub$
 begin
   if not exists (
     select 1 from pg_publication_tables
@@ -558,7 +597,7 @@ begin
   ) then
     alter publication supabase_realtime add table public.creator_inquiries;
   end if;
-end $;
+end $creator_inquiries_pub$;
 
 create or replace function public.submit_creator_inquiry(
   p_recipient_id uuid,
@@ -620,7 +659,7 @@ begin
 end;
 $submit_inquiry$;
 
-revoke all on function public.submit_creator_inquiry(uuid, text, text, text, text, text) from public;
+revoke all on function public.submit_creator_inquiry(uuid, text, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.submit_creator_inquiry(uuid, text, text, text, text, text) to authenticated;
 
 create or replace function public.respond_to_creator_inquiry(
@@ -678,7 +717,7 @@ begin
 end;
 $respond_inquiry$;
 
-revoke all on function public.respond_to_creator_inquiry(uuid, text) from public;
+revoke all on function public.respond_to_creator_inquiry(uuid, text) from public, anon, authenticated;
 grant execute on function public.respond_to_creator_inquiry(uuid, text) to authenticated;
 
 create or replace function public.respond_to_dm_request(
@@ -740,7 +779,7 @@ begin
 end;
 $$;
 
-revoke all on function public.respond_to_dm_request(uuid, text) from public;
+revoke all on function public.respond_to_dm_request(uuid, text) from public, anon, authenticated;
 grant execute on function public.respond_to_dm_request(uuid, text) to authenticated;
 
 revoke all on function public.enforce_dm_request_gate() from public, anon, authenticated;
