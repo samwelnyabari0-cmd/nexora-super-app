@@ -31,3 +31,36 @@ CREATE INDEX IF NOT EXISTS channel_messages_media_idx
 
 COMMENT ON COLUMN public.channel_messages.media_storage_key IS
   'Private R2 object key under sender_id/channels; playback is signed only after caller RLS checks.';
+
+
+-- Let the upload cleanup endpoint detect published objects even after a member leaves
+-- a private channel and can no longer SELECT that message through normal RLS.
+CREATE OR REPLACE FUNCTION nexora_private.is_channel_media_key_referenced(p_object_key text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.channel_messages cm
+    WHERE cm.sender_id = auth.uid()
+      AND cm.media_storage_key = p_object_key
+  );
+$$;
+
+REVOKE ALL ON FUNCTION nexora_private.is_channel_media_key_referenced(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION nexora_private.is_channel_media_key_referenced(text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.is_channel_media_key_referenced(p_object_key text)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, nexora_private, pg_temp
+AS $$
+  SELECT nexora_private.is_channel_media_key_referenced(p_object_key);
+$$;
+
+REVOKE ALL ON FUNCTION public.is_channel_media_key_referenced(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_channel_media_key_referenced(text) TO authenticated;
