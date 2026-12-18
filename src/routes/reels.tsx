@@ -346,10 +346,15 @@ function Reels() {
   if (!items.length && !comedyVideos.length && !educationVideos.length) return <div className="mx-auto max-w-md py-16 text-center"><Film className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Reels yet</h1><p className="mt-1 text-sm text-muted-foreground">Vertical videos and comedy Shorts will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create a Reel</Link></div>;
 
   const ordered = requestedId ? [...items].sort((a, b) => Number(b.id === requestedId) - Number(a.id === requestedId)) : items;
+  const reelSequence = [...ordered.map((item) => item.id), ...comedyVideos.map((video) => "comedy:" + video.provider_id), ...educationVideos.map((video) => "education:" + video.provider_id)];
+  const activeSequenceIndex = activeReelId ? reelSequence.indexOf(activeReelId) : -1;
 
   return (
     <main className="fixed inset-0 z-[60] h-[100svh] bg-black text-white">
-      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent p-4">
+      <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent px-4 pb-4 pt-5">
+        {reelSequence.length > 0 && <div className="absolute inset-x-4 top-1 flex gap-1" role="progressbar" aria-label={activeSequenceIndex >= 0 ? `Reel ${activeSequenceIndex + 1} of ${reelSequence.length}` : `Reel feed with ${reelSequence.length} videos`} aria-valuemin={1} aria-valuemax={reelSequence.length} aria-valuenow={activeSequenceIndex >= 0 ? activeSequenceIndex + 1 : 1}>
+          {reelSequence.map((id, index) => <span key={id} className={`h-0.5 min-w-0 flex-1 rounded-full transition-colors ${index <= activeSequenceIndex ? "bg-white" : "bg-white/30"}`} />)}
+        </div>}
         <button type="button" onClick={handleBack} aria-label="Go back" className="rounded-full bg-black/50 p-2"><ArrowLeft className="h-5 w-5" /></button>
         <span className="rounded-full bg-black/50 px-3 py-1.5 text-xs font-semibold">NEXORA REELS</span>
         <Link to="/create" className="rounded-full bg-black/50 px-3 py-2 text-xs font-semibold">＋ Create</Link>
