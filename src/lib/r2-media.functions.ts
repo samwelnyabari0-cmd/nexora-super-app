@@ -622,7 +622,7 @@ export const createR2ChannelMediaUploadUrl = createServerFn({ method: "POST" })
       p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key, p_bytes: data.size,
     });
     if (storageError) throw new Error(storageError.message || "Your account storage limit has been reached.");
-    const { error: dailyError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
+    const { error: dailyError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key, p_provider: "r2" });
     if (dailyError) {
       await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key });
       throw new Error(dailyError.message || "Daily media upload limit reached.");
