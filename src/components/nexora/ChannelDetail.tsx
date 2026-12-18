@@ -93,7 +93,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
         if (status === "SUBSCRIBED") void loadMessages();
       });
     return () => { void supabase.removeChannel(realtime); };
-  }, [channelId, canViewUpdates, loadMessages, realtimeRetry]);
+  }, [channelId, canViewUpdates, joined, user?.id, loadMessages, realtimeRetry]);
   useEffect(() => {
     const stream = streamRef.current;
     if (stream) stream.scrollTo({ top: stream.scrollHeight, behavior: "smooth" });
