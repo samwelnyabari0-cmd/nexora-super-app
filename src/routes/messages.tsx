@@ -1450,12 +1450,13 @@ if (recipient === user.id) {
     }
   }
 
-  async function respondToDmRequest(conversationId: string, action: "accept" | "decline" | "hide") {
+  async function respondToDmRequest(conversationId: string, action: "accept" | "decline" | "hide" | "block") {
     const { data, error: responseError } = await (supabase as any).rpc("respond_to_dm_request", { p_conversation_id: conversationId, p_action: action });
     if (responseError) { toast.error(responseError.message || "Could not update this request."); return; }
     setRequestInbox((current) => current.filter((item) => item.conversationId !== conversationId));
     setHiddenInbox((current) => action === "hide" ? current : current.filter((item) => item.conversationId !== conversationId));
     if (action === "hide") toast.success("Request moved to Hidden.");
+    else if (action === "block") toast.success("Account blocked. Future messages from this account are rejected.");
     else if (action === "decline") toast.success("Request declined silently.");
     else { toast.success("Request accepted. You can now chat normally."); setInboxFilter("all"); }
     setRefresh((value) => value + 1);
@@ -1552,10 +1553,11 @@ if (!recipient && !group) {
               </div>
               <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-primary">{request.intent === "rates" ? "Rates inquiry" : request.intent === "details" ? "Details inquiry" : request.intent === "collab" ? "Collaboration inquiry" : "Direct message request"}</p>
               <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-3 text-sm">{request.lastMessage}</p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "accept")}>Accept</Button>
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "decline")}>Decline</Button>
-                <Button size="sm" variant="ghost" onClick={() => void respondToDmRequest(request.conversationId, "hide")}>Hide</Button>
+                <Button size="sm" variant="ghost" onClick={() => void respondToDmRequest(request.conversationId, "hide")}>Restrict</Button>
+                <Button size="sm" variant="destructive" onClick={() => void respondToDmRequest(request.conversationId, "block")}>Block</Button>
               </div>
             </article>
           ))}
