@@ -232,7 +232,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+asas $
 declare
   v_sender_id uuid := auth.uid();
   v_a uuid;
@@ -308,6 +308,91 @@ begin
   return v_conversation_id;
 end;
 $;
+
+create or replace function public.start_dm_conversation(
+  p_recipient_id uuid,
+  p_intent text default 'dm'
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+asas $
+declare
+  v_sender_id uuid := auth.uid();
+  v_a uuid;
+  v_b uuid;
+  v_dm_privacy text;
+  v_trusted boolean := false;
+  v_conversation_id uuid;
+begin
+  if v_sender_id is null then raise exception 'Sign in to send a message.'; end if;
+  if p_recipient_id is null or p_recipient_id = v_sender_id then
+    raise exception 'Choose another account to message.';
+  end if;
+  if p_intent is null or p_intent not in ('dm', 'rates', 'details', 'collab') then
+    raise exception 'Unsupported message intent.';
+  end if;
+
+  v_a := least(v_sender_id, p_recipient_id);
+  v_b := greatest(v_sender_id, p_recipient_id);
+
+  if exists (
+    select 1 from public.dm_blocks b
+    where (b.blocker_id = v_sender_id and b.blocked_id = p_recipient_id)
+       or (b.blocker_id = p_recipient_id and b.blocked_id = v_sender_id)
+  ) then
+    raise exception 'Messaging is unavailable for this account pair.';
+  end if;
+
+  select coalesce(settings ->> 'dm_privacy', 'followers')
+    into v_dm_privacy from public.profiles where id = p_recipient_id;
+  if v_dm_privacy = 'off' then raise exception 'This account is not accepting direct messages.'; end if;
+
+  select
+    v_dm_privacy = 'everyone'
+    or (v_dm_privacy = 'followers' and exists (
+      select 1 from public.follows f
+      where f.follower_id = v_sender_id and f.following_id = p_recipient_id
+    ))
+    or (v_dm_privacy = 'mutuals' and exists (
+      select 1 from public.follows f
+      where f.follower_id = v_sender_id and f.following_id = p_recipient_id
+    ) and exists (
+      select 1 from public.follows f
+      where f.follower_id = p_recipient_id and f.following_id = v_sender_id
+    ))
+    into v_trusted;
+
+  select id into v_conversation_id
+  from public.dm_conversations
+  where participant_a = v_a and participant_b = v_b;
+
+  if v_conversation_id is not null then return v_conversation_id; end if;
+
+  if not v_trusted and (
+    select count(*) from public.dm_conversations c
+    where c.initiator_id = v_sender_id and c.status = 'pending'
+      and c.created_at > now() - interval '1 hour'
+  ) >= 5 then
+    raise exception 'You have reached the hourly limit for new message requests. Try again later.';
+  end if;
+
+  insert into public.dm_conversations (
+    participant_a, participant_b, initiator_id, status, intent
+  ) values (
+    v_a, v_b, v_sender_id, case when v_trusted then 'accepted' else 'pending' end, p_intent
+  )
+  on conflict (participant_a, participant_b) do nothing
+  returning id into v_conversation_id;
+
+  if v_conversation_id is null then
+    select id into v_conversation_id from public.dm_conversations
+    where participant_a = v_a and participant_b = v_b;
+  end if;
+  return v_conversation_id;
+end;
+$$;
 
 revoke all on function public.start_dm_conversation(uuid, text) from public;
 grant execute on function public.start_dm_conversation(uuid, text) to authenticated;
