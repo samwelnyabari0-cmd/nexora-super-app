@@ -894,7 +894,8 @@ if (loading) {
                 search={{
                   recipient: profile.id,
                   returnTo: `/u/${profile.id}`,
-                  prompt: "Ask about rates",
+                  prompt: "",
+                  intent: "dm",
                 }}
               >
                 <MessageCircle className="mr-1.5 h-4 w-4" />
@@ -930,18 +931,19 @@ if (loading) {
         )}
         {!owner && (profile.account_type === "creator" || profile.account_type === "business") && (
           <div className="flex flex-wrap gap-2" aria-label="Quick message prompts">
-            {["Ask about rates", "Get more details", "Collaboration"].map((prompt) => (
+            {([{ label: "Ask about rates", intent: "rates" as const }, { label: "Get more details", intent: "details" as const }, { label: "Collaboration", intent: "collab" as const }]).map(({ label, intent }) => (
               <Link
                 key={prompt}
                 to="/messages"
                 search={{
                   recipient: profile.id,
                   returnTo: `/u/${profile.id}`,
-                  prompt,
+                  prompt: "",
+                  intent,
                 }}
                 className="rounded-full border border-slate-700 px-3 py-1.5 text-[10px] text-slate-300 hover:border-indigo-500"
               >
-                {prompt}
+                {label}
               </Link>
             ))}
           </div>
