@@ -1,4 +1,8 @@
 -- Rich media and voice notes for channel updates.
+CREATE SCHEMA IF NOT EXISTS nexora_private;
+REVOKE ALL ON SCHEMA nexora_private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA nexora_private TO authenticated;
+
 ALTER TABLE public.channel_messages
   ADD COLUMN IF NOT EXISTS media_storage_provider text,
   ADD COLUMN IF NOT EXISTS media_storage_key text,
