@@ -81,10 +81,12 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     const [voteResult, reactionResult, seenResult] = await Promise.all([
       (supabase as any).from("channel_poll_votes").select("id,message_id,user_id,option_index").in("message_id", ids),
       (supabase as any).from("channel_message_reactions").select("id,message_id,user_id,emoji").in("message_id", ids),
+      owner ? (supabase as any).rpc("get_channel_message_seen_counts", { p_channel_id: channelId }) : Promise.resolve({ data: [], error: null }),
     ]);
     if (!voteResult.error) setVotes((voteResult.data ?? []) as Vote[]);
-    if (!reactionResult.error) setReactions((reactionResult.data ?? []) as Reaction[]);\n    if (!seenResult.error) setSeenInsights((seenResult.data ?? []) as SeenInsight[]);
-  }, [channelId]);
+    if (!reactionResult.error) setReactions((reactionResult.data ?? []) as Reaction[]);
+    if (!seenResult.error) setSeenInsights((seenResult.data ?? []) as SeenInsight[]);
+  }, [channelId, owner]);
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useEffect(() => {
