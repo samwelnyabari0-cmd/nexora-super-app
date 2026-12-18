@@ -44,7 +44,7 @@ async function createTextStoryCard(text: string, channelName?: string): Promise<
   context.font = `600 ${fontSize}px system-ui, sans-serif`;
   context.fillStyle = "#ffffff";
   context.textBaseline = "top";
-  const words = text.trim().split(/\\s+/);
+  const words = text.trim().split(/\s+/);
   const lines: string[] = [];
   let line = "";
   const maxWidth = canvas.width - margin * 2;
