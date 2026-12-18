@@ -29,5 +29,5 @@ export function isVerifiedR2Upload(
 export function isValidR2ChannelObjectKey(ownerId: string, key: string): boolean {
   const prefix = `${ownerId}/channels/`;
   const fileName = key.startsWith(prefix) ? key.slice(prefix.length) : "";
-  return Boolean(fileName) && !fileName.includes("/") && !fileName.includes("..") && /^[a-f0-9-]+\\.(jpg|png|webp|avif|mp4|webm|mov|ogg|mp3|m4a)$/.test(fileName);
+  return Boolean(fileName) && !fileName.includes("/") && !fileName.includes("..") && /^[a-f0-9-]+\.(jpg|png|webp|avif|mp4|webm|mov|ogg|mp3|m4a)$/.test(fileName);
 }
