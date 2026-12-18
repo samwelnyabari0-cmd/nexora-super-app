@@ -573,6 +573,8 @@ declare
   v_sender_id uuid := auth.uid();
   v_id uuid;
   v_privacy text;
+  v_declined_count integer := 0;
+  v_initial_status text := 'pending';
 begin
   if v_sender_id is null then raise exception 'Sign in to send an inquiry.'; end if;
   if p_recipient_id is null or p_recipient_id = v_sender_id then raise exception 'Choose another account.'; end if;
@@ -593,6 +595,12 @@ begin
   if not found then raise exception 'This creator could not be found.'; end if;
   if v_privacy = 'off' then raise exception 'This account is not accepting messages or inquiries.'; end if;
 
+  select count(*) into v_declined_count
+  from public.creator_inquiries i
+  where i.sender_id = v_sender_id and i.recipient_id = p_recipient_id
+    and i.status in ('declined', 'hidden');
+  if v_declined_count >= 2 then v_initial_status := 'hidden'; end if;
+
   perform pg_advisory_xact_lock(hashtextextended(v_sender_id::text, 0));
   if (
     select count(*) from public.creator_inquiries i
@@ -600,8 +608,8 @@ begin
       and i.created_at > now() - interval '1 hour'
   ) >= 5 then raise exception 'You have reached the hourly limit for new inquiries. Try again later.'; end if;
 
-  insert into public.creator_inquiries (sender_id, recipient_id, intent, scope, budget, timeline, notes)
-  values (v_sender_id, p_recipient_id, p_intent, trim(p_scope), coalesce(trim(p_budget), ''), trim(p_timeline), coalesce(trim(p_notes), ''))
+  insert into public.creator_inquiries (sender_id, recipient_id, intent, scope, budget, timeline, notes, status)
+  values (v_sender_id, p_recipient_id, p_intent, trim(p_scope), coalesce(trim(p_budget), ''), trim(p_timeline), coalesce(trim(p_notes), ''), v_initial_status)
   returning id into v_id;
   return v_id;
 end;
