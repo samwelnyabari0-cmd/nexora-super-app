@@ -11,6 +11,7 @@ import {
   Plus,
   Share2,
   Video,
+  Pin,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/nexora/ui";
@@ -29,6 +30,7 @@ import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { useSession } from "@/lib/session";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
+import { sortProfileGridPosts } from "@/lib/profile-grid-order";
 
 type ProfileRecord = {
   id: string;
@@ -390,7 +392,7 @@ function PublicProfile({
               const result = await (supabase as any).from("user_media_posts")
                 .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
                 .in("id", postIds).in("content_type", ["post", "reel"])
-                .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
+                .order("is_pinned", { ascending: false }).order("is_pinned", { ascending: false }).order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
               rows = result.data;
               postsError = result.error;
             } else rows = [];
@@ -562,24 +564,31 @@ function PublicProfile({
 
   const visiblePosts = useMemo(() => {
     const activePosts = posts.filter((post) => !post.is_archived);
+    let selected: ProfilePost[];
     switch (tab) {
       case "posts":
-        return activePosts.filter((post) =>
+        selected = activePosts.filter((post) =>
           ["post", "reel", "video", "collab"].includes(post.content_type),
-        ).sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
+        );
+        break;
       case "reels":
-        return activePosts.filter(
+        selected = activePosts.filter(
           (post) => post.content_type === "reel" || post.content_type === "video",
         );
+        break;
       case "videos":
-        return activePosts.filter((post) => post.content_type === "video");
+        selected = activePosts.filter((post) => post.content_type === "video");
+        break;
       case "collabs":
-        return activePosts.filter((post) => Boolean(collaboratorsByPost[post.id]?.length));
+        selected = activePosts.filter((post) => Boolean(collaboratorsByPost[post.id]?.length));
+        break;
       case "reposts":
-        return [];
+        selected = [];
+        break;
       default:
-        return activePosts;
+        selected = activePosts;
     }
+    return sortProfileGridPosts(selected, tab === "posts");
   }, [posts, tab, collaboratorsByPost]);
 
   useEffect(() => {
@@ -1277,6 +1286,11 @@ if (loading) {
                     <div className="flex h-full items-center justify-center p-2 text-center text-xs">
                       {post.caption || "Text post"}
                     </div>
+                  )}
+                  {post.is_pinned && (
+                    <span aria-label="Pinned post" title="Pinned to profile" className="absolute left-2 top-2 rounded-full bg-black/75 p-1.5 text-white shadow">
+                      <Pin className="h-3.5 w-3.5 fill-current" />
+                    </span>
                   )}
                   {post.media_type?.startsWith("video/") && (
                     <Video className="absolute right-2 top-2 h-4 w-4 text-white drop-shadow" />
