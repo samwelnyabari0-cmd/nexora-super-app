@@ -630,12 +630,12 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
               audience: "public",
             })),
         ];
-    const pinState = new Map(strictItems.map((item) => [item.id, Boolean(item.is_pinned)]));
+    const pinState = new Map(strictItems.map((item) => [item.id, Boolean(detailOverrides[item.id]?.is_pinned ?? item.is_pinned)]));
     return sortProfileGridPosts(items.map((post) => ({
       ...post,
       is_pinned: pinState.get(post.id) ?? false,
     })));
-  }, [tab, posts, saved, strictIds, strictItems, user?.id, ownPostIds, collabAuthors]);
+  }, [tab, posts, saved, strictIds, strictItems, detailOverrides, user?.id, ownPostIds, collabAuthors]);
 
   const selectedPost =
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
@@ -763,7 +763,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
 
                   <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-transparent to-transparent p-2">
                     <div className="flex justify-end gap-1">
-                      {post.creatorId === "me" && strictItems.some((item) => item.id === post.id && item.is_pinned) && (
+                      {post.creatorId === "me" && Boolean(detailOverrides[post.id]?.is_pinned ?? strictItems.find((item) => item.id === post.id)?.is_pinned) && (
                         <span aria-label="Pinned post" title="Pinned to profile" className="rounded-full bg-black/70 p-1.5 text-white">
                           <Pin className="h-3 w-3 fill-current" />
                         </span>
