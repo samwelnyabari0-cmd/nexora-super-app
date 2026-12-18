@@ -1,21 +1,28 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Share2, Trash2, Users, Settings2, BarChart3, X, Pencil, Info } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Share2, Trash2, Users, Settings2, BarChart3, X, Pencil, Info, ImagePlus, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { enablePushNotifications } from "@/lib/push";
+import { createR2ChannelMediaPlaybackUrls, createPublicR2ChannelMediaPlaybackUrls } from "@/lib/r2-media.functions";
+import { releaseChannelMediaObject, uploadR2ChannelMediaFile, type ChannelMediaType } from "@/lib/media-upload";
+import { VoiceNotePlayer } from "@/components/nexora/VoiceNotePlayer";
 
 type Channel = { id: string; owner_id: string; name: string; description: string; avatar_url: string | null; avatar_icon: string | null; is_public: boolean; allow_member_replies: boolean; created_at: string };
-type Message = { id: string; channel_id: string; sender_id: string; body: string; media_url: string | null; message_type: "update" | "poll"; poll_options: string[] | null; created_at: string };
+type Message = { id: string; channel_id: string; sender_id: string; body: string; media_url: string | null; media_storage_provider?: string | null; media_storage_key?: string | null; media_content_type?: string | null; media_type?: ChannelMediaType | null; media_playback_url?: string | null; message_type: "update" | "poll"; poll_options: string[] | null; created_at: string };
 type Vote = { id: string; message_id: string; user_id: string; option_index: number };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 type SeenInsight = { message_id: string; seen_count: number; member_count: number };
+type PendingMedia = { key: string; contentType: string; mediaType: ChannelMediaType; previewUrl: string; size: number };
 
 const REACTIONS = ["❤️", "👏", "😂", "🔥", "💯"];
 
 export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: string; invite?: string; onBack: () => void }) {
   const { user } = useSession();
+  const getChannelMediaPlaybackUrls = useServerFn(createR2ChannelMediaPlaybackUrls);
+  const getPublicChannelMediaPlaybackUrls = useServerFn(createPublicR2ChannelMediaPlaybackUrls);
   const [channel, setChannel] = useState<Channel | null>(null);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -26,6 +33,17 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [seenInsights, setSeenInsights] = useState<SeenInsight[]>([]);
   const [body, setBody] = useState("");
+  const [pendingMedia, setPendingMedia] = useState<PendingMedia | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [recording, setRecording] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const recordingChunksRef = useRef<Blob[]>([]);
+  const recordingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelRecordingRef = useRef(false);
+  const committedMediaKeyRef = useRef<string | null>(null);
+  const releasedMediaKeyRef = useRef<string | null>(null);
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [composerMode, setComposerMode] = useState<"update" | "poll">("update");
   const [loading, setLoading] = useState(true);
@@ -71,11 +89,30 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
 
   const loadMessages = useCallback(async () => {
     const { data, error } = await (supabase as any).from("channel_messages")
-      .select("id,channel_id,sender_id,body,media_url,message_type,poll_options,created_at")
+      .select("id,channel_id,sender_id,body,media_url,media_storage_provider,media_storage_key,media_content_type,media_type,message_type,poll_options,created_at")
       .eq("channel_id", channelId).order("created_at", { ascending: true }).limit(250);
     if (error) { toast.error("Channel posts could not be loaded: " + error.message); return; }
     const rows = (data ?? []) as Message[];
-    setMessages(rows);
+    const mediaRows = rows.filter((row) => row.media_storage_key);
+    const signedById = new Map<string, string | null>();
+    if (mediaRows.length) {
+      try {
+        const getPlaybackUrls = user?.id ? getChannelMediaPlaybackUrls : getPublicChannelMediaPlaybackUrls;
+        for (let offset = 0; offset < mediaRows.length; offset += 50) {
+          const batch = await getPlaybackUrls({
+            data: { messageIds: mediaRows.slice(offset, offset + 50).map((row) => row.id) },
+          });
+          batch.media.forEach((item) => signedById.set(item.messageId, item.url));
+        }
+      } catch (mediaError) {
+        console.warn("[NEXORA channel media] Playback signing failed", mediaError);
+      }
+    }
+    const rowsWithPlayback = rows.map((row) => ({
+      ...row,
+      media_playback_url: row.media_storage_key ? signedById.get(row.id) ?? null : null,
+    }));
+    setMessages(rowsWithPlayback);
     const ids = rows.map((row) => row.id);
     if (!ids.length) { setVotes([]); setReactions([]); setSeenInsights([]); return; }
     const [voteResult, reactionResult, seenResult] = await Promise.all([
@@ -86,7 +123,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (!voteResult.error) setVotes((voteResult.data ?? []) as Vote[]);
     if (!reactionResult.error) setReactions((reactionResult.data ?? []) as Reaction[]);
     if (!seenResult.error) setSeenInsights((seenResult.data ?? []) as SeenInsight[]);
-  }, [channelId, owner]);
+  }, [channelId, owner, user?.id, getChannelMediaPlaybackUrls, getPublicChannelMediaPlaybackUrls]);
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useEffect(() => {
@@ -120,15 +157,29 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     event.preventDefault();
     const clean = body.trim();
     const options = pollOptions.map((option) => option.trim()).filter(Boolean);
-    if (!clean || !canPost || sending || !user?.id) return;
-    if (composerMode === "poll" && (options.length < 2 || options.length > 6)) { toast.error("A poll needs 2 to 6 answer options."); return; }
+    if (!canPost || sending || !user?.id) return;
+    if (composerMode === "poll" && (!clean || pendingMedia || options.length < 2 || options.length > 6)) { toast.error("A poll needs a question and 2 to 6 answer options, without attachments."); return; }
+    if (composerMode === "update" && !clean && !pendingMedia) return;
     setSending(true);
     const { data: inserted, error } = await (supabase as any).from("channel_messages").insert({
-      channel_id: channelId, sender_id: user.id, body: clean,
-      message_type: composerMode, poll_options: composerMode === "poll" ? options : null,
+      channel_id: channelId,
+      sender_id: user.id,
+      body: clean || (pendingMedia?.mediaType === "audio" ? "Voice message" : "Media attachment"),
+      message_type: composerMode,
+      poll_options: composerMode === "poll" ? options : null,
+      media_storage_provider: pendingMedia ? "r2" : null,
+      media_storage_key: pendingMedia?.key ?? null,
+      media_content_type: pendingMedia?.contentType ?? null,
+      media_type: pendingMedia?.mediaType ?? null,
     }).select("id").single();
     setSending(false);
     if (error) { toast.error("Could not publish: " + error.message); return; }
+    if (pendingMedia) {
+      committedMediaKeyRef.current = pendingMedia.key;
+      URL.revokeObjectURL(pendingMedia.previewUrl);
+      setPendingMedia(null);
+      setUploadProgress(null);
+    }
     if (inserted?.id) {
       void (async () => {
         const { data: session } = await supabase.auth.getSession();
@@ -149,6 +200,122 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     toast.success(composerMode === "poll" ? "Poll published." : "Update published.");
     void loadMessages();
   };
+
+  const clearPendingMedia = async () => {
+    if (!pendingMedia) return;
+    const current = pendingMedia;
+    releasedMediaKeyRef.current = current.key;
+    setPendingMedia(null);
+    setUploadProgress(null);
+    URL.revokeObjectURL(current.previewUrl);
+    await releaseChannelMediaObject(current.key).catch(() => undefined);
+  };
+
+  const uploadChannelAttachment = async (file: File) => {
+    if (!canPost || composerMode !== "update" || uploadProgress !== null) return;
+    if (pendingMedia) await clearPendingMedia();
+    setUploadProgress(0);
+    try {
+      const uploaded = await uploadR2ChannelMediaFile(channelId, file, (loaded, total) => {
+        setUploadProgress(Math.min(99, Math.round((loaded / Math.max(total, 1)) * 100)));
+      });
+      const previewUrl = URL.createObjectURL(file);
+      setPendingMedia({ key: uploaded.key, contentType: uploaded.contentType, mediaType: uploaded.mediaType, previewUrl, size: uploaded.size });
+      setUploadProgress(100);
+      toast.success(uploaded.mediaType === "audio" ? "Voice recording uploaded securely." : "Attachment uploaded securely.");
+    } catch (error) {
+      setUploadProgress(null);
+      toast.error(error instanceof Error ? error.message : "Channel media upload failed.");
+    }
+  };
+
+  const handleAttachmentChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) void uploadChannelAttachment(file);
+  };
+
+  const startVoiceRecording = async () => {
+    if (!canPost || recording || uploadProgress !== null) return;
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast.error("Voice recording is not supported by this browser. Try the latest Chrome or Safari.");
+      return;
+    }
+    try {
+      if (pendingMedia) await clearPendingMedia();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+      recordingChunksRef.current = [];
+      cancelRecordingRef.current = false;
+      const candidates = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
+      const mimeType = candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      mediaRecorderRef.current = recorder;
+      recorder.ondataavailable = (event) => { if (event.data.size > 0) recordingChunksRef.current.push(event.data); };
+      recorder.onerror = () => {
+        if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        setRecording(false);
+        toast.error("Voice recording failed. Check microphone permissions and try again.");
+      };
+      recorder.onstop = () => {
+        if (cancelRecordingRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          recordingStreamRef.current = null;
+          return;
+        }
+        if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
+        recordingTimeoutRef.current = null;
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        setRecording(false);
+        const type = recorder.mimeType || "audio/webm";
+        const blob = new Blob(recordingChunksRef.current, { type });
+        if (!blob.size) { toast.error("No audio was recorded."); return; }
+        const extension = type.startsWith("audio/mp4") ? "m4a" : type.startsWith("audio/ogg") ? "ogg" : "webm";
+        const file = new File([blob], "nexora-voice-message." + extension, { type });
+        void uploadChannelAttachment(file);
+      };
+      recorder.start();
+      setRecording(true);
+      recordingTimeoutRef.current = setTimeout(() => {
+        if (recorder.state !== "inactive") {
+          toast.info("Voice note reached the 5-minute limit.");
+          recorder.stop();
+        }
+      }, 5 * 60 * 1000);
+    } catch (error) {
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingStreamRef.current = null;
+      setRecording(false);
+      toast.error(error instanceof Error ? error.message : "Microphone access was denied.");
+    }
+  };
+
+  const stopVoiceRecording = () => {
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+  };
+
+  useEffect(() => {
+    const current = pendingMedia;
+    return () => {
+      if (!current) return;
+      URL.revokeObjectURL(current.previewUrl);
+      if (committedMediaKeyRef.current !== current.key && releasedMediaKeyRef.current !== current.key) {
+        releasedMediaKeyRef.current = current.key;
+        void releaseChannelMediaObject(current.key).catch(() => undefined);
+      }
+    };
+  }, [pendingMedia]);
+
+  useEffect(() => () => {
+    cancelRecordingRef.current = true;
+    if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") mediaRecorderRef.current.stop();
+    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
 
   const vote = async (message: Message, optionIndex: number) => {
     if (!user?.id || !joined || message.message_type !== "poll") return;
@@ -348,7 +515,10 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
           const totalVotes = messageVotes.length;
           return <article key={message.id} className={"max-w-[92%] rounded-2xl border px-3 py-2 " + (message.sender_id === user?.id ? "ml-auto rounded-tr-sm border-violet-500/20 bg-violet-600/10" : "rounded-tl-sm bg-muted/50")}>
             <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold text-violet-400">{message.message_type === "poll" ? <><BarChart3 className="h-3 w-3" />Poll</> : <><Megaphone className="h-3 w-3" />Channel update</>}</p>
-            <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">{message.body}</p>
+            {message.body && <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">{message.body}</p>}
+            {message.media_type === "image" && (message.media_playback_url ? <img src={message.media_playback_url} alt="Channel attachment" loading="lazy" className="mt-2 max-h-80 w-full rounded-xl object-contain" /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Image unavailable</p>)}
+            {message.media_type === "video" && (message.media_playback_url ? <video src={message.media_playback_url} controls playsInline preload="metadata" className="mt-2 max-h-80 w-full rounded-xl bg-black" /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Video unavailable</p>)}
+            {message.media_type === "audio" && (message.media_playback_url ? <div className="mt-2"><VoiceNotePlayer src={message.media_playback_url} mine={message.sender_id === user?.id} /></div> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Voice message unavailable</p>)}
             {message.message_type === "poll" && <div className="mt-2 space-y-1">{(message.poll_options ?? []).map((option, index) => {
               const count = messageVotes.filter((vote) => vote.option_index === index).length;
               const percent = totalVotes ? Math.round(count / totalVotes * 100) : 0;
@@ -366,12 +536,24 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       {canPost ? <form onSubmit={(event) => void send(event)} className="shrink-0 space-y-1.5 border-t border-border/70 bg-background/95 pt-2">
         <div className="flex items-center gap-1.5">
           <button type="button" aria-pressed={composerMode === "update"} onClick={() => setComposerMode("update")} className={"rounded-full px-3 py-1 text-[11px] font-semibold " + (composerMode === "update" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><Megaphone className="mr-1 inline h-3 w-3" />Update</button>
-          <button type="button" aria-pressed={composerMode === "poll"} onClick={() => setComposerMode("poll")} className={"rounded-full px-3 py-1 text-[11px] font-semibold " + (composerMode === "poll" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><BarChart3 className="mr-1 inline h-3 w-3" />Poll</button>
+          <button type="button" aria-pressed={composerMode === "poll"} onClick={() => setComposerMode("poll")} disabled={Boolean(pendingMedia) || uploadProgress !== null || recording} className={"rounded-full px-3 py-1 text-[11px] font-semibold disabled:opacity-40 " + (composerMode === "poll" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><BarChart3 className="mr-1 inline h-3 w-3" />Poll</button>
         </div>
         {composerMode === "poll" && <div className="grid grid-cols-2 gap-1.5">{pollOptions.map((option, index) => <div key={index} className="flex min-w-0 gap-1"><input value={option} onChange={(e) => setPollOptions((current) => current.map((value, i) => i === index ? e.target.value : value))} maxLength={100} placeholder={"Option " + (index + 1)} className="min-w-0 w-full rounded-lg border bg-card px-2 py-1.5 text-[11px]" />{pollOptions.length > 2 && <button type="button" aria-label={"Remove option " + (index + 1)} onClick={() => setPollOptions((current) => current.filter((_, i) => i !== index))} className="px-1 text-xs text-muted-foreground">×</button>}</div>)}{pollOptions.length < 6 && <button type="button" onClick={() => setPollOptions((current) => [...current, ""])} className="col-span-2 text-left text-[10px] text-violet-400">+ Add poll option</button>}</div>}
+        {composerMode === "update" && <div className="flex items-center gap-2">
+          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleAttachmentChange} />
+          <Button type="button" size="sm" variant="outline" className="h-8 text-[10px]" disabled={uploadProgress !== null || recording} onClick={() => fileInputRef.current?.click()}><ImagePlus className="mr-1 h-3.5 w-3.5" />Photo / video</Button>
+          {!recording ? <Button type="button" size="sm" variant="outline" className="h-8 text-[10px]" disabled={uploadProgress !== null} onClick={() => void startVoiceRecording()}><Mic className="mr-1 h-3.5 w-3.5" />Record voice</Button> : <Button type="button" size="sm" variant="destructive" className="h-8 text-[10px]" onClick={stopVoiceRecording}><Square className="mr-1 h-3 w-3" />Stop recording</Button>}
+          {recording && <span className="flex items-center gap-1 text-[10px] text-rose-500"><span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />Recording</span>}
+        </div>}
+        {uploadProgress !== null && <div className="space-y-1 text-[10px] text-muted-foreground"><div className="flex items-center justify-between"><span>{uploadProgress === 100 ? "Upload verified" : "Uploading securely…"}</span><span>{uploadProgress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-violet-500 transition-all" style={{ width: uploadProgress + "%" }} /></div></div>}
+        {pendingMedia && <div className="flex items-center gap-2 rounded-xl border bg-muted/40 p-2">
+          {pendingMedia.mediaType === "image" ? <img src={pendingMedia.previewUrl} alt="Attachment preview" className="h-14 w-14 rounded-lg object-cover" /> : pendingMedia.mediaType === "video" ? <video src={pendingMedia.previewUrl} className="h-14 w-20 rounded-lg object-cover" muted playsInline /> : <span className="grid h-12 w-12 place-items-center rounded-lg bg-violet-500/10 text-violet-400"><Mic className="h-5 w-5" /></span>}
+          <div className="min-w-0 flex-1"><p className="text-xs font-medium">{pendingMedia.mediaType === "audio" ? "Voice message" : pendingMedia.mediaType === "video" ? "Video attachment" : "Photo attachment"}</p><p className="text-[10px] text-muted-foreground">{(pendingMedia.size / (1024 * 1024)).toFixed(1)} MB · Securely uploaded</p></div>
+          <button type="button" aria-label="Remove attachment" onClick={() => void clearPendingMedia()} className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"><X className="h-4 w-4" /></button>
+        </div>}
         <div className="flex items-end gap-2">
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={1} maxLength={4000} placeholder={composerMode === "poll" ? "Ask your members a question…" : owner ? "Share an update with your members…" : "Reply to the channel…"} className="max-h-24 min-h-10 min-w-0 flex-1 resize-none rounded-2xl border bg-card px-3 py-2.5 text-xs leading-4" />
-          <Button type="submit" size="icon" aria-label="Publish update" className="h-10 w-10 shrink-0 rounded-full" disabled={sending || !body.trim() || composerMode === "poll" && pollOptions.filter((option) => option.trim()).length < 2}><Send className="h-4 w-4" /></Button>
+          <Button type="submit" size="icon" aria-label="Publish update" className="h-10 w-10 shrink-0 rounded-full" disabled={sending || uploadProgress !== null && uploadProgress !== 100 || !body.trim() && !pendingMedia || composerMode === "poll" && pollOptions.filter((option) => option.trim()).length < 2}><Send className="h-4 w-4" /></Button>
         </div>
         {sending && <p className="text-[10px] text-muted-foreground">Publishing…</p>}
       </form> : <p className="shrink-0 rounded-xl border p-2 text-center text-[11px] text-muted-foreground">Member replies are off. The creator can enable them in Channel settings.</p>}

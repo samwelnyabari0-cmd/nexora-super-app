@@ -4,7 +4,7 @@ import { AbortMultipartUploadCommand, CompleteMultipartUploadCommand, CreateMult
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isValidR2PostObjectKey, isVerifiedR2Upload } from "@/lib/r2-media-policy";
+import { isValidR2PostObjectKey, isValidR2ChannelObjectKey, isVerifiedR2Upload } from "@/lib/r2-media-policy";
 import { accountTierFromUser, UPLOAD_POLICY } from "@/lib/upload-policy";
 
 // R2 single PUT is limited to 5 GB. Larger Studio uploads use multipart parts.
@@ -560,4 +560,202 @@ export const createPublicR2MediaPlaybackUrl = createServerFn({ method: "POST" })
       { expiresIn: 900 },
     );
     return { url, expiresInSeconds: 900 };
+  });
+
+
+// Channel uploads use a separate namespace and the same authenticated quota controls as creator media.
+const CHANNEL_MEDIA_TYPES = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+  "audio/webm": "webm",
+  "audio/mp4": "m4a",
+  "audio/ogg": "ogg",
+  "audio/mpeg": "mp3",
+} as const;
+
+const channelMediaTypeSchema = z.enum([
+  "image/jpeg", "image/png", "image/webp", "image/avif",
+  "video/mp4", "video/webm", "video/quicktime",
+  "audio/webm", "audio/mp4", "audio/ogg", "audio/mpeg",
+]);
+
+async function assertCanPostChannelMedia(context: { supabase: any; userId: string }, channelId: string) {
+  const { data: channel, error } = await context.supabase
+    .from("channels")
+    .select("id,owner_id,allow_member_replies")
+    .eq("id", channelId)
+    .maybeSingle();
+  if (error || !channel) throw new Error("Channel is unavailable.");
+  if (channel.owner_id === context.userId) return;
+  const { data: member, error: memberError } = await context.supabase
+    .from("channel_members")
+    .select("role")
+    .eq("channel_id", channelId)
+    .eq("user_id", context.userId)
+    .maybeSingle();
+  if (memberError || !member) throw new Error("Join this channel before uploading media.");
+  if (member.role !== "moderator" && !channel.allow_member_replies) {
+    throw new Error("The creator has turned off member replies.");
+  }
+}
+
+const channelUploadInputSchema = z.object({
+  channelId: z.string().uuid(),
+  contentType: channelMediaTypeSchema,
+  size: z.number().int().positive().max(MAX_SINGLE_PUT_BYTES),
+});
+
+export const createR2ChannelMediaUploadUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => channelUploadInputSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    await assertCanPostChannelMedia(context as { supabase: any; userId: string }, data.channelId);
+    const { client, bucket } = getR2MediaConfig();
+    const key = `${context.userId}/channels/${crypto.randomUUID()}.${CHANNEL_MEDIA_TYPES[data.contentType]}`;
+    const { error: storageError } = await (context.supabase as any).rpc("reserve_account_storage", {
+      p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key, p_bytes: data.size,
+    });
+    if (storageError) throw new Error(storageError.message || "Your account storage limit has been reached.");
+    const { error: dailyError } = await (context.supabase as any).rpc("reserve_daily_media_upload", { p_object_key: key });
+    if (dailyError) {
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key });
+      throw new Error(dailyError.message || "Daily media upload limit reached.");
+    }
+    try {
+      const uploadUrl = await getSignedUrl(client, new PutObjectCommand({
+        Bucket: bucket, Key: key, ContentType: data.contentType,
+      }), { expiresIn: 300 });
+      return {
+        provider: "r2" as const, key, uploadUrl, contentType: data.contentType,
+        uploadHeaders: { "Content-Type": data.contentType }, expiresInSeconds: 300,
+      };
+    } catch (error) {
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: key }).catch(() => undefined);
+      throw error;
+    }
+  });
+
+const verifyChannelUploadSchema = z.object({
+  key: z.string().min(1).max(512),
+  contentType: channelMediaTypeSchema,
+  size: z.number().int().positive().max(MAX_SINGLE_PUT_BYTES),
+});
+
+export const verifyR2ChannelMediaUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => verifyChannelUploadSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    if (!isValidR2ChannelObjectKey(context.userId, data.key)) throw new Error("Invalid channel media object key.");
+    const { client, bucket } = getR2MediaConfig();
+    const object = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: data.key }));
+    if (!isVerifiedR2Upload({ ownerId: context.userId, contentType: data.contentType, size: data.size }, object)) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
+      throw new Error("Uploaded channel media failed server-side verification.");
+    }
+    const { error: storageError } = await (context.supabase as any).rpc("complete_account_storage_upload", {
+      p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key, p_actual_bytes: object.ContentLength ?? data.size,
+    });
+    if (storageError) {
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).catch(() => undefined);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
+      throw new Error(storageError.message || "Could not update account storage usage.");
+    }
+    const { error: dailyError } = await (context.supabase as any).rpc("complete_daily_media_upload", { p_object_key: data.key });
+    if (dailyError) {
+      const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).then(() => true).catch(() => false);
+      await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key }).catch(() => undefined);
+      if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key }).catch(() => undefined);
+      throw new Error(dailyError.message || "Could not finalize daily upload allowance.");
+    }
+    return { provider: "r2" as const, key: data.key, contentType: data.contentType, size: object.ContentLength, verified: true as const };
+  });
+
+const releaseChannelUploadSchema = z.object({ key: z.string().min(1).max(512) });
+
+export const releaseR2ChannelMediaUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => releaseChannelUploadSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    if (!isValidR2ChannelObjectKey(context.userId, data.key)) throw new Error("Invalid channel media object key.");
+    // A private SECURITY DEFINER check still detects published messages after their sender leaves the channel.
+    const { data: referenced, error: referenceError } = await (context.supabase as any)
+      .rpc("is_channel_media_key_referenced", { p_object_key: data.key });
+    if (referenceError) throw new Error("Could not verify whether this upload is already published.");
+    if (referenced) throw new Error("Published channel media cannot be released as an abandoned upload.");
+    const { client, bucket } = getR2MediaConfig();
+    const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).then(() => true).catch(() => false);
+    await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key });
+    await (context.supabase as any).rpc("release_account_storage_reservation", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
+    if (deleted) await (context.supabase as any).rpc("release_account_storage_object", { p_provider: "r2", p_bucket_id: "nexora-media", p_object_key: data.key });
+    return { released: true as const };
+  });
+
+const channelPlaybackSchema = z.object({ messageIds: z.array(z.string().uuid()).min(1).max(50) });
+
+export const createR2ChannelMediaPlaybackUrls = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => channelPlaybackSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    // RLS on channel_messages is the access-control boundary: private-channel non-members return no rows.
+    const { data: messages, error } = await (context.supabase as any)
+      .from("channel_messages")
+      .select("id,sender_id,media_storage_provider,media_storage_key,media_content_type,media_type")
+      .in("id", data.messageIds)
+      .not("media_storage_key", "is", null);
+    if (error) throw new Error("Channel media access could not be checked.");
+    const { client, bucket } = getR2MediaConfig();
+    const media = await Promise.all((messages ?? []).map(async (message: any) => {
+      const key = message.media_storage_key;
+      if (message.media_storage_provider !== "r2" || typeof key !== "string" || !isValidR2ChannelObjectKey(message.sender_id, key)) {
+        throw new Error("Channel media reference is invalid.");
+      }
+      try {
+        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      } catch {
+        return { messageId: message.id, url: null, mediaType: message.media_type, contentType: message.media_content_type };
+      }
+      const url = await getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 900 });
+      return { messageId: message.id, url, mediaType: message.media_type, contentType: message.media_content_type };
+    }));
+    return { media, expiresInSeconds: 900 };
+  });
+
+
+export const createPublicR2ChannelMediaPlaybackUrls = createServerFn({ method: "POST" })
+  .validator((input: unknown) => channelPlaybackSchema.parse(input))
+  .handler(async ({ data }) => {
+    // Anonymous RLS can return only messages from public channels.
+    const publicSupabase = createPublicSupabaseClient();
+    const { data: messages, error } = await (publicSupabase as any)
+      .from("channel_messages")
+      .select("id,sender_id,media_storage_provider,media_storage_key,media_content_type,media_type")
+      .in("id", data.messageIds)
+      .not("media_storage_key", "is", null);
+    if (error) throw new Error("Public channel media access could not be checked.");
+    const { client, bucket } = getR2MediaConfig();
+    const media = await Promise.all((messages ?? []).map(async (message: any) => {
+      const key = message.media_storage_key;
+      if (message.media_storage_provider !== "r2" || typeof key !== "string" || !isValidR2ChannelObjectKey(message.sender_id, key)) {
+        throw new Error("Public channel media reference is invalid.");
+      }
+      try {
+        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      } catch {
+        return { messageId: message.id, url: null, mediaType: message.media_type, contentType: message.media_content_type };
+      }
+      const url = await getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 900 });
+      return { messageId: message.id, url, mediaType: message.media_type, contentType: message.media_content_type };
+    }));
+    return { media, expiresInSeconds: 900 };
   });
