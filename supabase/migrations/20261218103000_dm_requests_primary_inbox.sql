@@ -291,7 +291,7 @@ create or replace function public.guard_direct_message_updates()
 returns trigger
 language plpgsql
 set search_path = pg_catalog
-as $
+as $dm_guard$
 begin
   if new.sender_id is distinct from old.sender_id
     or new.recipient_id is distinct from old.recipient_id then
@@ -306,7 +306,7 @@ begin
 
   return new;
 end;
-$;
+$dm_guard$;
 
 drop trigger if exists direct_messages_guard_participants_and_receipts on public.direct_messages;
 create trigger direct_messages_guard_participants_and_receipts
@@ -559,7 +559,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $submit_inquiry$
 declare
   v_sender_id uuid := auth.uid();
   v_id uuid;
@@ -596,7 +596,7 @@ begin
   returning id into v_id;
   return v_id;
 end;
-$;
+$submit_inquiry$;
 
 revoke all on function public.submit_creator_inquiry(uuid, text, text, text, text, text) from public;
 grant execute on function public.submit_creator_inquiry(uuid, text, text, text, text, text) to authenticated;
@@ -609,7 +609,7 @@ returns text
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $respond_inquiry$
 declare
   v_inquiry public.creator_inquiries%rowtype;
   v_next text;
@@ -649,7 +649,7 @@ begin
 
   return v_next;
 end;
-$;
+$respond_inquiry$;
 
 revoke all on function public.respond_to_creator_inquiry(uuid, text) from public;
 grant execute on function public.respond_to_creator_inquiry(uuid, text) to authenticated;
