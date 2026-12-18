@@ -10,10 +10,14 @@ create table if not exists public.dm_conversations (
     check (intent in ('dm', 'rates', 'details', 'collab')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  initial_message_sent_at timestamptz,
   constraint dm_conversations_ordered_participants check (participant_a < participant_b),
   constraint dm_conversations_unique_pair unique (participant_a, participant_b),
   constraint dm_conversations_initiator_participant check (initiator_id in (participant_a, participant_b))
 );
+
+alter table public.dm_conversations
+  add column if not exists initial_message_sent_at timestamptz;
 
 create index if not exists dm_conversations_incoming_requests_idx
   on public.dm_conversations (participant_b, created_at desc)
@@ -90,6 +94,7 @@ with pairs as (
     greatest(sender_id, recipient_id) as participant_b,
     (array_agg(sender_id order by created_at, id))[1] as initiator_id,
     min(created_at) as created_at,
+    min(created_at) as initial_message_sent_at,
     max(created_at) as updated_at,
     count(distinct sender_id) = 2 as exchanged_both_ways
   from public.direct_messages
@@ -117,9 +122,9 @@ classified as (
   ) r
 )
 insert into public.dm_conversations (
-  participant_a, participant_b, initiator_id, status, intent, created_at, updated_at
+  participant_a, participant_b, initiator_id, status, intent, created_at, updated_at, initial_message_sent_at
 )
-select participant_a, participant_b, initiator_id, status, 'dm', created_at, updated_at
+select participant_a, participant_b, initiator_id, status, 'dm', created_at, updated_at, initial_message_sent_at
 from classified
 on conflict (participant_a, participant_b) do nothing;
 
@@ -238,7 +243,7 @@ begin
   where least(sender_id, recipient_id) = v_a
     and greatest(sender_id, recipient_id) = v_b;
 
-  if v_existing_count >= 1 then
+  if v_conversation.initial_message_sent_at is not null or v_existing_count >= 1 then
     raise exception 'Only one message is allowed until the recipient accepts your request.';
   end if;
 
@@ -269,7 +274,7 @@ begin
   end if;
 
   update public.dm_conversations
-    set updated_at = v_now
+    set initial_message_sent_at = v_now, updated_at = v_now
     where id = v_conversation.id;
 
   return new;
