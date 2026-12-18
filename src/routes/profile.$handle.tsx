@@ -145,6 +145,7 @@ function PublicProfile({
   const [tab, setTab] = useState<Tab>("posts");
   const [profileTab, setProfileTab] = useState<"grid" | "reels" | "store" | "communities">("grid");
   const [bioExpanded, setBioExpanded] = useState(false);
+  const [dmAccess, setDmAccess] = useState<"message" | "request" | "off">("request");
   const [presentation, setPresentation] = useState<Presentation>("media");
   const [socialTab, setSocialTab] = useState<SocialTab | null>(null);
   const [selectedPost, setSelectedPost] = useState<ProfilePost | null>(null);
@@ -581,6 +582,30 @@ function PublicProfile({
     }
   }, [posts, tab, collaboratorsByPost]);
 
+  useEffect(() => {
+    if (!profile || !user || owner) { setDmAccess("request"); return; }
+    const privacy = profile.settings?.dm_privacy;
+    if (privacy === "off") { setDmAccess("off"); return; }
+    let active = true;
+    void (async () => {
+      const a = [user.id, profile.id].sort()[0];
+      const b = [user.id, profile.id].sort()[1];
+      const { data: conversation } = await (supabase as any).from("dm_conversations")
+        .select("status").eq("participant_a", a).eq("participant_b", b).maybeSingle();
+      if (!active) return;
+      if (conversation?.status === "accepted") { setDmAccess("message"); return; }
+      if (privacy === "followers" && graph.isFollowing) { setDmAccess("message"); return; }
+      if (privacy === "mutuals" && graph.isFollowing) {
+        const { data: reverseFollow } = await (supabase as any).from("follows")
+          .select("follower_id").eq("follower_id", profile.id).eq("following_id", user.id).maybeSingle();
+        if (active) setDmAccess(reverseFollow ? "message" : "request");
+        return;
+      }
+      setDmAccess("request");
+    })();
+    return () => { active = false; };
+  }, [profile?.id, user?.id, owner, graph.isFollowing, profile?.settings?.dm_privacy]);
+
   const totalLikes = posts.reduce((total, post) => total + post.likes, 0);
   const totalShares = posts.reduce((total, post) => total + post.shares, 0);
   const totalCollabs = Object.keys(collaboratorsByPost).length; 
@@ -874,7 +899,7 @@ if (loading) {
               </a>
             )}
         {!owner && (
-          <div className={`grid ${profile.settings?.dm_privacy === "off" ? "grid-cols-[1fr_40px]" : "grid-cols-[1fr_1fr_40px]"} gap-2`}>
+          <div className={`grid ${dmAccess === "off" ? "grid-cols-[1fr_40px]" : "grid-cols-[1fr_1fr_40px]"} gap-2`}>
             <Button
               size="sm"
               className="h-9 bg-indigo-600 text-xs hover:bg-indigo-500"
@@ -883,7 +908,7 @@ if (loading) {
             >
               {!user ? "Sign in to follow" : graph.isFollowing ? "Following" : graph.isPending ? "Requested · Cancel request" : "Follow"}
             </Button>
-            {profile.settings?.dm_privacy !== "off" && <Button
+            {dmAccess !== "off" && <Button
               asChild
               size="sm"
               variant="outline"
@@ -899,7 +924,7 @@ if (loading) {
                 }}
               >
                 <MessageCircle className="mr-1.5 h-4 w-4" />
-                {graph.isFollowing ? "Message" : "Request"}
+                {dmAccess === "message" ? "Message" : "Request"}
               </Link>
             </Button>}
             <Button
@@ -929,7 +954,7 @@ if (loading) {
             </Button>
           </div>
         )}
-        {!owner && profile.settings?.dm_privacy !== "off" && (profile.account_type === "creator" || profile.account_type === "business") && (
+        {!owner && dmAccess !== "off" && (profile.account_type === "creator" || profile.account_type === "business") && (
           <div className="flex flex-wrap gap-2" aria-label="Quick message prompts">
             {([{ label: "Ask about rates", intent: "rates" as const }, { label: "Get more details", intent: "details" as const }, { label: "Collaboration", intent: "collab" as const }]).map(({ label, intent }) => (
               <Link
