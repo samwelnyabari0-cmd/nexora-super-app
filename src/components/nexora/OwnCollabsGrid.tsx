@@ -17,13 +17,17 @@ export function OwnCollabsGrid() {
     if (!user?.id) { setItems([]); setLoading(false); return; }
     setLoading(true); setError("");
     void (async () => {
-      const { data: memberships, error: membershipError } = await (supabase as any).from("user_media_post_collaborators").select("post_id, collaborator_id, invited_by").eq("status", "accepted").or("collaborator_id.eq." + user.id + ",invited_by.eq." + user.id);
+      const { data: memberships, error: membershipError } = await (supabase as any).from("user_media_post_collaborators").select("post_id, collaborator_id, invited_by").eq("status", "accepted").eq("collaborator_id", user.id);
       if (membershipError) throw membershipError;
       const postIds = [...new Set((memberships ?? []).map((row: { post_id: string }) => row.post_id))];
       if (!postIds.length) { if (active) setItems([]); return; }
       const { data: rows, error: postsError } = await (supabase as any).from("user_media_posts").select("id, user_id, caption, content_type, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, like_count, comment_count, share_count").in("id", postIds).in("content_type", ["post", "reel"]).order("created_at", { ascending: false });
       if (postsError) throw postsError;
-      const authorIds = [...new Set((memberships ?? []).flatMap((row: { collaborator_id: string; invited_by: string }) => [row.invited_by, row.collaborator_id]))];
+      const { data: allMemberships, error: allMembershipsError } = await (supabase as any)
+        .from("user_media_post_collaborators").select("post_id, collaborator_id, invited_by")
+        .in("post_id", postIds).eq("status", "accepted");
+      if (allMembershipsError) throw allMembershipsError;
+      const authorIds = [...new Set((allMemberships ?? []).flatMap((row: { collaborator_id: string; invited_by: string }) => [row.invited_by, row.collaborator_id]))];
       const { data: profiles, error: profilesError } = await (supabase as any).rpc("get_post_author_profiles", { target_user_ids: authorIds });
       if (profilesError) throw profilesError;
       const byId = new Map((profiles ?? []).map((person: Author) => [person.id, person]));
@@ -37,7 +41,7 @@ export function OwnCollabsGrid() {
           thumbnailStorageKey: row.thumbnail_storage_key,
           thumbnailStorageProvider: row.thumbnail_storage_provider,
         });
-        const postMemberships = (memberships ?? []).filter((entry: { post_id: string }) => entry.post_id === row.id);
+        const postMemberships = (allMemberships ?? []).filter((entry: { post_id: string }) => entry.post_id === row.id);
         const ids = [...new Set(postMemberships.flatMap((entry: { collaborator_id: string; invited_by: string }) => [entry.invited_by, entry.collaborator_id]))];
         return { ...row, mediaSrc, thumbnailSrc, authors: ids.map((id: string) => byId.get(id)).filter(Boolean) as Author[], canLeave: postMemberships.some((entry: { collaborator_id: string }) => entry.collaborator_id === user.id) };
       }));

@@ -9,10 +9,12 @@ export function CollabInvitePicker({
   userId,
   selectedIds,
   onChange,
+  excludeIds = [],
 }: {
   userId: string;
   selectedIds: string[];
   onChange: (ids: string[]) => void;
+  excludeIds?: string[];
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Candidate[]>([]);
@@ -34,7 +36,7 @@ export function CollabInvitePicker({
       .limit(12);
     setLoading(false);
     if (searchError) { setError("Could not search accounts. Please try again."); return; }
-    setResults((data ?? []) as Candidate[]);
+    setResults(((data ?? []) as Candidate[]).filter((candidate) => !excludeIds.includes(candidate.id)));
   }
 
   function toggle(id: string) {
