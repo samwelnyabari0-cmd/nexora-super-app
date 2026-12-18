@@ -232,7 +232,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_sender_id uuid := auth.uid();
   v_a uuid;
