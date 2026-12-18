@@ -134,18 +134,31 @@ function Home() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="mx-auto min-w-0 w-full max-w-xl">
-        <section className="mb-5" aria-label="Discover accounts">
-          <div className="no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-2">
+        <section className="mb-5 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet-500/[0.09] via-card to-cyan-500/[0.07] p-3 shadow-sm sm:p-4" aria-label="Discover accounts">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold tracking-tight">Stories & creators</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">Find people and follow what they share</p>
+            </div>
+            <Link to="/explore" className="shrink-0 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10">
+              Discover
+            </Link>
+          </div>
+          <div className="no-scrollbar -mx-1 flex gap-4 overflow-x-auto px-1 pb-2">
             <Link to="/explore" className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
-              <span className="grid h-16 w-16 place-items-center rounded-full border-2 border-dashed border-muted-foreground/40">
-                <Users className="h-6 w-6" />
+              <span className="grid h-[60px] w-[60px] place-items-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px] shadow-md shadow-fuchsia-500/15">
+                <span className="grid h-full w-full place-items-center rounded-full bg-background">
+                  <Users className="h-6 w-6 text-primary" />
+                </span>
               </span>
-              Find people
+              <span className="font-medium">Find people</span>
             </Link>
             {people.slice(0, 12).map((person) => (
               <Link key={person.id} to="/u/$userId" reloadDocument params={{ userId: person.id }}
-                className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
-                <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={54} storyUserId={person.id} />
+                className="group flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
+                <span className="rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px] shadow-md shadow-violet-500/10 transition-transform group-hover:scale-105">
+                  <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={56} storyUserId={person.id} />
+                </span>
                 <span className="w-full truncate text-center text-muted-foreground">{person.handle}</span>
               </Link>
             ))}
@@ -155,8 +168,8 @@ function Home() {
           </div>
         </section>
 
-        <div className="mb-5 flex min-w-0 items-center gap-2">
-          <div className="no-scrollbar -mx-4 flex min-w-0 flex-1 gap-2 overflow-x-auto px-4" role="toolbar" aria-label="Feed filters">
+        <div className="mb-5 flex min-w-0 items-center gap-2 rounded-2xl border border-white/10 bg-card/70 p-2 shadow-sm backdrop-blur">
+          <div className="no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto px-1" role="toolbar" aria-label="Feed filters">
             {feedFilters.map((item) => (
               <Chip key={item} active={filter === item} onClick={() => setFilter(item)}>{item}</Chip>
             ))}

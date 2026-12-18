@@ -143,7 +143,7 @@ function PublicProfile({
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("posts");
-  const [profileTab, setProfileTab] = useState<"grid" | "reels" | "store" | "communities">("grid");
+  const [profileTab, setProfileTab] = useState<"grid" | "reels" | "videos" | "store" | "communities">("grid");
   const [bioExpanded, setBioExpanded] = useState(false);
   const [dmAccess, setDmAccess] = useState<"message" | "request" | "sent" | "off">("request");
   const [presentation, setPresentation] = useState<Presentation>("media");
@@ -1122,7 +1122,7 @@ if (loading) {
             onChange={(nextTab) => {
               setProfileTab(nextTab);
               setPage(0);
-              setTab(nextTab === "reels" ? "reels" : nextTab === "collabs" ? "collabs" : "posts");
+              setTab(nextTab === "reels" ? "reels" : nextTab === "videos" ? "videos" : nextTab === "collabs" ? "collabs" : "posts");
             }}
           />
 
