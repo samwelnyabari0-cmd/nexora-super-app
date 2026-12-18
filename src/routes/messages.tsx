@@ -85,6 +85,7 @@ type DmRequestInboxConversation = {
   lastMessage: string;
   createdAt: string;
   intent: "dm" | "rates" | "details" | "collab";
+  sentByMe: boolean;
 };
 type GroupInboxConversation = {
   groupId: string;
@@ -163,6 +164,7 @@ function Messages() {
   const [inboxSearch, setInboxSearch] = useState("");
   const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups" | "requests" | "hidden">("all");
   const [requestInbox, setRequestInbox] = useState<DmRequestInboxConversation[]>([]);
+  const [sentRequestInbox, setSentRequestInbox] = useState<DmRequestInboxConversation[]>([]);
   const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
   const [dmConversationStatus, setDmConversationStatus] = useState<"accepted" | "pending" | "declined" | "hidden" | null>(null);
@@ -397,6 +399,7 @@ function Messages() {
     setError("Could not load your conversations.");
     setInbox([]);
     setRequestInbox([]);
+    setSentRequestInbox([]);
     setHiddenInbox([]);
   } else {
     const { data: dmRows } = await (supabase as any)
@@ -408,18 +411,19 @@ function Messages() {
       const otherId = row.participant_a === user.id ? row.participant_b : row.participant_a;
       dmByUser.set(otherId, row);
     }
-    const hydrateRequests = async (rows: any[]) => Promise.all(rows.map(async (row) => {
+    const hydrateRequests = async (rows: any[], sentByMe = false) => Promise.all(rows.map(async (row) => {
       const otherId = row.participant_a === user.id ? row.participant_b : row.participant_a;
-      const firstMessage = ((data ?? []) as DirectMessage[]).find((message) => message.sender_id === otherId && message.recipient_id === user.id);
+      const firstMessage = ((data ?? []) as DirectMessage[]).find((message) => sentByMe ? message.sender_id === user.id && message.recipient_id === otherId : message.sender_id === otherId && message.recipient_id === user.id);
       const { data: profileData } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: otherId });
       const profile = Array.isArray(profileData) ? profileData[0] : profileData;
-      return { conversationId: row.id, userId: otherId, displayName: profile?.display_name || "NEXORA User", handle: profile?.handle || "", avatarUrl: profile?.avatar_url || null, lastMessage: firstMessage?.body || "Message request", createdAt: row.created_at, intent: row.intent || "dm" } as DmRequestInboxConversation;
+      return { conversationId: row.id, userId: otherId, displayName: profile?.display_name || "NEXORA User", handle: profile?.handle || "", avatarUrl: profile?.avatar_url || null, lastMessage: firstMessage?.body || "Message request", createdAt: row.created_at, intent: row.intent || "dm", sentByMe } as DmRequestInboxConversation;
     }));
-    const [requests, hidden] = await Promise.all([
+    const [requests, sentRequests, hidden] = await Promise.all([
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id !== user.id)),
+      hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id === user.id), true),
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "hidden" && row.initiator_id !== user.id)),
     ]);
-    if (!cancelled) { setRequestInbox(requests); setHiddenInbox(hidden); }
+    if (!cancelled) { setRequestInbox(requests); setSentRequestInbox(sentRequests); setHiddenInbox(hidden); }
 
     const receivedUndelivered = ((data ?? []) as DirectMessage[])
       .filter(
@@ -1570,7 +1574,8 @@ if (!recipient && !group) {
       </div>
       {inboxFilter === "requests" && !inboxLoading && (
         <section className="mb-5 space-y-2" aria-label="Message requests">
-          {requestInbox.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : requestInbox.map((request) => (
+          {requestInbox.length === 0 && sentRequestInbox.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : <>
+          {requestInbox.length === 0 ? <p className="py-3 text-xs text-muted-foreground">No incoming requests.</p> : requestInbox.map((request) => (
             <article key={request.conversationId} className="rounded-xl border bg-card p-3">
               <div className="flex items-center gap-3">
                 {request.avatarUrl ? <img src={request.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/15 font-semibold">{request.displayName.charAt(0).toUpperCase()}</span>}
@@ -1587,6 +1592,8 @@ if (!recipient && !group) {
               </div>
             </article>
           ))}
+          {sentRequestInbox.length > 0 && <div className="space-y-2 pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sent requests</h3>{sentRequestInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Awaiting response · one message sent</p></div></div>)}</div>}
+          </>}
         </section>
       )}
       {inboxFilter === "hidden" && !inboxLoading && (
@@ -1614,7 +1621,7 @@ if (!recipient && !group) {
         </p>
       ) : error && inbox.length === 0 && groupInbox.length === 0 && channelInbox.length === 0 ? (
         <p className="py-10 text-center text-destructive">{error}</p>
-      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 && (inboxFilter === "requests" ? requestInbox.length === 0 : inboxFilter === "hidden" ? hiddenInbox.length === 0 : true) ? (
+      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 && (inboxFilter === "requests" ? requestInbox.length === 0 && sentRequestInbox.length === 0 : inboxFilter === "hidden" ? hiddenInbox.length === 0 : true) ? (
         <div className="py-12 text-center">
           <h2 className="font-semibold">No conversations yet</h2>
           <p className="mt-2 text-sm text-muted-foreground">
