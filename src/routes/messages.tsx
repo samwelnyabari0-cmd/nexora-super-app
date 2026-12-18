@@ -76,6 +76,21 @@ type InboxConversation = {
   unreadCount: number;
   isOnline: boolean;
 };
+type CreatorInquiryInboxItem = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  otherUserId: string;
+  displayName: string;
+  handle: string;
+  avatarUrl: string | null;
+  intent: "rates" | "details" | "collab";
+  scope: string;
+  budget: string;
+  timeline: string;
+  notes: string;
+  createdAt: string;
+};
 type DmRequestInboxConversation = {
   conversationId: string;
   userId: string;
@@ -166,6 +181,8 @@ function Messages() {
   const [requestInbox, setRequestInbox] = useState<DmRequestInboxConversation[]>([]);
   const [sentRequestInbox, setSentRequestInbox] = useState<DmRequestInboxConversation[]>([]);
   const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
+  const [creatorInquiryInbox, setCreatorInquiryInbox] = useState<CreatorInquiryInboxItem[]>([]);
+  const [sentCreatorInquiries, setSentCreatorInquiries] = useState<CreatorInquiryInboxItem[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
   const [dmConversationStatus, setDmConversationStatus] = useState<"accepted" | "pending" | "declined" | "hidden" | null>(null);
   const [draft, setDraft] = useState(prompt);
@@ -402,6 +419,8 @@ function Messages() {
     setRequestInbox([]);
     setSentRequestInbox([]);
     setHiddenInbox([]);
+    setCreatorInquiryInbox([]);
+    setSentCreatorInquiries([]);
   } else {
     const { data: dmRows } = await (supabase as any)
       .from("dm_conversations")
@@ -419,12 +438,26 @@ function Messages() {
       const profile = Array.isArray(profileData) ? profileData[0] : profileData;
       return { conversationId: row.id, userId: otherId, displayName: profile?.display_name || "NEXORA User", handle: profile?.handle || "", avatarUrl: profile?.avatar_url || null, lastMessage: firstMessage?.body || "Message request", createdAt: row.created_at, intent: row.intent || "dm", sentByMe } as DmRequestInboxConversation;
     }));
-    const [requests, sentRequests, hidden] = await Promise.all([
+    const { data: inquiryRows } = await (supabase as any).from("creator_inquiries")
+      .select("id, sender_id, recipient_id, intent, scope, budget, timeline, notes, status, created_at")
+      .or(`recipient_id.eq.${user.id},sender_id.eq.${user.id}`)
+      .order("created_at", { ascending: false });
+    const hydrateInquiries = async (rows: any[]) => Promise.all(rows.map(async (row) => {
+      const otherUserId = row.sender_id === user.id ? row.recipient_id : row.sender_id;
+      const { data: profileData } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: otherUserId });
+      const person = Array.isArray(profileData) ? profileData[0] : profileData;
+      return { id: row.id, senderId: row.sender_id, recipientId: row.recipient_id, otherUserId,
+        displayName: person?.display_name || "NEXORA User", handle: person?.handle || "", avatarUrl: person?.avatar_url || null,
+        intent: row.intent, scope: row.scope, budget: row.budget || "", timeline: row.timeline, notes: row.notes || "", createdAt: row.created_at } as CreatorInquiryInboxItem;
+    }));
+    const [requests, sentRequests, hidden, incomingInquiries, outgoingInquiries] = await Promise.all([
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id !== user.id)),
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id === user.id), true),
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "hidden" && row.initiator_id !== user.id)),
+      hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "pending" && row.recipient_id === user.id)),
+      hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "pending" && row.sender_id === user.id)),
     ]);
-    if (!cancelled) { setRequestInbox(requests); setSentRequestInbox(sentRequests); setHiddenInbox(hidden); }
+    if (!cancelled) { setRequestInbox(requests); setSentRequestInbox(sentRequests); setHiddenInbox(hidden); setCreatorInquiryInbox(incomingInquiries); setSentCreatorInquiries(outgoingInquiries); }
 
     const receivedUndelivered = ((data ?? []) as DirectMessage[])
       .filter(
@@ -1291,6 +1324,18 @@ if (recipient === user.id) {
 
     setSending(true);
     setError("");
+    if (inquiryMode) {
+      if (!navigator.onLine) { setError("Connect to the internet to submit a creator inquiry."); setSending(false); return; }
+      const { error: inquiryError } = await (supabase as any).rpc("submit_creator_inquiry", {
+        p_recipient_id: recipient, p_intent: intent, p_scope: inquiryDeliverable.trim(),
+        p_budget: inquiryBudget.trim(), p_timeline: inquiryTimeline.trim(), p_notes: inquiryNotes.trim(),
+      });
+      if (inquiryError) { setError(inquiryError.message || "Could not submit your inquiry."); setSending(false); return; }
+      toast.success("Your structured inquiry was sent to Requests.");
+      setSending(false);
+      void navigate({ to: "/messages", search: { recipient: "", group: "", prompt: "", returnTo: "/profile" } });
+      return;
+    }
     const clientRequestId = attachment ? null : crypto.randomUUID();
 
     if (!attachment && !navigator.onLine) {
@@ -1481,6 +1526,18 @@ if (recipient === user.id) {
     }
   }
 
+  async function respondToCreatorInquiry(inquiryId: string, action: "accept" | "decline" | "hide" | "block") {
+    const { error: responseError } = await (supabase as any).rpc("respond_to_creator_inquiry", { p_inquiry_id: inquiryId, p_action: action });
+    if (responseError) { toast.error(responseError.message || "Could not update this inquiry."); return; }
+    setCreatorInquiryInbox((current) => current.filter((item) => item.id !== inquiryId));
+    setSentCreatorInquiries((current) => current.filter((item) => item.id !== inquiryId));
+    if (action === "accept") { toast.success("Inquiry accepted. A private chat is now available."); setInboxFilter("all"); }
+    else if (action === "block") toast.success("This account is blocked from messaging you.");
+    else if (action === "hide") toast.success("Inquiry moved out of your Requests.");
+    else toast.success("Inquiry declined silently.");
+    setRefresh((value) => value + 1);
+  }
+
   async function respondToDmRequest(conversationId: string, action: "accept" | "decline" | "hide" | "block") {
     const { data, error: responseError } = await (supabase as any).rpc("respond_to_dm_request", { p_conversation_id: conversationId, p_action: action });
     if (responseError) { toast.error(responseError.message || "Could not update this request."); return; }
@@ -1568,7 +1625,7 @@ if (!recipient && !group) {
           <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border bg-background py-3 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
         </div>
         <div className="flex gap-2" role="group" aria-label="Filter conversations">
-          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", `Requests${requestInbox.length ? ` (${requestInbox.length})` : ""}`]] as const).map(([value, label]) => (
+          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", `Requests${requestInbox.length + creatorInquiryInbox.length ? ` (${requestInbox.length + creatorInquiryInbox.length})` : ""}`]] as const).map(([value, label]) => (
             <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-pressed={inboxFilter === value} className={`rounded-full px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}>{label}</button>
           ))}
         </div>
@@ -1593,6 +1650,8 @@ if (!recipient && !group) {
               </div>
             </article>
           ))}
+          {creatorInquiryInbox.length > 0 && <div className="space-y-2 pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creator inquiries</h3>{creatorInquiryInbox.map((inquiry) => <article key={inquiry.id} className="rounded-xl border border-primary/20 bg-card p-3"><div className="flex items-center gap-3">{inquiry.avatarUrl ? <img src={inquiry.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/15 font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span>}<div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">@{inquiry.handle || "nexora-member"} · {inquiry.intent === "rates" ? "Rates inquiry" : inquiry.intent === "details" ? "Details inquiry" : "Collaboration inquiry"}</p></div><span className="text-[10px] text-muted-foreground">{formatMessageTime(inquiry.createdAt)}</span></div><div className="mt-3 space-y-1 rounded-lg bg-muted/50 p-3 text-sm"><p><span className="font-semibold">Scope:</span> {inquiry.scope}</p><p><span className="font-semibold">Budget:</span> {inquiry.budget || "Open to discussion"}</p><p><span className="font-semibold">Timeline:</span> {inquiry.timeline}</p>{inquiry.notes && <p className="whitespace-pre-wrap"><span className="font-semibold">Details:</span> {inquiry.notes}</p>}</div><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="flex-1" onClick={() => void respondToCreatorInquiry(inquiry.id, "accept")}>Accept & chat</Button><Button size="sm" variant="outline" className="flex-1" onClick={() => void respondToCreatorInquiry(inquiry.id, "decline")}>Decline</Button><Button size="sm" variant="ghost" onClick={() => void respondToCreatorInquiry(inquiry.id, "hide")}>Hide</Button><Button size="sm" variant="destructive" onClick={() => void respondToCreatorInquiry(inquiry.id, "block")}>Block</Button></div></article>)}</div>}
+          {sentCreatorInquiries.length > 0 && <div className="space-y-2 pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sent inquiries</h3>{sentCreatorInquiries.map((inquiry) => <div key={inquiry.id} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">Awaiting response · {inquiry.intent} inquiry</p></div></div>)}</div>}
           {sentRequestInbox.length > 0 && <div className="space-y-2 pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sent requests</h3>{sentRequestInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Awaiting response · one message sent</p></div></div>)}</div>}
           </>}
         </section>
