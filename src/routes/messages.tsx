@@ -197,7 +197,7 @@ function Messages() {
     const channel = supabase.channel(`dm-request-state-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "dm_conversations" }, (payload: any) => {
         const row = payload.new;
-        if (payload.eventType === "DELETE") { setRefresh((value) => value + 1); return; }
+        if (payload.eventType === "DELETE") { setDmConversationStatus(null); setRefresh((value) => value + 1); return; }
         if (!row?.id) return;
         if (recipient) {
           const a = [user.id, recipient].sort()[0];
