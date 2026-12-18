@@ -75,7 +75,7 @@ const nav = [
   { to: "/saved", label: "Saved", icon: Bookmark },
   { to: "/settings", label: "Settings", icon: Settings },
   { to: "/help", label: "Help", icon: HelpCircle },
-] as const;as const;
+] as const;
 
 export const mobileNav = ["/", "/explore", "/reels", "/messages", "/videos", "/profile", "/create"] as const;
 
