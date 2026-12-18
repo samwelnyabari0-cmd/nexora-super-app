@@ -639,6 +639,11 @@ begin
     insert into public.dm_blocks (blocker_id, blocked_id)
     values (auth.uid(), v_inquiry.sender_id)
     on conflict (blocker_id, blocked_id) do nothing;
+
+    update public.dm_conversations
+      set status = 'hidden', updated_at = now()
+      where participant_a = least(auth.uid(), v_inquiry.sender_id)
+        and participant_b = greatest(auth.uid(), v_inquiry.sender_id);
   end if;
 
   v_next := case p_action when 'accept' then 'accepted' when 'decline' then 'declined' else 'hidden' end;
