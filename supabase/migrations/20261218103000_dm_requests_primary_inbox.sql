@@ -505,6 +505,16 @@ create policy "Inquiry participants can read their inquiries"
   using ((select auth.uid()) in (sender_id, recipient_id));
 grant select on public.creator_inquiries to authenticated;
 
+do $
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'creator_inquiries'
+  ) then
+    alter publication supabase_realtime add table public.creator_inquiries;
+  end if;
+end $;
+
 create or replace function public.submit_creator_inquiry(
   p_recipient_id uuid,
   p_intent text,
