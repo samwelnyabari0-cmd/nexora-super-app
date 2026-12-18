@@ -184,8 +184,11 @@ function Messages() {
 
   useEffect(() => {
     if (prompt) setDraft(prompt);
-    setDmConversationStatus(null);
   }, [recipient, prompt]);
+
+  useEffect(() => {
+    setDmConversationStatus(null);
+  }, [recipient]);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   useEffect(() => {
     const timers = messages.flatMap((message) => {
