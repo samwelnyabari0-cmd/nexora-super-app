@@ -76,6 +76,32 @@ type InboxConversation = {
   unreadCount: number;
   isOnline: boolean;
 };
+type CreatorInquiryInboxItem = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  otherUserId: string;
+  displayName: string;
+  handle: string;
+  avatarUrl: string | null;
+  intent: "rates" | "details" | "collab";
+  scope: string;
+  budget: string;
+  timeline: string;
+  notes: string;
+  createdAt: string;
+};
+type DmRequestInboxConversation = {
+  conversationId: string;
+  userId: string;
+  displayName: string;
+  handle: string;
+  avatarUrl: string | null;
+  lastMessage: string;
+  createdAt: string;
+  intent: "dm" | "rates" | "details" | "collab";
+  sentByMe: boolean;
+};
 type GroupInboxConversation = {
   groupId: string;
   name: string;
@@ -98,6 +124,7 @@ export const Route = createFileRoute("/messages")({
       typeof search.recipient === "string" ? search.recipient : "",
     group: typeof search.group === "string" ? search.group : "",
     prompt: typeof search.prompt === "string" ? search.prompt.slice(0, 500) : "",
+    intent: search.intent === "rates" || search.intent === "details" || search.intent === "collab" ? search.intent : "dm",
     returnTo: isSafeProfileReturnPath(
       typeof search.returnTo === "string" ? search.returnTo : null,
     )
@@ -136,7 +163,7 @@ function MessagesErrorComponent({ error }: ErrorComponentProps) {
 
 function Messages() {
   const navigate = useNavigate();
-  const { recipient, group, returnTo, prompt } = Route.useSearch();
+  const { recipient, group, returnTo, prompt, intent } = Route.useSearch();
   const { user, ready } = useSession();
   const chatLock = useChatLock(user?.id ?? "", "direct", recipient);
 
@@ -150,9 +177,20 @@ function Messages() {
   const [channelInbox, setChannelInbox] = useState<ChannelInboxConversation[]>([]);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [inboxSearch, setInboxSearch] = useState("");
-  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups">("all");
+  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups" | "requests" | "hidden">("all");
+  const [requestInbox, setRequestInbox] = useState<DmRequestInboxConversation[]>([]);
+  const [sentRequestInbox, setSentRequestInbox] = useState<DmRequestInboxConversation[]>([]);
+  const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
+  const [creatorInquiryInbox, setCreatorInquiryInbox] = useState<CreatorInquiryInboxItem[]>([]);
+  const [sentCreatorInquiries, setSentCreatorInquiries] = useState<CreatorInquiryInboxItem[]>([]);
+  const [hiddenCreatorInquiries, setHiddenCreatorInquiries] = useState<CreatorInquiryInboxItem[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
+  const [dmConversationStatus, setDmConversationStatus] = useState<"accepted" | "pending" | "declined" | "hidden" | null>(null);
   const [draft, setDraft] = useState(prompt);
+  const [inquiryDeliverable, setInquiryDeliverable] = useState("");
+  const [inquiryBudget, setInquiryBudget] = useState("");
+  const [inquiryTimeline, setInquiryTimeline] = useState("");
+  const [inquiryNotes, setInquiryNotes] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [shareContentOpen, setShareContentOpen] = useState(false);
   const [startingCall, setStartingCall] = useState(false);
@@ -167,6 +205,35 @@ function Messages() {
   useEffect(() => {
     if (prompt) setDraft(prompt);
   }, [recipient, prompt]);
+
+  useEffect(() => {
+    setDmConversationStatus(null);
+  }, [recipient]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase.channel(`dm-request-state-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "dm_conversations" }, (payload: any) => {
+        const row = payload.new;
+        if (payload.eventType === "DELETE") { setDmConversationStatus(null); setRefresh((value) => value + 1); return; }
+        if (!row?.id) return;
+        if (recipient) {
+          const a = [user.id, recipient].sort()[0];
+          const b = [user.id, recipient].sort()[1];
+          if (row.participant_a === a && row.participant_b === b) {
+            setDmConversationStatus(row.status ?? null);
+            setRefresh((value) => value + 1);
+          }
+        } else {
+          setRefresh((value) => value + 1);
+        }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "creator_inquiries" }, () => {
+        if (!recipient) setRefresh((value) => value + 1);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id, recipient]);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   useEffect(() => {
     const timers = messages.flatMap((message) => {
@@ -229,13 +296,13 @@ function Messages() {
   const { remoteActivity, publishActivity } = useChatActivity({
     topic: directActivityTopic,
     userId: user?.id ?? "",
-    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked"),
+    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked" && dmConversationStatus === "accepted"),
   });
   const locationSharing = useChatLocationSharing({
     chatKind: "direct",
     chatId: recipient,
     userId: user?.id ?? "",
-    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked"),
+    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked" && dmConversationStatus === "accepted"),
     onShareOnce: async (payload: ChatLocationPayload) => {
       if (!user?.id || !recipient) return false;
       const { error: insertError } = await (supabase as any).from("direct_messages").insert({
@@ -269,7 +336,7 @@ function Messages() {
 
   // Presence is returned only for people who have exchanged direct messages.
   useEffect(() => {
-    if (!user?.id || !recipient || recipient === user.id || chatLock.status !== "unlocked") {
+    if (!user?.id || !recipient || recipient === user.id || chatLock.status !== "unlocked" || dmConversationStatus !== "accepted") {
       setRecipientPresence(null);
       return;
     }
@@ -306,7 +373,7 @@ function Messages() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [user?.id, recipient, chatLock.status]);
+  }, [user?.id, recipient, chatLock.status, dmConversationStatus]);
 
   const recipientIsOnline =
     !!recipientPresence?.show_online &&
@@ -335,6 +402,17 @@ function Messages() {
         return;
       }
 
+      if (recipient && intent !== "dm") {
+        const { data: inquiryProfile, error: inquiryProfileError } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: recipient });
+        if (cancelled) return;
+        if (inquiryProfileError) setError("Could not load this creator profile.");
+        else setProfile(Array.isArray(inquiryProfile) ? inquiryProfile[0] ?? null : inquiryProfile);
+        setDmConversationStatus(null);
+        setMessages([]);
+        setLoading(false);
+        return;
+      }
+
       if (recipient && chatLock.status !== "unlocked") {
         setLoading(chatLock.status === "checking");
         return;
@@ -353,11 +431,55 @@ function Messages() {
   if (inboxError) {
     setError("Could not load your conversations.");
     setInbox([]);
+    setRequestInbox([]);
+    setSentRequestInbox([]);
+    setHiddenInbox([]);
+    setCreatorInquiryInbox([]);
+    setSentCreatorInquiries([]);
+    setHiddenCreatorInquiries([]);
   } else {
+    const { data: dmRows } = await (supabase as any)
+      .from("dm_conversations")
+      .select("id, participant_a, participant_b, initiator_id, status, intent, created_at")
+      .or(`participant_a.eq.${user.id},participant_b.eq.${user.id}`);
+    const dmByUser = new Map<string, any>();
+    for (const row of dmRows ?? []) {
+      const otherId = row.participant_a === user.id ? row.participant_b : row.participant_a;
+      dmByUser.set(otherId, row);
+    }
+    const hydrateRequests = async (rows: any[], sentByMe = false) => Promise.all(rows.map(async (row) => {
+      const otherId = row.participant_a === user.id ? row.participant_b : row.participant_a;
+      const firstMessage = ((data ?? []) as DirectMessage[]).find((message) => sentByMe ? message.sender_id === user.id && message.recipient_id === otherId : message.sender_id === otherId && message.recipient_id === user.id);
+      const { data: profileData } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: otherId });
+      const profile = Array.isArray(profileData) ? profileData[0] : profileData;
+      return { conversationId: row.id, userId: otherId, displayName: profile?.display_name || "NEXORA User", handle: profile?.handle || "", avatarUrl: profile?.avatar_url || null, lastMessage: firstMessage?.body || "Message request", createdAt: row.created_at, intent: row.intent || "dm", sentByMe } as DmRequestInboxConversation;
+    }));
+    const { data: inquiryRows } = await (supabase as any).from("creator_inquiries")
+      .select("id, sender_id, recipient_id, intent, scope, budget, timeline, notes, status, created_at")
+      .or(`recipient_id.eq.${user.id},sender_id.eq.${user.id}`)
+      .order("created_at", { ascending: false });
+    const hydrateInquiries = async (rows: any[]) => Promise.all(rows.map(async (row) => {
+      const otherUserId = row.sender_id === user.id ? row.recipient_id : row.sender_id;
+      const { data: profileData } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: otherUserId });
+      const person = Array.isArray(profileData) ? profileData[0] : profileData;
+      return { id: row.id, senderId: row.sender_id, recipientId: row.recipient_id, otherUserId,
+        displayName: person?.display_name || "NEXORA User", handle: person?.handle || "", avatarUrl: person?.avatar_url || null,
+        intent: row.intent, scope: row.scope, budget: row.budget || "", timeline: row.timeline, notes: row.notes || "", createdAt: row.created_at } as CreatorInquiryInboxItem;
+    }));
+    const [requests, sentRequests, hidden, incomingInquiries, outgoingInquiries, hiddenInquiries] = await Promise.all([
+      hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id !== user.id)),
+      hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id === user.id), true),
+      hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "hidden" && row.initiator_id !== user.id)),
+      hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "pending" && row.recipient_id === user.id)),
+      hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "pending" && row.sender_id === user.id)),
+      hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "hidden" && row.recipient_id === user.id)),
+    ]);
+    if (!cancelled) { setRequestInbox(requests); setSentRequestInbox(sentRequests); setHiddenInbox(hidden); setCreatorInquiryInbox(incomingInquiries); setSentCreatorInquiries(outgoingInquiries); setHiddenCreatorInquiries(hiddenInquiries); }
+
     const receivedUndelivered = ((data ?? []) as DirectMessage[])
       .filter(
         (message) =>
-          message.recipient_id === user.id && !message.delivered_at
+          message.recipient_id === user.id && !message.delivered_at && dmByUser.get(message.sender_id)?.status === "accepted"
       )
       .map((message) => message.id);
 
@@ -378,10 +500,10 @@ function Messages() {
           ? message.recipient_id
           : message.sender_id;
 
-      if (otherUser !== user.id && !latestByUser.has(otherUser)) {
+      if (otherUser !== user.id && !latestByUser.has(otherUser) && dmByUser.get(otherUser)?.status === "accepted") {
         latestByUser.set(otherUser, message);
       }
-      if (message.recipient_id === user.id && !message.seen_at) {
+      if (message.recipient_id === user.id && !message.seen_at && dmByUser.get(otherUser)?.status === "accepted") {
         unreadByUser.set(otherUser, (unreadByUser.get(otherUser) ?? 0) + 1);
       }
     }
@@ -527,6 +649,32 @@ if (recipient === user.id) {
   return;
 }
 
+      const participantA = [user.id, recipient].sort()[0];
+      const participantB = [user.id, recipient].sort()[1];
+      const { data: gateRow, error: gateError } = await (supabase as any)
+        .from("dm_conversations")
+        .select("id, initiator_id, status, intent")
+        .eq("participant_a", participantA)
+        .eq("participant_b", participantB)
+        .maybeSingle();
+      if (cancelled) return;
+      if (gateError) {
+        setError("Could not verify this conversation’s message-request status.");
+        setLoading(false);
+        return;
+      }
+      setDmConversationStatus(gateRow?.status ?? null);
+      if (gateRow?.status === "pending" && gateRow.initiator_id !== user.id) {
+        setMessages([]);
+        setLoading(false);
+        return;
+      }
+      if (gateRow?.status === "declined" || gateRow?.status === "hidden") {
+        setMessages([]);
+        setLoading(false);
+        return;
+      }
+
       if (loadedConversationRef.current !== recipient) {
         setLoading(true);
         loadedConversationRef.current = recipient;
@@ -631,7 +779,7 @@ if (recipient === user.id) {
     return () => {
       cancelled = true;
     };
-  }, [ready, user?.id, recipient, group, refresh, chatLock.status]);
+  }, [ready, user?.id, recipient, group, refresh, chatLock.status, intent]);
 
   useEffect(() => {
     if (!user?.id || !recipient || chatLock.status !== "unlocked") return;
@@ -658,7 +806,7 @@ if (recipient === user.id) {
   }, [user?.id, recipient, chatLock.status]);
 
   useEffect(() => {
-    if (!user?.id || !recipient || group || chatLock.status !== "unlocked") return;
+    if (!user?.id || !recipient || group || chatLock.status !== "unlocked" || dmConversationStatus !== "accepted") return;
 
     const channel = supabase
       .channel(`direct-message-sync-${[user.id, recipient].sort().join(":")}`, { config: { private: true } })
@@ -727,7 +875,7 @@ if (recipient === user.id) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [user?.id, recipient, group, chatLock.status]);
+  }, [user?.id, recipient, group, chatLock.status, dmConversationStatus]);
 
   useEffect(() => {
     if (!user?.id || !recipient || chatLock.status !== "unlocked") return;
@@ -1093,7 +1241,7 @@ if (recipient === user.id) {
   }
 
   async function startDirectCall(kind: "audio" | "video") {
-    if (!user?.id || !recipient || group || startingCall) return;
+    if (!user?.id || !recipient || group || startingCall || dmConversationStatus !== "accepted") return;
     setStartingCall(true);
     setError("");
     const toastId = toast.loading(kind === "video" ? "Starting video call…" : "Starting voice call…");
@@ -1164,10 +1312,27 @@ if (recipient === user.id) {
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const body = draft.trim();
+    const inquiryMode = intent !== "dm";
+    const body = inquiryMode
+      ? [
+          intent === "rates" ? "Rates inquiry" : intent === "details" ? "Details inquiry" : "Collaboration inquiry",
+          `Deliverable / scope: ${inquiryDeliverable.trim()}`,
+          `Budget: ${inquiryBudget.trim() || "Open to discussion"}`,
+          `Timeline: ${inquiryTimeline.trim()}`,
+          inquiryNotes.trim() ? `Additional details: ${inquiryNotes.trim()}` : "",
+        ].filter(Boolean).join("\n")
+      : draft.trim();
     const attachment = selectedFile;
 
     if ((!body && !attachment) || !user || !recipient || sending) return;
+    if (dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden") {
+      setError("This request is waiting for the recipient. You cannot send another message until it is accepted.");
+      return;
+    }
+    if (inquiryMode && (!inquiryDeliverable.trim() || !inquiryTimeline.trim())) {
+      setError("Add the deliverable or scope and your expected timeline before sending.");
+      return;
+    }
 
     if (recipient === user.id) {
       setError("You cannot message your own account.");
@@ -1176,9 +1341,26 @@ if (recipient === user.id) {
 
     setSending(true);
     setError("");
+    if (inquiryMode) {
+      if (!navigator.onLine) { setError("Connect to the internet to submit a creator inquiry."); setSending(false); return; }
+      const { error: inquiryError } = await (supabase as any).rpc("submit_creator_inquiry", {
+        p_recipient_id: recipient, p_intent: intent, p_scope: inquiryDeliverable.trim(),
+        p_budget: inquiryBudget.trim(), p_timeline: inquiryTimeline.trim(), p_notes: inquiryNotes.trim(),
+      });
+      if (inquiryError) { setError(inquiryError.message || "Could not submit your inquiry."); setSending(false); return; }
+      toast.success("Your structured inquiry was submitted.");
+      setSending(false);
+      void navigate({ to: "/messages", search: { recipient: "", group: "", prompt: "", returnTo: "/profile" } });
+      return;
+    }
     const clientRequestId = attachment ? null : crypto.randomUUID();
 
     if (!attachment && !navigator.onLine) {
+      if (dmConversationStatus !== "accepted") {
+        setError("Connect to the internet to start a new message request securely.");
+        setSending(false);
+        return;
+      }
       if (replyTarget) {
         setError("Reconnect to send a reply. Your reply remains in the composer.");
         setSending(false);
@@ -1197,6 +1379,22 @@ if (recipient === user.id) {
       return;
     }
 
+    const { data: startedConversationId, error: startError } = await (supabase as any).rpc("start_dm_conversation", {
+      p_recipient_id: recipient,
+      p_intent: intent,
+    });
+    if (startError) {
+      setError(startError.message || "This message request could not be started.");
+      setSending(false);
+      return;
+    }
+    const { data: startRow } = await (supabase as any).from("dm_conversations").select("status").eq("id", startedConversationId).maybeSingle();
+    if (startRow?.status === "pending" && attachment) {
+      await (supabase as any).rpc("cancel_empty_dm_request", { p_conversation_id: startedConversationId });
+      setError("Message requests are text-only until the recipient accepts.");
+      setSending(false);
+      return;
+    }
     let mediaPath: string | null = null;
     let mediaType: "image" | "video" | "audio" | "document" | null = null;
     let attachmentName: string | null = null;
@@ -1301,6 +1499,9 @@ if (recipient === user.id) {
     }
 
     if (result.error) {
+      if (startedConversationId) {
+        await (supabase as any).rpc("cancel_empty_dm_request", { p_conversation_id: startedConversationId });
+      }
       setMessages((current) => current.filter((message) => message.id !== optimisticId));
       setMediaUrls((current) => {
         const next = { ...current };
@@ -1318,7 +1519,15 @@ if (recipient === user.id) {
       return;
     }
 
+    if (startedConversationId) {
+      const { data: startedRow } = await (supabase as any).from("dm_conversations").select("status").eq("id", startedConversationId).maybeSingle();
+      setDmConversationStatus(startedRow?.status ?? null);
+    }
     setDraft("");
+    setInquiryDeliverable("");
+    setInquiryBudget("");
+    setInquiryTimeline("");
+    setInquiryNotes("");
     setSelectedFile(null);
     setReplyTarget(null);
     if (fileInput.current) fileInput.current.value = "";
@@ -1344,6 +1553,31 @@ if (recipient === user.id) {
         insertedMessage!,
       ].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
     }
+  }
+
+  async function respondToCreatorInquiry(inquiryId: string, action: "accept" | "decline" | "hide" | "block") {
+    const { error: responseError } = await (supabase as any).rpc("respond_to_creator_inquiry", { p_inquiry_id: inquiryId, p_action: action });
+    if (responseError) { toast.error(responseError.message || "Could not update this inquiry."); return; }
+    setCreatorInquiryInbox((current) => current.filter((item) => item.id !== inquiryId));
+    setSentCreatorInquiries((current) => current.filter((item) => item.id !== inquiryId));
+    if (action === "hide") setHiddenCreatorInquiries((current) => [...current, ...creatorInquiryInbox.filter((item) => item.id === inquiryId)]);
+    if (action === "accept") { toast.success("Inquiry accepted. A private chat is now available."); setInboxFilter("all"); }
+    else if (action === "block") toast.success("This account is blocked from messaging you.");
+    else if (action === "hide") toast.success("Inquiry moved out of your Requests.");
+    else toast.success("Inquiry declined silently.");
+    setRefresh((value) => value + 1);
+  }
+
+  async function respondToDmRequest(conversationId: string, action: "accept" | "decline" | "hide" | "block") {
+    const { data, error: responseError } = await (supabase as any).rpc("respond_to_dm_request", { p_conversation_id: conversationId, p_action: action });
+    if (responseError) { toast.error(responseError.message || "Could not update this request."); return; }
+    setRequestInbox((current) => current.filter((item) => item.conversationId !== conversationId));
+    setHiddenInbox((current) => action === "hide" ? current : current.filter((item) => item.conversationId !== conversationId));
+    if (action === "hide") toast.success("Request moved to Hidden.");
+    else if (action === "block") toast.success("Messages between these accounts are blocked.");
+    else if (action === "decline") toast.success("Request declined silently.");
+    else { toast.success("Request accepted. You can now chat normally."); setInboxFilter("all"); }
+    setRefresh((value) => value + 1);
   }
 
   if (!ready) {
@@ -1394,6 +1628,7 @@ if (!recipient && !group) {
     !normalizedSearch || (channel.name + " " + channel.lastMessage).toLowerCase().includes(normalizedSearch)
   );
   const visibleInbox = combinedInbox.filter((conversation) => {
+    if (inboxFilter === "requests" || inboxFilter === "hidden") return false;
     const isGroup = conversation.kind === "group";
     if (inboxFilter === "groups" && !isGroup) return false;
     if (inboxFilter === "unread" && (isGroup || conversation.unreadCount === 0)) return false;
@@ -1420,12 +1655,43 @@ if (!recipient && !group) {
           <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border bg-background py-3 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
         </div>
         <div className="flex gap-2" role="group" aria-label="Filter conversations">
-          {([["all", "All"], ["unread", "Unread"], ["groups", "Groups"]] as const).map(([value, label]) => (
+          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", `Requests${requestInbox.length + creatorInquiryInbox.length ? ` (${requestInbox.length + creatorInquiryInbox.length})` : ""}`]] as const).map(([value, label]) => (
             <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-pressed={inboxFilter === value} className={`rounded-full px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}>{label}</button>
           ))}
         </div>
       </div>
-      {!inboxLoading && visibleChannelInbox.length > 0 && (
+      {inboxFilter === "requests" && !inboxLoading && (
+        <section className="mb-5 space-y-2" aria-label="Message requests">
+          {requestInbox.length === 0 && sentRequestInbox.length === 0 && creatorInquiryInbox.length === 0 && sentCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : <>
+          {requestInbox.length === 0 ? <p className="py-3 text-xs text-muted-foreground">No incoming requests.</p> : requestInbox.map((request) => (
+            <article key={request.conversationId} className="rounded-xl border bg-card p-3">
+              <div className="flex items-center gap-3">
+                {request.avatarUrl ? <img src={request.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/15 font-semibold">{request.displayName.charAt(0).toUpperCase()}</span>}
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">@{request.handle || "nexora-member"} · Message request</p></div>
+                <span className="text-[10px] text-muted-foreground">{formatMessageTime(request.createdAt)}</span>
+              </div>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-primary">{request.intent === "rates" ? "Rates inquiry" : request.intent === "details" ? "Details inquiry" : request.intent === "collab" ? "Collaboration inquiry" : "Direct message request"}</p>
+              <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-3 text-sm">{request.lastMessage}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "accept")}>Accept</Button>
+                <Button size="sm" variant="outline" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "decline")}>Decline</Button>
+                <Button size="sm" variant="ghost" onClick={() => void respondToDmRequest(request.conversationId, "hide")}>Restrict</Button>
+                <Button size="sm" variant="destructive" onClick={() => void respondToDmRequest(request.conversationId, "block")}>Block DMs</Button>
+              </div>
+            </article>
+          ))}
+          {creatorInquiryInbox.length > 0 && <div className="space-y-2 pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Creator inquiries</h3>{creatorInquiryInbox.map((inquiry) => <article key={inquiry.id} className="rounded-xl border border-primary/20 bg-card p-3"><div className="flex items-center gap-3">{inquiry.avatarUrl ? <img src={inquiry.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/15 font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span>}<div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">@{inquiry.handle || "nexora-member"} · {inquiry.intent === "rates" ? "Rates inquiry" : inquiry.intent === "details" ? "Details inquiry" : "Collaboration inquiry"}</p></div><span className="text-[10px] text-muted-foreground">{formatMessageTime(inquiry.createdAt)}</span></div><div className="mt-3 space-y-1 rounded-lg bg-muted/50 p-3 text-sm"><p><span className="font-semibold">Scope:</span> {inquiry.scope}</p><p><span className="font-semibold">Budget:</span> {inquiry.budget || "Open to discussion"}</p><p><span className="font-semibold">Timeline:</span> {inquiry.timeline}</p>{inquiry.notes && <p className="whitespace-pre-wrap"><span className="font-semibold">Details:</span> {inquiry.notes}</p>}</div><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" className="flex-1" onClick={() => void respondToCreatorInquiry(inquiry.id, "accept")}>Accept & chat</Button><Button size="sm" variant="outline" className="flex-1" onClick={() => void respondToCreatorInquiry(inquiry.id, "decline")}>Decline</Button><Button size="sm" variant="ghost" onClick={() => void respondToCreatorInquiry(inquiry.id, "hide")}>Hide</Button><Button size="sm" variant="destructive" onClick={() => void respondToCreatorInquiry(inquiry.id, "block")}>Block</Button></div></article>)}</div>}
+          {sentCreatorInquiries.length > 0 && <div className="space-y-2 pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sent inquiries</h3>{sentCreatorInquiries.map((inquiry) => <div key={inquiry.id} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">Awaiting response · {inquiry.intent} inquiry</p></div></div>)}</div>}
+          {sentRequestInbox.length > 0 && <div className="space-y-2 pt-3"><h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sent requests</h3>{sentRequestInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Awaiting response · one message sent</p></div></div>)}</div>}
+          </>}
+        </section>
+      )}
+      {inboxFilter === "hidden" && !inboxLoading && (
+        <section className="mb-5 space-y-2" aria-label="Hidden message requests">
+          {hiddenInbox.length === 0 && hiddenCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No hidden requests.</p> : <>{hiddenInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Hidden message request · preview concealed</p></div></div>)}{hiddenCreatorInquiries.map((inquiry) => <div key={inquiry.id} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">Hidden creator inquiry · preview concealed</p></div></div>)}</>}
+        </section>
+      )}
+      {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && visibleChannelInbox.length > 0 && (
         <section className="mb-5 space-y-2" aria-label="Broadcast channels">
           <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Broadcast channels</h2><span className="text-[10px] text-muted-foreground">{visibleChannelInbox.length} joined</span></div>
           {visibleChannelInbox.map((channel) => (
@@ -1438,13 +1704,14 @@ if (!recipient && !group) {
           ))}
         </section>
       )}
+      <div className="mt-6 flex justify-center"><button type="button" onClick={() => setInboxFilter("hidden")} className="text-xs text-muted-foreground underline-offset-4 hover:underline">Hidden requests ({hiddenInbox.length + hiddenCreatorInquiries.length})</button></div>
       {inboxLoading ? (
         <p className="py-10 text-center text-muted-foreground">
           Loading conversations...
         </p>
       ) : error && inbox.length === 0 && groupInbox.length === 0 && channelInbox.length === 0 ? (
         <p className="py-10 text-center text-destructive">{error}</p>
-      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 ? (
+      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 && (inboxFilter === "requests" ? requestInbox.length === 0 && sentRequestInbox.length === 0 && creatorInquiryInbox.length === 0 && sentCreatorInquiries.length === 0 : inboxFilter === "hidden" ? hiddenInbox.length === 0 && hiddenCreatorInquiries.length === 0 : true) ? (
         <div className="py-12 text-center">
           <h2 className="font-semibold">No conversations yet</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -1456,7 +1723,7 @@ if (!recipient && !group) {
         </div>
       ) : (
         <div className="divide-y">
-          {visibleInbox.length === 0 ? (
+          {inboxFilter === "requests" || inboxFilter === "hidden" ? null : visibleInbox.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No conversations match this search or filter.</p>
           ) : visibleInbox.map((conversation) => {
             const isGroup = conversation.kind === "group";
@@ -1535,18 +1802,26 @@ if (recipient === user.id) {
           chatId={recipient}
           lock={chatLock}
           profileHref={recipient ? `/u/${recipient}` : undefined}
-          trailing={<Button type="button" variant="outline" size="sm" onClick={() => setShareContentOpen(true)}>Share Nexora content</Button>}
+          trailing={<Button type="button" variant="outline" size="sm" disabled={dmConversationStatus !== "accepted"} onClick={() => setShareContentOpen(true)}>Share Nexora content</Button>}
         />
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall} onClick={() => void startDirectCall("audio")}>
+          <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("audio")}>
             <Phone className="h-4 w-4" />
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall} onClick={() => void startDirectCall("video")}>
+          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("video")}>
             <Video className="h-4 w-4" />
           </Button>
         </div>
       </header>
 
+      {dmConversationStatus === "pending" && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+          <p className="font-semibold">Message request pending</p>
+          <p className="mt-1 text-xs text-muted-foreground">Only the first message is available until the recipient accepts. Typing, read receipts, media and calls stay off.</p>
+        </div>
+      )}
+      {dmConversationStatus === "declined" && <div className="rounded-xl border p-4 text-center text-sm text-muted-foreground">This message request was declined.</div>}
+      {dmConversationStatus === "hidden" && <div className="rounded-xl border p-4 text-center text-sm text-muted-foreground">This message request is hidden.</div>}
       <div
         ref={log}
         className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-3"
@@ -1733,6 +2008,15 @@ if (recipient === user.id) {
         </div>
       )}
       <form onSubmit={sendMessage} className="shrink-0 space-y-3 border-t pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+        {intent !== "dm" && messages.length === 0 && (
+          <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3" aria-label="Structured creator inquiry">
+            <div><p className="text-sm font-semibold">{intent === "rates" ? "Ask about rates" : intent === "details" ? "Request more details" : "Propose a collaboration"}</p><p className="text-xs text-muted-foreground">Send one clear inquiry. The creator can accept it before the conversation opens.</p></div>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Deliverable or scope *</span><input value={inquiryDeliverable} onChange={(event) => setInquiryDeliverable(event.target.value)} maxLength={160} placeholder="What are you looking for?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Budget / scope</span><input value={inquiryBudget} onChange={(event) => setInquiryBudget(event.target.value)} maxLength={80} placeholder="e.g. KSh 5,000–10,000 or flexible" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Timeline *</span><input value={inquiryTimeline} onChange={(event) => setInquiryTimeline(event.target.value)} maxLength={80} placeholder="When do you need this?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Additional details</span><textarea value={inquiryNotes} onChange={(event) => setInquiryNotes(event.target.value)} maxLength={80} rows={2} placeholder="Add useful context (optional)" className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+          </section>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -1748,13 +2032,13 @@ if (recipient === user.id) {
         <NexoraChatComposer
           value={draft}
           onValueChange={setDraft}
-          placeholder="Write a message..."
-          disabled={sending || recording}
-          canSend={Boolean(draft.trim() || selectedFile)}
+          placeholder={intent !== "dm" && messages.length === 0 ? "Your inquiry will be sent as a structured request above." : "Write a message..."}
+          disabled={sending || recording || dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden"}
+          canSend={dmConversationStatus !== "pending" && dmConversationStatus !== "declined" && dmConversationStatus !== "hidden" && (intent !== "dm" && messages.length === 0 ? Boolean(inquiryDeliverable.trim() && inquiryTimeline.trim()) : Boolean(draft.trim() || selectedFile))}
           sendLabel="Send message"
-          leadingAction={
+          leadingAction={intent === "dm" ? (
             <ChatAttachmentTray
-              disabled={sending || recording}
+              disabled={sending || recording || dmConversationStatus !== "accepted"}
               actions={{
                 gallery: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
                 document: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
@@ -1764,12 +2048,12 @@ if (recipient === user.id) {
                 aiAssist: () => void suggestSmartReplies(),
               }}
             />
-          }
-          trailingAction={
-            <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={recording ? "Stop voice recording" : "Record voice message"} disabled={sending} onClick={recording ? stopVoiceRecording : startVoiceRecording}>
+          ) : null}
+          trailingAction={intent === "dm" ? (
+            <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={recording ? "Stop voice recording" : "Record voice message"} disabled={sending || dmConversationStatus !== "accepted"} onClick={recording ? stopVoiceRecording : startVoiceRecording}>
               {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
-          }
+          ) : null}
         />
       </form>
       {forwardingMessage && (

@@ -145,6 +145,7 @@ function PublicProfile({
   const [tab, setTab] = useState<Tab>("posts");
   const [profileTab, setProfileTab] = useState<"grid" | "reels" | "store" | "communities">("grid");
   const [bioExpanded, setBioExpanded] = useState(false);
+  const [dmAccess, setDmAccess] = useState<"message" | "request" | "sent" | "off">("request");
   const [presentation, setPresentation] = useState<Presentation>("media");
   const [socialTab, setSocialTab] = useState<SocialTab | null>(null);
   const [selectedPost, setSelectedPost] = useState<ProfilePost | null>(null);
@@ -581,6 +582,34 @@ function PublicProfile({
     }
   }, [posts, tab, collaboratorsByPost]);
 
+  useEffect(() => {
+    if (!profile || !user || owner) { setDmAccess("request"); return; }
+    let active = true;
+    void (async () => {
+      const a = [user.id, profile.id].sort()[0];
+      const b = [user.id, profile.id].sort()[1];
+      const { data: conversation } = await (supabase as any).from("dm_conversations")
+        .select("status, initiator_id").eq("participant_a", a).eq("participant_b", b).maybeSingle();
+      if (!active) return;
+      // Existing accepted chats remain available even if the creator later turns new DMs off.
+      if (conversation?.status === "accepted") { setDmAccess("message"); return; }
+      if (conversation?.status === "pending" && conversation.initiator_id === user.id) { setDmAccess("sent"); return; }
+
+      const privacy = profile.settings?.dm_privacy;
+      if (privacy === "off") { setDmAccess("off"); return; }
+      if (privacy === "everyone") { setDmAccess("message"); return; }
+      if (privacy === "followers" && graph.isFollowing) { setDmAccess("message"); return; }
+      if (privacy === "mutuals" && graph.isFollowing) {
+        const { data: reverseFollow } = await (supabase as any).from("follows")
+          .select("follower_id").eq("follower_id", profile.id).eq("following_id", user.id).maybeSingle();
+        if (active) setDmAccess(reverseFollow ? "message" : "request");
+        return;
+      }
+      setDmAccess("request");
+    })();
+    return () => { active = false; };
+  }, [profile?.id, user?.id, owner, graph.isFollowing, profile?.settings?.dm_privacy]);
+
   const totalLikes = posts.reduce((total, post) => total + post.likes, 0);
   const totalShares = posts.reduce((total, post) => total + post.shares, 0);
   const totalCollabs = Object.keys(collaboratorsByPost).length; 
@@ -874,7 +903,7 @@ if (loading) {
               </a>
             )}
         {!owner && (
-          <div className="grid grid-cols-[1fr_1fr_40px] gap-2">
+          <div className={`grid ${dmAccess === "off" ? "grid-cols-[1fr_40px]" : "grid-cols-[1fr_1fr_40px]"} gap-2`}>
             <Button
               size="sm"
               className="h-9 bg-indigo-600 text-xs hover:bg-indigo-500"
@@ -883,7 +912,7 @@ if (loading) {
             >
               {!user ? "Sign in to follow" : graph.isFollowing ? "Following" : graph.isPending ? "Requested · Cancel request" : "Follow"}
             </Button>
-            <Button
+            {dmAccess !== "off" && <Button
               asChild
               size="sm"
               variant="outline"
@@ -894,13 +923,14 @@ if (loading) {
                 search={{
                   recipient: profile.id,
                   returnTo: `/u/${profile.id}`,
-                  prompt: "Ask about rates",
+                  prompt: "",
+                  intent: "dm",
                 }}
               >
                 <MessageCircle className="mr-1.5 h-4 w-4" />
-                Message
+                {dmAccess === "message" ? "Message" : dmAccess === "sent" ? "Request sent" : "Request"}
               </Link>
-            </Button>
+            </Button>}
             <Button
               type="button"
               size="icon"
@@ -928,20 +958,21 @@ if (loading) {
             </Button>
           </div>
         )}
-        {!owner && (profile.account_type === "creator" || profile.account_type === "business") && (
+        {!owner && dmAccess !== "off" && profile.settings?.dm_privacy !== "off" && (profile.account_type === "creator" || profile.account_type === "business") && (
           <div className="flex flex-wrap gap-2" aria-label="Quick message prompts">
-            {["Ask about rates", "Get more details", "Collaboration"].map((prompt) => (
+            {([{ label: "Ask about rates", intent: "rates" as const }, { label: "Get more details", intent: "details" as const }, { label: "Collaboration", intent: "collab" as const }]).map(({ label, intent }) => (
               <Link
-                key={prompt}
+                key={intent}
                 to="/messages"
                 search={{
                   recipient: profile.id,
                   returnTo: `/u/${profile.id}`,
-                  prompt,
+                  prompt: "",
+                  intent,
                 }}
                 className="rounded-full border border-slate-700 px-3 py-1.5 text-[10px] text-slate-300 hover:border-indigo-500"
               >
-                {prompt}
+                {label}
               </Link>
             ))}
           </div>

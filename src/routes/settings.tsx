@@ -77,6 +77,7 @@ function Settings() {
   const [mutedProfiles, setMutedProfiles] = useState<Array<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null }>>([]);
   const [showOnlineStatus, setShowOnlineStatus] = useState(true);
   const [showLastSeen, setShowLastSeen] = useState(true);
+  const [dmPrivacy, setDmPrivacy] = useState<"mutuals" | "followers" | "off">("followers");
   const [copiedProfile, setCopiedProfile] = useState(false);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -128,6 +129,30 @@ function Settings() {
       });
   }, [setPreferences, user?.id]);
 
+  useEffect(() => {
+    if (!user) { setDmPrivacy("followers"); return; }
+    let active = true;
+    void (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle()
+      .then(({ data, error }: { data: { settings?: Record<string, unknown> } | null; error: unknown }) => {
+        if (!active || error) return;
+        const value = data?.settings?.dm_privacy;
+        setDmPrivacy(value === "mutuals" || value === "off" ? value : "followers");
+      });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  async function updateDmPrivacy(value: "mutuals" | "followers" | "off") {
+    if (!user) return;
+    const previous = dmPrivacy;
+    setDmPrivacy(value);
+    const { data, error: loadError } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
+    if (loadError) { setDmPrivacy(previous); toast.error("Could not load your privacy settings."); return; }
+    const nextSettings = { ...(data?.settings ?? {}), dm_privacy: value };
+    const { error } = await (supabase as any).from("profiles").update({ settings: nextSettings }).eq("id", user.id);
+    if (error) { setDmPrivacy(previous); toast.error("Could not save your message privacy setting."); }
+    else toast.success("Message privacy updated.");
+  }
+
   async function updatePresenceSetting(column: "show_online" | "show_last_seen", value: boolean) {
     if (!user) return;
     const setter = column === "show_online" ? setShowOnlineStatus : setShowLastSeen;
@@ -140,7 +165,10 @@ function Settings() {
   function updatePreference(key: keyof Preferences, value: boolean) {
     setPreferences((current) => {
       const next = { ...current, [key]: value };
-      if (user) void (supabase as any).from("profiles").upsert({ id: user.id, settings: next });
+      if (user) void (async () => {
+        const { data } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
+        await (supabase as any).from("profiles").update({ settings: { ...(data?.settings ?? {}), ...next, dm_privacy: dmPrivacy } }).eq("id", user.id);
+      })();
       return next;
     });
   }
@@ -183,7 +211,7 @@ function Settings() {
   const openReports = savedReports.filter((report) => !["resolved", "closed", "reviewed", "actioned"].includes(report.status.toLowerCase())).length;
 
   const preferenceGroups: { title: string; fields: { key: keyof Preferences; label: string; icon: LucideIcon; terms: string[] }[] }[] = [
-    { title: "Profile & visibility", fields: [{ key: "privateProfile", label: "Private profile", icon: LockKeyhole, terms: ["private", "profile", "visibility"] }, { key: "allowMessages", label: "Allow composing messages", icon: MessageCircle, terms: ["messages", "direct messages", "privacy"] }] },
+    { title: "Profile & visibility", fields: [{ key: "privateProfile", label: "Private profile", icon: LockKeyhole, terms: ["private", "profile", "visibility"] }] },
     { title: "Notifications", fields: [{ key: "activityNotices", label: "Activity notifications", icon: Bell, terms: ["notifications", "activity", "alerts"] }] },
     { title: "Accessibility & display", fields: [{ key: "largeText", label: "Larger text", icon: Accessibility, terms: ["accessibility", "text", "display"] }, { key: "reduceMotion", label: "Reduce motion", icon: Eye, terms: ["motion", "animation", "accessibility"] }, { key: "highContrast", label: "Higher contrast", icon: Settings2, terms: ["contrast", "accessibility", "display"] }] },
   ];
@@ -247,6 +275,7 @@ function Settings() {
           <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Profile & visibility</p>
           <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Eye className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Show online status</span><span className="text-xs text-muted-foreground">Let connections see when you're online</span></span><span className="text-xs text-muted-foreground">{showOnlineStatus ? "On" : "Off"}</span><Switch aria-label="Show Online Status" checked={showOnlineStatus} onCheckedChange={(value) => void updatePresenceSetting("show_online", value)} /></div>
           <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Clock3 className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Show last seen</span><span className="text-xs text-muted-foreground">Control your last active time visibility</span></span><span className="text-xs text-muted-foreground">{showLastSeen ? "On" : "Off"}</span><Switch aria-label="Show Last Seen" checked={showLastSeen} onCheckedChange={(value) => void updatePresenceSetting("show_last_seen", value)} /></div>
+          <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><MessageCircle className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Who can message you</span><span className="text-xs text-muted-foreground">Others outside this group go to Requests</span></span><select aria-label="Who can message you" value={dmPrivacy} onChange={(event) => void updateDmPrivacy(event.target.value as "mutuals" | "followers" | "off")} className="max-w-[145px] rounded-lg border border-white/10 bg-[#0D0D14] px-2 py-2 text-xs"><option value="mutuals">Mutual followers</option><option value="followers">Followers</option><option value="off">No one</option></select></div>
         </div>}
         {preferenceGroups[0].fields.filter((field) => hasMatch(field.label, ...field.terms)).map(({ key, label, icon: Icon }) => <div key={key} className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Icon className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1 text-sm font-medium">{label}</span><span className="text-xs text-muted-foreground">{preferences[key] ? "On" : "Off"}</span><Switch aria-label={label} checked={preferences[key]} onCheckedChange={(value) => updatePreference(key, value)} /></div>)}
         <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><VolumeX className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Muted creators</span><span className="text-xs text-muted-foreground">Manage accounts you've muted</span></span><span className="text-xs text-muted-foreground">{muted.length} <ChevronRight className="ml-1 inline h-3 w-3" /></span></div>
