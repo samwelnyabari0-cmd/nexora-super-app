@@ -114,16 +114,30 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
           queryError = fallback.error;
         }
       } else {
-        const { data: profileRows, error: profileError } = await (supabase as any)
-          .from("user_media_posts")
-          .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
-          .eq("content_type", contentType)
-          .eq("user_id", userId)
-          .eq("is_archived", false)
-          .order("created_at", { ascending: false })
-          .limit(48);
-        data = profileRows;
-        queryError = profileError;
+        const postSelect = "id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled";
+        const [profileResult, membershipResult] = await Promise.all([
+          (supabase as any).from("user_media_posts").select(postSelect)
+            .eq("content_type", contentType).eq("user_id", userId).eq("is_archived", false)
+            .order("created_at", { ascending: false }).limit(48),
+          contentType === "post" || contentType === "reel"
+            ? (supabase as any).from("user_media_post_collaborators").select("post_id")
+                .eq("collaborator_id", userId).eq("status", "accepted")
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        if (profileResult.error) queryError = profileResult.error;
+        else if (membershipResult.error) queryError = membershipResult.error;
+        const ownRows = profileResult.data ?? [];
+        const collabIds = [...new Set((membershipResult.data ?? []).map((row: { post_id: string }) => row.post_id))];
+        let collabRows: any[] = [];
+        if (!queryError && collabIds.length) {
+          const result = await (supabase as any).from("user_media_posts").select(postSelect)
+            .in("id", collabIds).eq("content_type", contentType).eq("is_archived", false);
+          if (result.error) queryError = result.error;
+          else collabRows = result.data ?? [];
+        }
+        const merged = new Map<string, any>();
+        for (const row of [...ownRows, ...collabRows]) merged.set(row.id, row);
+        data = [...merged.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 48);
       }
       if (!active) return;
       if (queryError) {
