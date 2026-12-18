@@ -486,22 +486,22 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       {owner && <button type="button" onClick={() => void deleteChannel()} aria-label="Delete channel" disabled={deleting} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-destructive/10"><Trash2 className="h-4 w-4 text-destructive" /></button>}
     </header>
 
-    <section className="shrink-0 rounded-2xl border border-violet-500/20 bg-gradient-to-br from-violet-600/10 via-fuchsia-500/5 to-background px-4 py-5 text-center">
-      <div className="mx-auto grid h-16 w-16 place-items-center overflow-hidden rounded-2xl border border-violet-400/30 bg-violet-500/15 text-3xl shadow-lg shadow-violet-950/10">
+    <section className="flex shrink-0 items-center gap-3 rounded-xl border border-violet-500/20 bg-gradient-to-br from-violet-600/10 via-fuchsia-500/5 to-background px-3 py-2.5 text-left">
+      <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-violet-400/30 bg-violet-500/15 text-2xl shadow-sm shadow-violet-950/10">
         {channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span>{channel.avatar_icon || "📣"}</span>}
       </div>
-      <h2 className="mt-3 text-lg font-extrabold tracking-tight">{channel.name}</h2>
-      <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">{channel.description || "Creator updates and community announcements on Nexora."}</p>
-      <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
+      <div className="min-w-0 flex-1">\n      <h2 className="text-sm font-extrabold tracking-tight">{channel.name}</h2>
+      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">{channel.description || "Creator updates and community announcements on Nexora."}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] text-muted-foreground">
         <span className="inline-flex items-center gap-1">{channel.is_public ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"}</span>
         <span>·</span><span>{channel.allow_member_replies ? "Member replies on" : "Creator updates"}</span>
         {owner && <><span>·</span><span className="text-emerald-500">Your channel</span></>}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => void copyChannelLink()}><Copy className="mr-1.5 h-3.5 w-3.5" />Copy link</Button>
-        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => void shareChannel()}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share</Button>
-        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setEditName(channel.name); setEditDescription(channel.description); setDetailsOpen(true); }}><Info className="mr-1.5 h-3.5 w-3.5" />Details</Button>
-        {owner && <Button type="button" size="sm" className="h-8 text-xs" onClick={() => { setEditName(channel.name); setEditDescription(channel.description); setDetailsOpen(true); }}><Pencil className="mr-1.5 h-3.5 w-3.5" />Rename</Button>}
+      </div>\n      <div className="mt-2 flex shrink-0 flex-wrap items-center justify-start gap-1.5">
+        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => void copyChannelLink()}><Copy className="mr-1.5 h-3.5 w-3.5" />Copy link</Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => void shareChannel()}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share</Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => { setEditName(channel.name); setEditDescription(channel.description); setDetailsOpen(true); }}><Info className="mr-1.5 h-3.5 w-3.5" />Details</Button>
+        {owner && <Button type="button" size="sm" className="h-7 px-2 text-[10px]" onClick={() => { setEditName(channel.name); setEditDescription(channel.description); setDetailsOpen(true); }}><Pencil className="mr-1.5 h-3.5 w-3.5" />Rename</Button>}
       </div>
       {inviteUrl && <p className="mt-2 break-all text-[10px] text-muted-foreground">{inviteUrl}</p>}
     </section>
@@ -513,9 +513,9 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
           const messageVotes = votes.filter((vote) => vote.message_id === message.id);
           const myVote = messageVotes.find((vote) => vote.user_id === user?.id);
           const totalVotes = messageVotes.length;
-          return <article key={message.id} className={"max-w-[92%] rounded-2xl border px-3 py-2 " + (message.sender_id === user?.id ? "ml-auto rounded-tr-sm border-violet-500/20 bg-violet-600/10" : "rounded-tl-sm bg-muted/50")}>
+          return <article key={message.id} className={"max-w-[96%] rounded-2xl border px-3 py-2.5 " + (message.sender_id === user?.id ? "ml-auto rounded-tr-sm border-violet-500/20 bg-violet-600/10" : "rounded-tl-sm bg-muted/50")}>
             <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold text-violet-400">{message.message_type === "poll" ? <><BarChart3 className="h-3 w-3" />Poll</> : <><Megaphone className="h-3 w-3" />Channel update</>}</p>
-            {message.body && <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">{message.body}</p>}
+            {message.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>}
             {message.media_type === "image" && (message.media_playback_url ? <img src={message.media_playback_url} alt="Channel attachment" loading="lazy" className="mt-2 max-h-80 w-full rounded-xl object-contain" /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Image unavailable</p>)}
             {message.media_type === "video" && (message.media_playback_url ? <video src={message.media_playback_url} controls playsInline preload="metadata" className="mt-2 max-h-80 w-full rounded-xl bg-black" /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Video unavailable</p>)}
             {message.media_type === "audio" && (message.media_playback_url ? <div className="mt-2"><VoiceNotePlayer src={message.media_playback_url} mine={message.sender_id === user?.id} /></div> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Voice message unavailable</p>)}
