@@ -76,6 +76,15 @@ type InboxConversation = {
   unreadCount: number;
   isOnline: boolean;
 };
+type DmRequestInboxConversation = {
+  conversationId: string;
+  userId: string;
+  displayName: string;
+  handle: string;
+  avatarUrl: string | null;
+  lastMessage: string;
+  createdAt: string;
+};
 type GroupInboxConversation = {
   groupId: string;
   name: string;
@@ -150,7 +159,9 @@ function Messages() {
   const [channelInbox, setChannelInbox] = useState<ChannelInboxConversation[]>([]);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [inboxSearch, setInboxSearch] = useState("");
-  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups">("all");
+  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups" | "requests" | "hidden">("all");
+  const [requestInbox, setRequestInbox] = useState<DmRequestInboxConversation[]>([]);
+  const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
   const [draft, setDraft] = useState(prompt);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -353,11 +364,35 @@ function Messages() {
   if (inboxError) {
     setError("Could not load your conversations.");
     setInbox([]);
+    setRequestInbox([]);
+    setHiddenInbox([]);
   } else {
+    const { data: dmRows } = await (supabase as any)
+      .from("dm_conversations")
+      .select("id, participant_a, participant_b, initiator_id, status, intent, created_at")
+      .or(`participant_a.eq.${user.id},participant_b.eq.${user.id}`);
+    const dmByUser = new Map<string, any>();
+    for (const row of dmRows ?? []) {
+      const otherId = row.participant_a === user.id ? row.participant_b : row.participant_a;
+      dmByUser.set(otherId, row);
+    }
+    const hydrateRequests = async (rows: any[]) => Promise.all(rows.map(async (row) => {
+      const otherId = row.participant_a === user.id ? row.participant_b : row.participant_a;
+      const firstMessage = ((data ?? []) as DirectMessage[]).find((message) => message.sender_id === otherId && message.recipient_id === user.id);
+      const { data: profileData } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: otherId });
+      const profile = Array.isArray(profileData) ? profileData[0] : profileData;
+      return { conversationId: row.id, userId: otherId, displayName: profile?.display_name || "NEXORA User", handle: profile?.handle || "", avatarUrl: profile?.avatar_url || null, lastMessage: firstMessage?.body || "Message request", createdAt: row.created_at } as DmRequestInboxConversation;
+    }));
+    const [requests, hidden] = await Promise.all([
+      hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id !== user.id)),
+      hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "hidden" && row.initiator_id !== user.id)),
+    ]);
+    if (!cancelled) { setRequestInbox(requests); setHiddenInbox(hidden); }
+
     const receivedUndelivered = ((data ?? []) as DirectMessage[])
       .filter(
         (message) =>
-          message.recipient_id === user.id && !message.delivered_at
+          message.recipient_id === user.id && !message.delivered_at && dmByUser.get(message.sender_id)?.status === "accepted"
       )
       .map((message) => message.id);
 
@@ -378,10 +413,10 @@ function Messages() {
           ? message.recipient_id
           : message.sender_id;
 
-      if (otherUser !== user.id && !latestByUser.has(otherUser)) {
+      if (otherUser !== user.id && !latestByUser.has(otherUser) && dmByUser.get(otherUser)?.status === "accepted") {
         latestByUser.set(otherUser, message);
       }
-      if (message.recipient_id === user.id && !message.seen_at) {
+      if (message.recipient_id === user.id && !message.seen_at && dmByUser.get(otherUser)?.status === "accepted") {
         unreadByUser.set(otherUser, (unreadByUser.get(otherUser) ?? 0) + 1);
       }
     }
@@ -1346,6 +1381,17 @@ if (recipient === user.id) {
     }
   }
 
+  async function respondToDmRequest(conversationId: string, action: "accept" | "decline" | "hide") {
+    const { data, error: responseError } = await (supabase as any).rpc("respond_to_dm_request", { p_conversation_id: conversationId, p_action: action });
+    if (responseError) { toast.error(responseError.message || "Could not update this request."); return; }
+    setRequestInbox((current) => current.filter((item) => item.conversationId !== conversationId));
+    setHiddenInbox((current) => action === "hide" ? current : current.filter((item) => item.conversationId !== conversationId));
+    if (action === "hide") toast.success("Request moved to Hidden.");
+    else if (action === "decline") toast.success("Request declined silently.");
+    else { toast.success("Request accepted. You can now chat normally."); setInboxFilter("all"); }
+    setRefresh((value) => value + 1);
+  }
+
   if (!ready) {
     return <div className="p-8 text-center">Checking your account...</div>;
   }
@@ -1394,6 +1440,7 @@ if (!recipient && !group) {
     !normalizedSearch || (channel.name + " " + channel.lastMessage).toLowerCase().includes(normalizedSearch)
   );
   const visibleInbox = combinedInbox.filter((conversation) => {
+    if (inboxFilter === "requests" || inboxFilter === "hidden") return false;
     const isGroup = conversation.kind === "group";
     if (inboxFilter === "groups" && !isGroup) return false;
     if (inboxFilter === "unread" && (isGroup || conversation.unreadCount === 0)) return false;
@@ -1420,12 +1467,36 @@ if (!recipient && !group) {
           <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border bg-background py-3 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
         </div>
         <div className="flex gap-2" role="group" aria-label="Filter conversations">
-          {([["all", "All"], ["unread", "Unread"], ["groups", "Groups"]] as const).map(([value, label]) => (
+          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", `Requests${requestInbox.length ? ` (${requestInbox.length})` : ""}`]] as const).map(([value, label]) => (
             <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-pressed={inboxFilter === value} className={`rounded-full px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}>{label}</button>
           ))}
         </div>
       </div>
-      {!inboxLoading && visibleChannelInbox.length > 0 && (
+      {inboxFilter === "requests" && !inboxLoading && (
+        <section className="mb-5 space-y-2" aria-label="Message requests">
+          {requestInbox.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : requestInbox.map((request) => (
+            <article key={request.conversationId} className="rounded-xl border bg-card p-3">
+              <div className="flex items-center gap-3">
+                {request.avatarUrl ? <img src={request.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/15 font-semibold">{request.displayName.charAt(0).toUpperCase()}</span>}
+                <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">@{request.handle || "nexora-member"} · Message request</p></div>
+                <span className="text-[10px] text-muted-foreground">{formatMessageTime(request.createdAt)}</span>
+              </div>
+              <p className="mt-3 break-words rounded-lg bg-muted/50 p-3 text-sm">{request.lastMessage}</p>
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "accept")}>Accept</Button>
+                <Button size="sm" variant="outline" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "decline")}>Decline</Button>
+                <Button size="sm" variant="ghost" onClick={() => void respondToDmRequest(request.conversationId, "hide")}>Hide</Button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+      {inboxFilter === "hidden" && !inboxLoading && (
+        <section className="mb-5 space-y-2" aria-label="Hidden message requests">
+          {hiddenInbox.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No hidden requests.</p> : hiddenInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Hidden message request · preview concealed</p></div></div>)}
+        </section>
+      )}
+      {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && visibleChannelInbox.length > 0 && (
         <section className="mb-5 space-y-2" aria-label="Broadcast channels">
           <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Broadcast channels</h2><span className="text-[10px] text-muted-foreground">{visibleChannelInbox.length} joined</span></div>
           {visibleChannelInbox.map((channel) => (
@@ -1438,6 +1509,7 @@ if (!recipient && !group) {
           ))}
         </section>
       )}
+      <div className="mt-6 flex justify-center"><button type="button" onClick={() => setInboxFilter("hidden")} className="text-xs text-muted-foreground underline-offset-4 hover:underline">Hidden requests ({hiddenInbox.length})</button></div>
       {inboxLoading ? (
         <p className="py-10 text-center text-muted-foreground">
           Loading conversations...
