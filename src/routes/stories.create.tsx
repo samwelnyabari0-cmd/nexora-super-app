@@ -13,6 +13,71 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 
+
+async function createTextStoryCard(text: string, channelName?: string): Promise<File> {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1920;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Your browser could not create the Story card.");
+
+  const gradient = context.createLinearGradient(0, 0, 1080, 1920);
+  gradient.addColorStop(0, "#24104f");
+  gradient.addColorStop(0.48, "#7138bd");
+  gradient.addColorStop(1, "#e34f91");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.globalAlpha = 0.12;
+  context.fillStyle = "#ffffff";
+  context.beginPath(); context.arc(930, 260, 260, 0, Math.PI * 2); context.fill();
+  context.beginPath(); context.arc(120, 1580, 330, 0, Math.PI * 2); context.fill();
+  context.globalAlpha = 1;
+
+  const margin = 112;
+  context.textAlign = "left";
+  context.fillStyle = "rgba(255,255,255,.78)";
+  context.font = "600 30px system-ui, sans-serif";
+  context.fillText(channelName ? channelName.toUpperCase().slice(0, 38) : "NEXORA UPDATE", margin, 520);
+
+  const fontSize = text.length > 330 ? 42 : text.length > 190 ? 50 : 60;
+  context.font = `600 ${fontSize}px system-ui, sans-serif`;
+  context.fillStyle = "#ffffff";
+  context.textBaseline = "top";
+  const words = text.trim().split(/\\s+/);
+  const lines: string[] = [];
+  let line = "";
+  const maxWidth = canvas.width - margin * 2;
+  for (const word of words) {
+    const candidate = line ? line + " " + word : word;
+    if (context.measureText(candidate).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else line = candidate;
+  }
+  if (line) lines.push(line);
+  const lineHeight = fontSize * 1.35;
+  const visibleLines = lines.slice(0, 18);
+  const totalHeight = visibleLines.length * lineHeight;
+  let y = Math.max(650, (canvas.height - totalHeight) / 2);
+  for (const item of visibleLines) {
+    context.fillText(item, margin, y, maxWidth);
+    y += lineHeight;
+  }
+  if (lines.length > visibleLines.length) {
+    context.fillText("…", margin, y, maxWidth);
+  }
+
+  context.fillStyle = "rgba(255,255,255,.78)";
+  context.font = "600 26px system-ui, sans-serif";
+  context.fillText("NEXORA  •  SHARE WHAT MATTERS", margin, 1740);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not render the text Story card.")), "image/png");
+  });
+  return new File([blob], "nexora-text-story.png", { type: "image/png", lastModified: Date.now() });
+}
+
 export const Route = createFileRoute("/stories/create")({
   head: () => ({ meta: [{ title: "Create a Story — NEXORA" }] }),
   component: CreateStory,
@@ -54,12 +119,21 @@ function CreateStory() {
     setChannelShareName(channelName);
     setChannelShareMessageId(params.get("messageId") || "");
     const trimmedUpdate = channelUpdate.trim();
+    const storyCaption = trimmedUpdate.length > 500 ? trimmedUpdate.slice(0, 497) + "…" : trimmedUpdate;
+    setCaption(storyCaption);
     if (trimmedUpdate.length > 500) {
-      setCaption(trimmedUpdate.slice(0, 497) + "…");
       toast.info("The channel update was shortened to fit the 500-character Story caption limit.");
-    } else {
-      setCaption(trimmedUpdate);
     }
+    let cancelled = false;
+    void createTextStoryCard(storyCaption, channelName).then((generatedFile) => {
+      if (cancelled) return;
+      setFile(generatedFile);
+      setPreview(URL.createObjectURL(generatedFile));
+      toast.success("A text-only Story card is ready. Edit it or add your own media.");
+    }).catch((error) => {
+      if (!cancelled) toast.error(error instanceof Error ? error.message : "Could not create the text Story card.");
+    });
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -303,7 +377,7 @@ function CreateStory() {
     <header className="mb-3 flex items-center gap-3">
       <Link to="/" aria-label="Back home" className="grid h-10 w-10 shrink-0 place-items-center rounded-full border"><ArrowLeft className="h-4 w-4" /></Link>
       <div className="min-w-0 flex-1"><h1 className="text-lg font-bold">Create a Story</h1><p className="text-xs text-muted-foreground">Your preview stays in view while you edit.</p></div>
-      <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()}><ImagePlus className="mr-1.5 h-4 w-4" />Media</Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()}><ImagePlus className="mr-1.5 h-4 w-4" />Media</Button><Button type="button" size="sm" variant="outline" onClick={() => { const text = caption.trim(); if (!text) { toast.error("Write a caption first to create a text-only Story card."); return; } void createTextStoryCard(text, channelShareName || undefined).then((generatedFile) => { if (preview) URL.revokeObjectURL(preview); setFile(generatedFile); setPreview(URL.createObjectURL(generatedFile)); toast.success("Text Story card created."); }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not create the text Story card.")); }}><Type className="mr-1.5 h-4 w-4" />Text card</Button>
     </header>
     {channelShareName && <section className="mb-2 rounded-xl border border-violet-500/25 bg-violet-500/5 px-3 py-2.5"><p className="text-xs font-semibold text-violet-400">Sharing from {channelShareName}</p><p className="mt-1 text-[11px] text-muted-foreground">The channel update is preloaded as your Story caption. Add a photo or video, edit the caption, and choose your audience before publishing.</p>{channelShareMessageId && <p className="mt-1 text-[10px] text-muted-foreground">Original channel update remains unchanged.</p>}</section>}
     {drafts.length > 0 && <details className="mb-2 rounded-xl border px-3 py-2"><summary className="cursor-pointer list-none text-xs font-semibold">Saved Story drafts ({drafts.length})</summary><div className="mt-2 max-h-24 space-y-1 overflow-y-auto">{drafts.map((draft) => <div key={draft.id} className="flex items-center gap-2 rounded-lg bg-muted/40 p-2"><button type="button" onClick={() => void restoreDraft(draft)} className="min-w-0 flex-1 truncate text-left text-xs">{draft.caption || "Untitled Story"}</button><Button type="button" size="sm" variant="ghost" onClick={() => void removeDraft(draft)}>Delete</Button></div>)}</div></details>}
