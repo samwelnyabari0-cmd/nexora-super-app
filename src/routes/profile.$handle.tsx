@@ -398,12 +398,12 @@ function PublicProfile({
             } else rows = [];
           }
         } else {
-          const result = await (supabase as any)
+          const result = (supabase as any)
             .from("user_media_posts")
             .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
             .eq("user_id", found.id)
             .in("content_type", tab === "posts" ? ["post", "reel", "video", "collab"] : tab === "reels" ? ["reel", "video"] : [strictType]);
-          const orderedResult = (tab === "posts" ? result.order("is_pinned", { ascending: false }) : result)
+          const orderedResult = await (tab === "posts" ? result.order("is_pinned", { ascending: false }) : result)
             .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
           rows = orderedResult.data;
           postsError = orderedResult.error;
