@@ -366,7 +366,7 @@ returns void
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_sender_id uuid := auth.uid();
 begin
@@ -381,7 +381,7 @@ begin
         and greatest(m.sender_id, m.recipient_id) = c.participant_b
     );
 end;
-$;
+$$;
 
 revoke all on function public.cancel_empty_dm_request(uuid) from public;
 grant execute on function public.cancel_empty_dm_request(uuid) to authenticated;
