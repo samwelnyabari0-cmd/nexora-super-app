@@ -1701,7 +1701,7 @@ if (!recipient && !group) {
           ))}
         </section>
       )}
-      <div className="mt-6 flex justify-center"><button type="button" onClick={() => setInboxFilter("hidden")} className="text-xs text-muted-foreground underline-offset-4 hover:underline">Hidden requests ({hiddenInbox.length})</button></div>
+      <div className="mt-6 flex justify-center"><button type="button" onClick={() => setInboxFilter("hidden")} className="text-xs text-muted-foreground underline-offset-4 hover:underline">Hidden requests ({hiddenInbox.length + hiddenCreatorInquiries.length})</button></div>
       {inboxLoading ? (
         <p className="py-10 text-center text-muted-foreground">
           Loading conversations...
