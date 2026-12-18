@@ -19,7 +19,7 @@ import {
   Info,
   Users,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { compact, creatorById, type Post } from "@/features/core/data";
@@ -74,7 +74,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [collabRefreshKey, setCollabRefreshKey] = useState(0);
   const [collabMembershipId, setCollabMembershipId] = useState<string | null>(null);
   const [reason, setReason] = useState("Spam");
-  const mediaSources = (() => {
+  const mediaSources = useMemo(() => {
     if (!post.image) return [];
     try {
       const parsed = JSON.parse(post.image);
@@ -82,7 +82,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     } catch {
       return [post.image];
     }
-  })();
+  }, [post.image]);
   const mediaSource = mediaSources[0];
   const [refreshedMediaUrl, setRefreshedMediaUrl] = useState<string | undefined>();
   const attemptedRefresh = useRef(new Set<string>());
@@ -107,9 +107,12 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     return () => { active = false; };
   }, [post.mediaPostId, post.id, post.creatorId, user?.id]);
   const displayedMediaSource = refreshedMediaUrl ?? mediaSource;
-  const mediaFrameRatio = post.frameRatio && post.frameRatio !== "original"
-    ? getFrameAspectRatio(post.frameRatio as any, getMediaAspectRatioValue(post.aspectRatio))
-    : getMediaAspectRatioValue(post.aspectRatio);
+  const mediaFrameRatio = useMemo(
+    () => post.frameRatio && post.frameRatio !== "original"
+      ? getFrameAspectRatio(post.frameRatio as any, getMediaAspectRatioValue(post.aspectRatio))
+      : getMediaAspectRatioValue(post.aspectRatio),
+    [post.frameRatio, post.aspectRatio],
+  );
   const refreshMediaUrl = async (failedUrl: string) => {
     if (!post.mediaPostId || !failedUrl) return;
     if (attemptedRefresh.current.has(failedUrl)) return;
@@ -226,7 +229,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [shareOpen, setShareOpen] = useState(false);
   const [shareBump, setShareBump] = useState(0);
   const [notInterested, setNotInterested] = useState(false);
-  const contentType = typeFromTags(post.tags ?? []);
+  const contentType = useMemo(() => typeFromTags(post.tags ?? []), [post.tags]);
   const typeLabel =
     contentType === "ad"
       ? "Sponsored"
