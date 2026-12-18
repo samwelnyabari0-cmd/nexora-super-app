@@ -2036,32 +2036,38 @@ if (recipient === user.id) {
             if (file) setSelectedFile(file);
           }}
         />
-        <NexoraChatComposer
-          value={draft}
-          onValueChange={setDraft}
-          placeholder={intent !== "dm" && messages.length === 0 ? "Your inquiry will be sent as a structured request above." : "Write a message..."}
-          disabled={sending || recording || dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden"}
-          canSend={dmConversationStatus !== "pending" && dmConversationStatus !== "declined" && dmConversationStatus !== "hidden" && (intent !== "dm" && messages.length === 0 ? Boolean(inquiryDeliverable.trim() && inquiryTimeline.trim()) : Boolean(draft.trim() || selectedFile))}
-          sendLabel="Send message"
-          leadingAction={intent === "dm" ? (
-            <ChatAttachmentTray
-              disabled={sending || recording || dmConversationStatus !== "accepted"}
-              actions={{
-                gallery: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
-                document: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
-                location: () => { locationSharing.clearError(); void locationSharing.shareOnce(); },
-                goLive: () => { locationSharing.clearError(); void locationSharing.startLiveSharing(15); },
-                ephemeral: () => { locationSharing.clearError(); void locationSharing.startLiveSharing(60); },
-                aiAssist: () => void suggestSmartReplies(),
-              }}
-            />
-          ) : null}
-          trailingAction={intent === "dm" ? (
-            <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={recording ? "Stop voice recording" : "Record voice message"} disabled={sending || dmConversationStatus !== "accepted"} onClick={recording ? stopVoiceRecording : startVoiceRecording}>
-              {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            </Button>
-          ) : null}
-        />
+        {intent === "dm" ? (
+          <NexoraChatComposer
+            value={draft}
+            onValueChange={setDraft}
+            placeholder="Write a message..."
+            disabled={sending || recording || dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden"}
+            canSend={dmConversationStatus !== "pending" && dmConversationStatus !== "declined" && dmConversationStatus !== "hidden" && Boolean(draft.trim() || selectedFile)}
+            sendLabel="Send message"
+            leadingAction={
+              <ChatAttachmentTray
+                disabled={sending || recording || dmConversationStatus !== "accepted"}
+                actions={{
+                  gallery: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
+                  document: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
+                  location: () => { locationSharing.clearError(); void locationSharing.shareOnce(); },
+                  goLive: () => { locationSharing.clearError(); void locationSharing.startLiveSharing(15); },
+                  ephemeral: () => { locationSharing.clearError(); void locationSharing.startLiveSharing(60); },
+                  aiAssist: () => void suggestSmartReplies(),
+                }}
+              />
+            }
+            trailingAction={
+              <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={recording ? "Stop voice recording" : "Record voice message"} disabled={sending || dmConversationStatus !== "accepted"} onClick={recording ? stopVoiceRecording : startVoiceRecording}>
+                {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </Button>
+            }
+          />
+        ) : (
+          <Button type="submit" block disabled={sending || !inquiryDeliverable.trim() || !inquiryTimeline.trim()}>
+            {sending ? "Submitting inquiry…" : "Submit inquiry"}
+          </Button>
+        )}
       </form>
       {forwardingMessage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !forwarding) setForwardingMessage(null); }}>
