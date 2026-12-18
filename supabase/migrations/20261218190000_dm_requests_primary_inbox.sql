@@ -1,0 +1,239 @@
+-- Primary inbox + gated DM requests. Existing conversations are preserved as accepted.
+create table if not exists public.dm_conversations (
+  id uuid primary key default gen_random_uuid(),
+  participant_a uuid not null references public.profiles(id) on delete cascade,
+  participant_b uuid not null references public.profiles(id) on delete cascade,
+  initiator_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending'
+    check (status in ('accepted', 'pending', 'declined', 'hidden')),
+  intent text not null default 'dm'
+    check (intent in ('dm', 'rates', 'details', 'collab')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint dm_conversations_ordered_participants check (participant_a < participant_b),
+  constraint dm_conversations_unique_pair unique (participant_a, participant_b),
+  constraint dm_conversations_initiator_participant check (initiator_id in (participant_a, participant_b))
+);
+
+create index if not exists dm_conversations_incoming_requests_idx
+  on public.dm_conversations (participant_b, created_at desc)
+  where status = 'pending';
+
+create index if not exists dm_conversations_initiator_status_idx
+  on public.dm_conversations (initiator_id, created_at desc, status);
+
+alter table public.dm_conversations enable row level security;
+
+drop policy if exists "DM participants can read conversation metadata" on public.dm_conversations;
+create policy "DM participants can read conversation metadata"
+  on public.dm_conversations for select to authenticated
+  using ((select auth.uid()) in (participant_a, participant_b));
+
+grant select on public.dm_conversations to authenticated;
+
+-- Backfill all pre-existing direct-message pairs as accepted so no current chats disappear.
+insert into public.dm_conversations (
+  participant_a, participant_b, initiator_id, status, intent, created_at, updated_at
+)
+select
+  least(sender_id, recipient_id),
+  greatest(sender_id, recipient_id),
+  least(sender_id, recipient_id),
+  'accepted',
+  'dm',
+  min(created_at),
+  max(created_at)
+from public.direct_messages
+group by least(sender_id, recipient_id), greatest(sender_id, recipient_id)
+on conflict (participant_a, participant_b) do nothing;
+
+create or replace function public.enforce_dm_request_gate()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_a uuid;
+  v_b uuid;
+  v_conversation public.dm_conversations%rowtype;
+  v_existing_count integer;
+  v_dm_privacy text;
+  v_trusted boolean := false;
+  v_now timestamptz := now();
+begin
+  if auth.uid() is null or auth.uid() <> new.sender_id then
+    raise exception 'You can only send messages from your own account.';
+  end if;
+
+  if new.sender_id = new.recipient_id then
+    raise exception 'You cannot message your own account.';
+  end if;
+
+  v_a := least(new.sender_id, new.recipient_id);
+  v_b := greatest(new.sender_id, new.recipient_id);
+
+  select coalesce(settings ->> 'dm_privacy', 'followers')
+    into v_dm_privacy
+  from public.profiles
+  where id = new.recipient_id;
+
+  if v_dm_privacy = 'off' then
+    raise exception 'This account is not accepting direct messages.';
+  end if;
+
+  -- The recipient may choose to accept messages from followers; otherwise mutual follows
+  -- are trusted automatically. Untrusted senders enter the request gate.
+  select
+    (v_dm_privacy = 'everyone')
+    or (
+      v_dm_privacy = 'followers'
+      and exists (
+        select 1 from public.follows f
+        where f.follower_id = new.sender_id and f.following_id = new.recipient_id
+      )
+    )
+    or (
+      v_dm_privacy = 'mutuals'
+      and exists (
+        select 1 from public.follows f
+        where f.follower_id = new.sender_id and f.following_id = new.recipient_id
+      )
+      and exists (
+        select 1 from public.follows f
+        where f.follower_id = new.recipient_id and f.following_id = new.sender_id
+      )
+    )
+    into v_trusted;
+
+  insert into public.dm_conversations (
+    participant_a, participant_b, initiator_id, status, intent
+  )
+  values (
+    v_a, v_b, new.sender_id,
+    case when v_trusted then 'accepted' else 'pending' end,
+    'dm'
+  )
+  on conflict (participant_a, participant_b) do nothing;
+
+  select * into v_conversation
+  from public.dm_conversations
+  where participant_a = v_a and participant_b = v_b
+  for update;
+
+  if v_conversation.status = 'accepted' then
+    update public.dm_conversations
+      set updated_at = v_now
+      where id = v_conversation.id;
+    return new;
+  end if;
+
+  if v_conversation.status <> 'pending' then
+    raise exception 'This message request is closed. The recipient must start a new conversation.';
+  end if;
+
+  if v_conversation.initiator_id <> new.sender_id then
+    raise exception 'Accept this message request before replying.';
+  end if;
+
+  select count(*) into v_existing_count
+  from public.direct_messages
+  where least(sender_id, recipient_id) = v_a
+    and greatest(sender_id, recipient_id) = v_b;
+
+  if v_existing_count >= 1 then
+    raise exception 'Only one message is allowed until the recipient accepts your request.';
+  end if;
+
+  if coalesce(new.media_path, '') <> ''
+    or new.media_type is not null
+    or new.location_latitude is not null
+    or new.location_longitude is not null
+    or new.location_session_id is not null
+    or new.shared_content_id is not null
+    or char_length(trim(coalesce(new.body, ''))) > 500
+    or new.body ~* '(https?://|www\\.)'
+  then
+    raise exception 'Message requests are text-only, up to 500 characters, and cannot contain links.';
+  end if;
+
+  if (
+    select count(*)
+    from public.dm_conversations c
+    where c.initiator_id = new.sender_id
+      and c.status = 'pending'
+      and c.created_at > v_now - interval '1 hour'
+  ) >= 5 then
+    raise exception 'You have reached the hourly limit for new message requests. Try again later.';
+  end if;
+
+  update public.dm_conversations
+    set updated_at = v_now
+    where id = v_conversation.id;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists direct_messages_enforce_dm_request_gate on public.direct_messages;
+create trigger direct_messages_enforce_dm_request_gate
+before insert on public.direct_messages
+for each row execute function public.enforce_dm_request_gate();
+
+create or replace function public.respond_to_dm_request(
+  p_conversation_id uuid,
+  p_action text
+)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_conversation public.dm_conversations%rowtype;
+  v_next_status text;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in to manage message requests.';
+  end if;
+
+  if p_action not in ('accept', 'decline', 'hide') then
+    raise exception 'Unsupported message request action.';
+  end if;
+
+  select * into v_conversation
+  from public.dm_conversations
+  where id = p_conversation_id
+    and auth.uid() in (participant_a, participant_b)
+  for update;
+
+  if not found then
+    raise exception 'Message request not found.';
+  end if;
+
+  if v_conversation.initiator_id = auth.uid() then
+    raise exception 'Only the recipient can respond to this message request.';
+  end if;
+
+  if v_conversation.status <> 'pending' then
+    raise exception 'This message request has already been handled.';
+  end if;
+
+  v_next_status := case p_action
+    when 'accept' then 'accepted'
+    when 'decline' then 'declined'
+    else 'hidden'
+  end;
+
+  update public.dm_conversations
+    set status = v_next_status, updated_at = now()
+    where id = p_conversation_id;
+
+  return v_next_status;
+end;
+$$;
+
+revoke all on function public.respond_to_dm_request(uuid, text) from public;
+grant execute on function public.respond_to_dm_request(uuid, text) to authenticated;
+
+revoke all on function public.enforce_dm_request_gate() from public, anon, authenticated;
