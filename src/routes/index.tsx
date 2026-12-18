@@ -262,7 +262,7 @@ function Home() {
 }
 
 function SuggestedAccount({ person }: { person: DirectoryPerson }) {
-  const graph = useSocialGraph(person.id);
+  const graph = useSocialGraph(person.id, { includeCounts: false });
   const { user } = useSession();
   return (
     <div className="flex items-center gap-3 py-2">

@@ -68,7 +68,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   };
   const { muted, toggleMute, report } = useWorkspace();
   const { user } = useSession();
-  const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId);
+  const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId, { includeCounts: false });
   const [safety, setSafety] = useState(false);
   const [collabManagerOpen, setCollabManagerOpen] = useState(false);
   const [collabRefreshKey, setCollabRefreshKey] = useState(0);

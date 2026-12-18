@@ -65,7 +65,7 @@ export function EducatorShowcase({
   const [tab, setTab] = useState<ShowcaseTab>("courses");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const graph = useSocialGraph(educatorId);
+  const graph = useSocialGraph(educatorId, { includeCounts: false });
 
   useEffect(() => {
     if (graph.error) toast.error(graph.error);

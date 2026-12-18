@@ -554,7 +554,7 @@ function Reels() {
 
 
 function CreatorFollow({ ownerId, profile, isSelf }: { ownerId: string | null; profile?: { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }; isSelf: boolean }) {
-  const social = useSocialGraph(ownerId ?? undefined);
+  const social = useSocialGraph(ownerId ?? undefined, { includeCounts: false });
   if (!ownerId) return <p className="text-xs font-semibold">NEXORA Creator</p>;
   const label = profile?.display_name || profile?.handle || "NEXORA Creator";
   return (

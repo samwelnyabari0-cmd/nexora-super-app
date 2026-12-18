@@ -110,7 +110,7 @@ function SuggestedAccountCard({
   onDismiss: () => void;
   compact?: boolean;
 }) {
-  const graph = useSocialGraph(person.id);
+  const graph = useSocialGraph(person.id, { includeCounts: false });
   const name = person.display_name || person.handle;
   async function follow() {
     await graph.toggleFollow();
