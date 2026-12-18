@@ -84,6 +84,7 @@ type DmRequestInboxConversation = {
   avatarUrl: string | null;
   lastMessage: string;
   createdAt: string;
+  intent: "dm" | "rates" | "details" | "collab";
 };
 type GroupInboxConversation = {
   groupId: string;
@@ -165,6 +166,10 @@ function Messages() {
   const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
   const [draft, setDraft] = useState(prompt);
+  const [inquiryDeliverable, setInquiryDeliverable] = useState("");
+  const [inquiryBudget, setInquiryBudget] = useState("");
+  const [inquiryTimeline, setInquiryTimeline] = useState("");
+  const [inquiryNotes, setInquiryNotes] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [shareContentOpen, setShareContentOpen] = useState(false);
   const [startingCall, setStartingCall] = useState(false);
@@ -382,7 +387,7 @@ function Messages() {
       const firstMessage = ((data ?? []) as DirectMessage[]).find((message) => message.sender_id === otherId && message.recipient_id === user.id);
       const { data: profileData } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: otherId });
       const profile = Array.isArray(profileData) ? profileData[0] : profileData;
-      return { conversationId: row.id, userId: otherId, displayName: profile?.display_name || "NEXORA User", handle: profile?.handle || "", avatarUrl: profile?.avatar_url || null, lastMessage: firstMessage?.body || "Message request", createdAt: row.created_at } as DmRequestInboxConversation;
+      return { conversationId: row.id, userId: otherId, displayName: profile?.display_name || "NEXORA User", handle: profile?.handle || "", avatarUrl: profile?.avatar_url || null, lastMessage: firstMessage?.body || "Message request", createdAt: row.created_at, intent: row.intent || "dm" } as DmRequestInboxConversation;
     }));
     const [requests, hidden] = await Promise.all([
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id !== user.id)),
@@ -1200,10 +1205,23 @@ if (recipient === user.id) {
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const body = draft.trim();
+    const inquiryMode = intent !== "dm" && messages.length === 0;
+    const body = inquiryMode
+      ? [
+          intent === "rates" ? "Rates inquiry" : intent === "details" ? "Details inquiry" : "Collaboration inquiry",
+          `Deliverable / scope: ${inquiryDeliverable.trim()}`,
+          `Budget: ${inquiryBudget.trim() || "Open to discussion"}`,
+          `Timeline: ${inquiryTimeline.trim()}`,
+          inquiryNotes.trim() ? `Additional details: ${inquiryNotes.trim()}` : "",
+        ].filter(Boolean).join("\n")
+      : draft.trim();
     const attachment = selectedFile;
 
     if ((!body && !attachment) || !user || !recipient || sending) return;
+    if (inquiryMode && (!inquiryDeliverable.trim() || !inquiryTimeline.trim())) {
+      setError("Add the deliverable or scope and your expected timeline before sending.");
+      return;
+    }
 
     if (recipient === user.id) {
       setError("You cannot message your own account.");
@@ -1365,6 +1383,10 @@ if (recipient === user.id) {
     }
 
     setDraft("");
+    setInquiryDeliverable("");
+    setInquiryBudget("");
+    setInquiryTimeline("");
+    setInquiryNotes("");
     setSelectedFile(null);
     setReplyTarget(null);
     if (fileInput.current) fileInput.current.value = "";
@@ -1492,7 +1514,8 @@ if (!recipient && !group) {
                 <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">@{request.handle || "nexora-member"} · Message request</p></div>
                 <span className="text-[10px] text-muted-foreground">{formatMessageTime(request.createdAt)}</span>
               </div>
-              <p className="mt-3 break-words rounded-lg bg-muted/50 p-3 text-sm">{request.lastMessage}</p>
+              <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-primary">{request.intent === "rates" ? "Rates inquiry" : request.intent === "details" ? "Details inquiry" : request.intent === "collab" ? "Collaboration inquiry" : "Direct message request"}</p>
+              <p className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-muted/50 p-3 text-sm">{request.lastMessage}</p>
               <div className="mt-3 flex gap-2">
                 <Button size="sm" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "accept")}>Accept</Button>
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "decline")}>Decline</Button>
@@ -1816,6 +1839,15 @@ if (recipient === user.id) {
         </div>
       )}
       <form onSubmit={sendMessage} className="shrink-0 space-y-3 border-t pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+        {intent !== "dm" && messages.length === 0 && (
+          <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3" aria-label="Structured creator inquiry">
+            <div><p className="text-sm font-semibold">{intent === "rates" ? "Ask about rates" : intent === "details" ? "Request more details" : "Propose a collaboration"}</p><p className="text-xs text-muted-foreground">Send one clear inquiry. The creator can accept it before the conversation opens.</p></div>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Deliverable or scope *</span><input value={inquiryDeliverable} onChange={(event) => setInquiryDeliverable(event.target.value)} maxLength={300} placeholder="What are you looking for?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Budget / scope</span><input value={inquiryBudget} onChange={(event) => setInquiryBudget(event.target.value)} maxLength={160} placeholder="e.g. KSh 5,000–10,000 or flexible" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Timeline *</span><input value={inquiryTimeline} onChange={(event) => setInquiryTimeline(event.target.value)} maxLength={160} placeholder="When do you need this?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Additional details</span><textarea value={inquiryNotes} onChange={(event) => setInquiryNotes(event.target.value)} maxLength={500} rows={2} placeholder="Add useful context (optional)" className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+          </section>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -1831,11 +1863,11 @@ if (recipient === user.id) {
         <NexoraChatComposer
           value={draft}
           onValueChange={setDraft}
-          placeholder="Write a message..."
+          placeholder={intent !== "dm" && messages.length === 0 ? "Your inquiry will be sent as a structured request above." : "Write a message..."}
           disabled={sending || recording}
-          canSend={Boolean(draft.trim() || selectedFile)}
+          canSend={intent !== "dm" && messages.length === 0 ? Boolean(inquiryDeliverable.trim() && inquiryTimeline.trim()) : Boolean(draft.trim() || selectedFile)}
           sendLabel="Send message"
-          leadingAction={
+          leadingAction={intent === "dm" ? (
             <ChatAttachmentTray
               disabled={sending || recording}
               actions={{
@@ -1847,12 +1879,12 @@ if (recipient === user.id) {
                 aiAssist: () => void suggestSmartReplies(),
               }}
             />
-          }
-          trailingAction={
+          ) : null}
+          trailingAction={intent === "dm" ? (
             <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={recording ? "Stop voice recording" : "Record voice message"} disabled={sending} onClick={recording ? stopVoiceRecording : startVoiceRecording}>
               {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
-          }
+          ) : null}
         />
       </form>
       {forwardingMessage && (
