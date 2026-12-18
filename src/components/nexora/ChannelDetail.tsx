@@ -40,6 +40,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
   const recordingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelRecordingRef = useRef(false);
   const committedMediaKeyRef = useRef<string | null>(null);
   const releasedMediaKeyRef = useRef<string | null>(null);
   const [pollOptions, setPollOptions] = useState(["", ""]);
@@ -243,6 +244,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       recordingStreamRef.current = stream;
       recordingChunksRef.current = [];
+      cancelRecordingRef.current = false;
       const candidates = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"];
       const mimeType = candidates.find((candidate) => MediaRecorder.isTypeSupported(candidate));
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
@@ -256,6 +258,11 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
         toast.error("Voice recording failed. Check microphone permissions and try again.");
       };
       recorder.onstop = () => {
+        if (cancelRecordingRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          recordingStreamRef.current = null;
+          return;
+        }
         if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
         recordingTimeoutRef.current = null;
         stream.getTracks().forEach((track) => track.stop());
@@ -302,6 +309,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   }, [pendingMedia]);
 
   useEffect(() => () => {
+    cancelRecordingRef.current = true;
     if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") mediaRecorderRef.current.stop();
     recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
