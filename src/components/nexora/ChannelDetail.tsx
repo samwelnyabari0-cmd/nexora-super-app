@@ -29,9 +29,13 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const [deleting, setDeleting] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [liveStatus, setLiveStatus] = useState("CONNECTING");
+  const [realtimeRetry, setRealtimeRetry] = useState(0);
+  const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const streamRef = useRef<HTMLDivElement | null>(null);
   const owner = Boolean(user?.id && channel?.owner_id === user.id);
   const canPost = owner || role === "moderator" || Boolean(channel?.allow_member_replies && joined);
+  const canViewUpdates = joined || Boolean(channel?.is_public);
 
   const load = useCallback(async () => {
     const { data, error } = await (supabase as any).from("channels")
@@ -74,15 +78,19 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useEffect(() => {
-    if (!joined || !user?.id) return;
+    if (!canViewUpdates) return;
     void loadMessages();
-    const realtime = supabase.channel("nexora-channel-" + channelId, { config: { private: true } })
+    // Postgres Changes uses a public topic; private:true requires separate realtime.messages authorization policies.
+    const realtime = supabase.channel("nexora-channel-" + channelId)
       .on("postgres_changes", { event: "*", schema: "public", table: "channel_messages", filter: "channel_id=eq." + channelId }, () => void loadMessages())
       .on("postgres_changes", { event: "*", schema: "public", table: "channel_poll_votes" }, () => void loadMessages())
       .on("postgres_changes", { event: "*", schema: "public", table: "channel_message_reactions" }, () => void loadMessages())
-      .subscribe((status) => { if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") toast.error("Live channel updates could not connect. Refresh to retry."); });
+      .subscribe((status) => {
+        setLiveStatus(status);
+        if (status === "SUBSCRIBED") void loadMessages();
+      });
     return () => { void supabase.removeChannel(realtime); };
-  }, [channelId, joined, user?.id, loadMessages]);
+  }, [channelId, canViewUpdates, loadMessages, realtimeRetry]);
   useEffect(() => {
     const stream = streamRef.current;
     if (stream) stream.scrollTo({ top: stream.scrollHeight, behavior: "smooth" });
@@ -128,6 +136,32 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     const result = existing ? await query.delete().eq("id", existing.id) : await query.insert({ message_id: messageId, user_id: user.id, emoji });
     if (result.error) { toast.error("Reaction could not be saved: " + result.error.message); return; }
     void loadMessages();
+  };
+
+  const deleteMessage = async (message: Message) => {
+    if (!user?.id || deletingMessageId) return;
+    if (message.sender_id !== user.id && !owner) return;
+    if (!window.confirm("Delete this channel update? This also removes its poll votes and reactions.")) return;
+    setDeletingMessageId(message.id);
+    const { error } = await (supabase as any).from("channel_messages").delete().eq("id", message.id).eq("channel_id", channelId);
+    setDeletingMessageId(null);
+    if (error) { toast.error("Message could not be deleted: " + error.message); return; }
+    setMessages((current) => current.filter((item) => item.id !== message.id));
+    setVotes((current) => current.filter((item) => item.message_id !== message.id));
+    setReactions((current) => current.filter((item) => item.message_id !== message.id));
+    toast.success("Channel update deleted.");
+  };
+
+  const toggleVisibility = async () => {
+    if (!owner || !channel || savingSettings) return;
+    const nextValue = !channel.is_public;
+    if (!nextValue && !window.confirm("Make this channel private? New visitors will need an invitation. Existing members keep their access.")) return;
+    setSavingSettings(true);
+    const { error } = await (supabase as any).from("channels").update({ is_public: nextValue }).eq("id", channel.id).eq("owner_id", user?.id);
+    setSavingSettings(false);
+    if (error) { toast.error("Channel visibility could not be changed: " + error.message); return; }
+    setChannel({ ...channel, is_public: nextValue });
+    toast.success(nextValue ? "Channel is now public." : "Channel is now private.");
   };
 
   const toggleReplies = async () => {
@@ -187,8 +221,9 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 px-3 text-xs" onClick={() => setSettingsOpen(true)}>Manage</Button>
     </section>}
 
-    {!joined ? <section className="shrink-0 rounded-2xl border bg-card p-5 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
+    {!canViewUpdates ? <section className="shrink-0 rounded-2xl border bg-card p-5 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
       <section ref={streamRef} className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border bg-card/50 p-2.5" aria-label="Channel updates">
+        {liveStatus !== "SUBSCRIBED" && <div className="flex shrink-0 items-center justify-between gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-2.5 py-2 text-[10px] text-muted-foreground"><span>{liveStatus === "CHANNEL_ERROR" || liveStatus === "TIMED_OUT" ? "Live updates are offline. Your feed can still refresh manually." : "Connecting live updates…"}</span><button type="button" className="shrink-0 font-semibold text-violet-400" onClick={() => { setLiveStatus("CONNECTING"); setRealtimeRetry((value) => value + 1); void loadMessages(); }}>Retry</button></div>}
         {messages.length ? messages.map((message) => {
           const messageVotes = votes.filter((vote) => vote.message_id === message.id);
           const myVote = messageVotes.find((vote) => vote.user_id === user?.id);
@@ -205,7 +240,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
               <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
                 {REACTIONS.map((emoji) => { const count = reactions.filter((reaction) => reaction.message_id === message.id && reaction.emoji === emoji).length; const mine = reactions.some((reaction) => reaction.message_id === message.id && reaction.user_id === user?.id && reaction.emoji === emoji); return <button key={emoji} type="button" onClick={() => void react(message.id, emoji)} aria-pressed={mine} className={"inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] " + (mine ? "border-violet-500 bg-violet-500/10" : "border-border/60 bg-background/70")}>{emoji}{count > 0 ? " " + count : ""}</button>; })}
               </div>
-              <time className="shrink-0 text-[9px] text-muted-foreground">{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
+              <div className="flex shrink-0 items-center gap-1"><time className="text-[9px] text-muted-foreground">{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{(owner || message.sender_id === user?.id) && <button type="button" aria-label="Delete update" title="Delete update" disabled={deletingMessageId === message.id} onClick={() => void deleteMessage(message)} className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>}</div>
             </div>
           </article>;
         }) : <div className="grid min-h-full place-content-center py-8 text-center"><Megaphone className="mx-auto mb-2 h-7 w-7 text-muted-foreground" /><p className="text-sm font-medium">No updates yet</p><p className="mt-1 text-xs text-muted-foreground">{owner ? "Publish your first update or poll below." : "The creator's posts will appear here."}</p></div>}
@@ -228,7 +263,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       <section role="dialog" aria-modal="true" aria-labelledby="channel-settings-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-2xl space-y-3 rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
         <div className="flex items-center justify-between border-b pb-3"><div className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-violet-400" /><h2 id="channel-settings-title" className="text-sm font-bold">Channel settings</h2></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close settings" className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"><X className="h-4 w-4" /></button></div>
         <div className="flex items-center justify-between gap-3 py-1"><div><p className="text-sm font-medium">Enable replies</p><p className="text-xs text-muted-foreground">Allow members to reply to your updates.</p></div><Button size="sm" variant={channel.allow_member_replies ? "default" : "outline"} disabled={savingSettings} onClick={() => void toggleReplies()}>{savingSettings ? "Saving…" : channel.allow_member_replies ? "Replies on" : "Replies off"}</Button></div>
-        <div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Channel visibility</p><p className="text-xs text-muted-foreground">{channel.is_public ? "Public channel · discoverable by everyone" : "Private channel · invite link only"}</p></div><span className="flex items-center gap-1 text-xs text-muted-foreground">{channel.is_public ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}{channel.is_public ? "Public" : "Private"}</span></div>
+        <div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Channel visibility</p><p className="text-xs text-muted-foreground">{channel.is_public ? "Public channel · updates visible to everyone" : "Private channel · invitation required for new members"}</p></div><Button size="sm" variant={channel.is_public ? "outline" : "default"} disabled={savingSettings} onClick={() => void toggleVisibility()}>{savingSettings ? "Saving…" : channel.is_public ? <><Lock className="mr-1 h-3.5 w-3.5" />Make private</> : <><Globe className="mr-1 h-3.5 w-3.5" />Make public</>}</Button></div>
         {!channel.is_public && <div className="border-t pt-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
         <div className="border-t pt-3"><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void deleteChannel()}><Trash2 className="mr-1.5 h-4 w-4" />{deleting ? "Deleting…" : "Delete channel"}</Button></div>
       </section>
