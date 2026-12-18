@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Heart, MessageCircle, Share2, Film, BarChart3, Bookmark, Repeat2, Eye, Volume2, VolumeX, Download } from "lucide-react";
+import { ArrowLeft, Heart, MessageCircle, Share2, Film, BarChart3, Bookmark, Repeat2, Eye, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +10,7 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { Avatar } from "@/components/nexora/ui";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
-import { saveCommuteMedia } from "@/lib/offline-storage";
+import { AutoCommuteDownloader } from "@/components/nexora/AutoCommuteDownloader";
 import { SponsoredBoostReel } from "@/components/nexora/SponsoredBoostReel";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { CaptionText } from "@/components/nexora/CaptionExperience";
@@ -59,7 +59,7 @@ function Reels() {
   const [requestedComedyPlaybackId, setRequestedComedyPlaybackId] = useState<string | null>(null);
   const [commentsReelId, setCommentsReelId] = useState<string | null>(null);
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
-  const [savingOfflineId, setSavingOfflineId] = useState<string | null>(null);
+  const [playingReelId, setPlayingReelId] = useState<string | null>(null);
   const [heartBurstReelId, setHeartBurstReelId] = useState<string | null>(null);
   const tapTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const heartBurstTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
@@ -357,27 +357,6 @@ function Reels() {
     toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
 
-  async function saveReelOffline(item: (typeof items)[number]) {
-    if (!item.mediaSrc) return toast.error("This Reel has no downloadable media file.");
-    setSavingOfflineId(item.id);
-    try {
-      const result = await saveCommuteMedia({
-        id: item.id,
-        title: item.caption || "NEXORA Reel",
-        mediaUrl: item.mediaSrc,
-        thumbnailUrl: item.thumbnailSrc ?? null,
-        mediaType: "video",
-        contentType: "reel",
-      });
-      window.dispatchEvent(new Event("nexora:offline-pack-updated"));
-      toast.success("Reel saved to your Daily Commute Pack (" + (result.item.sizeBytes / 1048576).toFixed(1) + " MB).");
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Could not save this Reel offline.");
-    } finally {
-      setSavingOfflineId(null);
-    }
-  }
-
   function handleBack() {
     goBackOrFallback(
       () => router.history.back(),
@@ -405,6 +384,7 @@ function Reels() {
 
   return (
     <main className="fixed inset-0 z-[60] h-[100svh] bg-black text-white">
+      <AutoCommuteDownloader userId={user?.id} likedIds={liked} items={items} triggerId={playingReelId} contentType="reel" loadMediaUrl={loadMediaUrl} />
       <div className="absolute inset-x-0 top-0 z-30 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent px-4 pb-4 pt-5">
         {reelSequence.length > 0 && <div className="absolute inset-x-4 top-1 flex gap-1" role="progressbar" aria-label={activeSequenceIndex >= 0 ? `Reel ${activeSequenceIndex + 1} of ${reelSequence.length}` : `Reel feed with ${reelSequence.length} videos`} aria-valuemin={1} aria-valuemax={reelSequence.length} aria-valuenow={activeSequenceIndex >= 0 ? activeSequenceIndex + 1 : 1}>
           {reelSequence.map((id, index) => <span key={id} className={`h-0.5 min-w-0 flex-1 rounded-full transition-colors ${index <= activeSequenceIndex ? "bg-white" : "bg-white/30"}`} />)}
@@ -440,6 +420,7 @@ function Reels() {
                 onPlay={(event) => {
                   if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
                   setPlayBlockedId(null);
+                  setPlayingReelId(item.id);
                   if (user?.id) void recordUserMediaPostImpression(item.id, "reels");
                   const state = watchProgressRef.current.get(item.id) ?? {
                     lastPingSecond: Math.floor(event.currentTarget.currentTime),
@@ -493,7 +474,6 @@ function Reels() {
                 {isMuted ? <VolumeX className="h-7 w-7" /> : <Volume2 className="h-7 w-7" />}
                 <span className="text-[11px]">{isMuted ? "Muted" : "Sound"}</span>
               </button>
-              <button type="button" onClick={() => void saveReelOffline(item)} disabled={savingOfflineId === item.id} aria-label="Save Reel for offline use" className="flex flex-col items-center gap-1 disabled:opacity-50"><Download className="h-7 w-7" /><span className="text-[11px]">{savingOfflineId === item.id ? "Saving" : "Offline"}</span></button>
               <MediaComments postId={item.id} open={commentsReelId === item.id} variant="sheet" onClose={() => setCommentsReelId(null)} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [item.id]: count }))} />
             </div>
           </article>
