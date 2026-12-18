@@ -582,6 +582,7 @@ create index if not exists creator_inquiries_sender_pending_idx
   where status = 'pending';
 
 alter table public.creator_inquiries enable row level security;
+drop policy if exists "Inquiry participants can read their inquiries" on public.creator_inquiries;
 create policy "Inquiry participants can read their inquiries"
   on public.creator_inquiries for select to authenticated
   using ((select auth.uid()) in (sender_id, recipient_id));
