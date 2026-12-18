@@ -22,6 +22,15 @@ create index if not exists dm_conversations_incoming_requests_idx
 create index if not exists dm_conversations_initiator_status_idx
   on public.dm_conversations (initiator_id, created_at desc, status);
 
+create table if not exists public.dm_blocks (
+  blocker_id uuid not null references public.profiles(id) on delete cascade,
+  blocked_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  constraint dm_blocks_not_self check (blocker_id <> blocked_id)
+);
+alter table public.dm_blocks enable row level security;
+
 alter table public.dm_conversations enable row level security;
 
 drop policy if exists "DM participants can read conversation metadata" on public.dm_conversations;
@@ -94,6 +103,14 @@ begin
 
   if new.sender_id = new.recipient_id then
     raise exception 'You cannot message your own account.';
+  end if;
+
+  if exists (
+    select 1 from public.dm_blocks b
+    where (b.blocker_id = new.sender_id and b.blocked_id = new.recipient_id)
+       or (b.blocker_id = new.recipient_id and b.blocked_id = new.sender_id)
+  ) then
+    raise exception 'Messaging is unavailable for this account pair.';
   end if;
 
   v_a := least(new.sender_id, new.recipient_id);
@@ -235,6 +252,14 @@ begin
   v_a := least(v_sender_id, p_recipient_id);
   v_b := greatest(v_sender_id, p_recipient_id);
 
+  if exists (
+    select 1 from public.dm_blocks b
+    where (b.blocker_id = v_sender_id and b.blocked_id = p_recipient_id)
+       or (b.blocker_id = p_recipient_id and b.blocked_id = v_sender_id)
+  ) then
+    raise exception 'Messaging is unavailable for this account pair.';
+  end if;
+
   select coalesce(settings ->> 'dm_privacy', 'followers')
     into v_dm_privacy from public.profiles where id = p_recipient_id;
   if v_dm_privacy = 'off' then raise exception 'This account is not accepting direct messages.'; end if;
@@ -304,7 +329,7 @@ begin
     raise exception 'Sign in to manage message requests.';
   end if;
 
-  if p_action not in ('accept', 'decline', 'hide') then
+  if p_action not in ('accept', 'decline', 'hide', 'block') then
     raise exception 'Unsupported message request action.';
   end if;
 
@@ -324,6 +349,12 @@ begin
 
   if v_conversation.status <> 'pending' then
     raise exception 'This message request has already been handled.';
+  end if;
+
+  if p_action = 'block' then
+    insert into public.dm_blocks (blocker_id, blocked_id)
+    values (auth.uid(), v_conversation.initiator_id)
+    on conflict (blocker_id, blocked_id) do nothing;
   end if;
 
   v_next_status := case p_action
