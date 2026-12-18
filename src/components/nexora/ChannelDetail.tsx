@@ -39,6 +39,9 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
+  const recordingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const committedMediaKeyRef = useRef<string | null>(null);
+  const releasedMediaKeyRef = useRef<string | null>(null);
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [composerMode, setComposerMode] = useState<"update" | "poll">("update");
   const [loading, setLoading] = useState(true);
@@ -145,8 +148,9 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     event.preventDefault();
     const clean = body.trim();
     const options = pollOptions.map((option) => option.trim()).filter(Boolean);
-    if ((!clean && !pendingMedia && composerMode !== "poll") || !canPost || sending || !user?.id) return;
-    if (composerMode === "poll" && (pendingMedia || options.length < 2 || options.length > 6)) { toast.error("A poll needs 2 to 6 answer options and cannot include an attachment."); return; }
+    if (!canPost || sending || !user?.id) return;
+    if (composerMode === "poll" && (!clean || pendingMedia || options.length < 2 || options.length > 6)) { toast.error("A poll needs a question and 2 to 6 answer options, without attachments."); return; }
+    if (composerMode === "update" && !clean && !pendingMedia) return;
     setSending(true);
     const { data: inserted, error } = await (supabase as any).from("channel_messages").insert({
       channel_id: channelId,
@@ -162,6 +166,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     setSending(false);
     if (error) { toast.error("Could not publish: " + error.message); return; }
     if (pendingMedia) {
+      committedMediaKeyRef.current = pendingMedia.key;
       URL.revokeObjectURL(pendingMedia.previewUrl);
       setPendingMedia(null);
       setUploadProgress(null);
@@ -190,6 +195,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const clearPendingMedia = async () => {
     if (!pendingMedia) return;
     const current = pendingMedia;
+    releasedMediaKeyRef.current = current.key;
     setPendingMedia(null);
     setUploadProgress(null);
     URL.revokeObjectURL(current.previewUrl);
@@ -202,7 +208,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     setUploadProgress(0);
     try {
       const uploaded = await uploadR2ChannelMediaFile(channelId, file, (loaded, total) => {
-        setUploadProgress(Math.round((loaded / Math.max(total, 1)) * 100));
+        setUploadProgress(Math.min(99, Math.round((loaded / Math.max(total, 1)) * 100)));
       });
       const previewUrl = URL.createObjectURL(file);
       setPendingMedia({ key: uploaded.key, contentType: uploaded.contentType, mediaType: uploaded.mediaType, previewUrl, size: uploaded.size });
@@ -237,12 +243,15 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       mediaRecorderRef.current = recorder;
       recorder.ondataavailable = (event) => { if (event.data.size > 0) recordingChunksRef.current.push(event.data); };
       recorder.onerror = () => {
+        if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
         stream.getTracks().forEach((track) => track.stop());
         recordingStreamRef.current = null;
         setRecording(false);
         toast.error("Voice recording failed. Check microphone permissions and try again.");
       };
       recorder.onstop = () => {
+        if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
+        recordingTimeoutRef.current = null;
         stream.getTracks().forEach((track) => track.stop());
         recordingStreamRef.current = null;
         setRecording(false);
@@ -255,7 +264,16 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       };
       recorder.start();
       setRecording(true);
+      recordingTimeoutRef.current = setTimeout(() => {
+        if (recorder.state !== "inactive") {
+          toast.info("Voice note reached the 5-minute limit.");
+          recorder.stop();
+        }
+      }, 5 * 60 * 1000);
     } catch (error) {
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingStreamRef.current = null;
+      setRecording(false);
       toast.error(error instanceof Error ? error.message : "Microphone access was denied.");
     }
   };
@@ -265,11 +283,23 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (recorder && recorder.state !== "inactive") recorder.stop();
   };
 
-  useEffect(() => () => {
-    mediaRecorderRef.current?.state !== "inactive" && mediaRecorderRef.current?.stop();
-    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
-    if (pendingMedia) URL.revokeObjectURL(pendingMedia.previewUrl);
+  useEffect(() => {
+    const current = pendingMedia;
+    return () => {
+      if (!current) return;
+      URL.revokeObjectURL(current.previewUrl);
+      if (committedMediaKeyRef.current !== current.key && releasedMediaKeyRef.current !== current.key) {
+        releasedMediaKeyRef.current = current.key;
+        void releaseChannelMediaObject(current.key).catch(() => undefined);
+      }
+    };
   }, [pendingMedia]);
+
+  useEffect(() => () => {
+    if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") mediaRecorderRef.current.stop();
+    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
 
   const vote = async (message: Message, optionIndex: number) => {
     if (!user?.id || !joined || message.message_type !== "poll") return;
@@ -490,7 +520,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       {canPost ? <form onSubmit={(event) => void send(event)} className="shrink-0 space-y-1.5 border-t border-border/70 bg-background/95 pt-2">
         <div className="flex items-center gap-1.5">
           <button type="button" aria-pressed={composerMode === "update"} onClick={() => setComposerMode("update")} className={"rounded-full px-3 py-1 text-[11px] font-semibold " + (composerMode === "update" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><Megaphone className="mr-1 inline h-3 w-3" />Update</button>
-          <button type="button" aria-pressed={composerMode === "poll"} onClick={() => setComposerMode("poll")} className={"rounded-full px-3 py-1 text-[11px] font-semibold " + (composerMode === "poll" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><BarChart3 className="mr-1 inline h-3 w-3" />Poll</button>
+          <button type="button" aria-pressed={composerMode === "poll"} onClick={() => setComposerMode("poll")} disabled={Boolean(pendingMedia) || uploadProgress !== null || recording} className={"rounded-full px-3 py-1 text-[11px] font-semibold disabled:opacity-40 " + (composerMode === "poll" ? "bg-violet-600 text-white" : "bg-muted text-muted-foreground")}><BarChart3 className="mr-1 inline h-3 w-3" />Poll</button>
         </div>
         {composerMode === "poll" && <div className="grid grid-cols-2 gap-1.5">{pollOptions.map((option, index) => <div key={index} className="flex min-w-0 gap-1"><input value={option} onChange={(e) => setPollOptions((current) => current.map((value, i) => i === index ? e.target.value : value))} maxLength={100} placeholder={"Option " + (index + 1)} className="min-w-0 w-full rounded-lg border bg-card px-2 py-1.5 text-[11px]" />{pollOptions.length > 2 && <button type="button" aria-label={"Remove option " + (index + 1)} onClick={() => setPollOptions((current) => current.filter((_, i) => i !== index))} className="px-1 text-xs text-muted-foreground">×</button>}</div>)}{pollOptions.length < 6 && <button type="button" onClick={() => setPollOptions((current) => [...current, ""])} className="col-span-2 text-left text-[10px] text-violet-400">+ Add poll option</button>}</div>}
         {composerMode === "update" && <div className="flex items-center gap-2">
