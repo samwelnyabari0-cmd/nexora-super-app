@@ -1,7 +1,7 @@
 -- Accepted co-authors can view the same public post even when the original
 -- creator has a private profile. Keep the lookup behind a private, fixed-path
 -- helper to avoid recursive RLS evaluation between posts and collaborator rows.
-create or replace function nexora_private.is_accepted_post_collaborator(p_post_id uuid)
+create or replace function nexora_private.is_post_collab_participant(p_post_id uuid)
 returns boolean
 language sql
 stable
@@ -13,7 +13,7 @@ as $$
     from public.user_media_post_collaborators c
     where c.post_id = p_post_id
       and c.collaborator_id = auth.uid()
-      and c.status = 'accepted'
+      and c.status in ('pending', 'accepted')
   );
 $$;
 
@@ -21,7 +21,7 @@ revoke all on function nexora_private.is_accepted_post_collaborator(uuid) from p
 grant usage on schema nexora_private to authenticated;
 grant execute on function nexora_private.is_accepted_post_collaborator(uuid) to authenticated;
 
-drop policy if exists "Accepted collaborators can view coauthored posts" on public.user_media_posts;
+drop policy if exists "Collaboration invitees can view shared posts" on public.user_media_posts;
 create policy "Accepted collaborators can view coauthored posts"
   on public.user_media_posts for select to authenticated
   using (
