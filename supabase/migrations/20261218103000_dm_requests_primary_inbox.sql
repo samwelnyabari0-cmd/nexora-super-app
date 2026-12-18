@@ -48,7 +48,7 @@ create policy "DM participants can read conversation metadata"
 grant select on public.dm_conversations to authenticated;
 
 -- Keep request counts and accept/decline state in sync across devices.
-do $
+do $dm_conversations_pub$
 begin
   if not exists (
     select 1 from pg_publication_tables
@@ -56,7 +56,7 @@ begin
   ) then
     alter publication supabase_realtime add table public.dm_conversations;
   end if;
-end $;
+end $dm_conversations_pub;
 
 -- Pending request previews are readable, but recipients cannot create delivery/read receipts
 -- until they accept the request.
@@ -550,7 +550,7 @@ create policy "Inquiry participants can read their inquiries"
   using ((select auth.uid()) in (sender_id, recipient_id));
 grant select on public.creator_inquiries to authenticated;
 
-do $
+do $creator_inquiries_pub$
 begin
   if not exists (
     select 1 from pg_publication_tables
@@ -558,7 +558,7 @@ begin
   ) then
     alter publication supabase_realtime add table public.creator_inquiries;
   end if;
-end $;
+end $creator_inquiries_pub;
 
 create or replace function public.submit_creator_inquiry(
   p_recipient_id uuid,
