@@ -460,7 +460,7 @@ useEffect(() => {
       <SuggestedAccounts variant="strip" />
 
       <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
-        <div className="grid grid-cols-4 gap-1 border-y py-1 sm:grid-cols-8">
+        <nav aria-label="Your profile sections" role="tablist" className="flex gap-1 overflow-x-auto border-y border-border/70 bg-gradient-to-r from-violet-500/[0.06] via-fuchsia-500/[0.04] to-cyan-400/[0.06] px-1 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-8 sm:overflow-visible">
           {(
             [
               { value: "followers", label: "Followers", Icon: Users },
@@ -478,15 +478,17 @@ useEffect(() => {
               type="button"
               variant="ghost"
               size="sm"
+              role="tab"
+              aria-selected={socialTab === value}
               aria-pressed={socialTab === value}
-              className={`h-11 min-w-0 flex-col gap-0.5 rounded-md border-b-2 px-0.5 py-1 transition-colors ${socialTab === value ? "border-primary bg-primary/10 text-primary" : "border-transparent text-muted-foreground hover:bg-muted/70"}`}
+              className={`h-12 min-w-[76px] shrink-0 flex-col gap-1 rounded-xl border border-b-2 px-2 py-1.5 transition-all duration-200 sm:min-w-0 ${socialTab === value ? "border-primary/40 border-b-fuchsia-400 bg-gradient-to-br from-violet-500/20 via-fuchsia-500/10 to-cyan-400/10 text-foreground shadow-[0_6px_18px_rgba(139,92,246,0.12)]" : "border-transparent border-b-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"}`}
               onClick={() => setSocialTab(value as typeof socialTab)}
             >
-              <IconComponent className={`h-4 w-4 ${socialTab === value ? "text-primary" : value === "reels" ? "text-fuchsia-400" : value === "videos" ? "text-cyan-400" : value === "followers" ? "text-sky-400" : value === "following" ? "text-emerald-400" : value === "saved" ? "text-amber-400" : value === "collabs" ? "text-violet-400" : "text-muted-foreground"}`} />
+              <IconComponent className={`h-4 w-4 transition-transform duration-200 ${socialTab === value ? "scale-110 text-primary drop-shadow-[0_0_7px_hsl(var(--primary)/0.35)]" : value === "reels" ? "text-fuchsia-400" : value === "videos" ? "text-cyan-400" : value === "followers" ? "text-sky-400" : value === "following" ? "text-emerald-400" : value === "saved" ? "text-amber-400" : value === "collabs" ? "text-violet-400" : "text-muted-foreground"}`} />
               <span className="text-[10px] leading-none">{label}</span>
             </Button>
           ))}
-        </div>
+        </nav>
         {(socialTab === "posts" || socialTab === "reels" || socialTab === "videos" || socialTab === "collabs" || socialTab === "saved") && (
           <ProfileMediaExperience tab={socialTab} />
         )}
