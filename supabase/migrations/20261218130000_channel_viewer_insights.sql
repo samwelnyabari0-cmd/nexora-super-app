@@ -1,5 +1,10 @@
--- Owner-only, aggregate channel read insights. Individual member identities are never exposed.
-CREATE OR REPLACE FUNCTION public.get_channel_message_seen_counts(p_channel_id uuid)
+-- Owner-only aggregate channel read insights. Individual viewer identities are never exposed.
+-- Keep the privileged implementation outside the Data API exposed schemas.
+CREATE SCHEMA IF NOT EXISTS nexora_private;
+REVOKE ALL ON SCHEMA nexora_private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA nexora_private TO authenticated;
+
+CREATE OR REPLACE FUNCTION nexora_private.get_channel_message_seen_counts(p_channel_id uuid)
 RETURNS TABLE(message_id uuid, seen_count bigint, member_count bigint)
 LANGUAGE plpgsql
 STABLE
@@ -25,6 +30,20 @@ BEGIN
   GROUP BY cm.id, cm.created_at
   ORDER BY cm.created_at;
 END;
+$$;
+
+REVOKE ALL ON FUNCTION nexora_private.get_channel_message_seen_counts(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION nexora_private.get_channel_message_seen_counts(uuid) TO authenticated;
+
+-- This public RPC runs as the caller; the narrowly scoped helper enforces ownership.
+CREATE OR REPLACE FUNCTION public.get_channel_message_seen_counts(p_channel_id uuid)
+RETURNS TABLE(message_id uuid, seen_count bigint, member_count bigint)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public, nexora_private, pg_temp
+AS $$
+  SELECT * FROM nexora_private.get_channel_message_seen_counts(p_channel_id);
 $$;
 
 REVOKE ALL ON FUNCTION public.get_channel_message_seen_counts(uuid) FROM PUBLIC, anon;
