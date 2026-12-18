@@ -331,6 +331,31 @@ $$;
 revoke all on function public.start_dm_conversation(uuid, text) from public;
 grant execute on function public.start_dm_conversation(uuid, text) to authenticated;
 
+create or replace function public.cancel_empty_dm_request(p_conversation_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_sender_id uuid := auth.uid();
+begin
+  if v_sender_id is null then raise exception 'Sign in to manage your message request.'; end if;
+  delete from public.dm_conversations c
+  where c.id = p_conversation_id
+    and c.initiator_id = v_sender_id
+    and c.status = 'pending'
+    and not exists (
+      select 1 from public.direct_messages m
+      where least(m.sender_id, m.recipient_id) = c.participant_a
+        and greatest(m.sender_id, m.recipient_id) = c.participant_b
+    );
+end;
+$;
+
+revoke all on function public.cancel_empty_dm_request(uuid) from public;
+grant execute on function public.cancel_empty_dm_request(uuid) to authenticated;
+
 create or replace function public.respond_to_dm_request(
   p_conversation_id uuid,
   p_action text
