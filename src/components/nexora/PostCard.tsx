@@ -17,6 +17,7 @@ import {
   BarChart3,
   Eye,
   Info,
+  Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -70,6 +71,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId);
   const [safety, setSafety] = useState(false);
   const [collabManagerOpen, setCollabManagerOpen] = useState(false);
+  const [collabMembershipId, setCollabMembershipId] = useState<string | null>(null);
   const [reason, setReason] = useState("Spam");
   const mediaSources = (() => {
     if (!post.image) return [];
@@ -92,6 +94,17 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [videoVisible, setVideoVisible] = useState(false);
   const isDbPost = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(post.id);
   const [videoMuted, setVideoMuted] = useState(true);
+  useEffect(() => {
+    let active = true;
+    const targetPostId = post.mediaPostId || post.id;
+    if (!user?.id || post.creatorId === "me" || !/^[0-9a-f-]{36}$/i.test(targetPostId)) { setCollabMembershipId(null); return; }
+    void (supabase as any).from("user_media_post_collaborators").select("id")
+      .eq("post_id", targetPostId).eq("collaborator_id", user.id).eq("status", "accepted").maybeSingle()
+      .then(({ data, error }: { data: { id: string } | null; error: unknown }) => {
+        if (active) setCollabMembershipId(error ? null : data?.id ?? null);
+      });
+    return () => { active = false; };
+  }, [post.mediaPostId, post.id, post.creatorId, user?.id]);
   const displayedMediaSource = refreshedMediaUrl ?? mediaSource;
   const mediaFrameRatio = post.frameRatio && post.frameRatio !== "original"
     ? getFrameAspectRatio(post.frameRatio as any, getMediaAspectRatioValue(post.aspectRatio))
@@ -323,6 +336,12 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               if (window.confirm("Delete this post? This cannot be undone.")) void deletePost(post.id);
             }}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
           </> : <>
+            {collabMembershipId && <DropdownMenuItem onSelect={async () => {
+              const { error } = await (supabase as any).from("user_media_post_collaborators").delete().eq("id", collabMembershipId).eq("collaborator_id", user?.id);
+              if (error) { toast.error("Could not remove yourself from this collaboration."); return; }
+              setCollabMembershipId(null);
+              toast.success("You left the collaboration.");
+            }}><Users className="mr-2 h-4 w-4" />Remove me as collaborator</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => void markNotInterested()}>
               <EyeOff className="mr-2 h-4 w-4" />Not interested
             </DropdownMenuItem>
