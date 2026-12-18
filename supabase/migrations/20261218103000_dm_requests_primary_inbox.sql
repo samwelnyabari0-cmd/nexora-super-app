@@ -56,7 +56,7 @@ begin
   ) then
     alter publication supabase_realtime add table public.dm_conversations;
   end if;
-end $dm_conversations_pub;
+end $dm_conversations_pub$;
 
 -- Pending request previews are readable, but recipients cannot create delivery/read receipts
 -- until they accept the request.
@@ -558,7 +558,7 @@ begin
   ) then
     alter publication supabase_realtime add table public.creator_inquiries;
   end if;
-end $creator_inquiries_pub;
+end $creator_inquiries_pub$;
 
 create or replace function public.submit_creator_inquiry(
   p_recipient_id uuid,
