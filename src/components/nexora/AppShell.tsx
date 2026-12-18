@@ -521,7 +521,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   aria-label="Create"
                   onClick={() => setCreateSheetOpen(true)}
-                  className="bg-brand grid h-9 w-9 shrink-0 place-items-center rounded-xl text-primary-foreground shadow-glow"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-[0_4px_18px_rgba(168,85,247,0.35)] ring-1 ring-white/20 transition-transform active:scale-95"
                 >
                   <PlusSquare className="h-5 w-5" />
                 </button>
@@ -532,11 +532,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1 text-[10px] leading-none",
-                  active ? "text-foreground" : "text-muted-foreground",
+                  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] leading-none transition-all duration-200",
+                  active ? "bg-gradient-to-t from-violet-500/15 via-fuchsia-500/[0.06] to-transparent font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Icon className={cn("h-5 w-5", active && "text-accent")} aria-hidden />
+                <Icon className={cn("h-5 w-5 transition-all duration-200", active && "scale-110 text-primary drop-shadow-[0_0_8px_hsl(var(--primary)/0.45)]")} aria-hidden />
                 {label}
                 {to === "/messages" && unread > 0 && (
                   <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-primary" />
