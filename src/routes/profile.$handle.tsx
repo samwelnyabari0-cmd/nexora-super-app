@@ -958,7 +958,7 @@ if (loading) {
             </Button>
           </div>
         )}
-        {!owner && dmAccess !== "off" && (profile.account_type === "creator" || profile.account_type === "business") && (
+        {!owner && dmAccess !== "off" && profile.settings?.dm_privacy !== "off" && (profile.account_type === "creator" || profile.account_type === "business") && (
           <div className="flex flex-wrap gap-2" aria-label="Quick message prompts">
             {([{ label: "Ask about rates", intent: "rates" as const }, { label: "Get more details", intent: "details" as const }, { label: "Collaboration", intent: "collab" as const }]).map(({ label, intent }) => (
               <Link
