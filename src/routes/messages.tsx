@@ -165,6 +165,7 @@ function Messages() {
   const [requestInbox, setRequestInbox] = useState<DmRequestInboxConversation[]>([]);
   const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
+  const [dmConversationStatus, setDmConversationStatus] = useState<"accepted" | "pending" | "declined" | "hidden" | null>(null);
   const [draft, setDraft] = useState(prompt);
   const [inquiryDeliverable, setInquiryDeliverable] = useState("");
   const [inquiryBudget, setInquiryBudget] = useState("");
@@ -246,13 +247,13 @@ function Messages() {
   const { remoteActivity, publishActivity } = useChatActivity({
     topic: directActivityTopic,
     userId: user?.id ?? "",
-    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked"),
+    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked" && dmConversationStatus === "accepted"),
   });
   const locationSharing = useChatLocationSharing({
     chatKind: "direct",
     chatId: recipient,
     userId: user?.id ?? "",
-    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked"),
+    enabled: Boolean(user?.id && recipient && !group && chatLock.status === "unlocked" && dmConversationStatus === "accepted"),
     onShareOnce: async (payload: ChatLocationPayload) => {
       if (!user?.id || !recipient) return false;
       const { error: insertError } = await (supabase as any).from("direct_messages").insert({
@@ -286,7 +287,7 @@ function Messages() {
 
   // Presence is returned only for people who have exchanged direct messages.
   useEffect(() => {
-    if (!user?.id || !recipient || recipient === user.id || chatLock.status !== "unlocked") {
+    if (!user?.id || !recipient || recipient === user.id || chatLock.status !== "unlocked" || dmConversationStatus !== "accepted") {
       setRecipientPresence(null);
       return;
     }
@@ -323,7 +324,7 @@ function Messages() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [user?.id, recipient, chatLock.status]);
+  }, [user?.id, recipient, chatLock.status, dmConversationStatus]);
 
   const recipientIsOnline =
     !!recipientPresence?.show_online &&
@@ -568,6 +569,32 @@ if (recipient === user.id) {
   return;
 }
 
+      const participantA = [user.id, recipient].sort()[0];
+      const participantB = [user.id, recipient].sort()[1];
+      const { data: gateRow, error: gateError } = await (supabase as any)
+        .from("dm_conversations")
+        .select("id, initiator_id, status, intent")
+        .eq("participant_a", participantA)
+        .eq("participant_b", participantB)
+        .maybeSingle();
+      if (cancelled) return;
+      if (gateError) {
+        setError("Could not verify this conversation’s message-request status.");
+        setLoading(false);
+        return;
+      }
+      setDmConversationStatus(gateRow?.status ?? null);
+      if (gateRow?.status === "pending" && gateRow.initiator_id !== user.id) {
+        setMessages([]);
+        setLoading(false);
+        return;
+      }
+      if (gateRow?.status === "declined" || gateRow?.status === "hidden") {
+        setMessages([]);
+        setLoading(false);
+        return;
+      }
+
       if (loadedConversationRef.current !== recipient) {
         setLoading(true);
         loadedConversationRef.current = recipient;
@@ -699,7 +726,7 @@ if (recipient === user.id) {
   }, [user?.id, recipient, chatLock.status]);
 
   useEffect(() => {
-    if (!user?.id || !recipient || group || chatLock.status !== "unlocked") return;
+    if (!user?.id || !recipient || group || chatLock.status !== "unlocked" || dmConversationStatus !== "accepted") return;
 
     const channel = supabase
       .channel(`direct-message-sync-${[user.id, recipient].sort().join(":")}`, { config: { private: true } })
@@ -768,7 +795,7 @@ if (recipient === user.id) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [user?.id, recipient, group, chatLock.status]);
+  }, [user?.id, recipient, group, chatLock.status, dmConversationStatus]);
 
   useEffect(() => {
     if (!user?.id || !recipient || chatLock.status !== "unlocked") return;
@@ -1134,7 +1161,7 @@ if (recipient === user.id) {
   }
 
   async function startDirectCall(kind: "audio" | "video") {
-    if (!user?.id || !recipient || group || startingCall) return;
+    if (!user?.id || !recipient || group || startingCall || dmConversationStatus !== "accepted") return;
     setStartingCall(true);
     setError("");
     const toastId = toast.loading(kind === "video" ? "Starting video call…" : "Starting voice call…");
@@ -1218,6 +1245,10 @@ if (recipient === user.id) {
     const attachment = selectedFile;
 
     if ((!body && !attachment) || !user || !recipient || sending) return;
+    if (dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden") {
+      setError("This request is waiting for the recipient. You cannot send another message until it is accepted.");
+      return;
+    }
     if (inquiryMode && (!inquiryDeliverable.trim() || !inquiryTimeline.trim())) {
       setError("Add the deliverable or scope and your expected timeline before sending.");
       return;
@@ -1251,7 +1282,7 @@ if (recipient === user.id) {
       return;
     }
 
-    const { error: startError } = await (supabase as any).rpc("start_dm_conversation", {
+    const { data: startedConversationId, error: startError } = await (supabase as any).rpc("start_dm_conversation", {
       p_recipient_id: recipient,
       p_intent: intent,
     });
@@ -1259,6 +1290,10 @@ if (recipient === user.id) {
       setError(startError.message || "This message request could not be started.");
       setSending(false);
       return;
+    }
+    if (startedConversationId) {
+      const { data: startedRow } = await (supabase as any).from("dm_conversations").select("status").eq("id", startedConversationId).maybeSingle();
+      setDmConversationStatus(startedRow?.status ?? null);
     }
 
     let mediaPath: string | null = null;
@@ -1644,15 +1679,23 @@ if (recipient === user.id) {
           trailing={<Button type="button" variant="outline" size="sm" onClick={() => setShareContentOpen(true)}>Share Nexora content</Button>}
         />
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall} onClick={() => void startDirectCall("audio")}>
+          <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("audio")}>
             <Phone className="h-4 w-4" />
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall} onClick={() => void startDirectCall("video")}>
+          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("video")}>
             <Video className="h-4 w-4" />
           </Button>
         </div>
       </header>
 
+      {dmConversationStatus === "pending" && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
+          <p className="font-semibold">Message request pending</p>
+          <p className="mt-1 text-xs text-muted-foreground">Only the first message is available until the recipient accepts. Typing, read receipts, media and calls stay off.</p>
+        </div>
+      )}
+      {dmConversationStatus === "declined" && <div className="rounded-xl border p-4 text-center text-sm text-muted-foreground">This message request was declined.</div>}
+      {dmConversationStatus === "hidden" && <div className="rounded-xl border p-4 text-center text-sm text-muted-foreground">This message request is hidden.</div>}
       <div
         ref={log}
         className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-3"
@@ -1864,8 +1907,8 @@ if (recipient === user.id) {
           value={draft}
           onValueChange={setDraft}
           placeholder={intent !== "dm" && messages.length === 0 ? "Your inquiry will be sent as a structured request above." : "Write a message..."}
-          disabled={sending || recording}
-          canSend={intent !== "dm" && messages.length === 0 ? Boolean(inquiryDeliverable.trim() && inquiryTimeline.trim()) : Boolean(draft.trim() || selectedFile)}
+          disabled={sending || recording || dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden"}
+          canSend={dmConversationStatus !== "pending" && dmConversationStatus !== "declined" && dmConversationStatus !== "hidden" && (intent !== "dm" && messages.length === 0 ? Boolean(inquiryDeliverable.trim() && inquiryTimeline.trim()) : Boolean(draft.trim() || selectedFile))}
           sendLabel="Send message"
           leadingAction={intent === "dm" ? (
             <ChatAttachmentTray
