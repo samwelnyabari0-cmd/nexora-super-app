@@ -527,65 +527,43 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             </span>
           ))}
         </div>
-        {showComments && (
-          <div className="space-y-2 border-t pt-3">
-            {post.comments.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                No comments yet — start the conversation.
-              </p>
-            )}
-            {post.comments.map((k) => (
-              <div key={k.id} className="flex items-start gap-2">
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="text-sm">
-                    <span className="font-semibold">@{k.author}</span> {k.text}
-                  </p>
-                  {k.createdAt && (
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(k.createdAt).toLocaleString()}
-                    </p>
-                  )}
+      </div>
+      <Dialog open={showComments} onOpenChange={setShowComments}>
+        <DialogContent className="flex max-h-[88svh] w-[calc(100%-1.5rem)] max-w-xl flex-col gap-0 overflow-hidden p-0">
+          <div className="shrink-0 border-b px-5 py-4">
+            <DialogTitle>Comments</DialogTitle>
+            <p className="mt-1 text-xs text-muted-foreground">Join the conversation.</p>
+          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4" role="region" aria-label="Post comments" aria-live="polite">
+            {post.comments.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">No comments yet — start the conversation.</p>
+            ) : post.comments.map((k) => (
+              <div key={k.id} className="flex items-start gap-2.5">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="break-words text-sm"><span className="font-semibold">@{k.author}</span> {k.text}</p>
+                  {k.createdAt && <p className="text-xs text-muted-foreground">{new Date(k.createdAt).toLocaleString()}</p>}
                 </div>
                 {user && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k.id) && (
-                  <button type="button" className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive" aria-label="Report comment" title="Report comment"
+                  <button type="button" className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive" aria-label="Report comment" title="Report comment"
                     onClick={async () => {
-                      const { error } = await (supabase as any).from("reports").insert({
-                        reporter_id: user.id, target_id: k.id, target_type: "comment",
-                        reason: "Other", details: "Comment reported from the Nexora feed."
-                      });
-                      if (error) toast.error("Comment report could not be submitted.");
-                      else toast.success("Comment reported to moderators.");
-                    }}>
-                    <Flag className="h-3.5 w-3.5" />
-                  </button>
+                      const { error } = await (supabase as any).from("reports").insert({ reporter_id: user.id, target_id: k.id, target_type: "comment", reason: "Other", details: "Comment reported from the Nexora feed." });
+                      if (error) toast.error("Comment report could not be submitted."); else toast.success("Comment reported to moderators.");
+                    }}><Flag className="h-3.5 w-3.5" /></button>
                 )}
               </div>
             ))}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (draft.trim()) {
-                  addComment(post.id, draft.trim());
-                  setDraft("");
-                }
-              }}
-              className="flex gap-2"
-            >
-              <label className="sr-only" htmlFor={`c-${post.id}`}>Add a comment</label>
-              <input
-                id={`c-${post.id}`}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Add a comment…"
-                className="flex-1 rounded-full border bg-background px-4 py-2 text-sm"
-              />
-              <button className="bg-brand grid h-9 w-9 place-items-center rounded-full text-primary-foreground" aria-label="Post comment">
-                <Send className="h-4 w-4" />
-              </button>
-            </form>
           </div>
-        )}
-      </div>
+          <form onSubmit={(e) => { e.preventDefault(); if (!draft.trim()) return; addComment(post.id, draft.trim()); setDraft(""); }}
+            className="flex shrink-0 items-center gap-2 border-t bg-background px-4 py-3">
+            <label className="sr-only" htmlFor={`c-${post.id}`}>Add a comment</label>
+            <input id={`c-${post.id}`} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a comment…"
+              className="min-w-0 flex-1 rounded-full border bg-card px-4 py-2.5 text-sm" />
+            <button type="submit" disabled={!draft.trim()} className="bg-brand grid h-10 w-10 shrink-0 place-items-center rounded-full text-primary-foreground disabled:opacity-50" aria-label="Post comment">
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Dialog open={showRecommendationInfo} onOpenChange={setShowRecommendationInfo}>
         <DialogContent>
           <DialogTitle>Why you’re seeing this</DialogTitle>
