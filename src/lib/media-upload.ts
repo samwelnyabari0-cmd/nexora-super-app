@@ -1,4 +1,4 @@
-import { abortR2MultipartUpload, completeR2MultipartUpload, createR2MediaUploadUrl, createR2MultipartUpload, releaseR2MediaUpload, verifyR2MediaUpload } from "@/lib/r2-media.functions";
+import { abortR2MultipartUpload, completeR2MultipartUpload, createR2MediaUploadUrl, createR2MultipartUpload, releaseR2MediaUpload, verifyR2MediaUpload, createR2ChannelMediaUploadUrl, releaseR2ChannelMediaUpload, verifyR2ChannelMediaUpload } from "@/lib/r2-media.functions";
 
 export function uploadFileWithProgress(
   url: string,
@@ -131,13 +131,6 @@ export async function uploadR2MediaFile(
   }
 }
 
-
-import {
-  createR2ChannelMediaUploadUrl,
-  releaseR2ChannelMediaUpload,
-  verifyR2ChannelMediaUpload,
-} from "@/lib/r2-media.functions";
-
 const CHANNEL_UPLOAD_TYPES = new Set([
   "image/jpeg", "image/png", "image/webp", "image/avif",
   "video/mp4", "video/webm", "video/quicktime",
@@ -173,4 +166,8 @@ export async function uploadR2ChannelMediaFile(
     await releaseR2ChannelMediaUpload({ data: { key: signed.key } }).catch(() => undefined);
     throw error;
   }
+}
+
+export async function releaseChannelMediaObject(key: string) {
+  await releaseR2ChannelMediaUpload({ data: { key } });
 }
