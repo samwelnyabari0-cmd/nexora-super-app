@@ -575,18 +575,54 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
   const { items: strictItems, loading: strictLoading, error: strictError, loadMediaUrl, refreshItemUrl } = useStrictMediaItems(strictType, user?.id, tab !== "saved" && Boolean(user?.id));
   const [detailMediaUrl, setDetailMediaUrl] = useState<Record<string, string>>({});
   const [detailOverrides, setDetailOverrides] = useState<Record<string, Record<string, unknown>>>({});
+  const [collabAuthors, setCollabAuthors] = useState<Record<string, { handle: string | null; display_name: string | null; avatar_url: string | null; account_type: string | null }>>({});
 
   const strictIds = new Set(strictItems.map((item) => item.id));
 
-  const activeItems = posts.filter((post) => {
-    if (tab === "saved") return saved.has(post.id);
-    if (post.creatorId !== "me") return false;
-    return strictIds.has(post.id);
-  });
+  const collabAuthorIds = [...new Set(strictItems.map((item) => item.user_id).filter((id): id is string => Boolean(id && id !== user?.id)))].join(",");
+  useEffect(() => {
+    let active = true;
+    if (!collabAuthorIds) { setCollabAuthors({}); return; }
+    void (supabase as any).rpc("get_post_author_profiles", { target_user_ids: collabAuthorIds.split(",") })
+      .then(({ data, error }: { data: Array<{ id: string; handle: string | null; display_name: string | null; avatar_url: string | null; account_type?: string | null }> | null; error: unknown }) => {
+        if (!active) return;
+        if (error) { setCollabAuthors({}); return; }
+        setCollabAuthors(Object.fromEntries((data ?? []).map((profile) => [profile.id, profile])));
+      });
+    return () => { active = false; };
+  }, [collabAuthorIds]);
+
+  const activeItems = tab === "saved"
+    ? posts.filter((post) => saved.has(post.id))
+    : [
+        ...posts.filter((post) => post.creatorId === "me" && strictIds.has(post.id)),
+        ...strictItems.filter((item) => item.user_id && item.user_id !== user?.id && !posts.some((post) => post.id === item.id))
+          .map((item): Post => ({
+            id: item.id,
+            mediaPostId: item.id,
+            creatorId: item.user_id ?? "",
+            creatorName: collabAuthors[item.user_id ?? ""]?.display_name ?? "NEXORA creator",
+            creatorHandle: collabAuthors[item.user_id ?? ""]?.handle ?? undefined,
+            creatorAvatarUrl: collabAuthors[item.user_id ?? ""]?.avatar_url ?? null,
+            kind: item.content_type === "reel" ? "short" : "post",
+            image: item.thumbnailSrc ?? item.mediaSrc,
+            mediaType: item.media_type ?? undefined,
+            caption: item.caption ?? "",
+            tags: [],
+            likes: Number(item.like_count ?? 0),
+            comments: [],
+            shares: Number(item.share_count ?? 0),
+            reposts: Number(item.repost_count ?? 0),
+            views: Number(item.view_count ?? 0),
+            createdAt: item.created_at,
+            audience: "public",
+          })),
+      ];
 
   const selectedPost =
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
   const selectedStrictPost = selectedPost ? strictItems.find((item) => item.id === selectedPost.id) : null;
+  const selectedAuthor = selectedStrictPost?.user_id && selectedStrictPost.user_id !== user?.id ? collabAuthors[selectedStrictPost.user_id] : null;
 
   useEffect(() => {
     if (!selectedStrictPost) return;
@@ -772,10 +808,10 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
               mediaSrc: detailMediaUrl[selectedStrictPost.id] ?? selectedStrictPost.mediaSrc,
             }}
             author={{
-              handle: user.user_metadata?.handle ?? user.email?.split("@")[0] ?? "creator",
-              display_name: user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? "NEXORA creator",
-              avatar_url: user.user_metadata?.avatar_url ?? null,
-              account_type: user.user_metadata?.account_type ?? "creator",
+              handle: selectedAuthor?.handle ?? user.user_metadata?.handle ?? user.email?.split("@")[0] ?? "creator",
+              display_name: selectedAuthor?.display_name ?? user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? "NEXORA creator",
+              avatar_url: selectedAuthor?.avatar_url ?? user.user_metadata?.avatar_url ?? null,
+              account_type: selectedAuthor?.account_type ?? user.user_metadata?.account_type ?? "creator",
             }}
             isOwner={selectedStrictPost.user_id === user.id}
             isFollowing
