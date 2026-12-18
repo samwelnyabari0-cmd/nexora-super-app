@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X } from "lucide-react";
 import { useApp } from "@/features/core/store";
@@ -41,6 +41,7 @@ function Explore() {
   const { posts, passport } = useApp();
   const { muted } = useWorkspace();
   const [q, setQ] = useState("");
+  const deferredQ = useDeferredValue(q);
   const [tab, setTab] = useState("All");
   const [selectedPost, setSelectedPost] = useState<(typeof posts)[number] | null>(null);
   const [people, setPeople] = useState<{
@@ -52,13 +53,13 @@ function Explore() {
     private_profile: boolean;
   }[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
-  const query = q.trim().toLowerCase();
+  const query = deferredQ.trim().toLowerCase();
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
       setPeopleLoading(true);
       const { data, error } = await (supabase as any).rpc("get_discoverable_profiles", {
-        p_query: query.length >= 2 ? q.trim() : null,
+        p_query: query.length >= 2 ? query : null,
         p_limit: 60,
       });
       if (!active) return;
@@ -71,7 +72,7 @@ function Explore() {
       setPeopleLoading(false);
     }, query.length >= 2 ? 250 : 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query, q]);
+  }, [query]);
   const discoverablePosts = posts.filter((p) => !["collab", "nx-type-collab"].some((tag) => (p.tags ?? []).map((value) => value.toLowerCase()).includes(tag)) && canDiscover(p, muted));
   const interestTerms = (passport?.interests ?? []).map((value: string) => value.toLowerCase());
   const scorePost = (post: (typeof posts)[number]) => {
@@ -82,7 +83,7 @@ function Explore() {
     const freshnessScore = 2.5 * Math.exp(-ageHours / 96);
     return interestScore + engagementScore + freshnessScore;
   };
-  const r = discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, q))
+  const r = discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, query))
     .sort((a, b) => scorePost(b) - scorePost(a));
   const trendingTopics = (() => {
     const totals = new Map<string, number>();
