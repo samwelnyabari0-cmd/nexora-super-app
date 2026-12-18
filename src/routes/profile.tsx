@@ -596,7 +596,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
     ? posts.filter((post) => saved.has(post.id))
     : [
         ...posts.filter((post) => post.creatorId === "me" && strictIds.has(post.id)),
-        ...strictItems.filter((item) => item.user_id && item.user_id !== user?.id && !posts.some((post) => post.id === item.id))
+        ...strictItems.filter((item) => item.user_id && item.user_id !== user?.id && !posts.some((post) => post.id === item.id && post.creatorId === "me"))
           .map((item): Post => ({
             id: item.id,
             mediaPostId: item.id,
