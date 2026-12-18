@@ -62,7 +62,7 @@ begin
   if post_kind not in ('post', 'reel') then
     raise exception 'Collabs are available for photo/carousel posts and Reels only';
   end if;
-  if post_audience <> 'public' then
+  if (tg_op = 'INSERT' or new.status = 'accepted') and post_audience <> 'public' then
     raise exception 'Collaboration posts must have a public audience';
   end if;
   if new.collaborator_id = post_owner then
