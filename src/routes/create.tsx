@@ -949,8 +949,11 @@ const previewFilter =
               className="w-full rounded-lg border bg-card px-3 py-2"
             />
           </label>
-          {(contentType === "post" || contentType === "reel") && user?.id && (
+          {(contentType === "post" || contentType === "reel") && user?.id && audience === "public" && (
             <CollabInvitePicker userId={user.id} selectedIds={selectedCollaboratorIds} onChange={setSelectedCollaboratorIds} />
+          )}
+          {(contentType === "post" || contentType === "reel") && audience === "private" && (
+            <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">Set the audience to Public to invite collaborators.</p>
           )}
           <label className="flex items-start gap-3 rounded-xl border bg-card p-3 text-sm">
             <input
@@ -969,7 +972,7 @@ const previewFilter =
             <select
               aria-label="Audience"
               value={audience}
-              onChange={(e) => setAudience(e.target.value === "private" ? "private" : "public")}
+              onChange={(e) => { const nextAudience = e.target.value === "private" ? "private" : "public"; setAudience(nextAudience); if (nextAudience === "private") setSelectedCollaboratorIds([]); }}
               className="w-full rounded-lg border bg-card p-2"
             >
               <option value="public">Public</option>
