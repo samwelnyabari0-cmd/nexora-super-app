@@ -71,6 +71,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId);
   const [safety, setSafety] = useState(false);
   const [collabManagerOpen, setCollabManagerOpen] = useState(false);
+  const [collabRefreshKey, setCollabRefreshKey] = useState(0);
   const [collabMembershipId, setCollabMembershipId] = useState<string | null>(null);
   const [reason, setReason] = useState("Spam");
   const mediaSources = (() => {
@@ -340,6 +341,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               const { error } = await (supabase as any).from("user_media_post_collaborators").delete().eq("id", collabMembershipId).eq("collaborator_id", user?.id);
               if (error) { toast.error("Could not remove yourself from this collaboration."); return; }
               setCollabMembershipId(null);
+              setCollabRefreshKey((value) => value + 1);
               toast.success("You left the collaboration.");
             }}><Users className="mr-2 h-4 w-4" />Remove me as collaborator</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => void markNotInterested()}>
@@ -388,8 +390,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   return (
     <article ref={cardRef} className={cn("media-feed-item w-full min-w-0 max-w-full overflow-hidden", isHomeFeed ? "rounded-none border-0 bg-transparent sm:rounded-3xl sm:border sm:bg-card" : "rounded-3xl border bg-card")}>
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
-      {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} />}
-      <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} />
+      {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
+      <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
       {mediaSource && post.mediaType?.startsWith("video/") ? (
         <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
