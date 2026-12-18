@@ -107,6 +107,7 @@ export const Route = createFileRoute("/messages")({
       typeof search.recipient === "string" ? search.recipient : "",
     group: typeof search.group === "string" ? search.group : "",
     prompt: typeof search.prompt === "string" ? search.prompt.slice(0, 500) : "",
+    intent: search.intent === "rates" || search.intent === "details" || search.intent === "collab" ? search.intent : "dm",
     returnTo: isSafeProfileReturnPath(
       typeof search.returnTo === "string" ? search.returnTo : null,
     )
@@ -145,7 +146,7 @@ function MessagesErrorComponent({ error }: ErrorComponentProps) {
 
 function Messages() {
   const navigate = useNavigate();
-  const { recipient, group, returnTo, prompt } = Route.useSearch();
+  const { recipient, group, returnTo, prompt, intent } = Route.useSearch();
   const { user, ready } = useSession();
   const chatLock = useChatLock(user?.id ?? "", "direct", recipient);
 
@@ -1229,6 +1230,16 @@ if (recipient === user.id) {
       } finally {
         setSending(false);
       }
+      return;
+    }
+
+    const { error: startError } = await (supabase as any).rpc("start_dm_conversation", {
+      p_recipient_id: recipient,
+      p_intent: intent,
+    });
+    if (startError) {
+      setError(startError.message || "This message request could not be started.");
+      setSending(false);
       return;
     }
 
