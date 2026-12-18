@@ -190,7 +190,7 @@ function Notifications() {
         actorProfile: item.actor_id ? actorProfiles[item.actor_id] : undefined,
         time: new Date(item.created_at).toLocaleString(),
         read: Boolean(item.read_at),
-        href: isAnnouncement ? "/notifications" : isCollabInvite && item.post_id ? `/profile?collabInvite=${encodeURIComponent(item.post_id)}` : isCall ? "/calls" : isMessage && item.actor_id ? `/messages?recipient=${encodeURIComponent(item.actor_id)}` : isMessage ? "/messages" : item.post_id && item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}?post=${encodeURIComponent(item.post_id)}` : item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}` : "/notifications",
+        href: isAnnouncement ? "/notifications" : isCollabInvite && item.post_id && item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}?post=${encodeURIComponent(item.post_id)}` : isCall ? "/calls" : isMessage && item.actor_id ? `/messages?recipient=${encodeURIComponent(item.actor_id)}` : isMessage ? "/messages" : item.post_id && item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}?post=${encodeURIComponent(item.post_id)}` : item.actor_id ? `/u/${encodeURIComponent(item.actor_id)}` : "/notifications",
         icon: isCall ? PhoneCall : isMessage ? MessageCircle : isComment ? MessageCircle : isLike ? Heart : isFollow ? Bell : Bell,
       };
     });
