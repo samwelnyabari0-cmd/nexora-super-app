@@ -76,6 +76,7 @@ function Videos() {
   const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
   const qualifiedViewsRef = useRef(new Set<string>());
+  const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   useEffect(() => {
     const channel = supabase
       .channel(`videos-engagement-counts-${user?.id ?? "guest"}`)
@@ -98,9 +99,9 @@ function Videos() {
 
   useEffect(() => {
     if (!activeId) return;
-    const item = items.find((entry) => entry.id === activeId);
+    const item = itemsById.get(activeId);
     if (item && !item.mediaSrc) void loadMediaUrl(item);
-  }, [activeId, items, loadMediaUrl]);
+  }, [activeId, itemsById, loadMediaUrl]);
 
   useEffect(() => {
     let mounted = true;
@@ -124,15 +125,15 @@ function Videos() {
     return () => { mounted = false; };
   }, [user?.id]);
 
-  const active = items.find((item) => item.id === activeId) ?? null;
+  const active = activeId ? itemsById.get(activeId) ?? null : null;
   const normalizedSearch = submittedSearch.trim().toLowerCase();
+  const selectedCategory = categories.find((entry) => entry.label === category);
   const filteredItems = useMemo(() => items.filter((item) => {
     const text = (item.caption ?? "").toLowerCase();
     const matchesSearch = !normalizedSearch || text.includes(normalizedSearch);
-    const selected = categories.find((entry) => entry.label === category);
-    const matchesCategory = !selected || selected.terms.length === 0 || selected.terms.some((term) => text.includes(term));
+    const matchesCategory = !selectedCategory || selectedCategory.terms.length === 0 || selectedCategory.terms.some((term) => text.includes(term));
     return matchesSearch && matchesCategory;
-  }), [items, normalizedSearch, category]);
+  }), [items, normalizedSearch, selectedCategory]);
 
   const recommendations = useMemo(() => {
     if (!active) return [];
@@ -212,7 +213,7 @@ function Videos() {
   async function toggleLike(postId: string) {
     if (!user) return toast.error("Sign in to like videos.");
     const wasLiked = liked.includes(postId);
-    const previousCount = Number(likeCounts[postId] ?? items.find((item) => item.id === postId)?.like_count ?? 0);
+    const previousCount = Number(likeCounts[postId] ?? itemsById.get(postId)?.like_count ?? 0);
     setLiked((current) => wasLiked ? current.filter((id) => id !== postId) : [...current, postId]);
     setLikeCounts((current) => ({ ...current, [postId]: Math.max(0, previousCount + (wasLiked ? -1 : 1)) }));
     const { data, error: likeError } = await (supabase as any).rpc(
@@ -238,7 +239,7 @@ function Videos() {
   async function repostVideo(postId: string) {
     if (!user) return toast.error("Sign in to repost.");
     const wasReposted = reposted.includes(postId);
-    const previousCount = Number(repostCounts[postId] ?? items.find((item) => item.id === postId)?.repost_count ?? 0);
+    const previousCount = Number(repostCounts[postId] ?? itemsById.get(postId)?.repost_count ?? 0);
     setReposted((current) => wasReposted
       ? current.filter((id) => id !== postId)
       : [...current, postId]);
