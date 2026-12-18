@@ -228,6 +228,9 @@ function Messages() {
           setRefresh((value) => value + 1);
         }
       })
+      .on("postgres_changes", { event: "*", schema: "public", table: "creator_inquiries" }, () => {
+        if (!recipient) setRefresh((value) => value + 1);
+      })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [user?.id, recipient]);
