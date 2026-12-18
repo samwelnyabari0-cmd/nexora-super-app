@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
  import {
   ShieldCheck,
@@ -579,9 +579,16 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
   const [detailOverrides, setDetailOverrides] = useState<Record<string, Record<string, unknown>>>({});
   const [collabAuthors, setCollabAuthors] = useState<Record<string, { handle: string | null; display_name: string | null; avatar_url: string | null; account_type: string | null }>>({});
 
-  const strictIds = new Set(strictItems.map((item) => item.id));
+  const strictIds = useMemo(() => new Set(strictItems.map((item) => item.id)), [strictItems]);
+  const ownPostIds = useMemo(
+    () => new Set(posts.filter((post) => post.creatorId === "me").map((post) => post.id)),
+    [posts],
+  );
+  const collabAuthorIds = useMemo(
+    () => [...new Set(strictItems.map((item) => item.user_id).filter((id): id is string => Boolean(id && id !== user?.id)))].join(","),
+    [strictItems, user?.id],
+  );
 
-  const collabAuthorIds = [...new Set(strictItems.map((item) => item.user_id).filter((id): id is string => Boolean(id && id !== user?.id)))].join(",");
   useEffect(() => {
     let active = true;
     if (!collabAuthorIds) { setCollabAuthors({}); return; }
@@ -594,11 +601,11 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
     return () => { active = false; };
   }, [collabAuthorIds]);
 
-  const activeItems = tab === "saved"
+  const activeItems = useMemo(() => tab === "saved"
     ? posts.filter((post) => saved.has(post.id))
     : [
         ...posts.filter((post) => post.creatorId === "me" && strictIds.has(post.id)),
-        ...strictItems.filter((item) => item.user_id && item.user_id !== user?.id && !posts.some((post) => post.id === item.id && post.creatorId === "me"))
+        ...strictItems.filter((item) => item.user_id && item.user_id !== user?.id && !ownPostIds.has(item.id))
           .map((item): Post => ({
             id: item.id,
             mediaPostId: item.id,
@@ -619,7 +626,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
             createdAt: item.created_at,
             audience: "public",
           })),
-      ];
+      ], [tab, posts, saved, strictIds, strictItems, user?.id, ownPostIds, collabAuthors]);
 
   const selectedPost =
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
