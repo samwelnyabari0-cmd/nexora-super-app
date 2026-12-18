@@ -587,7 +587,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
       .then(({ data, error }: { data: Array<{ id: string; handle: string | null; display_name: string | null; avatar_url: string | null; account_type?: string | null }> | null; error: unknown }) => {
         if (!active) return;
         if (error) { setCollabAuthors({}); return; }
-        setCollabAuthors(Object.fromEntries((data ?? []).map((profile) => [profile.id, profile])));
+        setCollabAuthors(Object.fromEntries((data ?? []).map((profile) => [profile.id, { ...profile, account_type: profile.account_type ?? null }])));
       });
     return () => { active = false; };
   }, [collabAuthorIds]);
