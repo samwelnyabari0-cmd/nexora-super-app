@@ -329,7 +329,7 @@ begin
     raise exception 'Sign in to manage message requests.';
   end if;
 
-  if p_action not in ('accept', 'decline', 'hide', 'block') then
+  if p_action is null or p_action not in ('accept', 'decline', 'hide', 'block') then
     raise exception 'Unsupported message request action.';
   end if;
 
