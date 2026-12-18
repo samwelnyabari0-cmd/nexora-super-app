@@ -1486,7 +1486,7 @@ if (recipient === user.id) {
     setRequestInbox((current) => current.filter((item) => item.conversationId !== conversationId));
     setHiddenInbox((current) => action === "hide" ? current : current.filter((item) => item.conversationId !== conversationId));
     if (action === "hide") toast.success("Request moved to Hidden.");
-    else if (action === "block") toast.success("Account blocked. Future messages from this account are rejected.");
+    else if (action === "block") toast.success("Messages between these accounts are blocked.");
     else if (action === "decline") toast.success("Request declined silently.");
     else { toast.success("Request accepted. You can now chat normally."); setInboxFilter("all"); }
     setRefresh((value) => value + 1);
@@ -1588,7 +1588,7 @@ if (!recipient && !group) {
                 <Button size="sm" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "accept")}>Accept</Button>
                 <Button size="sm" variant="outline" className="flex-1" onClick={() => void respondToDmRequest(request.conversationId, "decline")}>Decline</Button>
                 <Button size="sm" variant="ghost" onClick={() => void respondToDmRequest(request.conversationId, "hide")}>Restrict</Button>
-                <Button size="sm" variant="destructive" onClick={() => void respondToDmRequest(request.conversationId, "block")}>Block</Button>
+                <Button size="sm" variant="destructive" onClick={() => void respondToDmRequest(request.conversationId, "block")}>Block DMs</Button>
               </div>
             </article>
           ))}
