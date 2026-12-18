@@ -200,6 +200,9 @@ begin
     raise exception 'Message requests are text-only, up to 500 characters, and cannot contain links.';
   end if;
 
+  -- Serialize per-sender request creation so concurrent tabs cannot exceed the hourly cap.
+  perform pg_advisory_xact_lock(hashtextextended(new.sender_id::text, 0));
+
   if (
     select count(*)
     from public.dm_conversations c
@@ -284,6 +287,11 @@ begin
   where participant_a = v_a and participant_b = v_b;
 
   if v_conversation_id is not null then return v_conversation_id; end if;
+
+  if not v_trusted then
+    -- The same transaction lock is also taken by the insert trigger.
+    perform pg_advisory_xact_lock(hashtextextended(v_sender_id::text, 0));
+  end if;
 
   if not v_trusted and (
     select count(*) from public.dm_conversations c
