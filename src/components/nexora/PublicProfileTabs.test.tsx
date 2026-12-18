@@ -17,5 +17,7 @@ describe("PublicProfileTabs", () => {
     render(<PublicProfileTabs activeTab="grid" onChange={onChange} />);
     fireEvent.click(screen.getByRole("tab", { name: "Reels" }));
     expect(onChange).toHaveBeenCalledWith("reels");
+    fireEvent.click(screen.getByRole("tab", { name: "Videos" }));
+    expect(onChange).toHaveBeenLastCalledWith("videos");
   });
 });
