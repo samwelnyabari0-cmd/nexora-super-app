@@ -399,6 +399,17 @@ function Messages() {
         return;
       }
 
+      if (recipient && intent !== "dm") {
+        const { data: inquiryProfile, error: inquiryProfileError } = await (supabase as any).rpc("get_chat_recipient_profile", { p_user_id: recipient });
+        if (cancelled) return;
+        if (inquiryProfileError) setError("Could not load this creator profile.");
+        else setProfile(Array.isArray(inquiryProfile) ? inquiryProfile[0] ?? null : inquiryProfile);
+        setDmConversationStatus(null);
+        setMessages([]);
+        setLoading(false);
+        return;
+      }
+
       if (recipient && chatLock.status !== "unlocked") {
         setLoading(chatLock.status === "checking");
         return;
@@ -765,7 +776,7 @@ if (recipient === user.id) {
     return () => {
       cancelled = true;
     };
-  }, [ready, user?.id, recipient, group, refresh, chatLock.status]);
+  }, [ready, user?.id, recipient, group, refresh, chatLock.status, intent]);
 
   useEffect(() => {
     if (!user?.id || !recipient || chatLock.status !== "unlocked") return;
@@ -1298,7 +1309,7 @@ if (recipient === user.id) {
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const inquiryMode = intent !== "dm" && messages.length === 0;
+    const inquiryMode = intent !== "dm";
     const body = inquiryMode
       ? [
           intent === "rates" ? "Rates inquiry" : intent === "details" ? "Details inquiry" : "Collaboration inquiry",
@@ -1342,6 +1353,11 @@ if (recipient === user.id) {
     const clientRequestId = attachment ? null : crypto.randomUUID();
 
     if (!attachment && !navigator.onLine) {
+      if (dmConversationStatus !== "accepted") {
+        setError("Connect to the internet to start a new message request securely.");
+        setSending(false);
+        return;
+      }
       if (replyTarget) {
         setError("Reconnect to send a reply. Your reply remains in the composer.");
         setSending(false);
@@ -1366,6 +1382,13 @@ if (recipient === user.id) {
     });
     if (startError) {
       setError(startError.message || "This message request could not be started.");
+      setSending(false);
+      return;
+    }
+    const { data: startRow } = await (supabase as any).from("dm_conversations").select("status").eq("id", startedConversationId).maybeSingle();
+    if (startRow?.status === "pending" && attachment) {
+      await (supabase as any).rpc("cancel_empty_dm_request", { p_conversation_id: startedConversationId });
+      setError("Message requests are text-only until the recipient accepts.");
       setSending(false);
       return;
     }
