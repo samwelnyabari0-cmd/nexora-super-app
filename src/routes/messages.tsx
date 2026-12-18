@@ -184,6 +184,7 @@ function Messages() {
 
   useEffect(() => {
     if (prompt) setDraft(prompt);
+    setDmConversationStatus(null);
   }, [recipient, prompt]);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   useEffect(() => {
