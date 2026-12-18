@@ -59,6 +59,7 @@ function Home() {
   const [people, setPeople] = useState<DirectoryPerson[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [newPostsAvailable, setNewPostsAvailable] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -112,6 +113,20 @@ function Home() {
       }
     })();
     return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase
+      .channel(`home-feed-live-${user.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_media_posts" }, (payload) => {
+        const incoming = payload.new as { user_id?: string; audience?: string };
+        if (incoming.user_id && incoming.user_id !== user.id && (incoming.audience ?? "public") === "public") {
+          setNewPostsAvailable(true);
+        }
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
   }, [user?.id]);
 
   useEffect(() => {
@@ -180,6 +195,14 @@ function Home() {
           </Button>
         </div>
 
+        {newPostsAvailable && (
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3" role="status">
+            <p className="text-sm font-medium">New posts are available in your feed.</p>
+            <Button size="sm" className="shrink-0 rounded-full" onClick={() => window.location.reload()}>
+              Show posts
+            </Button>
+          </div>
+        )}
         <div className="space-y-4" aria-live="polite" aria-busy={feedLoading}>
           {feedLoading ? (
             [0, 1].map((index) => (
