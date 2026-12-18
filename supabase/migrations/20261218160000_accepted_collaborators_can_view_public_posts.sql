@@ -30,6 +30,16 @@ create policy "Collaboration invitees can view shared posts"
     and nexora_private.is_post_collab_participant(id)
   );
 
+-- A collaboration participant can see the full accepted co-author list for
+-- that post, including when the creator's profile is private.
+drop policy if exists "Collab participants can see accepted coauthors" on public.user_media_post_collaborators;
+create policy "Collab participants can see accepted coauthors"
+  on public.user_media_post_collaborators for select to authenticated
+  using (
+    status = 'accepted'
+    and nexora_private.is_post_collab_participant(post_id)
+  );
+
 -- A private/only-me post cannot be a shared post. Enforce the same rule in
 -- the database so direct API calls cannot create unusable invitations.
 create or replace function public.enforce_user_media_collab_rules()
