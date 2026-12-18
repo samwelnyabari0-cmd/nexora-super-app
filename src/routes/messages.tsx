@@ -1802,7 +1802,7 @@ if (recipient === user.id) {
           chatId={recipient}
           lock={chatLock}
           profileHref={recipient ? `/u/${recipient}` : undefined}
-          trailing={<Button type="button" variant="outline" size="sm" onClick={() => setShareContentOpen(true)}>Share Nexora content</Button>}
+          trailing={<Button type="button" variant="outline" size="sm" disabled={dmConversationStatus !== "accepted"} onClick={() => setShareContentOpen(true)}>Share Nexora content</Button>}
         />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("audio")}>
