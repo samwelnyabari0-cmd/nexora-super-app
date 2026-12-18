@@ -31,6 +31,32 @@ create policy "DM participants can read conversation metadata"
 
 grant select on public.dm_conversations to authenticated;
 
+-- Pending request previews are readable, but recipients cannot create delivery/read receipts
+-- until they accept the request.
+drop policy if exists messages_recipient_update_receipts on public.direct_messages;
+create policy messages_recipient_update_receipts
+  on public.direct_messages for update to authenticated
+  using (
+    (select auth.uid()) = recipient_id
+    and ((expires_at is null) or (expires_at > now()))
+    and exists (
+      select 1 from public.dm_conversations c
+      where c.participant_a = least(direct_messages.sender_id, direct_messages.recipient_id)
+        and c.participant_b = greatest(direct_messages.sender_id, direct_messages.recipient_id)
+        and c.status = 'accepted'
+    )
+  )
+  with check (
+    (select auth.uid()) = recipient_id
+    and ((expires_at is null) or (expires_at > now()))
+    and exists (
+      select 1 from public.dm_conversations c
+      where c.participant_a = least(direct_messages.sender_id, direct_messages.recipient_id)
+        and c.participant_b = greatest(direct_messages.sender_id, direct_messages.recipient_id)
+        and c.status = 'accepted'
+    )
+  );
+
 -- Backfill all pre-existing direct-message pairs as accepted so no current chats disappear.
 insert into public.dm_conversations (
   participant_a, participant_b, initiator_id, status, intent, created_at, updated_at
@@ -152,7 +178,7 @@ begin
     or new.location_session_id is not null
     or new.shared_content_id is not null
     or char_length(trim(coalesce(new.body, ''))) > 500
-    or new.body ~* '(https?://|www\\.)'
+    or new.body ~* '(https?://|www[.])'
   then
     raise exception 'Message requests are text-only, up to 500 characters, and cannot contain links.';
   end if;
@@ -163,6 +189,7 @@ begin
     where c.initiator_id = new.sender_id
       and c.status = 'pending'
       and c.created_at > v_now - interval '1 hour'
+      and c.id <> v_conversation.id
   ) >= 5 then
     raise exception 'You have reached the hourly limit for new message requests. Try again later.';
   end if;
@@ -201,7 +228,7 @@ begin
   if p_recipient_id is null or p_recipient_id = v_sender_id then
     raise exception 'Choose another account to message.';
   end if;
-  if p_intent not in ('dm', 'rates', 'details', 'collab') then
+  if p_intent is null or p_intent not in ('dm', 'rates', 'details', 'collab') then
     raise exception 'Unsupported message intent.';
   end if;
 
