@@ -38,6 +38,7 @@ create table if not exists public.dm_blocks (
 );
 alter table public.dm_blocks enable row level security;
 revoke all on table public.dm_blocks from anon, authenticated;
+drop policy if exists "No direct client access to DM blocks" on public.dm_blocks;
 create policy "No direct client access to DM blocks"
   on public.dm_blocks for all to authenticated using (false) with check (false);
 
