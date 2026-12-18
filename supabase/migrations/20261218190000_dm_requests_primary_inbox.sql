@@ -396,6 +396,139 @@ $$;
 revoke all on function public.cancel_empty_dm_request(uuid) from public;
 grant execute on function public.cancel_empty_dm_request(uuid) to authenticated;
 
+-- Structured creator inquiries are kept separate from normal direct-message threads.
+create table if not exists public.creator_inquiries (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references public.profiles(id) on delete cascade,
+  recipient_id uuid not null references public.profiles(id) on delete cascade,
+  intent text not null check (intent in ('rates', 'details', 'collab')),
+  scope text not null check (char_length(trim(scope)) between 2 and 300),
+  budget text not null default '' check (char_length(budget) <= 160),
+  timeline text not null check (char_length(trim(timeline)) between 2 and 160),
+  notes text not null default '' check (char_length(notes) <= 500),
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'hidden')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint creator_inquiries_not_self check (sender_id <> recipient_id)
+);
+
+create index if not exists creator_inquiries_recipient_pending_idx
+  on public.creator_inquiries (recipient_id, created_at desc)
+  where status = 'pending';
+create index if not exists creator_inquiries_sender_pending_idx
+  on public.creator_inquiries (sender_id, created_at desc)
+  where status = 'pending';
+
+alter table public.creator_inquiries enable row level security;
+create policy "Inquiry participants can read their inquiries"
+  on public.creator_inquiries for select to authenticated
+  using ((select auth.uid()) in (sender_id, recipient_id));
+grant select on public.creator_inquiries to authenticated;
+
+create or replace function public.submit_creator_inquiry(
+  p_recipient_id uuid,
+  p_intent text,
+  p_scope text,
+  p_budget text default '',
+  p_timeline text default '',
+  p_notes text default ''
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_sender_id uuid := auth.uid();
+  v_id uuid;
+  v_privacy text;
+begin
+  if v_sender_id is null then raise exception 'Sign in to send an inquiry.'; end if;
+  if p_recipient_id is null or p_recipient_id = v_sender_id then raise exception 'Choose another account.'; end if;
+  if p_intent is null or p_intent not in ('rates', 'details', 'collab') then raise exception 'Unsupported inquiry type.'; end if;
+  if p_scope is null or char_length(trim(p_scope)) not between 2 and 300 then raise exception 'Describe the deliverable or scope (2–300 characters).'; end if;
+  if char_length(coalesce(p_budget, '')) > 160 or char_length(coalesce(p_timeline, '')) not between 2 and 160 or char_length(coalesce(p_notes, '')) > 500 then
+    raise exception 'Check the budget, timeline and additional details.';
+  end if;
+
+  if exists (
+    select 1 from public.dm_blocks b
+    where (b.blocker_id = v_sender_id and b.blocked_id = p_recipient_id)
+       or (b.blocker_id = p_recipient_id and b.blocked_id = v_sender_id)
+  ) then raise exception 'Messaging is unavailable for this account pair.'; end if;
+
+  select coalesce(settings ->> 'dm_privacy', 'followers') into v_privacy
+  from public.profiles where id = p_recipient_id;
+  if not found then raise exception 'This creator could not be found.'; end if;
+  if v_privacy = 'off' then raise exception 'This account is not accepting messages or inquiries.'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_sender_id::text, 0));
+  if (
+    select count(*) from public.creator_inquiries i
+    where i.sender_id = v_sender_id and i.status = 'pending'
+      and i.created_at > now() - interval '1 hour'
+  ) >= 5 then raise exception 'You have reached the hourly limit for new inquiries. Try again later.'; end if;
+
+  insert into public.creator_inquiries (sender_id, recipient_id, intent, scope, budget, timeline, notes)
+  values (v_sender_id, p_recipient_id, p_intent, trim(p_scope), coalesce(trim(p_budget), ''), trim(p_timeline), coalesce(trim(p_notes), ''))
+  returning id into v_id;
+  return v_id;
+end;
+$;
+
+revoke all on function public.submit_creator_inquiry(uuid, text, text, text, text, text) from public;
+grant execute on function public.submit_creator_inquiry(uuid, text, text, text, text, text) to authenticated;
+
+create or replace function public.respond_to_creator_inquiry(
+  p_inquiry_id uuid,
+  p_action text
+)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_inquiry public.creator_inquiries%rowtype;
+  v_next text;
+  v_a uuid;
+  v_b uuid;
+begin
+  if auth.uid() is null then raise exception 'Sign in to manage inquiries.'; end if;
+  if p_action is null or p_action not in ('accept', 'decline', 'hide', 'block') then raise exception 'Unsupported inquiry action.'; end if;
+
+  select * into v_inquiry
+  from public.creator_inquiries
+  where id = p_inquiry_id and recipient_id = auth.uid()
+  for update;
+  if not found then raise exception 'Inquiry not found.'; end if;
+  if v_inquiry.status <> 'pending' then raise exception 'This inquiry has already been handled.'; end if;
+
+  if p_action = 'block' then
+    insert into public.dm_blocks (blocker_id, blocked_id)
+    values (auth.uid(), v_inquiry.sender_id)
+    on conflict (blocker_id, blocked_id) do nothing;
+  end if;
+
+  v_next := case p_action when 'accept' then 'accepted' when 'decline' then 'declined' else 'hidden' end;
+  update public.creator_inquiries set status = v_next, updated_at = now() where id = p_inquiry_id;
+
+  if p_action = 'accept' then
+    v_a := least(v_inquiry.sender_id, v_inquiry.recipient_id);
+    v_b := greatest(v_inquiry.sender_id, v_inquiry.recipient_id);
+    insert into public.dm_conversations (participant_a, participant_b, initiator_id, status, intent)
+    values (v_a, v_b, v_inquiry.sender_id, 'accepted', 'dm')
+    on conflict (participant_a, participant_b)
+    do update set status = 'accepted', updated_at = now();
+  end if;
+
+  return v_next;
+end;
+$;
+
+revoke all on function public.respond_to_creator_inquiry(uuid, text) from public;
+grant execute on function public.respond_to_creator_inquiry(uuid, text) to authenticated;
+
 create or replace function public.respond_to_dm_request(
   p_conversation_id uuid,
   p_action text
