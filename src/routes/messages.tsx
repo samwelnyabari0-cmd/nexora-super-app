@@ -1316,11 +1316,6 @@ if (recipient === user.id) {
       setSending(false);
       return;
     }
-    if (startedConversationId) {
-      const { data: startedRow } = await (supabase as any).from("dm_conversations").select("status").eq("id", startedConversationId).maybeSingle();
-      setDmConversationStatus(startedRow?.status ?? null);
-    }
-
     let mediaPath: string | null = null;
     let mediaType: "image" | "video" | "audio" | "document" | null = null;
     let attachmentName: string | null = null;
@@ -1442,6 +1437,10 @@ if (recipient === user.id) {
       return;
     }
 
+    if (startedConversationId) {
+      const { data: startedRow } = await (supabase as any).from("dm_conversations").select("status").eq("id", startedConversationId).maybeSingle();
+      setDmConversationStatus(startedRow?.status ?? null);
+    }
     setDraft("");
     setInquiryDeliverable("");
     setInquiryBudget("");
