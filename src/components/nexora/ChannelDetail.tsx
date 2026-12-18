@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { enablePushNotifications } from "@/lib/push";
-import { createR2ChannelMediaPlaybackUrls } from "@/lib/r2-media.functions";
+import { createR2ChannelMediaPlaybackUrls, createPublicR2ChannelMediaPlaybackUrls } from "@/lib/r2-media.functions";
 import { releaseChannelMediaObject, uploadR2ChannelMediaFile, type ChannelMediaType } from "@/lib/media-upload";
 import { VoiceNotePlayer } from "@/components/nexora/VoiceNotePlayer";
 
@@ -22,6 +22,7 @@ const REACTIONS = ["❤️", "👏", "😂", "🔥", "💯"];
 export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: string; invite?: string; onBack: () => void }) {
   const { user } = useSession();
   const getChannelMediaPlaybackUrls = useServerFn(createR2ChannelMediaPlaybackUrls);
+  const getPublicChannelMediaPlaybackUrls = useServerFn(createPublicR2ChannelMediaPlaybackUrls);
   const [channel, setChannel] = useState<Channel | null>(null);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -98,7 +99,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       try {
         const signedBatches = await Promise.all(
           Array.from({ length: Math.ceil(mediaRows.length / 50) }, (_, index) =>
-            getChannelMediaPlaybackUrls({ data: { messageIds: mediaRows.slice(index * 50, index * 50 + 50).map((row) => row.id) } })
+            (user?.id ? getChannelMediaPlaybackUrls : getPublicChannelMediaPlaybackUrls)({ data: { messageIds: mediaRows.slice(index * 50, index * 50 + 50).map((row) => row.id) } })
           ),
         );
         signedBatches.forEach((batch) => batch.media.forEach((item) => signedById.set(item.messageId, item.url)));
@@ -121,7 +122,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (!voteResult.error) setVotes((voteResult.data ?? []) as Vote[]);
     if (!reactionResult.error) setReactions((reactionResult.data ?? []) as Reaction[]);
     if (!seenResult.error) setSeenInsights((seenResult.data ?? []) as SeenInsight[]);
-  }, [channelId, owner, getChannelMediaPlaybackUrls]);
+  }, [channelId, owner, user?.id, getChannelMediaPlaybackUrls, getPublicChannelMediaPlaybackUrls]);
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useEffect(() => {
