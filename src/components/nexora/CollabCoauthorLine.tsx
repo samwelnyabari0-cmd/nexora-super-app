@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 type Author = { id: string; handle: string | null; avatar_url: string | null };
 
-export function CollabCoauthorLine({ postId, currentUserId }: { postId: string; currentUserId?: string }) {
+export function CollabCoauthorLine({ postId, currentUserId, refreshKey }: { postId: string; currentUserId?: string; refreshKey?: number }) {
   const [authors, setAuthors] = useState<Author[]>([]);
   useEffect(() => {
     let active = true;
@@ -21,7 +21,7 @@ export function CollabCoauthorLine({ postId, currentUserId }: { postId: string; 
       setAuthors(ids.map((id) => byId.get(id)).filter(Boolean) as Author[]);
     })();
     return () => { active = false; };
-  }, [postId, currentUserId]);
+  }, [postId, currentUserId, refreshKey]);
   if (authors.length < 2) return null;
   return <div className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs text-muted-foreground">
     <span className="flex -space-x-2">
