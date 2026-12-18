@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X } from "lucide-react";
 import { useApp } from "@/features/core/store";
@@ -73,8 +73,8 @@ function Explore() {
     }, query.length >= 2 ? 250 : 0);
     return () => { active = false; window.clearTimeout(timer); };
   }, [query]);
-  const discoverablePosts = posts.filter((p) => !["collab", "nx-type-collab"].some((tag) => (p.tags ?? []).map((value) => value.toLowerCase()).includes(tag)) && canDiscover(p, muted));
-  const interestTerms = (passport?.interests ?? []).map((value: string) => value.toLowerCase());
+  const discoverablePosts = useMemo(() => posts.filter((p) => !["collab", "nx-type-collab"].some((tag) => (p.tags ?? []).map((value) => value.toLowerCase()).includes(tag)) && canDiscover(p, muted)), [posts, muted]);
+  const interestTerms = useMemo(() => (passport?.interests ?? []).map((value: string) => value.toLowerCase()), [passport?.interests]);
   const scorePost = (post: (typeof posts)[number]) => {
     const text = `${post.caption ?? ""} ${(post.tags ?? []).join(" ")}`.toLowerCase();
     const interestScore = interestTerms.reduce((total: number, term: string) => total + (term && text.includes(term) ? 5 : 0), 0);
@@ -83,9 +83,9 @@ function Explore() {
     const freshnessScore = 2.5 * Math.exp(-ageHours / 96);
     return interestScore + engagementScore + freshnessScore;
   };
-  const r = discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, query))
-    .sort((a, b) => scorePost(b) - scorePost(a));
-  const trendingTopics = (() => {
+  const r = useMemo(() => discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, query))
+    .sort((a, b) => scorePost(b) - scorePost(a)), [discoverablePosts, requestedPostId, query, interestTerms]);
+  const trendingTopics = useMemo(() => {
     const totals = new Map<string, number>();
     for (const post of discoverablePosts) for (const raw of post.tags ?? []) {
       const tag = raw.trim().replace(/^#/, "");
@@ -93,20 +93,23 @@ function Explore() {
       totals.set(tag, (totals.get(tag) ?? 0) + 1 + Math.log1p((post.likes ?? 0) + (post.comments?.length ?? 0) * 2 + (post.shares ?? 0) * 2));
     }
     return [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
-  })();
-  const creatorStats = new Map<string, { count: number; engagement: number; name: string; avatar: string | null; handle: string | null }>();
-  for (const post of discoverablePosts) {
-    if (!post.creatorId || post.creatorId === "me") continue;
-    const current = creatorStats.get(post.creatorId) ?? { count: 0, engagement: 0, name: post.creatorName || post.creatorHandle || "NEXORA Creator", avatar: post.creatorAvatarUrl ?? null, handle: post.creatorHandle ?? null };
-    current.count += 1;
-    current.engagement += (post.likes ?? 0) * 3 + (post.comments?.length ?? 0) * 4 + (post.shares ?? 0) * 4 + (post.reposts ?? 0) * 4;
-    creatorStats.set(post.creatorId, current);
-  }
-  const trendingCreators = [...creatorStats.entries()].map(([id, stats]) => ({ id, ...stats }))
-    .sort((a, b) => b.engagement + b.count * 2 - (a.engagement + a.count * 2)).slice(0, 6);
-  const recommendedPosts = discoverablePosts.filter((post) => post.kind !== "post").sort((a, b) => scorePost(b) - scorePost(a)).slice(0, 6);
-  
-  const locations = places.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(query));
+  }, [discoverablePosts]);
+  const { trendingCreators, recommendedPosts } = useMemo(() => {
+    const creatorStats = new Map<string, { count: number; engagement: number; name: string; avatar: string | null; handle: string | null }>();
+    for (const post of discoverablePosts) {
+      if (!post.creatorId || post.creatorId === "me") continue;
+      const current = creatorStats.get(post.creatorId) ?? { count: 0, engagement: 0, name: post.creatorName || post.creatorHandle || "NEXORA Creator", avatar: post.creatorAvatarUrl ?? null, handle: post.creatorHandle ?? null };
+      current.count += 1;
+      current.engagement += (post.likes ?? 0) * 3 + (post.comments?.length ?? 0) * 4 + (post.shares ?? 0) * 4 + (post.reposts ?? 0) * 4;
+      creatorStats.set(post.creatorId, current);
+    }
+    return {
+      trendingCreators: [...creatorStats.entries()].map(([id, stats]) => ({ id, ...stats }))
+        .sort((a, b) => b.engagement + b.count * 2 - (a.engagement + a.count * 2)).slice(0, 6),
+      recommendedPosts: discoverablePosts.filter((post) => post.kind !== "post").sort((a, b) => scorePost(b) - scorePost(a)).slice(0, 6),
+    };
+  }, [discoverablePosts, interestTerms]);
+  const locations = useMemo(() => places.filter((p) => `${p.name} ${p.category}`.toLowerCase().includes(query)), [query]);
   const show = (type: string) => tab === "All" || tab === type;
   const strictMediaTab = ["Reels", "Videos", "Collabs"].includes(tab);
   const count =
