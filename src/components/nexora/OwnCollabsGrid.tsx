@@ -17,7 +17,7 @@ export function OwnCollabsGrid() {
     if (!user?.id) { setItems([]); setLoading(false); return; }
     setLoading(true); setError("");
     void (async () => {
-      const { data: memberships, error: membershipError } = await (supabase as any).from("user_media_post_collaborators").select("post_id, collaborator_id, invited_by").eq("status", "accepted").or("collaborator_id.eq." + user.id + ",invited_by.eq." + user.id);
+      const { data: memberships, error: membershipError } = await (supabase as any).from("user_media_post_collaborators").select("post_id, collaborator_id, invited_by").eq("status", "accepted").eq("collaborator_id", user.id);
       if (membershipError) throw membershipError;
       const postIds = [...new Set((memberships ?? []).map((row: { post_id: string }) => row.post_id))];
       if (!postIds.length) { if (active) setItems([]); return; }
