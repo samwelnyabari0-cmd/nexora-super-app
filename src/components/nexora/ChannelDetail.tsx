@@ -97,12 +97,13 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     const signedById = new Map<string, string | null>();
     if (mediaRows.length) {
       try {
-        const signedBatches = await Promise.all(
-          Array.from({ length: Math.ceil(mediaRows.length / 50) }, (_, index) =>
-            (user?.id ? getChannelMediaPlaybackUrls : getPublicChannelMediaPlaybackUrls)({ data: { messageIds: mediaRows.slice(index * 50, index * 50 + 50).map((row) => row.id) } })
-          ),
-        );
-        signedBatches.forEach((batch) => batch.media.forEach((item) => signedById.set(item.messageId, item.url)));
+        const getPlaybackUrls = user?.id ? getChannelMediaPlaybackUrls : getPublicChannelMediaPlaybackUrls;
+        for (let offset = 0; offset < mediaRows.length; offset += 50) {
+          const batch = await getPlaybackUrls({
+            data: { messageIds: mediaRows.slice(offset, offset + 50).map((row) => row.id) },
+          });
+          batch.media.forEach((item) => signedById.set(item.messageId, item.url));
+        }
       } catch (mediaError) {
         console.warn("[NEXORA channel media] Playback signing failed", mediaError);
       }
