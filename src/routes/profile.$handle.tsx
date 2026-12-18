@@ -145,7 +145,7 @@ function PublicProfile({
   const [tab, setTab] = useState<Tab>("posts");
   const [profileTab, setProfileTab] = useState<"grid" | "reels" | "store" | "communities">("grid");
   const [bioExpanded, setBioExpanded] = useState(false);
-  const [dmAccess, setDmAccess] = useState<"message" | "request" | "off">("request");
+  const [dmAccess, setDmAccess] = useState<"message" | "request" | "sent" | "off">("request");
   const [presentation, setPresentation] = useState<Presentation>("media");
   const [socialTab, setSocialTab] = useState<SocialTab | null>(null);
   const [selectedPost, setSelectedPost] = useState<ProfilePost | null>(null);
@@ -584,16 +584,20 @@ function PublicProfile({
 
   useEffect(() => {
     if (!profile || !user || owner) { setDmAccess("request"); return; }
-    const privacy = profile.settings?.dm_privacy;
-    if (privacy === "off") { setDmAccess("off"); return; }
     let active = true;
     void (async () => {
       const a = [user.id, profile.id].sort()[0];
       const b = [user.id, profile.id].sort()[1];
       const { data: conversation } = await (supabase as any).from("dm_conversations")
-        .select("status").eq("participant_a", a).eq("participant_b", b).maybeSingle();
+        .select("status, initiator_id").eq("participant_a", a).eq("participant_b", b).maybeSingle();
       if (!active) return;
+      // Existing accepted chats remain available even if the creator later turns new DMs off.
       if (conversation?.status === "accepted") { setDmAccess("message"); return; }
+      if (conversation?.status === "pending" && conversation.initiator_id === user.id) { setDmAccess("sent"); return; }
+
+      const privacy = profile.settings?.dm_privacy;
+      if (privacy === "off") { setDmAccess("off"); return; }
+      if (privacy === "everyone") { setDmAccess("message"); return; }
       if (privacy === "followers" && graph.isFollowing) { setDmAccess("message"); return; }
       if (privacy === "mutuals" && graph.isFollowing) {
         const { data: reverseFollow } = await (supabase as any).from("follows")
@@ -924,7 +928,7 @@ if (loading) {
                 }}
               >
                 <MessageCircle className="mr-1.5 h-4 w-4" />
-                {dmAccess === "message" ? "Message" : "Request"}
+                {dmAccess === "message" ? "Message" : dmAccess === "sent" ? "Request sent" : "Request"}
               </Link>
             </Button>}
             <Button
@@ -958,7 +962,7 @@ if (loading) {
           <div className="flex flex-wrap gap-2" aria-label="Quick message prompts">
             {([{ label: "Ask about rates", intent: "rates" as const }, { label: "Get more details", intent: "details" as const }, { label: "Collaboration", intent: "collab" as const }]).map(({ label, intent }) => (
               <Link
-                key={prompt}
+                key={intent}
                 to="/messages"
                 search={{
                   recipient: profile.id,
