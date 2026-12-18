@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
+import { enablePushNotifications } from "@/lib/push";
 
 type Channel = { id: string; owner_id: string; name: string; description: string; avatar_url: string | null; avatar_icon: string | null; is_public: boolean; allow_member_replies: boolean; created_at: string };
 type Message = { id: string; channel_id: string; sender_id: string; body: string; media_url: string | null; message_type: "update" | "poll"; poll_options: string[] | null; created_at: string };
@@ -17,6 +18,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const [channel, setChannel] = useState<Channel | null>(null);
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
   const [role, setRole] = useState("member");
   const [messages, setMessages] = useState<Message[]>([]);
   const [votes, setVotes] = useState<Vote[]>([]);
@@ -45,7 +47,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (error || !data) { toast.error(error?.message ?? "Channel not found or unavailable."); setLoading(false); return; }
     setChannel(data as Channel);
     const { data: member, error: memberError } = user?.id
-      ? await (supabase as any).from("channel_members").select("role,muted").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle()
+      ? await (supabase as any).from("channel_members").select("role,muted,push_enabled").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle()
       : { data: null, error: null };
     if (memberError) toast.error("Membership could not be checked: " + memberError.message);
     const isOwner = Boolean(user?.id && data.owner_id === user.id);
@@ -53,6 +55,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     setJoined(isMember);
     setRole(isOwner ? "owner" : member?.role ?? "member");
     setMuted(Boolean(member?.muted));
+    setPushEnabled(Boolean(member?.push_enabled));
     if (user?.id && !isMember && invite) {
       const { error: joinError } = await (supabase as any).rpc("join_channel_with_invite", { p_channel_id: channelId, p_invite_code: invite });
       if (!joinError) { setJoined(true); setRole("member"); }
@@ -113,12 +116,28 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (!clean || !canPost || sending || !user?.id) return;
     if (composerMode === "poll" && (options.length < 2 || options.length > 6)) { toast.error("A poll needs 2 to 6 answer options."); return; }
     setSending(true);
-    const { error } = await (supabase as any).from("channel_messages").insert({
+    const { data: inserted, error } = await (supabase as any).from("channel_messages").insert({
       channel_id: channelId, sender_id: user.id, body: clean,
       message_type: composerMode, poll_options: composerMode === "poll" ? options : null,
-    });
+    }).select("id").single();
     setSending(false);
     if (error) { toast.error("Could not publish: " + error.message); return; }
+    if (inserted?.id) {
+      void (async () => {
+        const { data: session } = await supabase.auth.getSession();
+        const token = session.session?.access_token;
+        if (!token) return;
+        try {
+          await fetch("/api/channel-push", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+            body: JSON.stringify({ messageId: inserted.id }),
+          });
+        } catch (pushError) {
+          console.warn("[NEXORA channel push] Delivery request failed", pushError);
+        }
+      })();
+    }
     setBody(""); setPollOptions(["", ""]); setComposerMode("update");
     toast.success(composerMode === "poll" ? "Poll published." : "Update published.");
     void loadMessages();
@@ -176,6 +195,27 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (error) { toast.error("Notification preference could not be saved: " + error.message); return; }
     setMuted(nextValue);
     toast.success(nextValue ? "Channel notifications muted." : "Channel notifications enabled.");
+  };
+
+  const togglePushNotifications = async () => {
+    if (!user?.id || !joined || savingSettings) return;
+    setSavingSettings(true);
+    try {
+      if (!pushEnabled) {
+        // Request permission only after the member explicitly taps Enable.
+        await enablePushNotifications(user.id);
+      }
+      const nextValue = !pushEnabled;
+      const { error } = await (supabase as any).from("channel_members")
+        .update({ push_enabled: nextValue }).eq("channel_id", channelId).eq("user_id", user.id);
+      if (error) throw error;
+      setPushEnabled(nextValue);
+      toast.success(nextValue ? "Browser push notifications enabled for this channel." : "Browser push notifications disabled for this channel.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update browser notification settings.");
+    } finally {
+      setSavingSettings(false);
+    }
   };
 
   const toggleReplies = async () => {
@@ -276,7 +316,8 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     {settingsOpen && (owner || joined) && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0" role="presentation" onClick={() => setSettingsOpen(false)}>
       <section role="dialog" aria-modal="true" aria-labelledby="channel-settings-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-2xl space-y-3 rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
         <div className="flex items-center justify-between border-b pb-3"><div className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-violet-400" /><h2 id="channel-settings-title" className="text-sm font-bold">Channel settings</h2></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close settings" className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"><X className="h-4 w-4" /></button></div>
-        <div className="flex items-center justify-between gap-3 py-1"><div><p className="text-sm font-medium">Channel notifications</p><p className="text-xs text-muted-foreground">Choose whether this channel can notify you.</p></div><Button size="sm" variant={muted ? "outline" : "default"} disabled={savingSettings || !joined} onClick={() => void toggleMute()}>{savingSettings ? "Saving…" : muted ? "Muted" : "On"}</Button></div>
+        <div className="flex items-center justify-between gap-3 py-1"><div><p className="text-sm font-medium">In-app channel updates</p><p className="text-xs text-muted-foreground">Choose whether this channel appears in your in-app notifications.</p></div><Button size="sm" variant={muted ? "outline" : "default"} disabled={savingSettings || !joined} onClick={() => void toggleMute()}>{savingSettings ? "Saving…" : muted ? "Muted" : "On"}</Button></div>
+        <div className="flex items-center justify-between gap-3 border-t pt-3"><div className="min-w-0"><p className="text-sm font-medium">Browser push notifications</p><p className="text-xs text-muted-foreground">Receive channel updates when Nexora is closed. Your browser will ask permission only after you enable this.</p></div><Button size="sm" variant={pushEnabled ? "default" : "outline"} disabled={savingSettings || !joined || muted} onClick={() => void togglePushNotifications()}>{savingSettings ? "Saving…" : pushEnabled ? "Enabled" : "Enable"}</Button></div>
         {owner && <><div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Enable replies</p><p className="text-xs text-muted-foreground">Allow members to reply to your updates.</p></div><Button size="sm" variant={channel.allow_member_replies ? "default" : "outline"} disabled={savingSettings} onClick={() => void toggleReplies()}>{savingSettings ? "Saving…" : channel.allow_member_replies ? "Replies on" : "Replies off"}</Button></div>
         <div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Channel visibility</p><p className="text-xs text-muted-foreground">{channel.is_public ? "Public channel · updates visible to everyone" : "Private channel · invitation required for new members"}</p></div><Button size="sm" variant={channel.is_public ? "outline" : "default"} disabled={savingSettings} onClick={() => void toggleVisibility()}>{savingSettings ? "Saving…" : channel.is_public ? <><Lock className="mr-1 h-3.5 w-3.5" />Make private</> : <><Globe className="mr-1 h-3.5 w-3.5" />Make public</>}</Button></div>
         {!channel.is_public && <div className="border-t pt-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
