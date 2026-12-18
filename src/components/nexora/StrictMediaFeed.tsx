@@ -25,6 +25,7 @@ export type StrictMediaItem = {
   share_count: number | null;
   repost_count: number | null;
   view_count: number | null;
+  is_pinned?: boolean;
   feed_score?: number | null;
   pillar?: string | null;
   media_storage_provider?: "supabase" | "r2" | null;

@@ -23,6 +23,7 @@ import { toast } from "sonner";
   Play,
   Link2,
   BarChart3,
+  Pin,
 } from "lucide-react";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +47,7 @@ import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/po
 import { useStrictMediaItems, type StrictFeedType } from "@/components/nexora/StrictMediaFeed";
 import type { Post } from "@/features/core/data";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
+import { sortProfileGridPosts } from "@/lib/profile-grid-order";
 export const Route = createFileRoute("/profile")({
   validateSearch: (search: Record<string, unknown>) => ({
     handle: typeof search.handle === "string" ? search.handle : "",
@@ -601,32 +603,39 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
     return () => { active = false; };
   }, [collabAuthorIds]);
 
-  const activeItems = useMemo(() => tab === "saved"
-    ? posts.filter((post) => saved.has(post.id))
-    : [
-        ...posts.filter((post) => post.creatorId === "me" && strictIds.has(post.id)),
-        ...strictItems.filter((item) => item.user_id && item.user_id !== user?.id && !ownPostIds.has(item.id))
-          .map((item): Post => ({
-            id: item.id,
-            mediaPostId: item.id,
-            creatorId: item.user_id ?? "",
-            creatorName: collabAuthors[item.user_id ?? ""]?.display_name ?? "NEXORA creator",
-            creatorHandle: collabAuthors[item.user_id ?? ""]?.handle ?? undefined,
-            creatorAvatarUrl: collabAuthors[item.user_id ?? ""]?.avatar_url ?? null,
-            kind: item.content_type === "reel" ? "short" : "post",
-            image: item.thumbnailSrc ?? item.mediaSrc,
-            mediaType: item.media_type ?? undefined,
-            caption: item.caption ?? "",
-            tags: [],
-            likes: Number(item.like_count ?? 0),
-            comments: [],
-            shares: Number(item.share_count ?? 0),
-            reposts: Number(item.repost_count ?? 0),
-            views: Number(item.view_count ?? 0),
-            createdAt: item.created_at,
-            audience: "public",
-          })),
-      ], [tab, posts, saved, strictIds, strictItems, user?.id, ownPostIds, collabAuthors]);
+  const activeItems = useMemo(() => {
+    const items = tab === "saved"
+      ? posts.filter((post) => saved.has(post.id))
+      : [
+          ...posts.filter((post) => post.creatorId === "me" && strictIds.has(post.id)),
+          ...strictItems.filter((item) => item.user_id && item.user_id !== user?.id && !ownPostIds.has(item.id))
+            .map((item): Post => ({
+              id: item.id,
+              mediaPostId: item.id,
+              creatorId: item.user_id ?? "",
+              creatorName: collabAuthors[item.user_id ?? ""]?.display_name ?? "NEXORA creator",
+              creatorHandle: collabAuthors[item.user_id ?? ""]?.handle ?? undefined,
+              creatorAvatarUrl: collabAuthors[item.user_id ?? ""]?.avatar_url ?? null,
+              kind: item.content_type === "reel" ? "short" : "post",
+              image: item.thumbnailSrc ?? item.mediaSrc,
+              mediaType: item.media_type ?? undefined,
+              caption: item.caption ?? "",
+              tags: [],
+              likes: Number(item.like_count ?? 0),
+              comments: [],
+              shares: Number(item.share_count ?? 0),
+              reposts: Number(item.repost_count ?? 0),
+              views: Number(item.view_count ?? 0),
+              createdAt: item.created_at,
+              audience: "public",
+            })),
+        ];
+    const pinState = new Map(strictItems.map((item) => [item.id, Boolean(detailOverrides[item.id]?.is_pinned ?? item.is_pinned)]));
+    return sortProfileGridPosts(items.map((post) => ({
+      ...post,
+      is_pinned: pinState.get(post.id) ?? false,
+    })));
+  }, [tab, posts, saved, strictIds, strictItems, detailOverrides, user?.id, ownPostIds, collabAuthors]);
 
   const selectedPost =
     viewerIndex === null ? null : activeItems[viewerIndex] ?? null;
@@ -753,7 +762,12 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   )}
 
                   <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-transparent to-transparent p-2">
-                    <div className="flex justify-end">
+                    <div className="flex justify-end gap-1">
+                      {post.creatorId === "me" && Boolean(detailOverrides[post.id]?.is_pinned ?? strictItems.find((item) => item.id === post.id)?.is_pinned) && (
+                        <span aria-label="Pinned post" title="Pinned to profile" className="rounded-full bg-black/70 p-1.5 text-white">
+                          <Pin className="h-3 w-3 fill-current" />
+                        </span>
+                      )}
                       {isVideo && (
                         <span className="rounded-full bg-black/60 p-1 text-white">
                           <Play className="h-3 w-3" fill="white" />
