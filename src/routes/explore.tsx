@@ -129,11 +129,12 @@ function Explore() {
           placeholder="Search creators, topics, posts, places…"
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/35"
         />
+        {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"><X className="h-4 w-4" /></button>}
       </label>
       <div className="-mx-1 mb-4 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(["All", "Reels", "Videos", "Entertainment", "Comedy", "Education", "News", "Creators", "Posts", "Collabs", "Places"] as const).map((t) => (
           <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}
-            className={`shrink-0 snap-start rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${tab === t ? "border-violet-400/50 bg-violet-500/20 text-violet-100 shadow-sm shadow-violet-950/30" : "border-white/10 bg-[#14141B] text-white/65 hover:border-white/20 hover:text-white"}`}>
+            className={`shrink-0 snap-start rounded-full border px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#09090b] ${tab === t ? "border-violet-400/50 bg-violet-500/20 text-violet-100 shadow-sm shadow-violet-950/30" : "border-white/10 bg-[#14141B] text-white/65 hover:border-white/20 hover:text-white"}`}>
             {t === "All" ? "For You" : t}
           </button>
         ))}
