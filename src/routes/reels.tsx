@@ -15,6 +15,7 @@ import { SponsoredBoostReel } from "@/components/nexora/SponsoredBoostReel";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { CaptionText } from "@/components/nexora/CaptionExperience";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
+import { isDoubleTap, shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
 
 type ComedyReelVideo = { provider_id: string; match_label: string; source_name: string; thumbnail_url: string | null; video_url: string; published_at: string };
 
@@ -59,10 +60,19 @@ function Reels() {
   const [commentsReelId, setCommentsReelId] = useState<string | null>(null);
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [savingOfflineId, setSavingOfflineId] = useState<string | null>(null);
+  const [heartBurstReelId, setHeartBurstReelId] = useState<string | null>(null);
+  const tapTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const heartBurstTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const lastTapAtRef = useRef<number | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
   const qualifiedViewsRef = useRef(new Set<string>());
+  useEffect(() => () => {
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    if (heartBurstTimerRef.current !== null) window.clearTimeout(heartBurstTimerRef.current);
+  }, []);
+
   useEffect(() => {
     const channel = supabase
       .channel(`reels-engagement-counts-${user?.id ?? "guest"}`)
@@ -260,6 +270,38 @@ function Reels() {
     if (typeof data === "number") setLikeCounts((current) => ({ ...current, [postId]: data }));
   }
 
+  function handleReelMediaTap(postId: string, video: HTMLVideoElement) {
+    const now = Date.now();
+    if (isDoubleTap(lastTapAtRef.current, now)) {
+      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      lastTapAtRef.current = null;
+      if (shouldLikeOnDoubleTap(liked.includes(postId))) void toggleLike(postId);
+      setHeartBurstReelId(postId);
+      if (heartBurstTimerRef.current !== null) window.clearTimeout(heartBurstTimerRef.current);
+      heartBurstTimerRef.current = window.setTimeout(() => {
+        setHeartBurstReelId((current) => current === postId ? null : current);
+        heartBurstTimerRef.current = null;
+      }, 650);
+      return;
+    }
+
+    lastTapAtRef.current = now;
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = window.setTimeout(() => {
+      tapTimerRef.current = null;
+      lastTapAtRef.current = null;
+      if (video.paused) {
+        video.muted = false;
+        setIsMuted(false);
+        videoRefs.current.forEach((reelVideo) => { reelVideo.muted = false; });
+        void video.play().catch(() => setPlayBlockedId(postId));
+      } else {
+        video.pause();
+      }
+    }, 320);
+  }
+
   async function shareReel(postId: string, caption: string | null) {
     const url = `${window.location.origin}/reels?post=${postId}`;
     try {
@@ -397,18 +439,15 @@ function Reels() {
                   watchProgressRef.current.set(item.id, state);
                 }}
                 onTimeUpdate={(event) => trackReelWatch(item.id, event.currentTarget)}
-                onClick={(event) => {
-                  const video = event.currentTarget;
-                  if (video.paused) {
-                    video.muted = false;
-                    setIsMuted(false);
-                    videoRefs.current.forEach((reelVideo) => { reelVideo.muted = false; });
-                    void video.play().catch(() => setPlayBlockedId(item.id));
-                  } else video.pause();
-                }}
+                onClick={(event) => handleReelMediaTap(item.id, event.currentTarget)}
                 className="h-full w-full object-contain"
               />
             ) : <p className="p-8 text-center">{item.caption}</p>}
+            {heartBurstReelId === item.id && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
+                <Heart className="h-20 w-20 animate-pop fill-pink-500 text-pink-500 drop-shadow-[0_4px_18px_rgba(236,72,153,0.65)]" />
+              </div>
+            )}
             <div className="absolute bottom-8 left-4 right-20 z-20 space-y-2 bg-gradient-to-t from-black/70 to-transparent pb-3 pt-10">
               <CreatorFollow ownerId={item.user_id} profile={creatorProfiles[item.user_id ?? ""]} isSelf={user?.id === item.user_id} />
               {user?.id && item.user_id === user.id && <Link to="/dashboard" search={{ postId: item.id }} className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-[11px] font-semibold"><BarChart3 className="h-3.5 w-3.5" /> Insights</Link>}
