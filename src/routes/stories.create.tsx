@@ -24,6 +24,8 @@ function CreateStory() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [caption, setCaption] = useState("");
+  const [channelShareName, setChannelShareName] = useState("");
+  const [channelShareMessageId, setChannelShareMessageId] = useState("");
   const [preview, setPreview] = useState("");
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState<StoryDraftSummary[]>([]);
@@ -43,6 +45,22 @@ function CreateStory() {
   const previewFilter = `brightness(${100 + editor.adjustments.brightness}%) contrast(${100 + editor.adjustments.contrast}%) saturate(${100 + editor.adjustments.saturation}%) sepia(${Math.max(0, editor.adjustments.warmth) / 100})`;
   const presetFilters: Record<StoryEditorState["filter"], string> = { original: "none", warm: "sepia(.28) saturate(1.15)", cool: "hue-rotate(12deg) saturate(.9)", mono: "grayscale(1)", vivid: "saturate(1.45) contrast(1.08)", fade: "contrast(.88) brightness(1.08) saturate(.8)" };
   const updateHiddenUserIds = useCallback((ids: string[]) => setEditor((current) => ({ ...current, hiddenUserIds: ids })), []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const channelUpdate = params.get("channelUpdate");
+    if (!channelUpdate) return;
+    const channelName = params.get("channelName") || "Broadcast Channel";
+    setChannelShareName(channelName);
+    setChannelShareMessageId(params.get("messageId") || "");
+    const trimmedUpdate = channelUpdate.trim();
+    if (trimmedUpdate.length > 500) {
+      setCaption(trimmedUpdate.slice(0, 497) + "…");
+      toast.info("The channel update was shortened to fit the 500-character Story caption limit.");
+    } else {
+      setCaption(trimmedUpdate);
+    }
+  }, []);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -287,6 +305,7 @@ function CreateStory() {
       <div className="min-w-0 flex-1"><h1 className="text-lg font-bold">Create a Story</h1><p className="text-xs text-muted-foreground">Your preview stays in view while you edit.</p></div>
       <Button type="button" size="sm" variant="outline" onClick={() => fileRef.current?.click()}><ImagePlus className="mr-1.5 h-4 w-4" />Media</Button>
     </header>
+    {channelShareName && <section className="mb-2 rounded-xl border border-violet-500/25 bg-violet-500/5 px-3 py-2.5"><p className="text-xs font-semibold text-violet-400">Sharing from {channelShareName}</p><p className="mt-1 text-[11px] text-muted-foreground">The channel update is preloaded as your Story caption. Add a photo or video, edit the caption, and choose your audience before publishing.</p>{channelShareMessageId && <p className="mt-1 text-[10px] text-muted-foreground">Original channel update remains unchanged.</p>}</section>}
     {drafts.length > 0 && <details className="mb-2 rounded-xl border px-3 py-2"><summary className="cursor-pointer list-none text-xs font-semibold">Saved Story drafts ({drafts.length})</summary><div className="mt-2 max-h-24 space-y-1 overflow-y-auto">{drafts.map((draft) => <div key={draft.id} className="flex items-center gap-2 rounded-lg bg-muted/40 p-2"><button type="button" onClick={() => void restoreDraft(draft)} className="min-w-0 flex-1 truncate text-left text-xs">{draft.caption || "Untitled Story"}</button><Button type="button" size="sm" variant="ghost" onClick={() => void removeDraft(draft)}>Delete</Button></div>)}</div></details>}
 
     <section className="relative mx-auto grid h-[min(47dvh,520px)] min-h-[260px] w-full place-items-center overflow-hidden rounded-3xl border bg-black/95">
