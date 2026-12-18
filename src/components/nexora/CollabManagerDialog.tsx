@@ -69,7 +69,7 @@ export function CollabManagerDialog({ postId, userId, open, onOpenChange }: { po
             <Button type="button" size="icon" variant="ghost" aria-label={`Remove @${member.handle || "collaborator"}`} onClick={() => void removeMember(member)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
           </div>)}
         </div>}
-        {remaining > 0 && <><CollabInvitePicker userId={userId} selectedIds={selectedIds} onChange={setSelectedIds} /><Button type="button" className="w-full" disabled={!selectedIds.length || selectedIds.length > remaining || saving} onClick={() => void sendInvites()}>{saving ? "Sending…" : `Send ${selectedIds.length || ""} invitation${selectedIds.length === 1 ? "" : "s"}`}</Button></>}
+        {remaining > 0 && <><CollabInvitePicker userId={userId} selectedIds={selectedIds} onChange={setSelectedIds} excludeIds={members.map((member) => member.collaborator_id)} /><Button type="button" className="w-full" disabled={!selectedIds.length || selectedIds.length > remaining || saving} onClick={() => void sendInvites()}>{saving ? "Sending…" : `Send ${selectedIds.length || ""} invitation${selectedIds.length === 1 ? "" : "s"}`}</Button></>}
         {remaining === 0 && <p className="text-xs text-muted-foreground">All five collaborator slots are currently in use. Remove a pending or accepted collaborator to invite someone else.</p>}
       </div>
     </DialogContent>
