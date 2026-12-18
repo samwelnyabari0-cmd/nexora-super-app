@@ -19,7 +19,10 @@ ALTER TABLE public.channel_messages
        AND media_storage_provider = 'r2'
        AND media_storage_key IS NOT NULL
        AND media_storage_key LIKE sender_id::text || '/channels/%'
-       AND media_content_type IS NOT NULL)
+       AND media_content_type IS NOT NULL
+       AND ((media_type = 'image' AND media_content_type LIKE 'image/%')
+         OR (media_type = 'video' AND media_content_type LIKE 'video/%')
+         OR (media_type = 'audio' AND media_content_type LIKE 'audio/%')))
     );
 
 CREATE INDEX IF NOT EXISTS channel_messages_media_idx
