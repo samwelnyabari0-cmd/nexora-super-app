@@ -183,6 +183,8 @@ function Notifications() {
       return;
     }
     const readAt = new Date().toISOString();
+    const { error: noticeError } = await (supabase as any).from("notifications").update({ read_at: readAt }).eq("recipient_id", user.id).eq("post_id", postId).eq("kind", "collab_invite").is("read_at", null);
+    if (noticeError) console.warn("Collaboration response saved, but notification could not be marked read:", noticeError);
     setRemoteNotices((items) => items.map((item) => item.post_id === postId && item.kind === "collab_invite" ? { ...item, read_at: readAt } : item));
     setRemoteUnreadCount((count) => Math.max(0, count - 1));
     toast.success(status === "accepted" ? "You joined the collaboration." : "Invitation declined.");
