@@ -138,27 +138,29 @@ const CHANNEL_UPLOAD_TYPES = new Set([
 ]);
 
 export type ChannelMediaType = "image" | "video" | "audio";
+type ChannelMediaContentType = "image/jpeg" | "image/png" | "image/webp" | "image/avif" | "video/mp4" | "video/webm" | "video/quicktime" | "audio/webm" | "audio/mp4" | "audio/ogg" | "audio/mpeg";
 
 export async function uploadR2ChannelMediaFile(
   channelId: string,
   file: File,
   onProgress: (loaded: number, total: number) => void,
 ) {
-  const contentType = file.type.split(";")[0].trim().toLowerCase();
-  if (!CHANNEL_UPLOAD_TYPES.has(contentType)) {
+  const normalizedContentType = file.type.split(";")[0].trim().toLowerCase();
+  if (!CHANNEL_UPLOAD_TYPES.has(normalizedContentType)) {
     throw new Error("This file format is not supported. Use JPG, PNG, WebP, AVIF, MP4, WebM, MOV, or a supported audio recording.");
   }
   if (file.size <= 0) throw new Error("The selected media file is empty.");
+  const contentType = normalizedContentType as ChannelMediaContentType;
   const mediaType: ChannelMediaType = contentType.startsWith("image/")
     ? "image"
     : contentType.startsWith("video/") ? "video" : "audio";
   const signed = await createR2ChannelMediaUploadUrl({
-    data: { channelId, contentType: contentType as Parameters<typeof createR2ChannelMediaUploadUrl>[0]["data"]["contentType"], size: file.size },
+    data: { channelId, contentType, size: file.size },
   });
   try {
     await uploadFileWithProgress(signed.uploadUrl, file, signed.uploadHeaders, onProgress);
     const verified = await verifyR2ChannelMediaUpload({
-      data: { key: signed.key, contentType: contentType as Parameters<typeof verifyR2ChannelMediaUpload>[0]["data"]["contentType"], size: file.size },
+      data: { key: signed.key, contentType, size: file.size },
     });
     if (!verified.verified) throw new Error("Channel media upload could not be verified.");
     return { provider: "r2" as const, key: verified.key, contentType, mediaType, size: file.size };
