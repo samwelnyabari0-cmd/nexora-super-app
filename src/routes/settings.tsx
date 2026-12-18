@@ -211,7 +211,7 @@ function Settings() {
   const openReports = savedReports.filter((report) => !["resolved", "closed", "reviewed", "actioned"].includes(report.status.toLowerCase())).length;
 
   const preferenceGroups: { title: string; fields: { key: keyof Preferences; label: string; icon: LucideIcon; terms: string[] }[] }[] = [
-    { title: "Profile & visibility", fields: [{ key: "privateProfile", label: "Private profile", icon: LockKeyhole, terms: ["private", "profile", "visibility"] }, { key: "allowMessages", label: "Allow composing messages", icon: MessageCircle, terms: ["messages", "direct messages", "privacy"] }] },
+    { title: "Profile & visibility", fields: [{ key: "privateProfile", label: "Private profile", icon: LockKeyhole, terms: ["private", "profile", "visibility"] }] },
     { title: "Notifications", fields: [{ key: "activityNotices", label: "Activity notifications", icon: Bell, terms: ["notifications", "activity", "alerts"] }] },
     { title: "Accessibility & display", fields: [{ key: "largeText", label: "Larger text", icon: Accessibility, terms: ["accessibility", "text", "display"] }, { key: "reduceMotion", label: "Reduce motion", icon: Eye, terms: ["motion", "animation", "accessibility"] }, { key: "highContrast", label: "Higher contrast", icon: Settings2, terms: ["contrast", "accessibility", "display"] }] },
   ];
