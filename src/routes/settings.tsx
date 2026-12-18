@@ -165,7 +165,10 @@ function Settings() {
   function updatePreference(key: keyof Preferences, value: boolean) {
     setPreferences((current) => {
       const next = { ...current, [key]: value };
-      if (user) void (supabase as any).from("profiles").upsert({ id: user.id, settings: next });
+      if (user) void (async () => {
+        const { data } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
+        await (supabase as any).from("profiles").update({ settings: { ...(data?.settings ?? {}), ...next, dm_privacy: dmPrivacy } }).eq("id", user.id);
+      })();
       return next;
     });
   }
