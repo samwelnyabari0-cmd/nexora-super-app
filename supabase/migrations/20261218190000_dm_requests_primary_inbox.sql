@@ -40,6 +40,17 @@ create policy "DM participants can read conversation metadata"
 
 grant select on public.dm_conversations to authenticated;
 
+-- Keep request counts and accept/decline state in sync across devices.
+do $
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'dm_conversations'
+  ) then
+    alter publication supabase_realtime add table public.dm_conversations;
+  end if;
+end $;
+
 -- Pending request previews are readable, but recipients cannot create delivery/read receipts
 -- until they accept the request.
 drop policy if exists messages_recipient_update_receipts on public.direct_messages;
