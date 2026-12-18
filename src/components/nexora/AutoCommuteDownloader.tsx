@@ -17,6 +17,8 @@ export function AutoCommuteDownloader({
   userId, likedIds, items, triggerId, contentType, loadMediaUrl,
 }: Props) {
   const handledTriggers = useRef(new Set<string>());
+  const itemsRef = useRef(items);
+  useEffect(() => { itemsRef.current = items; }, [items]);
 
   useEffect(() => {
     if (!userId || !triggerId || handledTriggers.current.has(triggerId)) return;
@@ -47,7 +49,7 @@ export function AutoCommuteDownloader({
           .map((row: { pillar: string | null }) => row.pillar)
           .filter((pillar: string | null): pillar is string => Boolean(pillar)))];
         const candidates = rankCommuteCandidates(
-          items.filter((item) => item.id !== triggerId && item.content_type === contentType),
+          itemsRef.current.filter((item) => item.id !== triggerId && item.content_type === contentType),
           likedPillars,
           watchedIds,
           savedIds,
@@ -75,7 +77,7 @@ export function AutoCommuteDownloader({
     })();
 
     return () => { cancelled = true; };
-  }, [userId, triggerId, likedIds, items, contentType, loadMediaUrl]);
+  }, [userId, triggerId, likedIds, contentType, loadMediaUrl]);
 
   return null;
 }
