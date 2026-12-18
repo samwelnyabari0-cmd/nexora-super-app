@@ -92,13 +92,19 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (error) { toast.error("Channel posts could not be loaded: " + error.message); return; }
     const rows = (data ?? []) as Message[];
     const mediaRows = rows.filter((row) => row.media_storage_key);
-    const signedBatches = await Promise.all(
-      Array.from({ length: Math.ceil(mediaRows.length / 50) }, (_, index) =>
-        getChannelMediaPlaybackUrls({ data: { messageIds: mediaRows.slice(index * 50, index * 50 + 50).map((row) => row.id) } })
-      ),
-    );
     const signedById = new Map<string, string | null>();
-    signedBatches.forEach((batch) => batch.media.forEach((item) => signedById.set(item.messageId, item.url)));
+    if (mediaRows.length) {
+      try {
+        const signedBatches = await Promise.all(
+          Array.from({ length: Math.ceil(mediaRows.length / 50) }, (_, index) =>
+            getChannelMediaPlaybackUrls({ data: { messageIds: mediaRows.slice(index * 50, index * 50 + 50).map((row) => row.id) } })
+          ),
+        );
+        signedBatches.forEach((batch) => batch.media.forEach((item) => signedById.set(item.messageId, item.url)));
+      } catch (mediaError) {
+        console.warn("[NEXORA channel media] Playback signing failed", mediaError);
+      }
+    }
     const rowsWithPlayback = rows.map((row) => ({
       ...row,
       media_playback_url: row.media_storage_key ? signedById.get(row.id) ?? null : null,
