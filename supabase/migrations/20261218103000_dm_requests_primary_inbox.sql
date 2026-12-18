@@ -298,6 +298,15 @@ begin
     raise exception 'Direct message participants cannot be changed.';
   end if;
 
+  if auth.uid() = old.sender_id and exists (
+    select 1 from public.dm_conversations c
+    where c.participant_a = least(old.sender_id, old.recipient_id)
+      and c.participant_b = greatest(old.sender_id, old.recipient_id)
+      and c.status = 'pending'
+  ) and (to_jsonb(new) - 'deleted_at') is distinct from (to_jsonb(old) - 'deleted_at') then
+    raise exception 'You cannot edit a message request until the recipient accepts it.';
+  end if;
+
   if auth.uid() = old.recipient_id
     and (to_jsonb(new) - 'delivered_at' - 'seen_at')
       is distinct from (to_jsonb(old) - 'delivered_at' - 'seen_at') then
