@@ -10,6 +10,7 @@ type Channel = { id: string; owner_id: string; name: string; description: string
 type Message = { id: string; channel_id: string; sender_id: string; body: string; media_url: string | null; message_type: "update" | "poll"; poll_options: string[] | null; created_at: string };
 type Vote = { id: string; message_id: string; user_id: string; option_index: number };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
+type SeenInsight = { message_id: string; seen_count: number; member_count: number };
 
 const REACTIONS = ["❤️", "👏", "😂", "🔥", "💯"];
 
@@ -23,6 +24,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const [messages, setMessages] = useState<Message[]>([]);
   const [votes, setVotes] = useState<Vote[]>([]);
   const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [seenInsights, setSeenInsights] = useState<SeenInsight[]>([]);
   const [body, setBody] = useState("");
   const [pollOptions, setPollOptions] = useState(["", ""]);
   const [composerMode, setComposerMode] = useState<"update" | "poll">("update");
@@ -75,13 +77,13 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     const rows = (data ?? []) as Message[];
     setMessages(rows);
     const ids = rows.map((row) => row.id);
-    if (!ids.length) { setVotes([]); setReactions([]); return; }
-    const [voteResult, reactionResult] = await Promise.all([
+    if (!ids.length) { setVotes([]); setReactions([]); setSeenInsights([]); return; }
+    const [voteResult, reactionResult, seenResult] = await Promise.all([
       (supabase as any).from("channel_poll_votes").select("id,message_id,user_id,option_index").in("message_id", ids),
       (supabase as any).from("channel_message_reactions").select("id,message_id,user_id,emoji").in("message_id", ids),
     ]);
     if (!voteResult.error) setVotes((voteResult.data ?? []) as Vote[]);
-    if (!reactionResult.error) setReactions((reactionResult.data ?? []) as Reaction[]);
+    if (!reactionResult.error) setReactions((reactionResult.data ?? []) as Reaction[]);\n    if (!seenResult.error) setSeenInsights((seenResult.data ?? []) as SeenInsight[]);
   }, [channelId]);
 
   useEffect(() => { setLoading(true); void load(); }, [load]);
@@ -354,7 +356,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
               <div className="flex min-w-0 items-center gap-1 overflow-x-auto">
                 {REACTIONS.map((emoji) => { const count = reactions.filter((reaction) => reaction.message_id === message.id && reaction.emoji === emoji).length; const mine = reactions.some((reaction) => reaction.message_id === message.id && reaction.user_id === user?.id && reaction.emoji === emoji); return <button key={emoji} type="button" onClick={() => void react(message.id, emoji)} disabled={!joined} title={!joined ? "Join this channel to react" : "React"} aria-pressed={mine} className={"inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] " + (mine ? "border-violet-500 bg-violet-500/10" : "border-border/60 bg-background/70")}>{emoji}{count > 0 ? " " + count : ""}</button>; })}
               </div>
-              <div className="flex shrink-0 items-center gap-1">{owner && message.message_type === "update" && <button type="button" aria-label="Share update to Story" title="Share to Story" onClick={() => shareUpdateToStory(message)} className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[9px] font-semibold text-violet-400 hover:bg-violet-500/10"><Share2 className="h-3 w-3" />Story</button>}<time className="text-[9px] text-muted-foreground">{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{(owner || message.sender_id === user?.id) && <button type="button" aria-label="Delete update" title="Delete update" disabled={deletingMessageId === message.id} onClick={() => void deleteMessage(message)} className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>}</div>
+              <div className="flex shrink-0 items-center gap-1">{owner && message.message_type === "update" && <button type="button" aria-label="Share update to Story" title="Share to Story" onClick={() => shareUpdateToStory(message)} className="inline-flex h-6 items-center gap-1 rounded-full px-1.5 text-[9px] font-semibold text-violet-400 hover:bg-violet-500/10"><Share2 className="h-3 w-3" />Story</button>}<time className="text-[9px] text-muted-foreground">{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>{owner && <span className="text-[9px] text-muted-foreground">{seenInsights.find((item) => item.message_id === message.id)?.seen_count ?? 0} seen</span>}{(owner || message.sender_id === user?.id) && <button type="button" aria-label="Delete update" title="Delete update" disabled={deletingMessageId === message.id} onClick={() => void deleteMessage(message)} className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"><Trash2 className="h-3 w-3" /></button>}</div>
             </div>
           </article>;
         }) : <div className="grid min-h-full place-content-center py-8 text-center"><Megaphone className="mx-auto mb-2 h-7 w-7 text-muted-foreground" /><p className="text-sm font-medium">No updates yet</p><p className="mt-1 text-xs text-muted-foreground">{owner ? "Publish your first update or poll below." : "The creator's posts will appear here."}</p></div>}
