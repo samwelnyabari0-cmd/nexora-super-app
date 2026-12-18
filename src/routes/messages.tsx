@@ -90,6 +90,7 @@ type ChannelInboxConversation = {
   avatarIcon: string | null;
   lastMessage: string;
   lastMessageAt: string;
+  unreadCount: number;
 };
 export const Route = createFileRoute("/messages")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -493,8 +494,15 @@ function Messages() {
       ]);
       const latestByChannel = new Map<string, any>();
       for (const message of channelMessages ?? []) if (!latestByChannel.has(message.channel_id)) latestByChannel.set(message.channel_id, message);
+      const membershipByChannel = new Map(channelMemberships.map((row: any) => [row.channel_id, row]));
       const rows = (channelRows ?? []).map((channel: any) => {
         const latest = latestByChannel.get(channel.id);
+        const membership: any = membershipByChannel.get(channel.id);
+        const unreadCount = (channelMessages ?? []).filter((message: any) =>
+          message.channel_id === channel.id &&
+          message.sender_id !== user.id &&
+          new Date(message.created_at).getTime() > new Date(membership?.last_read_at ?? 0).getTime()
+        ).length;
         return {
           channelId: channel.id,
           name: channel.name,
@@ -502,6 +510,7 @@ function Messages() {
           avatarIcon: channel.avatar_icon ?? "📣",
           lastMessage: latest?.body ?? "No updates yet",
           lastMessageAt: latest?.created_at ?? channel.created_at,
+          unreadCount,
         } as ChannelInboxConversation;
       }).sort((a: ChannelInboxConversation, b: ChannelInboxConversation) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
       if (!cancelled) setChannelInbox(rows);
@@ -1422,7 +1431,8 @@ if (!recipient && !group) {
           {visibleChannelInbox.map((channel) => (
             <Link key={channel.channelId} to="/channels/$channelId" params={{ channelId: channel.channelId }} className="flex items-center gap-3 rounded-xl border bg-card p-3 transition hover:bg-muted/50">
               <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-300">{channel.avatarUrl ? <img src={channel.avatarUrl} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatarIcon || "📣"}</span>}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{channel.name}</span><span className="block truncate text-xs text-muted-foreground">{channel.lastMessage}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{channel.name}</span><span className="block truncate text-xs text-muted-foreground">{channel.unreadCount > 0 ? `${channel.unreadCount} new updates · ` : ""}{channel.lastMessage}</span></span>
+              {channel.unreadCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{channel.unreadCount > 99 ? "99+" : channel.unreadCount}</span>}
               <Radio className="h-4 w-4 shrink-0 text-violet-400" />
             </Link>
           ))}
