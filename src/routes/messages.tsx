@@ -189,6 +189,27 @@ function Messages() {
   useEffect(() => {
     setDmConversationStatus(null);
   }, [recipient]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const channel = supabase.channel(`dm-request-state-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "dm_conversations" }, (payload: any) => {
+        const row = payload.new;
+        if (!row?.id) return;
+        if (recipient) {
+          const a = [user.id, recipient].sort()[0];
+          const b = [user.id, recipient].sort()[1];
+          if (row.participant_a === a && row.participant_b === b) {
+            setDmConversationStatus(row.status ?? null);
+            setRefresh((value) => value + 1);
+          }
+        } else {
+          setRefresh((value) => value + 1);
+        }
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user?.id, recipient]);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   useEffect(() => {
     const timers = messages.flatMap((message) => {
