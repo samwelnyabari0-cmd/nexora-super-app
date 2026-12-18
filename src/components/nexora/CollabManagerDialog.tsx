@@ -8,7 +8,7 @@ import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 
 type Membership = { id: string; collaborator_id: string; status: "pending" | "accepted" | "declined"; handle: string | null; display_name: string | null; avatar_url: string | null };
 
-export function CollabManagerDialog({ postId, userId, open, onOpenChange }: { postId: string; userId: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function CollabManagerDialog({ postId, userId, open, onOpenChange, onChanged }: { postId: string; userId: string; open: boolean; onOpenChange: (open: boolean) => void; onChanged?: () => void }) {
   const [members, setMembers] = useState<Membership[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -44,6 +44,7 @@ export function CollabManagerDialog({ postId, userId, open, onOpenChange }: { po
     setSaving(false);
     if (error) { toast.error(error.message.includes("five collaborators") ? "This post already has five pending or accepted collaborators." : "Could not send collaboration invitations."); return; }
     setSelectedIds([]);
+    onChanged?.();
     toast.success("Collaboration invitations sent.");
     await refresh();
   }
@@ -51,6 +52,7 @@ export function CollabManagerDialog({ postId, userId, open, onOpenChange }: { po
     const { error } = await (supabase as any).from("user_media_post_collaborators").delete().eq("id", member.id).eq("post_id", postId);
     if (error) { toast.error("Could not remove this collaborator."); return; }
     setMembers((current) => current.filter((entry) => entry.id !== member.id));
+    onChanged?.();
     toast.success("Collaborator removed.");
   }
   return <Dialog open={open} onOpenChange={onOpenChange}>
