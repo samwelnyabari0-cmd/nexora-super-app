@@ -88,7 +88,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
 
   const loadMessages = useCallback(async () => {
     const { data, error } = await (supabase as any).from("channel_messages")
-      .select("id,channel_id,sender_id,body,media_url,message_type,poll_options,created_at")
+      .select("id,channel_id,sender_id,body,media_url,media_storage_provider,media_storage_key,media_content_type,media_type,message_type,poll_options,created_at")
       .eq("channel_id", channelId).order("created_at", { ascending: true }).limit(250);
     if (error) { toast.error("Channel posts could not be loaded: " + error.message); return; }
     const rows = (data ?? []) as Message[];
