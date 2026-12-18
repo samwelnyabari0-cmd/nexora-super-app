@@ -1348,7 +1348,7 @@ if (recipient === user.id) {
         p_budget: inquiryBudget.trim(), p_timeline: inquiryTimeline.trim(), p_notes: inquiryNotes.trim(),
       });
       if (inquiryError) { setError(inquiryError.message || "Could not submit your inquiry."); setSending(false); return; }
-      toast.success("Your structured inquiry was sent to Requests.");
+      toast.success("Your structured inquiry was submitted.");
       setSending(false);
       void navigate({ to: "/messages", search: { recipient: "", group: "", prompt: "", returnTo: "/profile" } });
       return;
