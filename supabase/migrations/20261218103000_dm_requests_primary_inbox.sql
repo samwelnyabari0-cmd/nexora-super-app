@@ -637,6 +637,9 @@ begin
     values (v_a, v_b, v_inquiry.sender_id, 'accepted', 'dm')
     on conflict (participant_a, participant_b)
     do update set status = 'accepted', updated_at = now();
+
+    insert into public.direct_messages (sender_id, recipient_id, body)
+    values (auth.uid(), v_inquiry.sender_id, 'I accepted your inquiry. We can chat here.');
   end if;
 
   return v_next;
