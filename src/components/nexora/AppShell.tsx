@@ -51,18 +51,20 @@ import { flushOfflineMessages } from "@/lib/offline-messages";
 import { getQueuedMessages } from "@/lib/offline-storage";
 
 const nav = [
+  // Core social destinations stay first so the mobile bar follows this same order.
   { to: "/", label: "Home", icon: Home },
   { to: "/explore", label: "Explore", icon: Compass },
-  { to: "/match-center", label: "Arena", icon: Gamepad2 },
   { to: "/reels", label: "Reels", icon: Clapperboard },
-  { to: "/create", label: "Create", icon: PlusSquare },
-  { to: "/videos", label: "Videos", icon: Video },
   { to: "/messages", label: "Messages", icon: MessageCircle },
+  { to: "/videos", label: "Videos", icon: Video },
+  { to: "/profile", label: "Profile", icon: User },
+  { to: "/create", label: "Create", icon: PlusSquare },
+  // NEXORA-native destinations remain available alongside the social experience.
+  { to: "/match-center", label: "Arena", icon: Gamepad2 },
   { to: "/ai", label: "AI", icon: Sparkles },
   { to: "/maps", label: "Maps", icon: MapPin },
   { to: "/watch", label: "Watch", icon: Tv },
   { to: "/wallet", label: "Wallet", icon: Wallet },
-  { to: "/profile", label: "Profile", icon: User },
   { to: "/hub", label: "Hub", icon: LayoutGrid },
   { to: "/calls", label: "Calls", icon: Phone },
   { to: "/clubs", label: "Squads", icon: Trophy },
@@ -73,9 +75,9 @@ const nav = [
   { to: "/saved", label: "Saved", icon: Bookmark },
   { to: "/settings", label: "Settings", icon: Settings },
   { to: "/help", label: "Help", icon: HelpCircle },
-] as const;
+] as const;as const;
 
-const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile"];
+export const mobileNav = ["/", "/explore", "/reels", "/messages", "/videos", "/profile", "/create"] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -378,13 +380,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                  "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition duration-200",
                   active
-                    ? "bg-sidebar-accent text-foreground"
+                    ? "bg-gradient-to-r from-violet-500/15 via-fuchsia-500/10 to-cyan-400/10 text-foreground shadow-sm ring-1 ring-inset ring-primary/15"
                     : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
                 )}
               >
-                <Icon className={cn("h-5 w-5 shrink-0", active && "text-accent")} aria-hidden />
+                <Icon className={cn("h-5 w-5 shrink-0", active && "text-primary drop-shadow-[0_0_8px_hsl(var(--primary)/0.45)]")} aria-hidden />
                 <span className="hidden lg:inline">{label}</span>
                 {to === "/messages" && unread > 0 && (
                   <span className="ml-auto hidden rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground lg:inline">
