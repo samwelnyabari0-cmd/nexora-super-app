@@ -486,18 +486,20 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       {owner && <button type="button" onClick={() => void deleteChannel()} aria-label="Delete channel" disabled={deleting} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-destructive/10"><Trash2 className="h-4 w-4 text-destructive" /></button>}
     </header>
 
-    <section className="flex shrink-0 items-center gap-3 rounded-xl border border-violet-500/20 bg-gradient-to-br from-violet-600/10 via-fuchsia-500/5 to-background px-3 py-2.5 text-left">
+    <section className="flex shrink-0 flex-wrap items-center gap-3 rounded-xl border border-violet-500/20 bg-gradient-to-br from-violet-600/10 via-fuchsia-500/5 to-background px-3 py-2.5 text-left">
       <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl border border-violet-400/30 bg-violet-500/15 text-2xl shadow-sm shadow-violet-950/10">
         {channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span>{channel.avatar_icon || "📣"}</span>}
       </div>
-      <div className="min-w-0 flex-1">\n      <h2 className="text-sm font-extrabold tracking-tight">{channel.name}</h2>
+      <div className="min-w-0 flex-1">
+      <h2 className="text-sm font-extrabold tracking-tight">{channel.name}</h2>
       <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted-foreground">{channel.description || "Creator updates and community announcements on Nexora."}</p>
       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] text-muted-foreground">
         <span className="inline-flex items-center gap-1">{channel.is_public ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"}</span>
         <span>·</span><span>{channel.allow_member_replies ? "Member replies on" : "Creator updates"}</span>
         {owner && <><span>·</span><span className="text-emerald-500">Your channel</span></>}
       </div>
-      </div>\n      <div className="mt-2 flex shrink-0 flex-wrap items-center justify-start gap-1.5">
+      </div>
+      <div className="mt-2 flex w-full flex-wrap items-center justify-start gap-1.5">
         <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => void copyChannelLink()}><Copy className="mr-1.5 h-3.5 w-3.5" />Copy link</Button>
         <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => void shareChannel()}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share</Button>
         <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => { setEditName(channel.name); setEditDescription(channel.description); setDetailsOpen(true); }}><Info className="mr-1.5 h-3.5 w-3.5" />Details</Button>
