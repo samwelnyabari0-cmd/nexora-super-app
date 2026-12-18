@@ -55,10 +55,10 @@ const nav = [
   { to: "/", label: "Home", icon: Home },
   { to: "/explore", label: "Explore", icon: Compass },
   { to: "/reels", label: "Reels", icon: Clapperboard },
-  { to: "/messages", label: "Messages", icon: MessageCircle },
-  { to: "/videos", label: "Videos", icon: Video },
-  { to: "/profile", label: "Profile", icon: User },
   { to: "/create", label: "Create", icon: PlusSquare },
+  { to: "/videos", label: "Videos", icon: Video },
+  { to: "/messages", label: "Messages", icon: MessageCircle },
+  { to: "/profile", label: "Profile", icon: User },
   // NEXORA-native destinations remain available alongside the social experience.
   { to: "/match-center", label: "Arena", icon: Gamepad2 },
   { to: "/ai", label: "AI", icon: Sparkles },
@@ -77,7 +77,7 @@ const nav = [
   { to: "/help", label: "Help", icon: HelpCircle },
 ] as const;
 
-export const mobileNav = ["/", "/explore", "/reels", "/messages", "/videos", "/profile", "/create"] as const;
+export const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
