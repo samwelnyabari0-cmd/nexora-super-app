@@ -134,13 +134,15 @@ function Notifications() {
     return () => { active = false; };
   }, [remoteNotices, actorProfiles, user?.id]);
   const collabPreviewIds = [...new Set(remoteNotices.filter((item) => item.kind === "collab_invite" && item.post_id).map((item) => item.post_id as string))];
+  const collabPreviewKey = collabPreviewIds.join(",");
   useEffect(() => {
     let active = true;
-    if (!collabPreviewIds.length) { setCollabPreviews({}); return; }
+    const ids = collabPreviewKey ? collabPreviewKey.split(",") : [];
+    if (!ids.length) { setCollabPreviews({}); return; }
     void (async () => {
       const { data, error } = await (supabase as any).from("user_media_posts")
         .select("id, media_url, media_storage_provider, media_storage_key, thumbnail_url, thumbnail_storage_provider, thumbnail_storage_key")
-        .in("id", collabPreviewIds);
+        .in("id", ids);
       if (error) { console.warn("Collaboration invitation previews unavailable:", error); return; }
       const previews = await Promise.all((data ?? []).map(async (post: any) => {
         const resolved = await resolvePostMediaPreview({
@@ -153,7 +155,7 @@ function Notifications() {
       if (active) setCollabPreviews(Object.fromEntries(previews));
     })();
     return () => { active = false; };
-  }, [collabPreviewIds.join(",")]);
+  }, [collabPreviewKey]);
 
   const notices = useMemo(() => {
     const remote: Notice[] = remoteNotices.map((item) => {
