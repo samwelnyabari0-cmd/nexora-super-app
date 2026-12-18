@@ -55,8 +55,7 @@ function Home() {
   const regularNewsStories = useMemo(() => newsStories.filter((story) => !story.video_url), [newsStories]);
   const newsVideoStories = useMemo(() => newsStories.filter((story) => Boolean(story.video_url)), [newsStories]);
   const [filter, setFilter] = useState("For you");
-  const [loading, setLoading] = useState(true);
-  const feedLoading = loading || app.postsLoading;
+  const feedLoading = app.postsLoading;
   const [people, setPeople] = useState<DirectoryPerson[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
@@ -129,12 +128,6 @@ function Home() {
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [user?.id]);
-
-  useEffect(() => {
-    setLoading(true);
-    const timer = window.setTimeout(() => setLoading(false), 250);
-    return () => window.clearTimeout(timer);
-  }, [filter]);
 
   const shown = useMemo(() => {
     const f = filter.toLowerCase();
