@@ -478,7 +478,7 @@ function Messages() {
 
   // Broadcast channels are first-class inbox threads for every joined member.
   const { data: channelMemberships, error: channelMembershipError } = await (supabase as any)
-    .from("channel_members").select("channel_id").eq("user_id", user.id);
+    .from("channel_members").select("channel_id,last_read_at,muted").eq("user_id", user.id);
   if (!cancelled) {
     if (channelMembershipError || !channelMemberships?.length) {
       setChannelInbox([]);
@@ -488,7 +488,7 @@ function Messages() {
         (supabase as any).from("channels")
           .select("id,name,avatar_url,avatar_icon,created_at").in("id", channelIds),
         (supabase as any).from("channel_messages")
-          .select("id,channel_id,body,created_at").in("channel_id", channelIds)
+          .select("id,channel_id,body,created_at,sender_id").in("channel_id", channelIds)
           .order("created_at", { ascending: false }),
       ]);
       const latestByChannel = new Map<string, any>();
