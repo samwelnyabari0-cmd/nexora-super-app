@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Share2, Trash2, Users, Settings2, BarChart3, X } from "lucide-react";
+import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Share2, Trash2, Users, Settings2, BarChart3, X, Pencil, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,6 +32,9 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const [deleting, setDeleting] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [liveStatus, setLiveStatus] = useState("CONNECTING");
   const [realtimeRetry, setRealtimeRetry] = useState(0);
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
@@ -241,6 +244,42 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     onBack();
   };
 
+  const saveChannelDetails = async () => {
+    if (!owner || !channel || savingSettings) return;
+    const name = editName.trim();
+    const description = editDescription.trim();
+    if (name.length < 2 || name.length > 60) { toast.error("Channel name must be 2–60 characters."); return; }
+    if (description.length > 240) { toast.error("Description must be 240 characters or fewer."); return; }
+    setSavingSettings(true);
+    const { error } = await (supabase as any).from("channels")
+      .update({ name, description }).eq("id", channel.id).eq("owner_id", user?.id);
+    setSavingSettings(false);
+    if (error) { toast.error("Channel details could not be saved: " + error.message); return; }
+    setChannel({ ...channel, name, description });
+    setDetailsOpen(false);
+    toast.success("Channel details updated.");
+  };
+
+  const shareChannel = async () => {
+    if (!channel) return;
+    const url = window.location.origin + "/channels/" + channel.id;
+    const shareData = { title: channel.name + " on Nexora", text: channel.description || "Follow this creator channel on Nexora.", url };
+    try {
+      if (navigator.share) await navigator.share(shareData);
+      else { await navigator.clipboard.writeText(url); toast.success("Channel link copied."); }
+    } catch (error) {
+      if (error instanceof Error && error.name !== "AbortError") toast.error("Could not share this channel.");
+    }
+  };
+
+  const copyChannelLink = async () => {
+    if (!channel) return;
+    if (!channel.is_public) { await copyInvite(); return; }
+    const url = window.location.origin + "/channels/" + channel.id;
+    try { await navigator.clipboard.writeText(url); toast.success("Channel link copied."); }
+    catch { setInviteUrl(url); toast.info("Channel link is shown below. Copy it manually."); }
+  };
+
   const shareUpdateToStory = (message: Message) => {
     if (!owner || message.message_type !== "update") return;
     const params = new URLSearchParams({
@@ -276,15 +315,25 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       {owner && <button type="button" onClick={() => void deleteChannel()} aria-label="Delete channel" disabled={deleting} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-destructive/10"><Trash2 className="h-4 w-4 text-destructive" /></button>}
     </header>
 
-    {channel.description && <p className="shrink-0 truncate px-1 text-[11px] text-muted-foreground">{channel.description}</p>}
-
-    {owner && <section className="shrink-0 flex items-center justify-between gap-3 rounded-xl border border-violet-500/20 bg-violet-500/5 px-3 py-2">
-      <div className="min-w-0">
-        <p className="flex items-center gap-1.5 text-[10px] font-medium text-emerald-500"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Your channel is active</p>
-        <h2 className="mt-0.5 text-xs font-bold">Nexora Channel</h2>
+    <section className="shrink-0 rounded-2xl border border-violet-500/20 bg-gradient-to-br from-violet-600/10 via-fuchsia-500/5 to-background px-4 py-5 text-center">
+      <div className="mx-auto grid h-16 w-16 place-items-center overflow-hidden rounded-2xl border border-violet-400/30 bg-violet-500/15 text-3xl shadow-lg shadow-violet-950/10">
+        {channel.avatar_url ? <img src={channel.avatar_url} alt="" className="h-full w-full object-cover" /> : <span>{channel.avatar_icon || "📣"}</span>}
       </div>
-      <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 px-3 text-xs" onClick={() => setSettingsOpen(true)}>Manage</Button>
-    </section>}
+      <h2 className="mt-3 text-lg font-extrabold tracking-tight">{channel.name}</h2>
+      <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted-foreground">{channel.description || "Creator updates and community announcements on Nexora."}</p>
+      <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1">{channel.is_public ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}{channel.is_public ? "Public channel" : "Private channel"}</span>
+        <span>·</span><span>{channel.allow_member_replies ? "Member replies on" : "Creator updates"}</span>
+        {owner && <><span>·</span><span className="text-emerald-500">Your channel</span></>}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => void copyChannelLink()}><Copy className="mr-1.5 h-3.5 w-3.5" />Copy link</Button>
+        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => void shareChannel()}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share</Button>
+        <Button type="button" size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setEditName(channel.name); setEditDescription(channel.description); setDetailsOpen(true); }}><Info className="mr-1.5 h-3.5 w-3.5" />Details</Button>
+        {owner && <Button type="button" size="sm" className="h-8 text-xs" onClick={() => { setEditName(channel.name); setEditDescription(channel.description); setDetailsOpen(true); }}><Pencil className="mr-1.5 h-3.5 w-3.5" />Rename</Button>}
+      </div>
+      {inviteUrl && <p className="mt-2 break-all text-[10px] text-muted-foreground">{inviteUrl}</p>}
+    </section>
 
     {!canViewUpdates ? <section className="shrink-0 rounded-2xl border bg-card p-5 text-center"><Users className="mx-auto mb-2 h-8 w-8 text-violet-400" /><h2 className="font-semibold">Join this channel</h2><p className="mt-1 text-xs text-muted-foreground">Join to receive creator updates and participate where replies are enabled.</p><Button className="mt-4" onClick={() => void join()} disabled={!user || !channel.is_public && !invite}>{channel.is_public ? "Join channel" : "Use invitation link"}</Button></section> : <>
       <section ref={streamRef} className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y rounded-2xl border bg-card/50 p-2.5" aria-label="Channel updates">
@@ -323,6 +372,17 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
         {sending && <p className="text-[10px] text-muted-foreground">Publishing…</p>}
       </form> : <p className="shrink-0 rounded-xl border p-2 text-center text-[11px] text-muted-foreground">Member replies are off. The creator can enable them in Channel settings.</p>}
     </>}
+
+    {detailsOpen && <div className="fixed inset-0 z-[75] flex items-end justify-center bg-black/70 p-0" role="presentation" onClick={() => setDetailsOpen(false)}>
+      <section role="dialog" aria-modal="true" aria-labelledby="channel-details-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-2xl space-y-3 rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
+        <div className="flex items-center justify-between border-b pb-3"><div><h2 id="channel-details-title" className="text-sm font-bold">Channel details</h2><p className="text-xs text-muted-foreground">Update the name and description shown to members.</p></div><button type="button" onClick={() => setDetailsOpen(false)} aria-label="Close details" className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"><X className="h-4 w-4" /></button></div>
+        {owner ? <form onSubmit={(event) => { event.preventDefault(); void saveChannelDetails(); }} className="space-y-3">
+          <label className="block text-xs font-medium">Channel name<input value={editName} onChange={(event) => setEditName(event.target.value)} minLength={2} maxLength={60} required className="mt-1 w-full rounded-xl border bg-background px-3 py-2.5 text-sm" /></label>
+          <label className="block text-xs font-medium">Description<textarea value={editDescription} onChange={(event) => setEditDescription(event.target.value)} maxLength={240} rows={3} className="mt-1 w-full resize-none rounded-xl border bg-background px-3 py-2.5 text-sm" /></label>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setDetailsOpen(false)}>Cancel</Button><Button type="submit" disabled={savingSettings || editName.trim().length < 2}>{savingSettings ? "Saving…" : "Save changes"}</Button></div>
+        </form> : <div className="space-y-2"><p className="text-base font-semibold">{channel.name}</p><p className="text-sm text-muted-foreground">{channel.description || "No description provided."}</p><p className="text-xs text-muted-foreground">{channel.is_public ? "Public" : "Private"} · {channel.allow_member_replies ? "Member replies enabled" : "Creator-only updates"}</p></div>}
+      </section>
+    </div>}
 
     {settingsOpen && (owner || joined) && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0" role="presentation" onClick={() => setSettingsOpen(false)}>
       <section role="dialog" aria-modal="true" aria-labelledby="channel-settings-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-2xl space-y-3 rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
