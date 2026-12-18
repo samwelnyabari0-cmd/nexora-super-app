@@ -874,7 +874,7 @@ if (loading) {
               </a>
             )}
         {!owner && (
-          <div className="grid grid-cols-[1fr_1fr_40px] gap-2">
+          <div className={`grid ${profile.settings?.dm_privacy === "off" ? "grid-cols-[1fr_40px]" : "grid-cols-[1fr_1fr_40px]"} gap-2`}>
             <Button
               size="sm"
               className="h-9 bg-indigo-600 text-xs hover:bg-indigo-500"
@@ -883,7 +883,7 @@ if (loading) {
             >
               {!user ? "Sign in to follow" : graph.isFollowing ? "Following" : graph.isPending ? "Requested · Cancel request" : "Follow"}
             </Button>
-            <Button
+            {profile.settings?.dm_privacy !== "off" && <Button
               asChild
               size="sm"
               variant="outline"
@@ -899,9 +899,9 @@ if (loading) {
                 }}
               >
                 <MessageCircle className="mr-1.5 h-4 w-4" />
-                Message
+                {graph.isFollowing ? "Message" : "Request"}
               </Link>
-            </Button>
+            </Button>}
             <Button
               type="button"
               size="icon"
@@ -929,7 +929,7 @@ if (loading) {
             </Button>
           </div>
         )}
-        {!owner && (profile.account_type === "creator" || profile.account_type === "business") && (
+        {!owner && profile.settings?.dm_privacy !== "off" && (profile.account_type === "creator" || profile.account_type === "business") && (
           <div className="flex flex-wrap gap-2" aria-label="Quick message prompts">
             {([{ label: "Ask about rates", intent: "rates" as const }, { label: "Get more details", intent: "details" as const }, { label: "Collaboration", intent: "collab" as const }]).map(({ label, intent }) => (
               <Link
