@@ -1420,6 +1420,9 @@ if (recipient === user.id) {
     }
 
     if (result.error) {
+      if (startedConversationId) {
+        await (supabase as any).rpc("cancel_empty_dm_request", { p_conversation_id: startedConversationId });
+      }
       setMessages((current) => current.filter((message) => message.id !== optimisticId));
       setMediaUrls((current) => {
         const next = { ...current };
