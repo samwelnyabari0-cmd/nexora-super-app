@@ -81,6 +81,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   useEffect(() => { setLoading(true); void load(); }, [load]);
   useEffect(() => {
     if (!canViewUpdates) return;
+    if (joined && user?.id) void (supabase as any).rpc("mark_channel_read", { p_channel_id: channelId });
     void loadMessages();
     // Postgres Changes uses a public topic; private:true requires separate realtime.messages authorization policies.
     const realtime = supabase.channel("nexora-channel-" + channelId)
@@ -279,7 +280,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
         {owner && <><div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Enable replies</p><p className="text-xs text-muted-foreground">Allow members to reply to your updates.</p></div><Button size="sm" variant={channel.allow_member_replies ? "default" : "outline"} disabled={savingSettings} onClick={() => void toggleReplies()}>{savingSettings ? "Saving…" : channel.allow_member_replies ? "Replies on" : "Replies off"}</Button></div>
         <div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Channel visibility</p><p className="text-xs text-muted-foreground">{channel.is_public ? "Public channel · updates visible to everyone" : "Private channel · invitation required for new members"}</p></div><Button size="sm" variant={channel.is_public ? "outline" : "default"} disabled={savingSettings} onClick={() => void toggleVisibility()}>{savingSettings ? "Saving…" : channel.is_public ? <><Lock className="mr-1 h-3.5 w-3.5" />Make private</> : <><Globe className="mr-1 h-3.5 w-3.5" />Make public</>}</Button></div>
         {!channel.is_public && <div className="border-t pt-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
-        </> }
+        </>}
         {owner && <div className="border-t pt-3"><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void deleteChannel()}><Trash2 className="mr-1.5 h-4 w-4" />{deleting ? "Deleting…" : "Delete channel"}</Button></div>
       </section>
     </div>}
