@@ -688,6 +688,11 @@ export const releaseR2ChannelMediaUpload = createServerFn({ method: "POST" })
   .validator((input: unknown) => releaseChannelUploadSchema.parse(input))
   .handler(async ({ data, context }) => {
     if (!isValidR2ChannelObjectKey(context.userId, data.key)) throw new Error("Invalid channel media object key.");
+    // This endpoint is only for abandoned composer uploads, never published message media.
+    const { data: referenced, error: referenceError } = await (context.supabase as any)
+      .from("channel_messages").select("id").eq("media_storage_key", data.key).maybeSingle();
+    if (referenceError) throw new Error("Could not verify whether this upload is already published.");
+    if (referenced) throw new Error("Published channel media cannot be released as an abandoned upload.");
     const { client, bucket } = getR2MediaConfig();
     const deleted = await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: data.key })).then(() => true).catch(() => false);
     await (context.supabase as any).rpc("release_daily_media_upload", { p_object_key: data.key });
