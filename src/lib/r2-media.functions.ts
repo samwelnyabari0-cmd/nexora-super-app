@@ -725,3 +725,32 @@ export const createR2ChannelMediaPlaybackUrls = createServerFn({ method: "POST" 
     }));
     return { media, expiresInSeconds: 900 };
   });
+
+
+export const createPublicR2ChannelMediaPlaybackUrls = createServerFn({ method: "POST" })
+  .validator((input: unknown) => channelPlaybackSchema.parse(input))
+  .handler(async ({ data }) => {
+    // Anonymous RLS can return only messages from public channels.
+    const publicSupabase = createPublicSupabaseClient();
+    const { data: messages, error } = await (publicSupabase as any)
+      .from("channel_messages")
+      .select("id,sender_id,media_storage_provider,media_storage_key,media_content_type,media_type")
+      .in("id", data.messageIds)
+      .not("media_storage_key", "is", null);
+    if (error) throw new Error("Public channel media access could not be checked.");
+    const { client, bucket } = getR2MediaConfig();
+    const media = await Promise.all((messages ?? []).map(async (message: any) => {
+      const key = message.media_storage_key;
+      if (message.media_storage_provider !== "r2" || typeof key !== "string" || !isValidR2ChannelObjectKey(message.sender_id, key)) {
+        throw new Error("Public channel media reference is invalid.");
+      }
+      try {
+        await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+      } catch {
+        return { messageId: message.id, url: null, mediaType: message.media_type, contentType: message.media_content_type };
+      }
+      const url = await getSignedUrl(client, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 900 });
+      return { messageId: message.id, url, mediaType: message.media_type, contentType: message.media_content_type };
+    }));
+    return { media, expiresInSeconds: 900 };
+  });
