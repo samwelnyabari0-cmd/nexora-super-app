@@ -1655,8 +1655,15 @@ if (!recipient && !group) {
           <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border bg-background py-3 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
         </div>
         <div className="flex gap-2" role="group" aria-label="Filter conversations">
-          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", `Requests${requestInbox.length + creatorInquiryInbox.length ? ` (${requestInbox.length + creatorInquiryInbox.length})` : ""}`]] as const).map(([value, label]) => (
-            <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-pressed={inboxFilter === value} className={`rounded-full px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}>{label}</button>
+          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", "Requests"]] as const).map(([value, label]) => (
+            <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-pressed={inboxFilter === value} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}>
+              {label}
+              {value === "requests" && requestInbox.length + creatorInquiryInbox.length > 0 && (
+                <span className={`inline-flex min-w-4 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${inboxFilter === value ? "bg-primary-foreground/20 text-primary-foreground" : "bg-background text-muted-foreground"}`}>
+                  {requestInbox.length + creatorInquiryInbox.length > 99 ? "99+" : requestInbox.length + creatorInquiryInbox.length}
+                </span>
+              )}
+            </button>
           ))}
         </div>
       </div>
