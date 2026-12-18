@@ -117,6 +117,16 @@ select participant_a, participant_b, initiator_id, status, 'dm', created_at, upd
 from classified
 on conflict (participant_a, participant_b) do nothing;
 
+-- Remove historical receipts from one-way conversations now classified as requests.
+update public.direct_messages m
+set delivered_at = null, seen_at = null
+where exists (
+  select 1 from public.dm_conversations c
+  where c.participant_a = least(m.sender_id, m.recipient_id)
+    and c.participant_b = greatest(m.sender_id, m.recipient_id)
+    and c.status = 'pending'
+);
+
 create or replace function public.enforce_dm_request_gate()
 returns trigger
 language plpgsql
