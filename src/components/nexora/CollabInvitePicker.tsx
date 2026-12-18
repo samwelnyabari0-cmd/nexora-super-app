@@ -26,14 +26,16 @@ export function CollabInvitePicker({
     if (!term) { setResults([]); return; }
     setLoading(true);
     setError("");
+    if (term.length < 2) {
+      setResults([]);
+      setLoading(false);
+      setError("Enter at least 2 characters to search.");
+      return;
+    }
+    // Use the privacy-aware directory RPC. Direct profiles SELECT is restricted
+    // by RLS to the signed-in user's own row, so it cannot power account search.
     const { data, error: searchError } = await (supabase as any)
-      .from("profiles")
-      .select("id, handle, display_name, avatar_url")
-      .neq("id", userId)
-      .eq("discoverable", true)
-      .ilike("handle", `%${term}%`)
-      .order("handle", { ascending: true })
-      .limit(12);
+      .rpc("search_directory", { q: term });
     setLoading(false);
     if (searchError) { setError("Could not search accounts. Please try again."); return; }
     setResults(((data ?? []) as Candidate[]).filter((candidate) => !excludeIds.includes(candidate.id)));
@@ -57,6 +59,9 @@ export function CollabInvitePicker({
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {loading && <p className="text-xs text-muted-foreground">Searching accounts…</p>}
       <div className="space-y-1">
+        {!loading && !error && query.trim().length >= 2 && results.length === 0 && (
+          <p className="px-2 py-3 text-xs text-muted-foreground">No discoverable accounts found. Check the handle and try again.</p>
+        )}
         {results.map((candidate) => {
           const selected = selectedIds.includes(candidate.id);
           const disabled = !selected && selectedIds.length >= 5;
