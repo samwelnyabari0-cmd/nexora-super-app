@@ -16,6 +16,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const { user } = useSession();
   const [channel, setChannel] = useState<Channel | null>(null);
   const [joined, setJoined] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [role, setRole] = useState("member");
   const [messages, setMessages] = useState<Message[]>([]);
   const [votes, setVotes] = useState<Vote[]>([]);
@@ -44,13 +45,14 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     if (error || !data) { toast.error(error?.message ?? "Channel not found or unavailable."); setLoading(false); return; }
     setChannel(data as Channel);
     const { data: member, error: memberError } = user?.id
-      ? await (supabase as any).from("channel_members").select("role").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle()
+      ? await (supabase as any).from("channel_members").select("role,muted").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle()
       : { data: null, error: null };
     if (memberError) toast.error("Membership could not be checked: " + memberError.message);
     const isOwner = Boolean(user?.id && data.owner_id === user.id);
     const isMember = Boolean(member) || isOwner;
     setJoined(isMember);
     setRole(isOwner ? "owner" : member?.role ?? "member");
+    setMuted(Boolean(member?.muted));
     if (user?.id && !isMember && invite) {
       const { error: joinError } = await (supabase as any).rpc("join_channel_with_invite", { p_channel_id: channelId, p_invite_code: invite });
       if (!joinError) { setJoined(true); setRole("member"); }
@@ -164,7 +166,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     toast.success(nextValue ? "Channel is now public." : "Channel is now private.");
   };
 
-  const toggleReplies = async () => {
+  const toggleMute = async () => {\n    if (!user?.id || !joined || savingSettings) return;\n    setSavingSettings(true);\n    const nextValue = !muted;\n    const { error } = await (supabase as any).from("channel_members").update({ muted: nextValue }).eq("channel_id", channelId).eq("user_id", user.id);\n    setSavingSettings(false);\n    if (error) { toast.error("Notification preference could not be saved: " + error.message); return; }\n    setMuted(nextValue);\n    toast.success(nextValue ? "Channel notifications muted." : "Channel notifications enabled.");\n  };\n\n  const toggleReplies = async () => {
     if (!owner || !channel || savingSettings) return;
     setSavingSettings(true);
     const nextValue = !channel.allow_member_replies;
@@ -207,7 +209,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
         <h1 className="truncate text-sm font-bold">{channel.name}</h1>
         <p className="truncate text-[10px] text-muted-foreground">{channel.is_public ? "Public" : "Private"} · {channel.allow_member_replies ? "Replies enabled" : "Creator-only updates"}</p>
       </div>
-      {owner && <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Channel settings" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground hover:bg-muted"><Settings2 className="h-4 w-4" /></button>}
+      {(owner || joined) && <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Channel settings" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground hover:bg-muted"><Settings2 className="h-4 w-4" /></button>}
       {owner && <button type="button" onClick={() => void deleteChannel()} aria-label="Delete channel" disabled={deleting} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg hover:bg-destructive/10"><Trash2 className="h-4 w-4 text-destructive" /></button>}
     </header>
 
@@ -259,13 +261,13 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
       </form> : <p className="shrink-0 rounded-xl border p-2 text-center text-[11px] text-muted-foreground">Member replies are off. The creator can enable them in Channel settings.</p>}
     </>}
 
-    {settingsOpen && owner && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0" role="presentation" onClick={() => setSettingsOpen(false)}>
+    {settingsOpen && (owner || joined) && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0" role="presentation" onClick={() => setSettingsOpen(false)}>
       <section role="dialog" aria-modal="true" aria-labelledby="channel-settings-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-2xl space-y-3 rounded-t-2xl border border-border bg-card p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl">
         <div className="flex items-center justify-between border-b pb-3"><div className="flex items-center gap-2"><Settings2 className="h-4 w-4 text-violet-400" /><h2 id="channel-settings-title" className="text-sm font-bold">Channel settings</h2></div><button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close settings" className="grid h-8 w-8 place-items-center rounded-full hover:bg-muted"><X className="h-4 w-4" /></button></div>
-        <div className="flex items-center justify-between gap-3 py-1"><div><p className="text-sm font-medium">Enable replies</p><p className="text-xs text-muted-foreground">Allow members to reply to your updates.</p></div><Button size="sm" variant={channel.allow_member_replies ? "default" : "outline"} disabled={savingSettings} onClick={() => void toggleReplies()}>{savingSettings ? "Saving…" : channel.allow_member_replies ? "Replies on" : "Replies off"}</Button></div>
+        <div className="flex items-center justify-between gap-3 py-1"><div><p className="text-sm font-medium">Channel notifications</p><p className="text-xs text-muted-foreground">Choose whether this channel can notify you.</p></div><Button size="sm" variant={muted ? "outline" : "default"} disabled={savingSettings || !joined} onClick={() => void toggleMute()}>{savingSettings ? "Saving…" : muted ? "Muted" : "On"}</Button></div>\n        {owner && <><div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Enable replies</p><p className="text-xs text-muted-foreground">Allow members to reply to your updates.</p></div><Button size="sm" variant={channel.allow_member_replies ? "default" : "outline"} disabled={savingSettings} onClick={() => void toggleReplies()}>{savingSettings ? "Saving…" : channel.allow_member_replies ? "Replies on" : "Replies off"}</Button></div>
         <div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Channel visibility</p><p className="text-xs text-muted-foreground">{channel.is_public ? "Public channel · updates visible to everyone" : "Private channel · invitation required for new members"}</p></div><Button size="sm" variant={channel.is_public ? "outline" : "default"} disabled={savingSettings} onClick={() => void toggleVisibility()}>{savingSettings ? "Saving…" : channel.is_public ? <><Lock className="mr-1 h-3.5 w-3.5" />Make private</> : <><Globe className="mr-1 h-3.5 w-3.5" />Make public</>}</Button></div>
         {!channel.is_public && <div className="border-t pt-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">Invite followers with your private link</p><Button size="sm" variant="outline" onClick={() => void copyInvite()}><Copy className="mr-1 h-3.5 w-3.5" />Copy invite</Button></div>{inviteUrl && <p className="mt-2 break-all text-[11px] text-muted-foreground">{inviteUrl}</p>}</div>}
-        <div className="border-t pt-3"><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void deleteChannel()}><Trash2 className="mr-1.5 h-4 w-4" />{deleting ? "Deleting…" : "Delete channel"}</Button></div>
+        </> }\n        {owner && <div className="border-t pt-3"><Button variant="destructive" size="sm" disabled={deleting} onClick={() => void deleteChannel()}><Trash2 className="mr-1.5 h-4 w-4" />{deleting ? "Deleting…" : "Delete channel"}</Button></div>
       </section>
     </div>}
   </main>;
