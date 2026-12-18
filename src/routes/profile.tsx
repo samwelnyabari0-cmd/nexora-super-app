@@ -771,7 +771,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                         {commentCounts[post.id] ?? post.comments.length}
                       </button>
                     </div>
-                    <Link
+                    {post.creatorId === "me" && <Link
                       to="/dashboard"
                       search={{ postId: post.id }}
                       onClick={(event) => event.stopPropagation()}
@@ -779,7 +779,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                       aria-label="Open insights for this content"
                     >
                       <BarChart3 className="h-3 w-3" /> Insights
-                    </Link>
+                    </Link>}
                   </div>
                 </div>
               );
