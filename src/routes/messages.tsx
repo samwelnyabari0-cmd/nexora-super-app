@@ -1550,7 +1550,7 @@ if (!recipient && !group) {
         </p>
       ) : error && inbox.length === 0 && groupInbox.length === 0 && channelInbox.length === 0 ? (
         <p className="py-10 text-center text-destructive">{error}</p>
-      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 ? (
+      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 && (inboxFilter === "requests" ? requestInbox.length === 0 : inboxFilter === "hidden" ? hiddenInbox.length === 0 : true) ? (
         <div className="py-12 text-center">
           <h2 className="font-semibold">No conversations yet</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -1562,7 +1562,7 @@ if (!recipient && !group) {
         </div>
       ) : (
         <div className="divide-y">
-          {visibleInbox.length === 0 ? (
+          {inboxFilter === "requests" || inboxFilter === "hidden" ? null : visibleInbox.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No conversations match this search or filter.</p>
           ) : visibleInbox.map((conversation) => {
             const isGroup = conversation.kind === "group";
@@ -1842,10 +1842,10 @@ if (recipient === user.id) {
         {intent !== "dm" && messages.length === 0 && (
           <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3" aria-label="Structured creator inquiry">
             <div><p className="text-sm font-semibold">{intent === "rates" ? "Ask about rates" : intent === "details" ? "Request more details" : "Propose a collaboration"}</p><p className="text-xs text-muted-foreground">Send one clear inquiry. The creator can accept it before the conversation opens.</p></div>
-            <label className="block space-y-1 text-xs"><span className="font-medium">Deliverable or scope *</span><input value={inquiryDeliverable} onChange={(event) => setInquiryDeliverable(event.target.value)} maxLength={300} placeholder="What are you looking for?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
-            <label className="block space-y-1 text-xs"><span className="font-medium">Budget / scope</span><input value={inquiryBudget} onChange={(event) => setInquiryBudget(event.target.value)} maxLength={160} placeholder="e.g. KSh 5,000–10,000 or flexible" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
-            <label className="block space-y-1 text-xs"><span className="font-medium">Timeline *</span><input value={inquiryTimeline} onChange={(event) => setInquiryTimeline(event.target.value)} maxLength={160} placeholder="When do you need this?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
-            <label className="block space-y-1 text-xs"><span className="font-medium">Additional details</span><textarea value={inquiryNotes} onChange={(event) => setInquiryNotes(event.target.value)} maxLength={500} rows={2} placeholder="Add useful context (optional)" className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Deliverable or scope *</span><input value={inquiryDeliverable} onChange={(event) => setInquiryDeliverable(event.target.value)} maxLength={160} placeholder="What are you looking for?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Budget / scope</span><input value={inquiryBudget} onChange={(event) => setInquiryBudget(event.target.value)} maxLength={80} placeholder="e.g. KSh 5,000–10,000 or flexible" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Timeline *</span><input value={inquiryTimeline} onChange={(event) => setInquiryTimeline(event.target.value)} maxLength={80} placeholder="When do you need this?" className="w-full rounded-lg border bg-background px-3 py-2 text-sm" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium">Additional details</span><textarea value={inquiryNotes} onChange={(event) => setInquiryNotes(event.target.value)} maxLength={80} rows={2} placeholder="Add useful context (optional)" className="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm" /></label>
           </section>
         )}
         <input
