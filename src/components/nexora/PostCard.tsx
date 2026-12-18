@@ -45,6 +45,7 @@ import { profilePathForUser } from "@/lib/profile-navigation";
 import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
 import { CaptionField, CaptionText, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 import { CollabCoauthorLine } from "@/components/nexora/CollabCoauthorLine";
+import { CollabManagerDialog } from "@/components/nexora/CollabManagerDialog";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import {
   registerFeedVideo,
@@ -68,6 +69,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const { user } = useSession();
   const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId);
   const [safety, setSafety] = useState(false);
+  const [collabManagerOpen, setCollabManagerOpen] = useState(false);
   const [reason, setReason] = useState("Spam");
   const mediaSources = (() => {
     if (!post.image) return [];
@@ -270,6 +272,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     toast.success("We'll show you less content like this.");
   };
 
+  const collabPostId = post.mediaPostId || post.id;
+  const canManageCollabs = post.creatorId === "me" && Boolean(user?.id) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(collabPostId);
   const creatorProfileUserId = post.creatorId === "me" ? user?.id : post.creatorId;
   const creatorProfileLink = profilePathForUser(creatorProfileUserId);
   const header = (
@@ -314,6 +318,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           {post.creatorId === "me" ? <>
             <DropdownMenuItem onSelect={() => { window.location.href = `/dashboard?postId=${encodeURIComponent(post.id)}`; }}><BarChart3 className="mr-2 h-4 w-4" />View insights</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setEditing(true)}>Edit post</DropdownMenuItem>
+            {canManageCollabs && <DropdownMenuItem onSelect={() => setCollabManagerOpen(true)}><Users className="mr-2 h-4 w-4" />Manage collaborators</DropdownMenuItem>}
             <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => {
               if (window.confirm("Delete this post? This cannot be undone.")) void deletePost(post.id);
             }}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
@@ -364,7 +369,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   return (
     <article ref={cardRef} className={cn("media-feed-item w-full min-w-0 max-w-full overflow-hidden", isHomeFeed ? "rounded-none border-0 bg-transparent sm:rounded-3xl sm:border sm:bg-card" : "rounded-3xl border bg-card")}>
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
-      <CollabCoauthorLine postId={post.mediaPostId || post.id} currentUserId={user?.id} />
+      {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} />}
+      <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} />
       {mediaSource && post.mediaType?.startsWith("video/") ? (
         <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
