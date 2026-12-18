@@ -183,6 +183,7 @@ function Messages() {
   const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
   const [creatorInquiryInbox, setCreatorInquiryInbox] = useState<CreatorInquiryInboxItem[]>([]);
   const [sentCreatorInquiries, setSentCreatorInquiries] = useState<CreatorInquiryInboxItem[]>([]);
+  const [hiddenCreatorInquiries, setHiddenCreatorInquiries] = useState<CreatorInquiryInboxItem[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
   const [dmConversationStatus, setDmConversationStatus] = useState<"accepted" | "pending" | "declined" | "hidden" | null>(null);
   const [draft, setDraft] = useState(prompt);
@@ -421,6 +422,7 @@ function Messages() {
     setHiddenInbox([]);
     setCreatorInquiryInbox([]);
     setSentCreatorInquiries([]);
+    setHiddenCreatorInquiries([]);
   } else {
     const { data: dmRows } = await (supabase as any)
       .from("dm_conversations")
@@ -450,14 +452,15 @@ function Messages() {
         displayName: person?.display_name || "NEXORA User", handle: person?.handle || "", avatarUrl: person?.avatar_url || null,
         intent: row.intent, scope: row.scope, budget: row.budget || "", timeline: row.timeline, notes: row.notes || "", createdAt: row.created_at } as CreatorInquiryInboxItem;
     }));
-    const [requests, sentRequests, hidden, incomingInquiries, outgoingInquiries] = await Promise.all([
+    const [requests, sentRequests, hidden, incomingInquiries, outgoingInquiries, hiddenInquiries] = await Promise.all([
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id !== user.id)),
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "pending" && row.initiator_id === user.id), true),
       hydrateRequests((dmRows ?? []).filter((row: any) => row.status === "hidden" && row.initiator_id !== user.id)),
       hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "pending" && row.recipient_id === user.id)),
       hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "pending" && row.sender_id === user.id)),
+      hydrateInquiries((inquiryRows ?? []).filter((row: any) => row.status === "hidden" && row.recipient_id === user.id)),
     ]);
-    if (!cancelled) { setRequestInbox(requests); setSentRequestInbox(sentRequests); setHiddenInbox(hidden); setCreatorInquiryInbox(incomingInquiries); setSentCreatorInquiries(outgoingInquiries); }
+    if (!cancelled) { setRequestInbox(requests); setSentRequestInbox(sentRequests); setHiddenInbox(hidden); setCreatorInquiryInbox(incomingInquiries); setSentCreatorInquiries(outgoingInquiries); setHiddenCreatorInquiries(hiddenInquiries); }
 
     const receivedUndelivered = ((data ?? []) as DirectMessage[])
       .filter(
@@ -1531,6 +1534,7 @@ if (recipient === user.id) {
     if (responseError) { toast.error(responseError.message || "Could not update this inquiry."); return; }
     setCreatorInquiryInbox((current) => current.filter((item) => item.id !== inquiryId));
     setSentCreatorInquiries((current) => current.filter((item) => item.id !== inquiryId));
+    if (action === "hide") setHiddenCreatorInquiries((current) => [...current, ...creatorInquiryInbox.filter((item) => item.id === inquiryId)]);
     if (action === "accept") { toast.success("Inquiry accepted. A private chat is now available."); setInboxFilter("all"); }
     else if (action === "block") toast.success("This account is blocked from messaging you.");
     else if (action === "hide") toast.success("Inquiry moved out of your Requests.");
@@ -1632,7 +1636,7 @@ if (!recipient && !group) {
       </div>
       {inboxFilter === "requests" && !inboxLoading && (
         <section className="mb-5 space-y-2" aria-label="Message requests">
-          {requestInbox.length === 0 && sentRequestInbox.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : <>
+          {requestInbox.length === 0 && sentRequestInbox.length === 0 && creatorInquiryInbox.length === 0 && sentCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : <>
           {requestInbox.length === 0 ? <p className="py-3 text-xs text-muted-foreground">No incoming requests.</p> : requestInbox.map((request) => (
             <article key={request.conversationId} className="rounded-xl border bg-card p-3">
               <div className="flex items-center gap-3">
@@ -1658,7 +1662,7 @@ if (!recipient && !group) {
       )}
       {inboxFilter === "hidden" && !inboxLoading && (
         <section className="mb-5 space-y-2" aria-label="Hidden message requests">
-          {hiddenInbox.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No hidden requests.</p> : hiddenInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Hidden message request · preview concealed</p></div></div>)}
+          {hiddenInbox.length === 0 && hiddenCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No hidden requests.</p> : <>{hiddenInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Hidden message request · preview concealed</p></div></div>)}{hiddenCreatorInquiries.map((inquiry) => <div key={inquiry.id} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">Hidden creator inquiry · preview concealed</p></div></div>)}</>}
         </section>
       )}
       {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && visibleChannelInbox.length > 0 && (
@@ -1681,7 +1685,7 @@ if (!recipient && !group) {
         </p>
       ) : error && inbox.length === 0 && groupInbox.length === 0 && channelInbox.length === 0 ? (
         <p className="py-10 text-center text-destructive">{error}</p>
-      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 && (inboxFilter === "requests" ? requestInbox.length === 0 && sentRequestInbox.length === 0 : inboxFilter === "hidden" ? hiddenInbox.length === 0 : true) ? (
+      ) : combinedInbox.length === 0 && visibleChannelInbox.length === 0 && (inboxFilter === "requests" ? requestInbox.length === 0 && sentRequestInbox.length === 0 && creatorInquiryInbox.length === 0 && sentCreatorInquiries.length === 0 : inboxFilter === "hidden" ? hiddenInbox.length === 0 && hiddenCreatorInquiries.length === 0 : true) ? (
         <div className="py-12 text-center">
           <h2 className="font-semibold">No conversations yet</h2>
           <p className="mt-2 text-sm text-muted-foreground">
