@@ -49,7 +49,7 @@ export function AutoCommuteDownloader({
           .map((row: { pillar: string | null }) => row.pillar)
           .filter((pillar: string | null): pillar is string => Boolean(pillar)))];
         const candidates = rankCommuteCandidates(
-          itemsRef.current.filter((item) => item.id !== triggerId && item.content_type === contentType),
+          itemsRef.current.filter((item) => item.id !== triggerId && item.content_type === contentType && (item.media_type ?? "").toLowerCase().startsWith("video")),
           likedPillars,
           watchedIds,
           savedIds,
