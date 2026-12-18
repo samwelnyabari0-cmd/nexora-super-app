@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
+import { createUniqueRealtimeChannelName } from "@/lib/realtime-channel-name";
 
 type DirectoryPerson = {
   id: string;
@@ -118,7 +119,7 @@ function Home() {
   useEffect(() => {
     if (!user?.id) return;
     const channel = supabase
-      .channel(`home-feed-live-${user.id}`)
+      .channel(createUniqueRealtimeChannelName(`home-feed-live-${user.id}`))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "user_media_posts" }, (payload) => {
         const incoming = payload.new as { user_id?: string; audience?: string };
         if (incoming.user_id && incoming.user_id !== user.id && (incoming.audience ?? "public") === "public") {
