@@ -281,6 +281,33 @@ create trigger direct_messages_enforce_dm_request_gate
 before insert on public.direct_messages
 for each row execute function public.enforce_dm_request_gate();
 
+-- Keep message participants immutable; recipients may update only delivery/read receipts.
+create or replace function public.guard_direct_message_updates()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $
+begin
+  if new.sender_id is distinct from old.sender_id
+    or new.recipient_id is distinct from old.recipient_id then
+    raise exception 'Direct message participants cannot be changed.';
+  end if;
+
+  if auth.uid() = old.recipient_id
+    and (to_jsonb(new) - 'delivered_at' - 'seen_at')
+      is distinct from (to_jsonb(old) - 'delivered_at' - 'seen_at') then
+    raise exception 'Recipients can only update delivery and read receipts.';
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists direct_messages_guard_participants_and_receipts on public.direct_messages;
+create trigger direct_messages_guard_participants_and_receipts
+before update on public.direct_messages
+for each row execute function public.guard_direct_message_updates();
+
 -- Do not send push or in-app notifications for pending request previews.
 create or replace function public.dispatch_nexora_message_push()
 returns trigger
