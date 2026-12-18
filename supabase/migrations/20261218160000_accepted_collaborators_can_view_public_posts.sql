@@ -17,17 +17,17 @@ as $$
   );
 $$;
 
-revoke all on function nexora_private.is_accepted_post_collaborator(uuid) from public, anon, authenticated;
+revoke all on function nexora_private.is_post_collab_participant(uuid) from public, anon, authenticated;
 grant usage on schema nexora_private to authenticated;
-grant execute on function nexora_private.is_accepted_post_collaborator(uuid) to authenticated;
+grant execute on function nexora_private.is_post_collab_participant(uuid) to authenticated;
 
 drop policy if exists "Collaboration invitees can view shared posts" on public.user_media_posts;
-create policy "Accepted collaborators can view coauthored posts"
+create policy "Collaboration invitees can view shared posts"
   on public.user_media_posts for select to authenticated
   using (
     audience = 'public'
     and content_type in ('post', 'reel')
-    and nexora_private.is_accepted_post_collaborator(id)
+    and nexora_private.is_post_collab_participant(id)
   );
 
 -- A private/only-me post cannot be a shared post. Enforce the same rule in
