@@ -102,7 +102,7 @@ export function OfflinePackManager() {
     <section className="mb-8 w-full min-w-0 max-w-full">
       <h2 className="mb-1 text-lg font-semibold">Offline storage</h2>
       <p className="mb-3 max-w-full text-sm leading-relaxed text-muted-foreground">
-        Save Reels and Videos for offline viewing. Downloads stay on this device.
+        NEXORA automatically prepares videos you are likely to enjoy while you watch. Your pack stays on this device for offline viewing.
       </p>
       <Button
         type="button"
@@ -137,11 +137,11 @@ export function OfflinePackManager() {
             <div className="max-h-[calc(88svh-76px)] min-w-0 space-y-3 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
               <div className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
                 <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
-                Saved media stays on this device. Download over Wi-Fi when possible; your pack is capped at 150 MB.
+                NEXORA automatically saves unwatched videos related to topics you have liked, while you are watching on Wi-Fi. It never spends your mobile data on background downloads. Your pack is capped at 15 videos and 150 MB.
               </div>
               {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
               {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading your offline items…</p> :
-                items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Nothing saved yet. Open a Reel or Video and choose Save offline.</p> :
+                items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Your pack fills automatically as you watch on Wi-Fi. NEXORA prioritizes unwatched videos related to topics you have liked.</p> :
                   items.map((item) => (
                     <article key={item.id} className="flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:flex-row">
                       <div className="h-32 w-full shrink-0 overflow-hidden rounded-lg bg-black sm:h-24 sm:w-32">

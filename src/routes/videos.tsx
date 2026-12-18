@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark,
-  Download, Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
+  Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
   ListVideo, Gamepad2, GraduationCap, Newspaper, Cpu, Laugh, MessageCircle, ShieldCheck, Sparkles, UsersRound,
 } from "lucide-react";
 import { useStrictMediaItems } from "@/components/nexora/StrictMediaFeed";
@@ -14,7 +14,7 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { Avatar } from "@/components/nexora/ui";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
-import { saveCommuteMedia } from "@/lib/offline-storage";
+import { AutoCommuteDownloader } from "@/components/nexora/AutoCommuteDownloader";
 import { WorldNewsPanel } from "@/components/nexora/WorldNewsPanel";
 import { MultiSportHub } from "@/components/nexora/MultiSportHub";
 import { ComedyHub } from "@/components/nexora/ComedyHub";
@@ -71,7 +71,7 @@ function Videos() {
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
-  const [savingOffline, setSavingOffline] = useState(false);
+  const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
   const [autoPlayNext, setAutoPlayNext] = useState(true);
   const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
@@ -95,6 +95,7 @@ function Videos() {
 
   useEffect(() => {
     setActiveId(requestedPostId ?? null);
+    setPlayingVideoId(null);
   }, [requestedPostId]);
 
   useEffect(() => {
@@ -279,43 +280,11 @@ function Videos() {
       }
     } catch (shareError) { if ((shareError as Error).name !== "AbortError") toast.error("Could not share video."); }
   }
-  function downloadVideo() {
-    if (!active?.mediaSrc) return toast.error("Video file is unavailable.");
-    const anchor = document.createElement("a");
-    anchor.href = active.mediaSrc;
-    anchor.download = `nexora-video-${active.id}.mp4`;
-    anchor.rel = "noopener";
-    anchor.target = "_blank";
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  }
-
-  async function saveActiveOffline() {
-    if (!active?.mediaSrc) return toast.error("Video file is unavailable.");
-    setSavingOffline(true);
-    try {
-      const result = await saveCommuteMedia({
-        id: active.id,
-        title: active.caption || "NEXORA Video",
-        mediaUrl: active.mediaSrc,
-        thumbnailUrl: active.thumbnailSrc ?? null,
-        mediaType: "video",
-        contentType: "video",
-      });
-      window.dispatchEvent(new Event("nexora:offline-pack-updated"));
-      toast.success("Saved to your Daily Commute Pack (" + (result.item.sizeBytes / 1048576).toFixed(1) + " MB).");
-    } catch (reason) {
-      toast.error(reason instanceof Error ? reason.message : "Could not save this video offline.");
-    } finally {
-      setSavingOffline(false);
-    }
-  }
-
   if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={handleBackFromVideo} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
 
   if (active) return (
     <main className="mx-auto max-w-7xl space-y-5">
+      <AutoCommuteDownloader userId={user?.id} likedIds={liked} items={items} triggerId={playingVideoId} contentType="video" loadMediaUrl={loadMediaUrl} />
       <header className="flex items-center justify-between gap-3">
         <button onClick={handleBackFromVideo} className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Videos</button>
         <Link to="/videos" className="text-lg font-black tracking-tight">NEXORA <span className="text-primary">Videos</span></Link>
@@ -337,6 +306,7 @@ function Videos() {
                   preload="metadata"
                   onPlaybackError={(failedUrl) => void refreshItemUrl(active, "media", failedUrl)}
                   onPlay={(event) => {
+                    setPlayingVideoId(active.id);
                     if (user?.id) void recordUserMediaPostImpression(active.id, "videos");
                     const state = watchProgressRef.current.get(active.id) ?? {
                       lastPingSecond: Math.floor(event.currentTarget.currentTime),
@@ -369,8 +339,6 @@ function Videos() {
               <button type="button" onClick={() => void toggleLike(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${liked.includes(active.id) ? "text-primary" : ""}`}><Heart className={`h-4 w-4 ${liked.includes(active.id) ? "fill-current" : ""}`} /> {Number(likeCounts[active.id] ?? active.like_count ?? 0).toLocaleString()} Like</button>
               <button type="button" onClick={() => setCommentsOpen((open) => !open)} aria-label="Open comments" aria-expanded={commentsOpen} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><MessageCircle className="h-4 w-4" /> {Number(commentCounts[active.id] ?? active.comment_count ?? 0).toLocaleString()} Comments</button>
               <button type="button" onClick={() => void shareVideo()} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Share2 className="h-4 w-4" /> Share {Number(shareCounts[active.id] ?? active.share_count ?? 0)}</button>
-              <button type="button" onClick={downloadVideo} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium"><Download className="h-4 w-4" /> Download</button>
-              <button type="button" onClick={() => void saveActiveOffline()} disabled={savingOffline} className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 px-3 py-2 text-xs font-semibold text-primary disabled:opacity-60"><Download className="h-4 w-4" /> {savingOffline ? "Saving…" : "Save offline"}</button>
               <button type="button" onClick={() => setAutoPlayNext((enabled) => !enabled)} aria-pressed={autoPlayNext} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold ${autoPlayNext ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}><ListVideo className="h-4 w-4" /> Auto-play next {autoPlayNext ? "On" : "Off"}</button>
               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium text-muted-foreground"><Eye className="h-4 w-4" /> {Number(active.view_count ?? 0).toLocaleString()} views</span>
               <button type="button" onClick={() => void repostVideo(active.id)} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-muted px-3 py-2 text-xs font-medium ${reposted.includes(active.id) ? "text-emerald-600" : ""}`}><Repeat2 className="h-4 w-4" /> Repost {Number(repostCounts[active.id] ?? active.repost_count ?? 0)}</button>
