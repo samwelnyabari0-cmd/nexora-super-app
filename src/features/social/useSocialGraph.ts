@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 
-export function useSocialGraph(profileId?: string) {
+export function useSocialGraph(profileId?: string, options: { includeCounts?: boolean } = {}) {
+  const includeCounts = options.includeCounts ?? true;
   const { user } = useSession();
   const targetId = profileId ?? user?.id;
   const [followers, setFollowers] = useState(0);
@@ -23,15 +24,13 @@ export function useSocialGraph(profileId?: string) {
     }
 
     setLoading(true);
-    const [{ count: followerCount }, { count: followingCount }, { data: relation }, { data: pendingRequest }] = await Promise.all([
-      (supabase as any)
-        .from("follows")
-        .select("follower_id", { count: "exact", head: true })
-        .eq("following_id", targetId),
-      (supabase as any)
-        .from("follows")
-        .select("following_id", { count: "exact", head: true })
-        .eq("follower_id", targetId),
+    const [followerResult, followingResult, { data: relation }, { data: pendingRequest }] = await Promise.all([
+      includeCounts
+        ? (supabase as any).from("follows").select("follower_id", { count: "exact", head: true }).eq("following_id", targetId)
+        : Promise.resolve({ count: null }),
+      includeCounts
+        ? (supabase as any).from("follows").select("following_id", { count: "exact", head: true }).eq("follower_id", targetId)
+        : Promise.resolve({ count: null }),
       user
         ? (supabase as any)
             .from("follows")
@@ -47,10 +46,12 @@ export function useSocialGraph(profileId?: string) {
 
     setIsFollowing(Boolean(relation));
     setIsPending(Boolean(pendingRequest));
-    setFollowers(followerCount ?? 0);
-    setFollowing(followingCount ?? 0);
+    if (includeCounts) {
+      setFollowers(followerResult.count ?? 0);
+      setFollowing(followingResult.count ?? 0);
+    }
     setLoading(false);
-  }, [targetId, user?.id]);
+  }, [includeCounts, targetId, user?.id]);
 
   useEffect(() => {
     void refresh();
