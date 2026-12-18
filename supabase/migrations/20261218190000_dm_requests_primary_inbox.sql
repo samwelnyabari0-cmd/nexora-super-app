@@ -78,19 +78,43 @@ create policy messages_recipient_update_receipts
   );
 
 -- Backfill all pre-existing direct-message pairs as accepted so no current chats disappear.
+with pairs as (
+  select
+    least(sender_id, recipient_id) as participant_a,
+    greatest(sender_id, recipient_id) as participant_b,
+    (array_agg(sender_id order by created_at, id))[1] as initiator_id,
+    min(created_at) as created_at,
+    max(created_at) as updated_at,
+    count(distinct sender_id) = 2 as exchanged_both_ways
+  from public.direct_messages
+  group by least(sender_id, recipient_id), greatest(sender_id, recipient_id)
+),
+classified as (
+  select
+    p.*,
+    case
+      when p.exchanged_both_ways
+        or (
+          exists (select 1 from public.follows f where f.follower_id = p.initiator_id and f.following_id = r.recipient_id)
+          and exists (select 1 from public.follows f where f.follower_id = r.recipient_id and f.following_id = p.initiator_id)
+        )
+        or (
+          coalesce((select settings ->> 'dm_privacy' from public.profiles where id = r.recipient_id), 'followers') = 'followers'
+          and exists (select 1 from public.follows f where f.follower_id = p.initiator_id and f.following_id = r.recipient_id)
+        )
+      then 'accepted'
+      else 'pending'
+    end as status
+  from pairs p
+  cross join lateral (
+    select case when p.initiator_id = p.participant_a then p.participant_b else p.participant_a end as recipient_id
+  ) r
+)
 insert into public.dm_conversations (
   participant_a, participant_b, initiator_id, status, intent, created_at, updated_at
 )
-select
-  least(sender_id, recipient_id),
-  greatest(sender_id, recipient_id),
-  least(sender_id, recipient_id),
-  'accepted',
-  'dm',
-  min(created_at),
-  max(created_at)
-from public.direct_messages
-group by least(sender_id, recipient_id), greatest(sender_id, recipient_id)
+select participant_a, participant_b, initiator_id, status, 'dm', created_at, updated_at
+from classified
 on conflict (participant_a, participant_b) do nothing;
 
 create or replace function public.enforce_dm_request_gate()
@@ -132,8 +156,11 @@ begin
   from public.profiles
   where id = new.recipient_id;
 
-  if v_dm_privacy = 'off' then
-    raise exception 'This account is not accepting direct messages.';
+  if v_dm_privacy = 'off' and not exists (
+    select 1 from public.dm_conversations c
+    where c.participant_a = v_a and c.participant_b = v_b and c.status = 'accepted'
+  ) then
+    raise exception 'This account is not accepting new direct messages.';
   end if;
 
   -- The recipient may choose to accept messages from followers; otherwise mutual follows
@@ -276,7 +303,10 @@ begin
 
   select coalesce(settings ->> 'dm_privacy', 'followers')
     into v_dm_privacy from public.profiles where id = p_recipient_id;
-  if v_dm_privacy = 'off' then raise exception 'This account is not accepting direct messages.'; end if;
+  if v_dm_privacy = 'off' and not exists (
+    select 1 from public.dm_conversations c
+    where c.participant_a = v_a and c.participant_b = v_b and c.status = 'accepted'
+  ) then raise exception 'This account is not accepting new direct messages.'; end if;
 
   select
     v_dm_privacy = 'everyone'
