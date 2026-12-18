@@ -2038,7 +2038,7 @@ if (recipient === user.id) {
           sendLabel="Send message"
           leadingAction={intent === "dm" ? (
             <ChatAttachmentTray
-              disabled={sending || recording}
+              disabled={sending || recording || dmConversationStatus !== "accepted"}
               actions={{
                 gallery: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
                 document: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
@@ -2050,7 +2050,7 @@ if (recipient === user.id) {
             />
           ) : null}
           trailingAction={intent === "dm" ? (
-            <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={recording ? "Stop voice recording" : "Record voice message"} disabled={sending} onClick={recording ? stopVoiceRecording : startVoiceRecording}>
+            <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={recording ? "Stop voice recording" : "Record voice message"} disabled={sending || dmConversationStatus !== "accepted"} onClick={recording ? stopVoiceRecording : startVoiceRecording}>
               {recording ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </Button>
           ) : null}
