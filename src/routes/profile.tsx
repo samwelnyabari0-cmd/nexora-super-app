@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ShieldCheck, CloudUpload, Grid3X3, Share2, Pencil, Heart, MessageCircle,
-  Trash2, X, Play, Pin,
+  Trash2, X,
 } from "lucide-react";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { supabase } from "@/integrations/supabase/client";
