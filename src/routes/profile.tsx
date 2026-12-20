@@ -228,13 +228,9 @@ function Profile() {
       (supabase as any).from("profiles").upsert({ id: user.id, ...data }),
     ]);
   }
-  const [name, setName] = useState(passport.name);
-  const [handle, setHandle] = useState(passport.handle);
-useEffect(() => {
-  setName(passport.name);
-  setHandle(passport.handle);
-  setBio(passport.bio);
-}, [passport.name, passport.handle, passport.bio]);
+  useEffect(() => {
+    setBio(passport.bio);
+  }, [passport.bio]);
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -344,6 +340,15 @@ useEffect(() => {
     toast.success("Profile JSON exported.");
   }
 
+  async function updateActivityStatus(value: ProfileActivityStatus) {
+    const previous = activityStatus;
+    setActivityStatus(value);
+    if (!user) return;
+    const { error: authError } = await supabase.auth.updateUser({ data: { activity_status: value } });
+    await saveHubSetting("activity_status", value);
+    if (authError) { setActivityStatus(previous); toast.error("Could not update activity status."); }
+  }
+
   async function saveHubSetting(key: string, value: string) {
     if (!user) return;
     const { data, error: loadError } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
@@ -437,7 +442,8 @@ useEffect(() => {
       nexPoints={Math.round(passport.reputation * 100)}
       notificationCount={notificationCount}
       status={activityStatus}
-      onStatusChange={(value) => { setActivityStatus(value); void saveHubSetting("activity_status", value); }}
+      accentTheme={accentTheme}
+      onStatusChange={(value) => void updateActivityStatus(value)}
       gridFilter={gridFilter}
       onGridFilterChange={(value) => { setGridFilter(value); setSocialTab(value); }}
       gridContent={<ProfileMediaExperience tab={socialTab === "saved" ? "saved" : socialTab as ProfileMediaTab} />}
