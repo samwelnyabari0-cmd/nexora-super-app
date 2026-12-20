@@ -25,6 +25,7 @@ import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentL
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
+import { createVideosPlaybackSession, mergeVideosSearch, validateVideosSearch, VIDEO_CATEGORY_LABELS, getOptionalTechnologyFeedError } from "@/lib/videos-route-state";
 
 const categories = [
   { label: "Home", icon: House, terms: [] as string[] },
@@ -40,13 +41,7 @@ const categories = [
 ] as const;
 
 export const Route = createFileRoute("/videos")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    post: typeof search.post === "string" ? search.post : undefined,
-    category: typeof search.category === "string" ? search.category : undefined,
-    view: search.view === "library" || search.view === "discovery" ? search.view : undefined,
-    libraryFilter: search.libraryFilter === "Movies" || search.libraryFilter === "Episodes" ? search.libraryFilter : "All",
-    returnTo: typeof search.returnTo === "string" && search.returnTo.startsWith("/") && !search.returnTo.startsWith("//") ? search.returnTo : undefined,
-  }),
+  validateSearch: validateVideosSearch,
   head: () => ({ meta: [{ title: "Videos — NEXORA" }, { name: "description", content: "Discover, search and watch videos on NEXORA." }] }),
   component: Videos,
 });
@@ -58,6 +53,10 @@ function Videos() {
   const { post: requestedPostId, category: requestedCategory, view: requestedView, libraryFilter: requestedLibraryFilter, returnTo } = Route.useSearch();
   const router = useRouter();
   const [activeId, setActiveId] = useState<string | null>(requestedPostId ?? null);
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
+  const playbackSessionRef = useRef(createVideosPlaybackSession());
+  playbackSessionRef.current.activate(activeId);
   const [searchText, setSearchText] = useState("");
   const [submittedSearch, setSubmittedSearch] = useState("");
   const [category, setCategory] = useState<string>(() => categories.some((entry) => entry.label === requestedCategory) ? requestedCategory! : "Home");
@@ -96,7 +95,24 @@ function Videos() {
   useEffect(() => {
     setActiveId(requestedPostId ?? null);
     setPlayingVideoId(null);
+    setCommentsOpen(false);
   }, [requestedPostId]);
+
+  useEffect(() => {
+    setCategory(VIDEO_CATEGORY_LABELS.includes(requestedCategory as (typeof VIDEO_CATEGORY_LABELS)[number]) ? requestedCategory! : "Home");
+    setEntertainmentMode(requestedView ?? null);
+  }, [requestedCategory, requestedView]);
+
+  useEffect(() => {
+    const session = createVideosPlaybackSession();
+    playbackSessionRef.current = session;
+    session.activate(activeIdRef.current);
+    return () => {
+      session.dispose();
+      watchProgressRef.current.clear();
+      qualifiedViewsRef.current.clear();
+    };
+  }, []);
 
   useEffect(() => {
     if (!activeId) return;
@@ -150,9 +166,22 @@ function Videos() {
       .map(({ item }) => item);
   }, [active, items]);
 
+  const currentSearch = { post: requestedPostId, category: requestedCategory, view: requestedView, libraryFilter: requestedLibraryFilter, returnTo };
+
+  async function updateCategory(nextCategory: string) {
+    setCategory(nextCategory);
+    setEntertainmentMode(null);
+    await navigate({ to: "/videos", search: mergeVideosSearch(currentSearch, { category: nextCategory, view: undefined }), replace: true });
+  }
+
+  async function updateEntertainmentMode(nextMode: "discovery" | "library" | null) {
+    setEntertainmentMode(nextMode);
+    await navigate({ to: "/videos", search: mergeVideosSearch(currentSearch, { view: nextMode ?? undefined }), replace: true });
+  }
+
   async function openVideo(postId: string) {
     setActiveId(postId);
-    await navigate({ to: "/videos", search: { post: postId }, replace: false });
+    await navigate({ to: "/videos", search: mergeVideosSearch(currentSearch, { post: postId }), replace: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function handleBackFromVideo() {
@@ -170,7 +199,7 @@ function Videos() {
 
   async function backToVideos() {
     setActiveId(null);
-    await navigate({ to: "/videos", search: { post: undefined }, replace: false });
+    await navigate({ to: "/videos", search: mergeVideosSearch(currentSearch, { post: undefined }), replace: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function trackVideoWatch(postId: string, video: HTMLVideoElement) {
@@ -280,6 +309,7 @@ function Videos() {
       }
     } catch (shareError) { if ((shareError as Error).name !== "AbortError") toast.error("Could not share video."); }
   }
+  if (activeId && !active && loading) return <div role="status" className="mx-auto max-w-5xl py-12 text-sm text-muted-foreground">Loading requested video…</div>;
   if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={handleBackFromVideo} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
 
   if (active) return (
@@ -304,8 +334,9 @@ function Videos() {
                   controls
                   showMuteButton
                   preload="metadata"
-                  onPlaybackError={(failedUrl) => void refreshItemUrl(active, "media", failedUrl)}
+                  onPlaybackError={(failedUrl) => { if (playbackSessionRef.current.isCurrent(active.id)) void refreshItemUrl(active, "media", failedUrl); }}
                   onPlay={(event) => {
+                    if (!playbackSessionRef.current.isCurrent(active.id)) return;
                     setPlayingVideoId(active.id);
                     if (user?.id) void recordUserMediaPostImpression(active.id, "videos");
                     const state = watchProgressRef.current.get(active.id) ?? {
@@ -316,9 +347,9 @@ function Videos() {
                     state.lastPingSecond = Math.floor(event.currentTarget.currentTime);
                     watchProgressRef.current.set(active.id, state);
                   }}
-                  onTimeUpdate={(event) => trackVideoWatch(active.id, event.currentTarget)}
+                  onTimeUpdate={(event) => { if (playbackSessionRef.current.isCurrent(active.id)) trackVideoWatch(active.id, event.currentTarget); }}
                   onEnded={() => {
-                    if (autoPlayNext && recommendations.length) void openVideo(recommendations[0].id);
+                    if (playbackSessionRef.current.isCurrent(active.id) && autoPlayNext && recommendations.length) void openVideo(recommendations[0].id);
                   }}
                   onWatchMore={recommendations.length ? () => void openVideo(recommendations[0].id) : undefined}
                   className="h-full w-full object-contain"
@@ -377,22 +408,22 @@ function Videos() {
         </form>
       </header>
       <nav aria-label="Video categories" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-        {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { setCategory(label); setEntertainmentMode(null); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
+        {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { void updateCategory(label); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
         <Link to="/live" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-semibold hover:bg-muted/80"><Radio className="h-4 w-4 text-red-500" /> Live</Link>
       </nav>
       {entertainmentMode === "discovery" ? <EntertainmentDiscovery /> : entertainmentMode === "library" ? <FreeEntertainmentLibrary initialCategory={requestedLibraryFilter} returnTo={libraryReturnTo} /> : category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
       {category === "Movies" && <div className="space-y-5"><section aria-label="Entertainment sections" className="grid gap-3 sm:grid-cols-3">
-        <button type="button" onClick={() => { setCategory("Series & Shows"); setEntertainmentMode(null); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse series and shows uploaded by NEXORA users">
+        <button type="button" onClick={() => { void updateCategory("Series & Shows"); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse series and shows uploaded by NEXORA users">
           <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-violet-500/15 text-violet-500"><UsersRound className="h-6 w-6" /></span>
           <span className="block text-sm font-bold">Series & Shows</span>
           <span className="mt-1 block text-xs text-muted-foreground">Uploaded by NEXORA users</span>
         </button>
-        <button type="button" onClick={() => setEntertainmentMode("discovery")} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Discover movies, series and shows">
+        <button type="button" onClick={() => { void updateEntertainmentMode("discovery"); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Discover movies, series and shows">
           <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-sky-500/15 text-sky-500"><Sparkles className="h-6 w-6" /></span>
           <span className="block text-sm font-bold">Movies, Series & Shows</span>
           <span className="mt-1 block text-xs text-muted-foreground">Watch something new</span>
         </button>
-        <button type="button" onClick={() => setEntertainmentMode("library")} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse full movies and episodes with checked rights">
+        <button type="button" onClick={() => { void updateEntertainmentMode("library"); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse full movies and episodes with checked rights">
           <span className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-emerald-500/15 text-emerald-500"><ShieldCheck className="h-6 w-6" /></span>
           <span className="block text-sm font-bold">Full Movies & Episodes</span>
           <span className="mt-1 block text-xs text-muted-foreground">Free to watch · rights checked</span>
@@ -479,7 +510,7 @@ function TechnologyHub() {
   useEffect(() => {
     let mounted = true;
     const load = async () => {
-      const [storyResult, videoResult] = await Promise.all([
+      const [storyResult, videoResult] = await Promise.allSettled([
         (supabase as any).from("football_announcements")
           .select("id,source_name,headline,summary,thumbnail_url,source_url,published_at")
           .eq("provider", "tech-rss").eq("is_published", true)
@@ -490,13 +521,11 @@ function TechnologyHub() {
           .order("published_at", { ascending: false }).limit(30),
       ]);
       if (!mounted) return;
-      if (storyResult.error || videoResult.error) {
-        setLoadError("Technology feeds are temporarily unavailable. Please try again shortly.");
-      } else {
-        setStories((storyResult.data ?? []) as TechStory[]);
-        setVideos((videoResult.data ?? []) as TechVideo[]);
-        setLoadError("");
-      }
+      const storiesFailed = storyResult.status === "rejected" || (storyResult.status === "fulfilled" && Boolean(storyResult.value.error));
+      const videosFailed = videoResult.status === "rejected" || (videoResult.status === "fulfilled" && Boolean(videoResult.value.error));
+      if (storyResult.status === "fulfilled" && !storyResult.value.error) setStories((storyResult.value.data ?? []) as TechStory[]);
+      if (videoResult.status === "fulfilled" && !videoResult.value.error) setVideos((videoResult.value.data ?? []) as TechVideo[]);
+      setLoadError(getOptionalTechnologyFeedError(storiesFailed, videosFailed));
       setLoading(false);
     };
     void load();
