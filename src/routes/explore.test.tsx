@@ -205,7 +205,7 @@ describe("Explore discovery and search", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(input).toHaveValue("");
-    expect(await screen.findByText("Default Creators")).toBeInTheDocument();
+    expect(await screen.findAllByText("Default Creators")).toHaveLength(2);
 
     await act(async () => pending.resolve({ data: [account("stale", "Stale Pending Creator", "stalepending")], error: null }));
     expect(screen.getByText("Default Creators")).toBeInTheDocument();
