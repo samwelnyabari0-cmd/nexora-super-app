@@ -133,6 +133,7 @@ describe("Explore discovery and search", () => {
     expect(screen.getAllByText("Trending Creator").length).toBeGreaterThan(0);
     expect(screen.getByText("#technology")).toBeInTheDocument();
     expect(screen.getByText("Recommended for you")).toBeInTheDocument();
+    expect(screen.getByText("Creator reel")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open post" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Posts" }));
