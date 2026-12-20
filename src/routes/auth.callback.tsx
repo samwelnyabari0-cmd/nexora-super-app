@@ -39,7 +39,9 @@ function AuthCallbackPage() {
         return;
       }
 
-      void navigate({ to: "/" });
+      const { data: sessionData } = await supabase.auth.getUser();
+      const hasPendingOnboarding = sessionData.user?.user_metadata?.nexora_onboarding_pending === true;
+      void navigate({ to: hasPendingOnboarding ? "/auth" : "/" });
     }
 
     void completeOAuth();
