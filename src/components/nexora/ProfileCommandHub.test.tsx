@@ -39,6 +39,12 @@ describe("ProfileCommandHub", () => {
     expect(screen.queryByText("Creator insights")).not.toBeInTheDocument();
   });
 
+  it("links the top-right shortcut to Tools and Services", () => {
+    render(<ProfileCommandHub {...slots} />);
+    expect(screen.getByRole("link", { name: "Tools and Services" })).toHaveAttribute("href", "/hub");
+    expect(screen.queryByRole("button", { name: "Open profile settings" })).not.toBeInTheDocument();
+  });
+
   it("switches between the dedicated insights, network, saved and settings panels", () => {
     render(<ProfileCommandHub {...slots} />);
     fireEvent.click(screen.getByRole("tab", { name: "Insights" }));
