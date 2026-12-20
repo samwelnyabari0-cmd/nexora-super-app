@@ -4,14 +4,14 @@ import { FolderPlus, Trash2 } from "lucide-react";
 import { useApp } from "@/features/core/store";
 import { useWorkspace } from "@/features/core/workspace";
 import { PostCard } from "@/components/nexora/PostCard";
-import { PageHeader, DemoBadge } from "@/components/nexora/ui";
+import { PageHeader } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { savedIds } from "@/features/core/tools";
 export const Route = createFileRoute("/saved")({
   head: () => ({
     meta: [
       { title: "Saved collections — NEXORA" },
-      { name: "description", content: "Organize saved posts into session collections." },
+      { name: "description", content: "Organize saved posts into collections synced to your account." },
       { property: "og:title", content: "Saved collections — NEXORA" },
       { property: "og:description", content: "Organize saved posts into session collections." },
       { property: "og:type", content: "website" },
@@ -31,7 +31,7 @@ function Saved() {
   );
   return (
     <div>
-      <PageHeader title="Saved collections" action={<DemoBadge>Session only</DemoBadge>} />
+      <PageHeader title="Saved collections" />
       <form
         className="mb-4 flex gap-2"
         onSubmit={(e) => {
