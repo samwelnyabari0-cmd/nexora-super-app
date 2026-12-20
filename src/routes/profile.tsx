@@ -450,7 +450,7 @@ function Profile() {
       onStatusChange={(value) => void updateActivityStatus(value)}
       gridFilter={gridFilter}
       onGridFilterChange={(value) => { setGridFilter(value); setSocialTab(value); }}
-      gridContent={<ProfileMediaExperience tab={socialTab === "saved" ? "saved" : socialTab as ProfileMediaTab} />}
+      gridContent={<ProfileMediaExperience tab={gridFilter} />}
       insightsContent={user?.id ? <ProfileOwnerInsights profileId={user.id} followers={followers} /> : <p className="rounded-xl border border-white/10 p-5 text-center text-xs text-slate-400">Sign in to view creator insights.</p>}
       networkContent={networkContent}
       savedContent={<ProfileMediaExperience tab="saved" />}
