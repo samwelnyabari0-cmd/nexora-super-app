@@ -39,7 +39,7 @@ describe("MessagesInboxToolbar", () => {
     for (const name of ["Chats", "Unread", "Groups", "Requests", "Hidden", "Archived"]) {
       expect(screen.getByRole("button", { name: new RegExp(name) })).toBeInTheDocument();
     }
-    expect(screen.getByRole("textbox", { name: "Search conversations" })).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: "Search conversations" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Filter conversations" })).toHaveClass("flex-wrap");
   });
 
@@ -49,7 +49,7 @@ describe("MessagesInboxToolbar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show archived chats" }));
     fireEvent.click(screen.getByRole("button", { name: "Go to Status" }));
     fireEvent.click(screen.getByRole("button", { name: "Switch to light mode" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Search conversations" }), { target: { value: "Nexora" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search conversations" }), { target: { value: "Nexora" } });
     fireEvent.click(screen.getByRole("button", { name: "Hidden" }));
     expect(props.onToggleStarredMessages).toHaveBeenCalledOnce();
     expect(props.onShowArchived).toHaveBeenCalledOnce();
