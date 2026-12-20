@@ -16,6 +16,7 @@ function setup(overrides: Partial<MessagesInboxToolbarProps> = {}) {
     onInboxFilterChange: vi.fn(),
     requestCount: 3,
     children: <div>Stories status content</div>,
+    actions: <button type="button">Create group</button>,
     ...overrides,
   };
   render(<MessagesInboxToolbar {...props} />);
@@ -23,7 +24,7 @@ function setup(overrides: Partial<MessagesInboxToolbarProps> = {}) {
 }
 
 describe("MessagesInboxToolbar", () => {
-  it("keeps primary shortcuts, status content, and all inbox filters available", () => {
+  it("keeps primary shortcuts, status content, group creation, and all inbox filters available", () => {
     setup();
     expect(screen.getByRole("heading", { name: "Messages" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show starred messages" })).toBeInTheDocument();
@@ -33,11 +34,13 @@ describe("MessagesInboxToolbar", () => {
     expect(screen.getByRole("link", { name: "Calls" })).toHaveAttribute("href", "/calls");
     expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile-settings");
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("button", { name: "Create group" })).toBeInTheDocument();
     expect(screen.getByText("Stories status content")).toBeInTheDocument();
     for (const name of ["Chats", "Unread", "Groups", "Requests", "Hidden", "Archived"]) {
       expect(screen.getByRole("button", { name: new RegExp(name) })).toBeInTheDocument();
     }
     expect(screen.getByRole("textbox", { name: "Search conversations" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Filter conversations" })).toHaveClass("flex-wrap");
   });
 
   it("routes shortcut, theme, search, and filter interactions to their existing handlers", () => {
@@ -56,9 +59,14 @@ describe("MessagesInboxToolbar", () => {
     expect(props.onInboxFilterChange).toHaveBeenCalledWith("hidden");
   });
 
-  it("shows the active filter and request count accessibly", () => {
-    setup({ inboxFilter: "requests", requestCount: 12 });
-    expect(screen.getByRole("button", { name: /Requests/ })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText("12")).toBeInTheDocument();
+  it("shows the active filter and caps a large request count", () => {
+    setup({ inboxFilter: "requests", requestCount: 120 });
+    expect(screen.getByRole("button", { name: "Requests" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("99+")).toBeInTheDocument();
+  });
+
+  it("uses the opposite theme action label when light mode is active", () => {
+    setup({ messagesTheme: "light" });
+    expect(screen.getByRole("button", { name: "Switch to dark mode" })).toBeInTheDocument();
   });
 });
