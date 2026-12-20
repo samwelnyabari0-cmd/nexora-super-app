@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X, Bell, Plus, Trophy, Radio, ChevronRight, Heart } from "lucide-react";
+import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X, Plus, Trophy, ChevronRight, Heart } from "lucide-react";
 import { useApp } from "@/features/core/store";
 import { useWorkspace } from "@/features/core/workspace";
 import { places } from "@/features/core/data";
