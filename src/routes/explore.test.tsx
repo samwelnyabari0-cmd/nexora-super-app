@@ -129,7 +129,7 @@ describe("Explore discovery and search", () => {
   it("keeps account, post, trending topic, recommended creator and recommended post results intact", async () => {
     render(<Explore />);
 
-    expect(await screen.findByText("Creator One")).toBeInTheDocument();
+    expect(await screen.findAllByText("Creator One")).toHaveLength(2);
     expect(screen.getAllByText("Trending Creator").length).toBeGreaterThan(0);
     expect(screen.getByText("#technology")).toBeInTheDocument();
     expect(screen.getByText("Recommended for you")).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe("Explore discovery and search", () => {
     expect(screen.getByRole("button", { name: "Open post" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Creators" }));
-    expect(screen.getByText("Creator One")).toBeInTheDocument();
+    expect(screen.getAllByText("Creator One")).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Places" }));
     expect(screen.getByText("Nairobi")).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe("Explore discovery and search", () => {
 
   it("does not refetch discoverable accounts when switching existing Explore categories", async () => {
     render(<Explore />);
-    await screen.findByText("Creator One");
+    expect(await screen.findAllByText("Creator One")).toHaveLength(2);
     const callsAfterInitialLoad = mocks.rpc.mock.calls.length;
 
     for (const category of ["For You", "Posts", "Creators", "Places", "Reels", "Videos", "Entertainment", "Comedy", "Education", "News", "Collabs"]) {
@@ -174,7 +174,7 @@ describe("Explore discovery and search", () => {
     });
 
     render(<Explore />);
-    expect(await screen.findByText("Initial Creator")).toBeInTheDocument();
+    expect(await screen.findAllByText("Initial Creator")).toHaveLength(2);
     const input = screen.getByRole("textbox", { name: "Universal search" });
 
     fireEvent.change(input, { target: { value: "alpha" } });
