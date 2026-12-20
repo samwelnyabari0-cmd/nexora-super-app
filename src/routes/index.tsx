@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, SearchX, Users } from "lucide-react";
+import { Activity, ArrowUpRight, BookOpen, Compass, RefreshCw, Search, SearchX, SlidersHorizontal, Users, Zap } from "lucide-react";
 import { feedFilters } from "@/features/core/data";
 import { useWorkspace } from "@/features/core/workspace";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,8 @@ function Home() {
   const [peopleLoading, setPeopleLoading] = useState(true);
   const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [newPostsAvailable, setNewPostsAvailable] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortOrder, setSortOrder] = useState<"recommended" | "latest">("recommended");
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -140,149 +142,219 @@ function Home() {
     return posts.filter((post) => post.tags.includes(f));
   }, [posts, filter, followingIds]);
 
+  const visiblePosts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = shown.filter((post) => {
+      if (!query) return true;
+      return [
+        post.caption,
+        post.creatorName,
+        post.creatorHandle,
+        post.place,
+        ...post.tags,
+      ].filter(Boolean).join(" ").toLowerCase().includes(query);
+    });
+    if (sortOrder === "latest") {
+      return [...filtered].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+    return filtered;
+  }, [shown, searchQuery, sortOrder]);
+
   return (
-    <div className="relative mx-auto w-full max-w-[1440px]">
-      <div className="pointer-events-none absolute -top-8 left-1/4 h-64 w-64 rounded-full bg-violet-500/10 blur-[100px]" />
-      <div className="pointer-events-none absolute right-1/4 top-20 h-56 w-56 rounded-full bg-cyan-400/[0.07] blur-[100px]" />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-gradient-to-r from-[#171329]/95 via-[#101525]/95 to-[#0c1a25]/95 px-4 py-3 shadow-lg backdrop-blur-xl sm:px-5">
-        <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">NEXORA / HOME</p><h1 className="mt-0.5 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">Home Command Center</h1><p className="mt-0.5 text-xs text-slate-400">Your people, stories and discoveries — all in one live feed.</p></div>
-        <div className="flex items-center gap-2"><span className="hidden items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 sm:inline-flex"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Live feed</span><Button asChild size="sm" className="h-9 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 px-4 text-xs font-bold text-white"><Link to="/create">＋ Create</Link></Button></div>
-      </div>
-      <div className="grid min-w-0 gap-4 xl:grid-cols-[208px_minmax(0,1fr)_280px]">
-      <aside className="hidden space-y-3 xl:block"><section className="rounded-2xl border border-white/10 bg-[#101323]/85 p-3 shadow-lg backdrop-blur-xl"><p className="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Feed channels</p><div className="space-y-1">{feedFilters.map((item) => <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${filter === item ? "border-cyan-300/35 bg-gradient-to-r from-violet-500/20 to-cyan-400/10 text-white" : "border-transparent text-slate-400 hover:border-white/10 hover:bg-white/[0.04] hover:text-white"}`}><span>{item}</span>{filter === item && <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />}</button>)}</div></section><section className="rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-violet-500/15 via-[#101323]/95 to-cyan-400/10 p-4"><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-200">Your Nexora</p><p className="mt-2 text-sm font-bold text-white">One place. Every signal.</p><p className="mt-1 text-xs leading-relaxed text-slate-400">Explore creators, join live conversations and keep up with what matters.</p><Link to="/explore" className="mt-3 inline-block text-xs font-bold text-cyan-300">Explore Nexora →</Link></section></aside>
-      <div className="min-w-0 w-full max-w-none">
-        <section className="mb-5 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet-500/[0.09] via-card to-cyan-500/[0.07] p-3 shadow-sm sm:p-4" aria-label="Discover accounts">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold tracking-tight">Stories & creators</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">Find people and follow what they share</p>
-            </div>
-            <Link to="/explore" className="shrink-0 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/10">
-              Discover
-            </Link>
+    <div className="relative isolate mx-auto w-full max-w-[1600px] overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-[8%] h-72 w-72 rounded-full bg-violet-500/15 blur-[110px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute right-[12%] top-8 h-64 w-64 rounded-full bg-cyan-400/10 blur-[110px]" />
+      <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-rose-500/[0.07] blur-[120px]" />
+
+      <header className="relative z-[1] mb-4 overflow-hidden rounded-[22px] border border-white/[0.09] bg-[linear-gradient(110deg,rgba(139,92,246,0.16),rgba(13,16,32,0.92)_48%,rgba(34,211,238,0.10))] px-4 py-4 shadow-[0_16px_50px_rgba(0,0,0,0.18)] backdrop-blur-2xl sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">NEXORA / HOME</p>
+            <h1 className="mt-1 font-display text-xl font-extrabold tracking-tight text-white sm:text-2xl">Spatial Command Center</h1>
+            <p className="mt-1 text-xs text-slate-400">Your people, stories and discoveries — one live signal.</p>
           </div>
-          <div className="no-scrollbar -mx-1 flex gap-4 overflow-x-auto px-1 pb-2">
-            <Link to="/explore" className="flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
-              <span className="grid h-[60px] w-[60px] place-items-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px] shadow-md shadow-fuchsia-500/15">
-                <span className="grid h-full w-full place-items-center rounded-full bg-background">
-                  <Users className="h-6 w-6 text-primary" />
-                </span>
-              </span>
-              <span className="font-medium">Find people</span>
-            </Link>
-            {people.slice(0, 12).map((person) => (
-              <Link key={person.id} to="/u/$userId" reloadDocument params={{ userId: person.id }}
-                className="group flex w-16 shrink-0 flex-col items-center gap-1.5 text-xs">
-                <span className="rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px] shadow-md shadow-violet-500/10 transition-transform group-hover:scale-105">
-                  <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={56} storyUserId={person.id} />
-                </span>
-                <span className="w-full truncate text-center text-muted-foreground">{person.handle}</span>
-              </Link>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-bold text-emerald-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Live feed
+            </span>
+            <Button asChild size="sm" className="h-9 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 px-4 text-xs font-bold text-white shadow-[0_0_18px_rgba(139,92,246,0.28)]">
+              <Link to="/create">＋ Create</Link>
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <div className="relative z-[1] grid min-w-0 gap-4 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_310px]">
+        <aside className="hidden min-w-0 space-y-3 lg:block">
+          <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-3 shadow-lg backdrop-blur-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Discover people</p>
+              <Link to="/explore" className="text-[11px] font-bold text-cyan-300">View all</Link>
+            </div>
+            {peopleLoading ? <p className="px-1 py-3 text-xs text-slate-500">Finding real accounts…</p> : people.slice(0, 5).map((person) => (
+              <SuggestedAccount key={person.id} person={person} compact />
             ))}
-            {!peopleLoading && people.length === 0 && (
-              <p className="self-center text-xs text-muted-foreground">No discoverable accounts yet.</p>
+            {!peopleLoading && people.length === 0 && <p className="px-1 py-3 text-xs text-slate-500">No discoverable accounts yet.</p>}
+          </section>
+
+          <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-3 shadow-lg backdrop-blur-xl">
+            <p className="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Feed channels</p>
+            <div className="space-y-1">
+              {feedFilters.map((item) => (
+                <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item}
+                  className={"flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition " + (filter === item ? "border-cyan-300/35 bg-gradient-to-r from-violet-500/20 to-cyan-400/10 text-white" : "border-transparent text-slate-400 hover:border-white/10 hover:bg-white/[0.04] hover:text-white")}>
+                  <span>{item}</span>{filter === item && <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-[18px] border border-cyan-300/20 bg-[linear-gradient(145deg,rgba(139,92,246,0.20),rgba(15,18,34,0.92)_58%,rgba(34,211,238,0.12))] p-4">
+            <div className="mb-2 flex items-center gap-2 text-cyan-200"><Compass className="h-4 w-4" /><p className="text-[10px] font-extrabold uppercase tracking-[0.16em]">Explore Nexora</p></div>
+            <p className="text-sm font-bold text-white">One place. Every signal.</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">Find creators, communities and conversations worth following.</p>
+            <Link to="/explore" className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-cyan-300">Open Explore <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+          </section>
+        </aside>
+
+        <section className="min-w-0 overflow-hidden rounded-[20px] border border-white/[0.09] bg-[rgba(10,12,24,0.58)] shadow-[0_18px_55px_rgba(0,0,0,0.18)] backdrop-blur-xl">
+          <div className="border-b border-white/[0.08] bg-[rgba(13,16,32,0.72)] p-3 backdrop-blur-xl sm:p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold tracking-tight text-white">Your feed</h2>
+                <p className="mt-0.5 text-[11px] text-slate-400">Personalized posts, video and live discoveries.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1"><Activity className="h-3 w-3 text-emerald-300" /> Live</span>
+                <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1">{visiblePosts.length} posts</span>
+                <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1">{people.length} creators</span>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 rounded-xl border border-white/[0.10] bg-[#070811]/75 px-3 py-2.5 transition focus-within:border-cyan-300/60">
+              <Search className="h-4 w-4 shrink-0 text-slate-500" />
+              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search posts, people, places or tags…" aria-label="Search Home feed"
+                className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-slate-500" />
+              {searchQuery && <button type="button" onClick={() => setSearchQuery("")} className="text-[11px] font-semibold text-cyan-300">Clear</button>}
+            </label>
+
+            <div className="mt-3 flex min-w-0 items-center gap-2">
+              <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="toolbar" aria-label="Feed filters">
+                {feedFilters.map((item) => (
+                  <Chip key={item} active={filter === item} onClick={() => setFilter(item)}>{item}</Chip>
+                ))}
+              </div>
+              <label className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#0d1020] px-2 py-1.5 text-[11px] text-slate-300">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-cyan-300" />
+                <span className="sr-only">Sort feed</span>
+                <select aria-label="Sort feed" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "recommended" | "latest")} className="max-w-[92px] bg-transparent text-[11px] font-semibold outline-none">
+                  <option value="recommended">For you</option><option value="latest">Latest</option>
+                </select>
+              </label>
+              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 rounded-lg text-slate-400 hover:bg-white/[0.07] hover:text-white" onClick={() => window.location.reload()} aria-label="Refresh feed" title="Refresh feed">
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-4 p-3 sm:p-4" aria-live="polite" aria-busy={feedLoading}>
+            {newPostsAvailable && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-cyan-300/25 bg-cyan-300/[0.08] px-4 py-3" role="status">
+                <p className="text-sm font-medium text-white">New posts are available in your feed.</p>
+                <Button size="sm" className="shrink-0 rounded-full" onClick={() => window.location.reload()}>Show posts</Button>
+              </div>
             )}
+            {feedLoading ? (
+              [0, 1].map((index) => (
+                <div key={index} className="space-y-3 rounded-3xl border border-white/10 bg-card p-4">
+                  <div className="flex items-center gap-3"><Skeleton className="h-10 w-10 rounded-full" /><Skeleton className="h-4 w-40" /></div>
+                  <Skeleton className="aspect-[4/5] w-full rounded-2xl" />
+                </div>
+              ))
+            ) : visiblePosts.length === 0 ? (
+              <EmptyState icon={<SearchX className="h-6 w-6" />}
+                title={searchQuery ? "No matching posts" : filter === "Following" ? "Your Following feed is empty" : "No posts yet"}
+                body={searchQuery ? "Try another name, caption, place or hashtag." : filter === "Following" ? "Follow real NEXORA accounts to see their posts here." : "When people publish public posts, they will appear here."}
+                action={<Link to="/explore" className="rounded-full border px-4 py-2 text-sm font-medium hover:bg-muted">Explore accounts</Link>} />
+            ) : (
+              <>
+                {visiblePosts.map((post, index) => (
+                  <Fragment key={post.id}>
+                    <PostCard post={post} analyticsSource="home_feed" />
+                    {index === 1 && <FootballMatchPreview />}
+                    {index === 2 && regularNewsStories[0] && <NewsStoryCard story={regularNewsStories[0]} />}
+                    {index === 3 && technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}
+                    {index === 4 && newsVideoStories[0] && <NewsStoryCard story={newsVideoStories[0]} />}
+                    {index === 7 && regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
+                    {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
+                    {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
+                    {index === 7 && <SponsoredBoostFeed />}
+                    {index === 11 && <EntertainmentDiscovery feed />}
+                    {index === 3 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
+                    {index === 14 && newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
+                  </Fragment>
+                ))}
+                {visiblePosts.length > 0 && visiblePosts.length < 4 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
+              </>
+            )}
+            <div ref={loadMoreRef} className="py-5 text-center" aria-live="polite">
+              {app.loadingMorePosts ? <p className="text-sm text-muted-foreground">Loading older posts…</p> : app.hasMorePosts ? (
+                <Button variant="outline" className="rounded-full" onClick={() => void app.loadMorePosts()}>Load older posts</Button>
+              ) : posts.length > 0 ? <p className="text-xs text-muted-foreground">You’re all caught up.</p> : null}
+            </div>
           </div>
         </section>
 
-        <div className="mb-5 flex min-w-0 items-center gap-2 rounded-2xl border border-white/10 bg-card/70 p-2 shadow-sm backdrop-blur">
-          <div className="no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto px-1" role="toolbar" aria-label="Feed filters">
-            {feedFilters.map((item) => (
-              <Chip key={item} active={filter === item} onClick={() => setFilter(item)}>{item}</Chip>
-            ))}
-          </div>
-          <Button variant="ghost" size="sm" className="shrink-0 rounded-full" onClick={() => window.location.reload()} aria-label="Refresh feed" title="Refresh feed">
-            <RefreshCw className="h-4 w-4" />
-            <span className="sr-only">Refresh feed</span>
-          </Button>
-        </div>
+        <aside className="hidden min-w-0 space-y-3 xl:block">
+          <section className="rounded-[18px] border border-cyan-300/25 bg-[radial-gradient(circle_at_90%_10%,rgba(16,185,129,0.18),transparent_45%),linear-gradient(145deg,rgba(139,92,246,0.18),rgba(15,18,34,0.92))] p-4 shadow-lg">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-200"><Zap className="h-3.5 w-3.5" /> NEXORA Arena</p>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2 py-1 text-[9px] font-bold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Ready</span>
+            </div>
+            <p className="text-sm font-bold text-white">Your next match starts here.</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-400">Follow clubs, track fixtures and catch the latest match signals.</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Link to="/clubs" className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-center text-[11px] font-bold text-white hover:bg-white/10">Clubs</Link>
+              <Link to="/match-center" className="rounded-xl border border-cyan-300/25 bg-cyan-300/10 px-3 py-2 text-center text-[11px] font-bold text-cyan-200 hover:bg-cyan-300/15">Match center</Link>
+            </div>
+          </section>
 
-        {newPostsAvailable && (
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/10 px-4 py-3" role="status">
-            <p className="text-sm font-medium">New posts are available in your feed.</p>
-            <Button size="sm" className="shrink-0 rounded-full" onClick={() => window.location.reload()}>
-              Show posts
-            </Button>
-          </div>
-        )}
-        <div className="space-y-4" aria-live="polite" aria-busy={feedLoading}>
-          {feedLoading ? (
-            [0, 1].map((index) => (
-              <div key={index} className="space-y-3 rounded-3xl border bg-card p-4">
-                <div className="flex items-center gap-3"><Skeleton className="h-10 w-10 rounded-full" /><Skeleton className="h-4 w-40" /></div>
-                <Skeleton className="aspect-[4/5] w-full rounded-2xl" />
-              </div>
-            ))
-          ) : shown.length === 0 ? (
-            <EmptyState icon={<SearchX className="h-6 w-6" />}
-              title={filter === "Following" ? "Your Following feed is empty" : "No posts yet"}
-              body={filter === "Following" ? "Follow real NEXORA accounts to see their posts here." : "When people publish public posts, they will appear here."}
-              action={<Link to="/explore" className="rounded-full border px-4 py-2 text-sm font-medium hover:bg-muted">Explore accounts</Link>} />
-          ) : <>{shown.map((post, index) => (
-            <Fragment key={post.id}>
-              <PostCard post={post} analyticsSource="home_feed" />
-              {index === 1 && <FootballMatchPreview />}
-              {index === 2 && regularNewsStories[0] && <NewsStoryCard story={regularNewsStories[0]} />}
-              {index === 3 && technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}
-              {index === 4 && newsVideoStories[0] && <NewsStoryCard story={newsVideoStories[0]} />}
-              {index === 5 && <EducationDiscovery variant="compact" />}
-              {index === 6 && <WorldNewsPanel variant="briefing" maxItems={3} />}
-              {index === 7 && regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
-              {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
-              {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
-              {index === 7 && <SponsoredBoostFeed />}
-              {index === 11 && <EntertainmentDiscovery feed />}
-              {index === 3 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
-              {index === 14 && newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
-            </Fragment>
-          ))}{shown.length > 0 && shown.length < 4 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}</>}
-        </div>
-        <div ref={loadMoreRef} className="py-5 text-center" aria-live="polite">
-          {app.loadingMorePosts ? <p className="text-sm text-muted-foreground">Loading older posts…</p> : app.hasMorePosts ? (
-            <Button variant="outline" className="rounded-full" onClick={() => void app.loadMorePosts()}>Load older posts</Button>
-          ) : posts.length > 0 ? <p className="text-xs text-muted-foreground">You’re all caught up.</p> : null}
-        </div>
-      </div>
+          <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-3 shadow-lg backdrop-blur-xl">
+            <WorldNewsPanel variant="briefing" maxItems={3} />
+          </section>
 
-      <aside className="hidden space-y-3 xl:block">
-        <div className="rounded-2xl border bg-card p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pulse Passport</p>
-          <p className="mt-2 font-display text-lg font-semibold">Feed tuned to you</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {passport.interests.map((interest) => (
-              <span key={interest} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">{interest}</span>
-            ))}
-          </div>
-          <Link to="/profile" className="mt-3 inline-block text-sm font-semibold text-accent">Manage what you share →</Link>
-        </div>
-        <div className="rounded-2xl border bg-card p-4">
-          <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <Users className="h-4 w-4" /> Suggested accounts
-          </p>
-          {peopleLoading ? <p className="text-sm text-muted-foreground">Finding real accounts…</p> :
-            people.slice(0, 6).map((person) => <SuggestedAccount key={person.id} person={person} />)}
-          {!peopleLoading && people.length === 0 && <p className="text-sm text-muted-foreground">No accounts to suggest yet.</p>}
-          <Link to="/explore" className="mt-3 inline-block text-sm font-semibold text-accent">See all accounts →</Link>
-        </div>
-      </aside>
+          <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-3 shadow-lg backdrop-blur-xl">
+            <EducationDiscovery variant="compact" />
+            <Link to="/learn" className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-cyan-300">Open Learning <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+          </section>
+
+          <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-4">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Pulse Passport</p>
+            <p className="mt-2 font-display text-lg font-bold text-white">Feed tuned to you</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {passport.interests.map((interest) => <span key={interest} className="rounded-full border border-violet-300/15 bg-violet-300/10 px-2 py-0.5 text-[10px] text-violet-200">{interest}</span>)}
+            </div>
+            <Link to="/profile" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-cyan-300">Manage what you share <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+          </section>
+        </aside>
       </div>
     </div>
   );
 }
 
-function SuggestedAccount({ person }: { person: DirectoryPerson }) {
+function SuggestedAccount({ person, compact = false }: { person: DirectoryPerson; compact?: boolean }) {
   const graph = useSocialGraph(person.id, { includeCounts: false });
   const { user } = useSession();
   return (
-    <div className="flex items-center gap-3 py-2">
+    <div className={"flex items-center gap-2 py-2 " + (compact ? "border-b border-white/[0.06] last:border-0" : "gap-3")}>
       <Link to="/u/$userId" reloadDocument params={{ userId: person.id }}>
-        <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={38} storyUserId={person.id} />
+        <Avatar name={person.display_name ?? person.handle} src={person.avatar_url} size={compact ? 32 : 38} storyUserId={person.id} />
       </Link>
       <Link to="/u/$userId" reloadDocument params={{ userId: person.id }} className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{person.display_name ?? person.handle}</p>
-        <p className="truncate text-xs text-muted-foreground">@{person.handle}{person.private_profile ? " · Private" : ""}</p>
+        <p className="truncate text-xs font-semibold">{person.display_name ?? person.handle}</p>
+        <p className="truncate text-[10px] text-muted-foreground">@{person.handle}{person.private_profile ? " · Private" : ""}</p>
       </Link>
-      <Button size="sm" variant={graph.isFollowing ? "outline" : "default"} disabled={graph.loading || !user} onClick={() => void graph.toggleFollow()} className="rounded-full">
+      <Button size="sm" variant={graph.isFollowing ? "outline" : "default"} disabled={graph.loading || !user} onClick={() => void graph.toggleFollow()} className={"rounded-full " + (compact ? "h-7 px-2 text-[10px]" : "")}>
         {graph.isFollowing ? "Following" : graph.isPending ? "Requested" : "Follow"}
       </Button>
     </div>
