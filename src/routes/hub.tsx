@@ -12,7 +12,7 @@ import {
   Pencil,
   X,
   Sparkles,
-  ArrowLeft, BrainCircuit, BarChart3, Bookmark, CheckSquare, CircleHelp,
+  BrainCircuit, BarChart3, Bookmark, CheckSquare, CircleHelp,
   Clapperboard, Compass, GraduationCap, Handshake, MessageCircle, Phone,
   PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell, LayoutGrid,
   type LucideIcon,
@@ -140,17 +140,6 @@ function HubPage() {
         <div className="absolute -right-24 top-96 h-72 w-72 rounded-full bg-cyan-500/10 blur-[100px]" />
       </div>
       <div className="relative">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.08] bg-[#090a16]/95 px-4 py-3 backdrop-blur-2xl sm:px-6">
-          <Link to="/profile" search={{ handle: "", explore: false }} aria-label="Back to profile" data-testid="hub-back-to-profile" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-200 transition hover:border-violet-300/40 hover:bg-violet-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div className="flex min-w-0 items-center gap-2 rounded-full border border-violet-300/20 bg-violet-400/[0.08] px-3 py-2">
-            <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,.9)]" />
-            <span className="truncate text-[10px] font-black uppercase tracking-[.2em] text-violet-100 sm:text-xs">NEXORA · COMMAND DECK</span>
-          </div>
-
-        </header>
-
         <main className="relative space-y-5 px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
           <section className="relative overflow-hidden rounded-[26px] border border-violet-300/20 bg-gradient-to-br from-[#24113e] via-[#14152b] to-[#0e2530] p-5 shadow-[0_18px_60px_rgba(67,36,130,.22)] sm:p-7">
             <div aria-hidden="true" className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-fuchsia-500/20 blur-[65px]" />
