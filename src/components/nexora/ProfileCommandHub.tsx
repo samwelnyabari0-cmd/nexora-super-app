@@ -2,8 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { NexoraMark } from "@/components/nexora/NexoraMark";
 import {
-  Bell, Clapperboard, Compass, Home, MessageCircle, PlusSquare,
-  Radio, Settings, UserRound, Video,
+  Bell, Clapperboard, Compass, Home, LayoutGrid, MessageCircle, PlusSquare,
+  Radio, UserRound, Video,
 } from "lucide-react";
 
 export type ProfileCommandTab = "grid" | "insights" | "network" | "saved" | "settings";
@@ -81,7 +81,9 @@ export function ProfileCommandHub({
             <Bell className="h-4 w-4" />
             {notificationCount > 0 && <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-300 px-1 text-[9px] font-black text-slate-950">{notificationCount > 9 ? "9+" : notificationCount}</span>}
           </Link>
-          <button type="button" aria-label="Open profile settings" onClick={() => setActiveTab("settings")} className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-violet-300/15 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"><Settings className="h-4 w-4" /></button>
+          <Link to="/hub" aria-label="Tools and Services" title="Tools & Services" className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-violet-300/15 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]">
+            <LayoutGrid className="h-4 w-4" />
+          </Link>
         </div>
       </header>
 
@@ -92,7 +94,7 @@ export function ProfileCommandHub({
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/[0.035] py-1.5 text-center">
             <div><strong className="block text-sm font-extrabold tabular-nums">{postCount.toLocaleString()}</strong><span className="text-[10px] text-[#a5a3be]">Posts</span></div>
             <div><strong className="block text-sm font-extrabold tabular-nums">{followers.toLocaleString()}</strong><span className="text-[10px] text-slate-400">Followers</span></div>
-            <div><strong className="block text-sm font-extrabold tabular-nums">{following.toLocaleString()}</strong><span className="text-[10px] text-slate-400">Following</span></div>
+            <div><strong className="block text-sm font-extrabold tabular-nums">{following.toLocaleString()}</span></div>
           </div>
           <div className="flex items-center justify-between gap-2 text-[10px]"><span className="text-slate-400">NEX POINTS</span><strong className="font-bold text-cyan-300">{nexPoints.toLocaleString()}</strong></div>
         </div>
