@@ -1719,6 +1719,9 @@ if (!recipient && !group) {
         .messages-theme-light [class*="text-[#e9edef]"], .messages-theme-light [class*="text-[#c3cbd0]"], .messages-theme-light [class*="text-[#aebac1]"] { color:#334155!important; }
         .messages-theme-light [class*="bg-[#005c4b]"] { background:#d1fae5!important; color:#065f46!important; }
         .messages-theme-light input, .messages-theme-light textarea { background:#f8fafc!important; color:#0f172a!important; border-color:#cbd5e1!important; }
+        .messages-theme-light .messages-inbox-toolbar h1 { color:#0f172a!important; }
+        .messages-theme-light .messages-inbox-toolbar [class*="bg-[#17242b]"] { background:#f1f5f9!important; border-color:#cbd5e1!important; }
+        .messages-theme-light .messages-inbox-toolbar [class*="text-[#dce5e9]"] { color:#334155!important; }
         .messages-theme-root #messages-status [aria-label="Stories"] { margin:0!important; border:0!important; padding:0!important; }
       `}</style>
       <MessagesInboxToolbar
