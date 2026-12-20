@@ -211,9 +211,29 @@ describe("Explore discovery and search", () => {
     expect(screen.queryByText("Stale Pending Creator")).not.toBeInTheDocument();
   });
 
-  it("clears loading after discovery errors and empty results", async () => {
+  it("clears loading after a Supabase discovery error", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.rpc.mockResolvedValue({ data: null, error: { message: "temporary discovery failure" } });
+
+    render(<Explore />);
+
+    expect(await screen.findByText("No people found.")).toBeInTheDocument();
+    expect(screen.queryByText("Finding NEXORA accounts…")).not.toBeInTheDocument();
+    errorSpy.mockRestore();
+  });
+
+  it("shows a settled empty state when discovery succeeds without matches", async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+
+    render(<Explore />);
+
+    expect(await screen.findByText("No people found.")).toBeInTheDocument();
+    expect(screen.queryByText("Finding NEXORA accounts…")).not.toBeInTheDocument();
+  });
+
+  it("clears loading when the discovery request rejects", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.rpc.mockRejectedValue(new Error("network unavailable"));
 
     render(<Explore />);
 
