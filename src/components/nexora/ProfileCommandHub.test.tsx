@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { PropsWithChildren } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { ProfileCommandHub } from "./ProfileCommandHub";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, ...props }: React.PropsWithChildren<{ to: string }>) => <a href={to} {...props}>{children}</a>,
+  Link: ({ children, to, ...props }: PropsWithChildren<{ to: string }>) => <a href={to} {...props}>{children}</a>,
 }));
 
 const slots = {
