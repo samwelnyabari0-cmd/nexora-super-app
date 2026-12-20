@@ -17,7 +17,7 @@ import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { firstPostMediaValue } from "@/lib/post-media-resolver";
 import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
-import { appendUniqueFeedPosts, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
+import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
 import { useSession } from "@/lib/session";
 import {
@@ -579,6 +579,7 @@ if (bookmarkError) {
         p_limit: 40,
       });
       if (error) throw error;
+      if (!isFeedSessionCurrent(sessionId, feedSessionRef.current)) return;
       const page = rows ?? [];
       if (!page.length) {
         setHasMorePosts(false);
@@ -649,6 +650,7 @@ if (bookmarkError) {
           createdAt: row.created_at,
         } as unknown as Post;
       }));
+      if (!isFeedSessionCurrent(sessionId, feedSessionRef.current)) return;
       const pageIds = new Set(page.map((row: any) => row.id));
       setLiked((current) => new Set([...current, ...(likedRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
       setReposted((current) => new Set([...current, ...(repostRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
@@ -657,6 +659,7 @@ if (bookmarkError) {
       feedPositionRef.current = nextFeedCursor.position;
       setHasMorePosts(nextFeedCursor.hasMore);
     } catch (error) {
+      if (!isFeedSessionCurrent(sessionId, feedSessionRef.current)) return;
       console.error("Could not load older Home posts:", error);
       const message = error instanceof Error ? error.message : String((error as any)?.message ?? "");
       if (message.includes("Feed session expired or unavailable")) {

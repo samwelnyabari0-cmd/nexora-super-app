@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendUniqueFeedPosts, readFeedSessionCursor, shouldRotateFeedSession } from "./feed-session";
+import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "./feed-session";
 
 describe("stable Home feed session helpers", () => {
   it("uses the last server position and has_more flag instead of inferring from page length", () => {
@@ -24,6 +24,15 @@ describe("stable Home feed session helpers", () => {
     expect(shouldRotateFeedSession("INSERT")).toBe(true);
     expect(shouldRotateFeedSession("UPDATE")).toBe(false);
     expect(shouldRotateFeedSession("DELETE")).toBe(false);
+  });
+
+  it("rejects a page response after its feed session has been replaced", () => {
+    const requestSessionId = "session-before-live-insert";
+    const activeSessionId = "session-after-live-insert";
+
+    expect(isFeedSessionCurrent(requestSessionId, activeSessionId)).toBe(false);
+    expect(isFeedSessionCurrent(activeSessionId, activeSessionId)).toBe(true);
+    expect(isFeedSessionCurrent(requestSessionId, null)).toBe(false);
   });
 
   it("appends only unseen post IDs while preserving the existing order", () => {

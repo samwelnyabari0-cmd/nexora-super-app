@@ -36,6 +36,13 @@ export function appendUniqueFeedPosts<T extends { id: string }>(
   return [...current, ...additions];
 }
 
+export function isFeedSessionCurrent(
+  requestSessionId: string,
+  activeSessionId: string | null,
+): boolean {
+  return activeSessionId === requestSessionId;
+}
+
 export function shouldRotateFeedSession(eventType: string): boolean {
   return eventType === "INSERT";
 }
