@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 import { Archive, Moon, Radio, Search, Star, Sun } from "lucide-react";
 
 export type MessagesInboxFilter = "all" | "unread" | "groups" | "requests" | "hidden" | "archived";
@@ -63,9 +64,9 @@ export function MessagesInboxToolbar({
             {messagesTheme === "dark" ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-indigo-300" />}
             <span>{messagesTheme === "dark" ? "Light" : "Dark"}</span>
           </button>
-          <a href="/calls" className={shortcutClass}>Calls</a>
-          <a href="/profile-settings" className={shortcutClass}>Profile</a>
-          <a href="/settings" className={shortcutClass}>Settings</a>
+          <Link to="/calls" className={shortcutClass}>Calls</Link>
+          <Link to="/profile-settings" className={shortcutClass}>Profile</Link>
+          <Link to="/settings" className={shortcutClass}>Settings</Link>
           {actions}
         </div>
       </header>
