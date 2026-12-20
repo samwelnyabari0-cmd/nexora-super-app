@@ -320,12 +320,10 @@ function Home() {
           </section>
 
           <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-3 shadow-lg backdrop-blur-xl">
-            <div className="mb-3 flex items-center gap-2"><Activity className="h-4 w-4 text-emerald-300" /><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-300">Morning Briefing</p></div>
             <WorldNewsPanel variant="briefing" maxItems={3} />
           </section>
 
           <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-3 shadow-lg backdrop-blur-xl">
-            <div className="mb-3 flex items-center gap-2"><BookOpen className="h-4 w-4 text-cyan-300" /><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-300">Free Learning Library</p></div>
             <EducationDiscovery variant="compact" />
             <Link to="/learn" className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-cyan-300">Open Learning <ArrowUpRight className="h-3.5 w-3.5" /></Link>
           </section>
