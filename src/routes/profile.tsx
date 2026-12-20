@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ShieldCheck, CloudUpload, Grid3X3, Share2, Pencil, Heart, MessageCircle,
-  Repeat2, Trash2, X, Play, Pin,
+  Trash2, X, Play, Pin,
 } from "lucide-react";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { supabase } from "@/integrations/supabase/client";
@@ -374,7 +374,11 @@ function Profile() {
         </div>
       </div>
       {bio && <p className="text-xs leading-relaxed text-slate-200">{bio}</p>}
-      {bioLinks.length > 0 && <div className="flex flex-wrap gap-1.5">{bioLinks.map((item, index) => <a key={index} href={item.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-cyan-200">{item.title}</a>)}</div>}
+      {bioLinks.length > 0 && <div className="flex flex-wrap gap-1.5">{bioLinks.map((item, index) => {
+        let safeUrl = "";
+        try { const parsed = new URL(item.url); if (parsed.protocol === "http:" || parsed.protocol === "https:") safeUrl = parsed.href; } catch { safeUrl = ""; }
+        return safeUrl ? <a key={index} href={safeUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-cyan-200">{item.title}</a> : null;
+      })}</div>}
       <ProfileBadges accountType={accountType} industryTag={profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Gaming"} isVerified />
       <div className="flex flex-wrap gap-1.5">
         <Button asChild type="button" size="sm" className="h-8 rounded-lg bg-gradient-to-r from-cyan-400 to-violet-500 text-[11px] font-bold text-slate-950"><Link to="/profile-settings"><Pencil className="h-3.5 w-3.5" /> Edit</Link></Button>
