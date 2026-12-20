@@ -112,10 +112,10 @@ export function ProfileOwnerInsights({ profileId, followers }: { profileId: stri
     { label: "Interactions", value: compact(summary.engagements), Icon: Heart },
   ];
 
-  return <section aria-label="Your profile insights" className="rounded-2xl border border-primary/15 bg-gradient-to-br from-violet-500/[0.09] via-card to-cyan-500/[0.05] p-3 shadow-sm">
+  return <section aria-label="Your profile insights" className="rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-500/[0.10] via-[#181129] to-teal-500/[0.06] p-3 shadow-sm">
     <div className="mb-3 flex items-center justify-between gap-2">
-      <div><div className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-primary" /><h2 className="text-sm font-semibold">Your insights</h2></div><p className="mt-0.5 text-[10px] text-muted-foreground">Private overview · visible only to you</p></div>
-      <Link to="/dashboard" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-3 py-2 text-xs font-semibold text-primary"><BarChart3 className="h-3.5 w-3.5" />Full dashboard</Link>
+      <div><div className="flex items-center gap-1.5"><TrendingUp className="h-4 w-4 text-teal-300" /><h2 className="text-sm font-semibold">Your insights</h2></div><p className="mt-0.5 text-[10px] text-muted-foreground">Private overview · visible only to you</p></div>
+      <Link to="/dashboard" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-teal-300/20 bg-teal-400/10 px-3 py-2 text-xs font-semibold text-primary"><BarChart3 className="h-3.5 w-3.5" />Full dashboard</Link>
     </div>
     {failed ? <p className="rounded-lg bg-background/60 px-3 py-3 text-xs text-muted-foreground" role="status">Insights are temporarily unavailable. Your profile is unaffected.</p> : <div className="grid grid-cols-3 gap-2">
       {metrics.map(({ label, value, Icon }) => <div key={label} className="min-w-0 rounded-xl border border-border/60 bg-background/65 p-2.5"><div className="flex items-center gap-1 text-muted-foreground"><Icon className="h-3.5 w-3.5 shrink-0" /><span className="truncate text-[10px]">{label}</span></div><p className="mt-1 text-lg font-semibold tabular-nums">{loading ? "—" : value}</p></div>)}
@@ -124,7 +124,7 @@ export function ProfileOwnerInsights({ profileId, followers }: { profileId: stri
       <div className="mb-3 flex items-center justify-between gap-2">
         <div><h3 className="text-xs font-semibold">Growth & engagement</h3><p className="mt-0.5 text-[10px] text-muted-foreground">{range === "4weeks" ? "Last four weeks · Kenya time" : "Lifetime totals recorded by Nexora"}</p></div>
         <div className="flex rounded-lg border border-border/70 bg-background/70 p-0.5">
-          <button type="button" aria-pressed={range === "4weeks"} onClick={() => setRange("4weeks")} className={"rounded-md px-2 py-1 text-[10px] font-semibold " + (range === "4weeks" ? "bg-primary/20 text-primary" : "text-muted-foreground")}>4 Weeks</button>
+          <button type="button" aria-pressed={range === "4weeks"} onClick={() => setRange("4weeks")} className={"rounded-md px-2 py-1 text-[10px] font-semibold " + (range === "4weeks" ? "bg-teal-400/20 text-primary" : "text-muted-foreground")}>4 Weeks</button>
           <button type="button" aria-pressed={range === "alltime"} onClick={() => setRange("alltime")} className={"rounded-md px-2 py-1 text-[10px] font-semibold " + (range === "alltime" ? "bg-primary/20 text-primary" : "text-muted-foreground")}>All Time</button>
         </div>
       </div>

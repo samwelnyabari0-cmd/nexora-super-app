@@ -137,7 +137,7 @@ export function ProfilePostDetail({
       </div>
       <div className="absolute left-3 right-3 top-[66px] z-30 flex justify-center gap-1 rounded-xl border border-white/10 bg-black/75 p-1 backdrop-blur">
         <button type="button" aria-pressed={detailTab === "post"} onClick={() => setDetailTab("post")} className={"flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold " + (detailTab === "post" ? "bg-white/15 text-white" : "text-white/55")}>Post</button>
-        {isOwner && <button type="button" aria-pressed={detailTab === "insights"} onClick={() => setDetailTab("insights")} className={"flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold " + (detailTab === "insights" ? "bg-violet-500/30 text-violet-100" : "text-white/55")}>Insights</button>}
+        {isOwner && <button type="button" aria-pressed={detailTab === "insights"} onClick={() => setDetailTab("insights")} className={"flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold " + (detailTab === "insights" ? "bg-violet-500/25 text-violet-100" : "text-white/55")}>Insights</button>}
       </div>
 
       <div className="relative flex max-h-[70dvh] min-h-[35dvh] w-full max-w-4xl items-center justify-center overflow-hidden rounded-xl bg-zinc-950"
