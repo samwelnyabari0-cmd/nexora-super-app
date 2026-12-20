@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell, ChartNoAxesColumnIncreasing,
-  Check, ChevronDown, CircleDollarSign, Clock3, CreditCard, Gift, History,
+  ChevronDown, CircleDollarSign, CreditCard, Gift, History,
   Home, LayoutGrid, Plus, Send, ShieldCheck, Smartphone, Sparkles, Wallet,
   X, Zap,
 } from "lucide-react";
@@ -81,7 +81,6 @@ function WalletPage() {
   const realPending = currency === "KES" ? creatorBalance.pending : 0;
   const demoNet = demo.filter(x => x.status !== "cancelled").reduce((s, x) => s + (x.kind === "topup" || x.kind === "earning" ? (x.status === "completed" ? x.amount : 0) : -x.amount), 0);
   const totalBalance = realBalance + (currency === "KES" ? demoNet : 0);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
   const chart = useMemo(() => Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (6 - i));
     const end = d.getTime() + 86400000;
@@ -115,7 +114,6 @@ function WalletPage() {
     const value = Number(amount);
     if (!(value >= 1000)) return notify("Demo M-Pesa withdrawals start at KES 1,000.");
     if (value > Math.max(0, realBalance + demoNet)) return notify("Insufficient combined displayed balance.");
-    if (!destination?.is_verified) return notify("Verify your real M-Pesa payout destination in settings first. Demo requests remain separate.");
     addDemo({ kind: "withdrawal", amount: value, label: "Demo M-Pesa withdrawal request", status: "pending", reference: `MPESA-DEMO-${Date.now()}` });
     setModal(null); setAmount(""); notify("Demo withdrawal request saved locally for review.");
   };
@@ -238,8 +236,8 @@ function WalletPage() {
 
 const walletCss = `
 .wallet-stage{width:100%;min-height:100dvh;background:#070812;color:#f8fafc;background-image:radial-gradient(circle at 12% 10%,rgba(168,85,247,.18),transparent 42%),radial-gradient(circle at 88% 18%,rgba(16,185,129,.14),transparent 38%),radial-gradient(circle at 50% 95%,rgba(34,211,238,.12),transparent 45%);display:flex;justify-content:center;overflow:hidden;font-family:inherit}
-.wallet-shell{width:100%;height:100dvh;max-width:560px;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#0c0d16;border-left:1px solid rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.05)}
-@media(min-width:600px){.wallet-shell{height:min(96dvh,960px);margin:auto;border:1px solid rgba(255,255,255,.1);border-radius:28px;box-shadow:0 30px 90px #000b}}
+.wallet-shell{width:100%;height:100dvh;max-width:440px;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#0c0d16;border-left:1px solid rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.05)}
+@media(min-width:520px){.wallet-shell{height:min(96dvh,960px);margin:auto;border:1px solid rgba(255,255,255,.1);border-radius:28px;box-shadow:0 30px 90px #000b}}
 .wallet-topbar{height:54px;flex-shrink:0;padding:0 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12;background:#0c0d16ed;z-index:5}
 .wallet-back{display:flex;align-items:center;gap:6px;color:#f8fafc;font-size:12px;font-weight:650;text-decoration:none;padding:6px;border-radius:9px}
 .wallet-top-actions{display:flex;align-items:center;gap:7px}.wallet-online{display:flex;align-items:center;gap:5px;color:#34d399;font-size:10px;border:1px solid #10b98155;background:#10b98118;padding:5px 8px;border-radius:30px}.wallet-online i{width:6px;height:6px;border-radius:50%;background:#34d399}.wallet-live{background:#e11d48;color:white;font-size:9px;font-weight:900;padding:5px 8px;border-radius:30px;letter-spacing:.4px}.wallet-icon{width:30px;height:30px;display:grid;place-items:center;color:white}
