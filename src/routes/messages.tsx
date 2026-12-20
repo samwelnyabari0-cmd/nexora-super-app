@@ -1,12 +1,13 @@
 
 import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, X, Mic, Square, Search, Radio, Phone, Video, Star, Sun, Moon, Archive, Pin, VolumeX } from "lucide-react";
+import { ArrowLeft, X, Mic, Square, Radio, Phone, Video, Star, Sun, Moon, Archive, Pin, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { CreateGroupDialog } from "@/components/nexora/CreateGroupDialog";
 import { NexoraStories } from "@/components/nexora/NexoraStories";
+import { MessagesInboxToolbar } from "@/components/nexora/MessagesInboxToolbar";
 import { GroupChat } from "@/components/nexora/GroupChat";
 import { formatMessageTime, getMessageDateLabel, shouldShowDateDivider } from "@/components/nexora/message-format";
 import { applyConversationPreference, normalizeConversationPreferences, sortConversationsByPreference, type ConversationPreference } from "@/lib/message-conversation-preferences";
@@ -1718,35 +1719,36 @@ if (!recipient && !group) {
         .messages-theme-light [class*="text-[#e9edef]"], .messages-theme-light [class*="text-[#c3cbd0]"], .messages-theme-light [class*="text-[#aebac1]"] { color:#334155!important; }
         .messages-theme-light [class*="bg-[#005c4b]"] { background:#d1fae5!important; color:#065f46!important; }
         .messages-theme-light input, .messages-theme-light textarea { background:#f8fafc!important; color:#0f172a!important; border-color:#cbd5e1!important; }
+        .messages-theme-root #messages-status [aria-label="Stories"] { margin:0!important; border:0!important; padding:0!important; }
       `}</style>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#26343b] bg-[#202c33] px-4 py-4 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-[#e9edef]">Messages</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setShowStarredMessages((value) => !value)} aria-label="Show starred messages" aria-pressed={showStarredMessages} title="Starred messages" className="inline-flex items-center gap-1.5 rounded-lg border border-[#34434a] px-2.5 py-2 text-xs font-semibold hover:bg-[#34434a]"><Star className="h-4 w-4" /> Starred</button>
-          <button type="button" onClick={() => setInboxFilter("archived")} aria-label="Show archived chats" title="Archived chats" className="inline-flex items-center gap-1.5 rounded-lg border border-[#34434a] px-2.5 py-2 text-xs font-semibold hover:bg-[#34434a]"><Archive className="h-4 w-4" /> Archive</button>
-          <button type="button" onClick={() => document.getElementById("messages-status")?.scrollIntoView({ behavior: "smooth", block: "start" })} aria-label="Go to Status" title="Status" className="inline-flex items-center gap-1.5 rounded-lg border border-[#34434a] px-2.5 py-2 text-xs font-semibold hover:bg-[#34434a]"><Radio className="h-4 w-4" /> Status</button>
-          <button type="button" onClick={toggleMessagesTheme} aria-label={messagesTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={messagesTheme === "dark" ? "Light mode" : "Dark mode"} className="inline-flex items-center gap-1.5 rounded-lg border border-[#34434a] px-2.5 py-2 text-xs font-semibold hover:bg-[#34434a]">{messagesTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />} {messagesTheme === "dark" ? "Light" : "Dark"}</button>
-          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/calls">Calls</Link></Button>
-          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/profile-settings">Profile</Link></Button>
-          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/settings">Settings</Link></Button>
-          <CreateGroupDialog
+      <MessagesInboxToolbar
+        messagesTheme={messagesTheme}
+        onToggleTheme={toggleMessagesTheme}
+        showStarredMessages={showStarredMessages}
+        onToggleStarredMessages={() => setShowStarredMessages((value) => !value)}
+        onShowArchived={() => setInboxFilter("archived")}
+        onGoToStatus={() => document.getElementById("messages-status")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        inboxSearch={inboxSearch}
+        onInboxSearchChange={setInboxSearch}
+        inboxFilter={inboxFilter}
+        onInboxFilterChange={setInboxFilter}
+        requestCount={requestInbox.length + creatorInquiryInbox.length}
+        actions={<CreateGroupDialog
           userId={user.id}
           onCreated={(groupId) => {
             void navigate({ to: "/messages", search: { recipient: "", group: groupId, prompt: "", returnTo: "/profile" } });
           }}
-          />
-        </div>
-      </div>
-
-      <div id="messages-status" className="shrink-0 scroll-mt-4 border-b border-[#26343b] bg-[#111b21] px-4 py-3 sm:px-6">
-        <div className="mb-2 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-semibold"><Radio className="h-4 w-4 text-emerald-400" /> Status</h2><Link to="/stories/create" className="text-xs font-semibold text-emerald-400 hover:underline">Add status</Link></div>
+        />}
+      >
+      <div id="messages-status" className="shrink-0 scroll-mt-3 border-b border-[#26343b] bg-[#111b21] px-3 py-2 sm:px-5">
+        <div className="mb-1 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-semibold"><Radio className="h-4 w-4 text-emerald-400" /> Status</h2><Link to="/stories/create" className="text-xs font-semibold text-emerald-400 hover:underline">Add status</Link></div>
         <NexoraStories />
       </div>
 
       {showStarredMessages && (
-        <section aria-label="Starred messages" className="shrink-0 border-b border-[#26343b] bg-[#111b21] px-4 py-3 sm:px-6">
+        <section aria-label="Starred messages" className="shrink-0 border-b border-[#26343b] bg-[#111b21] px-3 py-2 sm:px-5">
           <div className="mb-2 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-semibold"><Star className="h-4 w-4 fill-current text-amber-400" /> Starred messages</h2><button type="button" onClick={() => setShowStarredMessages(false)} className="text-xs text-muted-foreground hover:underline">Close</button></div>
-          {starredMessages.length === 0 ? <p className="py-4 text-center text-xs text-muted-foreground">No starred messages yet. Tap the star on a message to save it here.</p> : <div className="max-h-52 space-y-2 overflow-y-auto">
+          {starredMessages.length === 0 ? <p className="py-4 text-center text-xs text-muted-foreground">No starred messages yet. Tap the star on a message to save it here.</p> : <div className="max-h-48 space-y-1.5 overflow-y-auto">
             {starredMessages.map((message) => {
               const otherUserId = message.sender_id === user.id ? message.recipient_id : message.sender_id;
               return <button key={message.id} type="button" onClick={() => { setShowStarredMessages(false); void navigate({ to: "/messages", search: { recipient: otherUserId, group: "", prompt: "", returnTo: "/profile" } }); }} className="flex w-full items-center gap-3 rounded-lg border border-[#34434a] p-3 text-left hover:bg-[#202c33]">
@@ -1756,24 +1758,7 @@ if (!recipient && !group) {
           </div>}
         </section>
       )}
-      <div className="shrink-0 space-y-3 border-b border-[#26343b] bg-[#111b21] px-4 py-4 sm:px-6">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border border-transparent bg-[#202c33] py-3 pl-10 pr-3 text-sm text-[#e9edef] outline-none placeholder:text-[#8696a0] focus:border-[#00a884] focus:ring-2 focus:ring-[#00a884]/20" />
-        </div>
-        <div className="flex gap-2" role="group" aria-label="Filter conversations">
-          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", "Requests"], ["archived", "Archived"]] as const).map(([value, label]) => (
-            <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-label={value === "all" ? "Chats (Primary)" : label} aria-pressed={inboxFilter === value} className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "border-[#00a884] bg-[#005c4b] text-white" : "border-[#34434a] bg-[#202c33] text-[#c3cbd0] hover:bg-[#2a3942]"}`}>
-              {label}
-              {value === "requests" && requestInbox.length + creatorInquiryInbox.length > 0 && (
-                <span className={`inline-flex min-w-4 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${inboxFilter === value ? "bg-primary-foreground/20 text-primary-foreground" : "bg-background text-muted-foreground"}`}>
-                  {requestInbox.length + creatorInquiryInbox.length > 99 ? "99+" : requestInbox.length + creatorInquiryInbox.length}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
+      </MessagesInboxToolbar>
       {inboxFilter === "requests" && !inboxLoading && (
         <section className="mb-5 space-y-2" aria-label="Message requests">
           {requestInbox.length === 0 && sentRequestInbox.length === 0 && creatorInquiryInbox.length === 0 && sentCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : <>
@@ -1818,7 +1803,7 @@ if (!recipient && !group) {
           ))}
         </section>
       )}
-      <div className="mt-6 flex justify-center"><button type="button" onClick={() => setInboxFilter("hidden")} className="text-xs text-muted-foreground underline-offset-4 hover:underline">Hidden requests ({hiddenInbox.length + hiddenCreatorInquiries.length})</button></div>
+      <div className="mt-2 flex justify-center py-1"><button type="button" onClick={() => setInboxFilter("hidden")} className="text-xs text-muted-foreground underline-offset-4 hover:underline">Hidden requests ({hiddenInbox.length + hiddenCreatorInquiries.length})</button></div>
       {inboxLoading ? (
         <p className="py-10 text-center text-muted-foreground">
           Loading conversations...
@@ -1836,7 +1821,7 @@ if (!recipient && !group) {
           </Button>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 divide-y divide-[#26343b] overflow-y-auto bg-[#111b21] px-2 sm:px-4">
+        <div className="min-h-0 flex-1 divide-y divide-[#26343b] overflow-y-auto bg-[#111b21] px-1 sm:px-3">
           {inboxFilter === "requests" || inboxFilter === "hidden" ? null : visibleInbox.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No conversations match this search or filter.</p>
           ) : visibleInbox.map((conversation) => {
@@ -1846,22 +1831,22 @@ if (!recipient && !group) {
               ? { recipient: "", group: conversation.groupId, prompt: "", returnTo: "/profile" }
               : { recipient: conversation.userId, group: "", prompt: "", returnTo: "/profile" };
             return (
-              <div key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId} className="flex items-center gap-2 rounded-xl px-2 py-2 transition hover:bg-[#202c33]">
-                <Link to="/messages" search={search} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-[#e9edef]">
-                  {conversation.avatarUrl ? <img src={conversation.avatarUrl} alt="" className={`h-12 w-12 shrink-0 object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`} /> : <div className={`flex h-12 w-12 shrink-0 items-center justify-center bg-[#005c4b] font-bold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>{title.charAt(0).toUpperCase()}</div>}
+              <div key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId} className="flex items-center gap-2 rounded-xl border-b border-[#26343b]/60 px-2 py-2.5 transition last:border-b-0 hover:bg-[#202c33]">
+                <Link to="/messages" search={search} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 text-[#e9edef]">
+                  {conversation.avatarUrl ? <img src={conversation.avatarUrl} alt="" className={`h-11 w-11 shrink-0 object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`} /> : <div className={`flex h-11 w-11 shrink-0 items-center justify-center bg-[#005c4b] font-bold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>{title.charAt(0).toUpperCase()}</div>}
                   <div className="min-w-0 flex-1">
-                    <p className="flex items-center gap-2 font-semibold">{title}{!isGroup && conversation.isOnline && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" aria-label="Online" />}</p>
-                    <p className="truncate text-sm text-[#aebac1]">{conversation.lastMessage}</p>
+                    <p className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold">{title}{!isGroup && conversation.isOnline && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" aria-label="Online" />}</p>
+                    <p className="truncate text-xs text-[#aebac1]">{conversation.lastMessage}</p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-[11px] text-[#8696a0]">{formatMessageTime(conversation.lastMessageAt)}</span>
+                    <span className="text-[10px] text-[#8696a0]">{formatMessageTime(conversation.lastMessageAt)}</span>
                     {!isGroup && conversation.unreadCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</span>}
                   </div>
                 </Link>
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <button type="button" aria-label={`Toggle pin for ${title}`} title="Pin / unpin" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "pinned")} className={`rounded-lg p-2 hover:bg-[#34434a] ${conversationPreferences.some((item) => item.conversationKind === (isGroup ? "group" : "direct") && item.conversationId === (isGroup ? conversation.groupId : conversation.userId) && item.pinned) ? "text-[#00a884]" : "text-[#8696a0]"}`}><Pin className="h-4 w-4" /></button>
+                <div className="flex shrink-0 items-center gap-0 sm:gap-0.5">
+                  <button type="button" aria-label={`Toggle pin for ${title}`} title="Pin / unpin" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "pinned")} className={`rounded-lg p-1.5 hover:bg-[#34434a] ${conversationPreferences.some((item) => item.conversationKind === (isGroup ? "group" : "direct") && item.conversationId === (isGroup ? conversation.groupId : conversation.userId) && item.pinned) ? "text-[#00a884]" : "text-[#8696a0]"}`}><Pin className="h-4 w-4" /></button>
                   <button type="button" aria-label={`Toggle mute for ${title}`} title="Mute / unmute" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "muted")} className={`rounded-lg p-2 hover:bg-[#34434a] ${conversationPreferences.some((item) => item.conversationKind === (isGroup ? "group" : "direct") && item.conversationId === (isGroup ? conversation.groupId : conversation.userId) && item.muted) ? "text-[#00a884]" : "text-[#8696a0]"}`}><VolumeX className="h-4 w-4" /></button>
-                  <button type="button" aria-label={`Toggle archive for ${title}`} title="Archive / restore" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "archived")} className="rounded-lg p-2 text-[#8696a0] hover:bg-[#34434a]"><Archive className="h-4 w-4" /></button>
+                  <button type="button" aria-label={`Toggle archive for ${title}`} title="Archive / restore" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "archived")} className="rounded-lg p-1.5 text-[#8696a0] hover:bg-[#34434a]"><Archive className="h-4 w-4" /></button>
                 </div>
               </div>
             );
