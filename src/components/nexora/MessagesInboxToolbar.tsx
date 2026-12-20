@@ -59,6 +59,7 @@ export function MessagesInboxToolbar({
         <div className="flex min-w-0 items-center gap-2">
           <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px] bg-gradient-to-br from-indigo-500 via-violet-500 to-pink-500 text-base font-extrabold">N</span>
           <span className="whitespace-nowrap text-[15px] font-extrabold tracking-[.04em]">NEXORA</span>
+          <h1 className="sr-only">Messages</h1>
           <div className="flex shrink-0 items-center gap-1.5">
             <span className="inline-flex h-[29px] items-center gap-[5px] rounded-full border border-teal-400/40 bg-emerald-500/[0.14] px-2.5 text-xs font-bold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-current" />Online</span>
             <Link to="/live" className="inline-flex h-[29px] items-center gap-[5px] rounded-full border border-rose-400/40 bg-rose-600/20 px-2.5 text-xs font-bold text-rose-300"><span className="h-1.5 w-1.5 rounded-full bg-current" />LIVE</Link>
@@ -76,10 +77,10 @@ export function MessagesInboxToolbar({
 
       <div className="flex gap-2.5 overflow-x-auto px-[14px] py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {actions}
-        <button type="button" onClick={onToggleStarredMessages} aria-pressed={showStarredMessages} className={pill}><Star className="h-4 w-4" />Starred</button>
-        <button type="button" onClick={onGoToStatus} className={pill}>Status</button>
+        <button type="button" aria-label="Show starred messages" onClick={onToggleStarredMessages} aria-pressed={showStarredMessages} className={pill}><Star className="h-4 w-4" />Starred</button>
+        <button type="button" aria-label="Go to Status" onClick={onGoToStatus} className={pill}>Status</button>
         <Link to="/calls" className={pill}>Calls</Link>
-        <button type="button" onClick={onShowArchived} className={pill}><Archive className="h-4 w-4" />Archive</button>
+        <button type="button" aria-label="Show archived chats" onClick={onShowArchived} className={pill}><Archive className="h-4 w-4" />Archive</button>
         <Link to="/settings" className={pill}>Settings</Link>
       </div>
 
@@ -91,7 +92,7 @@ export function MessagesInboxToolbar({
             value={inboxSearch}
             onChange={(event) => onInboxSearchChange(event.target.value)}
             placeholder="Search messages, channels, people..."
-            aria-label="Search messages, channels, and people"
+            aria-label="Search conversations"
             className="min-w-0 flex-1 border-0 bg-transparent text-sm text-[#f8fafc] outline-none placeholder:text-[#787496] focus:ring-0"
           />
         </label>
