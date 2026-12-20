@@ -98,10 +98,20 @@ function Videos() {
     setCommentsOpen(false);
   }, [requestedPostId]);
 
-  useEffect(() => () => {
-    playbackSessionRef.current.dispose();
-    watchProgressRef.current.clear();
-    qualifiedViewsRef.current.clear();
+  useEffect(() => {
+    setCategory(VIDEO_CATEGORY_LABELS.includes(requestedCategory as (typeof VIDEO_CATEGORY_LABELS)[number]) ? requestedCategory! : "Home");
+    setEntertainmentMode(requestedView ?? null);
+  }, [requestedCategory, requestedView]);
+
+  useEffect(() => {
+    const session = createVideosPlaybackSession();
+    playbackSessionRef.current = session;
+    session.activate(activeIdRef.current);
+    return () => {
+      session.dispose();
+      watchProgressRef.current.clear();
+      qualifiedViewsRef.current.clear();
+    };
   }, []);
 
   useEffect(() => {
