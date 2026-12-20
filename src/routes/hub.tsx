@@ -14,7 +14,7 @@ import {
   Sparkles,
   ArrowLeft, BrainCircuit, BarChart3, Bookmark, CheckSquare, CircleHelp,
   Clapperboard, Compass, GraduationCap, Handshake, MessageCircle, Phone,
-  PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell,
+  PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell, LayoutGrid,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
