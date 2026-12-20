@@ -111,7 +111,6 @@ export function ProfileOwnerInsights({ profileId, followers }: { profileId: stri
     { label: "Post views", value: compact(summary.views), Icon: Eye },
     { label: "Interactions", value: compact(summary.engagements), Icon: Heart },
   ];
-  const maxWeeklyInteractions = Math.max(1, ...weeklyTrends.map((week) => week.interactions));
 
   return <section aria-label="Your profile insights" className="rounded-2xl border border-primary/15 bg-gradient-to-br from-violet-500/[0.09] via-card to-cyan-500/[0.05] p-3 shadow-sm">
     <div className="mb-3 flex items-center justify-between gap-2">
