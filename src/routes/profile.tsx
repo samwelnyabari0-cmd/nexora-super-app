@@ -1,53 +1,31 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
- import {
-  ShieldCheck,
-  CloudUpload,
-  Users,
-  UserPlus,
-  Bookmark,
-  Grid3X3,
-  Film,
-  Video,
-  CheckCircle2,
-  Share2,
-  Pencil,
-  Zap,
-  Eye,
-  Heart,
-  MessageCircle,
-  Repeat2,
-  Trash2,
-  X,
-  Play,
-  Link2,
-  BarChart3,
-  Pin,
+import {
+  ShieldCheck, CloudUpload, Grid3X3, Share2, Pencil, Heart, MessageCircle,
+  Trash2, X,
 } from "lucide-react";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useApp } from "@/features/core/store";
 import { Button } from "@/components/ui/button";
-import { moreLinks } from "@/components/nexora/AppShell";
-import { Avatar, Chip, PageHeader, Panel } from "@/components/nexora/ui";
+
+import { Avatar } from "@/components/nexora/ui";
 import { ProfileBadges } from "@/components/nexora/ProfileBadges";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
-import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
+import { ProfileCommandHub, type ProfileActivityStatus, type ProfileGridFilter } from "@/components/nexora/ProfileCommandHub";
 import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
 import { ProfileOwnerInsights } from "@/components/nexora/ProfileOwnerInsights";
 import { ProfileChannelPill } from "@/components/nexora/ProfileChannelPill";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { Switch } from "@/components/ui/switch";
-import { PostCard } from "@/components/nexora/PostCard";
 import { ProfilePostDetail } from "@/components/nexora/ProfilePostDetail";
 import { OwnCollabsGrid } from "@/components/nexora/OwnCollabsGrid";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
 import { useStrictMediaItems, type StrictFeedType } from "@/components/nexora/StrictMediaFeed";
 import type { Post } from "@/features/core/data";
-import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { sortProfileGridPosts } from "@/lib/profile-grid-order";
 export const Route = createFileRoute("/profile")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -67,7 +45,6 @@ export const Route = createFileRoute("/profile")({
   component: Profile,
 });
 
-const allInterests = ["city", "food", "tech", "music", "dance", "travel", "nature", "creators"];
 const accountTypes = [
   { value: "personal", label: "Personal / Viewer", description: "Consume, save, follow, DM, upload and tip." },
   { value: "creator", label: "Creator", description: "Creator Studio, analytics and monetization tools." },
@@ -106,14 +83,11 @@ function Profile() {
   const { followers, following } = useSocialGraph();
   const [bio, setBio] = useState(passport.bio);
   const [bioLinks, setBioLinks] = useState<Array<{ title: string; url: string }>>([]);
-  const [bioLinksOpen, setBioLinksOpen] = useState(false);
   const [privateProfile, setPrivateProfile] = useState(
     Boolean(user?.user_metadata?.private_profile),
   );
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [socialTab, setSocialTab] = useState<"posts" | "reels" | "videos" | "collabs" | "saved" | "followers" | "following" | "suggested">("posts");
-  const [exploreOpen, setExploreOpen] = useState(false);
-  const [passportOpen, setPassportOpen] = useState(false);
   const [accountType, setAccountType] = useState<"personal" | "creator" | "business">(user?.user_metadata?.account_type ?? "personal");
   const [profileCategory, setProfileCategory] = useState<string>(user?.user_metadata?.profile_category ?? "");
   const [connections, setConnections] = useState<
@@ -125,11 +99,50 @@ function Profile() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.user_metadata?.avatar_url ?? null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInput = useRef<HTMLInputElement>(null);
+  const [gridFilter, setGridFilter] = useState<ProfileGridFilter>("posts");
+  const [networkFilter, setNetworkFilter] = useState<"followers" | "following" | "suggested">("followers");
+  const [networkSearch, setNetworkSearch] = useState("");
+  const [activityStatus, setActivityStatus] = useState<ProfileActivityStatus>("Online");
+  const [accentTheme, setAccentTheme] = useState<"violet" | "cyan" | "emerald">("violet");
+  const [notificationCount, setNotificationCount] = useState(0);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("explore") === "1" || params.get("explore") === "true") setExploreOpen(true);
-  }, []);
+    if (!user?.id) { setNotificationCount(0); return; }
+    let active = true;
+    const refresh = async () => {
+      const { count, error } = await (supabase as any).from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", user.id).is("read_at", null);
+      if (active && !error) setNotificationCount(count ?? 0);
+    };
+    void refresh();
+    const channel = supabase.channel("profile-notifications:" + user.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: "recipient_id=eq." + user.id }, () => { void refresh(); })
+      .subscribe();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    void (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle()
+      .then(({ data, error }: { data: { settings?: Record<string, unknown> } | null; error: unknown }) => {
+        if (!active || error) return;
+        const theme = data?.settings?.accent_theme;
+        const status = data?.settings?.activity_status;
+        if (theme === "cyan" || theme === "emerald" || theme === "violet") setAccentTheme(theme);
+        if (status === "Online" || status === "Away" || status === "DND" || status === "Invisible") setActivityStatus(status);
+      });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (accentTheme === "violet") delete document.body.dataset.accent;
+    else document.body.dataset.accent = accentTheme;
+    return () => { delete document.body.dataset.accent; };
+  }, [accentTheme]);
+
+  useEffect(() => {
+    if (networkFilter !== "suggested" && socialTab !== networkFilter) setSocialTab(networkFilter);
+  }, [networkFilter]);
 
   useEffect(() => {
     if (!userId || (socialTab !== "followers" && socialTab !== "following")) return;
@@ -219,13 +232,9 @@ function Profile() {
       (supabase as any).from("profiles").upsert({ id: user.id, ...data }),
     ]);
   }
-  const [name, setName] = useState(passport.name);
-  const [handle, setHandle] = useState(passport.handle);
-useEffect(() => {
-  setName(passport.name);
-  setHandle(passport.handle);
-  setBio(passport.bio);
-}, [passport.name, passport.handle, passport.bio]);
+  useEffect(() => {
+    setBio(passport.bio);
+  }, [passport.bio]);
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -318,239 +327,139 @@ useEffect(() => {
     }
   }
 
-  return (
-    <div className="mx-auto max-w-4xl space-y-3">
-      <PageHeader
-        title="Profile"
-        action={
-          <div className="relative">
-            <Button
-              type="button"
-              variant={exploreOpen ? "default" : "outline"}
-              size="icon"
-              aria-label={exploreOpen ? "Close Explore Nexora" : "Open Explore Nexora"}
-              aria-expanded={exploreOpen}
-              onClick={() => setExploreOpen((open) => !open)}
-              className="h-11 w-11 rounded-xl"
-            >
-              <Grid3X3 className="h-5 w-5" />
-            </Button>
-            {exploreOpen && (
-              <div className="absolute right-0 top-full z-50 mt-2 max-h-[70vh] w-[min(90vw,380px)] overflow-y-auto rounded-2xl border bg-card p-4 shadow-2xl">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-lg font-bold">Explore Nexora</h2>
-                    <p className="text-xs text-muted-foreground">Your tools and services</p>
-                  </div>
-                  <Button type="button" variant="ghost" size="icon" aria-label="Close Explore Nexora" onClick={() => setExploreOpen(false)}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {moreLinks.map(({ to, label, icon: Icon }) => (
-                    <Link
-                      key={to}
-                      to={to}
-                      onClick={() => setExploreOpen(false)}
-                      className="flex min-w-0 items-center gap-3 rounded-xl border bg-background p-3 text-sm font-medium transition hover:border-primary/50 hover:bg-primary/5"
-                    >
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                        <Icon className="h-5 w-5" aria-hidden />
-                      </span>
-                      <span className="min-w-0">{label}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        }
-      />
-      <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
-        <ProfileIdentityHeader
-          profile={{ displayName: passport.name, handle: passport.handle, avatarUrl, userId: user?.id }}
-          counts={{ posts: posts.filter((post) => post.creatorId === "me").length, followers, following }}
-          isOwner
-          onFollowersClick={() => setSocialTab("followers")}
-          onFollowingClick={() => setSocialTab("following")}
-          avatarSlot={(
-            <div className="group relative shrink-0">
-              <Avatar name={passport.name} src={avatarUrl} size={80} ring storyUserId={user?.id} />
-              <span className="absolute inset-x-0 bottom-0 rounded-b-full bg-background/80 py-1 text-center text-[10px] opacity-0 transition group-hover:opacity-100">{avatarUploading ? "Uploading" : "Change"}</span>
-              <input ref={avatarInput} type="file" accept="image/*" className="sr-only" aria-label="Profile picture" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAvatar(file); event.target.value = ""; }} />
-            </div>
-          )}
-          meta={(
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>{profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Software Development"}</span>
-              <span className="text-brand">{(passport.reputation * 100).toLocaleString()} Nex Points</span>
-              <CheckCircle2 className="h-4 w-4 text-accent" aria-label="Verified" />
-            </div>
-          )}
-          bio={passport.bio ? <p className="text-sm">{passport.bio}</p> : null}
-        />
-        <ProfileBadges
-          accountType={accountType}
-          industryTag={profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Gaming"}
-          isVerified
-        />
-        {user?.id && (
-          <>
-            {accountType === "creator" && (
-              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
-                <p className="mb-2 flex items-center gap-2 text-sm font-semibold"><Zap className="h-4 w-4 text-amber-300" /> Support this creator</p>
-                <CreatorPaymentActions creatorId={user.id} />
-              </div>
-            )}
-            {accountType !== "creator" && (
-              <CreatorPaymentActions creatorId={user.id} showActions={false} />
-            )}
-          </>
-        )}
+  async function exportProfileJson() {
+    if (!user) { toast.error("Sign in to export profile data."); return; }
+    const [profileResult, postsResult] = await Promise.all([
+      (supabase as any).from("profiles").select("*").eq("id", user.id).maybeSingle(),
+      (supabase as any).from("user_media_posts").select("id,caption,content_type,media_type,audience,created_at,view_count,like_count,comment_count,share_count").eq("user_id", user.id).order("created_at", { ascending: false }),
+    ]);
+    if (profileResult.error || postsResult.error) { toast.error("Profile export could not be prepared."); return; }
+    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), profile: profileResult.data, posts: postsResult.data ?? [] }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "nexora-profile-export.json";
+    anchor.click();
+    URL.revokeObjectURL(url);
+    toast.success("Profile JSON exported.");
+  }
 
-        {bioLinks.length > 0 && (
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setBioLinksOpen((open) => !open)}
-              aria-expanded={bioLinksOpen}
-              aria-label={bioLinksOpen ? "Hide profile links" : "Show profile links"}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border text-primary transition hover:bg-primary/10"
-            >
-              <Link2 className="h-5 w-5" />
-            </button>
-            {bioLinksOpen && (
-              <div className="mt-2 flex max-w-full flex-wrap gap-2 rounded-xl border bg-card p-3">
-                {bioLinks.map((link, index) => {
-                  const title = link.title.trim();
-                  const rawUrl = link.url.trim();
-                  let safeUrl = "";
-                  try {
-                    const parsedUrl = new URL(rawUrl);
-                    if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
-                      safeUrl = parsedUrl.href;
-                    }
-                  } catch {
-                    safeUrl = "";
-                  }
-                  if (!title || !safeUrl) return null;
-                  return (
-                    <a
-                      key={`${safeUrl}-${index}`}
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm text-primary hover:bg-primary/10"
-                    >
-                      <span aria-hidden="true">↗</span>
-                      {title}
-                    </a>
-                  );
-                })}
-              </div>
-            )}
+  async function updateActivityStatus(value: ProfileActivityStatus) {
+    const previous = activityStatus;
+    setActivityStatus(value);
+    if (!user) return;
+    const { error: authError } = await supabase.auth.updateUser({ data: { activity_status: value } });
+    await saveHubSetting("activity_status", value);
+    if (authError) { setActivityStatus(previous); toast.error("Could not update activity status."); }
+  }
+
+  async function saveHubSetting(key: string, value: string) {
+    if (!user) return;
+    const { data, error: loadError } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
+    if (loadError) { toast.error("Could not load profile settings."); return; }
+    const { error } = await (supabase as any).from("profiles").upsert({ id: user.id, settings: { ...(data?.settings ?? {}), [key]: value } });
+    if (error) toast.error("Could not save that setting.");
+  }
+
+  const identity = (
+    <div className="space-y-2">
+      <div className="flex min-w-0 items-center gap-3">
+        <button type="button" onClick={() => avatarInput.current?.click()} disabled={avatarUploading} aria-label="Change profile photo" className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-cyan-300">
+          <Avatar name={passport.name} src={avatarUrl} size={66} ring storyUserId={user?.id} />
+        </button>
+        <input ref={avatarInput} type="file" accept="image/*" className="sr-only" aria-label="Profile picture" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAvatar(file); event.target.value = ""; }} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] font-extrabold text-white">{passport.name}</h1>
+          <p className="truncate text-[11px] text-slate-400">@{passport.handle.replace(/^@+/, "")}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
+            <span>{profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Software Development"}</span>
+            <span className="font-semibold text-cyan-300">{(passport.reputation * 100).toLocaleString()} Nex Points</span>
           </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button asChild type="button" size="sm"><Link to="/profile-settings"><Pencil className="h-4 w-4" /> Edit Profile</Link></Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /> Share Profile</Button>
         </div>
-      </Panel>
-
+      </div>
+      {bio && <p className="text-xs leading-relaxed text-slate-200">{bio}</p>}
+      {bioLinks.length > 0 && <div className="flex flex-wrap gap-1.5">{bioLinks.map((item, index) => {
+        let safeUrl = "";
+        try { const parsed = new URL(item.url); if (parsed.protocol === "http:" || parsed.protocol === "https:") safeUrl = parsed.href; } catch { safeUrl = ""; }
+        return safeUrl ? <a key={index} href={safeUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-cyan-200">{item.title}</a> : null;
+      })}</div>}
+      <ProfileBadges accountType={accountType} industryTag={profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Gaming"} isVerified />
+      <div className="flex flex-wrap gap-1.5">
+        <Button asChild type="button" size="sm" className="h-8 rounded-lg bg-gradient-to-r from-cyan-400 to-violet-500 text-[11px] font-bold text-slate-950"><Link to="/profile-settings"><Pencil className="h-3.5 w-3.5" /> Edit</Link></Button>
+        <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg border-white/15 bg-white/[0.05] text-[11px] text-white" onClick={() => void shareProfile()}><Share2 className="h-3.5 w-3.5" /> Share</Button>
+      </div>
       {user?.id && <ProfileChannelPill profileId={user.id} />}
-      {user?.id && <ProfileHighlightsRow profileId={user.id} handle={passport.handle} isOwner />}
-      {user?.id && <ProfileOwnerInsights profileId={user.id} followers={followers} />}
-
-      <SuggestedAccounts variant="strip" />
-
-      <Panel className="space-y-3 border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.025]">
-        <nav aria-label="Your profile sections" role="tablist" className="grid grid-cols-4 gap-1 border-y border-border/70 bg-gradient-to-r from-violet-500/[0.06] via-fuchsia-500/[0.04] to-cyan-400/[0.06] px-1 py-2 sm:grid-cols-8">
-          {(
-            [
-              { value: "followers", label: "Followers", Icon: Users },
-              { value: "following", label: "Following", Icon: UserPlus },
-              { value: "suggested", label: "Suggested", Icon: UserPlus },
-              { value: "saved", label: "Saved", Icon: Bookmark },
-              { value: "posts", label: "Posts", Icon: Grid3X3 },
-              { value: "reels", label: "Reels", Icon: Film },
-              { value: "videos", label: "Videos", Icon: Video },
-              { value: "collabs", label: "Collabs", Icon: Users },
-            ] as const
-          ).map(({ value, label, Icon: IconComponent }) => (
-            <Button
-              key={value}
-              type="button"
-              variant="ghost"
-              size="sm"
-              role="tab"
-              aria-selected={socialTab === value}
-              aria-pressed={socialTab === value}
-              className={`h-12 min-w-0 flex-col gap-1 rounded-xl border border-b-2 px-1 py-1.5 transition-all duration-200 ${socialTab === value ? "border-primary/40 border-b-fuchsia-400 bg-gradient-to-br from-violet-500/20 via-fuchsia-500/10 to-cyan-400/10 text-foreground shadow-[0_6px_18px_rgba(139,92,246,0.12)]" : "border-transparent border-b-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"}`}
-              onClick={() => setSocialTab(value as typeof socialTab)}
-            >
-              <IconComponent className={`h-4 w-4 transition-transform duration-200 ${socialTab === value ? "scale-110 text-primary drop-shadow-[0_0_7px_hsl(var(--primary)/0.35)]" : value === "reels" ? "text-fuchsia-400" : value === "videos" ? "text-cyan-400" : value === "followers" ? "text-sky-400" : value === "following" ? "text-emerald-400" : value === "saved" ? "text-amber-400" : value === "collabs" ? "text-violet-400" : "text-muted-foreground"}`} />
-              <span className="text-[10px] leading-none">{label}</span>
-            </Button>
-          ))}
-        </nav>
-        {(socialTab === "posts" || socialTab === "reels" || socialTab === "videos" || socialTab === "collabs" || socialTab === "saved") && (
-          <ProfileMediaExperience tab={socialTab} />
-        )}
-        {socialTab === "suggested" && <SuggestedAccounts variant="list" />}
-        {(socialTab === "followers" || socialTab === "following") && (
-          <div className="space-y-2 py-2">
-            {connectionsLoading ? (
-              <p className="py-8 text-center text-sm text-muted-foreground" role="status">Loading {socialTab}…</p>
-            ) : connectionsError ? (
-              <div className="space-y-3 py-8 text-center">
-                <p className="text-sm text-destructive" role="alert">Could not load your {socialTab} accounts.</p>
-                <p className="text-xs text-muted-foreground">{connectionsError}</p>
-                <Button type="button" size="sm" variant="outline" onClick={() => setConnectionsReload((value) => value + 1)}>Try again</Button>
-              </div>
-            ) : connections.map((connection) => (
-              <div key={connection.id} className="flex min-w-0 items-center gap-3 border-b py-3 last:border-b-0">
-                {connection.id ? (
-                  <Link to="/u/$userId" reloadDocument params={{ userId: connection.id }} aria-label={`Open @${connection.handle}'s profile`} className="shrink-0">
-                    {connection.avatar_url ? (
-                      <img src={connection.avatar_url} alt="" className="h-11 w-11 rounded-full object-cover" />
-                    ) : (
-                      <Avatar name={connection.display_name ?? connection.handle} size={44} storyUserId={connection.id} />
-                    )}
-                  </Link>
-                ) : connection.avatar_url ? (
-                  <img src={connection.avatar_url} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
-                ) : (
-                  <Avatar name={connection.display_name ?? "NEXORA user"} size={44} />
-                )}
-                <div className="min-w-0 flex-1">
-                  {connection.id ? (
-                    <Link to="/u/$userId" reloadDocument params={{ userId: connection.id }} className="block truncate font-semibold hover:text-primary">{connection.display_name ?? "NEXORA user"}</Link>
-                  ) : (
-                    <p className="truncate font-semibold">{connection.display_name ?? "NEXORA user"}</p>
-                  )}
-                  <p className="truncate text-sm text-muted-foreground">@{connection.handle ?? connection.id.slice(0, 8)}</p>
-                </div>
-                {connection.id && (
-                  <Button asChild className="shrink-0" variant="outline" size="sm">
-                    <Link to="/u/$userId" reloadDocument params={{ userId: connection.id }}>View</Link>
-                  </Button>
-                )}
-              </div>
-            ))}
-            {!connectionsLoading && !connections.length && <p className="py-8 text-center text-sm text-muted-foreground">No {socialTab} yet.</p>}
-          </div>
-        )}
-      </Panel>
-
-      <Button asChild type="button" variant="outline" className="w-full justify-start gap-3 rounded-2xl py-6">
-        <Link to="/profile-settings">
-          <ShieldCheck className="h-5 w-5 text-accent" />
-          <span className="font-display font-semibold">Profile Settings</span>
-          <span className="ml-auto text-xs text-muted-foreground">Identity, account type & privacy</span>
-        </Link>
-      </Button>
-
+      {user?.id && accountType === "creator" && <CreatorPaymentActions creatorId={user.id} />}
+      {user?.id && accountType !== "creator" && <CreatorPaymentActions creatorId={user.id} showActions={false} />}
     </div>
+  );
+
+  const filteredConnections = connections.filter((connection) =>
+    [connection.display_name, connection.handle].some((value) => (value ?? "").toLowerCase().includes(networkSearch.trim().toLowerCase()))
+  );
+
+  const networkContent = (
+    <section className="space-y-3 rounded-2xl border border-white/[0.08] bg-[rgba(18,19,32,.72)] p-3">
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/[0.035] p-1">
+        {(["followers", "following", "suggested"] as const).map((value) => <button key={value} type="button" onClick={() => { setNetworkFilter(value); if (value !== "suggested") setSocialTab(value); }} className={"rounded-lg px-1 py-2 text-[10px] font-semibold " + (networkFilter === value ? "bg-violet-500/25 text-white" : "text-slate-400")}>{value === "followers" ? "Followers · " + followers : value === "following" ? "Following · " + following : "Suggested"}</button>)}
+      </div>
+      {networkFilter === "suggested" ? <SuggestedAccounts variant="list" /> : <>
+        <input value={networkSearch} onChange={(event) => setNetworkSearch(event.target.value)} placeholder="Search your network…" aria-label="Search network" className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white outline-none placeholder:text-slate-500 focus:border-cyan-400/50" />
+        {connectionsLoading ? <p className="py-8 text-center text-xs text-slate-400">Loading {networkFilter}…</p>
+          : connectionsError ? <div className="py-6 text-center"><p className="text-xs text-rose-300">Could not load your network.</p><Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setConnectionsReload((value) => value + 1)}>Try again</Button></div>
+          : filteredConnections.map((connection) => <div key={connection.id} className="flex items-center gap-3 border-b border-white/[0.06] py-2 last:border-0">
+            <Link to="/u/$userId" reloadDocument params={{ userId: connection.id }} className="shrink-0"><Avatar name={connection.display_name ?? connection.handle} src={connection.avatar_url} size={38} storyUserId={connection.id} /></Link>
+            <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white">{connection.display_name ?? "NEXORA user"}</p><p className="truncate text-[10px] text-slate-400">@{connection.handle ?? connection.id.slice(0, 8)}</p></div>
+            <Button asChild size="sm" variant="outline" className="h-7 rounded-lg border-white/15 text-[10px]"><Link to="/u/$userId" reloadDocument params={{ userId: connection.id }}>View</Link></Button>
+          </div>)}
+        {!connectionsLoading && filteredConnections.length === 0 && <p className="py-8 text-center text-xs text-slate-400">No matching {networkFilter}.</p>}
+      </>}
+    </section>
+  );
+
+  const settingsContent = (
+    <section className="space-y-3 rounded-2xl border border-white/[0.08] bg-[rgba(18,19,32,.72)] p-3 text-white">
+      <h2 className="text-sm font-bold">Profile controls</h2>
+      <label className="block space-y-1.5"><span className="text-xs font-semibold">Account Type</span>
+        <select value={accountType} onChange={(event) => { const value = event.target.value as "personal" | "creator" | "business"; setAccountType(value); syncProfile({ account_type: value }); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs">
+          {accountTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+        </select>
+      </label>
+      <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3"><div><p className="text-xs font-semibold">Private profile</p><p className="text-[10px] text-slate-400">Only approved followers can see private posts.</p></div><Switch checked={privateProfile} disabled={savingPrivacy} onCheckedChange={(checked) => void updatePrivacy(checked)} /></div>
+      <label className="block space-y-1.5 border-t border-white/[0.07] pt-3"><span className="text-xs font-semibold">Activity Status</span>
+        <select value={activityStatus} onChange={(event) => { setActivityStatus(event.target.value as ProfileActivityStatus); void saveHubSetting("activity_status", event.target.value); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs"><option>Online</option><option>Away</option><option>DND</option><option>Invisible</option></select>
+      </label>
+      <label className="block space-y-1.5 border-t border-white/[0.07] pt-3"><span className="text-xs font-semibold">Accent Theme</span>
+        <select value={accentTheme} onChange={(event) => { const value = event.target.value as "violet" | "cyan" | "emerald"; setAccentTheme(value); void saveHubSetting("accent_theme", value); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs"><option value="violet">Violet / Pink</option><option value="cyan">Cyan / Blue</option><option value="emerald">Emerald / Cyan</option></select>
+      </label>
+      <div className="grid grid-cols-2 gap-2 border-t border-white/[0.07] pt-3">
+        <Button type="button" variant="outline" className="h-10 border-white/15 bg-white/[0.04] text-xs text-white" onClick={() => void exportProfileJson()}><CloudUpload className="h-4 w-4" /> Export JSON</Button>
+        <Button type="button" variant="outline" className="h-10 border-rose-400/30 bg-rose-500/10 text-xs text-rose-200" onClick={() => { setAccentTheme("violet"); setGridFilter("posts"); setSocialTab("posts"); setNetworkSearch(""); toast.success("Display preferences reset. Your posts and account data were not deleted."); }}><Trash2 className="h-4 w-4" /> Reset Demo</Button>
+      </div>
+      <Button asChild type="button" variant="outline" className="w-full justify-start border-white/15 text-xs text-white"><Link to="/settings"><ShieldCheck className="h-4 w-4" /> Full Account & Security Settings</Link></Button>
+    </section>
+  );
+
+  return (
+    <ProfileCommandHub
+      identity={identity}
+      highlights={user?.id ? <ProfileHighlightsRow profileId={user.id} handle={passport.handle} isOwner /> : undefined}
+      postCount={posts.filter((post) => post.creatorId === "me").length}
+      followers={followers}
+      following={following}
+      nexPoints={Math.round(passport.reputation * 100)}
+      notificationCount={notificationCount}
+      status={activityStatus}
+      accentTheme={accentTheme}
+      onStatusChange={(value) => void updateActivityStatus(value)}
+      gridFilter={gridFilter}
+      onGridFilterChange={(value) => { setGridFilter(value); setSocialTab(value); }}
+      gridContent={<ProfileMediaExperience tab={gridFilter} />}
+      insightsContent={user?.id ? <ProfileOwnerInsights profileId={user.id} followers={followers} /> : <p className="rounded-xl border border-white/10 p-5 text-center text-xs text-slate-400">Sign in to view creator insights.</p>}
+      networkContent={networkContent}
+      savedContent={<ProfileMediaExperience tab="saved" />}
+      settingsContent={settingsContent}
+    />
   );
 }
 
@@ -723,7 +632,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1 pb-5">
+          <div className="grid grid-cols-3 gap-1.5 pb-5">
             {activeItems.map((post, index) => {
               const isVideo =
                 post.kind === "short" ||
@@ -737,7 +646,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   tabIndex={0}
                   onClick={() => setViewerIndex(index)}
                   onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setViewerIndex(index); } }}
-                  className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border/70 bg-muted text-left shadow-sm transition hover:border-primary/40"
+                  className="group relative aspect-[4/5] overflow-hidden rounded-xl border border-white/[0.08] bg-[#11121d] text-left shadow-sm transition hover:border-cyan-300/60"
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
                   {post.image ? (
@@ -758,24 +667,21 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                       />
                     )
                   ) : (
-                    <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/40 to-muted p-2 text-center text-xs">
-                      {post.caption || "NEXORA post"}
+                    <div className="relative flex h-full items-center justify-center overflow-hidden bg-gradient-to-br from-violet-950 via-[#14152a] to-cyan-950">
+                      <svg viewBox="0 0 120 150" aria-hidden="true" className="h-full w-full opacity-80">
+                        <defs><linearGradient id="nx-profile-art" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#a855f7" /><stop offset="1" stopColor="#22d3ee" /></linearGradient></defs>
+                        <circle cx="92" cy="28" r="38" fill="url(#nx-profile-art)" opacity=".42" />
+                        <circle cx="18" cy="125" r="52" fill="#ec4899" opacity=".18" />
+                        <path d="M-8 102 C28 42 72 162 132 64 L132 160 L-8 160Z" fill="url(#nx-profile-art)" opacity=".34" />
+                        <path d="M18 74 L60 28 L102 74 L60 120Z" fill="none" stroke="white" strokeOpacity=".58" strokeWidth="1.5" />
+                        <path d="M60 28V120M18 74H102" stroke="white" strokeOpacity=".25" />
+                      </svg>
+                      <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-1 text-[8px] font-black tracking-[.2em] text-white/80">NEXORA</span>
                     </div>
                   )}
 
                   <div className="absolute inset-0 flex flex-col justify-between bg-gradient-to-t from-black/80 via-transparent to-transparent p-2">
-                    <div className="flex justify-end gap-1">
-                      {post.creatorId === "me" && Boolean(detailOverrides[post.id]?.is_pinned ?? strictItems.find((item) => item.id === post.id)?.is_pinned) && (
-                        <span aria-label="Pinned post" title="Pinned to profile" className="rounded-full bg-black/70 p-1.5 text-white">
-                          <Pin className="h-3 w-3 fill-current" />
-                        </span>
-                      )}
-                      {isVideo && (
-                        <span className="rounded-full bg-black/60 p-1 text-white">
-                          <Play className="h-3 w-3" fill="white" />
-                        </span>
-                      )}
-                    </div>
+
 
                     <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-white">
                       <span className="flex items-center gap-1">
@@ -793,18 +699,10 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                         className="flex items-center gap-1 rounded px-1 hover:bg-white/20"
                       >
                         <MessageCircle className="h-3 w-3" />
-                        {commentCounts[post.id] ?? post.comments.length}
+                        {commentCounts[post.id] ?? Number(strictItems.find((item) => item.id === post.id)?.comment_count ?? post.comments.length)}
                       </button>
                     </div>
-                    {post.creatorId === "me" && <Link
-                      to="/dashboard"
-                      search={{ postId: post.id }}
-                      onClick={(event) => event.stopPropagation()}
-                      className="absolute right-2 top-2 z-20 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/75 px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-lg backdrop-blur hover:bg-black"
-                      aria-label="Open insights for this content"
-                    >
-                      <BarChart3 className="h-3 w-3" /> Insights
-                    </Link>}
+
                   </div>
                 </div>
               );
