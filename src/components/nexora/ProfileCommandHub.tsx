@@ -34,6 +34,7 @@ type Props = {
   nexPoints: number;
   notificationCount: number;
   status: ProfileActivityStatus;
+  accentTheme: "violet" | "cyan" | "emerald";
   onStatusChange: (status: ProfileActivityStatus) => void;
   gridFilter: ProfileGridFilter;
   onGridFilterChange: (filter: ProfileGridFilter) => void;
@@ -46,7 +47,7 @@ type Props = {
 
 export function ProfileCommandHub({
   identity, highlights, postCount, followers, following, nexPoints,
-  notificationCount, status, onStatusChange, gridFilter, onGridFilterChange,
+  notificationCount, status, accentTheme, onStatusChange, gridFilter, onGridFilterChange,
   gridContent, insightsContent, networkContent, savedContent, settingsContent,
 }: Props) {
   const [activeTab, setActiveTab] = useState<ProfileCommandTab>("grid");
@@ -55,7 +56,7 @@ export function ProfileCommandHub({
   return (
     <div
       data-testid="profile-command-hub"
-      className="relative mx-auto flex h-[100dvh] min-h-0 w-full max-w-[440px] flex-col overflow-hidden border-x border-white/[0.06] bg-[#07070d] text-slate-50 shadow-2xl [background-image:radial-gradient(circle_at_10%_0%,rgba(168,85,247,.18),transparent_38%),radial-gradient(circle_at_95%_15%,rgba(34,211,238,.12),transparent_36%),radial-gradient(circle_at_50%_100%,rgba(236,72,153,.12),transparent_40%)] md:my-3 md:h-[min(94dvh,880px)] md:rounded-[30px] md:border-4 md:border-[#161622]"
+      style={{ backgroundImage: accentTheme === "cyan" ? "radial-gradient(circle at 10% 0%,rgba(6,182,212,.2),transparent 38%),radial-gradient(circle at 95% 15%,rgba(59,130,246,.15),transparent 36%)" : accentTheme === "emerald" ? "radial-gradient(circle at 10% 0%,rgba(16,185,129,.2),transparent 38%),radial-gradient(circle at 95% 15%,rgba(34,211,238,.15),transparent 36%)" : "radial-gradient(circle at 10% 0%,rgba(168,85,247,.18),transparent 38%),radial-gradient(circle at 95% 15%,rgba(34,211,238,.12),transparent 36%)" }} className="relative mx-auto flex h-[100dvh] min-h-0 w-full max-w-[440px] flex-col overflow-hidden border-x border-white/[0.06] bg-[#07070d] text-slate-50 shadow-2xl [background-image:radial-gradient(circle_at_10%_0%,rgba(168,85,247,.18),transparent_38%),radial-gradient(circle_at_95%_15%,rgba(34,211,238,.12),transparent_36%),radial-gradient(circle_at_50%_100%,rgba(236,72,153,.12),transparent_40%)] md:my-3 md:h-[min(94dvh,880px)] md:rounded-[30px] md:border-4 md:border-[#161622]"
     >
       <header className="z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0a0a12]/90 px-3 backdrop-blur-xl">
         <Link to="/" aria-label="NEXORA home" className="flex items-center gap-2 text-sm font-black tracking-[.12em]">
