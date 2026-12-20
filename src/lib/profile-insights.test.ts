@@ -26,6 +26,7 @@ describe("buildWeeklyProfileTrends", () => {
       "2026-12-07",
     )).toEqual([
       { weekStart: "2026-11-30", follows: 0, unfollows: 1, netFollowers: -1, interactions: 1 },
+      { weekStart: "2026-12-07", follows: 0, unfollows: 0, netFollowers: 0, interactions: 0 },
     ]);
   });
 });
