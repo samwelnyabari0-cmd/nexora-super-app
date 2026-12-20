@@ -113,6 +113,14 @@ function post(overrides: Record<string, any>) {
 }
 
 describe("Explore discovery and search", () => {
+  it("does not render a second app brand or global notification header", async () => {
+    render(<Explore />);
+    expect(await screen.findByRole("heading", { name: "Explore" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "NEXORA" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Notifications" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Universal search" })).toBeInTheDocument();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.posts = [
