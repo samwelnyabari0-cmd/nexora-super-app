@@ -94,7 +94,7 @@ export function ProfileCommandHub({
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/[0.035] py-1.5 text-center">
             <div><strong className="block text-sm font-extrabold tabular-nums">{postCount.toLocaleString()}</strong><span className="text-[10px] text-[#a5a3be]">Posts</span></div>
             <div><strong className="block text-sm font-extrabold tabular-nums">{followers.toLocaleString()}</strong><span className="text-[10px] text-slate-400">Followers</span></div>
-            <div><strong className="block text-sm font-extrabold tabular-nums">{following.toLocaleString()}</span></div>
+            <div><strong className="block text-sm font-extrabold tabular-nums">{following.toLocaleString()}</strong><span className="text-[10px] text-slate-400">Following</span></div>
           </div>
           <div className="flex items-center justify-between gap-2 text-[10px]"><span className="text-slate-400">NEX POINTS</span><strong className="font-bold text-cyan-300">{nexPoints.toLocaleString()}</strong></div>
         </div>
