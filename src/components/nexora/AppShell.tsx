@@ -89,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeConversation = path === "/messages" && Boolean(
     (search as Record<string, unknown>).recipient || (search as Record<string, unknown>).group
   );
+  const isMessagesInbox = path === "/messages" && !activeConversation;
   const { online, setOnline, relay, syncRelay, passport, conversations } = useApp();
   const { notices } = useWorkspace();
   const { user } = useSession();
@@ -409,7 +410,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {!activeConversation && !isPublicProfile && (
+      {!activeConversation && !isPublicProfile && path !== "/messages" && (
       <>
       {/* Top bar */}
       <header className="glass sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 md:px-6">
@@ -501,7 +502,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </>
       )}
 
-      <main className={cn("min-w-0 max-w-full", activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
+      <main className={cn("min-w-0 max-w-full", activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isMessagesInbox ? "h-[calc(100dvh-70px)] w-full max-w-none overflow-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
         <NexoraStories showTray={path === "/"} />
         {children}
       </main>
@@ -509,7 +510,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile bottom nav */}
       {!activeConversation && !isProfileHub && <nav
         aria-label="Main"
-        className={cn("glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
+        className={cn(isMessagesInbox ? "fixed inset-x-0 bottom-0 z-40 grid h-[70px] grid-cols-7 items-center border-t border-violet-400/20 bg-[#0d0a1a]/[0.97] px-1 pb-[calc(env(safe-area-inset-bottom)+6px)] pt-0 backdrop-blur-2xl md:hidden" : "glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
       >
         {navItems
           .filter((n) => mobileNav.includes(n.to))
@@ -522,9 +523,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   aria-label="Create"
                   onClick={() => setCreateSheetOpen(true)}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-[0_4px_18px_rgba(168,85,247,0.35)] ring-1 ring-white/20 transition-transform active:scale-95"
+                  className={cn(isMessagesInbox ? "mx-auto grid h-12 w-12 -translate-y-2.5 place-items-center rounded-full border-2 border-white/25 bg-gradient-to-br from-violet-500 via-pink-500 to-indigo-500 text-[26px] text-white shadow-[0_0_24px_rgba(168,85,247,0.72)] transition-transform active:scale-95" : "grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-[0_4px_18px_rgba(168,85,247,0.35)] ring-1 ring-white/20 transition-transform active:scale-95")}
                 >
-                  <PlusSquare className="h-5 w-5" />
+                  {isMessagesInbox ? "+" : <PlusSquare className="h-5 w-5" />}
                 </button>
               );
             return (
@@ -533,11 +534,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] leading-none transition-all duration-200",
-                  active ? "bg-gradient-to-t from-violet-500/15 via-fuchsia-500/[0.06] to-transparent font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
+                  isMessagesInbox
+                    ? "relative flex min-w-0 flex-col items-center justify-center gap-[3px] py-1 text-[10px] font-semibold leading-none"
+                    : "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] leading-none transition-all duration-200",
+                  active
+                    ? isMessagesInbox ? "text-sky-400" : "bg-gradient-to-t from-violet-500/15 via-fuchsia-500/[0.06] to-transparent font-semibold text-foreground"
+                    : isMessagesInbox ? "text-[#a6a3c2]" : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Icon className={cn("h-5 w-5 transition-all duration-200", active && "scale-110 text-primary drop-shadow-[0_0_8px_hsl(var(--primary)/0.45)]")} aria-hidden />
+                <Icon className={cn(isMessagesInbox ? "h-[19px] w-[19px]" : "h-5 w-5 transition-all duration-200", active && !isMessagesInbox && "scale-110 text-primary drop-shadow-[0_0_8px_hsl(var(--primary)/0.45)]")} aria-hidden />
                 {label}
                 {to === "/messages" && unread > 0 && (
                   <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-primary" />
