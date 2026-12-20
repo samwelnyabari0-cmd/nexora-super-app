@@ -23,7 +23,9 @@ export function summarizeProfileInsights(rows: ProfilePostCounters[]) {
 
 function utcDateKey(value: string) {
   const date = new Date(value.length === 10 ? value + "T00:00:00.000Z" : value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+  if (Number.isNaN(date.getTime())) return null;
+  if (value.length !== 10) date.setTime(date.getTime() + 3 * 60 * 60 * 1000);
+  return date.toISOString().slice(0, 10);
 }
 
 function mondayOf(dateKey: string) {
