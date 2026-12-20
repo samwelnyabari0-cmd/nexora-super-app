@@ -82,7 +82,7 @@ export function ProfileCommandHub({
             <Bell className="h-4 w-4" />
             {notificationCount > 0 && <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-300 px-1 text-[9px] font-black text-slate-950">{notificationCount > 9 ? "9+" : notificationCount}</span>}
           </Link>
-          <Link to="/profile" search={{ handle: "", explore: true }} aria-label="Tools and Services" title="Tools & Services" className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-violet-300/15 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]">
+          <Link to="/hub" search={{}} aria-label="Tools and Services" title="Tools & Services" className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-violet-300/15 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]">
             <LayoutGrid className="h-4 w-4" />
           </Link>
         </div>
