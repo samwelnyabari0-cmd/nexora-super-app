@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Archive, Bell, Moon, Search, Star, Sun } from "lucide-react";
 
-export type MessagesInboxFilter = "all" | "unread" | "groups" | "requests" | "hidden" | "archived";
+export type MessagesInboxFilter = "all" | "unread" | "groups" | "channels" | "requests" | "hidden" | "archived";
 
 export type MessagesInboxToolbarProps = {
   messagesTheme: "dark" | "light";
@@ -112,6 +112,9 @@ export function MessagesInboxToolbar({
           >
             {label}
             {value === "unread" && <span className="rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[11px] font-extrabold text-sky-300"> </span>}
+            {value === "unread" && unreadCount > 0 && <span className="rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[11px] font-extrabold text-sky-300">{unreadCount > 99 ? "99+" : unreadCount}</span>}
+            {value === "groups" && groupCount > 0 && <span className="rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[11px] font-extrabold text-sky-300">{groupCount > 99 ? "99+" : groupCount}</span>}
+            {value === "channels" && channelCount > 0 && <span className="rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[11px] font-extrabold text-sky-300">{channelCount > 99 ? "99+" : channelCount}</span>}
             {value === "requests" && requestCount > 0 && <span className="rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[11px] font-extrabold text-sky-300">{requestCount > 99 ? "99+" : requestCount}</span>}
           </button>
         ))}
