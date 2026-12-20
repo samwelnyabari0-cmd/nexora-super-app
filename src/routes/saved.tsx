@@ -13,7 +13,7 @@ export const Route = createFileRoute("/saved")({
       { title: "Saved collections — NEXORA" },
       { name: "description", content: "Organize saved posts into collections synced to your account." },
       { property: "og:title", content: "Saved collections — NEXORA" },
-      { property: "og:description", content: "Organize saved posts into session collections." },
+      { property: "og:description", content: "Organize saved posts into collections synced to your account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
