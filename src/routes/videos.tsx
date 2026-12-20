@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark,
   Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
   ListVideo, Gamepad2, GraduationCap, Newspaper, Cpu, Laugh, MessageCircle, ShieldCheck, Sparkles, UsersRound,
-  Clock3, List, PanelLeftClose, PanelLeftOpen, ThumbsUp, Plus, X,
+  Clock3, List, PanelLeftClose, PanelLeftOpen, ThumbsUp, Plus,
 } from "lucide-react";
 import { useStrictMediaItems } from "@/components/nexora/StrictMediaFeed";
 import { useSession } from "@/lib/session";
@@ -78,6 +78,8 @@ function Videos() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [videoHistory, setVideoHistory] = useState<VideoHistoryEntry[]>([]);
   const [videoPlaylists, setVideoPlaylists] = useState<VideoPlaylist[]>([]);
+  const [historyHydratedFor, setHistoryHydratedFor] = useState<string | null>(null);
+  const [playlistsHydratedFor, setPlaylistsHydratedFor] = useState<string | null>(null);
   const [playlistName, setPlaylistName] = useState("");
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [followedCreatorIds, setFollowedCreatorIds] = useState<string[]>([]);
@@ -94,16 +96,18 @@ function Videos() {
     if (typeof window === "undefined") return;
     setVideoHistory(parseVideoHistory(window.localStorage.getItem(historyStorageKey)));
     setVideoPlaylists(parseVideoPlaylists(window.localStorage.getItem(playlistsStorageKey)));
+    setHistoryHydratedFor(historyStorageKey);
+    setPlaylistsHydratedFor(playlistsStorageKey);
     setActivePlaylistId(null);
   }, [historyStorageKey, playlistsStorageKey]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") window.localStorage.setItem(historyStorageKey, JSON.stringify(videoHistory));
-  }, [historyStorageKey, videoHistory]);
+    if (typeof window !== "undefined" && historyHydratedFor === historyStorageKey) window.localStorage.setItem(historyStorageKey, JSON.stringify(videoHistory));
+  }, [historyStorageKey, historyHydratedFor, videoHistory]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") window.localStorage.setItem(playlistsStorageKey, JSON.stringify(videoPlaylists));
-  }, [playlistsStorageKey, videoPlaylists]);
+    if (typeof window !== "undefined" && playlistsHydratedFor === playlistsStorageKey) window.localStorage.setItem(playlistsStorageKey, JSON.stringify(videoPlaylists));
+  }, [playlistsStorageKey, playlistsHydratedFor, videoPlaylists]);
 
   useEffect(() => {
     let active = true;
@@ -119,7 +123,7 @@ function Videos() {
     setVideoHistory((current) => recordVideoHistory(current, postId));
   }
 
-  function handlePlayerKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+  function handlePlayerKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target instanceof HTMLElement && /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
     const video = watchVideoRef.current;
     if (!video) return;
@@ -407,6 +411,7 @@ function Videos() {
                   onPlay={(event) => {
                     if (!playbackSessionRef.current.isCurrent(active.id)) return;
                     setPlayingVideoId(active.id);
+                    recordViewedVideo(active.id);
                     if (user?.id) void recordUserMediaPostImpression(active.id, "videos");
                     const state = watchProgressRef.current.get(active.id) ?? {
                       lastPingSecond: Math.floor(event.currentTarget.currentTime),
