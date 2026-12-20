@@ -516,7 +516,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {navItems
           .filter((n) => mobileNav.includes(n.to))
           .map(({ to, label, icon: Icon }) => {
-            const active = to === "/" ? path === "/" : path.startsWith(to);
+            const active = isCallsHub && to === "/profile" ? true : to === "/" ? path === "/" : path.startsWith(to);
             if (to === "/create")
               return (
                 <button
