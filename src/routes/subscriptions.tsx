@@ -82,6 +82,7 @@ function formatExpiry(value: string | null) {
 
 function Subscriptions() {
   const { user } = useSession();
+  const userId = user?.id;
   const [loading, setLoading] = useState<Tier | null>(null);
   const [activeTier, setActiveTier] = useState<Tier>(() => resolveCurrentTier(user));
   const [expiresAt, setExpiresAt] = useState<string | null>(() => {
@@ -119,7 +120,7 @@ function Subscriptions() {
       setPaymentNotice("Checkout returned without a payment reference. If you completed payment, contact support before trying again.");
       return;
     }
-    if (!user) {
+    if (!userId) {
       setPaymentNotice("Sign in to the same NEXORA account to confirm your payment.");
       return;
     }
@@ -153,7 +154,7 @@ function Subscriptions() {
     return () => {
       cancelled = true;
     };
-  }, [user?.id]);
+  }, [userId]);
 
   async function subscribe(tier: "pro" | "studio") {
     if (!user) {
