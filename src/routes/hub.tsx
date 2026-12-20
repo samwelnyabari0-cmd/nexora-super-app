@@ -16,6 +16,7 @@ import {
   Clapperboard, Compass, GraduationCap, Handshake, MessageCircle, Phone,
   PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell, LayoutGrid,
   type LucideIcon,
+  Home, UserRound, Plus, ShieldCheck, Cloud, ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { DemoBadge, Panel } from "@/components/nexora/ui";
@@ -73,6 +74,7 @@ function HubPage() {
   const visible = data.modules.filter((m) => !data.hidden.includes(m));
   const selectedModule = Route.useSearch().module;
   const [serviceQuery, setServiceQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
   const validModules: ModuleId[] = ["tasks", "notes", "budget", "deals", "tools", "focus", "workflow"];
   if (selectedModule && validModules.includes(selectedModule as ModuleId)) {
     return <HubModulePage moduleId={selectedModule as ModuleId} />;
@@ -88,13 +90,13 @@ function HubPage() {
       { label: "Explore", description: "Find creators and trends", to: "/explore", Icon: Compass, tone: "from-teal-500/25 to-cyan-500/10" },
       { label: "Go LIVE", description: "Broadcast to your audience", to: "/live", Icon: Radio, tone: "from-rose-500/25 to-orange-500/10" },
     ] },
-    { title: "Connect & community", subtitle: "People, conversations and places", items: [
+    { title: "Connect", subtitle: "People, conversations and places", items: [
       { label: "Messages", description: "Private chats and channels", to: "/messages", Icon: MessageCircle, tone: "from-sky-500/25 to-cyan-500/10" },
       { label: "Calls", description: "Voice, video and group rooms", to: "/calls", Icon: Phone, tone: "from-emerald-500/25 to-teal-500/10" },
       { label: "Clubs", description: "Communities and shared interests", to: "/clubs", Icon: Users, tone: "from-violet-500/25 to-indigo-500/10" },
       { label: "Maps", description: "Discover places around you", to: "/maps", Icon: MapPin, tone: "from-lime-500/25 to-emerald-500/10" },
     ] },
-    { title: "Your Nexora workspace", subtitle: "Intelligence, learning, money and account controls", items: [
+    { title: "Workspace", subtitle: "Intelligence, learning, money and account controls", items: [
       { label: "Nexora AI", description: "AI assistant and creative tools", to: "/ai", Icon: BrainCircuit, tone: "from-violet-500/25 to-fuchsia-500/10" },
       { label: "Wallet", description: "Payments, balance and payouts", to: "/wallet", Icon: Wallet, tone: "from-amber-500/25 to-yellow-500/10" },
       { label: "Academy Hub", description: "Learn, practise and grow", to: "/learn", Icon: GraduationCap, tone: "from-blue-500/25 to-indigo-500/10" },
@@ -106,75 +108,120 @@ function HubPage() {
       { label: "Help & support", description: "Guides and assistance", to: "/help", Icon: CircleHelp, tone: "from-teal-500/25 to-cyan-500/10" },
     ] },
   ];
-  const filteredGroups = serviceGroups.map((group) => ({
-    ...group, items: group.items.filter((item) => !query || `${item.label} ${item.description}`.toLowerCase().includes(query)),
-  })).filter((group) => group.items.length);
   const moduleIcons: Record<ModuleId, LucideIcon> = {
     tasks: CheckSquare, notes: StickyNote, budget: Wallet, deals: Handshake,
     tools: LayoutGrid, focus: Timer, workflow: Sparkles,
   };
+  const allServices = serviceGroups.flatMap((group) => group.items);
+  const filteredServices = allServices.filter((item) =>
+    (!query || `${item.label} ${item.description}`.toLowerCase().includes(query)) &&
+    (activeCategory === "All" ||
+      (activeCategory === "Create & Discover" && ["/create", "/reels", "/videos", "/watch", "/explore", "/live"].includes(item.to)) ||
+      (activeCategory === "Connect" && ["/messages", "/calls", "/clubs", "/maps"].includes(item.to)) ||
+      (activeCategory === "Workspace" && ["/ai", "/wallet", "/learn", "/dashboard", "/saved", "/platform", "/settings", "/notifications", "/help"].includes(item.to)))
+  );
   const filteredModules = visible.filter((id) => !query || `${moduleBranding[id].name} ${moduleBranding[id].feature} ${moduleBranding[id].description}`.toLowerCase().includes(query));
+  const showSandbox = activeCategory === "All" || activeCategory === "Sandbox";
+  const showModules = (activeCategory === "All" || activeCategory === "Mini-Apps (7)") && filteredModules.length > 0;
+  const categories = [
+    { label: "All", count: allServices.length + visible.length },
+    { label: "Create & Discover", count: 6 },
+    { label: "Connect", count: 4 },
+    { label: "Workspace", count: 9 },
+    { label: "Mini-Apps (7)", count: visible.length },
+    { label: "Sandbox", count: 1 },
+  ];
+  const syncText = hubSyncLabel(hub.cloud);
 
   return (
-    <div data-testid="nexora-tools-services" className="mx-auto max-w-6xl space-y-7 pb-10">
-      <header className="relative isolate overflow-hidden rounded-[28px] border border-violet-300/20 bg-[#0b0b18] px-5 py-6 text-white shadow-[0_24px_80px_rgba(17,12,42,.35)] sm:px-8 sm:py-8">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-28 h-72 w-72 rounded-full bg-violet-600/30 blur-[85px]" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 left-1/3 h-64 w-64 rounded-full bg-cyan-500/20 blur-[80px]" />
-        <div className="relative">
-          <div className="mb-6 flex items-center justify-between gap-3">
-            <Link to="/profile" search={{ handle: "", explore: false }} aria-label="Back to profile" className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-semibold text-slate-200 backdrop-blur-xl hover:bg-white/10"><ArrowLeft className="h-4 w-4" /> Profile</Link>
-            <span className="inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.08] px-3 py-2 text-[10px] font-bold uppercase tracking-[.16em] text-cyan-200"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" /> Nexora command deck</span>
+    <div data-testid="nexora-tools-services" className="relative mx-auto min-h-[calc(100dvh-5rem)] max-w-6xl overflow-hidden bg-[#080914] pb-28 text-white sm:rounded-[30px] sm:border sm:border-white/10 sm:pb-8">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-28 top-20 h-72 w-72 rounded-full bg-violet-700/15 blur-[100px]" />
+        <div className="absolute -right-24 top-96 h-72 w-72 rounded-full bg-cyan-500/10 blur-[100px]" />
+      </div>
+      <div className="relative">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.08] bg-[#090a16]/95 px-4 py-3 backdrop-blur-2xl sm:px-6">
+          <Link to="/profile" search={{ handle: "", explore: false }} aria-label="Back to profile" data-testid="hub-back-to-profile" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-200 transition hover:border-violet-300/40 hover:bg-violet-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div className="flex min-w-0 items-center gap-2 rounded-full border border-violet-300/20 bg-violet-400/[0.08] px-3 py-2">
+            <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,.9)]" />
+            <span className="truncate text-[10px] font-black uppercase tracking-[.2em] text-violet-100 sm:text-xs">NEXORA · COMMAND DECK</span>
           </div>
-          <p className="text-[10px] font-black uppercase tracking-[.32em] text-violet-300">One ecosystem. Every possibility.</p>
-          <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">Tools <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-cyan-200 bg-clip-text text-transparent">&amp; Services</span></h1>
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">Your personal launchpad for creating, connecting, learning, earning and managing everything inside Nexora.</p>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold text-slate-200">{serviceGroups.reduce((n, group) => n + group.items.length, 0)} connected services</span>
-            <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[10px] font-semibold text-slate-200">{visible.length} mini-apps</span>
-            <span className="rounded-full border border-emerald-300/15 bg-emerald-300/[0.08] px-3 py-1.5 text-[10px] font-semibold text-emerald-200">{hubSyncLabel(hub.cloud)}</span>
+          <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-2.5 py-1.5 text-[10px] font-semibold text-emerald-200 sm:inline-flex"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" /> Online</span>
+            <Link to="/notifications" aria-label="Notifications" className="relative grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-200 hover:bg-white/10"><Bell className="h-4 w-4" /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-fuchsia-400" /></Link>
           </div>
-          <label className="mt-6 flex max-w-xl items-center gap-3 rounded-2xl border border-white/15 bg-[#111323]/90 px-4 py-3 shadow-xl focus-within:border-cyan-300/50">
+        </header>
+
+        <main className="relative space-y-5 px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
+          <section className="relative overflow-hidden rounded-[26px] border border-violet-300/20 bg-gradient-to-br from-[#24113e] via-[#14152b] to-[#0e2530] p-5 shadow-[0_18px_60px_rgba(67,36,130,.22)] sm:p-7">
+            <div aria-hidden="true" className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-fuchsia-500/20 blur-[65px]" />
+            <div aria-hidden="true" className="absolute -bottom-20 left-1/3 h-44 w-44 rounded-full bg-cyan-400/15 blur-[60px]" />
+            <div className="relative flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-[9px] font-black uppercase tracking-[.32em] text-cyan-200">One ecosystem. Every possibility.</p>
+                <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">Tools <span className="bg-gradient-to-r from-fuchsia-300 via-violet-200 to-cyan-200 bg-clip-text text-transparent">&amp; Services</span></h1>
+                <p className="mt-2 max-w-xl text-xs leading-relaxed text-slate-300 sm:text-sm">Your Nexora universe. Create, connect, discover, learn and manage from one command deck.</p>
+              </div>
+              <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-[10px] text-slate-200 backdrop-blur-xl">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-violet-400/15 text-violet-200"><LayoutGrid className="h-4 w-4" /></span>
+                <span><strong className="block text-sm text-white">{allServices.length + visible.length}</strong><span className="text-slate-400">connected tools</span></span>
+              </div>
+            </div>
+            <div className="relative mt-5 flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setActiveCategory("Sandbox")} className="inline-flex items-center gap-2 rounded-xl border border-violet-200/25 bg-violet-300/10 px-3 py-2 text-[11px] font-bold text-violet-100 transition hover:bg-violet-300/20"><Ghost className="h-4 w-4" /> ShadowBox <ArrowUpRight className="h-3 w-3" /></button>
+              <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-2 text-[10px] text-slate-300">{visible.length} mini-apps</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/15 bg-emerald-300/[0.07] px-3 py-2 text-[10px] text-emerald-200"><Cloud className="h-3 w-3" /> {syncText}</span>
+            </div>
+          </section>
+
+          <label className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#121426]/90 px-4 py-3 shadow-lg transition focus-within:border-cyan-300/50 focus-within:shadow-[0_0_0_3px_rgba(103,232,249,.08)]">
             <Search className="h-5 w-5 shrink-0 text-cyan-200" />
             <input aria-label="Search tools and services" value={serviceQuery} onChange={(event) => setServiceQuery(event.target.value)} placeholder="Search tools, services and mini-apps..." className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500" />
-            {serviceQuery && <button type="button" onClick={() => setServiceQuery("")} aria-label="Clear search" className="text-xs text-slate-400 hover:text-white">Clear</button>}
+            {serviceQuery && <button type="button" onClick={() => setServiceQuery("")} aria-label="Clear search" className="text-xs font-semibold text-slate-400 hover:text-white">Clear</button>}
           </label>
-        </div>
-      </header>
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <article className="relative overflow-hidden rounded-2xl border border-violet-300/20 bg-gradient-to-br from-[#21163b] via-[#15152b] to-[#101421] p-4 text-white">
-          <div className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-violet-400/20 blur-2xl" />
-          <div className="relative flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-200/20 bg-violet-300/10 text-violet-200"><Ghost className="h-5 w-5" /></span>
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-bold">ShadowBox</h2><span className="rounded-full bg-violet-300/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-200">Safe sandbox</span></div><p className="mt-1 text-xs leading-relaxed text-slate-300">{hub.ghostOn ? "Temporary sandbox is active. Your test changes are isolated." : "Experiment with changes safely before committing them."}</p></div>
-          </div>
-          <div className="relative mt-4 flex flex-wrap gap-2">{hub.ghostOn ? <><Button size="sm" onClick={() => { hub.commitGhost(); toast.success("ShadowBox changes committed"); }}>Commit changes</Button><Button size="sm" variant="outline" onClick={() => { hub.discardGhost(); toast("ShadowBox changes discarded"); }}>Discard</Button></> : <Button size="sm" variant="outline" onClick={hub.enterGhost}>Launch ShadowBox <Sparkles className="ml-1 h-3.5 w-3.5" /></Button>}</div>
-        </article>
-        <article className="rounded-2xl border border-cyan-300/15 bg-gradient-to-br from-[#10202a] to-[#101421] p-4 text-white">
-          <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-cyan-200/20 bg-cyan-300/10 text-cyan-200"><Sparkles className="h-5 w-5" /></span><div><h2 className="text-sm font-bold">Nexora, connected</h2><p className="mt-1 text-xs leading-relaxed text-slate-300">Your tools live together. Open any service and return here whenever you need another part of your ecosystem.</p></div></div>
-          <div className="mt-4 flex flex-wrap gap-2"><Link to="/dashboard" className="rounded-full border border-cyan-200/20 bg-cyan-200/[0.08] px-3 py-2 text-[11px] font-semibold text-cyan-100 hover:bg-cyan-200/[0.14]">Creator dashboard <BarChart3 className="ml-1 inline h-3.5 w-3.5" /></Link><Link to="/settings" className="rounded-full border border-white/10 bg-white/[0.05] px-3 py-2 text-[11px] font-semibold text-slate-200 hover:bg-white/10">Settings <Settings className="ml-1 inline h-3.5 w-3.5" /></Link></div>
-        </article>
-      </section>
+          <nav aria-label="Service categories" className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-2 scrollbar-none sm:-mx-6 sm:px-6">
+            {categories.map((category) => <button key={category.label} type="button" onClick={() => setActiveCategory(category.label)} aria-pressed={activeCategory === category.label} className={"shrink-0 rounded-full border px-3.5 py-2 text-[10px] font-bold transition " + (activeCategory === category.label ? "border-violet-300/50 bg-gradient-to-r from-violet-500/25 to-cyan-400/15 text-white shadow-[0_0_20px_rgba(139,92,246,.12)]" : "border-white/10 bg-white/[0.035] text-slate-400 hover:border-white/20 hover:text-slate-200")}>{category.label} <span className="ml-1 text-[9px] opacity-65">{category.count}</span></button>)}
+          </nav>
 
-      {filteredGroups.map((group) => <section key={group.title} className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-lg font-extrabold tracking-tight">{group.title}</h2><p className="text-xs text-muted-foreground">{group.subtitle}</p></div><span className="text-[10px] font-semibold uppercase tracking-[.14em] text-muted-foreground">{group.items.length} services</span></div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {group.items.map(({ label, description, to, Icon, tone }) => <Link key={to} to={to as never} className="group relative flex min-h-[132px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border bg-card p-3 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-violet-400/50 hover:shadow-[0_14px_36px_rgba(99,102,241,.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 sm:p-4">
-            <div className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-gradient-to-br ${tone} opacity-70 blur-2xl transition group-hover:opacity-100`} />
-            <div className="relative flex items-start justify-between gap-2"><span className={`grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-gradient-to-br ${tone} text-foreground shadow-inner`}><Icon className="h-5 w-5" /></span><span className="text-xs text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground">↗</span></div>
-            <div className="relative mt-4 min-w-0"><h3 className="truncate text-sm font-bold">{label}</h3><p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-muted-foreground">{description}</p></div>
-          </Link>)}
-        </div>
-      </section>)}
+          <section className="space-y-3" aria-label="Available services">
+            <div className="flex items-center justify-between gap-3">
+              <div><h2 className="text-sm font-extrabold tracking-wide text-white">{activeCategory === "All" ? "Explore your tools" : activeCategory === "Mini-Apps (7)" ? "Mini-app laboratory" : activeCategory === "Sandbox" ? "Safe environment" : activeCategory}</h2><p className="mt-0.5 text-[10px] text-slate-500">{filteredServices.length + (showModules ? filteredModules.length : 0)} destinations ready to open</p></div>
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400">Nexora services</span>
+            </div>
+            {filteredServices.length > 0 && <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {filteredServices.map(({ label, description, to, Icon, tone }) => <Link key={to} to={to as never} className="group relative flex min-h-[126px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-[#17182b] to-[#101321] p-3 shadow-[0_8px_24px_rgba(0,0,0,.16)] transition duration-200 hover:-translate-y-0.5 hover:border-violet-300/35 hover:shadow-[0_12px_32px_rgba(91,65,180,.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:p-4">
+                <div aria-hidden="true" className={"pointer-events-none absolute -right-7 -top-7 h-24 w-24 rounded-full bg-gradient-to-br " + tone + " opacity-80 blur-2xl transition group-hover:opacity-100"} />
+                <div className="relative flex items-start justify-between"><span className={"grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-gradient-to-br " + tone + " text-white"}><Icon className="h-5 w-5" /></span><ArrowUpRight className="h-3.5 w-3.5 text-slate-600 transition group-hover:text-cyan-200" /></div>
+                <div className="relative mt-3 min-w-0"><h3 className="truncate text-xs font-extrabold text-white sm:text-sm">{label}</h3><p className="mt-1 line-clamp-2 text-[9px] leading-relaxed text-slate-400 sm:text-[10px]">{description}</p></div>
+              </Link>)}
+            </div>}
+            {showModules && <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {filteredModules.map((id) => { const brand = moduleBranding[id]; const Icon = moduleIcons[id]; return <Link key={id} to="/hub" search={{ module: id }} className="group flex min-h-[126px] flex-col justify-between rounded-2xl border border-violet-300/15 bg-gradient-to-br from-[#1b1730] to-[#101321] p-3 transition hover:-translate-y-0.5 hover:border-violet-300/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 sm:p-4"><span className="grid h-10 w-10 place-items-center rounded-xl border border-violet-200/15 bg-violet-400/10 text-violet-200"><Icon className="h-5 w-5" /></span><span className="mt-3 block"><span className="block text-xs font-extrabold text-white sm:text-sm">{brand.name} · {brand.feature}</span><span className="mt-1 block text-[9px] leading-relaxed text-slate-400 sm:text-[10px]">{brand.description}</span></span></Link>; })}
+            </div>}
+            {showSandbox && <article className="relative overflow-hidden rounded-2xl border border-violet-300/20 bg-gradient-to-br from-[#21163b] via-[#15152b] to-[#101421] p-4">
+              <div aria-hidden="true" className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-violet-400/20 blur-2xl" />
+              <div className="relative flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-violet-200/20 bg-violet-300/10 text-violet-200"><Ghost className="h-5 w-5" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-bold text-white">ShadowBox</h3><span className="rounded-full bg-violet-300/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-violet-200">Safe sandbox</span></div><p className="mt-1 text-[10px] leading-relaxed text-slate-300">{hub.ghostOn ? "Temporary sandbox is active. Your test changes are isolated." : "Experiment with changes safely before committing them."}</p></div></div>
+              <div className="relative mt-4 flex flex-wrap gap-2">{hub.ghostOn ? <><Button size="sm" onClick={() => { hub.commitGhost(); toast.success("ShadowBox changes committed"); }}>Commit changes</Button><Button size="sm" variant="outline" onClick={() => { hub.discardGhost(); toast("ShadowBox changes discarded"); }}>Discard</Button></> : <Button size="sm" variant="outline" onClick={hub.enterGhost}>Launch ShadowBox <Sparkles className="ml-1 h-3.5 w-3.5" /></Button>}</div>
+            </article>}
+            {filteredServices.length === 0 && !showModules && !showSandbox && <p className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-xs text-slate-400">No tools match “{serviceQuery}”. Try another search.</p>}
+          </section>
 
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2"><div><h2 className="text-lg font-extrabold tracking-tight">Mini-app laboratory</h2><p className="text-xs text-muted-foreground">Focused utilities that help you plan, organise and get things done.</p></div><span className="text-[10px] font-semibold uppercase tracking-[.14em] text-muted-foreground">{filteredModules.length} available</span></div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {filteredModules.map((id) => { const brand = moduleBranding[id]; const Icon = moduleIcons[id]; return <Link key={id} to="/hub" search={{ module: id }} className="group flex min-h-[132px] flex-col justify-between rounded-2xl border bg-card p-4 transition hover:-translate-y-1 hover:border-violet-400/50 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"><span className="grid h-11 w-11 place-items-center rounded-xl bg-muted text-violet-400 transition group-hover:scale-105"><Icon className="h-5 w-5" /></span><span className="mt-4 block"><span className="block text-sm font-bold">{brand.name} · {brand.feature}</span><span className="mt-1 block text-[10px] leading-relaxed text-muted-foreground">{brand.description}</span></span></Link>; })}
+          <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] pt-4 text-[9px] text-slate-500"><span>NEXORA · One ecosystem, many possibilities.</span><span>{allServices.length + visible.length} destinations · {syncText}</span></footer>
+        </main>
+      </div>
+
+      <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#090a16]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur-2xl sm:absolute sm:rounded-b-[30px]">
+        <div className="mx-auto flex max-w-xl items-center justify-around">
+          <Link to="/" className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-slate-500 hover:text-white"><Home className="h-4 w-4" /><span className="text-[9px] font-semibold">Home</span></Link>
+          <Link to="/explore" className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-slate-500 hover:text-white"><Compass className="h-4 w-4" /><span className="text-[9px] font-semibold">Explore</span></Link>
+          <Link to="/create" className="-mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-violet-200/30 bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-[0_8px_28px_rgba(139,92,246,.38)]" aria-label="Create"><Plus className="h-6 w-6" /></Link>
+          <Link to="/messages" className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-slate-500 hover:text-white"><MessageCircle className="h-4 w-4" /><span className="text-[9px] font-semibold">Messages</span></Link>
+          <Link to="/profile" search={{ handle: "", explore: false }} className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-cyan-200"><UserRound className="h-4 w-4" /><span className="text-[9px] font-semibold">Profile</span></Link>
         </div>
-      </section>
-      {query && filteredGroups.length === 0 && filteredModules.length === 0 && <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">No tools match “{serviceQuery}”. Try another search.</p>}
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[10px] text-muted-foreground"><span>NEXORA · One ecosystem, many possibilities.</span><span>{serviceGroups.reduce((n, group) => n + group.items.length, 0) + visible.length} destinations · {hubSyncLabel(hub.cloud)}</span></footer>
+      </nav>
     </div>
   );
 }
