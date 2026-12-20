@@ -1706,7 +1706,6 @@ if (!recipient && !group) {
     if (inboxFilter === "requests" || inboxFilter === "hidden" || inboxFilter === "channels") return false;
     const isGroup = conversation.kind === "group";
     if (inboxFilter === "groups" && !isGroup) return false;
-    if (inboxFilter === "channels") return false;
     if (inboxFilter === "unread" && (isGroup || conversation.unreadCount === 0)) return false;
     if (!normalizedSearch) return true;
     return [isGroup ? conversation.name : conversation.displayName, !isGroup ? conversation.handle : "", conversation.lastMessage]
@@ -1775,7 +1774,7 @@ if (!recipient && !group) {
       )}
       </MessagesInboxToolbar>
       <div className="px-[14px] pb-6 pt-0">
-      {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && visibleChannelInbox[0] && (
+      {!inboxLoading && (inboxFilter === "all" || inboxFilter === "channels") && visibleChannelInbox[0] && (
         <section className="mt-3 flex min-h-[52px] items-center justify-between gap-3 rounded-t-[18px] border border-violet-400/20 bg-violet-700/20 px-3.5 py-3" aria-label="Featured broadcast channel">
           <Link to="/channels/$channelId" params={{ channelId: visibleChannelInbox[0].channelId }} className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-[#f8fafc]">
             <Radio className="h-4 w-4 shrink-0 text-violet-300" />
@@ -1815,7 +1814,7 @@ if (!recipient && !group) {
           {hiddenInbox.length === 0 && hiddenCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No hidden requests.</p> : <>{hiddenInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Hidden message request · preview concealed</p></div></div>)}{hiddenCreatorInquiries.map((inquiry) => <div key={inquiry.id} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">Hidden creator inquiry · preview concealed</p></div></div>)}</>}
         </section>
       )}
-      {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && inboxFilter !== "groups" && visibleChannelInbox.length > 0 && (
+      {!inboxLoading && (inboxFilter === "all" || inboxFilter === "channels") && visibleChannelInbox.length > 1 && (
         <section className="mb-3 overflow-hidden rounded-b-[18px] border border-t-0 border-violet-400/20 bg-[#140f24]/95" aria-label="Broadcast channels">
           {visibleChannelInbox.slice(1).map((channel) => (
             <Link key={channel.channelId} to="/channels/$channelId" params={{ channelId: channel.channelId }} className="flex items-center gap-3 rounded-xl border bg-card p-3 transition hover:bg-muted/50">
