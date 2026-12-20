@@ -119,7 +119,7 @@ describe("Explore discovery and search", () => {
       post({ id: "post-1", caption: "Technology launch" }),
       post({ id: "reel-1", caption: "Creator reel", kind: "short", tags: ["creator"] }),
     ];
-    mocks.places = [{ id: "place-1", name: "Nairobi", category: "City", distance: "nearby" }];
+    mocks.places.splice(0, mocks.places.length, { id: "place-1", name: "Nairobi", category: "City", distance: "nearby" });
     mocks.rpc.mockResolvedValue({
       data: [account("creator-1", "Creator One", "creatorone")],
       error: null,
@@ -183,10 +183,10 @@ describe("Explore discovery and search", () => {
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("get_discoverable_profiles", { p_query: "beta", p_limit: 60 }));
 
     await act(async () => newer.resolve({ data: [account("beta", "Beta Creator", "betacreator")], error: null }));
-    expect(await screen.findByText("Beta Creator")).toBeInTheDocument();
+    expect(await screen.findAllByText("Beta Creator")).toHaveLength(2);
     await act(async () => older.resolve({ data: [account("alpha", "Alpha Creator", "alphacreator")], error: null }));
 
-    expect(screen.getByText("Beta Creator")).toBeInTheDocument();
+    expect(screen.getAllByText("Beta Creator")).toHaveLength(2);
     expect(screen.queryByText("Alpha Creator")).not.toBeInTheDocument();
   });
 
