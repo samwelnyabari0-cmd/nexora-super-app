@@ -18,29 +18,31 @@ export function MessagesConversationPreview({
   unreadCount,
 }: MessagesConversationPreviewProps) {
   return (
-    <div data-testid="messages-conversation-preview" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 text-[#e9edef]">
-      {avatarUrl ? (
-        <img data-conversation-avatar src={avatarUrl} alt="" className={`h-11 w-11 shrink-0 object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`} />
-      ) : (
-        <div data-conversation-avatar className={`flex h-11 w-11 shrink-0 items-center justify-center bg-[#005c4b] font-bold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>
-          {title.charAt(0).toUpperCase()}
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold">
-          <span className="truncate">{title}</span>
-          {isOnline && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" aria-label="Online" />}
-        </p>
-        <p className="truncate text-xs text-[#aebac1]">{lastMessage}</p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        <span className="text-[10px] text-[#8696a0]">{lastMessageTime}</span>
+    <div data-testid="messages-conversation-preview" className="flex min-w-0 flex-1 items-center gap-3 text-[#f8fafc]">
+      <span className="relative h-12 w-12 shrink-0">
+        {avatarUrl ? (
+          <img data-conversation-avatar src={avatarUrl} alt="" className={`h-full w-full object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`} />
+        ) : (
+          <span data-conversation-avatar className={`flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-600 to-indigo-700 text-lg font-extrabold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>
+            {title.charAt(0).toUpperCase()}
+          </span>
+        )}
+        {isOnline && <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#140f24] bg-emerald-400" aria-label="Online" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="truncate text-[15px] font-extrabold">{title}</span>
+        </span>
+        <span className="mt-0.5 block truncate text-[13px] text-[#a6a3c2]">{lastMessage}</span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1.5">
+        <span className="text-xs text-[#a6a3c2]">{lastMessageTime}</span>
         {unreadCount > 0 && (
-          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">
+          <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-blue-600 px-1.5 text-[11px] font-extrabold text-white">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
-      </div>
+      </span>
     </div>
   );
 }
