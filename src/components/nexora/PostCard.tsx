@@ -18,6 +18,10 @@ import {
   Eye,
   Info,
   Users,
+  Copy,
+  Expand,
+  PictureInPicture2,
+  Gauge,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -95,6 +99,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [videoVisible, setVideoVisible] = useState(false);
   const isDbPost = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(post.id);
   const [videoMuted, setVideoMuted] = useState(true);
+  const [photoInspectOpen, setPhotoInspectOpen] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<1 | 1.5>(1);
   useEffect(() => {
     let active = true;
     const targetPostId = post.mediaPostId || post.id;
@@ -363,46 +369,57 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   );
 
   const actions = (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1">
-      <Action label={isLiked ? "Unlike" : "Like"} onClick={() => toggleLike(post.id)} active={isLiked} count={post.likes}>
-        <Heart className={cn("h-5 w-5", isLiked && "animate-pop fill-destructive text-destructive")} />
-      </Action>
-      <Action label="Comments" onClick={() => setShowComments((v) => !v)} count={post.comments.length}>
-        <MessageCircle className="h-5 w-5" />
-      </Action>
-      <Action label="Share" onClick={() => setShareOpen(true)} count={post.shares + shareBump}>
-        <Share2 className="h-5 w-5" />
-      </Action>
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1.5 text-xs text-muted-foreground" aria-label={`${compact(post.views ?? 0)} views`}><Eye className="h-4 w-4" /><span className="tabular-nums">{compact(post.views ?? 0)}</span></span>
-      <Action label={reposted.has(post.id) ? "Already reposted" : "Repost"} onClick={() => repost(post.id)} count={post.reposts ?? 0} active={reposted.has(post.id)} disabled={reposted.has(post.id)}>
-        <Repeat2 className={cn("h-5 w-5", reposted.has(post.id) && "animate-pop")} />
-      </Action>
-      <button
-        onClick={() => toggleSave(post.id)}
-        aria-pressed={isSaved}
-        aria-label={isSaved ? "Unsave" : "Save"}
-        className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-muted"
-      >
-        <Bookmark className={cn("h-5 w-5", isSaved && "fill-accent text-accent")} />
-      </button>
+    <div className="flex min-w-0 items-center justify-between gap-2 rounded-full border border-white/10 bg-[rgba(17,19,34,0.72)] p-1.5 backdrop-blur-[10px]">
+      <div className="flex min-w-0 items-center gap-0.5">
+        <Action label={isLiked ? "Unlike" : "Like"} onClick={() => toggleLike(post.id)} active={isLiked} count={post.likes} tone="like">
+          <Heart className={cn("h-[19px] w-[19px]", isLiked && "fill-rose-500 text-rose-500")} />
+        </Action>
+        <Action label="Comments" onClick={() => setShowComments((v) => !v)} count={post.comments.length} tone="comment">
+          <MessageCircle className="h-[19px] w-[19px]" />
+        </Action>
+        <Action label={reposted.has(post.id) ? "Already reposted" : "Repost"} onClick={() => repost(post.id)} count={post.reposts ?? 0} active={reposted.has(post.id)} disabled={reposted.has(post.id)} tone="comment">
+          <Repeat2 className="h-[19px] w-[19px]" />
+        </Action>
+        <Action label="Share" onClick={() => setShareOpen(true)} count={post.shares + shareBump} tone="share">
+          <Share2 className="h-[19px] w-[19px]" />
+        </Action>
+      </div>
+      <span className="h-5 w-px shrink-0 bg-white/10" aria-hidden="true" />
+      <div className="flex shrink-0 items-center gap-0.5">
+        {post.mediaType?.startsWith("video/") && (
+          <button type="button" onClick={() => {
+            const video = videoRef.current;
+            if (!video) return;
+            if (document.pictureInPictureElement === video) void document.exitPictureInPicture();
+            else if (document.pictureInPictureEnabled && video.requestPictureInPicture) void video.requestPictureInPicture().catch(() => toast.error("Picture-in-picture is not available for this video."));
+            else toast.error("Picture-in-picture is not supported by this browser.");
+          }} aria-label="Picture in picture" title="Picture in picture" className="grid h-8 w-8 place-items-center rounded-full text-slate-300 transition hover:bg-cyan-400/10 hover:text-cyan-300">
+            <PictureInPicture2 className="h-[18px] w-[18px]" />
+          </button>
+        )}
+        <button onClick={() => toggleSave(post.id)} aria-pressed={isSaved} aria-label={isSaved ? "Unsave" : "Save"} title={isSaved ? "Saved" : "Save to collection"}
+          className={cn("grid h-8 w-8 place-items-center rounded-full transition hover:bg-amber-400/10 hover:text-amber-300", isSaved && "bg-amber-400/10 text-amber-300")}>
+          <Bookmark className={cn("h-[18px] w-[18px]", isSaved && "fill-amber-400")} />
+        </button>
+      </div>
     </div>
   );
 
   if (notInterested) return null;
 
   return (
-    <article ref={cardRef} className={cn("media-feed-item w-full min-w-0 max-w-full overflow-hidden", isHomeFeed ? "rounded-none border-0 bg-transparent sm:rounded-3xl sm:border sm:bg-card" : "rounded-3xl border bg-card")}>
+    <article ref={cardRef} className={cn("media-feed-item w-full min-w-0 max-w-full overflow-hidden rounded-[20px] border border-white/[0.09] bg-[rgba(13,16,32,0.72)] shadow-[0_14px_40px_rgba(0,0,0,0.18)]", isHomeFeed && "sm:rounded-[20px]")}>
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
       {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
       <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
       {mediaSource && post.mediaType?.startsWith("video/") ? (
         <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
-          aspectRatio: mediaFrameRatio ?? undefined,
+          aspectRatio: post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
           width: "100%",
           maxWidth: "100%",
           marginInline: "auto",
-          maxHeight: "78svh",
+          maxHeight: "78dvh",
         }}>
           {videoVisible ? (
             <NexoraVideoPlayer
@@ -415,6 +432,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               showMuteButton={false}
               showEndOverlay={false}
               controls
+              playbackRate={playbackRate}
               loop={post.kind !== "short"}
               preload="none"
               onPlay={(event) => {
@@ -478,7 +496,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           ) : (
             <div className="grid min-h-48 w-full place-items-center text-xs text-muted-foreground">Video preview</div>
           )}
-          <button type="button" onClick={() => setVideoMuted((muted) => !muted)}
+          <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5">\n            <button type="button" onClick={() => setPlaybackRate((rate) => rate === 1 ? 1.5 : 1)} aria-label="Change playback speed" className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur"><Gauge className="h-3.5 w-3.5" />{playbackRate}×</button>\n            {post.kind === "short" && <span className="rounded-full border border-white/20 bg-black/55 px-2.5 py-1.5 text-[10px] font-bold text-white">REEL</span>}\n          </div>\n          <button type="button" onClick={() => setVideoMuted((muted) => !muted)}
             aria-label={videoMuted ? "Unmute video" : "Mute video"}
             className="feed-video-mute-control absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-black/75 text-white shadow-lg backdrop-blur focus-visible:ring-2 focus-visible:ring-white">
             {videoMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
@@ -502,15 +520,19 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           marginInline: "auto",
           maxHeight: "78svh",
         }}>
+          <div className="pointer-events-none absolute inset-0 z-[1] opacity-40" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.16) .7px, transparent .7px)", backgroundSize: "18px 18px", maskImage: "linear-gradient(135deg, black, transparent 68%)" }} />
+          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-[2] h-3 w-3 border-l-2 border-t-2 border-cyan-300/70" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-[2] h-3 w-3 border-b-2 border-r-2 border-cyan-300/70" />
           <img src={displayedMediaSource} onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
             alt={post.caption} loading="lazy" decoding="async" fetchPriority="low"
-            className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
+            className={cn("relative z-0 block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78dvh]")}
             style={{
               objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
               objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
               transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
             }} />
-          {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
+          <button type="button" onClick={() => setPhotoInspectOpen(true)} aria-label="Inspect photo" title="Inspect photo" className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur hover:bg-black/75"><Expand className="h-4 w-4" /></button>
+          {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
         </div>
       ) : null}
       <div className={cn("space-y-2", isHomeFeed ? "px-3 py-3 sm:p-4 sm:pt-3" : "p-4 pt-3")}>
@@ -531,7 +553,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           ))}
         </div>
       </div>
-      <Dialog open={showComments} onOpenChange={setShowComments}>
+      <Dialog open={photoInspectOpen} onOpenChange={setPhotoInspectOpen}>\n        <DialogContent className="max-h-[94dvh] w-[calc(100%-1rem)] max-w-6xl overflow-hidden border-white/10 bg-black/95 p-2">\n          <DialogTitle className="sr-only">Photo preview</DialogTitle>\n          <img src={displayedMediaSource} alt={post.caption || "Uploaded photo"} className="max-h-[88dvh] w-full rounded-xl object-contain" />\n          <div className="flex justify-end px-2 pb-1"><Button variant="outline" size="sm" onClick={() => { void navigator.clipboard?.writeText(post.caption || "").then(() => toast.success("Caption copied."), () => toast.error("Could not copy caption.")); }}><Copy className="mr-2 h-4 w-4" />Copy caption</Button></div>\n        </DialogContent>\n      </Dialog>\n      <Dialog open={showComments} onOpenChange={setShowComments}>
         <DialogContent className="flex max-h-[88svh] w-[calc(100%-1.5rem)] max-w-xl flex-col gap-0 overflow-hidden p-0">
           <div className="shrink-0 border-b px-5 py-4">
             <DialogTitle>Comments</DialogTitle>
@@ -665,7 +687,7 @@ function Action({
       disabled={disabled}
       aria-label={label}
       aria-pressed={active}
-      className="flex shrink-0 items-center gap-1 rounded-full px-1.5 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground sm:gap-1.5 sm:px-2.5 sm:text-sm"
+      className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold text-slate-300 transition duration-150 sm:gap-1.5 sm:px-2.5 sm:text-xs", tone === "like" && "hover:bg-rose-500/15 hover:text-rose-400", tone === "comment" && "hover:bg-cyan-400/15 hover:text-cyan-300", tone === "share" && "hover:bg-violet-500/15 hover:text-violet-300", active && tone === "like" && "bg-rose-500/10 text-rose-400", active && tone === "comment" && "bg-cyan-400/10 text-cyan-300", active && tone === "share" && "bg-violet-500/10 text-violet-300")}
     >
       {children}
       <span className="tabular-nums">{compact(count)}</span>
