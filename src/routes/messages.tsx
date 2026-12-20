@@ -1775,6 +1775,15 @@ if (!recipient && !group) {
       )}
       </MessagesInboxToolbar>
       <div className="messages-scroll-body min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[14px] pb-6 pt-0">
+      {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && visibleChannelInbox[0] && (
+        <section className="mt-3 flex min-h-[52px] items-center justify-between gap-3 rounded-t-[18px] border border-violet-400/20 bg-violet-700/20 px-3.5 py-3" aria-label="Featured broadcast channel">
+          <Link to="/channels/$channelId" params={{ channelId: visibleChannelInbox[0].channelId }} className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-[#f8fafc]">
+            <Radio className="h-4 w-4 shrink-0 text-violet-300" />
+            <span className="min-w-0 truncate">{visibleChannelInbox[0].name}: {visibleChannelInbox[0].lastMessage}</span>
+          </Link>
+          <Link to="/channels" className="shrink-0 text-[13px] font-bold text-sky-400">Broadcast ›</Link>
+        </section>
+      )}
       {inboxFilter === "requests" && !inboxLoading && (
         <section className="mb-5 space-y-2" aria-label="Message requests">
           {requestInbox.length === 0 && sentRequestInbox.length === 0 && creatorInquiryInbox.length === 0 && sentCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : <>
@@ -1807,9 +1816,8 @@ if (!recipient && !group) {
         </section>
       )}
       {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && inboxFilter !== "groups" && visibleChannelInbox.length > 0 && (
-        <section className="mb-5 space-y-2" aria-label="Broadcast channels">
-          <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Broadcast channels</h2><span className="text-[10px] text-muted-foreground">{visibleChannelInbox.length} joined</span></div>
-          {visibleChannelInbox.map((channel) => (
+        <section className="mb-3 overflow-hidden rounded-b-[18px] border border-t-0 border-violet-400/20 bg-[#140f24]/95" aria-label="Broadcast channels">
+          {visibleChannelInbox.slice(1).map((channel) => (
             <Link key={channel.channelId} to="/channels/$channelId" params={{ channelId: channel.channelId }} className="flex items-center gap-3 rounded-xl border bg-card p-3 transition hover:bg-muted/50">
               <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-full bg-violet-500/15 text-violet-300">{channel.avatarUrl ? <img src={channel.avatarUrl} alt="" className="h-full w-full object-cover" /> : <span className="text-xl">{channel.avatarIcon || "📣"}</span>}</span>
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{channel.name}</span><span className="block truncate text-xs text-muted-foreground">{channel.unreadCount > 0 ? `${channel.unreadCount} new updates · ` : ""}{channel.lastMessage}</span></span>
@@ -1837,9 +1845,9 @@ if (!recipient && !group) {
           </Button>
         </div>
       ) : (
-        <div className="min-h-0 flex-1 divide-y divide-[#26343b] overflow-y-auto bg-[#111b21] px-1 sm:px-3">
-          {inboxFilter === "requests" || inboxFilter === "hidden" ? null : visibleInbox.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">No conversations match this search or filter.</p>
+        <div className="mt-3 overflow-hidden rounded-[22px] border border-violet-400/20 bg-[#140f24]/95">
+          {inboxFilter === "requests" || inboxFilter === "hidden" || inboxFilter === "channels" ? null : visibleInbox.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#a6a3c2]">No conversations match this search or filter.</p>
           ) : visibleInbox.map((conversation) => {
             const isGroup = conversation.kind === "group";
             const title = isGroup ? conversation.name : conversation.displayName;
@@ -1847,8 +1855,8 @@ if (!recipient && !group) {
               ? { recipient: "", group: conversation.groupId, prompt: "", returnTo: "/profile" }
               : { recipient: conversation.userId, group: "", prompt: "", returnTo: "/profile" };
             return (
-              <div key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId} className="flex items-center gap-2 rounded-xl border-b border-[#26343b]/60 px-2 py-2.5 transition last:border-b-0 hover:bg-[#202c33]">
-                <Link to="/messages" search={search} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 text-[#e9edef]">
+              <div key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId} className="flex items-center gap-2 border-b border-violet-400/[0.12] px-[14px] py-[14px] transition last:border-b-0 hover:bg-white/[0.035]">
+                <Link to="/messages" search={search} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1 text-[#f8fafc]">
                   <MessagesConversationPreview
                     title={title}
                     avatarUrl={conversation.avatarUrl}
