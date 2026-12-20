@@ -347,7 +347,7 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
       <div className="flex gap-2 rounded-2xl border border-white/10 bg-[#101625]/90 p-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 px-2">
           <Search className="h-4 w-4 shrink-0 text-slate-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setActiveTab("contacts"); }} placeholder="Search contacts or invite code" aria-label="Search contacts or invite code" className="min-w-0 w-full bg-transparent py-2 text-xs text-white outline-none placeholder:text-slate-500" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setActiveTab("contacts"); }} placeholder="Search Nexora members" aria-label="Search contacts or invite code" className="min-w-0 w-full bg-transparent py-2 text-xs text-white outline-none placeholder:text-slate-500" />
         </label>
         <button type="button" onClick={() => setActiveTab("contacts")} className="rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 px-4 text-xs font-bold text-white">Go</button>
       </div>
@@ -375,9 +375,10 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
             const direction = call.caller === userId ? "Outgoing" : "Incoming";
             const state = call.status === "missed" ? "Missed" : call.status === "busy" ? "Busy" : call.status === "declined" ? "Declined" : call.status === "cancelled" ? "Cancelled" : call.status === "ended" ? "Ended" : call.status === "failed" ? "Failed" : call.status === "accepted" ? "Connected" : "Ringing";
             return <div key={call.id} className="flex items-center gap-3 border-b border-white/[0.06] px-3 py-3 last:border-0">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${missed ? "bg-rose-400/10 text-rose-300" : call.kind === "video" ? "bg-sky-400/10 text-sky-300" : "bg-emerald-400/10 text-emerald-300"}`}>{call.kind === "video" ? <Video className="h-4 w-4" /> : <Phone className="h-4 w-4" />}</div>
+              <div className="relative shrink-0"><Avatar name={label(names[otherId])} size={40} /><span className={`absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full border border-[#101625] ${missed ? "bg-rose-500 text-white" : call.kind === "video" ? "bg-sky-500 text-white" : "bg-emerald-500 text-white"}`}>{call.kind === "video" ? <Video className="h-2.5 w-2.5" /> : <Phone className="h-2.5 w-2.5" />}</span></div>
               <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white">{label(names[otherId])}</p><p className={`mt-0.5 text-[10px] ${missed ? "text-rose-300" : "text-slate-400"}`}>{direction} · {call.kind === "video" ? "Video" : "Voice"} · {state}</p></div>
               <time className="shrink-0 text-[10px] text-slate-500">{new Date(call.created_at).toLocaleDateString()}</time>
+              <button type="button" aria-label={`Call back ${label(names[otherId])}`} title="Call back" disabled={!!startingCallFor} onClick={() => void startCall(otherId, call.kind)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-emerald-300/25 bg-emerald-400/10 text-emerald-200 disabled:opacity-40"><Phone className="h-4 w-4" /></button>
             </div>;
           })}
         </div>
