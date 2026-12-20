@@ -364,8 +364,8 @@ function Profile() {
   const identity = (
     <div className="space-y-2">
       <div className="flex min-w-0 items-center gap-3">
-        <button type="button" onClick={() => avatarInput.current?.click()} disabled={avatarUploading} aria-label="Change profile photo" className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-cyan-300">
-          <Avatar name={passport.name} src={avatarUrl} size={66} ring storyUserId={user?.id} />
+        <button type="button" onClick={() => avatarInput.current?.click()} disabled={avatarUploading} aria-label="Change profile photo" className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-teal-300">
+          <Avatar name={passport.name} src={avatarUrl} size={84} ring storyUserId={user?.id} />
         </button>
         <input ref={avatarInput} type="file" accept="image/*" className="sr-only" aria-label="Profile picture" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAvatar(file); event.target.value = ""; }} />
         <div className="min-w-0 flex-1">
@@ -373,7 +373,7 @@ function Profile() {
           <p className="truncate text-[11px] text-slate-400">@{passport.handle.replace(/^@+/, "")}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
             <span>{profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Software Development"}</span>
-            <span className="font-semibold text-cyan-300">{(passport.reputation * 100).toLocaleString()} Nex Points</span>
+            <span className="font-semibold text-teal-300">{(passport.reputation * 100).toLocaleString()} Nex Points</span>
           </div>
         </div>
       </div>
@@ -381,11 +381,11 @@ function Profile() {
       {bioLinks.length > 0 && <div className="flex flex-wrap gap-1.5">{bioLinks.map((item, index) => {
         let safeUrl = "";
         try { const parsed = new URL(item.url); if (parsed.protocol === "http:" || parsed.protocol === "https:") safeUrl = parsed.href; } catch { safeUrl = ""; }
-        return safeUrl ? <a key={index} href={safeUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-cyan-200">{item.title}</a> : null;
+        return safeUrl ? <a key={index} href={safeUrl} target="_blank" rel="noopener noreferrer" className="rounded-full border border-violet-200/20 bg-white/[0.035] px-2.5 py-1 text-[10px] text-teal-200">{item.title}</a> : null;
       })}</div>}
       <ProfileBadges accountType={accountType} industryTag={profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Gaming"} isVerified />
       <div className="flex flex-wrap gap-1.5">
-        <Button asChild type="button" size="sm" className="h-8 rounded-lg bg-gradient-to-r from-cyan-400 to-violet-500 text-[11px] font-bold text-slate-950"><Link to="/profile-settings"><Pencil className="h-3.5 w-3.5" /> Edit</Link></Button>
+        <Button asChild type="button" size="sm" className="h-8 rounded-lg bg-gradient-to-r from-violet-500 via-indigo-500 to-teal-400 text-[11px] font-bold text-slate-950"><Link to="/profile-settings"><Pencil className="h-3.5 w-3.5" /> Edit</Link></Button>
         <Button type="button" size="sm" variant="outline" className="h-8 rounded-lg border-white/15 bg-white/[0.05] text-[11px] text-white" onClick={() => void shareProfile()}><Share2 className="h-3.5 w-3.5" /> Share</Button>
       </div>
       {user?.id && <ProfileChannelPill profileId={user.id} />}
@@ -399,12 +399,12 @@ function Profile() {
   );
 
   const networkContent = (
-    <section className="space-y-3 rounded-2xl border border-white/[0.08] bg-[rgba(18,19,32,.72)] p-3">
+    <section className="space-y-3 rounded-2xl border border-violet-300/[0.18] bg-[rgba(24,17,41,.88)] p-3">
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/[0.035] p-1">
-        {(["followers", "following", "suggested"] as const).map((value) => <button key={value} type="button" onClick={() => { setNetworkFilter(value); if (value !== "suggested") setSocialTab(value); }} className={"rounded-lg px-1 py-2 text-[10px] font-semibold " + (networkFilter === value ? "bg-violet-500/25 text-white" : "text-slate-400")}>{value === "followers" ? "Followers · " + followers : value === "following" ? "Following · " + following : "Suggested"}</button>)}
+        {(["followers", "following", "suggested"] as const).map((value) => <button key={value} type="button" onClick={() => { setNetworkFilter(value); if (value !== "suggested") setSocialTab(value); }} className={"rounded-lg px-1 py-2 text-[10px] font-semibold " + (networkFilter === value ? "bg-violet-500/30 text-white" : "text-slate-400")}>{value === "followers" ? "Followers · " + followers : value === "following" ? "Following · " + following : "Suggested"}</button>)}
       </div>
       {networkFilter === "suggested" ? <SuggestedAccounts variant="list" /> : <>
-        <input value={networkSearch} onChange={(event) => setNetworkSearch(event.target.value)} placeholder="Search your network…" aria-label="Search network" className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-xs text-white outline-none placeholder:text-slate-500 focus:border-cyan-400/50" />
+        <input value={networkSearch} onChange={(event) => setNetworkSearch(event.target.value)} placeholder="Search your network…" aria-label="Search network" className="h-10 w-full rounded-xl border border-violet-200/15 bg-[#100b1c]/70 px-3 text-xs text-white outline-none placeholder:text-slate-500 focus:border-teal-300/50" />
         {connectionsLoading ? <p className="py-8 text-center text-xs text-slate-400">Loading {networkFilter}…</p>
           : connectionsError ? <div className="py-6 text-center"><p className="text-xs text-rose-300">Could not load your network.</p><Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => setConnectionsReload((value) => value + 1)}>Try again</Button></div>
           : filteredConnections.map((connection) => <div key={connection.id} className="flex items-center gap-3 border-b border-white/[0.06] py-2 last:border-0">
@@ -421,11 +421,11 @@ function Profile() {
     <section className="space-y-3 rounded-2xl border border-white/[0.08] bg-[rgba(18,19,32,.72)] p-3 text-white">
       <h2 className="text-sm font-bold">Profile controls</h2>
       <label className="block space-y-1.5"><span className="text-xs font-semibold">Account Type</span>
-        <select value={accountType} onChange={(event) => { const value = event.target.value as "personal" | "creator" | "business"; setAccountType(value); syncProfile({ account_type: value }); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs">
+        <select value={accountType} onChange={(event) => { const value = event.target.value as "personal" | "creator" | "business"; setAccountType(value); syncProfile({ account_type: value }); }} className="h-10 w-full rounded-xl border border-violet-200/15 bg-[#181129] px-3 text-xs">
           {accountTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
         </select>
       </label>
-      <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] pt-3"><div><p className="text-xs font-semibold">Private profile</p><p className="text-[10px] text-slate-400">Only approved followers can see private posts.</p></div><Switch checked={privateProfile} disabled={savingPrivacy} onCheckedChange={(checked) => void updatePrivacy(checked)} /></div>
+      <div className="flex items-center justify-between gap-3 border-t border-violet-200/[0.12] pt-3"><div><p className="text-xs font-semibold">Private profile</p><p className="text-[10px] text-slate-400">Only approved followers can see private posts.</p></div><Switch checked={privateProfile} disabled={savingPrivacy} onCheckedChange={(checked) => void updatePrivacy(checked)} /></div>
       <label className="block space-y-1.5 border-t border-white/[0.07] pt-3"><span className="text-xs font-semibold">Activity Status</span>
         <select value={activityStatus} onChange={(event) => { setActivityStatus(event.target.value as ProfileActivityStatus); void saveHubSetting("activity_status", event.target.value); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs"><option>Online</option><option>Away</option><option>DND</option><option>Invisible</option></select>
       </label>
@@ -646,7 +646,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   tabIndex={0}
                   onClick={() => setViewerIndex(index)}
                   onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setViewerIndex(index); } }}
-                  className="group relative aspect-[4/5] overflow-hidden rounded-xl border border-white/[0.08] bg-[#11121d] text-left shadow-sm transition hover:border-cyan-300/60"
+                  className="group relative aspect-[4/5] overflow-hidden rounded-xl border border-white/[0.08] bg-[#181129] text-left shadow-sm transition hover:border-teal-300/60"
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
                   {post.image ? (
@@ -667,13 +667,13 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                       />
                     )
                   ) : (
-                    <div className="relative flex h-full items-center justify-center overflow-hidden bg-gradient-to-br from-violet-950 via-[#14152a] to-cyan-950">
+                    <div className="relative flex h-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#24143e] via-[#161329] to-[#073b3a]">
                       <svg viewBox="0 0 120 150" aria-hidden="true" className="h-full w-full opacity-80">
-                        <defs><linearGradient id="nx-profile-art" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#a855f7" /><stop offset="1" stopColor="#22d3ee" /></linearGradient></defs>
+                        <defs><linearGradient id="nx-profile-art" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#a855f7" /><stop offset="1" stopColor="#2dd4bf" /></linearGradient></defs>
                         <circle cx="92" cy="28" r="38" fill="url(#nx-profile-art)" opacity=".42" />
                         <circle cx="18" cy="125" r="52" fill="#ec4899" opacity=".18" />
                         <path d="M-8 102 C28 42 72 162 132 64 L132 160 L-8 160Z" fill="url(#nx-profile-art)" opacity=".34" />
-                        <path d="M18 74 L60 28 L102 74 L60 120Z" fill="none" stroke="white" strokeOpacity=".58" strokeWidth="1.5" />
+                        <path d="M18 74 L60 28 L102 74 L60 120Z" fill="none" stroke="#d7fffa" strokeOpacity=".62" strokeWidth="1.5" />
                         <path d="M60 28V120M18 74H102" stroke="white" strokeOpacity=".25" />
                       </svg>
                       <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-1 text-[8px] font-black tracking-[.2em] text-white/80">NEXORA</span>
@@ -717,7 +717,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
           <div className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-black/90 px-4 py-2 backdrop-blur">
             <span className="text-sm font-semibold">Posts</span>
             <button type="button" onClick={() => { setViewerIndex(null); setCommentsOpen(false); }}
-              aria-label="Back to profile grid" className="rounded-full bg-white/10 px-4 py-2 text-xs font-semibold">← Back</button>
+              aria-label="Back to profile grid" className="rounded-full bg-violet-300/10 px-4 py-2 text-xs font-semibold">← Back</button>
           </div>
           <ProfilePostDetail
             post={{
@@ -804,7 +804,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
       {/* Delete / unsave confirmation */}
       {confirmId && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/80 p-4">
-          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white">
+          <div className="w-full max-w-sm space-y-4 rounded-2xl border border-violet-300/20 bg-[#181129] p-5 text-white">
             <div className="flex items-center justify-between">
               <h3 className="font-semibold">
                 {tab === "saved" ? "Remove saved item?" : "Delete your content?"}
