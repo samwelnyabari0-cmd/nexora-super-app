@@ -53,7 +53,6 @@ function AuthPage() {
   const { user, ready } = useSession();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
-  const [step, setStep] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -301,7 +300,7 @@ function AuthPage() {
             </h1>
             <p className={`max-w-md text-lg leading-8 ${lightTheme ? "text-slate-600" : "text-white/60"}`}>{t.subtitle}</p>
             <div className="grid max-w-md grid-cols-3 gap-3 pt-4">
-              {["Watch & explore", "Create & share", "Connect & grow"].map((label, index) => (
+              {["Watch & explore", "Create & share", "Connect & grow"].map((label) => (
                 <div key={label} className={`rounded-2xl border p-4 ${panelClass}`}>
                   <span className="mb-3 grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-fuchsia-500/20 to-cyan-400/20 text-violet-400"><Sparkles className="h-4 w-4" /></span>
                   <p className="text-xs font-semibold">{label}</p>
@@ -358,7 +357,7 @@ function AuthPage() {
                   <p className={`mt-2 text-sm ${lightTheme ? "text-slate-500" : "text-white/55"}`}>{t.subtitle}</p>
                 </div>
                 <div className={`mb-5 grid grid-cols-2 rounded-xl p-1 ${lightTheme ? "bg-slate-100" : "bg-black/25"}`}>
-                  <button type="button" onClick={() => { setMode("sign-in"); setStep(0); resetCaptcha(); }} className={`rounded-lg py-2.5 text-sm font-semibold transition ${mode === "sign-in" ? "bg-violet-600 text-white shadow" : lightTheme ? "text-slate-500" : "text-white/55"}`}>{t.login}</button>
+                  <button type="button" onClick={() => { setMode("sign-in"); resetCaptcha(); }} className={`rounded-lg py-2.5 text-sm font-semibold transition ${mode === "sign-in" ? "bg-violet-600 text-white shadow" : lightTheme ? "text-slate-500" : "text-white/55"}`}>{t.login}</button>
                   <button type="button" onClick={() => { setMode("sign-up"); setStep(0); resetCaptcha(); }} className={`rounded-lg py-2.5 text-sm font-semibold transition ${mode === "sign-up" ? "bg-violet-600 text-white shadow" : lightTheme ? "text-slate-500" : "text-white/55"}`}>{t.signup}</button>
                 </div>
                 <form className="space-y-3" onSubmit={(event) => void submitAuth(event)}>
