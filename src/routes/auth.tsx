@@ -123,8 +123,14 @@ function AuthPage() {
 
   useEffect(() => {
     if (!user) return;
-    const pending = user.user_metadata?.nexora_onboarding_pending === true;
-    if (pending) setMode("sign-up");
+    const metadata = user.user_metadata ?? {};
+    const pending = metadata.nexora_onboarding_pending === true;
+    if (pending) {
+      setMode("sign-up");
+      setDisplayName(typeof metadata.display_name === "string" ? metadata.display_name : "");
+      setAccountType(metadata.account_type === "creator" || metadata.account_type === "business" ? metadata.account_type : "personal");
+      setInterests(Array.isArray(metadata.interests) ? metadata.interests.filter((item): item is string => typeof item === "string").slice(0, 6) : []);
+    }
   }, [user?.id]);
 
   function resetCaptcha() {
