@@ -47,6 +47,9 @@ export function MessagesInboxToolbar({
   inboxFilter,
   onInboxFilterChange,
   requestCount,
+  unreadCount,
+  groupCount,
+  channelCount,
   children,
   actions,
 }: MessagesInboxToolbarProps) {
