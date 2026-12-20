@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X, Bell, Home, Compass, Film, Plus, MessageCircle, UserRound, Trophy, Radio, ChevronRight, Heart, Clapperboard } from "lucide-react";
+import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X, Bell, Plus, Trophy, Radio, ChevronRight, Heart } from "lucide-react";
 import { useApp } from "@/features/core/store";
 import { useWorkspace } from "@/features/core/workspace";
 import { places } from "@/features/core/data";
@@ -206,15 +206,6 @@ export function Explore() {
             </div>
           </div>
 
-          <nav aria-label="Main navigation" className="z-20 grid h-[62px] shrink-0 grid-cols-7 items-center border-t border-white/[0.09] bg-[#0b0d17]/[.97] px-1 backdrop-blur-xl lg:hidden">
-            <Link to="/" className="flex flex-col items-center justify-center gap-1 text-[9px] font-semibold text-slate-400"><Home className="h-[18px] w-[18px]" />Home</Link>
-            <Link to="/explore" className="flex flex-col items-center justify-center gap-1 text-[9px] font-bold text-cyan-300"><Compass className="h-[18px] w-[18px]" />Explore</Link>
-            <Link to="/reels" className="flex flex-col items-center justify-center gap-1 text-[9px] font-semibold text-slate-400"><Clapperboard className="h-[18px] w-[18px]" />Reels</Link>
-            <Link to="/create" aria-label="Create" className="mx-auto -mt-5 grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-violet-500 via-pink-500 to-cyan-400 text-white shadow-[0_0_22px_rgba(168,85,247,.55)]"><Plus className="h-6 w-6" /></Link>
-            <Link to="/videos" className="flex flex-col items-center justify-center gap-1 text-[9px] font-semibold text-slate-400"><Film className="h-[18px] w-[18px]" />Videos</Link>
-            <Link to="/messages" className="flex flex-col items-center justify-center gap-1 text-[9px] font-semibold text-slate-400"><MessageCircle className="h-[18px] w-[18px]" />Messages</Link>
-            <Link to="/profile" className="flex flex-col items-center justify-center gap-1 text-[9px] font-semibold text-slate-400"><UserRound className="h-[18px] w-[18px]" />Profile</Link>
-          </nav>
         </main>
 
         <aside className="hidden h-full min-h-0 flex-col gap-3 overflow-y-auto border-l border-white/[0.08] bg-[#0b0d17]/85 p-3.5 backdrop-blur-xl lg:flex">
