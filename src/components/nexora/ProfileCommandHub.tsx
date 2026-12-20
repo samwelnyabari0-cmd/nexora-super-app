@@ -85,7 +85,8 @@ export function ProfileCommandHub({
         </div>
       </header>
 
-      <section className="z-10 shrink-0 px-3 pb-1 pt-3">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-color:rgba(167,139,250,.35)_transparent] [scrollbar-width:thin]">
+      <section className="z-10 px-3 pb-1 pt-3">
         <div className="flex flex-col gap-3 rounded-[22px] border border-violet-300/[0.18] bg-gradient-to-br from-[#211738]/95 to-[#120d21]/95 p-4 shadow-[0_14px_36px_rgba(0,0,0,.42)] backdrop-blur-xl">
           {identity}
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-white/[0.035] py-1.5 text-center">
@@ -104,7 +105,7 @@ export function ProfileCommandHub({
           className={`rounded-lg px-1 py-2 text-[11px] font-semibold transition ${activeTab === id ? "border border-teal-300/35 bg-gradient-to-br from-violet-500/35 to-teal-400/20 text-white shadow-sm" : "text-slate-400 hover:bg-white/[0.05] hover:text-white"}`}>{label}</button>)}
       </nav>
 
-      <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-24 pt-3 [scrollbar-color:rgba(167,139,250,.35)_transparent] [scrollbar-width:thin]">
+      <main className="px-3 pb-4 pt-3">
         {activeTab === "grid" && <>
           <div className="mb-2 flex gap-1.5 overflow-x-auto border-b border-white/[0.07] pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {gridFilters.map(({ id, label }) => <button key={id} type="button" aria-pressed={gridFilter === id} onClick={() => onGridFilterChange(id)}
@@ -117,6 +118,7 @@ export function ProfileCommandHub({
         {activeTab === "saved" && savedContent}
         {activeTab === "settings" && settingsContent}
       </main>
+      </div>
 
       <nav aria-label="Primary navigation" className="z-30 grid h-[68px] shrink-0 grid-cols-7 items-center border-t border-white/[0.07] bg-[rgba(12,9,24,.96)] px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
         {([
