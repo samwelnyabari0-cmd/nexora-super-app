@@ -32,27 +32,29 @@ export const Route = createFileRoute("/subscriptions")({
 });
 
 const freeFeatures = [
-  "Short-form, photo and long-form viewing",
-  "Up to 5 Shorts and 10 posts per day",
-  "Targeted feed ads",
-  "Standard HD audio library",
+  "Browse photos, Shorts, Reels and long-form videos",
+  "Daily uploads: 3 files on Personal or 7 on a free Creator profile",
+  "Storage: 2GB Personal or 10GB Creator profile",
+  "Maximum file size: 500MB Personal or 2GB Creator profile",
+  "Photo, vertical short-form and long-form video publishing",
 ];
 
 const proFeatures = [
-  "Ad-free viewing and background play",
-  "Uploads up to 4GB at 1080p",
-  "Full Pro music library",
-  "Filter intensity sliders",
-  "Video frame scrubber",
+  "Everything in Free, with 15 media uploads per day",
+  "50GB account media storage",
+  "Uploads up to 5GB per file",
+  "Long-form videos up to 60 minutes",
+  "Precision filter-intensity controls in Creator Studio",
+  "10% platform cut on eligible creator earnings",
 ];
 
 const studioFeatures = [
-  "Deep analytics and audience demographics",
-  "Priority feed distribution",
-  "AI creator tools",
-  "Advanced video trim timeline",
-  "Voiceover and watermark overlays",
-  "4K RTMP live streaming",
+  "Everything in Pro, with 30 media uploads per day",
+  "250GB account media storage",
+  "Uploads up to 10GB per file",
+  "Advanced Creator Studio timeline and editing workspace",
+  "Voiceover recording and audio-mix tools",
+  "5% platform cut on eligible creator earnings",
 ];
 
 type Tier = "free" | "pro" | "studio";
@@ -234,7 +236,7 @@ function Subscriptions() {
         <PlanCard
           name="Free"
           price="$0"
-          description="For discovering NEXORA and sharing casually."
+          description="Explore NEXORA and start publishing photos and videos."
           platformCut="20% platform cut"
           features={freeFeatures}
           current={activeTier === "free"}
@@ -249,7 +251,7 @@ function Subscriptions() {
           <PlanCard
             name="Pro"
             price={`$${(pro.priceInCents / 100).toFixed(2)}`}
-            description="Ad-free viewing and better tools for growing creators."
+            description="More publishing capacity and precision creator controls."
             platformCut="10% platform cut"
             features={proFeatures}
             popular
@@ -273,7 +275,7 @@ function Subscriptions() {
           <PlanCard
             name="Studio"
             price={`$${(studio.priceInCents / 100).toFixed(2)}`}
-            description="Advanced monetization and analytics for professional creators."
+            description="Maximum publishing capacity and advanced creator production tools."
             platformCut="5% platform cut"
             features={studioFeatures}
             featured
