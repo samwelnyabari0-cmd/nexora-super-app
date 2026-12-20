@@ -22,7 +22,8 @@ import { firstPostMediaValue, resolvePostMediaAsset, resolvePostMediaPreview } f
 
 describe("post media resolver", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mocks.createSignedUrl.mockReset();
+    mocks.getFreshR2MediaPlaybackUrl.mockReset();
     mocks.createSignedUrl.mockResolvedValue({ data: { signedUrl: "https://signed.example/fresh" }, error: null });
     mocks.getFreshR2MediaPlaybackUrl.mockResolvedValue("https://r2.example/fresh");
   });
@@ -77,4 +78,23 @@ describe("post media resolver", () => {
     });
     expect(result.previewSrc).toBe("https://signed.example/media.jpg");
   });
+  it("shares an in-flight Supabase signing request for the same media asset", async () => {
+    const args = {
+      postId: "post-concurrent",
+      asset: "media" as const,
+      value: "posts/concurrent.jpg",
+      storageKey: "posts/concurrent.jpg",
+      provider: "supabase" as const,
+    };
+
+    const first = resolvePostMediaAsset(args);
+    const second = resolvePostMediaAsset(args);
+
+    expect(mocks.createSignedUrl).toHaveBeenCalledTimes(1);
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      "https://signed.example/fresh",
+      "https://signed.example/fresh",
+    ]);
+  });
+
 });

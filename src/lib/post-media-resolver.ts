@@ -25,36 +25,64 @@ function storageKeyFromSupabaseUrl(value: string | undefined): string | undefine
   try { return decodeURIComponent(match[1]); } catch { return match[1]; }
 }
 
-export async function resolvePostMediaAsset(args: {
+type MediaAssetRequest = {
   postId: string;
   asset: PostMediaAsset;
   value?: string | null;
   storageKey?: string | null;
   provider?: PostMediaProvider;
   expiresIn?: number;
-}): Promise<string | undefined> {
+};
+
+const pendingMediaAssetRequests = new Map<string, Promise<string | undefined>>();
+const isHttpUrl = (value: string | undefined): boolean => Boolean(value &&
+  (value.toLowerCase().startsWith("http://") || value.toLowerCase().startsWith("https://")));
+
+function sharePendingMediaAssetRequest(
+  key: string,
+  resolve: () => Promise<string | undefined>,
+): Promise<string | undefined> {
+  const pending = pendingMediaAssetRequests.get(key);
+  if (pending) return pending;
+
+  const request = resolve();
+  pendingMediaAssetRequests.set(key, request);
+  const clear = () => {
+    if (pendingMediaAssetRequests.get(key) === request) pendingMediaAssetRequests.delete(key);
+  };
+  void request.then(clear, clear);
+  return request;
+}
+
+export async function resolvePostMediaAsset(args: MediaAssetRequest): Promise<string | undefined> {
   const source = firstPostMediaValue(args.value);
-  const storageKey = args.storageKey || storageKeyFromSupabaseUrl(source) || (source && !/^https?:\/\//i.test(source) ? source : undefined);
+  const storageKey = args.storageKey || storageKeyFromSupabaseUrl(source) || (source && !isHttpUrl(source) ? source : undefined);
 
   if (args.provider === "r2") {
-    const fresh = await getFreshR2MediaPlaybackUrl(args.postId, args.asset);
-    if (fresh) return fresh;
-    // A stored public URL can still be used if the R2 signing endpoint is
-    // temporarily unavailable. Never treat an object key as a browser URL.
-    if (source && /^https?:\/\//i.test(source)) return source;
-    return undefined;
+    const requestKey = JSON.stringify(["r2", args.postId, args.asset]);
+    return sharePendingMediaAssetRequest(requestKey, async () => {
+      const fresh = await getFreshR2MediaPlaybackUrl(args.postId, args.asset);
+      if (fresh) return fresh;
+      // A stored public URL can still be used if the R2 signing endpoint is
+      // temporarily unavailable. Never treat an object key as a browser URL.
+      return isHttpUrl(source) ? source : undefined;
+    });
   }
 
-  if (!storageKey) return source && /^https?:\/\//i.test(source) ? source : undefined;
+  if (!storageKey) return isHttpUrl(source) ? source : undefined;
 
-  const { data, error } = await supabase.storage
-    .from("post-media")
-    .createSignedUrl(storageKey, args.expiresIn ?? 3600);
-  if (!error && data?.signedUrl) return data.signedUrl;
+  const expiresIn = args.expiresIn ?? 3600;
+  const requestKey = JSON.stringify(["supabase", storageKey, expiresIn]);
+  return sharePendingMediaAssetRequest(requestKey, async () => {
+    const { data, error } = await supabase.storage
+      .from("post-media")
+      .createSignedUrl(storageKey, expiresIn);
+    if (!error && data?.signedUrl) return data.signedUrl;
 
-  // Some older rows store a URL in media_url and a separate storage key.
-  // Keep the valid URL as a last-resort fallback if signing cannot complete.
-  return source && /^https?:\/\//i.test(source) ? source : undefined;
+    // Some older rows store a URL in media_url and a separate storage key.
+    // Keep the valid URL as a last-resort fallback if signing cannot complete.
+    return isHttpUrl(source) ? source : undefined;
+  });
 }
 
 export async function resolvePostMediaPreview(args: {
