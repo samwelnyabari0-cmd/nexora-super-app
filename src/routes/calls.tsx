@@ -43,7 +43,7 @@ type HistoryCall = { id: string; caller: string; callee: string; kind: "audio" |
 const label = (p?: Person) => p?.display_name || (p?.handle ? `@${p.handle}` : "NEXORA user");
 
 
-function CallsPage() {
+export function CallsPage() {
   const { user, ready } = useSession();
   const { invite } = Route.useSearch();
 
