@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/nexora/ui";
 import { ProfileBadges } from "@/components/nexora/ProfileBadges";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
-import { ProfileCommandHub, ProfileToolsServices, type ProfileActivityStatus, type ProfileGridFilter } from "@/components/nexora/ProfileCommandHub";
+import { ProfileCommandHub, type ProfileActivityStatus, type ProfileGridFilter } from "@/components/nexora/ProfileCommandHub";
 import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
 import { ProfileOwnerInsights } from "@/components/nexora/ProfileOwnerInsights";
 import { ProfileChannelPill } from "@/components/nexora/ProfileChannelPill";
@@ -57,7 +57,7 @@ const profileCategories = [
 
 function Profile() {
   const navigate = useNavigate();
-  const { handle: publicHandle, explore } = Route.useSearch();
+  const { handle: publicHandle } = Route.useSearch();
 
   useEffect(() => {
     const normalizedHandle = publicHandle.trim().replace(/^@+/, "");
@@ -74,7 +74,7 @@ function Profile() {
     );
   }
 
-  if (explore) return <ProfileToolsServices />;
+
 
   return <OwnProfile />;
 } 
