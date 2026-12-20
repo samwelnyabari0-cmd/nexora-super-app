@@ -1,9 +1,14 @@
 import { FEED_VIDEO_ACTIVE_THRESHOLD } from "@/lib/feed-card-interactions";
 
 type VideoEntry = { ratio: number; muted: boolean };
-type PlaybackCoordinatorOptions = { document?: Document; reducedMotionQuery?: MediaQueryList | null };
+type PlaybackCoordinatorOptions = {
+  document?: Document;
+  reducedMotionQuery?: MediaQueryList | null;
+};
 
-export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorOptions = {}) {
+export function createFeedVideoPlaybackCoordinator(
+  options: PlaybackCoordinatorOptions = {},
+) {
   const entries = new Map<HTMLVideoElement, VideoEntry>();
   let activeVideo: HTMLVideoElement | null = null;
   let reducedMotion = false;
@@ -11,23 +16,37 @@ export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorO
   let generation = 0;
 
   const pauseExcept = (keep: HTMLVideoElement | null) => {
-    for (const video of entries.keys()) if (video !== keep && !video.paused) video.pause();
+    for (const video of entries.keys()) {
+      if (video !== keep && !video.paused) video.pause();
+    }
   };
 
-  const safePlay = (video: HTMLVideoElement, muted: boolean, token: number, allowReducedMotion = false) => {
+  const safePlay = (
+    video: HTMLVideoElement,
+    muted: boolean,
+    token: number,
+    allowReducedMotion = false,
+  ) => {
     video.muted = muted;
     if (!video.paused) return;
     try {
       const result = video.play();
       if (result && typeof result.then === "function") {
-        void result.catch(() => {
-          // Autoplay rejection is expected on some browsers. Leave the video
-          // paused and let a later visibility/user gesture retry it.
-        }).then(() => {
-          if (token !== generation || activeVideo !== video || !pageVisible || (reducedMotion && !allowReducedMotion)) {
-            if (!video.paused) video.pause();
-          }
-        });
+        void result
+          .catch(() => {
+            // Autoplay rejection is expected on some browsers. Leave the video
+            // paused and let a later visibility/user gesture retry it.
+          })
+          .then(() => {
+            if (
+              token !== generation ||
+              activeVideo !== video ||
+              !pageVisible ||
+              (reducedMotion && !allowReducedMotion)
+            ) {
+              if (!video.paused) video.pause();
+            }
+          });
       }
     } catch {
       // Some media shims throw synchronously instead of returning a rejected promise.
@@ -44,12 +63,17 @@ export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorO
     let next: HTMLVideoElement | null = null;
     let highestRatio = -1;
     for (const [video, entry] of entries) {
-      if (entry.ratio >= FEED_VIDEO_ACTIVE_THRESHOLD && (next === null || entry.ratio > highestRatio)) {
+      if (
+        entry.ratio >= FEED_VIDEO_ACTIVE_THRESHOLD &&
+        (next === null || entry.ratio > highestRatio)
+      ) {
         next = video;
         highestRatio = entry.ratio;
       }
     }
-    if (activeVideo && activeVideo !== next && !activeVideo.paused) activeVideo.pause();
+    if (activeVideo && activeVideo !== next && !activeVideo.paused) {
+      activeVideo.pause();
+    }
     activeVideo = next;
     pauseExcept(next);
     if (next) safePlay(next, entries.get(next)?.muted ?? true, token);
@@ -93,7 +117,9 @@ export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorO
       pauseExcept(video);
       safePlay(video, muted, token, true);
     },
-    getActiveVideo() { return activeVideo; },
+    getActiveVideo() {
+      return activeVideo;
+    },
     destroy() {
       generation++;
       activeVideo = null;
@@ -104,9 +130,20 @@ export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorO
   };
 }
 
-const feedVideoPlayback = createFeedVideoPlaybackCoordinator(typeof document === "undefined" ? {} : { document });
+const feedVideoPlayback = createFeedVideoPlaybackCoordinator(
+  typeof document === "undefined" ? {} : { document },
+);
 
-export const registerFeedVideo = (video: HTMLVideoElement, muted = true) => feedVideoPlayback.register(video, muted);
-export const updateFeedVideoVisibility = (video: HTMLVideoElement, ratio: number, muted = true) => feedVideoPlayback.updateVisibility(video, ratio, muted);
-export const setFeedVideoReducedMotion = (value: boolean) => feedVideoPlayback.setReducedMotion(value);
-export const requestFeedVideoPlayback = (video: HTMLVideoElement, muted = true) => feedVideoPlayback.requestPlayback(video, muted);
+export const registerFeedVideo = (video: HTMLVideoElement, muted = true) =>
+  feedVideoPlayback.register(video, muted);
+export const updateFeedVideoVisibility = (
+  video: HTMLVideoElement,
+  ratio: number,
+  muted = true,
+) => feedVideoPlayback.updateVisibility(video, ratio, muted);
+export const setFeedVideoReducedMotion = (value: boolean) =>
+  feedVideoPlayback.setReducedMotion(value);
+export const requestFeedVideoPlayback = (
+  video: HTMLVideoElement,
+  muted = true,
+) => feedVideoPlayback.requestPlayback(video, muted);
