@@ -141,6 +141,10 @@ function Profile() {
   }, [accentTheme]);
 
   useEffect(() => {
+    if (networkFilter !== "suggested" && socialTab !== networkFilter) setSocialTab(networkFilter);
+  }, [networkFilter]);
+
+  useEffect(() => {
     if (!userId || (socialTab !== "followers" && socialTab !== "following")) return;
     let active = true;
     void (async () => {
