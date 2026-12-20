@@ -558,7 +558,6 @@ function Reels() {
     </main>
   );
 }
-}
 
 
 function CreatorFollow({ ownerId, profile, isSelf }: { ownerId: string | null; profile?: { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }; isSelf: boolean }) {
