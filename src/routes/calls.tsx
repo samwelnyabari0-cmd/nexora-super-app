@@ -54,7 +54,7 @@ function CallsPage() {
   return (
     <div className="mx-auto min-h-[calc(100dvh-5rem)] max-w-5xl space-y-4 overflow-x-hidden bg-[#070a13] px-3 pb-24 pt-3 text-white sm:px-5">
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 shadow-[0_8px_30px_rgba(0,0,0,.22)]">
-        <Link to="/tools" className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-white/70 hover:text-white"><ArrowLeft className="h-4 w-4" /> Tools & Settings</Link>
+        <Link to="/settings" className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-white/70 hover:text-white"><ArrowLeft className="h-4 w-4" /> Tools & Settings</Link>
         <div className="flex shrink-0 items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> CALL HUB</span><span className="rounded-full border border-violet-400/25 bg-violet-400/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-violet-200">LIVE</span></div>
       </div>
       <section className="relative overflow-hidden rounded-[1.6rem] border border-violet-400/20 bg-[radial-gradient(ellipse_at_85%_5%,rgba(34,211,238,.16),transparent_35%),radial-gradient(ellipse_at_5%_100%,rgba(139,92,246,.24),transparent_45%),linear-gradient(135deg,#11152a,#090d18_65%,#101b29)] p-4 shadow-[0_18px_55px_rgba(0,0,0,.35)] sm:p-6">
