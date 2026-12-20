@@ -208,7 +208,7 @@ describe("Explore discovery and search", () => {
     expect(await screen.findAllByText("Default Creators")).toHaveLength(2);
 
     await act(async () => pending.resolve({ data: [account("stale", "Stale Pending Creator", "stalepending")], error: null }));
-    expect(screen.getByText("Default Creators")).toBeInTheDocument();
+    expect(screen.getAllByText("Default Creators")).toHaveLength(2);
     expect(screen.queryByText("Stale Pending Creator")).not.toBeInTheDocument();
   });
 
