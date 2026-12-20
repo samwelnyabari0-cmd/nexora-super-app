@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Archive, Bell, Moon, Radio, Search, Star, Sun } from "lucide-react";
+import { Archive, Bell, Moon, Search, Star, Sun } from "lucide-react";
 
 export type MessagesInboxFilter = "all" | "unread" | "groups" | "requests" | "hidden" | "archived";
 
@@ -16,6 +16,9 @@ export type MessagesInboxToolbarProps = {
   inboxFilter: MessagesInboxFilter;
   onInboxFilterChange: (value: MessagesInboxFilter) => void;
   requestCount: number;
+  unreadCount: number;
+  groupCount: number;
+  channelCount: number;
   children?: ReactNode;
   actions?: ReactNode;
 };
@@ -24,6 +27,7 @@ const filters: { value: MessagesInboxFilter; label: string }[] = [
   { value: "all", label: "Chats" },
   { value: "unread", label: "Unread" },
   { value: "groups", label: "Groups" },
+  { value: "channels", label: "Channels" },
   { value: "requests", label: "Requests" },
   { value: "archived", label: "Archived" },
   { value: "hidden", label: "Hidden" },
