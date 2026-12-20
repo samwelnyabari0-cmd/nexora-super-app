@@ -1,11 +1,17 @@
 import { FEED_VIDEO_ACTIVE_THRESHOLD } from "@/lib/feed-card-interactions";
 
 type VideoEntry = { ratio: number; muted: boolean };
+type PlaybackCoordinatorOptions = {
+  document?: Document;
+  reducedMotionQuery?: MediaQueryList | null;
+};
 
-export function createFeedVideoPlaybackCoordinator() {
+export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorOptions = {}) {
   const entries = new Map<HTMLVideoElement, VideoEntry>();
   let activeVideo: HTMLVideoElement | null = null;
   let reducedMotion = false;
+  let pageVisible = options.document?.visibilityState !== "hidden";
+  let generation = 0;
 
   const pauseExcept = (keep: HTMLVideoElement | null) => {
     for (const video of entries.keys()) {
@@ -13,18 +19,45 @@ export function createFeedVideoPlaybackCoordinator() {
     }
   };
 
-  const play = (video: HTMLVideoElement, muted: boolean) => {
+  const safePlay = (
+    video: HTMLVideoElement,
+    muted: boolean,
+    token: number,
+    allowReducedMotion = false,
+  ) => {
     video.muted = muted;
-    if (video.paused) void video.play().catch(() => undefined);
+    if (!video.paused) return;
+    try {
+      const result = video.play();
+      if (result && typeof result.then === "function") {
+        void result
+          .catch(() => {
+            // Autoplay rejection is expected on some browsers. Leave the video
+            // paused and let a later visibility/user gesture retry it.
+          })
+          .then(() => {
+            if (
+              token !== generation ||
+              activeVideo !== video ||
+              !pageVisible ||
+              (reducedMotion && !allowReducedMotion)
+            ) {
+              if (!video.paused) video.pause();
+            }
+          });
+      }
+    } catch {
+      // Some media shims throw synchronously instead of returning a rejected promise.
+    }
   };
 
   const reconcile = () => {
-    if (reducedMotion) {
+    const token = ++generation;
+    if (!pageVisible || reducedMotion) {
       activeVideo = null;
       pauseExcept(null);
       return;
     }
-
     let next: HTMLVideoElement | null = null;
     let highestRatio = -1;
     for (const [video, entry] of entries) {
@@ -36,12 +69,20 @@ export function createFeedVideoPlaybackCoordinator() {
         highestRatio = entry.ratio;
       }
     }
-
-    if (activeVideo && activeVideo !== next && !activeVideo.paused) activeVideo.pause();
+    if (activeVideo && activeVideo !== next && !activeVideo.paused) {
+      activeVideo.pause();
+    }
     activeVideo = next;
-    pauseExcept(activeVideo);
-    if (activeVideo) play(activeVideo, entries.get(activeVideo)?.muted ?? true);
+    pauseExcept(next);
+    if (next) safePlay(next, entries.get(next)?.muted ?? true, token);
   };
+
+  const doc = options.document;
+  const onVisibilityChange = () => {
+    pageVisible = doc?.visibilityState !== "hidden";
+    reconcile();
+  };
+  doc?.addEventListener("visibilitychange", onVisibilityChange);
 
   return {
     register(video: HTMLVideoElement, muted = true) {
@@ -49,6 +90,7 @@ export function createFeedVideoPlaybackCoordinator() {
       return () => {
         entries.delete(video);
         if (activeVideo === video) activeVideo = null;
+        generation++;
         if (!video.paused) video.pause();
         reconcile();
       };
@@ -56,7 +98,7 @@ export function createFeedVideoPlaybackCoordinator() {
     updateVisibility(video: HTMLVideoElement, ratio: number, muted = true) {
       const entry = entries.get(video);
       if (!entry) return;
-      entry.ratio = Math.max(0, Math.min(1, ratio));
+      entry.ratio = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
       entry.muted = muted;
       reconcile();
     },
@@ -66,17 +108,29 @@ export function createFeedVideoPlaybackCoordinator() {
     },
     requestPlayback(video: HTMLVideoElement, muted = true) {
       if (!entries.has(video)) entries.set(video, { ratio: 0, muted });
+      if (!pageVisible) return;
+      // Explicit user playback is allowed even with reduced motion enabled.
       activeVideo = video;
+      const token = ++generation;
       pauseExcept(video);
-      play(video, muted);
+      safePlay(video, muted, token, true);
     },
     getActiveVideo() {
       return activeVideo;
     },
+    destroy() {
+      generation++;
+      activeVideo = null;
+      pauseExcept(null);
+      entries.clear();
+      doc?.removeEventListener("visibilitychange", onVisibilityChange);
+    },
   };
 }
 
-const feedVideoPlayback = createFeedVideoPlaybackCoordinator();
+const feedVideoPlayback = createFeedVideoPlaybackCoordinator(
+  typeof document === "undefined" ? {} : { document },
+);
 
 export const registerFeedVideo = (video: HTMLVideoElement, muted = true) =>
   feedVideoPlayback.register(video, muted);

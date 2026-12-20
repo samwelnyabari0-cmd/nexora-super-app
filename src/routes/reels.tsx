@@ -414,11 +414,12 @@ function Reels() {
                 loop
                 preload={activeReelId === item.id ? "auto" : "none"}
                 onPlaybackError={(failedUrl) => {
+                  if (activeReelId !== item.id) return;
                   setPlayBlockedId(item.id);
                   void refreshItemUrl(item, "media", failedUrl);
                 }}
                 onPlay={(event) => {
-                  if (activeReelId && activeReelId !== item.id) event.currentTarget.pause();
+                  if (activeReelId !== item.id) { event.currentTarget.pause(); return; }
                   setPlayBlockedId(null);
                   setPlayingReelId(item.id);
                   if (user?.id) void recordUserMediaPostImpression(item.id, "reels");
@@ -431,7 +432,7 @@ function Reels() {
                   state.lastPlaybackSecond = event.currentTarget.currentTime;
                   watchProgressRef.current.set(item.id, state);
                 }}
-                onTimeUpdate={(event) => trackReelWatch(item.id, event.currentTarget)}
+                onTimeUpdate={(event) => { if (activeReelId === item.id) trackReelWatch(item.id, event.currentTarget); }}
                 onClick={(event) => handleReelMediaTap(item.id, event.currentTarget)}
                 className="h-full w-full object-contain"
               />
