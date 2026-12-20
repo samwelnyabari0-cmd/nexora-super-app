@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { normalizeSavedCollections, withSavedCollections } from "./saved-collections";
+import { DEFAULT_PREFERENCES, normalizePreferences } from "./preferences";
 export type Draft = {
   id: string;
   caption: string;
@@ -41,14 +42,25 @@ function useWorkspaceState() {
   const [muted, setMuted] = useState<string[]>([]);
   const [reports, setReports] = useState<{ target: string; reason: string }[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
-  const [preferences, setPreferences] = useState<Preferences>({
-    privateProfile: false,
-    allowMessages: true,
-    activityNotices: true,
-    reduceMotion: false,
-    largeText: false,
-    highContrast: false,
-  });
+  const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setPreferences(DEFAULT_PREFERENCES);
+      return () => { active = false; };
+    }
+    void (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle()
+      .then(({ data, error }: { data: { settings?: Record<string, unknown> } | null; error: unknown }) => {
+        if (!active) return;
+        if (error) {
+          console.error("Could not load account preferences:", error);
+          return;
+        }
+        setPreferences(normalizePreferences(data?.settings));
+      });
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     let active = true;
