@@ -157,6 +157,7 @@ describe("Explore discovery and search", () => {
     }
 
     expect(mocks.rpc).toHaveBeenCalledTimes(callsAfterInitialLoad);
+    fireEvent.click(screen.getByRole("button", { name: "Reels" }));
     expect(screen.getByTestId("media-reel")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Videos" }));
     expect(screen.getByTestId("media-video")).toBeInTheDocument();
