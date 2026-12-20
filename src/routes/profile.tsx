@@ -30,11 +30,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useApp } from "@/features/core/store";
 import { Button } from "@/components/ui/button";
-import { moreLinks } from "@/components/nexora/AppShell";
+
 import { Avatar, Chip, PageHeader, Panel } from "@/components/nexora/ui";
 import { ProfileBadges } from "@/components/nexora/ProfileBadges";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
-import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
+import { ProfileCommandHub, type ProfileActivityStatus, type ProfileGridFilter } from "@/components/nexora/ProfileCommandHub";
 import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
 import { ProfileOwnerInsights } from "@/components/nexora/ProfileOwnerInsights";
 import { ProfileChannelPill } from "@/components/nexora/ProfileChannelPill";
@@ -125,6 +125,46 @@ function Profile() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.user_metadata?.avatar_url ?? null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInput = useRef<HTMLInputElement>(null);
+  const [gridFilter, setGridFilter] = useState<ProfileGridFilter>("posts");
+  const [networkFilter, setNetworkFilter] = useState<"followers" | "following" | "suggested">("followers");
+  const [networkSearch, setNetworkSearch] = useState("");
+  const [activityStatus, setActivityStatus] = useState<ProfileActivityStatus>("Online");
+  const [accentTheme, setAccentTheme] = useState<"violet" | "cyan" | "emerald">("violet");
+  const [notificationCount, setNotificationCount] = useState(0);
+
+  useEffect(() => {
+    if (!user?.id) { setNotificationCount(0); return; }
+    let active = true;
+    const refresh = async () => {
+      const { count, error } = await (supabase as any).from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", user.id).is("read_at", null);
+      if (active && !error) setNotificationCount(count ?? 0);
+    };
+    void refresh();
+    const channel = supabase.channel("profile-notifications:" + user.id)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: "recipient_id=eq." + user.id }, () => { void refresh(); })
+      .subscribe();
+    return () => { active = false; void supabase.removeChannel(channel); };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    void (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle()
+      .then(({ data, error }: { data: { settings?: Record<string, unknown> } | null; error: unknown }) => {
+        if (!active || error) return;
+        const theme = data?.settings?.accent_theme;
+        const status = data?.settings?.activity_status;
+        if (theme === "cyan" || theme === "emerald" || theme === "violet") setAccentTheme(theme);
+        if (status === "Online" || status === "Away" || status === "DND" || status === "Invisible") setActivityStatus(status);
+      });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (accentTheme === "violet") delete document.body.dataset.accent;
+    else document.body.dataset.accent = accentTheme;
+    return () => { delete document.body.dataset.accent; };
+  }, [accentTheme]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
