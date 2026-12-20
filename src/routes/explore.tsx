@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X } from "lucide-react";
 import { useApp } from "@/features/core/store";
@@ -36,12 +36,13 @@ export const Route = createFileRoute("/explore")({
   }),
   component: Explore,
 });
-function Explore() {
+export function Explore() {
   const { post: requestedPostId } = Route.useSearch();
   const { posts, passport } = useApp();
   const { muted } = useWorkspace();
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
+  const peopleRequestRef = useRef(0);
   const [tab, setTab] = useState("All");
   const [selectedPost, setSelectedPost] = useState<(typeof posts)[number] | null>(null);
   const [people, setPeople] = useState<{
@@ -53,26 +54,45 @@ function Explore() {
     private_profile: boolean;
   }[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
+  const handleSearchChange = (value: string) => {
+    // Invalidate the in-flight request synchronously, before React commits the
+    // deferred search update. This also makes clearing the input race-safe.
+    peopleRequestRef.current += 1;
+    setPeople([]);
+    setPeopleLoading(true);
+    setQ(value);
+  };
   const query = deferredQ.trim().toLowerCase();
+  const searchQuery = q.trim().toLowerCase();
   useEffect(() => {
     let active = true;
-    const timer = window.setTimeout(async () => {
-      setPeopleLoading(true);
-      const { data, error } = await (supabase as any).rpc("get_discoverable_profiles", {
-        p_query: query.length >= 2 ? query : null,
-        p_limit: 60,
-      });
-      if (!active) return;
-      if (error) {
-        console.error("Account discovery failed:", error.message);
-        setPeople([]);
-      } else {
-        setPeople((data ?? []).filter((person: { handle: string | null }) => typeof person.handle === "string" && person.handle.trim().length > 0));
-      }
-      setPeopleLoading(false);
-    }, query.length >= 2 ? 250 : 0);
+    const requestId = ++peopleRequestRef.current;
+    setPeopleLoading(true);
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const { data, error } = await (supabase as any).rpc("get_discoverable_profiles", {
+            p_query: searchQuery.length >= 2 ? searchQuery : null,
+            p_limit: 60,
+          });
+          if (!active || requestId !== peopleRequestRef.current) return;
+          if (error) {
+            console.error("Account discovery failed:", error.message);
+            setPeople([]);
+          } else {
+            setPeople((data ?? []).filter((person: { handle: string | null }) => typeof person.handle === "string" && person.handle.trim().length > 0));
+          }
+        } catch (error) {
+          if (!active || requestId !== peopleRequestRef.current) return;
+          console.error("Account discovery failed:", error);
+          setPeople([]);
+        } finally {
+          if (active && requestId === peopleRequestRef.current) setPeopleLoading(false);
+        }
+      })();
+    }, searchQuery.length >= 2 ? 250 : 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [query]);
+  }, [searchQuery]);
   const discoverablePosts = useMemo(() => posts.filter((p) => !["collab", "nx-type-collab"].some((tag) => (p.tags ?? []).map((value) => value.toLowerCase()).includes(tag)) && canDiscover(p, muted)), [posts, muted]);
   const interestTerms = useMemo(() => (passport?.interests ?? []).map((value: string) => value.toLowerCase()), [passport?.interests]);
   const scorePost = (post: (typeof posts)[number]) => {
@@ -129,11 +149,11 @@ function Explore() {
         <span className="sr-only">Universal search</span>
         <input
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => handleSearchChange(e.target.value)}
           placeholder="Search creators, topics, posts, places…"
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/35"
         />
-        {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"><X className="h-4 w-4" /></button>}
+        {q && <button type="button" onClick={() => handleSearchChange("")} aria-label="Clear search" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"><X className="h-4 w-4" /></button>}
       </label>
       <div className="-mx-1 mb-4 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(["All", "Reels", "Videos", "Entertainment", "Comedy", "Education", "News", "Creators", "Posts", "Collabs", "Places"] as const).map((t) => (
@@ -144,7 +164,7 @@ function Explore() {
         ))}
       </div>
       <div className="mb-3 rounded-lg border border-white/[0.08] bg-[#14141B] px-3 py-2 text-xs"><div className="flex flex-wrap items-center justify-between gap-2"><span><strong>Nexora Arena</strong><span className="ml-2 text-white/45">Football · gaming · live scores</span></span><Link to="/match-center" className="font-semibold text-violet-300">Open Arena →</Link></div></div>
-      <div className="space-y-5" aria-live="polite">\n        {!query && tab === "All" && <section className="space-y-2.5">\n          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-bold"><Sparkles className="h-4 w-4 text-violet-300" /> Recommended for you</h2><span className="text-[10px] text-white/40">Interest + engagement</span></div>\n          {recommendedPosts.length ? <div className="grid grid-cols-3 gap-1.5">{recommendedPosts.slice(0,3).map((post) => { const image = post.thumbnailUrl || post.image || ""; return <Link key={post.id} to="/videos" search={{ post: post.id }} className="relative aspect-[4/5] overflow-hidden rounded-lg border border-white/10 bg-[#17151F]">{image ? <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="line-clamp-4 flex h-full items-center p-2 text-[10px]">{post.caption}</span>}<span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 p-1.5 text-[9px] font-semibold text-white">For you</span></Link>; })}</div> : <p className="text-xs text-white/45">Your recommendations will improve as you watch and interact with content.</p>}\n        </section>}\n        {!query && tab === "All" && trendingCreators.length > 0 && <section className="space-y-2.5">\n          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-bold"><TrendingUp className="h-4 w-4 text-cyan-300" /> Trending creators</h2><button type="button" onClick={() => setTab("Creators")} className="text-[11px] font-semibold text-violet-300">See all</button></div>\n          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{trendingCreators.map((creator) => <Link key={creator.id} to="/u/$userId" reloadDocument params={{ userId: creator.id }} className="flex w-[112px] shrink-0 flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-[#17151F] p-2.5 text-center"><Avatar name={creator.name} src={creator.avatar} size={48} storyUserId={creator.id} /><span className="w-full truncate text-[11px] font-semibold">{creator.name}</span><span className="text-[10px] text-white/45">{creator.count} posts</span></Link>)}</div>\n        </section>}\n        {!query && tab === "All" && trendingTopics.length > 0 && <section className="space-y-2"><h2 className="flex items-center gap-2 text-sm font-bold"><Flame className="h-4 w-4 text-orange-300" /> Trending topics</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{trendingTopics.slice(0,4).map(([topic, score], index) => <button key={topic} type="button" onClick={() => setQ(topic)} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-[#17151F] p-2 text-left"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-orange-500/10 text-orange-200"><Hash className="h-3.5 w-3.5" /></span><span className="min-w-0"><span className="block truncate text-xs font-semibold">#{topic}</span><span className="block text-[10px] text-white/40">#{index + 1} · trending</span></span></button>)}</div></section>}
+      <div className="space-y-5" aria-live="polite">\n        {!query && tab === "All" && <section className="space-y-2.5">\n          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-bold"><Sparkles className="h-4 w-4 text-violet-300" /> Recommended for you</h2><span className="text-[10px] text-white/40">Interest + engagement</span></div>\n          {recommendedPosts.length ? <div className="grid grid-cols-3 gap-1.5">{recommendedPosts.slice(0,3).map((post) => { const image = post.thumbnailUrl || post.image || ""; return <Link key={post.id} to="/videos" search={{ post: post.id }} className="relative aspect-[4/5] overflow-hidden rounded-lg border border-white/10 bg-[#17151F]">{image ? <img src={image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="line-clamp-4 flex h-full items-center p-2 text-[10px]">{post.caption}</span>}<span className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/80 p-1.5 text-[9px] font-semibold text-white">For you</span></Link>; })}</div> : <p className="text-xs text-white/45">Your recommendations will improve as you watch and interact with content.</p>}\n        </section>}\n        {!query && tab === "All" && trendingCreators.length > 0 && <section className="space-y-2.5">\n          <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-bold"><TrendingUp className="h-4 w-4 text-cyan-300" /> Trending creators</h2><button type="button" onClick={() => setTab("Creators")} className="text-[11px] font-semibold text-violet-300">See all</button></div>\n          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{trendingCreators.map((creator) => <Link key={creator.id} to="/u/$userId" reloadDocument params={{ userId: creator.id }} className="flex w-[112px] shrink-0 flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-[#17151F] p-2.5 text-center"><Avatar name={creator.name} src={creator.avatar} size={48} storyUserId={creator.id} /><span className="w-full truncate text-[11px] font-semibold">{creator.name}</span><span className="text-[10px] text-white/45">{creator.count} posts</span></Link>)}</div>\n        </section>}\n        {!query && tab === "All" && trendingTopics.length > 0 && <section className="space-y-2"><h2 className="flex items-center gap-2 text-sm font-bold"><Flame className="h-4 w-4 text-orange-300" /> Trending topics</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{trendingTopics.slice(0,4).map(([topic, score], index) => <button key={topic} type="button" onClick={() => handleSearchChange(topic)} className="flex min-w-0 items-center gap-2 rounded-lg border border-white/10 bg-[#17151F] p-2 text-left"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-orange-500/10 text-orange-200"><Hash className="h-3.5 w-3.5" /></span><span className="min-w-0"><span className="block truncate text-xs font-semibold">#{topic}</span><span className="block text-[10px] text-white/40">#{index + 1} · trending</span></span></button>)}</div></section>}
         {(tab === "All" || tab === "Posts" || tab === "Reels" || tab === "Videos") && <SponsoredBoostFeed />}
         {!query && (tab === "All" || tab === "Reels" || tab === "Videos") && <EntertainmentDiscovery feed />}
         {tab === "Entertainment" && <EntertainmentDiscovery />}
