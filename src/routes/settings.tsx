@@ -20,8 +20,8 @@ export const Route = createFileRoute("/settings")({
     meta: [
       { title: "Accounts Center & Settings — NEXORA" },
       { name: "description", content: "Manage your Nexora profile, account security, privacy, accessibility and app experience." },
-      { property: "og:title", content: "Settings & activity — NEXORA" },
-      { property: "og:description", content: "Manage your Nexora account, privacy, media, wallet and app experience." },
+      { property: "og:title", content: "Accounts Center & Settings — NEXORA" },
+      { property: "og:description", content: "Manage your Nexora profile, account security, privacy, accessibility and app experience." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -217,7 +217,7 @@ function Settings() {
   ];
 
   const visibleGroups = ({
-    account: hasMatch("account", "security", "password", "wallet", "payout", "subscription", "plans", "creator", "studio", "payments", "pro"),
+    account: hasMatch("account", "profile", "security", "password", "wallet", "payout", "subscription", "plans", "creator", "studio", "payments", "pro"),
     media: hasMatch("offline", "commute", "download", "data saver", "video quality", "saved", "archive", "activity", "feed", "recommendations", "media"),
     privacy: hasMatch("privacy", "visibility", "online", "last seen", "messages", "mentions", "muted", "restricted", "blocked"),
     safety: hasMatch("safety", "reports", "moderation", "spam", "harassment"),
