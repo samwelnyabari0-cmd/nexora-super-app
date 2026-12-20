@@ -20,7 +20,7 @@ describe("MessagesConversationPreview", () => {
     expect(screen.getByText("Today at 10:45")).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
     expect(screen.getByLabelText("Online")).toBeInTheDocument();
-    expect(screen.getByText("Nexora Creator").closest("div.flex")).toHaveClass("min-w-0");
+    expect(screen.getByTestId("messages-conversation-preview")).toHaveClass("min-w-0", "flex-1");
   });
 
   it("caps unread counts and keeps group avatars visually distinct", () => {
@@ -36,7 +36,7 @@ describe("MessagesConversationPreview", () => {
       />,
     );
     expect(screen.getByText("99+")).toBeInTheDocument();
-    expect(screen.getByText("Creator Group").parentElement?.parentElement).toBeInTheDocument();
+    expect(screen.getByTestId("messages-conversation-preview").querySelector("[data-conversation-avatar]")).toHaveClass("rounded-2xl");
     expect(screen.queryByLabelText("Online")).not.toBeInTheDocument();
   });
 
@@ -52,6 +52,7 @@ describe("MessagesConversationPreview", () => {
         unreadCount={0}
       />,
     );
+    expect(screen.getByTestId("messages-conversation-preview").querySelector("[data-conversation-avatar]")).toHaveClass("rounded-full");
     expect(screen.queryByText("99+")).not.toBeInTheDocument();
     expect(screen.queryByText("0")).not.toBeInTheDocument();
   });
