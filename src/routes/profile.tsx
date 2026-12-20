@@ -1,29 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
- import {
-  ShieldCheck,
-  CloudUpload,
-  Users,
-  UserPlus,
-  Bookmark,
-  Grid3X3,
-  Film,
-  Video,
-  CheckCircle2,
-  Share2,
-  Pencil,
-  Zap,
-  Eye,
-  Heart,
-  MessageCircle,
-  Repeat2,
-  Trash2,
-  X,
-  Play,
-  Link2,
-  BarChart3,
-  Pin,
+import {
+  ShieldCheck, CloudUpload, Grid3X3, Share2, Pencil, Heart, MessageCircle,
+  Repeat2, Trash2, X, Play, Pin,
 } from "lucide-react";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +11,7 @@ import { useSession } from "@/lib/session";
 import { useApp } from "@/features/core/store";
 import { Button } from "@/components/ui/button";
 
-import { Avatar, Chip, PageHeader, Panel } from "@/components/nexora/ui";
+import { Avatar } from "@/components/nexora/ui";
 import { ProfileBadges } from "@/components/nexora/ProfileBadges";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileCommandHub, type ProfileActivityStatus, type ProfileGridFilter } from "@/components/nexora/ProfileCommandHub";
@@ -40,14 +20,12 @@ import { ProfileOwnerInsights } from "@/components/nexora/ProfileOwnerInsights";
 import { ProfileChannelPill } from "@/components/nexora/ProfileChannelPill";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { Switch } from "@/components/ui/switch";
-import { PostCard } from "@/components/nexora/PostCard";
 import { ProfilePostDetail } from "@/components/nexora/ProfilePostDetail";
 import { OwnCollabsGrid } from "@/components/nexora/OwnCollabsGrid";
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { recordUserMediaPostImpression, recordUserMediaPostView } from "@/lib/post-views";
 import { useStrictMediaItems, type StrictFeedType } from "@/components/nexora/StrictMediaFeed";
 import type { Post } from "@/features/core/data";
-import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { sortProfileGridPosts } from "@/lib/profile-grid-order";
 export const Route = createFileRoute("/profile")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -67,7 +45,6 @@ export const Route = createFileRoute("/profile")({
   component: Profile,
 });
 
-const allInterests = ["city", "food", "tech", "music", "dance", "travel", "nature", "creators"];
 const accountTypes = [
   { value: "personal", label: "Personal / Viewer", description: "Consume, save, follow, DM, upload and tip." },
   { value: "creator", label: "Creator", description: "Creator Studio, analytics and monetization tools." },
@@ -106,14 +83,11 @@ function Profile() {
   const { followers, following } = useSocialGraph();
   const [bio, setBio] = useState(passport.bio);
   const [bioLinks, setBioLinks] = useState<Array<{ title: string; url: string }>>([]);
-  const [bioLinksOpen, setBioLinksOpen] = useState(false);
   const [privateProfile, setPrivateProfile] = useState(
     Boolean(user?.user_metadata?.private_profile),
   );
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [socialTab, setSocialTab] = useState<"posts" | "reels" | "videos" | "collabs" | "saved" | "followers" | "following" | "suggested">("posts");
-  const [exploreOpen, setExploreOpen] = useState(false);
-  const [passportOpen, setPassportOpen] = useState(false);
   const [accountType, setAccountType] = useState<"personal" | "creator" | "business">(user?.user_metadata?.account_type ?? "personal");
   const [profileCategory, setProfileCategory] = useState<string>(user?.user_metadata?.profile_category ?? "");
   const [connections, setConnections] = useState<
@@ -165,11 +139,6 @@ function Profile() {
     else document.body.dataset.accent = accentTheme;
     return () => { delete document.body.dataset.accent; };
   }, [accentTheme]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("explore") === "1" || params.get("explore") === "true") setExploreOpen(true);
-  }, []);
 
   useEffect(() => {
     if (!userId || (socialTab !== "followers" && socialTab !== "following")) return;
@@ -399,7 +368,8 @@ useEffect(() => {
           </div>
         </div>
       </div>
-      {passport.bio && <p className="text-xs leading-relaxed text-slate-200">{passport.bio}</p>}
+      {bio && <p className="text-xs leading-relaxed text-slate-200">{bio}</p>}
+      {bioLinks.length > 0 && <div className="flex flex-wrap gap-1.5">{bioLinks.map((item, index) => <a key={index} href={item.url} target="_blank" rel="noopener noreferrer" className="rounded-full border border-white/10 px-2.5 py-1 text-[10px] text-cyan-200">{item.title}</a>)}</div>}
       <ProfileBadges accountType={accountType} industryTag={profileCategories.find(([value]) => value === profileCategory)?.[1] ?? "Tech & Gaming"} isVerified />
       <div className="flex flex-wrap gap-1.5">
         <Button asChild type="button" size="sm" className="h-8 rounded-lg bg-gradient-to-r from-cyan-400 to-violet-500 text-[11px] font-bold text-slate-950"><Link to="/profile-settings"><Pencil className="h-3.5 w-3.5" /> Edit</Link></Button>
