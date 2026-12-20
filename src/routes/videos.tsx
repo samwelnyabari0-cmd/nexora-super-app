@@ -137,7 +137,7 @@ function Videos() {
     if (key === " " || key === "k") { event.preventDefault(); if (video.paused) void video.play(); else video.pause(); }
     else if (key === "j" || key === "arrowleft") { event.preventDefault(); video.currentTime = Math.max(0, video.currentTime - 10); }
     else if (key === "l" || key === "arrowright") { event.preventDefault(); video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); }
-    else if (key === "m") { video.muted = !video.muted; }
+    else if (key === "m") { const nextMuted = !video.muted; video.muted = nextMuted; setPlayerMuted(nextMuted); }
     else if (key === "f") { event.preventDefault(); if (document.fullscreenElement) void document.exitFullscreen(); else void video.parentElement?.requestFullscreen?.(); }
   }
   useEffect(() => {
