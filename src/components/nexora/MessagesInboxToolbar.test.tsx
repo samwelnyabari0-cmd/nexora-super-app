@@ -22,8 +22,11 @@ function setup(overrides: Partial<MessagesInboxToolbarProps> = {}) {
     inboxFilter: "all",
     onInboxFilterChange: vi.fn(),
     requestCount: 3,
+    unreadCount: 2,
+    groupCount: 1,
+    channelCount: 1,
     children: <div>Stories status content</div>,
-    actions: <button type="button">Create group</button>,
+    actions: <button type="button">+ Group</button>,
     ...overrides,
   };
   render(<MessagesInboxToolbar {...props} />);
@@ -31,26 +34,28 @@ function setup(overrides: Partial<MessagesInboxToolbarProps> = {}) {
 }
 
 describe("MessagesInboxToolbar", () => {
-  it("keeps primary shortcuts, status content, group creation, and all inbox filters available", () => {
+  it("keeps the NEXORA header, shortcuts, status strip, and all inbox filters available", () => {
     setup();
     expect(screen.getByRole("heading", { name: "Messages" })).toBeInTheDocument();
+    expect(screen.getByText("NEXORA")).toBeInTheDocument();
+    expect(screen.getByText("Online")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "LIVE" })).toHaveAttribute("href", "/live");
     expect(screen.getByRole("button", { name: "Show starred messages" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Show archived chats" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Go to Status" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Switch to light mode" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Calls" })).toHaveAttribute("href", "/calls");
-    expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile-settings");
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
-    expect(screen.getByRole("button", { name: "Create group" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Group" })).toBeInTheDocument();
     expect(screen.getByText("Stories status content")).toBeInTheDocument();
-    for (const name of ["Chats", "Unread", "Groups", "Requests", "Hidden", "Archived"]) {
+    for (const name of ["Chats", "Unread", "Groups", "Channels", "Requests", "Hidden", "Archived"]) {
       expect(screen.getByRole("button", { name: new RegExp(name) })).toBeInTheDocument();
     }
     expect(screen.getByRole("searchbox", { name: "Search conversations" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Filter conversations" })).toHaveClass("flex-wrap");
+    expect(screen.getByRole("group", { name: "Filter conversations" })).toHaveClass("overflow-x-auto");
   });
 
-  it("routes shortcut, theme, search, and filter interactions to their existing handlers", () => {
+  it("routes shortcuts, theme, search, and filter interactions to their existing handlers", () => {
     const props = setup();
     fireEvent.click(screen.getByRole("button", { name: "Show starred messages" }));
     fireEvent.click(screen.getByRole("button", { name: "Show archived chats" }));
@@ -66,10 +71,11 @@ describe("MessagesInboxToolbar", () => {
     expect(props.onInboxFilterChange).toHaveBeenCalledWith("hidden");
   });
 
-  it("shows the active filter and caps a large request count", () => {
-    setup({ inboxFilter: "requests", requestCount: 120 });
+  it("shows live counts and the active filter", () => {
+    setup({ inboxFilter: "requests", requestCount: 120, unreadCount: 2, groupCount: 1, channelCount: 1 });
     expect(screen.getByRole("button", { name: "Requests" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("99+")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
   });
 
   it("uses the opposite theme action label when light mode is active", () => {
