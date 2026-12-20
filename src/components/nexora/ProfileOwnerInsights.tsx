@@ -74,8 +74,8 @@ export function ProfileOwnerInsights({ profileId, followers }: { profileId: stri
               const { data, error } = await (supabase as any).from(table)
                 .select("created_at")
                 .in("post_id", batch)
-                .gte("created_at", start + "T00:00:00.000Z")
-                .lte("created_at", today + "T23:59:59.999Z")
+                .gte("created_at", start + "T00:00:00+03:00")
+                .lte("created_at", today + "T23:59:59.999+03:00")
                 .order("created_at", { ascending: true })
                 .range(pageOffset, pageOffset + 999);
               if (error) throw error;
