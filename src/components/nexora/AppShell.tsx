@@ -83,7 +83,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
-  const isPublicProfile = path.startsWith("/profile/");
+  const isProfileHub = path === "/profile";
+  const isPublicProfile = path.startsWith("/profile/") || isProfileHub;
   const search = useRouterState({ select: (s) => s.location.search });
   const activeConversation = path === "/messages" && Boolean(
     (search as Record<string, unknown>).recipient || (search as Record<string, unknown>).group
@@ -500,13 +501,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </>
       )}
 
-      <main className={cn("min-w-0 max-w-full", activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
+      <main className={cn("min-w-0 max-w-full", activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
         <NexoraStories showTray={path === "/"} />
         {children}
       </main>
 
       {/* Mobile bottom nav */}
-      {!activeConversation && <nav
+      {!activeConversation && !isProfileHub && <nav
         aria-label="Main"
         className={cn("glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
       >
