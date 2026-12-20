@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallInvite } from "@/components/nexora/CallSession";
-import { Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, Clock3, ContactRound, Link2, Radio, RotateCw, ArrowLeft, Sparkles } from "lucide-react";
+import { Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, RotateCw, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -52,63 +52,28 @@ export function CallsPage() {
   }
 
   return (
-    <div className="mx-auto min-h-[calc(100dvh-5rem)] max-w-5xl space-y-4 overflow-x-hidden bg-[#070a13] px-3 pb-24 pt-3 text-white sm:px-5">
-      <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 shadow-[0_8px_30px_rgba(0,0,0,.22)]">
-        <Link to="/hub" className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-white/70 hover:text-white"><ArrowLeft className="h-4 w-4" /> Tools & Services</Link>
-        <div className="flex shrink-0 items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> CALL HUB</span><span className="rounded-full border border-violet-400/25 bg-violet-400/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-violet-200">LIVE</span></div>
-      </div>
-      <section className="relative isolate overflow-hidden rounded-[2rem] border border-violet-300/20 bg-[#101226] p-5 shadow-[0_24px_70px_rgba(0,0,0,.42)] sm:p-7">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full bg-violet-600/25 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/4 h-64 w-64 rounded-full bg-cyan-500/15 blur-3xl" />
-        <div className="relative z-10 flex items-start justify-between gap-3">
-          <div>
-            <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1.5 text-[10px] font-bold tracking-[.22em] text-cyan-200"><Radio className="h-3.5 w-3.5" /> NEXORA COMMUNICATIONS</p>
-            <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">Stay <span className="bg-gradient-to-r from-violet-300 to-cyan-200 bg-clip-text text-transparent">connected.</span></h1>
-            <p className="mt-2 max-w-md text-sm leading-6 text-slate-300">Voice calls, video chats and group rooms — all your conversations in one place.</p>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[#040406] text-white">
+      <header className="z-20 flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0b0816]/95 px-3.5 py-3 backdrop-blur-xl">
+        <Link to="/hub" className="inline-flex min-w-0 max-w-[152px] items-center gap-1.5 truncate text-sm font-bold text-white"><ArrowLeft className="h-4 w-4 shrink-0" /><span className="truncate">Tools &amp; Services</span></Link>
+        <div className="flex shrink-0 items-center gap-1.5"><span className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 text-xs font-bold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-current" />Online</span><span className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-500/20 px-2.5 text-xs font-bold text-rose-200"><span className="h-1.5 w-1.5 rounded-full bg-current" />LIVE</span></div>
+        <Link to="/notifications" aria-label="Notifications" className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl text-white hover:bg-white/5"><BellRing className="h-[18px] w-[18px]" /></Link>
+      </header>
+      <main className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain [scrollbar-color:rgba(139,92,246,.5)_transparent] [scrollbar-width:thin]">
+        <div className="mx-auto w-full max-w-[430px] space-y-3.5 px-3.5 pb-24 pt-4">
+          <div className="flex items-start justify-between gap-2.5"><div className="min-w-0"><h1 className="text-[22px] font-extrabold leading-tight tracking-tight">NEXORA Calls</h1><p className="mt-1 text-[13px] text-[#a6a3c4]">Private voice &amp; video · One tap away</p></div><button type="button" onClick={() => toast.info("To test incoming calls, ask an accepted NEXORA contact to call you.")} className="h-9 shrink-0 rounded-xl border border-violet-300/35 bg-[#271e44]/90 px-3.5 text-xs font-bold text-violet-50">Test Incoming</button></div>
+          <div className="-mx-3.5 flex items-center gap-2.5 overflow-x-auto overflow-y-hidden px-3.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-emerald-300/50 bg-emerald-500/10 px-[18px] text-sm font-bold text-emerald-200"><Phone className="h-4 w-4" />Voice Call</button>
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-teal-300/45 bg-cyan-700/20 px-[18px] text-sm font-bold text-teal-200"><Video className="h-4 w-4" />Video Call</button>
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "rooms" }))} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-violet-400/70 bg-purple-900/35 px-[18px] text-sm font-bold text-violet-100"><Users className="h-4 w-4" />Group Room (Jitsi)</button>
+            <button type="button" onClick={() => document.getElementById("call-device-test")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-violet-300/25 bg-[#1e1834]/90 px-[18px] text-sm font-bold text-violet-100"><Mic className="h-4 w-4" />Mic/Cam Test</button>
           </div>
-          <div className="hidden shrink-0 flex-col items-end gap-2 sm:flex">
-            <span className="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1.5 text-[10px] font-semibold text-emerald-200"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> CALLS READY</span>
-            <span className="text-[10px] text-slate-500">Private • Contact-based</span>
-          </div>
+          {user ? <SignedInCalls userId={user.id} inviteCode={invite} /> : <Panel className="mb-4 border border-violet-300/20 bg-[#120d22] p-4"><p className="text-sm text-slate-200">Sign in to call your contacts. Calls only work between accounts that have accepted each other.</p><Button asChild className="mt-3"><Link to="/auth">Sign in to make calls</Link></Button></Panel>}
+          <section className="rounded-2xl border border-cyan-400/30 bg-[#120d22] p-4"><p className="font-semibold">Free</p><p className="mt-2 text-xs text-[#a6a3c4]">Direct audio calls, video calls, contacts and group rooms.</p><p className="mt-3 text-[11px] font-semibold text-emerald-300">Calling included</p></section>
         </div>
-        <div className="relative z-10 mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="flex min-h-[104px] flex-col items-start justify-between rounded-2xl border border-emerald-300/20 bg-gradient-to-br from-emerald-400/20 to-emerald-950/30 p-3 text-left transition hover:-translate-y-0.5 hover:border-emerald-200/50"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-300/15 text-emerald-200"><Phone className="h-5 w-5" /></span><span className="mt-3 text-xs font-bold text-emerald-50">Voice call</span><span className="text-[10px] text-emerald-100/60">Talk one to one</span></button>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="flex min-h-[104px] flex-col items-start justify-between rounded-2xl border border-sky-300/20 bg-gradient-to-br from-sky-400/20 to-sky-950/30 p-3 text-left transition hover:-translate-y-0.5 hover:border-sky-200/50"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-300/15 text-sky-200"><Video className="h-5 w-5" /></span><span className="mt-3 text-xs font-bold text-sky-50">Video call</span><span className="text-[10px] text-sky-100/60">See your people</span></button>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "rooms" }))} className="flex min-h-[104px] flex-col items-start justify-between rounded-2xl border border-violet-300/20 bg-gradient-to-br from-violet-400/20 to-violet-950/30 p-3 text-left transition hover:-translate-y-0.5 hover:border-violet-200/50"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-300/15 text-violet-200"><Users className="h-5 w-5" /></span><span className="mt-3 text-xs font-bold text-violet-50">Group room</span><span className="text-[10px] text-violet-100/60">Meet together</span></button>
-          <button type="button" onClick={() => document.getElementById("call-device-test")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="flex min-h-[104px] flex-col items-start justify-between rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-cyan-400/20 to-cyan-950/30 p-3 text-left transition hover:-translate-y-0.5 hover:border-cyan-200/50"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-300/15 text-cyan-200"><Mic className="h-5 w-5" /></span><span className="mt-3 text-xs font-bold text-cyan-50">Mic / cam test</span><span className="text-[10px] text-cyan-100/60">Check your device</span></button>
-        </div>
-      </section>
-
-      {/* Existing working calling system — preserved */}
-      {user ? (
-        <SignedInCalls userId={user.id} inviteCode={invite} />
-      ) : (
-        <Panel className="mb-4">
-          <p className="text-sm">
-            Sign in to call your contacts. Calls only work between
-            accounts that have accepted each other.
-          </p>
-          <Button asChild className="mt-3">
-            <Link to="/auth">Sign in to make calls</Link>
-          </Button>
-        </Panel>
-      )}
-
-      
-
-      {/* Free plan information — kept at the bottom of Calls Hub */}
-      <section className="rounded-2xl border border-cyan-400/30 bg-card p-4">
-        <p className="font-semibold">Free</p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Direct audio calls, video calls, contacts and group rooms.
-        </p>
-        <p className="mt-3 text-[11px] font-semibold text-emerald-500">
-          Calling included
-        </p>
-      </section>
+      </main>
     </div>
   );
-          }
+}
 
 function CallNotificationSettings({ userId }: { userId: string }) {
   const [enabled, setEnabled] = useState(false);
@@ -366,52 +331,35 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
   );
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        {[
-          { label: "Call history", value: recentCalls.length, icon: Clock3, tone: "border-violet-300/15 bg-violet-400/10 text-violet-200" },
-          { label: "Connected people", value: accepted.length, icon: ContactRound, tone: "border-emerald-300/15 bg-emerald-400/10 text-emerald-200" },
-          { label: "Requests", value: incomingReq.length, icon: BellRing, tone: "border-amber-300/15 bg-amber-400/10 text-amber-200" },
-          { label: "Active call", value: activeCallBusy ? "1" : "0", icon: Radio, tone: "border-cyan-300/15 bg-cyan-400/10 text-cyan-200" },
-        ].map((item) => <div key={item.label} className={"rounded-2xl border p-3 shadow-[0_10px_30px_rgba(0,0,0,.18)] " + item.tone}><div className="flex items-center justify-between gap-2"><span className="text-[10px] font-medium opacity-75">{item.label}</span><item.icon className="h-4 w-4" /></div><p className="mt-2 text-2xl font-black text-white">{item.value}</p></div>)}
+    <div className="space-y-3.5">
+      <div className="flex h-[52px] items-center gap-2.5 rounded-2xl border border-violet-300/20 bg-[#151026]/95 px-3.5"><Search className="h-4 w-4 shrink-0 text-[#7a769a]" /><input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setActiveTab("contacts"); }} placeholder="Find people or paste invite code..." aria-label="Find people or paste invite code" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[#7a769a]" /><button type="button" onClick={() => setActiveTab("contacts")} className="h-[38px] rounded-xl bg-gradient-to-r from-sky-400 to-violet-500 px-[18px] text-[13px] font-extrabold text-white">Go</button></div>
+      <div id="call-tabs" className="scroll-mt-4 grid grid-cols-4 gap-1 rounded-[18px] border border-violet-300/20 bg-[#140f24]/95 p-1.5">
+        {([["recents", "Recents"], ["contacts", "Contacts"], ["invite", "Invite"], ["rooms", "Rooms"]] as const).map(([key, title]) => <button key={key} type="button" onClick={() => setActiveTab(key)} aria-pressed={activeTab === key} className={`h-10 rounded-[13px] border text-[13px] font-bold transition-colors ${activeTab === key ? "border-indigo-300/70 bg-indigo-500/25 text-white" : "border-transparent text-[#a6a3c4] hover:bg-white/5"}`}>{title}</button>)}
       </div>
-
-      <section id="call-notifications" className="rounded-2xl border border-cyan-300/15 bg-[#101625]/90 p-3"><CallNotificationSettings userId={userId} /></section>
-
-      <div id="call-tabs" className="scroll-mt-4 rounded-2xl border border-violet-300/15 bg-[#111326]/95 p-1.5 shadow-[0_16px_45px_rgba(0,0,0,.3)]">
-        <div className="grid grid-cols-4 gap-1">
-          {([
-            ["recents", "Recents", Clock3],
-            ["contacts", "Contacts", ContactRound],
-            ["invite", "Invite", Link2],
-            ["rooms", "Rooms", Users],
-          ] as const).map(([key, title, Icon]) => <button key={key} type="button" onClick={() => setActiveTab(key)} aria-pressed={activeTab === key} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:text-xs ${activeTab === key ? "bg-violet-500/20 text-violet-100 ring-1 ring-violet-300/30" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}><Icon className="h-4 w-4" />{title}</button>)}
-        </div>
-      </div>
-
+      {activeTab === "recents" && <div className="rounded-[22px] border border-violet-300/20 bg-[#130e22]/95 p-3">
       {activeTab === "recents" && <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-white">Call activity</h2><p className="text-[11px] text-slate-400">Your latest incoming and outgoing calls</p></div><span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-slate-300">{recentCalls.length} total</span></div>
+        <div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-white">Call activity</h2><p className="text-[11px] text-slate-400">Your latest incoming and outgoing calls</p></div><span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-slate-300">{recentCalls.length} calls</span></div>
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(["all", "missed", "audio", "video"] as const).map((filter) => <button key={filter} type="button" onClick={() => setHistoryFilter(filter)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold capitalize ${historyFilter === filter ? "border-cyan-300/40 bg-cyan-300/15 text-cyan-100" : "border-white/10 bg-white/[0.03] text-slate-400"}`}>{filter}</button>)}
+          {(["all", "missed", "audio", "video"] as const).map((filter) => <button key={filter} type="button" onClick={() => setHistoryFilter(filter)} className={`h-[34px] shrink-0 rounded-full border px-3.5 text-[13px] font-bold capitalize ${historyFilter === filter ? "border-blue-400/80 bg-blue-600/35 text-white" : "border-violet-300/25 bg-white/[0.03] text-[#d6d3eb]"}`}>{filter === "audio" ? "Voice" : filter}</button>)}
         </div>
-        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#101625]/90">
+        <div className="max-h-[368px] space-y-1.5 overflow-y-auto overflow-x-hidden pr-1 [scrollbar-color:rgba(139,92,246,.72)_transparent] [scrollbar-width:thin]">
           {!filteredHistory.length ? <p className="p-5 text-center text-xs text-slate-400">{recentCalls.length ? "No calls match this filter." : "Your call history will appear here."}</p> : filteredHistory.map((call) => {
             const otherId = call.caller === userId ? call.callee : call.caller;
             const missed = call.status === "missed";
             const direction = call.caller === userId ? "Outgoing" : "Incoming";
             const state = call.status === "missed" ? "Missed" : call.status === "busy" ? "Busy" : call.status === "declined" ? "Declined" : call.status === "cancelled" ? "Cancelled" : call.status === "ended" ? "Ended" : call.status === "failed" ? "Failed" : call.status === "accepted" ? "Connected" : "Ringing";
-            return <div key={call.id} className="flex items-center gap-3 border-b border-white/[0.06] px-3 py-3 last:border-0">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${missed ? "bg-rose-400/10 text-rose-300" : call.kind === "video" ? "bg-sky-400/10 text-sky-300" : "bg-emerald-400/10 text-emerald-300"}`}>{call.kind === "video" ? <Video className="h-4 w-4" /> : <Phone className="h-4 w-4" />}</div>
+            return <div key={call.id} className="flex items-center justify-between gap-3 rounded-2xl border border-violet-300/10 bg-[#1c1531]/65 px-2.5 py-3">
+              <Avatar name={label(names[otherId])} size={46} />
               <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white">{label(names[otherId])}</p><p className={`mt-0.5 text-[10px] ${missed ? "text-rose-300" : "text-slate-400"}`}>{direction} · {call.kind === "video" ? "Video" : "Voice"} · {state}</p></div>
-              <time className="shrink-0 text-[10px] text-slate-500">{new Date(call.created_at).toLocaleDateString()}</time>
+              <div className="flex shrink-0 items-center gap-2"><time className="text-[10px] text-slate-500">{new Date(call.created_at).toLocaleDateString()}</time><button type="button" aria-label={`Call ${label(names[otherId])}`} onClick={() => void startCall(otherId, call.kind)} disabled={!!startingCallFor} className="grid h-10 w-10 place-items-center rounded-full border border-emerald-300/35 bg-emerald-400/15 text-emerald-300 disabled:opacity-40"><Phone className="h-4 w-4" /></button></div>
             </div>;
           })}
         </div>
       </section>}
+      </div>}
 
       {activeTab === "contacts" && <section id="call-contacts" className="space-y-3">
         <div className="flex items-center justify-between"><div><h2 className="text-sm font-bold text-white">Your contacts</h2><p className="text-[11px] text-slate-400">Call people who accepted your connection</p></div><span className="text-xs text-cyan-200">{accepted.length} connected</span></div>
-        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Nexora members…" className="w-full rounded-xl border border-white/10 bg-[#101625] py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-cyan-300/40" aria-label="Search directory" /></div>
         {accepted.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 p-5 text-center text-xs text-slate-400">No contacts yet. Share your invite link to connect.</p>}
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#101625]/90">
           {accepted.map((c) => { const other = c.requester === userId ? c.addressee : c.requester; return <div key={c.id} className="flex items-center gap-3 border-b border-white/[0.06] px-3 py-3 last:border-0"><Avatar name={label(names[other])} size={38} /><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white">{label(names[other])}</p><p className="text-[10px] text-emerald-300">Connected contact</p></div><button type="button" aria-label={`Voice call ${label(names[other])}`} title="Voice call" disabled={!!startingCallFor} onClick={() => void startCall(other, "audio")} className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-400/10 text-emerald-200 transition hover:bg-emerald-400/25 disabled:opacity-40"><Phone className="h-4 w-4" /></button><button type="button" aria-label={`Video call ${label(names[other])}`} title="Video call" disabled={!!startingCallFor} onClick={() => void startCall(other, "video")} className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-300/30 bg-sky-400/10 text-sky-200 transition hover:bg-sky-400/25 disabled:opacity-40"><Video className="h-4 w-4" /></button><button type="button" aria-label={`Block ${label(names[other])}`} onClick={() => void blockContact(other)} className="px-1 text-[10px] text-rose-300">Block</button></div>; })}
@@ -431,6 +379,7 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
         <form className="rounded-2xl border border-white/10 bg-[#101625] p-3" onSubmit={(e) => { e.preventDefault(); if (code.trim()) void redeem(code); }}><label htmlFor="call-invite-code" className="mb-2 block text-xs font-semibold">Have a friend's invite code?</label><div className="flex gap-2"><input id="call-invite-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter invite code" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs text-white" /><Button type="submit" size="sm">Connect</Button></div></form>
         <label className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#101625] p-3 text-xs"><span><span className="block font-semibold text-white">Directory visibility</span><span className="text-[10px] text-slate-400">Let signed-in members find you by name</span></span><input type="checkbox" checked={!!me?.discoverable} onChange={toggleDiscoverable} className="h-4 w-4 accent-cyan-400" /></label>
         <div className="rounded-2xl border border-white/10 bg-[#101625] p-3"><p className="text-xs font-semibold">Quick connect</p><p className="mt-1 text-[10px] text-slate-400">Share your invite link to connect. QR quick-connect is not available in this build yet.</p></div>
+        <section id="call-notifications" className="rounded-2xl border border-cyan-300/15 bg-[#101625]/90 p-3"><CallNotificationSettings userId={userId} /></section>
       </section>}
 
       {activeTab === "rooms" && <section id="call-rooms" className="space-y-3">
@@ -441,16 +390,7 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
 
       <section id="call-device-test" className="scroll-mt-24 space-y-2"><h3 className="text-xs font-bold text-slate-200">Device check</h3><CameraCheck /></section>
       <div className="rounded-2xl border border-cyan-300/15 bg-[#101625]/80 p-3"><div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-cyan-200" /><p className="text-xs font-semibold text-white">Call privacy</p></div><p className="mt-1 text-[10px] leading-4 text-slate-400">Camera and microphone permissions are requested when you start or accept a call. Group rooms use the public Jitsi Meet service.</p></div>
-      <nav aria-label="Calls Hub navigation" className="sticky bottom-2 z-20 rounded-2xl border border-white/10 bg-[#0b1020]/95 p-2 shadow-[0_18px_55px_rgba(0,0,0,.55)] backdrop-blur-xl">
-        <div className="grid grid-cols-4 gap-1">
-          {([
-            ["recents", "Recents", Clock3],
-            ["contacts", "Contacts", ContactRound],
-            ["invite", "Invite", Link2],
-            ["rooms", "Rooms", Users],
-          ] as const).map(([key, title, Icon]) => <button key={key} type="button" onClick={() => { setActiveTab(key); document.getElementById("call-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} aria-current={activeTab === key ? "page" : undefined} className={"flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-[10px] font-semibold transition " + (activeTab === key ? "bg-gradient-to-r from-violet-500/25 to-cyan-500/15 text-white ring-1 ring-violet-300/20" : "text-slate-400 hover:bg-white/5 hover:text-white")}><Icon className="h-4 w-4" />{title}</button>)}
-        </div>
-      </nav>
+
     </div>
   );
 }

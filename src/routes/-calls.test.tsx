@@ -39,19 +39,20 @@ describe("Calls Hub route", () => {
   it("shows the Tools & Services navigation, sign-in prompt and Free plan for signed-out visitors", () => {
     render(<CallsPage />);
 
-    expect(screen.getByRole("heading", { name: /Stay connected/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "NEXORA Calls" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Tools & Services/i })).toHaveAttribute("href", "/hub");
     expect(screen.getByRole("link", { name: "Sign in to make calls" })).toHaveAttribute("href", "/auth");
     expect(screen.getByText("Free")).toBeInTheDocument();
     expect(screen.getByText("Calling included")).toBeInTheDocument();
   });
 
-  it("exposes quick actions for voice, video, group rooms and device checks", () => {
+  it("exposes the reference Calls header and quick actions for voice, video, group rooms and device checks", () => {
     render(<CallsPage />);
 
-    expect(screen.getByRole("button", { name: /Voice call/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Video call/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Group room/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Mic \/ cam test/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Voice Call/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Video Call/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Group Room \(Jitsi\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mic\/Cam Test/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Test Incoming/i })).toBeInTheDocument();
   });
 });
