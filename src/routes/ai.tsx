@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { Avatar } from "@/components/nexora/ui";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/lib/session";
 import { aiChat, aiTask, aiTranscribe } from "@/lib/ai.functions";
