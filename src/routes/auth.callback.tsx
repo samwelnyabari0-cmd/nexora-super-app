@@ -40,7 +40,17 @@ function AuthCallbackPage() {
       }
 
       const { data: sessionData } = await supabase.auth.getUser();
-      const hasPendingOnboarding = sessionData.user?.user_metadata?.nexora_onboarding_pending === true;
+      const signedInUser = sessionData.user;
+      let hasPendingOnboarding = signedInUser?.user_metadata?.nexora_onboarding_pending === true;
+      const createdAt = signedInUser?.created_at ? Date.parse(signedInUser.created_at) : Number.NaN;
+      const isNewOAuthAccount = Number.isFinite(createdAt) && Date.now() - createdAt < 10 * 60 * 1000;
+      if (signedInUser && !hasPendingOnboarding && isNewOAuthAccount) {
+        const displayName = signedInUser.user_metadata?.full_name || signedInUser.user_metadata?.name || signedInUser.email?.split("@")[0] || "";
+        const { error: metadataError } = await supabase.auth.updateUser({
+          data: { display_name: displayName, account_type: "personal", interests: [], nexora_onboarding_pending: true },
+        });
+        hasPendingOnboarding = !metadataError;
+      }
       void navigate({ to: hasPendingOnboarding ? "/auth" : "/" });
     }
 
