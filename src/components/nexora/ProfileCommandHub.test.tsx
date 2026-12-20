@@ -29,7 +29,8 @@ const slots = {
 describe("ProfileCommandHub", () => {
   it("starts with the grid and provides all five command tabs", () => {
     render(<ProfileCommandHub {...slots} />);
-    expect(screen.getByTestId("profile-command-hub")).toHaveClass("h-[100dvh]");
+    expect(screen.getByTestId("profile-command-hub")).toHaveClass("h-[100dvh]", "bg-[#0b0714]");
+    expect(screen.getByRole("banner")).toHaveClass("bg-[#090612]/80");
     expect(screen.getByRole("tab", { name: "Grid" })).toHaveAttribute("aria-selected", "true");
     for (const tab of ["Insights", "Network", "Saved", "Settings"]) {
       expect(screen.getByRole("tab", { name: tab })).toBeInTheDocument();
