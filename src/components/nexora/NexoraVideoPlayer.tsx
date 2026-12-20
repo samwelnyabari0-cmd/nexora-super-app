@@ -9,7 +9,7 @@ export type NexoraVideoPlayerProps = NativeVideoProps & {
   defaultMuted?: boolean; muted?: boolean; showMuteButton?: boolean; showEndOverlay?: boolean;
   showPlayBlockedOverlay?: boolean; onMutedChange?: (muted: boolean) => void;
   onWatchMore?: () => void; onEnded?: () => void; onPlaybackError?: (failedUrl: string) => void;
-  preload?: "none" | "metadata" | "auto";
+  preload?: "none" | "metadata" | "auto"; playbackRate?: number;
 };
 
 export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerProps>(
@@ -17,7 +17,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     videoUrl, posterUrl, isActive = true, autoPlay = true, defaultMuted = true,
     muted: controlledMuted, showMuteButton = true, showEndOverlay = true,
     showPlayBlockedOverlay = true, onMutedChange, onWatchMore, onEnded,
-    onPlaybackError, preload, className = "h-full w-full object-cover",
+    onPlaybackError, preload, playbackRate = 1, className = "h-full w-full object-cover",
     controls = true, loop = false, onPlay, onTimeUpdate, onClick, controlsList, ...rest
   }, forwardedRef) {
     const localRef = useRef<HTMLVideoElement | null>(null);
@@ -86,6 +86,12 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     useEffect(() => {
       if (localRef.current) localRef.current.muted = currentMuted;
     }, [currentMuted]);
+
+    useEffect(() => {
+      if (localRef.current && Number.isFinite(playbackRate)) {
+        localRef.current.playbackRate = Math.min(2, Math.max(0.25, playbackRate));
+      }
+    }, [playbackRate, videoUrl]);
 
     useEffect(() => {
       const syncVisibility = () => {
