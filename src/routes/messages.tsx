@@ -1638,9 +1638,9 @@ if (!recipient && !group) {
   });
 
   return (
-    <main className="mx-auto max-w-2xl p-4">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Messages</h1>
+    <main className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-none flex-col overflow-hidden bg-[#0b141a] px-0 py-0 text-[#e9edef]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#26343b] bg-[#202c33] px-4 py-4 sm:px-6">
+        <h1 className="text-2xl font-semibold tracking-tight text-[#e9edef]">Messages</h1>
         <CreateGroupDialog
           userId={user.id}
           onCreated={(groupId) => {
@@ -1649,14 +1649,14 @@ if (!recipient && !group) {
         />
       </div>
 
-      <div className="mb-4 space-y-3">
+      <div className="shrink-0 space-y-3 border-b border-[#26343b] bg-[#111b21] px-4 py-4 sm:px-6">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border bg-background py-3 pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary" />
+          <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border border-transparent bg-[#202c33] py-3 pl-10 pr-3 text-sm text-[#e9edef] outline-none placeholder:text-[#8696a0] focus:border-[#00a884] focus:ring-2 focus:ring-[#00a884]/20" />
         </div>
         <div className="flex gap-2" role="group" aria-label="Filter conversations">
           {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", "Requests"]] as const).map(([value, label]) => (
-            <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-label={value === "all" ? "Chats (Primary)" : label} aria-pressed={inboxFilter === value} className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}>
+            <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-label={value === "all" ? "Chats (Primary)" : label} aria-pressed={inboxFilter === value} className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "border-[#00a884] bg-[#005c4b] text-white" : "border-[#34434a] bg-[#202c33] text-[#c3cbd0] hover:bg-[#2a3942]"}`}>
               {label}
               {value === "requests" && requestInbox.length + creatorInquiryInbox.length > 0 && (
                 <span className={`inline-flex min-w-4 items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${inboxFilter === value ? "bg-primary-foreground/20 text-primary-foreground" : "bg-background text-muted-foreground"}`}>
@@ -1729,7 +1729,7 @@ if (!recipient && !group) {
           </Button>
         </div>
       ) : (
-        <div className="divide-y">
+        <div className="min-h-0 flex-1 divide-y divide-[#26343b] overflow-y-auto bg-[#111b21] px-2 sm:px-4">
           {inboxFilter === "requests" || inboxFilter === "hidden" ? null : visibleInbox.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">No conversations match this search or filter.</p>
           ) : visibleInbox.map((conversation) => {
@@ -1743,27 +1743,27 @@ if (!recipient && !group) {
                 key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId}
                 to="/messages"
                 search={search}
-                className="flex items-center gap-3 py-4 hover:bg-muted/50"
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-[#e9edef] transition hover:bg-[#202c33]"
               >
                 {conversation.avatarUrl ? (
                   <img
                     src={conversation.avatarUrl}
                     alt=""
-                    className={`h-12 w-12 object-cover ${isGroup ? "rounded-2xl" : "rounded-full"}`}
+                    className={`h-12 w-12 object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`}
                   />
                 ) : (
-                  <div className={`flex h-12 w-12 items-center justify-center bg-primary/15 font-bold ${isGroup ? "rounded-2xl" : "rounded-full"}`}>
+                  <div className={`flex h-12 w-12 items-center justify-center bg-[#005c4b] font-bold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>
                     {title.charAt(0).toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 font-semibold">{title}{!isGroup && conversation.isOnline && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" aria-label="Online" />}</p>
-                  <p className="truncate text-sm text-muted-foreground">
+                  <p className="truncate text-sm text-[#aebac1]">
                     {conversation.lastMessage}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-[11px] text-muted-foreground">{formatMessageTime(conversation.lastMessageAt)}</span>
+                  <span className="text-[11px] text-[#8696a0]">{formatMessageTime(conversation.lastMessageAt)}</span>
                   {!isGroup && conversation.unreadCount > 0 && (
                     <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground" aria-label={`${conversation.unreadCount} unread messages`}>{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</span>
                   )}
@@ -1788,8 +1788,8 @@ if (recipient === user.id) {
   const recipientName = profile?.display_name || "NEXORA User";
 
   return (
-    <main className="mx-auto flex h-[100dvh] min-h-0 min-w-0 max-w-3xl flex-col gap-2 overflow-hidden px-3 pb-0 pt-2 sm:px-4">
-      <header className="sticky top-0 z-20 flex items-center gap-2 border-b bg-background/95 py-2 backdrop-blur">
+    <main className="mx-auto flex h-[calc(100dvh-4rem)] min-h-0 min-w-0 w-full max-w-5xl flex-col gap-0 overflow-hidden bg-[#0b141a] px-0 pb-0 pt-0 text-[#e9edef] sm:px-0">
+      <header className="sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b border-[#26343b] bg-[#202c33]/95 px-3 py-3 backdrop-blur sm:px-5">
         <Button variant="ghost" size="icon" asChild>
           <a href={returnTo} aria-label="Back to profile">
             <ArrowLeft />
@@ -1831,7 +1831,7 @@ if (recipient === user.id) {
       {dmConversationStatus === "hidden" && <div className="rounded-xl border p-4 text-center text-sm text-muted-foreground">This message request is hidden.</div>}
       <div
         ref={log}
-        className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain py-3"
+        className="min-h-0 min-w-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#0b141a] px-2 py-4 sm:px-5"
         aria-live="polite"
         role="log"
       >
@@ -2014,7 +2014,7 @@ if (recipient === user.id) {
           </div>
         </div>
       )}
-      <form onSubmit={sendMessage} className="shrink-0 space-y-3 border-t pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <form onSubmit={sendMessage} className="shrink-0 space-y-3 border-t border-[#26343b] bg-[#202c33] px-3 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] sm:px-5">
         {intent !== "dm" && messages.length === 0 && (
           <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3" aria-label="Structured creator inquiry">
             <div><p className="text-sm font-semibold">{intent === "rates" ? "Ask about rates" : intent === "details" ? "Request more details" : "Propose a collaboration"}</p><p className="text-xs text-muted-foreground">Send one clear inquiry. The creator can accept it before the conversation opens.</p></div>
