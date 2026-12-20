@@ -1,10 +1,10 @@
 export const VIDEO_CATEGORY_LABELS = [
   "Home",
-  "Movies",
-  "Series & Shows",
   "Music",
   "Gaming",
   "Sports",
+  "Movies",
+  "Series & Shows",
   "Education",
   "News",
   "Technology",
