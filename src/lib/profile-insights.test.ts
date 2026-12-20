@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildWeeklyProfileTrends } from "./profile-insights";
 
 describe("buildWeeklyProfileTrends", () => {
-  it("groups follower changes and interactions into four Monday-based weeks", () => {
+  it("groups follower changes and interactions into Monday-based weeks", () => {
     expect(buildWeeklyProfileTrends(
       [
         { date: "2026-12-01", follows: 4, unfollows: 1 },
