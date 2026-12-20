@@ -76,7 +76,7 @@ export function MessagesInboxToolbar({
       </header>
 
       <div className="flex gap-2.5 overflow-x-auto px-[14px] py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {actions}
+        <div className="shrink-0 [&>button]:h-[38px] [&>button]:rounded-full [&>button]:border [&>button]:border-transparent [&>button]:bg-gradient-to-r [&>button]:from-sky-400 [&>button]:to-violet-500 [&>button]:px-4 [&>button]:text-[13px] [&>button]:font-bold [&>button]:text-white [&>button]:shadow-none">{actions}</div>
         <button type="button" aria-label="Show starred messages" onClick={onToggleStarredMessages} aria-pressed={showStarredMessages} className={pill}><Star className="h-4 w-4" />Starred</button>
         <button type="button" aria-label="Go to Status" onClick={onGoToStatus} className={pill}>Status</button>
         <Link to="/calls" className={pill}>Calls</Link>
