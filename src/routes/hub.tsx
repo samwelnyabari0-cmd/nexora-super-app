@@ -16,7 +16,7 @@ import {
   Clapperboard, Compass, GraduationCap, Handshake, MessageCircle, Phone,
   PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell, LayoutGrid,
   type LucideIcon,
-  Home, UserRound, Plus, ShieldCheck, Cloud, ArrowUpRight,
+  Home, UserRound, Plus, Cloud, ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { DemoBadge, Panel } from "@/components/nexora/ui";
