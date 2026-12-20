@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallInvite } from "@/components/nexora/CallSession";
-import { Phone, PhoneOff, Video, Copy, Search, UserPlus, Check, X, ShieldCheck, BellRing } from "lucide-react";
+import { Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, Clock3, ContactRound, Link2, Radio, RotateCw, ArrowLeft, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
-import { PageHeader, Panel, Avatar } from "@/components/nexora/ui";
+import { Panel, Avatar } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { disablePushNotifications, enablePushNotifications, hasPushSubscription } from "@/lib/push";
 
@@ -41,45 +41,29 @@ type Invite = CallInvite;
 type HistoryCall = { id: string; caller: string; callee: string; kind: "audio" | "video"; status: string; created_at: string; end_reason?: string | null };
 
 const label = (p?: Person) => p?.display_name || (p?.handle ? `@${p.handle}` : "NEXORA user");
-const input = "w-full rounded-xl border bg-background px-3 py-2 text-sm";
 
 
 function CallsPage() {
   const { user, ready } = useSession();
-  const { invite, arenaAudio } = Route.useSearch();
+  const { invite } = Route.useSearch();
 
   if (!ready) {
     return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 pb-8">
-      <PageHeader
-        title="Calls"
-        subtitle="Private voice and video calls with your NEXORA contacts."
-      />
-
-      {/* Premium Calls Header */}
-      <section className="overflow-hidden rounded-3xl border border-indigo-400/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-5 text-white shadow-xl sm:p-7">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div className="max-w-xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-indigo-100">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              PRIVATE NEXORA CALLS
-            </div>
-
-            <h2 className="text-2xl font-bold sm:text-3xl">
-              Your people. One tap away.
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-indigo-100/75">
-              Call accepted contacts, answer incoming calls,
-              or start a group room. Your camera and microphone
-              are requested when you start or accept a call.
-            </p>
-          </div>
-
-
+    <div className="mx-auto min-h-[calc(100dvh-5rem)] max-w-5xl space-y-4 overflow-x-hidden bg-[#070a13] px-3 pb-24 pt-3 text-white sm:px-5">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 shadow-[0_8px_30px_rgba(0,0,0,.22)]">
+        <Link to="/settings" className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-white/70 hover:text-white"><ArrowLeft className="h-4 w-4" /> Tools & Settings</Link>
+        <div className="flex shrink-0 items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> CALL HUB</span><span className="rounded-full border border-violet-400/25 bg-violet-400/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-violet-200">LIVE</span></div>
+      </div>
+      <section className="relative overflow-hidden rounded-[1.6rem] border border-violet-400/20 bg-[radial-gradient(ellipse_at_85%_5%,rgba(34,211,238,.16),transparent_35%),radial-gradient(ellipse_at_5%_100%,rgba(139,92,246,.24),transparent_45%),linear-gradient(135deg,#11152a,#090d18_65%,#101b29)] p-4 shadow-[0_18px_55px_rgba(0,0,0,.35)] sm:p-6">
+        <div className="relative z-10 flex items-start justify-between gap-3"><div><p className="mb-2 inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[.2em] text-cyan-200"><Sparkles className="h-3.5 w-3.5" /> NEXORA COMMUNICATIONS</p><h1 className="text-2xl font-black tracking-tight sm:text-3xl">Calls <span className="text-cyan-300">Hub</span></h1><p className="mt-1.5 max-w-md text-xs leading-5 text-slate-300 sm:text-sm">Your people, one tap away. Voice, video and group rooms in one place.</p></div><div className="hidden h-14 w-14 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200 sm:flex"><Radio className="h-7 w-7" /></div></div>
+        <div className="relative z-10 mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3.5 py-2 text-xs font-semibold text-emerald-100"><Phone className="h-4 w-4" /> Voice Call</a>
+          <a href="#call-contacts" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-300/30 bg-sky-400/15 px-3.5 py-2 text-xs font-semibold text-sky-100"><Video className="h-4 w-4" /> Video Call</a>
+          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/15 px-3.5 py-2 text-xs font-semibold text-violet-100"><Users className="h-4 w-4" /> Group Room</a>
+          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/15 px-3.5 py-2 text-xs font-semibold text-cyan-100"><Mic className="h-4 w-4" /> Mic / Cam Test</a>
         </div>
       </section>
 
@@ -98,8 +82,7 @@ function CallsPage() {
         </Panel>
       )}
 
-      <CameraCheck />
-      <JitsiRoom audioOnly={arenaAudio} />
+      
 
       {/* Free plan information — kept at the bottom of Calls Hub */}
       <section className="rounded-2xl border border-cyan-400/30 bg-card p-4">
@@ -179,6 +162,8 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Person[]>([]);
   const [code, setCode] = useState(inviteCode ?? "");
+  const [activeTab, setActiveTab] = useState<"recents" | "contacts" | "invite" | "rooms">("recents");
+  const [historyFilter, setHistoryFilter] = useState<"all" | "missed" | "audio" | "video">("all");
 
   const load = useCallback(async () => {
     const { error: expiryError } = await (supabase as any).rpc("expire_call_invites");
@@ -356,236 +341,84 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
       ? `${window.location.origin}/calls?invite=${me.invite_code}`
       : "";
 
+  const filteredHistory = recentCalls.filter((call) =>
+    historyFilter === "all" || (historyFilter === "missed" ? call.status === "missed" : call.kind === historyFilter)
+  );
+
   return (
     <div className="space-y-4">
-      <CallNotificationSettings userId={userId} />
-      <Panel>
-        <div className="mb-2 flex items-center justify-between gap-2"><h2 className="font-display font-semibold">Your invite link</h2><Button size="sm" variant="outline" onClick={() => void rotateInvite()}>Reset link</Button></div>
-        <p className="text-sm text-muted-foreground">
-          Anyone who opens this link while signed in becomes your contact and can call you.
-        </p>
-        <div className="mt-2 flex gap-2">
-          <input readOnly value={link} className={input} aria-label="Invite link" />
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Copy invite link"
-            onClick={() => {
-              void navigator.clipboard.writeText(link);
-              toast.success("Copied");
-            }}
-          >
-            <Copy className="h-4 w-4" />
-          </Button>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          { label: "Recent calls", value: recentCalls.length, icon: Clock3 },
+          { label: "Contacts", value: accepted.length, icon: ContactRound },
+          { label: "Incoming", value: incomingReq.length, icon: BellRing },
+          { label: "Active call", value: activeCallBusy ? "1" : "0", icon: Radio },
+        ].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-[#101625]/90 p-3 shadow-lg"><div className="flex items-center justify-between text-white/45"><span className="text-[10px]">{item.label}</span><item.icon className="h-3.5 w-3.5 text-cyan-300" /></div><p className="mt-1 text-xl font-bold text-white">{item.value}</p></div>)}
+      </div>
+
+      <div id="call-tabs" className="rounded-2xl border border-white/10 bg-[#101625]/90 p-1.5 shadow-xl">
+        <div className="grid grid-cols-4 gap-1">
+          {([
+            ["recents", "Recents", Clock3],
+            ["contacts", "Contacts", ContactRound],
+            ["invite", "Invite", Link2],
+            ["rooms", "Rooms", Users],
+          ] as const).map(([key, title, Icon]) => <button key={key} type="button" onClick={() => setActiveTab(key)} aria-pressed={activeTab === key} className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[10px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:text-xs ${activeTab === key ? "bg-violet-500/20 text-violet-100 ring-1 ring-violet-300/30" : "text-slate-400 hover:bg-white/5 hover:text-white"}`}><Icon className="h-4 w-4" />{title}</button>)}
         </div>
-        <form
-          className="mt-3 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (code.trim()) void redeem(code);
-          }}
-        >
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            placeholder="Enter a friend's invite code"
-            className={input}
-            aria-label="Invite code"
-          />
-          <Button type="submit">Add</Button>
-        </form>
-        <label className="mt-3 flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={!!me?.discoverable} onChange={toggleDiscoverable} />
-          Let other signed-in members find me by name in the directory
-        </label>
-      </Panel>
+      </div>
 
-      <Panel>
-        <h2 className="mb-2 font-display font-semibold">Find people</h2>
-        <div className="relative">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search members who opted in…"
-            className={`${input} pl-9`}
-            aria-label="Search directory"
-          />
+      {activeTab === "recents" && <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-white">Call activity</h2><p className="text-[11px] text-slate-400">Your latest incoming and outgoing calls</p></div><span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-slate-300">{recentCalls.length} total</span></div>
+        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {(["all", "missed", "audio", "video"] as const).map((filter) => <button key={filter} type="button" onClick={() => setHistoryFilter(filter)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold capitalize ${historyFilter === filter ? "border-cyan-300/40 bg-cyan-300/15 text-cyan-100" : "border-white/10 bg-white/[0.03] text-slate-400"}`}>{filter}</button>)}
         </div>
-        <ul className="mt-2 space-y-1">
-          {results.map((p) => {
-            const relationship = contacts.find((contact) =>
-              (contact.requester === userId && contact.addressee === p.id)
-              || (contact.requester === p.id && contact.addressee === userId)
-            );
-            const requestUnavailable = Boolean(relationship);
-            return (
-              <li
-                key={p.id}
-                className="flex items-center justify-between gap-2 rounded-xl border p-2 text-sm"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Avatar name={label(p)} size={28} />
-                  <span className="truncate">{label(p)}</span>
-                </span>
-                <span className="flex shrink-0 gap-1">
-                  <Button size="sm" variant="outline" disabled={requestUnavailable} onClick={() => void request(p.id)}>
-                    <UserPlus className="h-4 w-4" /> {relationship?.status === "pending" ? "Pending" : "Add"}
-                  </Button>
-                  <Button size="sm" variant="destructive" onClick={() => void blockContact(p.id)}>
-                    Block
-                  </Button>
-                </span>
-              </li>
-            );
+        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#101625]/90">
+          {!filteredHistory.length ? <p className="p-5 text-center text-xs text-slate-400">{recentCalls.length ? "No calls match this filter." : "Your call history will appear here."}</p> : filteredHistory.map((call) => {
+            const otherId = call.caller === userId ? call.callee : call.caller;
+            const missed = call.status === "missed";
+            const direction = call.caller === userId ? "Outgoing" : "Incoming";
+            const state = call.status === "missed" ? "Missed" : call.status === "busy" ? "Busy" : call.status === "declined" ? "Declined" : call.status === "cancelled" ? "Cancelled" : call.status === "ended" ? "Ended" : call.status === "failed" ? "Failed" : call.status === "accepted" ? "Connected" : "Ringing";
+            return <div key={call.id} className="flex items-center gap-3 border-b border-white/[0.06] px-3 py-3 last:border-0">
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${missed ? "bg-rose-400/10 text-rose-300" : call.kind === "video" ? "bg-sky-400/10 text-sky-300" : "bg-emerald-400/10 text-emerald-300"}`}>{call.kind === "video" ? <Video className="h-4 w-4" /> : <Phone className="h-4 w-4" />}</div>
+              <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white">{label(names[otherId])}</p><p className={`mt-0.5 text-[10px] ${missed ? "text-rose-300" : "text-slate-400"}`}>{direction} · {call.kind === "video" ? "Video" : "Voice"} · {state}</p></div>
+              <time className="shrink-0 text-[10px] text-slate-500">{new Date(call.created_at).toLocaleDateString()}</time>
+            </div>;
           })}
-          {q.trim().length >= 2 && !results.length && (
-            <li className="text-sm text-muted-foreground">No members found.</li>
-          )}
-        </ul>
-      </Panel>
+        </div>
+      </section>}
 
-      {incomingReq.length > 0 && (
-        <Panel>
-          <h2 className="mb-2 font-display font-semibold">Contact requests</h2>
-          {incomingReq.map((c) => (
-            <div key={c.id} className="flex items-center justify-between py-1 text-sm">
-              {label(names[c.requester])}
-              <span className="flex gap-1">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  aria-label="Accept"
-                  onClick={() => void respond(c.id, "accepted")}
-                >
-                  <Check className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  aria-label="Decline"
-                  onClick={() => void respond(c.id, "declined")}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => void blockContact(c.requester)}
-                >
-                  Block
-                </Button>
-              </span>
-            </div>
-          ))}
-        </Panel>
-      )}
+      {activeTab === "contacts" && <section id="call-contacts" className="space-y-3">
+        <div className="flex items-center justify-between"><div><h2 className="text-sm font-bold text-white">Your contacts</h2><p className="text-[11px] text-slate-400">Call people who accepted your connection</p></div><span className="text-xs text-cyan-200">{accepted.length} connected</span></div>
+        <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Nexora members…" className="w-full rounded-xl border border-white/10 bg-[#101625] py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-cyan-300/40" aria-label="Search directory" /></div>
+        {accepted.length === 0 && <p className="rounded-2xl border border-dashed border-white/15 p-5 text-center text-xs text-slate-400">No contacts yet. Share your invite link to connect.</p>}
+        <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#101625]/90">
+          {accepted.map((c) => { const other = c.requester === userId ? c.addressee : c.requester; return <div key={c.id} className="flex items-center gap-3 border-b border-white/[0.06] px-3 py-3 last:border-0"><Avatar name={label(names[other])} size={38} /><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white">{label(names[other])}</p><p className="text-[10px] text-emerald-300">Connected contact</p></div><button type="button" aria-label={`Voice call ${label(names[other])}`} title="Voice call" disabled={!!startingCallFor} onClick={() => void startCall(other, "audio")} className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-300/30 bg-emerald-400/10 text-emerald-200 transition hover:bg-emerald-400/25 disabled:opacity-40"><Phone className="h-4 w-4" /></button><button type="button" aria-label={`Video call ${label(names[other])}`} title="Video call" disabled={!!startingCallFor} onClick={() => void startCall(other, "video")} className="flex h-9 w-9 items-center justify-center rounded-full border border-sky-300/30 bg-sky-400/10 text-sky-200 transition hover:bg-sky-400/25 disabled:opacity-40"><Video className="h-4 w-4" /></button><button type="button" aria-label={`Block ${label(names[other])}`} onClick={() => void blockContact(other)} className="px-1 text-[10px] text-rose-300">Block</button></div>; })}
+        </div>
+        {incomingReq.length > 0 && <div className="rounded-2xl border border-violet-300/20 bg-violet-400/[0.06] p-3"><h3 className="mb-2 text-xs font-bold text-violet-100">Contact requests</h3>{incomingReq.map((c) => <div key={c.id} className="flex items-center justify-between gap-2 border-t border-white/10 py-2 text-xs"><span>{label(names[c.requester])}</span><span className="flex gap-2"><button onClick={() => void respond(c.id, "accepted")} className="text-emerald-300">Accept</button><button onClick={() => void respond(c.id, "declined")} className="text-rose-300">Decline</button><button onClick={() => void blockContact(c.requester)} className="text-slate-400">Block</button></span></div>)}</div>}
+        {results.length > 0 && <div className="rounded-2xl border border-white/10 bg-[#101625] p-2">{results.map((p) => { const relationship = contacts.find((c) => (c.requester === userId && c.addressee === p.id) || (c.requester === p.id && c.addressee === userId)); return <div key={p.id} className="flex items-center justify-between gap-2 py-2 text-xs"><span className="truncate">{label(p)}</span><Button size="sm" variant="outline" disabled={!!relationship} onClick={() => void request(p.id)}>{relationship?.status === "pending" ? "Pending" : "Add contact"}</Button></div>; })}</div>}
+        {blockedByMe.length > 0 && <div className="rounded-2xl border border-white/10 bg-[#101625] p-3"><h3 className="mb-2 text-xs font-semibold">Blocked contacts</h3>{blockedByMe.map((c) => { const other = c.requester === userId ? c.addressee : c.requester; return <div key={c.id} className="flex items-center justify-between py-1 text-xs"><span>{label(names[other])}</span><button onClick={() => void unblockContact(other)} className="text-cyan-200">Unblock</button></div>; })}</div>}
+      </section>}
 
-      <Panel>
-        <h2 className="mb-2 font-display font-semibold">Contacts</h2>
-        {!accepted.length && (
-          <p className="text-sm text-muted-foreground">No contacts yet — share your invite link.</p>
-        )}
-        {accepted.map((c) => {
-          const other = c.requester === userId ? c.addressee : c.requester;
-          return (
-            <div key={c.id} className="flex items-center justify-between py-1.5 text-sm">
-              <span className="flex items-center gap-2">
-                <Avatar name={label(names[other])} size={28} />
-                {label(names[other])}
-              </span>
-              <span className="flex gap-1">
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className={`h-11 w-11 rounded-full border-2 shadow-sm transition-all duration-150 active:scale-90 disabled:opacity-50 ${startingCallFor?.callee === other && startingCallFor.kind === "audio" ? "border-emerald-500 bg-emerald-500 text-white ring-4 ring-emerald-500/25 scale-105" : "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 hover:scale-105 hover:border-emerald-500 hover:bg-emerald-500 hover:text-white"}`}
-                  aria-label={startingCallFor?.callee === other && startingCallFor.kind === "audio" ? "Starting voice call" : "Voice call"}
-                  aria-busy={startingCallFor?.callee === other && startingCallFor.kind === "audio"}
-                  title={startingCallFor?.callee === other && startingCallFor.kind === "audio" ? "Starting voice call…" : "Start voice call"}
-                  disabled={!!active || !!startingCallFor}
-                  onClick={() => void startCall(other, "audio")}
-                >
-                  <Phone className={`h-5 w-5 ${startingCallFor?.callee === other && startingCallFor.kind === "audio" ? "animate-pulse" : ""}`} />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  className={`h-11 w-11 rounded-full border-2 shadow-sm transition-all duration-150 active:scale-90 disabled:opacity-50 ${startingCallFor?.callee === other && startingCallFor.kind === "video" ? "border-sky-500 bg-sky-500 text-white ring-4 ring-sky-500/25 scale-105" : "border-sky-500/40 bg-sky-500/10 text-sky-600 hover:scale-105 hover:border-sky-500 hover:bg-sky-500 hover:text-white"}`}
-                  aria-label={startingCallFor?.callee === other && startingCallFor.kind === "video" ? "Starting video call" : "Video call"}
-                  aria-busy={startingCallFor?.callee === other && startingCallFor.kind === "video"}
-                  title={startingCallFor?.callee === other && startingCallFor.kind === "video" ? "Starting video call…" : "Start video call"}
-                  disabled={!!active || !!startingCallFor}
-                  onClick={() => void startCall(other, "video")}
-                >
-                  <Video className={`h-5 w-5 ${startingCallFor?.callee === other && startingCallFor.kind === "video" ? "animate-pulse" : ""}`} />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  onClick={() => void blockContact(other)}
-                >
-                  Block
-                </Button>
-              </span>
-            </div>
-          );
-        })}
-      </Panel>
+      {activeTab === "invite" && <section className="space-y-3">
+        <div><h2 className="text-sm font-bold text-white">Invite your people</h2><p className="text-[11px] text-slate-400">Connect first. Then start a private Nexora call.</p></div>
+        <div className="rounded-2xl border border-violet-300/20 bg-[linear-gradient(135deg,rgba(139,92,246,.14),rgba(34,211,238,.06))] p-4">
+          <div className="mb-2 flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-violet-100">Your personal invite link</h3><button onClick={() => void rotateInvite()} className="inline-flex items-center gap-1 text-[10px] text-cyan-200"><RotateCw className="h-3 w-3" /> Reset</button></div>
+          <div className="flex gap-2"><input readOnly value={link} aria-label="Invite link" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-2 py-2 text-[10px] text-slate-200" /><button aria-label="Copy invite link" onClick={() => { void navigator.clipboard.writeText(link); toast.success("Invite link copied"); }} className="rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-3 text-cyan-100"><Copy className="h-4 w-4" /></button></div>
+          <p className="mt-2 text-[10px] leading-4 text-slate-400">People who open this link while signed in can connect with you.</p>
+        </div>
+        <form className="rounded-2xl border border-white/10 bg-[#101625] p-3" onSubmit={(e) => { e.preventDefault(); if (code.trim()) void redeem(code); }}><label htmlFor="call-invite-code" className="mb-2 block text-xs font-semibold">Have a friend's invite code?</label><div className="flex gap-2"><input id="call-invite-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter invite code" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-xs text-white" /><Button type="submit" size="sm">Connect</Button></div></form>
+        <label className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#101625] p-3 text-xs"><span><span className="block font-semibold text-white">Directory visibility</span><span className="text-[10px] text-slate-400">Let signed-in members find you by name</span></span><input type="checkbox" checked={!!me?.discoverable} onChange={toggleDiscoverable} className="h-4 w-4 accent-cyan-400" /></label>
+        <div className="rounded-2xl border border-white/10 bg-[#101625] p-3"><p className="text-xs font-semibold">Quick connect</p><p className="mt-1 text-[10px] text-slate-400">Share your invite link to connect. QR quick-connect is not available in this build yet.</p></div>
+      </section>}
 
-      <Panel>
-        <h2 className="mb-2 font-display font-semibold">Recent calls</h2>
-        {!recentCalls.length ? (
-          <p className="text-sm text-muted-foreground">Your incoming and outgoing calls will appear here.</p>
-        ) : (
-          <div className="divide-y">
-            {recentCalls.map((call) => {
-              const otherId = call.caller === userId ? call.callee : call.caller;
-              const missed = call.status === "missed";
-              const direction = call.caller === userId ? "Outgoing" : "Incoming";
-              const state = call.status === "missed" ? "Missed" :
-                call.status === "busy" ? "Busy" :
-                call.status === "declined" ? "Declined" :
-                call.status === "cancelled" ? "Cancelled" :
-                call.status === "ended" ? "Ended" :
-                call.status === "failed" ? "Failed" :
-                call.status === "accepted" ? "Connected" : "Ringing";
-              return (
-                <div key={call.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{label(names[otherId])}</p>
-                    <p className={missed ? "text-xs font-medium text-red-600" : "text-xs text-muted-foreground"}>
-                      {direction} · {call.kind === "video" ? "Video" : "Voice"} · {state}
-                    </p>
-                  </div>
-                  <time className="shrink-0 text-xs text-muted-foreground">
-                    {new Date(call.created_at).toLocaleString()}
-                  </time>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Panel>
+      {activeTab === "rooms" && <section id="call-rooms" className="space-y-3">
+        <div><h2 className="text-sm font-bold text-white">Group rooms</h2><p className="text-[11px] text-slate-400">Start a room and share its link with your group.</p></div>
+        <JitsiRoom audioOnly={false} />
+        {activeCallBusy && <p className="rounded-xl border border-amber-300/20 bg-amber-300/10 p-3 text-xs text-amber-100">You have an active direct call. Finish it before starting another call.</p>}
+      </section>}
 
-      {blockedByMe.length > 0 && (
-        <Panel>
-          <h2 className="mb-2 font-display font-semibold">Blocked contacts</h2>
-          {blockedByMe.map((contact) => {
-            const other = contact.requester === userId ? contact.addressee : contact.requester;
-            return (
-              <div key={contact.id} className="flex items-center justify-between gap-2 py-1.5 text-sm">
-                <span className="flex items-center gap-2">
-                  <Avatar name={label(names[other])} size={28} />
-                  {label(names[other])}
-                </span>
-                <Button size="sm" variant="outline" onClick={() => void unblockContact(other)}>
-                  Unblock
-                </Button>
-              </div>
-            );
-          })}
-        </Panel>
-      )}
+      <section id="call-device-test" className="space-y-2"><h3 className="text-xs font-bold text-slate-200">Device check</h3><CameraCheck /></section>
+      <div className="rounded-2xl border border-cyan-300/15 bg-[#101625]/80 p-3"><div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-cyan-200" /><p className="text-xs font-semibold text-white">Call privacy</p></div><p className="mt-1 text-[10px] leading-4 text-slate-400">Camera and microphone permissions are requested when you start or accept a call. Group rooms use the public Jitsi Meet service.</p></div>
     </div>
   );
 }
@@ -654,9 +487,11 @@ function JitsiRoom({ audioOnly = false }: { audioOnly?: boolean }) {
       <div className="flex items-center justify-between">
         <h2 className="font-display font-semibold">{audioOnly ? "Audio watch-along (Jitsi Meet)" : "Group room (Jitsi Meet)"}</h2>
         {room ? (
-          <Button variant="destructive" size="sm" onClick={() => setRoom(null)}>
-            <PhoneOff className="h-4 w-4" /> Leave
-          </Button>
+          <span className="flex flex-wrap justify-end gap-1.5">
+            <Button variant="outline" size="sm" onClick={() => setRoom(`nexora-${crypto.randomUUID()}`)}><RotateCw className="h-4 w-4" /> New room</Button>
+            <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard.writeText(`https://meet.jit.si/${room}`); toast.success("Room link copied"); }}><Copy className="h-4 w-4" /> Copy link</Button>
+            <Button variant="destructive" size="sm" onClick={() => setRoom(null)}><PhoneOff className="h-4 w-4" /> Leave</Button>
+          </span>
         ) : (
           <Button size="sm" onClick={() => setRoom(`nexora-${crypto.randomUUID()}`)}>
             <Video className="h-4 w-4" /> Start room
