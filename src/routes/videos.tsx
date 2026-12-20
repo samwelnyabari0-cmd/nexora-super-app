@@ -257,6 +257,9 @@ function Videos() {
 
   async function openVideo(postId: string) {
     recordViewedVideo(postId);
+    setPlayerTime(0);
+    setPlayerDuration(0);
+    setIsPlayerPlaying(false);
     setActiveId(postId);
     await navigate({ to: "/videos", search: mergeVideosSearch(currentSearch, { post: postId }), replace: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
