@@ -14,7 +14,7 @@ export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorO
     for (const video of entries.keys()) if (video !== keep && !video.paused) video.pause();
   };
 
-  const safePlay = (video: HTMLVideoElement, muted: boolean, token: number) => {
+  const safePlay = (video: HTMLVideoElement, muted: boolean, token: number, allowReducedMotion = false) => {
     video.muted = muted;
     if (!video.paused) return;
     try {
@@ -24,7 +24,7 @@ export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorO
           // Autoplay rejection is expected on some browsers. Leave the video
           // paused and let a later visibility/user gesture retry it.
         }).then(() => {
-          if (token !== generation || activeVideo !== video || !pageVisible || (reducedMotion && token !== -1)) {
+          if (token !== generation || activeVideo !== video || !pageVisible || (reducedMotion && !allowReducedMotion)) {
             if (!video.paused) video.pause();
           }
         });
@@ -91,7 +91,7 @@ export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorO
       activeVideo = video;
       const token = ++generation;
       pauseExcept(video);
-      safePlay(video, muted, reducedMotion ? -1 : token);
+      safePlay(video, muted, token, true);
     },
     getActiveVideo() { return activeVideo; },
     destroy() {
