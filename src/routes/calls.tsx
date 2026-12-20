@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallInvite } from "@/components/nexora/CallSession";
-import { Phone, PhoneOff, Video, Copy, Search, UserPlus, Check, X, ShieldCheck, BellRing, Users, Mic, Camera, Clock3, ContactRound, Link2, Radio, RotateCw, ArrowLeft, Sparkles } from "lucide-react";
+import { Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, Clock3, ContactRound, Link2, Radio, RotateCw, ArrowLeft, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
-import { PageHeader, Panel, Avatar } from "@/components/nexora/ui";
+import { Panel, Avatar } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { disablePushNotifications, enablePushNotifications, hasPushSubscription } from "@/lib/push";
 
@@ -41,12 +41,11 @@ type Invite = CallInvite;
 type HistoryCall = { id: string; caller: string; callee: string; kind: "audio" | "video"; status: string; created_at: string; end_reason?: string | null };
 
 const label = (p?: Person) => p?.display_name || (p?.handle ? `@${p.handle}` : "NEXORA user");
-const input = "w-full rounded-xl border bg-background px-3 py-2 text-sm";
 
 
 function CallsPage() {
   const { user, ready } = useSession();
-  const { invite, arenaAudio } = Route.useSearch();
+  const { invite } = Route.useSearch();
 
   if (!ready) {
     return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
@@ -65,30 +64,6 @@ function CallsPage() {
           <a href="#call-contacts" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-300/30 bg-sky-400/15 px-3.5 py-2 text-xs font-semibold text-sky-100"><Video className="h-4 w-4" /> Video Call</a>
           <a href="#call-rooms" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/15 px-3.5 py-2 text-xs font-semibold text-violet-100"><Users className="h-4 w-4" /> Group Room</a>
           <a href="#call-device-test" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/15 px-3.5 py-2 text-xs font-semibold text-cyan-100"><Mic className="h-4 w-4" /> Mic / Cam Test</a>
-        </div>
-      </section>
-
-      {/* Premium Calls Header */}
-      <section className="overflow-hidden rounded-3xl border border-indigo-400/20 bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-5 text-white shadow-xl sm:p-7">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div className="max-w-xl">
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-indigo-100">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              PRIVATE NEXORA CALLS
-            </div>
-
-            <h2 className="text-2xl font-bold sm:text-3xl">
-              Your people. One tap away.
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-indigo-100/75">
-              Call accepted contacts, answer incoming calls,
-              or start a group room. Your camera and microphone
-              are requested when you start or accept a call.
-            </p>
-          </div>
-
-
         </div>
       </section>
 
@@ -442,7 +417,7 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
         {activeCallBusy && <p className="rounded-xl border border-amber-300/20 bg-amber-300/10 p-3 text-xs text-amber-100">You have an active direct call. Finish it before starting another call.</p>}
       </section>}
 
-      {activeTab === "rooms" && <section id="call-device-test" className="space-y-2"><h3 className="text-xs font-bold text-slate-200">Device check</h3><CameraCheck /></section>}
+      <section id="call-device-test" className="space-y-2"><h3 className="text-xs font-bold text-slate-200">Device check</h3><CameraCheck /></section>
       <div className="rounded-2xl border border-cyan-300/15 bg-[#101625]/80 p-3"><div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-cyan-200" /><p className="text-xs font-semibold text-white">Call privacy</p></div><p className="mt-1 text-[10px] leading-4 text-slate-400">Camera and microphone permissions are requested when you start or accept a call. Group rooms use the public Jitsi Meet service.</p></div>
     </div>
   );
