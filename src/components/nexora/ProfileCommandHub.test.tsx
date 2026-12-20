@@ -14,6 +14,7 @@ const slots = {
   nexPoints: 8200,
   notificationCount: 3,
   status: "Online" as const,
+  accentTheme: "violet" as const,
   onStatusChange: vi.fn(),
   gridFilter: "posts" as const,
   onGridFilterChange: vi.fn(),
