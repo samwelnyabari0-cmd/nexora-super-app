@@ -39,7 +39,7 @@ describe("Calls Hub route", () => {
   it("shows the Tools & Services navigation, sign-in prompt and Free plan for signed-out visitors", () => {
     render(<CallsPage />);
 
-    expect(screen.getByRole("heading", { name: /Calls Hub/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Stay connected/i })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Tools & Services/i })).toHaveAttribute("href", "/hub");
     expect(screen.getByRole("link", { name: "Sign in to make calls" })).toHaveAttribute("href", "/auth");
     expect(screen.getByText("Free")).toBeInTheDocument();
@@ -49,9 +49,9 @@ describe("Calls Hub route", () => {
   it("exposes quick actions for voice, video, group rooms and device checks", () => {
     render(<CallsPage />);
 
-    expect(screen.getByRole("button", { name: "Voice Call" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Video Call" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Group Room" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mic / Cam Test" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Voice call/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Video call/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Group room/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mic \/ cam test/ })).toBeInTheDocument();
   });
 });
