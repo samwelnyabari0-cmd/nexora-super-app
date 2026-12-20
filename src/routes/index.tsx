@@ -285,8 +285,6 @@ function Home() {
                     {index === 2 && regularNewsStories[0] && <NewsStoryCard story={regularNewsStories[0]} />}
                     {index === 3 && technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}
                     {index === 4 && newsVideoStories[0] && <NewsStoryCard story={newsVideoStories[0]} />}
-                    {index === 5 && <EducationDiscovery variant="compact" />}
-                    {index === 6 && <WorldNewsPanel variant="briefing" maxItems={3} />}
                     {index === 7 && regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
                     {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
                     {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
@@ -310,7 +308,7 @@ function Home() {
         <aside className="hidden min-w-0 space-y-3 xl:block">
           <section className="rounded-[18px] border border-cyan-300/25 bg-[radial-gradient(circle_at_90%_10%,rgba(16,185,129,0.18),transparent_45%),linear-gradient(145deg,rgba(139,92,246,0.18),rgba(15,18,34,0.92))] p-4 shadow-lg">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-200">NEXORA Arena</p>
+              <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-200"><Zap className="h-3.5 w-3.5" /> NEXORA Arena</p>
               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300/25 bg-emerald-300/10 px-2 py-1 text-[9px] font-bold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300" /> Ready</span>
             </div>
             <p className="text-sm font-bold text-white">Your next match starts here.</p>
