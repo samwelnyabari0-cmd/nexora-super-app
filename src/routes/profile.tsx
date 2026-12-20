@@ -699,7 +699,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                         className="flex items-center gap-1 rounded px-1 hover:bg-white/20"
                       >
                         <MessageCircle className="h-3 w-3" />
-                        {commentCounts[post.id] ?? post.comments.length}
+                        {commentCounts[post.id] ?? Number(strictItems.find((item) => item.id === post.id)?.comment_count ?? post.comments.length)}
                       </button>
                     </div>
 
