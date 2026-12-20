@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X, Bell, Plus, Trophy, Radio, ChevronRight, Heart } from "lucide-react";
+import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X, Plus, Trophy, ChevronRight, Heart } from "lucide-react";
 import { useApp } from "@/features/core/store";
 import { useWorkspace } from "@/features/core/workspace";
 import { places } from "@/features/core/data";
@@ -124,16 +124,11 @@ export function Explore() {
   });
 
   return (
-    <div className="relative isolate h-[100dvh] w-full overflow-hidden bg-[#05060c] text-slate-50">
+    <div className="relative isolate h-full min-h-0 w-full overflow-hidden bg-[#05060c] text-slate-50">
       <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_12%_8%,rgba(168,85,247,.16),transparent_42%),radial-gradient(circle_at_88%_12%,rgba(34,211,238,.13),transparent_38%),radial-gradient(circle_at_50%_94%,rgba(236,72,153,.11),transparent_44%)]" />
       <div className="grid h-full min-h-0 grid-cols-1 overflow-hidden lg:grid-cols-[262px_minmax(0,1fr)_316px]">
         <aside className="hidden h-full min-h-0 flex-col overflow-hidden border-r border-white/[0.08] bg-[#0b0d17]/90 backdrop-blur-xl lg:flex">
-          <div className="flex shrink-0 flex-col gap-3 border-b border-white/[0.08] p-4">
-            <div className="flex items-center justify-between">
-              <Link to="/" className="flex items-center gap-2 text-[15px] font-black tracking-wider"><span className="grid h-[31px] w-[31px] place-items-center rounded-[10px] bg-gradient-to-br from-violet-500 via-pink-500 to-cyan-400 text-sm shadow-[0_0_20px_rgba(168,85,247,.4)]">N</span>NEXORA</Link>
-              <button type="button" aria-label="Notifications" className="relative grid h-9 w-9 place-items-center rounded-full text-slate-300 hover:bg-white/10"><Bell className="h-4 w-4" /><span className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-300 px-1 text-[9px] font-black text-slate-950">3</span></button>
-            </div>
-            <div className="flex items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Online</span><span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-1 text-[9px] font-extrabold tracking-wider"><Radio className="h-3 w-3" />LIVE</span></div>
+          <div className="shrink-0 border-b border-white/[0.08] p-4">
             <label className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.045] px-3 py-2.5 focus-within:border-cyan-300/60"><Search className="h-4 w-4 shrink-0 text-slate-400" /><input value={q} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Search Nexora…" className="min-w-0 w-full bg-transparent text-xs outline-none placeholder:text-slate-500" />{q && <button type="button" onClick={() => handleSearchChange("")} aria-label="Clear sidebar search"><X className="h-3.5 w-3.5" /></button>}</label>
           </div>
           <nav aria-label="Explore categories" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3"><p className="px-3 pb-1 pt-1 text-[9px] font-bold uppercase tracking-[.18em] text-slate-500">Discover</p>{categoryButtons(true)}</nav>
@@ -141,18 +136,13 @@ export function Explore() {
         </aside>
 
         <main className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-          <div className="flex h-[54px] shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0b0d17]/95 px-3 backdrop-blur-xl lg:hidden">
-            <Link to="/" className="flex items-center gap-2 text-sm font-black tracking-wider"><span className="grid h-8 w-8 place-items-center rounded-[10px] bg-gradient-to-br from-violet-500 via-pink-500 to-cyan-400">N</span>NEXORA</Link>
-            <div className="flex items-center gap-2"><span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-[9px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Online</span><span className="rounded-full bg-rose-600 px-2 py-1 text-[9px] font-extrabold">LIVE</span><button type="button" aria-label="Notifications" className="relative grid h-8 w-8 place-items-center rounded-full"><Bell className="h-4 w-4" /><span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-300 px-1 text-[9px] font-black text-slate-950">3</span></button></div>
-          </div>
-
           <header className="z-10 flex shrink-0 flex-col gap-3 border-b border-white/[0.08] bg-[#0b0d17]/70 px-3.5 pb-3 pt-3 backdrop-blur-xl sm:px-5">
             <div className="flex items-center justify-between gap-3"><div><h1 className="text-xl font-extrabold tracking-tight">Explore</h1><p className="mt-0.5 text-[11px] text-slate-400">Discover creators, conversations and videos shaped by your interests.</p></div><span className="hidden items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-semibold text-emerald-300 sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Discovering live</span></div>
             <label className="flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.055] px-3.5 py-3 shadow-lg shadow-black/10 focus-within:border-cyan-300/50"><Search className="h-4 w-4 shrink-0 text-slate-400" /><span className="sr-only">Universal search</span><input value={q} onChange={(e) => handleSearchChange(e.target.value)} placeholder="Search creators, topics, posts, places…" className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-slate-500" />{q && <button type="button" onClick={() => handleSearchChange("")} aria-label="Clear search" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-white/10"><X className="h-4 w-4" /></button>}</label>
             <div className="-mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{categoryButtons()}</div>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-5 pt-3.5 [scrollbar-color:rgba(168,85,247,.35)_transparent] [scrollbar-width:thin] sm:px-5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pb-16 pt-3.5 [scrollbar-color:rgba(168,85,247,.35)_transparent] [scrollbar-width:thin] sm:px-5">
             <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-cyan-300/20 bg-[radial-gradient(circle_at_90%_20%,rgba(16,185,129,.22),transparent_55%),linear-gradient(120deg,rgba(168,85,247,.18),rgba(17,20,36,.92))] px-3.5 py-3.5">
               <div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-emerald-300/20 bg-emerald-400/10 text-emerald-300"><Trophy className="h-5 w-5" /></span><div className="min-w-0"><p className="text-sm font-extrabold">Nexora Arena</p><p className="mt-0.5 text-[10px] text-slate-300 sm:text-[11px]">Football · gaming · live scores</p></div></div>
               <Link to="/match-center" className="shrink-0 rounded-full border border-cyan-300/35 bg-cyan-300/10 px-3 py-2 text-[10px] font-bold text-cyan-200 sm:text-[11px]">Open Arena →</Link>

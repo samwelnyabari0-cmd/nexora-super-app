@@ -12,11 +12,11 @@ import {
   Pencil,
   X,
   Sparkles,
-  ArrowLeft, BrainCircuit, BarChart3, Bookmark, CheckSquare, CircleHelp,
+  BrainCircuit, BarChart3, Bookmark, CheckSquare, CircleHelp,
   Clapperboard, Compass, GraduationCap, Handshake, MessageCircle, Phone,
   PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell, LayoutGrid,
   type LucideIcon,
-  Home, UserRound, Plus, Cloud, ArrowUpRight,
+  Cloud, ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
 import { DemoBadge, Panel } from "@/components/nexora/ui";
@@ -134,26 +134,12 @@ function HubPage() {
   const syncText = hubSyncLabel(hub.cloud);
 
   return (
-    <div data-testid="nexora-tools-services" className="relative mx-auto min-h-[calc(100dvh-5rem)] max-w-6xl overflow-hidden bg-[#080914] pb-28 text-white sm:rounded-[30px] sm:border sm:border-white/10 sm:pb-8">
+    <div data-testid="nexora-tools-services" className="relative mx-auto min-h-[calc(100dvh-5rem)] max-w-6xl overflow-hidden bg-[#080914] pb-8 text-white sm:rounded-[30px] sm:border sm:border-white/10 sm:pb-8">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-28 top-20 h-72 w-72 rounded-full bg-violet-700/15 blur-[100px]" />
         <div className="absolute -right-24 top-96 h-72 w-72 rounded-full bg-cyan-500/10 blur-[100px]" />
       </div>
       <div className="relative">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.08] bg-[#090a16]/95 px-4 py-3 backdrop-blur-2xl sm:px-6">
-          <Link to="/profile" search={{ handle: "", explore: false }} aria-label="Back to profile" data-testid="hub-back-to-profile" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-200 transition hover:border-violet-300/40 hover:bg-violet-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div className="flex min-w-0 items-center gap-2 rounded-full border border-violet-300/20 bg-violet-400/[0.08] px-3 py-2">
-            <span className="h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_12px_rgba(103,232,249,.9)]" />
-            <span className="truncate text-[10px] font-black uppercase tracking-[.2em] text-violet-100 sm:text-xs">NEXORA · COMMAND DECK</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-300/20 bg-emerald-300/[0.07] px-2.5 py-1.5 text-[10px] font-semibold text-emerald-200 sm:inline-flex"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" /> Online</span>
-            <Link to="/notifications" aria-label="Notifications" className="relative grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/[0.05] text-slate-200 hover:bg-white/10"><Bell className="h-4 w-4" /><span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-fuchsia-400" /></Link>
-          </div>
-        </header>
-
         <main className="relative space-y-5 px-3 pb-8 pt-4 sm:px-6 sm:pt-6">
           <section className="relative overflow-hidden rounded-[26px] border border-violet-300/20 bg-gradient-to-br from-[#24113e] via-[#14152b] to-[#0e2530] p-5 shadow-[0_18px_60px_rgba(67,36,130,.22)] sm:p-7">
             <div aria-hidden="true" className="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-fuchsia-500/20 blur-[65px]" />
@@ -213,15 +199,7 @@ function HubPage() {
         </main>
       </div>
 
-      <nav aria-label="Main navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#090a16]/95 px-2 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur-2xl sm:absolute sm:rounded-b-[30px]">
-        <div className="mx-auto flex max-w-xl items-center justify-around">
-          <Link to="/" className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-slate-500 hover:text-white"><Home className="h-4 w-4" /><span className="text-[9px] font-semibold">Home</span></Link>
-          <Link to="/explore" className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-slate-500 hover:text-white"><Compass className="h-4 w-4" /><span className="text-[9px] font-semibold">Explore</span></Link>
-          <Link to="/create" className="-mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-violet-200/30 bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-[0_8px_28px_rgba(139,92,246,.38)]" aria-label="Create"><Plus className="h-6 w-6" /></Link>
-          <Link to="/messages" className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-slate-500 hover:text-white"><MessageCircle className="h-4 w-4" /><span className="text-[9px] font-semibold">Messages</span></Link>
-          <Link to="/profile" search={{ handle: "", explore: false }} className="flex min-w-0 flex-1 flex-col items-center gap-1 py-1 text-cyan-200"><UserRound className="h-4 w-4" /><span className="text-[9px] font-semibold">Profile</span></Link>
-        </div>
-      </nav>
+
     </div>
   );
 }
