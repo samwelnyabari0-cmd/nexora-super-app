@@ -9,9 +9,7 @@ export function firstPostMediaValue(value: string | null | undefined): string | 
   try {
     const parsed: unknown = JSON.parse(value);
     if (Array.isArray(parsed)) {
-      const first = parsed.find(
-        (entry): entry is string => typeof entry === "string" && entry.length > 0,
-      );
+      const first = parsed.find((entry): entry is string => typeof entry === "string" && entry.length > 0);
       return first;
     }
   } catch {
@@ -24,11 +22,7 @@ function storageKeyFromSupabaseUrl(value: string | undefined): string | undefine
   if (!value) return undefined;
   const match = value.match(/\/storage\/v1\/object\/(?:sign|public)\/post-media\/([^?]+)/i);
   if (!match?.[1]) return undefined;
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
+  try { return decodeURIComponent(match[1]); } catch { return match[1]; }
 }
 
 type MediaAssetRequest = {
@@ -41,10 +35,81 @@ type MediaAssetRequest = {
 };
 
 const pendingMediaAssetRequests = new Map<string, Promise<string | undefined>>();
-const isHttpUrl = (value: string | undefined): boolean =>
-  Boolean(
-    value &&
-    (value.toLowerCase().startsWith("http://") || value.toLowerCase().startsWith("https://")),
-  );
+const isHttpUrl = (value: string | undefined): boolean => Boolean(value &&
+  (value.toLowerCase().startsWith("http://") || value.toLowerCase().startsWith("https://")));
 
-function shֻǱ˞
+function sharePendingMediaAssetRequest(
+  key: string,
+  resolve: () => Promise<string | undefined>,
+): Promise<string | undefined> {
+  const pending = pendingMediaAssetRequests.get(key);
+  if (pending) return pending;
+
+  const request = resolve();
+  pendingMediaAssetRequests.set(key, request);
+  const clear = () => {
+    if (pendingMediaAssetRequests.get(key) === request) pendingMediaAssetRequests.delete(key);
+  };
+  void request.then(clear, clear);
+  return request;
+}
+
+export async function resolvePostMediaAsset(args: MediaAssetRequest): Promise<string | undefined> {
+  const source = firstPostMediaValue(args.value);
+  const storageKey = args.storageKey || storageKeyFromSupabaseUrl(source) || (source && !isHttpUrl(source) ? source : undefined);
+
+  if (args.provider === "r2") {
+    const requestKey = JSON.stringify(["r2", args.postId, args.asset]);
+    return sharePendingMediaAssetRequest(requestKey, async () => {
+      const fresh = await getFreshR2MediaPlaybackUrl(args.postId, args.asset);
+      if (fresh) return fresh;
+      // A stored public URL can still be used if the R2 signing endpoint is
+      // temporarily unavailable. Never treat an object key as a browser URL.
+      return isHttpUrl(source) ? source : undefined;
+    });
+  }
+
+  if (!storageKey) return isHttpUrl(source) ? source : undefined;
+
+  const expiresIn = args.expiresIn ?? 3600;
+  const requestKey = JSON.stringify(["supabase", storageKey, expiresIn]);
+  return sharePendingMediaAssetRequest(requestKey, async () => {
+    const { data, error } = await supabase.storage
+      .from("post-media")
+      .createSignedUrl(storageKey, expiresIn);
+    if (!error && data?.signedUrl) return data.signedUrl;
+
+    // Some older rows store a URL in media_url and a separate storage key.
+    // Keep the valid URL as a last-resort fallback if signing cannot complete.
+    return isHttpUrl(source) ? source : undefined;
+  });
+}
+
+export async function resolvePostMediaPreview(args: {
+  postId: string;
+  mediaUrl?: string | null;
+  mediaStorageKey?: string | null;
+  mediaStorageProvider?: PostMediaProvider;
+  thumbnailUrl?: string | null;
+  thumbnailStorageKey?: string | null;
+  thumbnailStorageProvider?: PostMediaProvider;
+}): Promise<{ mediaSrc?: string; thumbnailSrc?: string; previewSrc?: string }> {
+  const [mediaSrc, thumbnailSrc] = await Promise.all([
+    resolvePostMediaAsset({
+      postId: args.postId,
+      asset: "media",
+      value: args.mediaUrl,
+      storageKey: args.mediaStorageKey,
+      provider: args.mediaStorageProvider,
+    }),
+    resolvePostMediaAsset({
+      postId: args.postId,
+      asset: "thumbnail",
+      value: args.thumbnailUrl,
+      storageKey: args.thumbnailStorageKey,
+      provider: args.thumbnailStorageProvider,
+    }),
+  ]);
+
+  return { mediaSrc, thumbnailSrc, previewSrc: thumbnailSrc || mediaSrc };
+}
