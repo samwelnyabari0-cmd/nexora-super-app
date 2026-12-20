@@ -1,5 +1,8 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/lib/session";
+import { normalizeSavedCollections, withSavedCollections } from "./saved-collections";
 export type Draft = {
   id: string;
   caption: string;
@@ -28,9 +31,11 @@ export type Preferences = {
   highContrast: boolean;
 };
 function useWorkspaceState() {
+  const { user } = useSession();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const replaceDrafts = useCallback((next: Draft[]) => setDrafts(next), []);
-  const [collections, setCollections] = useState<Record<string, string[]>>({ Favorites: ["p4"] });
+  const [collections, setCollections] = useState<Record<string, string[]>>({});
+  const [collectionsReadyForUser, setCollectionsReadyForUser] = useState<string | null>(null);
   const [following, setFollowing] = useState<string[]>([]);
   const [muted, setMuted] = useState<string[]>([]);
   const [reports, setReports] = useState<{ target: string; reason: string }[]>([]);
@@ -43,6 +48,61 @@ function useWorkspaceState() {
     largeText: false,
     highContrast: false,
   });
+
+  useEffect(() => {
+    let active = true;
+    setCollections({});
+    setCollectionsReadyForUser(null);
+    if (!user) return () => { active = false; };
+
+    void (async () => {
+      const { data, error } = await (supabase as any)
+        .from("profiles")
+        .select("settings")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!active) return;
+      if (error) {
+        console.error("Could not load saved collections:", error.message);
+        toast.error("Saved collections could not be loaded. Try refreshing.");
+        setCollectionsReadyForUser(user.id);
+        return;
+      }
+      setCollections(normalizeSavedCollections(data?.settings?.saved_collections));
+      setCollectionsReadyForUser(user.id);
+    })();
+
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || collectionsReadyForUser !== user.id) return;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const { data: profile, error: readError } = await (supabase as any)
+          .from("profiles")
+          .select("settings")
+          .eq("id", user.id)
+          .maybeSingle();
+        if (readError || !profile) {
+          console.error("Could not prepare saved collection update:", readError?.message ?? "Profile not found");
+          toast.error("Saved collections could not be saved.");
+          return;
+        }
+        const settings = withSavedCollections(profile.settings, collections);
+        const { error: saveError } = await (supabase as any)
+          .from("profiles")
+          .update({ settings })
+          .eq("id", user.id);
+        if (saveError) {
+          console.error("Could not save saved collections:", saveError.message);
+          toast.error("Saved collections could not be saved. Try again.");
+        }
+      })();
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [collections, collectionsReadyForUser, user?.id]);
+
   const notify = (title: string, detail: string, kind: Notice["kind"] = "activity") => {
     if (kind === "activity" && !preferences.activityNotices) return;
     setNotices((n) =>
