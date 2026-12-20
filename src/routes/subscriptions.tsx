@@ -1,6 +1,5 @@
-
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -14,7 +13,9 @@ import { toast } from "sonner";
 import { PageHeader, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/session";
+import { supabase } from "@/integrations/supabase/client";
 import { initSubscriptionPayment } from "@/lib/paystack.functions";
+import { verifySubscriptionPayment } from "@/lib/subscription.functions";
 import { SUBSCRIPTION_PRODUCTS } from "@/lib/products";
 
 export const Route = createFileRoute("/subscriptions")({
@@ -54,31 +55,120 @@ const studioFeatures = [
   "4K RTMP live streaming",
 ];
 
+type Tier = "free" | "pro" | "studio";
+
+function resolveCurrentTier(user: ReturnType<typeof useSession>["user"]): Tier {
+  if (!user) return "free";
+  const metadata = user.app_metadata ?? {};
+  const tier = metadata.subscription_tier ?? metadata.plan;
+  const expiry = metadata.subscription_expires_at;
+  if (
+    (tier === "pro" || tier === "studio") &&
+    typeof expiry === "string" &&
+    Number.isFinite(Date.parse(expiry)) &&
+    Date.parse(expiry) > Date.now()
+  ) {
+    return tier;
+  }
+  return "free";
+}
+
+function formatExpiry(value: string | null) {
+  if (!value) return null;
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+  }).format(new Date(value));
+}
+
 function Subscriptions() {
   const { user } = useSession();
+  const [loading, setLoading] = useState<Tier | null>(null);
+  const [activeTier, setActiveTier] = useState<Tier>(() => resolveCurrentTier(user));
+  const [expiresAt, setExpiresAt] = useState<string | null>(() => {
+    const value = user?.app_metadata?.subscription_expires_at;
+    return typeof value === "string" ? value : null;
+  });
+  const [verifyingReturn, setVerifyingReturn] = useState(false);
+  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
 
-  const [loading, setLoading] = useState<
-    "pro" | "studio" | null
-  >(null);
+  useEffect(() => {
+    setActiveTier(resolveCurrentTier(user));
+    const value = user?.app_metadata?.subscription_expires_at;
+    setExpiresAt(typeof value === "string" ? value : null);
+  }, [user]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("paystack") !== "return" && !params.has("reference") && !params.has("trxref")) {
+      return;
+    }
+
+    const reference = params.get("reference") ?? params.get("trxref");
+    params.delete("paystack");
+    params.delete("reference");
+    params.delete("trxref");
+    const cleanQuery = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}${window.location.hash}`,
+    );
+
+    if (!reference) {
+      setPaymentNotice("Checkout returned without a payment reference. If you completed payment, contact support before trying again.");
+      return;
+    }
+    if (!user) {
+      setPaymentNotice("Sign in to the same NEXORA account to confirm your payment.");
+      return;
+    }
+
+    let cancelled = false;
+    setVerifyingReturn(true);
+    setPaymentNotice("Confirming your Paystack payment securely…");
+    void verifySubscriptionPayment({ data: { reference } })
+      .then(async (result) => {
+        if (cancelled) return;
+        if (!result.paid) {
+          setPaymentNotice(result.error ?? "Payment has not been confirmed yet.");
+          return;
+        }
+        setActiveTier(result.tier);
+        setExpiresAt(result.expiresAt);
+        setPaymentNotice(`Your ${result.tier === "studio" ? "Studio" : "Pro"} plan is active.`);
+        toast.success("NEXORA subscription activated.");
+        await supabase.auth.refreshSession();
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const message = error instanceof Error ? error.message : "Payment confirmation failed.";
+        setPaymentNotice(message);
+        toast.error(message);
+      })
+      .finally(() => {
+        if (!cancelled) setVerifyingReturn(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   async function subscribe(tier: "pro" | "studio") {
     if (!user) {
       toast.error("Sign in before choosing a subscription.");
       return;
     }
+    if (activeTier === tier) return;
 
     setLoading(tier);
-
     try {
-      const result = await initSubscriptionPayment({
-        data: { tier },
-      });
-
+      const result = await initSubscriptionPayment({ data: { tier } });
       if ("error" in result) {
         toast.error(result.error);
         return;
       }
-
       if (result.authorizationUrl) {
         window.location.assign(result.authorizationUrl);
       } else {
@@ -91,57 +181,69 @@ function Subscriptions() {
     }
   }
 
-  const pro = SUBSCRIPTION_PRODUCTS.find(
-    (product) => product.id === "pro"
-  );
-
-  const studio = SUBSCRIPTION_PRODUCTS.find(
-    (product) => product.id === "studio"
-  );
+  const pro = SUBSCRIPTION_PRODUCTS.find((product) => product.id === "pro");
+  const studio = SUBSCRIPTION_PRODUCTS.find((product) => product.id === "studio");
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
-
       <PageHeader
         title="Upgrade your NEXORA experience"
         subtitle="Unlock more tools. Create more. Grow faster."
       />
 
-      <Panel className="border-primary/20 bg-primary/[0.04]">
-        <div className="flex items-start gap-3">
-          <Crown className="mt-1 h-5 w-5 shrink-0 text-accent" />
-
-          <div>
-            <p className="font-semibold">
-              Creator-first monetization
+      <Panel className="relative overflow-hidden border-primary/25 bg-gradient-to-br from-violet-950/45 via-card to-cyan-950/25">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
+        <div className="relative flex items-start gap-3">
+          <div className="rounded-2xl border border-cyan-400/20 bg-cyan-400/10 p-3">
+            <Crown className="h-6 w-6 text-cyan-300" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Creator-first monetization</p>
+            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+              Start free and unlock better creator tools, analytics and lower platform cuts as you grow.
             </p>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Start free and unlock better creator tools,
-              analytics and lower platform cuts as you grow.
-            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 font-medium text-emerald-300">
+                Current plan: {activeTier === "studio" ? "Studio" : activeTier === "pro" ? "Pro" : "Free"}
+              </span>
+              {activeTier !== "free" && expiresAt && (
+                <span className="text-muted-foreground">
+                  Renews / expires {formatExpiry(expiresAt)}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </Panel>
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-3">
+      {paymentNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm"
+        >
+          <div className="flex items-center gap-2">
+            {verifyingReturn && <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" />}
+            <span>{paymentNotice}</span>
+          </div>
+        </div>
+      )}
 
-        {/* FREE PLAN */}
+      <div className="grid items-stretch gap-4 lg:grid-cols-3">
         <PlanCard
           name="Free"
           price="$0"
           description="For discovering NEXORA and sharing casually."
           platformCut="20% platform cut"
           features={freeFeatures}
-          current
+          current={activeTier === "free"}
           button={
-            <Button className="w-full" variant="outline" disabled>
-              Current plan
+            <Button className="w-full" variant="outline" disabled={activeTier === "free"}>
+              {activeTier === "free" ? "Current plan" : "Included with NEXORA"}
             </Button>
           }
         />
 
-        {/* PRO PLAN */}
         {pro && (
           <PlanCard
             name="Pro"
@@ -149,17 +251,16 @@ function Subscriptions() {
             description="Ad-free viewing and better tools for growing creators."
             platformCut="10% platform cut"
             features={proFeatures}
+            popular
+            current={activeTier === "pro"}
             button={
               <Button
                 className="w-full"
                 onClick={() => void subscribe("pro")}
-                disabled={loading !== null}
+                disabled={loading !== null || activeTier === "pro" || activeTier === "studio"}
               >
-                {loading === "pro"
-                  ? "Opening checkout..."
-                  : "Choose Pro"}
-
-                {loading !== "pro" && (
+                {activeTier === "pro" ? "Current plan" : activeTier === "studio" ? "Included in Studio" : loading === "pro" ? "Opening checkout…" : "Choose Pro"}
+                {loading !== "pro" && activeTier !== "pro" && activeTier !== "studio" && (
                   <ArrowRight className="ml-2 h-4 w-4" />
                 )}
               </Button>
@@ -167,7 +268,6 @@ function Subscriptions() {
           />
         )}
 
-        {/* STUDIO PLAN */}
         {studio && (
           <PlanCard
             name="Studio"
@@ -176,41 +276,33 @@ function Subscriptions() {
             platformCut="5% platform cut"
             features={studioFeatures}
             featured
+            current={activeTier === "studio"}
             button={
               <Button
                 className="w-full"
                 onClick={() => void subscribe("studio")}
-                disabled={loading !== null}
+                disabled={loading !== null || activeTier === "studio"}
               >
-                {loading === "studio"
-                  ? "Opening checkout..."
-                  : "Choose Studio"}
-
-                {loading !== "studio" && (
+                {activeTier === "studio" ? "Current plan" : loading === "studio" ? "Opening checkout…" : "Choose Studio"}
+                {loading !== "studio" && activeTier !== "studio" && (
                   <ArrowRight className="ml-2 h-4 w-4" />
                 )}
               </Button>
             }
           />
         )}
-
       </div>
 
       <div className="flex items-start justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
         <Shield className="mt-0.5 h-4 w-4 shrink-0" />
-
         <p>
-          Checkout is handled by Paystack. Available payment
-          methods depend on your location and checkout options.
-          Charges are displayed in KES.
+          Checkout is handled securely by Paystack. Available payment methods depend on your location and checkout options. Your final charge is calculated and displayed in KES at checkout.
         </p>
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        Subscription benefits are subject to account-level
-        feature access and server-side enforcement.
+        Subscription benefits are granted only after server-side payment verification. Plan access is enforced against your active account subscription.
       </p>
-
     </div>
   );
 }
@@ -223,6 +315,7 @@ function PlanCard({
   features,
   button,
   featured = false,
+  popular = false,
   current = false,
 }: {
   name: string;
@@ -232,50 +325,50 @@ function PlanCard({
   features: string[];
   button: React.ReactNode;
   featured?: boolean;
+  popular?: boolean;
   current?: boolean;
 }) {
   return (
     <article
-      className={`relative flex h-full flex-col rounded-3xl border p-5 transition-colors ${
+      className={`relative flex h-full flex-col rounded-3xl border p-5 transition-all duration-200 hover:-translate-y-0.5 ${
         featured
-          ? "border-cyan-500/40 bg-gradient-to-b from-slate-900 via-slate-900 to-indigo-950/40 shadow-lg shadow-cyan-950/20"
-          : name === "Pro"
-            ? "border-indigo-500/30 bg-card"
+          ? "border-cyan-400/45 bg-gradient-to-b from-slate-950 via-slate-950 to-indigo-950/60 shadow-xl shadow-cyan-950/20"
+          : popular
+            ? "border-violet-400/35 bg-gradient-to-b from-violet-950/25 to-card"
             : "border-border bg-card"
-      }`}
+      } ${current ? "ring-1 ring-emerald-400/35" : ""}`}
     >
-
-      {featured && (
-        <div className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-indigo-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-cyan-200">
-          <Sparkles className="h-3 w-3" />
-          Creator Plus
+      {(featured || popular || current) && (
+        <div className="absolute right-4 top-4 flex flex-wrap justify-end gap-1.5">
+          {current && (
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+              Active
+            </span>
+          )}
+          {featured && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-cyan-200">
+              <Sparkles className="h-3 w-3" />
+              Creator Plus
+            </span>
+          )}
+          {popular && !current && (
+            <span className="rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-violet-200">
+              Popular
+            </span>
+          )}
         </div>
       )}
 
-      {name === "Pro" && (
-        <div className="absolute right-4 top-4 rounded-full border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-indigo-200">
-          Popular
-        </div>
-      )}
-
-      <div className="mb-3 pr-20">
+      <div className="mb-3 pr-24">
         <h2 className="flex items-center gap-2 font-display text-xl font-bold">
           {name}
-          {featured && (
-            <Sparkles className="h-4 w-4 text-cyan-400" />
-          )}
+          {featured && <Sparkles className="h-4 w-4 text-cyan-400" />}
         </h2>
-
         <p className="mt-3 text-3xl font-extrabold tracking-tight">
           {price}
-          <span className="ml-1 text-xs font-normal text-muted-foreground">
-            / month
-          </span>
+          <span className="ml-1 text-xs font-normal text-muted-foreground">/ month</span>
         </p>
-
-        <p className="mt-2 min-h-10 text-sm text-muted-foreground">
-          {description}
-        </p>
+        <p className="mt-2 min-h-10 text-sm text-muted-foreground">{description}</p>
       </div>
 
       <div className="mb-4 inline-flex w-fit items-center gap-2 rounded-xl border border-border/70 bg-background/50 px-3 py-2 text-xs font-semibold">
@@ -285,10 +378,7 @@ function PlanCard({
 
       <ul className="mb-6 flex-1 space-y-3 border-t border-border/70 pt-4 text-sm">
         {features.map((feature) => (
-          <li
-            key={feature}
-            className="flex items-start gap-2 text-muted-foreground"
-          >
+          <li key={feature} className="flex items-start gap-2 text-muted-foreground">
             <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
             <span>{feature}</span>
           </li>
@@ -300,11 +390,9 @@ function PlanCard({
       {current && (
         <p className="mt-3 flex items-center justify-center gap-1 text-[11px] text-muted-foreground">
           <Lock className="h-3 w-3" />
-          No payment required
+          {name === "Free" ? "No payment required" : "Subscription verified"}
         </p>
       )}
-
     </article>
   );
-        }
-      
+}
