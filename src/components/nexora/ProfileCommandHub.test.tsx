@@ -41,7 +41,7 @@ describe("ProfileCommandHub", () => {
 
   it("links the top-right shortcut to Tools and Services", () => {
     render(<ProfileCommandHub {...slots} />);
-    expect(screen.getByRole("link", { name: "Tools and Services" })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: "Tools and Services" })).toHaveAttribute("href", "/hub");
     expect(screen.queryByRole("button", { name: "Open profile settings" })).not.toBeInTheDocument();
   });
 
