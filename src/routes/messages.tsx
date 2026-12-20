@@ -1756,8 +1756,7 @@ if (!recipient && !group) {
           }}
         />}
       >
-      <div id="messages-status" className="shrink-0 scroll-mt-3 border-b border-[#26343b] bg-[#111b21] px-3 py-2 sm:px-5">
-        <div className="mb-1 flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-semibold"><Radio className="h-4 w-4 text-emerald-400" /> Status</h2><Link to="/stories/create" className="text-xs font-semibold text-emerald-400 hover:underline">Add status</Link></div>
+      <div id="messages-status" className="shrink-0 scroll-mt-3">
         <NexoraStories />
       </div>
 
