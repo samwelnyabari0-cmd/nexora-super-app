@@ -18,8 +18,8 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
-      { title: "Settings & activity — NEXORA" },
-      { name: "description", content: "Manage your Nexora account, privacy, media, wallet and app experience." },
+      { title: "Accounts Center & Settings — NEXORA" },
+      { name: "description", content: "Manage your Nexora profile, account security, privacy, accessibility and app experience." },
       { property: "og:title", content: "Settings & activity — NEXORA" },
       { property: "og:description", content: "Manage your Nexora account, privacy, media, wallet and app experience." },
       { property: "og:type", content: "website" },
@@ -229,7 +229,7 @@ function Settings() {
     <div className="mx-auto max-w-2xl space-y-4 pb-8">
       <div className="sticky top-0 z-20 -mx-3 border-b border-white/[0.06] bg-background/90 px-3 py-2 backdrop-blur-xl sm:-mx-4 sm:px-4">
         <div className="flex items-center justify-between gap-3">
-          <PageHeader title="Settings" subtitle={user ? "Your account and app experience" : "Sign in to sync your settings"} />
+          <PageHeader title="Accounts Center & Settings" subtitle={user ? "Your profile, account controls and app experience" : "Sign in to sync your settings"} />
           {user && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300"><Check className="h-3 w-3" /> Synced</span>}
         </div>
         <label className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-white/[0.08] bg-[#14141D] px-3 focus-within:border-violet-400/60">
@@ -257,6 +257,7 @@ function Settings() {
       ))}
 
       {visibleGroups.account && <SettingGroup title="Account & fintech" subtitle="Security, wallet, plans and creator tools" icon={ShieldCheck} tint="bg-violet-500/15 text-violet-300" defaultOpen={!normalizedQuery}>
+        {hasMatch("profile", "personal information", "edit profile") && <SettingLink to="/profile-settings" label="Profile information" description="Photo, name, handle, bio, links and account type" icon={UserRound} />}
         {hasMatch("account", "security", "password", "2fa") && <SettingLink to="/account" label="Account & security" description="Password, sign-in and account details" icon={ShieldCheck} />}
         {hasMatch("account", "status", "health", "restriction", "review") && <SettingLink to="/account-status" label="Account status" description="Restrictions, recommendations and creator standing" icon={ShieldAlert} tint="bg-amber-500/10 text-amber-300" />}
         {hasMatch("wallet", "payout", "payments", "kes", "mpesa") && <SettingLink to="/wallet" label="Wallet & payouts" description="Balance, transactions and payout settings" icon={Wallet} value="KES" tint="bg-emerald-500/15 text-emerald-300" />}
