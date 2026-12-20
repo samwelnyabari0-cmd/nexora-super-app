@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { NexoraMark } from "@/components/nexora/NexoraMark";
 import {
   Bell, Clapperboard, Compass, Home, LayoutGrid, MessageCircle, PlusSquare,
-  Radio, UserRound, Video,
+  Radio, UserRound, Video, MapPin, Settings, BarChart3, GraduationCap, Bookmark,
+  Sparkles, Wallet, Phone, Users, PlayCircle, Server, CircleHelp, ArrowLeft,
 } from "lucide-react";
 
 export type ProfileCommandTab = "grid" | "insights" | "network" | "saved" | "settings";
@@ -81,7 +82,7 @@ export function ProfileCommandHub({
             <Bell className="h-4 w-4" />
             {notificationCount > 0 && <span className="absolute right-0 top-0 grid h-4 min-w-4 place-items-center rounded-full bg-cyan-300 px-1 text-[9px] font-black text-slate-950">{notificationCount > 9 ? "9+" : notificationCount}</span>}
           </Link>
-          <Link to="/hub" aria-label="Tools and Services" title="Tools & Services" className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-violet-300/15 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]">
+          <Link to="/profile" search={{ handle: "", explore: true }} aria-label="Tools and Services" title="Tools & Services" className="grid h-[34px] w-[34px] place-items-center rounded-[10px] border border-violet-300/15 bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]">
             <LayoutGrid className="h-4 w-4" />
           </Link>
         </div>
@@ -138,5 +139,53 @@ export function ProfileCommandHub({
         </Link>)}
       </nav>
     </div>
+  );
+}
+
+
+const profileTools = [
+  { label: "AI", description: "AI assistant and creative tools", to: "/ai", Icon: Sparkles },
+  { label: "Maps", description: "Explore places and locations", to: "/maps", Icon: MapPin },
+  { label: "Watch", description: "Watch videos and streams", to: "/watch", Icon: PlayCircle },
+  { label: "Wallet", description: "Balance, payments and payouts", to: "/wallet", Icon: Wallet },
+  { label: "Hub", description: "Mini-apps, tasks and tools", to: "/hub", Icon: LayoutGrid },
+  { label: "Calls", description: "Voice, video and group calls", to: "/calls", Icon: Phone },
+  { label: "Clubs", description: "Communities and groups", to: "/clubs", Icon: Users },
+  { label: "Academy Hub", description: "Courses and learning", to: "/learn", Icon: GraduationCap },
+  { label: "LIVE", description: "Live broadcasts", to: "/live", Icon: Radio },
+  { label: "Platform", description: "Services, data and device controls", to: "/platform", Icon: Server },
+  { label: "Creator Dashboard", description: "Creator analytics and publishing", to: "/dashboard", Icon: BarChart3 },
+  { label: "Saved", description: "Your saved posts and media", to: "/saved", Icon: Bookmark },
+  { label: "Settings", description: "Account and app preferences", to: "/settings", Icon: Settings },
+  { label: "Help", description: "Help and support", to: "/help", Icon: CircleHelp },
+] as const;
+
+export function ProfileToolsServices() {
+  return (
+    <main data-testid="profile-tools-services" className="mx-auto min-h-[100dvh] w-full max-w-[430px] space-y-5 overflow-y-auto bg-[#0b0714] px-4 pb-10 pt-4 text-white">
+      <header className="flex items-center gap-3 border-b border-white/[0.08] pb-4">
+        <Link to="/profile" search={{ handle: "", explore: false }} aria-label="Back to profile" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200">
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-bold uppercase tracking-[.22em] text-teal-300">NEXORA</p>
+          <h1 className="text-xl font-extrabold">Tools &amp; Services</h1>
+          <p className="text-xs text-slate-400">Everything you need, in one place.</p>
+        </div>
+      </header>
+      <section className="grid grid-cols-2 gap-3">
+        {profileTools.map(({ label, description, to, Icon }) => (
+          <Link key={to} to={to as never} aria-label={label} className="group flex min-h-[116px] min-w-0 flex-col items-start justify-between rounded-2xl border border-violet-200/[0.13] bg-gradient-to-br from-[#211738] to-[#11101d] p-3 transition hover:border-teal-300/50 hover:from-[#2a1b45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300">
+            <span className="grid h-10 w-10 place-items-center rounded-xl border border-teal-200/15 bg-teal-300/10 text-teal-200 transition group-hover:scale-105">
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="mt-3 block min-w-0">
+              <span className="block text-sm font-bold">{label}</span>
+              <span className="mt-0.5 block text-[10px] leading-relaxed text-slate-400">{description}</span>
+            </span>
+          </Link>
+        ))}
+      </section>
+    </main>
   );
 }
