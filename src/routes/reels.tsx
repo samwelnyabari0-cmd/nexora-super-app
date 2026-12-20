@@ -369,15 +369,6 @@ function Reels() {
     () => requestedId ? [...items].sort((a, b) => Number(b.id === requestedId) - Number(a.id === requestedId)) : items,
     [items, requestedId],
   );
-  const reelSequence = useMemo(
-    () => [...ordered.map((item) => item.id), ...comedyVideos.map((video) => "comedy:" + video.provider_id), ...educationVideos.map((video) => "education:" + video.provider_id)],
-    [ordered, comedyVideos, educationVideos],
-  );
-  const activeSequenceIndex = useMemo(
-    () => activeReelId ? reelSequence.indexOf(activeReelId) : -1,
-    [activeReelId, reelSequence],
-  );
-
   if ((loading || comedyLoading || educationLoading) && !items.length && !comedyVideos.length && !educationVideos.length) return <div className="py-16 text-center text-sm text-muted-foreground">Loading Reels…</div>;
   if (error && !items.length && !comedyVideos.length && !educationVideos.length) return <div role="alert" className="py-16 text-center text-sm text-muted-foreground">{error}</div>;
   if (!items.length && !comedyVideos.length && !educationVideos.length) return <div className="mx-auto max-w-md py-16 text-center"><Film className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Reels yet</h1><p className="mt-1 text-sm text-muted-foreground">Vertical videos and comedy Shorts will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create a Reel</Link></div>;
