@@ -4,6 +4,7 @@ import {
   Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark,
   Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
   ListVideo, Gamepad2, GraduationCap, Newspaper, Cpu, Laugh, MessageCircle, ShieldCheck, Sparkles, UsersRound,
+  Clock3, List, PanelLeftClose, PanelLeftOpen, ThumbsUp, Plus, X,
 } from "lucide-react";
 import { useStrictMediaItems } from "@/components/nexora/StrictMediaFeed";
 import { useSession } from "@/lib/session";
@@ -26,6 +27,7 @@ import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import { createVideosPlaybackSession, mergeVideosSearch, validateVideosSearch, VIDEO_CATEGORY_LABELS, getOptionalTechnologyFeedError, matchesVideosSearch } from "@/lib/videos-route-state";
+import { addVideoToPlaylist, createVideoPlaylist, parseVideoHistory, parseVideoPlaylists, recordVideoHistory, type VideoHistoryEntry, type VideoPlaylist } from "@/lib/videos-library";
 
 const categories = [
   { label: "Home", icon: House, terms: [] as string[] },
@@ -72,10 +74,62 @@ function Videos() {
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [playingVideoId, setPlayingVideoId] = useState<string | null>(null);
   const [autoPlayNext, setAutoPlayNext] = useState(true);
+  const [videoSection, setVideoSection] = useState<"home" | "subscriptions" | "history" | "playlists" | "watchLater" | "liked">("home");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [videoHistory, setVideoHistory] = useState<VideoHistoryEntry[]>([]);
+  const [videoPlaylists, setVideoPlaylists] = useState<VideoPlaylist[]>([]);
+  const [playlistName, setPlaylistName] = useState("");
+  const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+  const [followedCreatorIds, setFollowedCreatorIds] = useState<string[]>([]);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const watchVideoRef = useRef<HTMLVideoElement | null>(null);
   const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
   const qualifiedViewsRef = useRef(new Set<string>());
   const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
+  const historyStorageKey = `nexora:videos:history:${user?.id ?? "guest"}`;
+  const playlistsStorageKey = `nexora:videos:playlists:${user?.id ?? "guest"}`;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setVideoHistory(parseVideoHistory(window.localStorage.getItem(historyStorageKey)));
+    setVideoPlaylists(parseVideoPlaylists(window.localStorage.getItem(playlistsStorageKey)));
+    setActivePlaylistId(null);
+  }, [historyStorageKey, playlistsStorageKey]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(historyStorageKey, JSON.stringify(videoHistory));
+  }, [historyStorageKey, videoHistory]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") window.localStorage.setItem(playlistsStorageKey, JSON.stringify(videoPlaylists));
+  }, [playlistsStorageKey, videoPlaylists]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) { setFollowedCreatorIds([]); return; }
+    void (supabase as any).from("follows").select("following_id").eq("follower_id", user.id).limit(500)
+      .then(({ data, error: followError }: { data: Array<{ following_id: string }> | null; error: unknown }) => {
+        if (active && !followError) setFollowedCreatorIds((data ?? []).map((row) => row.following_id));
+      });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  function recordViewedVideo(postId: string) {
+    setVideoHistory((current) => recordVideoHistory(current, postId));
+  }
+
+  function handlePlayerKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.target instanceof HTMLElement && /^(INPUT|BUTTON|SELECT|TEXTAREA)$/.test(event.target.tagName)) return;
+    const video = watchVideoRef.current;
+    if (!video) return;
+    const key = event.key.toLowerCase();
+    if (key === " " || key === "k") { event.preventDefault(); if (video.paused) void video.play(); else video.pause(); }
+    else if (key === "j" || key === "arrowleft") { event.preventDefault(); video.currentTime = Math.max(0, video.currentTime - 10); }
+    else if (key === "l" || key === "arrowright") { event.preventDefault(); video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); }
+    else if (key === "m") { video.muted = !video.muted; }
+    else if (key === "f") { event.preventDefault(); if (document.fullscreenElement) void document.exitFullscreen(); else void video.parentElement?.requestFullscreen?.(); }
+  }
   useEffect(() => {
     const channel = supabase
       .channel(`videos-engagement-counts-${user?.id ?? "guest"}`)
@@ -168,6 +222,17 @@ function Videos() {
   }, [active, items]);
 
   const currentSearch = { post: requestedPostId, category: requestedCategory, view: requestedView, libraryFilter: requestedLibraryFilter, returnTo };
+  const sectionItems = useMemo(() => {
+    if (videoSection === "subscriptions") return filteredItems.filter((item) => item.user_id && followedCreatorIds.includes(item.user_id));
+    if (videoSection === "history") return videoHistory.map((entry) => itemsById.get(entry.postId)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+    if (videoSection === "watchLater") return filteredItems.filter((item) => saved.includes(item.id));
+    if (videoSection === "liked") return filteredItems.filter((item) => liked.includes(item.id));
+    if (videoSection === "playlists" && activePlaylistId) {
+      const playlist = videoPlaylists.find((entry) => entry.id === activePlaylistId);
+      return (playlist?.postIds ?? []).map((id) => itemsById.get(id)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+    }
+    return filteredItems;
+  }, [videoSection, filteredItems, followedCreatorIds, videoHistory, itemsById, saved, liked, activePlaylistId, videoPlaylists]);
 
   async function updateCategory(nextCategory: string) {
     setCategory(nextCategory);
@@ -181,6 +246,7 @@ function Videos() {
   }
 
   async function openVideo(postId: string) {
+    recordViewedVideo(postId);
     setActiveId(postId);
     await navigate({ to: "/videos", search: mergeVideosSearch(currentSearch, { post: postId }), replace: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -323,9 +389,11 @@ function Videos() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="min-w-0 space-y-4">
           <div className="overflow-hidden rounded-xl bg-black">
-            <div className="aspect-video">
+            <div className="aspect-video" tabIndex={0} onKeyDown={handlePlayerKeyDown} aria-label="Video player. Keyboard shortcuts: Space or K play and pause, J and L seek, M mute, F fullscreen.">
               {active.mediaSrc && (
                 <NexoraVideoPlayer
+                  ref={watchVideoRef}
+                  playbackRate={playbackRate}
                   key={active.id + active.mediaSrc}
                   videoUrl={active.mediaSrc}
                   posterUrl={active.thumbnailSrc}
@@ -359,7 +427,14 @@ function Videos() {
             </div>
           </div>
           <div className="space-y-3">
-            <h1 className="text-lg font-bold leading-snug md:text-xl">{active.caption || "NEXORA Video"}</h1>
+            <div className="flex items-center justify-between gap-3">
+              <h1 className="text-lg font-bold leading-snug md:text-xl">{active.caption || "NEXORA Video"}</h1>
+              <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">Speed
+                <select aria-label="Playback speed" value={playbackRate} onChange={(event) => setPlaybackRate(Number(event.target.value))} className="rounded-lg border bg-background px-2 py-1.5 text-foreground">
+                  {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => <option key={rate} value={rate}>{rate === 1 ? "Normal" : `${rate}×`}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
                 <VideoCreatorFollow ownerId={active.user_id} profile={creatorProfiles[active.user_id ?? ""]} isSelf={user?.id === active.user_id} />
@@ -400,7 +475,22 @@ function Videos() {
   );
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5">
+    <main className="mx-auto max-w-[1600px] space-y-5">
+      <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside aria-label="Video library navigation" className={`hidden lg:block ${sidebarCollapsed ? "w-16" : "w-full"}`}>
+          <div className="sticky top-20 space-y-2 rounded-2xl border bg-card p-2">
+            <button type="button" onClick={() => setSidebarCollapsed((value) => !value)} className="flex h-10 w-full items-center justify-center rounded-xl hover:bg-muted" aria-label={sidebarCollapsed ? "Expand video sidebar" : "Collapse video sidebar"}>{sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}</button>
+            {([
+              ["home", "Home", House], ["subscriptions", "Subscriptions", UsersRound],
+              ["history", "History", Clock3], ["playlists", "Playlists", List],
+              ["watchLater", "Watch later", Clock3], ["liked", "Liked videos", ThumbsUp],
+            ] as const).map(([id, label, Icon]) => <button key={id} type="button" onClick={() => { setVideoSection(id); setActivePlaylistId(null); }} aria-current={videoSection === id ? "page" : undefined} title={sidebarCollapsed ? label : undefined} className={`flex w-full items-center ${sidebarCollapsed ? "justify-center" : "gap-3 px-3"} rounded-xl py-3 text-sm font-medium transition ${videoSection === id ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}><Icon className="h-4 w-4 shrink-0" />{!sidebarCollapsed && <span>{label}</span>}</button>)}
+          </div>
+        </aside>
+        <div className="min-w-0 space-y-5">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto lg:hidden" aria-label="Video library navigation">
+        {(["home", "subscriptions", "history", "playlists", "watchLater", "liked"] as const).map((id) => <button key={id} type="button" onClick={() => { setVideoSection(id); setActivePlaylistId(null); }} aria-pressed={videoSection === id} className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold ${videoSection === id ? "bg-foreground text-background" : "bg-muted"}`}>{({home:"Home",subscriptions:"Subscriptions",history:"History",playlists:"Playlists",watchLater:"Watch later",liked:"Liked videos"})[id]}</button>)}
+      </div>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Play className="h-5 w-5 fill-current" /></span><div><h1 className="text-xl font-black tracking-tight">NEXORA Videos</h1><p className="text-xs text-muted-foreground">Watch what moves you</p></div></div>
         <form className="flex w-full max-w-xl items-center gap-2" role="search" onSubmit={(event) => { event.preventDefault(); setSubmittedSearch(searchText.trim()); }}>
@@ -408,10 +498,20 @@ function Videos() {
           <button type="submit" aria-label="Search videos" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-muted/80"><Search className="h-4 w-4" /></button>
         </form>
       </header>
-      <nav aria-label="Video categories" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+      {videoSection === "home" && <nav aria-label="Video categories" className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
         {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { void updateCategory(label); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
         <Link to="/live" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-semibold hover:bg-muted/80"><Radio className="h-4 w-4 text-red-500" /> Live</Link>
-      </nav>
+      </nav>}
+      {videoSection === "playlists" && <section className="space-y-3 rounded-2xl border bg-card p-4">
+        <div><h2 className="font-bold">Your playlists</h2><p className="text-xs text-muted-foreground">Create collections of videos on this device.</p></div>
+        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); setVideoPlaylists((current) => createVideoPlaylist(current, playlistName)); setPlaylistName(""); }}>
+          <input value={playlistName} onChange={(event) => setPlaylistName(event.target.value)} maxLength={60} placeholder="Playlist name" aria-label="New playlist name" className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm" />
+          <button type="submit" disabled={!playlistName.trim()} className="inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50"><Plus className="h-4 w-4" /> Create</button>
+        </form>
+        <div className="flex flex-wrap gap-2">{videoPlaylists.map((playlist) => <button key={playlist.id} type="button" onClick={() => setActivePlaylistId(playlist.id)} aria-pressed={activePlaylistId === playlist.id} className={`rounded-full px-3 py-2 text-xs font-semibold ${activePlaylistId === playlist.id ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{playlist.name} · {playlist.postIds.length}</button>)}</div>
+        {activePlaylistId && <button type="button" onClick={() => setActivePlaylistId(null)} className="text-xs text-primary">Back to all playlists</button>}
+        {activePlaylistId && <p className="text-xs text-muted-foreground">Open videos below and use “Add to playlist” to build this collection.</p>}
+      </section>}
       {entertainmentMode === "discovery" ? <EntertainmentDiscovery /> : entertainmentMode === "library" ? <FreeEntertainmentLibrary initialCategory={requestedLibraryFilter} returnTo={libraryReturnTo} /> : category === "Comedy" ? <div className="space-y-6"><ComedyHub /><ComedyVideoStream limit={24} title="Latest official comedian uploads" /></div> : category === "Education" ? <EducationDiscovery variant="full" /> : category === "News" ? <WorldNewsPanel variant="full" /> : <>
       {category === "Movies" && <div className="space-y-5"><section aria-label="Entertainment sections" className="grid gap-3 sm:grid-cols-3">
         <button type="button" onClick={() => { void updateCategory("Series & Shows"); }} className="group rounded-2xl border bg-card p-4 text-left transition hover:border-primary hover:bg-primary/5" aria-label="Browse series and shows uploaded by NEXORA users">
@@ -434,11 +534,12 @@ function Videos() {
       {category === "Series & Shows" && <div className="space-y-5"><FreeEntertainmentLibrary initialCategory={requestedLibraryFilter === "All" ? "Episodes" : requestedLibraryFilter ?? "Episodes"} returnTo={libraryReturnTo} /><EntertainmentDiscovery /></div>}
       {category === "Technology" && <TechnologyHub />}
       <SponsoredBoostFeed />
-      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category === "Series & Shows" ? "NEXORA creator series & shows" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{videoSection === "home" ? (submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category) : ({subscriptions:"Subscriptions",history:"Watch history",playlists:videoPlaylists.find((entry) => entry.id === activePlaylistId)?.name ?? "Your playlists",watchLater:"Watch later",liked:"Liked videos"})[videoSection]}</h2><span className="text-xs text-muted-foreground">{sectionItems.length} videos</span></div>
       {loading && <p role="status" className="rounded-xl border p-3 text-sm text-muted-foreground">Loading NEXORA creator videos…</p>}
       {error && <p role="alert" className="rounded-xl border p-3 text-sm text-destructive">{error}</p>}
-      {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {filteredItems.map((item) => <button key={item.id} type="button" onClick={() => void openVideo(item.id)} className="group min-w-0 text-left">
+      {sectionItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {sectionItems.map((item) => <article key={item.id} className="group min-w-0">
+          <button type="button" onClick={() => void openVideo(item.id)} className="block w-full min-w-0 text-left">
           <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
             {item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center gap-2 text-white/70"><Play className="h-8 w-8" /><span className="text-[10px]">Video</span></div>}
             <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">{item.duration_seconds ? `${Math.floor(item.duration_seconds / 60)}:${String(item.duration_seconds % 60).padStart(2, "0")}` : "VIDEO"}</span>
@@ -448,10 +549,18 @@ function Videos() {
             <CreatorAvatar profile={creatorProfiles[item.user_id ?? ""]} userId={item.user_id ?? undefined} />
             <div className="min-w-0 flex-1"><h3 className="line-clamp-2 text-sm font-semibold leading-5">{item.caption || "NEXORA Video"}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{creatorProfiles[item.user_id ?? ""]?.display_name || creatorProfiles[item.user_id ?? ""]?.handle || "NEXORA Creator"}</p><p className="mt-1 text-xs text-muted-foreground">{Number(item.view_count ?? 0).toLocaleString()} views · {formatRelativeTime(item.created_at)}</p></div>
           </div>
-        </button>)}
-      </div> : category === "Home" && !submittedSearch ? <div className="rounded-2xl border border-dashed p-5 text-center sm:p-7"><Video className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><h3 className="text-sm font-bold">No creator-uploaded videos yet</h3><p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">Videos uploaded by NEXORA creators will appear here. You can still explore movies, episodes, comedy and other video categories above.</p><Link to="/create" className="mt-3 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Upload a Video</Link></div> : !loading && <div className="rounded-2xl border py-10 text-center"><Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-semibold">No videos found</h3><p className="mt-1 text-sm text-muted-foreground">Try another search or choose Home to browse all videos.</p><button onClick={() => { setSearchText(""); setSubmittedSearch(""); void updateCategory("Home"); }} className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Show all videos</button></div>}
-      {category === "Home" && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
+          </button>
+          {videoPlaylists.length > 0 && <label className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">Add to playlist
+            <select aria-label={`Add ${item.caption || "video"} to playlist`} defaultValue="" onChange={(event) => { if (event.target.value) setVideoPlaylists((current) => addVideoToPlaylist(current, event.target.value, item.id)); event.target.value = ""; }} className="min-w-0 rounded-lg border bg-background px-2 py-1 text-xs">
+              <option value="">Choose…</option>{videoPlaylists.map((playlist) => <option key={playlist.id} value={playlist.id}>{playlist.name}</option>)}
+            </select>
+          </label>}
+        </article>)}
+      </div> : videoSection === "subscriptions" && !user ? <div className="rounded-xl border p-6 text-center text-sm text-muted-foreground">Sign in to see videos from creators you follow.</div> : videoSection === "subscriptions" ? <div className="rounded-xl border p-6 text-center text-sm text-muted-foreground">Videos from creators you follow will appear here.</div> : category === "Home" && !submittedSearch && videoSection === "home" ? <div className="rounded-2xl border border-dashed p-5 text-center sm:p-7"><Video className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><h3 className="text-sm font-bold">No creator-uploaded videos yet</h3><p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">Videos uploaded by NEXORA creators will appear here. You can still explore movies, episodes, comedy and other video categories above.</p><Link to="/create" className="mt-3 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Upload a Video</Link></div> : !loading && <div className="rounded-2xl border py-10 text-center"><Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-semibold">No videos found</h3><p className="mt-1 text-sm text-muted-foreground">Try another search or choose Home to browse all videos.</p><button onClick={() => { setSearchText(""); setSubmittedSearch(""); void updateCategory("Home"); }} className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Show all videos</button></div>}
+      {category === "Home" && videoSection === "home" && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
       </>}
+        </div>
+      </div>
     </main>
   );
 }
