@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => ({ useSearch: () => ({ post: "" }) }),
+  createFileRoute: () => (_options: Record<string, unknown>) => ({ useSearch: () => ({ post: "" }) }),
   Link: ({ children, to, params, ...props }: any) => (
     <a href={String(to).replace("$userId", params?.userId ?? "")} {...props}>{children}</a>
   ),
