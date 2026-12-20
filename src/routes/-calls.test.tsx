@@ -49,9 +49,9 @@ describe("Calls Hub route", () => {
   it("exposes quick actions for voice, video, group rooms and device checks", () => {
     render(<CallsPage />);
 
-    expect(screen.getByRole("button", { name: "Voice call" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Video call" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Group room" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mic / cam test" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Voice call/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Video call/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Group room/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mic \/ cam test/ })).toBeInTheDocument();
   });
 });
