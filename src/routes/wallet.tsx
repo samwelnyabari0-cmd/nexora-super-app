@@ -4,7 +4,7 @@ import {
   ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell,
   ChevronDown, CircleDollarSign, CreditCard, Gift, History,
   Plus, Send, ShieldCheck, Smartphone, Sparkles,
-  X, Zap,
+  Wallet, X, Zap,
 } from "lucide-react";
 import { PaystackTopUp } from "@/components/nexora/PaystackTopUp";
 import { CreatorPayoutDestinationSettings } from "@/components/nexora/CreatorPayoutDestinationSettings";
