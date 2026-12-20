@@ -5,6 +5,7 @@ import {
   mergeVideosSearch,
   validateVideosSearch,
   VIDEO_CATEGORY_LABELS,
+  matchesVideosSearch,
 } from "@/lib/videos-route-state";
 
 describe("Videos route state", () => {
@@ -82,5 +83,18 @@ describe("optional Technology feeds", () => {
     expect(getOptionalTechnologyFeedError(true, true)).toBe(
       "Technology feeds are temporarily unavailable. Please try again shortly.",
     );
+  });
+});
+
+
+describe("Videos discovery search", () => {
+  it("finds videos by creator display name and handle as well as caption", () => {
+    expect(matchesVideosSearch("samwel", ["Building a mobile app", "Samwel Nyabari", "samwel.nx"])).toBe(true);
+    expect(matchesVideosSearch("mobile", ["Building a mobile app", "Samwel Nyabari", "samwel.nx"])).toBe(true);
+    expect(matchesVideosSearch("unknown", ["Building a mobile app", "Samwel Nyabari", "samwel.nx"])).toBe(false);
+  });
+
+  it("treats an empty search as matching every video", () => {
+    expect(matchesVideosSearch("  ", ["Any creator", "Any caption"])).toBe(true);
   });
 });
