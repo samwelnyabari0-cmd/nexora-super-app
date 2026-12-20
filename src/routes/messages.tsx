@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { CreateGroupDialog } from "@/components/nexora/CreateGroupDialog";
+import { NexoraStories } from "@/components/nexora/NexoraStories";
 import { GroupChat } from "@/components/nexora/GroupChat";
 import { formatMessageTime, getMessageDateLabel, shouldShowDateDivider } from "@/components/nexora/message-format";
+import { applyConversationPreference, normalizeConversationPreferences, sortConversationsByPreference, type ConversationPreference } from "@/lib/message-conversation-preferences";
 import { VoiceNotePlayer } from "@/components/nexora/VoiceNotePlayer";
 import { useChatActivity } from "@/hooks/useChatActivity";
 import { MessageReactions, type MessageReaction, type MessageReactionEmoji } from "@/components/nexora/MessageReactions";
@@ -177,7 +179,8 @@ function Messages() {
   const [channelInbox, setChannelInbox] = useState<ChannelInboxConversation[]>([]);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [inboxSearch, setInboxSearch] = useState("");
-  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups" | "requests" | "hidden">("all");
+  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups" | "requests" | "hidden" | "archived">("all");
+  const [conversationPreferences, setConversationPreferences] = useState<ConversationPreference[]>([]);
   const [requestInbox, setRequestInbox] = useState<DmRequestInboxConversation[]>([]);
   const [sentRequestInbox, setSentRequestInbox] = useState<DmRequestInboxConversation[]>([]);
   const [hiddenInbox, setHiddenInbox] = useState<DmRequestInboxConversation[]>([]);
@@ -283,6 +286,20 @@ function Messages() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    if (!user?.id) { setConversationPreferences([]); return; }
+    let active = true;
+    void (supabase as any).from("message_conversation_preferences")
+      .select("conversation_kind, conversation_id, pinned, muted, archived")
+      .eq("owner_id", user.id)
+      .then(({ data, error }: { data: unknown[] | null; error: unknown }) => {
+        if (!active) return;
+        if (error) { console.error("Message inbox preferences could not be loaded:", error); setConversationPreferences([]); return; }
+        setConversationPreferences(normalizeConversationPreferences(data as any[] | null));
+      });
+    return () => { active = false; };
+  }, [user?.id, refresh]);
   const [recipientPresence, setRecipientPresence] = useState<{
     show_online: boolean;
     show_last_seen: boolean;
@@ -374,6 +391,16 @@ function Messages() {
       window.clearInterval(interval);
     };
   }, [user?.id, recipient, chatLock.status, dmConversationStatus]);
+
+  async function updateConversationPreference(kind: "direct" | "group", conversationId: string, key: "pinned" | "muted" | "archived") {
+    if (!user?.id) return;
+    const current = conversationPreferences.find((item) => item.conversationKind === kind && item.conversationId === conversationId) ?? { conversationKind: kind, conversationId, pinned: false, muted: false, archived: false };
+    const next = applyConversationPreference(current, key, !current[key]);
+    const { error: saveError } = await (supabase as any).from("message_conversation_preferences").upsert({ owner_id: user.id, conversation_kind: kind, conversation_id: conversationId, pinned: next.pinned, muted: next.muted, archived: next.archived, updated_at: new Date().toISOString() }, { onConflict: "owner_id,conversation_kind,conversation_id" });
+    if (saveError) { toast.error("Could not update this conversation."); return; }
+    setConversationPreferences((items) => [...items.filter((item) => !(item.conversationKind === kind && item.conversationId === conversationId)), next]);
+    toast.success(key === "pinned" ? (next.pinned ? "Chat pinned." : "Chat unpinned.") : key === "muted" ? (next.muted ? "Chat muted." : "Chat unmuted.") : (next.archived ? "Chat archived." : "Chat restored."));
+  }
 
   const recipientIsOnline =
     !!recipientPresence?.show_online &&
@@ -1621,13 +1648,14 @@ if (!recipient && !group) {
       unreadCount: item.unreadCount,
       isOnline: item.isOnline,
     })),
-  ].sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime());
+  ];
+  const orderedInbox = sortConversationsByPreference(combinedInbox, conversationPreferences, inboxFilter === "archived" ? "archived" : "active");
 
   const normalizedSearch = inboxSearch.trim().toLowerCase();
   const visibleChannelInbox = channelInbox.filter((channel) =>
     !normalizedSearch || (channel.name + " " + channel.lastMessage).toLowerCase().includes(normalizedSearch)
   );
-  const visibleInbox = combinedInbox.filter((conversation) => {
+  const visibleInbox = orderedInbox.filter((conversation) => {
     if (inboxFilter === "requests" || inboxFilter === "hidden") return false;
     const isGroup = conversation.kind === "group";
     if (inboxFilter === "groups" && !isGroup) return false;
@@ -1641,12 +1669,21 @@ if (!recipient && !group) {
     <main className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-none flex-col overflow-hidden bg-[#0b141a] px-0 py-0 text-[#e9edef]">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#26343b] bg-[#202c33] px-4 py-4 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight text-[#e9edef]">Messages</h1>
-        <CreateGroupDialog
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/calls">Calls</Link></Button>
+          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/profile-settings">Profile</Link></Button>
+          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/settings">Settings</Link></Button>
+          <CreateGroupDialog
           userId={user.id}
           onCreated={(groupId) => {
             void navigate({ to: "/messages", search: { recipient: "", group: groupId, prompt: "", returnTo: "/profile" } });
           }}
-        />
+          />
+        </div>
+      </div>
+
+      <div className="shrink-0 border-b border-[#26343b] bg-[#111b21] px-4 py-3 sm:px-6">
+        <NexoraStories />
       </div>
 
       <div className="shrink-0 space-y-3 border-b border-[#26343b] bg-[#111b21] px-4 py-4 sm:px-6">
@@ -1655,7 +1692,7 @@ if (!recipient && !group) {
           <input value={inboxSearch} onChange={(event) => setInboxSearch(event.target.value)} placeholder="Search messages" aria-label="Search conversations" className="w-full rounded-xl border border-transparent bg-[#202c33] py-3 pl-10 pr-3 text-sm text-[#e9edef] outline-none placeholder:text-[#8696a0] focus:border-[#00a884] focus:ring-2 focus:ring-[#00a884]/20" />
         </div>
         <div className="flex gap-2" role="group" aria-label="Filter conversations">
-          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", "Requests"]] as const).map(([value, label]) => (
+          {([["all", "Chats"], ["unread", "Unread"], ["groups", "Groups"], ["requests", "Requests"], ["archived", "Archived"]] as const).map(([value, label]) => (
             <button key={value} type="button" onClick={() => setInboxFilter(value)} aria-label={value === "all" ? "Chats (Primary)" : label} aria-pressed={inboxFilter === value} className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${inboxFilter === value ? "border-[#00a884] bg-[#005c4b] text-white" : "border-[#34434a] bg-[#202c33] text-[#c3cbd0] hover:bg-[#2a3942]"}`}>
               {label}
               {value === "requests" && requestInbox.length + creatorInquiryInbox.length > 0 && (
@@ -1739,36 +1776,24 @@ if (!recipient && !group) {
               ? { recipient: "", group: conversation.groupId, prompt: "", returnTo: "/profile" }
               : { recipient: conversation.userId, group: "", prompt: "", returnTo: "/profile" };
             return (
-              <Link
-                key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId}
-                to="/messages"
-                search={search}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-[#e9edef] transition hover:bg-[#202c33]"
-              >
-                {conversation.avatarUrl ? (
-                  <img
-                    src={conversation.avatarUrl}
-                    alt=""
-                    className={`h-12 w-12 object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`}
-                  />
-                ) : (
-                  <div className={`flex h-12 w-12 items-center justify-center bg-[#005c4b] font-bold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>
-                    {title.charAt(0).toUpperCase()}
+              <div key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId} className="flex items-center gap-2 rounded-xl px-2 py-2 transition hover:bg-[#202c33]">
+                <Link to="/messages" search={search} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-1 py-1 text-[#e9edef]">
+                  {conversation.avatarUrl ? <img src={conversation.avatarUrl} alt="" className={`h-12 w-12 shrink-0 object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`} /> : <div className={`flex h-12 w-12 shrink-0 items-center justify-center bg-[#005c4b] font-bold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>{title.charAt(0).toUpperCase()}</div>}
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 font-semibold">{title}{!isGroup && conversation.isOnline && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" aria-label="Online" />}</p>
+                    <p className="truncate text-sm text-[#aebac1]">{conversation.lastMessage}</p>
                   </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 font-semibold">{title}{!isGroup && conversation.isOnline && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" aria-label="Online" />}</p>
-                  <p className="truncate text-sm text-[#aebac1]">
-                    {conversation.lastMessage}
-                  </p>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-[11px] text-[#8696a0]">{formatMessageTime(conversation.lastMessageAt)}</span>
+                    {!isGroup && conversation.unreadCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</span>}
+                  </div>
+                </Link>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <button type="button" aria-label={`Toggle pin for ${title}`} title="Pin / unpin" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "pinned")} className={`rounded-lg p-2 hover:bg-[#34434a] ${conversationPreferences.some((item) => item.conversationKind === (isGroup ? "group" : "direct") && item.conversationId === (isGroup ? conversation.groupId : conversation.userId) && item.pinned) ? "text-[#00a884]" : "text-[#8696a0]"}`}>⌖</button>
+                  <button type="button" aria-label={`Toggle mute for ${title}`} title="Mute / unmute" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "muted")} className={`rounded-lg p-2 hover:bg-[#34434a] ${conversationPreferences.some((item) => item.conversationKind === (isGroup ? "group" : "direct") && item.conversationId === (isGroup ? conversation.groupId : conversation.userId) && item.muted) ? "text-[#00a884]" : "text-[#8696a0]"}`}>◖</button>
+                  <button type="button" aria-label={`Toggle archive for ${title}`} title="Archive / restore" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "archived")} className="rounded-lg p-2 text-[#8696a0] hover:bg-[#34434a]">⌑</button>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-[11px] text-[#8696a0]">{formatMessageTime(conversation.lastMessageAt)}</span>
-                  {!isGroup && conversation.unreadCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground" aria-label={`${conversation.unreadCount} unread messages`}>{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</span>
-                  )}
-                </div>
-              </Link>
+              </div>
             );
           })}
         </div>
