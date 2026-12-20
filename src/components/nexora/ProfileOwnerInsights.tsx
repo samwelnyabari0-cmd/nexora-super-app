@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { BarChart3, Eye, Heart, MessageCircle, Share2, Users, TrendingUp } from "lucide-react";
+import { BarChart3, Eye, Heart, Users, TrendingUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { compact } from "@/features/core/data";
 import { summarizeProfileInsights, type ProfilePostCounters } from "@/lib/profile-insights";
