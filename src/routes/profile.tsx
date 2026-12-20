@@ -648,7 +648,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-1 pb-5">
+          <div className="grid grid-cols-3 gap-1.5 pb-5">
             {activeItems.map((post, index) => {
               const isVideo =
                 post.kind === "short" ||
@@ -662,7 +662,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   tabIndex={0}
                   onClick={() => setViewerIndex(index)}
                   onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setViewerIndex(index); } }}
-                  className="group relative aspect-[3/4] overflow-hidden rounded-xl border border-border/70 bg-muted text-left shadow-sm transition hover:border-primary/40"
+                  className="group relative aspect-[4/5] overflow-hidden rounded-xl border border-white/[0.08] bg-[#11121d] text-left shadow-sm transition hover:border-cyan-300/60"
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
                   {post.image ? (
@@ -683,8 +683,16 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                       />
                     )
                   ) : (
-                    <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/40 to-muted p-2 text-center text-xs">
-                      {post.caption || "NEXORA post"}
+                    <div className="relative flex h-full items-center justify-center overflow-hidden bg-gradient-to-br from-violet-950 via-[#14152a] to-cyan-950">
+                      <svg viewBox="0 0 120 150" aria-hidden="true" className="h-full w-full opacity-80">
+                        <defs><linearGradient id="nx-profile-art" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#a855f7" /><stop offset="1" stopColor="#22d3ee" /></linearGradient></defs>
+                        <circle cx="92" cy="28" r="38" fill="url(#nx-profile-art)" opacity=".42" />
+                        <circle cx="18" cy="125" r="52" fill="#ec4899" opacity=".18" />
+                        <path d="M-8 102 C28 42 72 162 132 64 L132 160 L-8 160Z" fill="url(#nx-profile-art)" opacity=".34" />
+                        <path d="M18 74 L60 28 L102 74 L60 120Z" fill="none" stroke="white" strokeOpacity=".58" strokeWidth="1.5" />
+                        <path d="M60 28V120M18 74H102" stroke="white" strokeOpacity=".25" />
+                      </svg>
+                      <span className="absolute bottom-2 left-2 rounded-md bg-black/45 px-2 py-1 text-[8px] font-black tracking-[.2em] text-white/80">NEXORA</span>
                     </div>
                   )}
 
@@ -721,15 +729,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                         {commentCounts[post.id] ?? post.comments.length}
                       </button>
                     </div>
-                    {post.creatorId === "me" && <Link
-                      to="/dashboard"
-                      search={{ postId: post.id }}
-                      onClick={(event) => event.stopPropagation()}
-                      className="absolute right-2 top-2 z-20 inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/75 px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-lg backdrop-blur hover:bg-black"
-                      aria-label="Open insights for this content"
-                    >
-                      <BarChart3 className="h-3 w-3" /> Insights
-                    </Link>}
+
                   </div>
                 </div>
               );
