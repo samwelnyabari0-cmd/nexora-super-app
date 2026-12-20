@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell, ChartNoAxesColumnIncreasing,
+  ArrowDownLeft, ArrowLeft, ArrowUpRight, Bell,
   ChevronDown, CircleDollarSign, CreditCard, Gift, History,
-  Home, LayoutGrid, Plus, Send, ShieldCheck, Smartphone, Sparkles, Wallet,
+  Plus, Send, ShieldCheck, Smartphone, Sparkles,
   X, Zap,
 } from "lucide-react";
 import { PaystackTopUp } from "@/components/nexora/PaystackTopUp";
@@ -145,7 +145,7 @@ function WalletPage() {
     <div className="wallet-shell">
       <header className="wallet-topbar">
         <Link to="/hub" className="wallet-back"><ArrowLeft size={16} /> Tools &amp; Services</Link>
-        <div className="wallet-top-actions"><span className="wallet-online"><i /> Secure</span><span className="wallet-live">LIVE</span><Link to="/notifications" aria-label="Notifications" className="wallet-icon"><Bell size={17}/></Link></div>
+        <div className="wallet-top-actions"><span className="wallet-online"><i /> Secure</span><span className="wallet-live">LIVE</span><button className="wallet-quick-action" onClick={() => setSheet(true)} aria-label="Quick wallet actions"><Plus size={17}/></button><Link to="/notifications" aria-label="Notifications" className="wallet-icon"><Bell size={17}/></Link></div>
       </header>
 
       <section className="wallet-hero">
@@ -211,16 +211,6 @@ function WalletPage() {
         </section>}
       </main>
 
-      <nav className="wallet-bottom-nav" aria-label="Nexora navigation">
-        <Link to="/" className="wallet-bottom-item"><Home size={18}/><span>Home</span></Link>
-        <Link to="/explore" className="wallet-bottom-item"><Sparkles size={18}/><span>Explore</span></Link>
-        <Link to="/messages" className="wallet-bottom-item"><Send size={18}/><span>Messages</span></Link>
-        <button className="wallet-fab" onClick={() => setSheet(true)} aria-label="Quick actions"><Plus size={22}/></button>
-        <Link to="/reels" className="wallet-bottom-item"><ChartNoAxesColumnIncreasing size={18}/><span>Reels</span></Link>
-        <Link to="/hub" className="wallet-bottom-item"><LayoutGrid size={18}/><span>Hub</span></Link>
-        <Link to="/profile" className="wallet-bottom-item"><Wallet size={18}/><span>Profile</span></Link>
-      </nav>
-
       {sheet && <div className="wallet-overlay" onClick={() => setSheet(false)}><section className="wallet-sheet" onClick={e => e.stopPropagation()}><div className="wallet-sheet-handle"/><div className="wallet-modal-head"><b>Quick wallet actions</b><button onClick={() => setSheet(false)} aria-label="Close"><X size={18}/></button></div><button className="wallet-sheet-action" onClick={() => { setSheet(false); openModal("topup"); }}><CreditCard size={18}/> Demo Paystack top-up</button><button className="wallet-sheet-action" onClick={() => { setSheet(false); addDemo({ kind: "earning", amount: 2500, label: "Demo creator earning", status: "completed", reference: `EARN-DEMO-${Date.now()}` }); notify("KES 2,500 demo earning added locally. No real funds were credited."); }}><Zap size={18}/> Add demo +KES 2,500 earning</button><button className="wallet-sheet-action" onClick={() => { setSheet(false); openModal("withdraw"); }}><Smartphone size={18}/> Demo M-Pesa withdrawal</button></section></div>}
 
       {modal && <div className="wallet-overlay" onClick={() => setModal(null)}><section className="wallet-modal" onClick={e => e.stopPropagation()}><div className="wallet-modal-head"><b>{modal === "send" ? "Review P2P transfer" : modal === "withdraw" ? "M-Pesa withdrawal · Demo" : "Paystack top-up · Demo"}</b><button onClick={() => setModal(null)} aria-label="Close"><X size={18}/></button></div><div className="wallet-modal-body">
@@ -236,11 +226,11 @@ function WalletPage() {
 
 const walletCss = `
 .wallet-stage{width:100%;min-height:100dvh;background:#070812;color:#f8fafc;background-image:radial-gradient(circle at 12% 10%,rgba(168,85,247,.18),transparent 42%),radial-gradient(circle at 88% 18%,rgba(16,185,129,.14),transparent 38%),radial-gradient(circle at 50% 95%,rgba(34,211,238,.12),transparent 45%);display:flex;justify-content:center;overflow:hidden;font-family:inherit}
-.wallet-shell{width:100%;height:100dvh;max-width:440px;display:flex;flex-direction:column;overflow:hidden;position:relative;background:#0c0d16;border-left:1px solid rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.05)}
-@media(min-width:520px){.wallet-shell{height:min(96dvh,960px);margin:auto;border:1px solid rgba(255,255,255,.1);border-radius:28px;box-shadow:0 30px 90px #000b}}
+.wallet-shell{box-sizing:border-box;width:100%;height:100dvh;max-width:440px;padding-bottom:calc(52px + env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:hidden;position:relative;background:#0c0d16;border-left:1px solid rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.05)}
+@media(min-width:520px){.wallet-shell{height:min(96dvh,960px);margin:auto;border:1px solid rgba(255,255,255,.1);border-radius:28px;box-shadow:0 30px 90px #000b}}@media(min-width:768px){.wallet-shell{padding-bottom:0}}
 .wallet-topbar{height:54px;flex-shrink:0;padding:0 12px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12;background:#0c0d16ed;z-index:5}
 .wallet-back{display:flex;align-items:center;gap:6px;color:#f8fafc;font-size:12px;font-weight:650;text-decoration:none;padding:6px;border-radius:9px}
-.wallet-top-actions{display:flex;align-items:center;gap:7px}.wallet-online{display:flex;align-items:center;gap:5px;color:#34d399;font-size:10px;border:1px solid #10b98155;background:#10b98118;padding:5px 8px;border-radius:30px}.wallet-online i{width:6px;height:6px;border-radius:50%;background:#34d399}.wallet-live{background:#e11d48;color:white;font-size:9px;font-weight:900;padding:5px 8px;border-radius:30px;letter-spacing:.4px}.wallet-icon{width:30px;height:30px;display:grid;place-items:center;color:white}
+.wallet-top-actions{display:flex;align-items:center;gap:7px}.wallet-quick-action{width:30px;height:30px;display:grid;place-items:center;border:1px solid #a855f755;border-radius:50%;background:#a855f71c;color:#e9d5ff}.wallet-online{display:flex;align-items:center;gap:5px;color:#34d399;font-size:10px;border:1px solid #10b98155;background:#10b98118;padding:5px 8px;border-radius:30px}.wallet-online i{width:6px;height:6px;border-radius:50%;background:#34d399}.wallet-live{background:#e11d48;color:white;font-size:9px;font-weight:900;padding:5px 8px;border-radius:30px;letter-spacing:.4px}.wallet-icon{width:30px;height:30px;display:grid;place-items:center;color:white}
 .wallet-hero{flex-shrink:0;padding:10px 12px 7px;display:flex;flex-direction:column;gap:8px}.wallet-title-line{display:flex;justify-content:space-between;align-items:center;gap:8px}.wallet-eyebrow{font-size:9px;color:#a78bfa;letter-spacing:1.2px;font-weight:800}.wallet-title-line h1{font-size:19px;line-height:1.3;font-weight:850;letter-spacing:-.4px}.wallet-trust{display:flex;align-items:center;gap:4px;color:#cbd5e1;border:1px solid #ffffff25;background:#ffffff09;padding:5px 8px;border-radius:30px;font-size:10px;white-space:nowrap}
 .wallet-payout-card{padding:13px 14px;border-radius:20px;background:radial-gradient(circle at 92% 18%,rgba(16,185,129,.34),transparent 58%),linear-gradient(145deg,#112420,#0f1621 55%,#111322);border:1px solid #10b98148;box-shadow:0 10px 30px #0006;display:flex;flex-direction:column;gap:8px}.wallet-payout-top{display:flex;justify-content:space-between;align-items:center;color:#e2e8f0;font-size:11px;font-weight:700}.wallet-payout-top span:first-child{display:flex;align-items:center;gap:6px}.wallet-currency-tag{background:#ffffff12;border:1px solid #ffffff20;border-radius:20px;padding:3px 8px}.wallet-balance{font-size:28px;font-weight:850;letter-spacing:-.6px;line-height:1.15;text-shadow:0 0 22px #10b98155}.wallet-balance-caption{font-size:10px;color:#a7f3d0}.wallet-mpesa-button{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;padding:10px;border-radius:30px;background:linear-gradient(90deg,#a855f7,#d946ef);color:white;font-size:12px;font-weight:800;box-shadow:0 6px 20px #a855f766}.wallet-payout-foot{border-top:1px solid #ffffff1c;padding-top:8px;display:flex;justify-content:space-between;gap:8px;color:#94a3b8;font-size:10px}.wallet-payout-foot button{color:#fbbf24;font-size:10px;font-weight:700}.wallet-hero-meta{display:flex;justify-content:space-between;gap:8px;color:#94a3b8;font-size:10px}.wallet-hero-meta b{color:#e2e8f0}.wallet-verified{color:#34d399}.wallet-unverified{color:#fbbf24}
 .wallet-tabs{flex-shrink:0;margin:0 12px 7px;padding:4px;border-radius:15px;background:#111322;border:1px solid #ffffff12;display:flex;gap:3px;overflow-x:auto;scrollbar-width:none}.wallet-tabs::-webkit-scrollbar{display:none}.wallet-tabs button{flex:1;min-width:max-content;padding:8px 9px;border-radius:11px;color:#94a3b8;font-size:10px;font-weight:700;white-space:nowrap}.wallet-tabs button.active{background:linear-gradient(135deg,#a855f7,#c026d3);color:white;box-shadow:0 4px 14px #a855f766}
