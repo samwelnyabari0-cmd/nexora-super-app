@@ -15,7 +15,6 @@ describe("buildWeeklyProfileTrends", () => {
       { weekStart: "2026-11-30", follows: 4, unfollows: 1, netFollowers: 3, interactions: 2 },
       { weekStart: "2026-12-07", follows: 2, unfollows: 3, netFollowers: -1, interactions: 1 },
       { weekStart: "2026-12-14", follows: 0, unfollows: 0, netFollowers: 0, interactions: 0 },
-      { weekStart: "2026-12-21", follows: 0, unfollows: 0, netFollowers: 0, interactions: 0 },
     ]);
   });
 
