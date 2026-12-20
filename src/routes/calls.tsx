@@ -54,16 +54,16 @@ function CallsPage() {
   return (
     <div className="mx-auto min-h-[calc(100dvh-5rem)] max-w-5xl space-y-4 overflow-x-hidden bg-[#070a13] px-3 pb-24 pt-3 text-white sm:px-5">
       <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 shadow-[0_8px_30px_rgba(0,0,0,.22)]">
-        <Link to="/settings" className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-white/70 hover:text-white"><ArrowLeft className="h-4 w-4" /> Tools & Settings</Link>
+        <Link to="/hub" className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-white/70 hover:text-white"><ArrowLeft className="h-4 w-4" /> Tools & Services</Link>
         <div className="flex shrink-0 items-center gap-2"><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> CALL HUB</span><span className="rounded-full border border-violet-400/25 bg-violet-400/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-violet-200">LIVE</span></div>
       </div>
       <section className="relative overflow-hidden rounded-[1.6rem] border border-violet-400/20 bg-[radial-gradient(ellipse_at_85%_5%,rgba(34,211,238,.16),transparent_35%),radial-gradient(ellipse_at_5%_100%,rgba(139,92,246,.24),transparent_45%),linear-gradient(135deg,#11152a,#090d18_65%,#101b29)] p-4 shadow-[0_18px_55px_rgba(0,0,0,.35)] sm:p-6">
         <div className="relative z-10 flex items-start justify-between gap-3"><div><p className="mb-2 inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[.2em] text-cyan-200"><Sparkles className="h-3.5 w-3.5" /> NEXORA COMMUNICATIONS</p><h1 className="text-2xl font-black tracking-tight sm:text-3xl">Calls <span className="text-cyan-300">Hub</span></h1><p className="mt-1.5 max-w-md text-xs leading-5 text-slate-300 sm:text-sm">Your people, one tap away. Voice, video and group rooms in one place.</p></div><div className="hidden h-14 w-14 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200 sm:flex"><Radio className="h-7 w-7" /></div></div>
         <div className="relative z-10 mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3.5 py-2 text-xs font-semibold text-emerald-100"><Phone className="h-4 w-4" /> Voice Call</a>
-          <a href="#call-contacts" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-300/30 bg-sky-400/15 px-3.5 py-2 text-xs font-semibold text-sky-100"><Video className="h-4 w-4" /> Video Call</a>
-          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/15 px-3.5 py-2 text-xs font-semibold text-violet-100"><Users className="h-4 w-4" /> Group Room</a>
-          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/15 px-3.5 py-2 text-xs font-semibold text-cyan-100"><Mic className="h-4 w-4" /> Mic / Cam Test</a>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3.5 py-2 text-xs font-semibold text-emerald-100"><Phone className="h-4 w-4" /> Voice Call</button>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-300/30 bg-sky-400/15 px-3.5 py-2 text-xs font-semibold text-sky-100"><Video className="h-4 w-4" /> Video Call</button>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "rooms" }))} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/15 px-3.5 py-2 text-xs font-semibold text-violet-100"><Users className="h-4 w-4" /> Group Room</button>
+          <button type="button" onClick={() => document.getElementById("call-device-test")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/15 px-3.5 py-2 text-xs font-semibold text-cyan-100"><Mic className="h-4 w-4" /> Mic / Cam Test</button>
         </div>
       </section>
 
@@ -200,6 +200,13 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
   }, [userId]);
 
   useEffect(() => {
+    const handleQuickTab = (event: Event) => {
+      const tab = (event as CustomEvent<"contacts" | "rooms">).detail;
+      if (tab !== "contacts" && tab !== "rooms") return;
+      setActiveTab(tab);
+      window.setTimeout(() => document.getElementById("call-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }), 0);
+    };
+    window.addEventListener("nexora:calls-tab", handleQuickTab);
     void load();
     const poll = window.setInterval(() => {
       if (document.visibilityState === "visible") void load();
@@ -218,6 +225,7 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
       )
       .subscribe();
     return () => {
+      window.removeEventListener("nexora:calls-tab", handleQuickTab);
       window.clearInterval(poll);
       void supabase.removeChannel(ch);
     };
@@ -355,6 +363,8 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
           { label: "Active call", value: activeCallBusy ? "1" : "0", icon: Radio },
         ].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-[#101625]/90 p-3 shadow-lg"><div className="flex items-center justify-between text-white/45"><span className="text-[10px]">{item.label}</span><item.icon className="h-3.5 w-3.5 text-cyan-300" /></div><p className="mt-1 text-xl font-bold text-white">{item.value}</p></div>)}
       </div>
+
+      <section id="call-notifications" className="rounded-2xl border border-cyan-300/15 bg-[#101625]/90 p-3"><CallNotificationSettings userId={userId} /></section>
 
       <div id="call-tabs" className="rounded-2xl border border-white/10 bg-[#101625]/90 p-1.5 shadow-xl">
         <div className="grid grid-cols-4 gap-1">
