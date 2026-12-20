@@ -79,7 +79,7 @@ function WalletPage() {
 
   const realBalance = currency === "KES" ? creatorBalance.available : walletRows.filter(r => r.currency === currency).reduce((s, r) => s + (r.kind === "in" ? r.amount : -r.amount), 0);
   const realPending = currency === "KES" ? creatorBalance.pending : 0;
-  const demoNet = demo.filter(x => x.status === "completed").reduce((s, x) => s + (x.kind === "topup" || x.kind === "earning" ? x.amount : -x.amount), 0);
+  const demoNet = demo.filter(x => x.status !== "cancelled").reduce((s, x) => s + (x.kind === "topup" || x.kind === "earning" ? (x.status === "completed" ? x.amount : 0) : -x.amount), 0);
   const totalBalance = realBalance + (currency === "KES" ? demoNet : 0);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const chart = useMemo(() => Array.from({ length: 7 }, (_, i) => {
