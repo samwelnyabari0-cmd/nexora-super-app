@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallInvite } from "@/components/nexora/CallSession";
-import { Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, Clock3, ContactRound, Link2, Radio, RotateCw, ArrowLeft, Sparkles } from "lucide-react";
+import { Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, RotateCw, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -337,15 +337,6 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
         {([["recents", "Recents"], ["contacts", "Contacts"], ["invite", "Invite"], ["rooms", "Rooms"]] as const).map(([key, title]) => <button key={key} type="button" onClick={() => setActiveTab(key)} aria-pressed={activeTab === key} className={`h-10 rounded-[13px] border text-[13px] font-bold transition-colors ${activeTab === key ? "border-indigo-300/70 bg-indigo-500/25 text-white" : "border-transparent text-[#a6a3c4] hover:bg-white/5"}`}>{title}</button>)}
       </div>
       {activeTab === "recents" && <div className="rounded-[22px] border border-violet-300/20 bg-[#130e22]/95 p-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
-        {[
-          { label: "Call history", value: recentCalls.length, icon: Clock3, tone: "border-violet-300/15 bg-violet-400/10 text-violet-200" },
-          { label: "Connected people", value: accepted.length, icon: ContactRound, tone: "border-emerald-300/15 bg-emerald-400/10 text-emerald-200" },
-          { label: "Requests", value: incomingReq.length, icon: BellRing, tone: "border-amber-300/15 bg-amber-400/10 text-amber-200" },
-          { label: "Active call", value: activeCallBusy ? "1" : "0", icon: Radio, tone: "border-cyan-300/15 bg-cyan-400/10 text-cyan-200" },
-        ].map((item) => <div key={item.label} className={"rounded-2xl border p-3 shadow-[0_10px_30px_rgba(0,0,0,.18)] " + item.tone}><div className="flex items-center justify-between gap-2"><span className="text-[10px] font-medium opacity-75">{item.label}</span><item.icon className="h-4 w-4" /></div><p className="mt-2 text-2xl font-black text-white">{item.value}</p></div>)}
-      </div>
-
       {activeTab === "recents" && <section className="space-y-3">
         <div className="flex items-center justify-between gap-2"><div><h2 className="text-sm font-bold text-white">Call activity</h2><p className="text-[11px] text-slate-400">Your latest incoming and outgoing calls</p></div><span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] text-slate-300">{recentCalls.length} total</span></div>
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
