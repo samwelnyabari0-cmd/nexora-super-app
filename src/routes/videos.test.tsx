@@ -33,11 +33,11 @@ describe("Videos route state", () => {
   it("keeps all supported Videos categories available", () => {
     expect(VIDEO_CATEGORY_LABELS).toEqual([
       "Home",
-      "Movies",
-      "Series & Shows",
       "Music",
       "Gaming",
       "Sports",
+      "Movies",
+      "Series & Shows",
       "Education",
       "News",
       "Technology",
