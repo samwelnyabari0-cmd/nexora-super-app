@@ -1,5 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@tanstack/react-router", async () => {
+  const React = await import("react");
+  return {
+    Link: ({ to, ...props }: { to: string; [key: string]: any }) => React.createElement("a", { ...props, href: to }),
+  };
+});
 import { MessagesInboxToolbar, type MessagesInboxToolbarProps } from "./MessagesInboxToolbar";
 
 function setup(overrides: Partial<MessagesInboxToolbarProps> = {}) {
