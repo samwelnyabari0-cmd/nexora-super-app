@@ -6,9 +6,7 @@ type PlaybackCoordinatorOptions = {
   reducedMotionQuery?: MediaQueryList | null;
 };
 
-export function createFeedVideoPlaybackCoordinator(
-  options: PlaybackCoordinatorOptions = {},
-) {
+export function createFeedVideoPlaybackCoordinator(options: PlaybackCoordinatorOptions = {}) {
   const entries = new Map<HTMLVideoElement, VideoEntry>();
   let activeVideo: HTMLVideoElement | null = null;
   let reducedMotion = false;
@@ -136,14 +134,9 @@ const feedVideoPlayback = createFeedVideoPlaybackCoordinator(
 
 export const registerFeedVideo = (video: HTMLVideoElement, muted = true) =>
   feedVideoPlayback.register(video, muted);
-export const updateFeedVideoVisibility = (
-  video: HTMLVideoElement,
-  ratio: number,
-  muted = true,
-) => feedVideoPlayback.updateVisibility(video, ratio, muted);
+export const updateFeedVideoVisibility = (video: HTMLVideoElement, ratio: number, muted = true) =>
+  feedVideoPlayback.updateVisibility(video, ratio, muted);
 export const setFeedVideoReducedMotion = (value: boolean) =>
   feedVideoPlayback.setReducedMotion(value);
-export const requestFeedVideoPlayback = (
-  video: HTMLVideoElement,
-  muted = true,
-) => feedVideoPlayback.requestPlayback(video, muted);
+export const requestFeedVideoPlayback = (video: HTMLVideoElement, muted = true) =>
+  feedVideoPlayback.requestPlayback(video, muted);
