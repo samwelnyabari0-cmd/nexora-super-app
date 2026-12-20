@@ -411,7 +411,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {!activeConversation && !isPublicProfile && path !== "/messages" && (
+      {!activeConversation && !isProfileHub && !isPublicProfile && path !== "/messages" && (
       <>
       {/* Top bar */}
       <header className="glass sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 md:px-6">
