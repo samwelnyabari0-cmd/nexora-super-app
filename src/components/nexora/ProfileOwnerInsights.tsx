@@ -110,6 +110,7 @@ export function ProfileOwnerInsights({ profileId, followers }: { profileId: stri
     { label: "Post views", value: compact(summary.views), Icon: Eye },
     { label: "Interactions", value: compact(summary.engagements), Icon: Heart },
   ];
+  const maxWeeklyInteractions = Math.max(1, ...weeklyTrends.map((week) => week.interactions));
 
   return <section aria-label="Your profile insights" className="rounded-2xl border border-primary/15 bg-gradient-to-br from-violet-500/[0.09] via-card to-cyan-500/[0.05] p-3 shadow-sm">
     <div className="mb-3 flex items-center justify-between gap-2">
@@ -129,8 +130,9 @@ export function ProfileOwnerInsights({ profileId, followers }: { profileId: stri
         : weeklyTrends.length ? <div className="space-y-2.5">
           {weeklyTrends.map((week) => {
             const totalFollowEvents = week.follows + week.unfollows;
-            const followWidth = Math.min(100, totalFollowEvents * 12);
-            const interactionWidth = Math.min(100, week.interactions * 8);
+            const followWidth = totalFollowEvents ? (week.follows / totalFollowEvents) * 100 : 0;
+            const unfollowWidth = totalFollowEvents ? (week.unfollows / totalFollowEvents) * 100 : 0;
+            const interactionWidth = (week.interactions / maxWeeklyInteractions) * 100;
             return <div key={week.weekStart} className="rounded-lg bg-background/65 px-2.5 py-2">
               <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
                 <span className="font-medium text-foreground">{new Date(week.weekStart + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} week</span>
@@ -138,7 +140,7 @@ export function ProfileOwnerInsights({ profileId, followers }: { profileId: stri
               </div>
               <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
                 <div className="h-full bg-emerald-500" style={{ width: followWidth + "%" }} />
-                <div className="h-full bg-rose-400" style={{ width: Math.min(100 - followWidth, week.unfollows * 12) + "%" }} />
+                <div className="h-full bg-rose-400" style={{ width: unfollowWidth + "%" }} />
               </div>
               <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
                 <span>{week.follows} follows · {week.unfollows} unfollows</span>
