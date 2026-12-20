@@ -63,3 +63,10 @@ export function getOptionalTechnologyFeedError(storiesFailed: boolean, videosFai
   if (videosFailed) return "Technology videos are temporarily unavailable.";
   return "";
 }
+
+
+export function matchesVideosSearch(query: string, fields: Array<string | null | undefined>): boolean {
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  if (!normalizedQuery) return true;
+  return fields.some((field) => field?.toLocaleLowerCase().includes(normalizedQuery) ?? false);
+}

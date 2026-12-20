@@ -25,7 +25,7 @@ import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentL
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
-import { createVideosPlaybackSession, mergeVideosSearch, validateVideosSearch, VIDEO_CATEGORY_LABELS, getOptionalTechnologyFeedError } from "@/lib/videos-route-state";
+import { createVideosPlaybackSession, mergeVideosSearch, validateVideosSearch, VIDEO_CATEGORY_LABELS, getOptionalTechnologyFeedError, matchesVideosSearch } from "@/lib/videos-route-state";
 
 const categories = [
   { label: "Home", icon: House, terms: [] as string[] },
@@ -147,10 +147,11 @@ function Videos() {
   const selectedCategory = categories.find((entry) => entry.label === category);
   const filteredItems = useMemo(() => items.filter((item) => {
     const text = (item.caption ?? "").toLowerCase();
-    const matchesSearch = !normalizedSearch || text.includes(normalizedSearch);
+    const creator = creatorProfiles[item.user_id ?? ""];
+    const matchesSearch = matchesVideosSearch(normalizedSearch, [item.caption, creator?.display_name, creator?.handle]);
     const matchesCategory = !selectedCategory || selectedCategory.terms.length === 0 || selectedCategory.terms.some((term) => text.includes(term));
     return matchesSearch && matchesCategory;
-  }), [items, normalizedSearch, selectedCategory]);
+  }), [items, normalizedSearch, selectedCategory, creatorProfiles]);
 
   const recommendations = useMemo(() => {
     if (!active) return [];
@@ -402,8 +403,8 @@ function Videos() {
     <main className="mx-auto max-w-7xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2"><span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Play className="h-5 w-5 fill-current" /></span><div><h1 className="text-xl font-black tracking-tight">NEXORA Videos</h1><p className="text-xs text-muted-foreground">Watch what moves you</p></div></div>
-        <form className="flex w-full max-w-xl items-center gap-2" onSubmit={(event) => { event.preventDefault(); setSubmittedSearch(searchText); }}>
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border bg-muted/40 px-4 py-2.5"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="sr-only">Search videos</span><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search videos" className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>
+        <form className="flex w-full max-w-xl items-center gap-2" role="search" onSubmit={(event) => { event.preventDefault(); setSubmittedSearch(searchText.trim()); }}>
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border bg-muted/40 px-4 py-2.5"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="sr-only">Search videos and creators</span><input value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search videos and creators" aria-label="Search videos and creators" className="min-w-0 flex-1 bg-transparent text-sm outline-none" />{searchText && <button type="button" onClick={() => { setSearchText(""); setSubmittedSearch(""); }} aria-label="Clear video search" className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"><span aria-hidden="true">×</span></button>}</label>
           <button type="submit" aria-label="Search videos" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted hover:bg-muted/80"><Search className="h-4 w-4" /></button>
         </form>
       </header>
@@ -436,7 +437,7 @@ function Videos() {
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{submittedSearch ? `Search results for “${submittedSearch}”` : category === "Home" ? "Recommended videos" : category === "Series & Shows" ? "NEXORA creator series & shows" : category}</h2><span className="text-xs text-muted-foreground">{filteredItems.length} videos</span></div>
       {loading && <p role="status" className="rounded-xl border p-3 text-sm text-muted-foreground">Loading NEXORA creator videos…</p>}
       {error && <p role="alert" className="rounded-xl border p-3 text-sm text-destructive">{error}</p>}
-      {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+      {filteredItems.length ? <div className="grid gap-x-4 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {filteredItems.map((item) => <button key={item.id} type="button" onClick={() => void openVideo(item.id)} className="group min-w-0 text-left">
           <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
             {item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center gap-2 text-white/70"><Play className="h-8 w-8" /><span className="text-[10px]">Video</span></div>}
@@ -448,7 +449,7 @@ function Videos() {
             <div className="min-w-0 flex-1"><h3 className="line-clamp-2 text-sm font-semibold leading-5">{item.caption || "NEXORA Video"}</h3><p className="mt-1 truncate text-xs text-muted-foreground">{creatorProfiles[item.user_id ?? ""]?.display_name || creatorProfiles[item.user_id ?? ""]?.handle || "NEXORA Creator"}</p><p className="mt-1 text-xs text-muted-foreground">{Number(item.view_count ?? 0).toLocaleString()} views · {formatRelativeTime(item.created_at)}</p></div>
           </div>
         </button>)}
-      </div> : category === "Home" && !submittedSearch ? <div className="rounded-2xl border border-dashed p-5 text-center sm:p-7"><Video className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><h3 className="text-sm font-bold">No creator-uploaded videos yet</h3><p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">Videos uploaded by NEXORA creators will appear here. You can still explore movies, episodes, comedy and other video categories above.</p><Link to="/create" className="mt-3 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Upload a Video</Link></div> : !loading && <div className="rounded-2xl border py-10 text-center"><Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-semibold">No videos found</h3><p className="mt-1 text-sm text-muted-foreground">Try another search or choose Home to browse all videos.</p><button onClick={() => { setSearchText(""); setSubmittedSearch(""); setCategory("Home"); }} className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Show all videos</button></div>}
+      </div> : category === "Home" && !submittedSearch ? <div className="rounded-2xl border border-dashed p-5 text-center sm:p-7"><Video className="mx-auto mb-2 h-8 w-8 text-muted-foreground" /><h3 className="text-sm font-bold">No creator-uploaded videos yet</h3><p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">Videos uploaded by NEXORA creators will appear here. You can still explore movies, episodes, comedy and other video categories above.</p><Link to="/create" className="mt-3 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Upload a Video</Link></div> : !loading && <div className="rounded-2xl border py-10 text-center"><Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-semibold">No videos found</h3><p className="mt-1 text-sm text-muted-foreground">Try another search or choose Home to browse all videos.</p><button onClick={() => { setSearchText(""); setSubmittedSearch(""); void updateCategory("Home"); }} className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Show all videos</button></div>}
       {category === "Home" && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
       </>}
     </main>
