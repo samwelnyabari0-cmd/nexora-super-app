@@ -496,7 +496,11 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           ) : (
             <div className="grid min-h-48 w-full place-items-center text-xs text-muted-foreground">Video preview</div>
           )}
-          <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5">\n            <button type="button" onClick={() => setPlaybackRate((rate) => rate === 1 ? 1.5 : 1)} aria-label="Change playback speed" className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur"><Gauge className="h-3.5 w-3.5" />{playbackRate}×</button>\n            {post.kind === "short" && <span className="rounded-full border border-white/20 bg-black/55 px-2.5 py-1.5 text-[10px] font-bold text-white">REEL</span>}\n          </div>\n          <button type="button" onClick={() => setVideoMuted((muted) => !muted)}
+          <div className="absolute left-3 top-3 z-10 flex items-center gap-1.5">
+            <button type="button" onClick={() => setPlaybackRate((rate) => rate === 1 ? 1.5 : 1)} aria-label="Change playback speed" className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-2.5 py-1.5 text-[11px] font-semibold text-white backdrop-blur"><Gauge className="h-3.5 w-3.5" />{playbackRate}×</button>
+            {post.kind === "short" && <span className="rounded-full border border-white/20 bg-black/55 px-2.5 py-1.5 text-[10px] font-bold text-white">REEL</span>}
+          </div>
+          <button type="button" onClick={() => setVideoMuted((muted) => !muted)}
             aria-label={videoMuted ? "Unmute video" : "Mute video"}
             className="feed-video-mute-control absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full border border-white/30 bg-black/75 text-white shadow-lg backdrop-blur focus-visible:ring-2 focus-visible:ring-white">
             {videoMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
@@ -553,7 +557,14 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           ))}
         </div>
       </div>
-      <Dialog open={photoInspectOpen} onOpenChange={setPhotoInspectOpen}>\n        <DialogContent className="max-h-[94dvh] w-[calc(100%-1rem)] max-w-6xl overflow-hidden border-white/10 bg-black/95 p-2">\n          <DialogTitle className="sr-only">Photo preview</DialogTitle>\n          <img src={displayedMediaSource} alt={post.caption || "Uploaded photo"} className="max-h-[88dvh] w-full rounded-xl object-contain" />\n          <div className="flex justify-end px-2 pb-1"><Button variant="outline" size="sm" onClick={() => { void navigator.clipboard?.writeText(post.caption || "").then(() => toast.success("Caption copied."), () => toast.error("Could not copy caption.")); }}><Copy className="mr-2 h-4 w-4" />Copy caption</Button></div>\n        </DialogContent>\n      </Dialog>\n      <Dialog open={showComments} onOpenChange={setShowComments}>
+      <Dialog open={photoInspectOpen} onOpenChange={setPhotoInspectOpen}>
+        <DialogContent className="max-h-[94dvh] w-[calc(100%-1rem)] max-w-6xl overflow-hidden border-white/10 bg-black/95 p-2">
+          <DialogTitle className="sr-only">Photo preview</DialogTitle>
+          <img src={displayedMediaSource} alt={post.caption || "Uploaded photo"} className="max-h-[88dvh] w-full rounded-xl object-contain" />
+          <div className="flex justify-end px-2 pb-1"><Button variant="outline" size="sm" onClick={() => { if (!navigator.clipboard?.writeText) { toast.error("Clipboard access is unavailable."); return; } void navigator.clipboard.writeText(post.caption || "").then(() => toast.success("Caption copied."), () => toast.error("Could not copy caption.")); }}><Copy className="mr-2 h-4 w-4" />Copy caption</Button></div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={showComments} onOpenChange={setShowComments}>
         <DialogContent className="flex max-h-[88svh] w-[calc(100%-1.5rem)] max-w-xl flex-col gap-0 overflow-hidden p-0">
           <div className="shrink-0 border-b px-5 py-4">
             <DialogTitle>Comments</DialogTitle>
@@ -673,6 +684,7 @@ function Action({
   count,
   active,
   disabled,
+  tone = "default",
 }: {
   children: React.ReactNode;
   label: string;
@@ -680,6 +692,7 @@ function Action({
   count: number;
   active?: boolean;
   disabled?: boolean;
+  tone?: "default" | "like" | "comment" | "share";
 }) {
   return (
     <button
