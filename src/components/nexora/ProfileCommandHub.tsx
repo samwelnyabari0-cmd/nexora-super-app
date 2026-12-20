@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { NexoraMark } from "@/components/nexora/NexoraMark";
 import {
-  Bell, Clapperboard, Compass, Grid3X3, Home, MessageCircle, PlusSquare,
+  Bell, Clapperboard, Compass, Home, MessageCircle, PlusSquare,
   Radio, Settings, UserRound, Video,
 } from "lucide-react";
 
@@ -60,7 +61,7 @@ export function ProfileCommandHub({
     >
       <header className="z-30 flex h-[54px] shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#0a0a12]/90 px-3 backdrop-blur-xl">
         <Link to="/" aria-label="NEXORA home" className="flex items-center gap-2 text-sm font-black tracking-[.12em]">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-fuchsia-500 via-violet-500 to-cyan-400 text-base shadow-[0_0_14px_rgba(168,85,247,.45)]">N</span>
+          <NexoraMark className="h-7 w-7 rounded-lg shadow-[0_0_14px_rgba(168,85,247,.45)]" />
           NEXORA
         </Link>
         <div className="flex items-center gap-1.5">
