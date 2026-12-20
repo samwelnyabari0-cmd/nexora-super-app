@@ -481,7 +481,7 @@ function Videos() {
 
   return (
     <main className="mx-auto max-w-[1600px] space-y-5">
-      <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <div className={`grid gap-5 ${sidebarCollapsed ? "lg:grid-cols-[76px_minmax(0,1fr)]" : "lg:grid-cols-[220px_minmax(0,1fr)]"}`}>
         <aside aria-label="Video library navigation" className={`hidden lg:block ${sidebarCollapsed ? "w-16" : "w-full"}`}>
           <div className="sticky top-20 space-y-2 rounded-2xl border bg-card p-2">
             <button type="button" onClick={() => setSidebarCollapsed((value) => !value)} className="flex h-10 w-full items-center justify-center rounded-xl hover:bg-muted" aria-label={sidebarCollapsed ? "Expand video sidebar" : "Collapse video sidebar"}>{sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}</button>
