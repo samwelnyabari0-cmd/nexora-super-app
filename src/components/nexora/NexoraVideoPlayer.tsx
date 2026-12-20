@@ -27,6 +27,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     const [ended, setEnded] = useState(false);
     const [failed, setFailed] = useState(false);
     const [playBlocked, setPlayBlocked] = useState(false);
+    const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
     const currentMuted = controlledMuted ?? localMuted;
 
     const attachRef = (element: HTMLVideoElement | null) => {
@@ -65,13 +66,22 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     }, [videoUrl]);
 
     useEffect(() => {
+      const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+      if (!media) return;
+      const update = () => setPrefersReducedMotion(media.matches);
+      update();
+      media.addEventListener?.("change", update);
+      return () => media.removeEventListener?.("change", update);
+    }, []);
+
+    useEffect(() => {
       const video = localRef.current;
       if (!video) return;
-      if (!isActive || document.visibilityState === "hidden") {
+      if (!isActive || document.visibilityState === "hidden" || prefersReducedMotion) {
         attemptRef.current++;
         video.pause();
-      } else if (autoPlay) attemptPlay();
-    }, [isActive, autoPlay, attemptPlay, videoUrl]);
+      } else if (autoPlay && !prefersReducedMotion) attemptPlay();
+    }, [isActive, autoPlay, attemptPlay, videoUrl, prefersReducedMotion]);
 
     useEffect(() => {
       if (localRef.current) localRef.current.muted = currentMuted;
@@ -86,7 +96,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       };
       document.addEventListener("visibilitychange", syncVisibility);
       return () => document.removeEventListener("visibilitychange", syncVisibility);
-    }, [isActive, autoPlay, attemptPlay]);
+    }, [isActive, autoPlay, attemptPlay, prefersReducedMotion]);
 
     useEffect(() => () => {
       attemptRef.current++;
