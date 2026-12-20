@@ -1733,6 +1733,7 @@ if (!recipient && !group) {
         .messages-theme-root .messages-scroll-body::-webkit-scrollbar { width:4px; }
         .messages-theme-root .messages-scroll-body::-webkit-scrollbar-thumb { background:rgba(139,92,246,.45);border-radius:999px; }
       `}</style>
+      <div className="messages-scroll-body min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
       <MessagesInboxToolbar
         messagesTheme={messagesTheme}
         onToggleTheme={toggleMessagesTheme}
@@ -1774,7 +1775,7 @@ if (!recipient && !group) {
         </section>
       )}
       </MessagesInboxToolbar>
-      <div className="messages-scroll-body min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[14px] pb-6 pt-0">
+      <div className="px-[14px] pb-6 pt-0">
       {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && visibleChannelInbox[0] && (
         <section className="mt-3 flex min-h-[52px] items-center justify-between gap-3 rounded-t-[18px] border border-violet-400/20 bg-violet-700/20 px-3.5 py-3" aria-label="Featured broadcast channel">
           <Link to="/channels/$channelId" params={{ channelId: visibleChannelInbox[0].channelId }} className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-[#f8fafc]">
@@ -1877,6 +1878,7 @@ if (!recipient && !group) {
           })}
         </div>
       )}
+      </div>
       </div>
     </main>
   );
