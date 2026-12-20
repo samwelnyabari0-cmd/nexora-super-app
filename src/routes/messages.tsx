@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { CreateGroupDialog } from "@/components/nexora/CreateGroupDialog";
 import { NexoraStories } from "@/components/nexora/NexoraStories";
 import { MessagesInboxToolbar } from "@/components/nexora/MessagesInboxToolbar";
+import { MessagesConversationPreview } from "@/components/nexora/MessagesConversationPreview";
 import { GroupChat } from "@/components/nexora/GroupChat";
 import { formatMessageTime, getMessageDateLabel, shouldShowDateDivider } from "@/components/nexora/message-format";
 import { applyConversationPreference, normalizeConversationPreferences, sortConversationsByPreference, type ConversationPreference } from "@/lib/message-conversation-preferences";
@@ -1836,15 +1837,15 @@ if (!recipient && !group) {
             return (
               <div key={isGroup ? "group-" + conversation.groupId : "direct-" + conversation.userId} className="flex items-center gap-2 rounded-xl border-b border-[#26343b]/60 px-2 py-2.5 transition last:border-b-0 hover:bg-[#202c33]">
                 <Link to="/messages" search={search} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 text-[#e9edef]">
-                  {conversation.avatarUrl ? <img src={conversation.avatarUrl} alt="" className={`h-11 w-11 shrink-0 object-cover ring-1 ring-white/10 ${isGroup ? "rounded-2xl" : "rounded-full"}`} /> : <div className={`flex h-11 w-11 shrink-0 items-center justify-center bg-[#005c4b] font-bold text-white ${isGroup ? "rounded-2xl" : "rounded-full"}`}>{title.charAt(0).toUpperCase()}</div>}
-                  <div className="min-w-0 flex-1">
-                    <p className="flex min-w-0 items-center gap-2 truncate text-sm font-semibold">{title}{!isGroup && conversation.isOnline && <span className="h-2 w-2 shrink-0 rounded-full bg-green-500" aria-label="Online" />}</p>
-                    <p className="truncate text-xs text-[#aebac1]">{conversation.lastMessage}</p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-[10px] text-[#8696a0]">{formatMessageTime(conversation.lastMessageAt)}</span>
-                    {!isGroup && conversation.unreadCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-primary-foreground">{conversation.unreadCount > 99 ? "99+" : conversation.unreadCount}</span>}
-                  </div>
+                  <MessagesConversationPreview
+                    title={title}
+                    avatarUrl={conversation.avatarUrl}
+                    isGroup={isGroup}
+                    isOnline={!isGroup && conversation.isOnline}
+                    lastMessage={conversation.lastMessage}
+                    lastMessageTime={formatMessageTime(conversation.lastMessageAt)}
+                    unreadCount={isGroup ? 0 : conversation.unreadCount}
+                  />
                 </Link>
                 <div className="flex shrink-0 items-center gap-0 sm:gap-0.5">
                   <button type="button" aria-label={`Toggle pin for ${title}`} title="Pin / unpin" onClick={() => void updateConversationPreference(isGroup ? "group" : "direct", isGroup ? conversation.groupId : conversation.userId, "pinned")} className={`rounded-lg p-1.5 hover:bg-[#34434a] ${conversationPreferences.some((item) => item.conversationKind === (isGroup ? "group" : "direct") && item.conversationId === (isGroup ? conversation.groupId : conversation.userId) && item.pinned) ? "text-[#00a884]" : "text-[#8696a0]"}`}><Pin className="h-4 w-4" /></button>
