@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { CreateGroupDialog } from "@/components/nexora/CreateGroupDialog";
+import { NexoraStories } from "@/components/nexora/NexoraStories";
 import { GroupChat } from "@/components/nexora/GroupChat";
 import { formatMessageTime, getMessageDateLabel, shouldShowDateDivider } from "@/components/nexora/message-format";
 import { applyConversationPreference, normalizeConversationPreferences, sortConversationsByPreference, type ConversationPreference } from "@/lib/message-conversation-preferences";
@@ -1668,12 +1669,21 @@ if (!recipient && !group) {
     <main className="mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-none flex-col overflow-hidden bg-[#0b141a] px-0 py-0 text-[#e9edef]">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#26343b] bg-[#202c33] px-4 py-4 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight text-[#e9edef]">Messages</h1>
-        <CreateGroupDialog
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/calls">Calls</Link></Button>
+          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/profile-settings">Profile</Link></Button>
+          <Button asChild type="button" size="sm" variant="outline" className="border-[#34434a] bg-[#202c33] text-[#e9edef]"><Link to="/settings">Settings</Link></Button>
+          <CreateGroupDialog
           userId={user.id}
           onCreated={(groupId) => {
             void navigate({ to: "/messages", search: { recipient: "", group: groupId, prompt: "", returnTo: "/profile" } });
           }}
-        />
+          />
+        </div>
+      </div>
+
+      <div className="shrink-0 border-b border-[#26343b] bg-[#111b21] px-4 py-3 sm:px-6">
+        <NexoraStories />
       </div>
 
       <div className="shrink-0 space-y-3 border-b border-[#26343b] bg-[#111b21] px-4 py-4 sm:px-6">
