@@ -177,7 +177,9 @@ function HubPage() {
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[10px] text-muted-foreground"><span>NEXORA · One ecosystem, many possibilities.</span><span>{serviceGroups.reduce((n, group) => n + group.items.length, 0) + visible.length} destinations · {hubSyncLabel(hub.cloud)}</span></footer>
     </div>
   );
-}export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
+}
+
+export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
   const hub = useHub();
   const { data, update } = hub;
   const [searchOpen, setSearchOpen] = useState(false);
