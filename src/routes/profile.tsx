@@ -36,6 +36,7 @@ import { ProfileBadges } from "@/components/nexora/ProfileBadges";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
 import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
+import { ProfileOwnerInsights } from "@/components/nexora/ProfileOwnerInsights";
 import { ProfileChannelPill } from "@/components/nexora/ProfileChannelPill";
 import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions";
 import { Switch } from "@/components/ui/switch";
@@ -458,6 +459,7 @@ useEffect(() => {
 
       {user?.id && <ProfileChannelPill profileId={user.id} />}
       {user?.id && <ProfileHighlightsRow profileId={user.id} handle={passport.handle} isOwner />}
+      {user?.id && <ProfileOwnerInsights profileId={user.id} followers={followers} />}
 
       <SuggestedAccounts variant="strip" />
 
