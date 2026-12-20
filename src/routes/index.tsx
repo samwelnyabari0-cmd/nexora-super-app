@@ -141,8 +141,16 @@ function Home() {
   }, [posts, filter, followingIds]);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="mx-auto min-w-0 w-full max-w-xl">
+    <div className="relative mx-auto w-full max-w-[1440px]">
+      <div className="pointer-events-none absolute -top-8 left-1/4 h-64 w-64 rounded-full bg-violet-500/10 blur-[100px]" />
+      <div className="pointer-events-none absolute right-1/4 top-20 h-56 w-56 rounded-full bg-cyan-400/[0.07] blur-[100px]" />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-gradient-to-r from-[#171329]/95 via-[#101525]/95 to-[#0c1a25]/95 px-4 py-3 shadow-lg backdrop-blur-xl sm:px-5">
+        <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">NEXORA / HOME</p><h1 className="mt-0.5 font-display text-xl font-bold tracking-tight text-white sm:text-2xl">Home Command Center</h1><p className="mt-0.5 text-xs text-slate-400">Your people, stories and discoveries — all in one live feed.</p></div>
+        <div className="flex items-center gap-2"><span className="hidden items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-semibold text-emerald-300 sm:inline-flex"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Live feed</span><Button asChild size="sm" className="h-9 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 px-4 text-xs font-bold text-white"><Link to="/create">＋ Create</Link></Button></div>
+      </div>
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[208px_minmax(0,1fr)_280px]">
+      <aside className="hidden space-y-3 xl:block"><section className="rounded-2xl border border-white/10 bg-[#101323]/85 p-3 shadow-lg backdrop-blur-xl"><p className="mb-2 px-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Feed channels</p><div className="space-y-1">{feedFilters.map((item) => <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition ${filter === item ? "border-cyan-300/35 bg-gradient-to-r from-violet-500/20 to-cyan-400/10 text-white" : "border-transparent text-slate-400 hover:border-white/10 hover:bg-white/[0.04] hover:text-white"}`}><span>{item}</span>{filter === item && <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />}</button>)}</div></section><section className="rounded-2xl border border-cyan-300/20 bg-gradient-to-br from-violet-500/15 via-[#101323]/95 to-cyan-400/10 p-4"><p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-cyan-200">Your Nexora</p><p className="mt-2 text-sm font-bold text-white">One place. Every signal.</p><p className="mt-1 text-xs leading-relaxed text-slate-400">Explore creators, join live conversations and keep up with what matters.</p><Link to="/explore" className="mt-3 inline-block text-xs font-bold text-cyan-300">Explore Nexora →</Link></section></aside>
+      <div className="min-w-0 w-full max-w-none">
         <section className="mb-5 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-violet-500/[0.09] via-card to-cyan-500/[0.07] p-3 shadow-sm sm:p-4" aria-label="Discover accounts">
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
@@ -236,7 +244,7 @@ function Home() {
         </div>
       </div>
 
-      <aside className="hidden space-y-4 lg:block">
+      <aside className="hidden space-y-3 xl:block">
         <div className="rounded-2xl border bg-card p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pulse Passport</p>
           <p className="mt-2 font-display text-lg font-semibold">Feed tuned to you</p>
@@ -257,6 +265,7 @@ function Home() {
           <Link to="/explore" className="mt-3 inline-block text-sm font-semibold text-accent">See all accounts →</Link>
         </div>
       </aside>
+      </div>
     </div>
   );
 }
