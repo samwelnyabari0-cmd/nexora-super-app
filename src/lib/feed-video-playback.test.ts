@@ -5,7 +5,7 @@ function makeVideo(play: () => Promise<void> = () => Promise.resolve()) {
   let paused = true;
   const video = {
     muted: true,
-    play: vi.fn(() => { const result = play(); if (result) void result.then(() => { paused = false; }); return result; }),
+    play: vi.fn(() => { paused = false; return play(); }),
     pause: vi.fn(() => { paused = true; }),
     get paused() { return paused; },
   };
