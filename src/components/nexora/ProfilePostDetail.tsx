@@ -64,6 +64,7 @@ export function ProfilePostDetail({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [muted, setMuted] = useState(true);
   const [ended, setEnded] = useState(false);
+  const [detailTab, setDetailTab] = useState<"post" | "insights">("post");
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -134,6 +135,10 @@ export function ProfilePostDetail({
           <MoreHorizontal className="h-6 w-6" />
         </button>
       </div>
+      <div className="absolute left-3 right-3 top-[66px] z-30 flex justify-center gap-1 rounded-xl border border-white/10 bg-black/75 p-1 backdrop-blur">
+        <button type="button" aria-pressed={detailTab === "post"} onClick={() => setDetailTab("post")} className={"flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold " + (detailTab === "post" ? "bg-white/15 text-white" : "text-white/55")}>Post</button>
+        {isOwner && <button type="button" aria-pressed={detailTab === "insights"} onClick={() => setDetailTab("insights")} className={"flex-1 rounded-lg px-3 py-2 text-[11px] font-semibold " + (detailTab === "insights" ? "bg-violet-500/30 text-violet-100" : "text-white/55")}>Insights</button>}
+      </div>
 
       <div className="relative flex max-h-[70dvh] min-h-[35dvh] w-full max-w-4xl items-center justify-center overflow-hidden rounded-xl bg-zinc-950"
         onDoubleClick={() => { if (!liked) onLike(); }}>
@@ -186,12 +191,44 @@ export function ProfilePostDetail({
         )}
       </div>
 
+      {detailTab === "insights" && isOwner && (
+        <section className="absolute inset-0 z-20 overflow-y-auto bg-[#08080d] px-4 pb-10 pt-28" aria-label="Post insights">
+          <div className="mx-auto w-full max-w-3xl space-y-4">
+            <div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-violet-300">Post performance</p><h2 className="mt-1 text-xl font-extrabold">Your content insights</h2><p className="mt-1 text-xs text-white/50">Recorded performance for this post.</p></div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {[
+                { label: "Views", value: post.views ?? 0 },
+                { label: "Likes", value: post.likes ?? 0 },
+                { label: "Comments", value: post.comments ?? 0 },
+                { label: "Shares", value: post.shares ?? 0 },
+              ].map((metric) => <div key={metric.label} className="rounded-xl border border-white/10 bg-white/[0.04] p-3"><span className="text-[10px] text-white/50">{metric.label}</span><strong className="mt-1 block text-xl font-extrabold tabular-nums">{compact(metric.value)}</strong></div>)}
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+              <h3 className="text-xs font-bold">Engagement overview</h3>
+              <div className="mt-4 flex h-36 items-end justify-around gap-4">
+                {[
+                  { label: "Likes", value: post.likes ?? 0 },
+                  { label: "Comments", value: post.comments ?? 0 },
+                  { label: "Shares", value: post.shares ?? 0 },
+                  { label: "Reposts", value: post.reposts ?? 0 },
+                ].map((metric) => {
+                  const maxValue = Math.max(1, post.likes ?? 0, post.comments ?? 0, post.shares ?? 0, post.reposts ?? 0);
+                  const height = Math.max(4, metric.value / maxValue * 100);
+                  return <div key={metric.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"><span className="text-[9px] font-semibold text-cyan-200">{compact(metric.value)}</span><div className="flex h-24 w-full items-end justify-center rounded-t-md bg-white/[0.05]"><div className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-violet-600 to-cyan-300" style={{ height: height + "%" }} /></div><span className="text-[9px] text-white/50">{metric.label}</span></div>;
+                })}
+              </div>
+            </div>
+            <button type="button" onClick={onInsights} className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-cyan-500 px-4 py-3 text-xs font-bold text-white">Open full Creator Dashboard</button>
+          </div>
+        </section>
+      )}
+
       {post.partnership_label_enabled && (
         <div className="w-full max-w-3xl px-2 text-[11px] font-medium text-white/65">Partnership</div>
       )}
       {isOwner && (
         <div className="flex w-full max-w-3xl items-center justify-between border-b border-white/10 px-2 py-2.5">
-          <button type="button" onClick={onInsights} className="inline-flex items-center gap-1.5 text-sm font-semibold">
+          <button type="button" onClick={() => setDetailTab("insights")} className="inline-flex items-center gap-1.5 text-sm font-semibold">
             <Eye className="h-4 w-4 text-white/70" /> {compact(post.views ?? 0)} <span className="text-white/45">·</span> View Insights
           </button>
           <button type="button" onClick={onBoost} className="rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-bold text-white">Boost Post</button>
