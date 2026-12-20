@@ -55,7 +55,7 @@ export function MessagesInboxToolbar({
 }: MessagesInboxToolbarProps) {
   return (
     <section className="messages-inbox-toolbar z-20 shrink-0 border-b border-white/[0.06] bg-[#0b0816]/95 text-white backdrop-blur-xl">
-      <header className="flex min-h-[58px] items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0b0816]/90 px-[14px] py-2.5">
+      <header className="sticky top-0 z-30 flex min-h-[58px] items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0b0816]/90 px-[14px] py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px] bg-gradient-to-br from-indigo-500 via-violet-500 to-pink-500 text-base font-extrabold">N</span>
           <span className="whitespace-nowrap text-[15px] font-extrabold tracking-[.04em]">NEXORA</span>
