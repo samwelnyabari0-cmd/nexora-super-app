@@ -60,10 +60,10 @@ function CallsPage() {
       <section className="relative overflow-hidden rounded-[1.6rem] border border-violet-400/20 bg-[radial-gradient(ellipse_at_85%_5%,rgba(34,211,238,.16),transparent_35%),radial-gradient(ellipse_at_5%_100%,rgba(139,92,246,.24),transparent_45%),linear-gradient(135deg,#11152a,#090d18_65%,#101b29)] p-4 shadow-[0_18px_55px_rgba(0,0,0,.35)] sm:p-6">
         <div className="relative z-10 flex items-start justify-between gap-3"><div><p className="mb-2 inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[.2em] text-cyan-200"><Sparkles className="h-3.5 w-3.5" /> NEXORA COMMUNICATIONS</p><h1 className="text-2xl font-black tracking-tight sm:text-3xl">Calls <span className="text-cyan-300">Hub</span></h1><p className="mt-1.5 max-w-md text-xs leading-5 text-slate-300 sm:text-sm">Your people, one tap away. Voice, video and group rooms in one place.</p></div><div className="hidden h-14 w-14 items-center justify-center rounded-2xl border border-cyan-300/20 bg-cyan-300/10 text-cyan-200 sm:flex"><Radio className="h-7 w-7" /></div></div>
         <div className="relative z-10 mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <a href="#call-contacts" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3.5 py-2 text-xs font-semibold text-emerald-100"><Phone className="h-4 w-4" /> Voice Call</a>
+          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/15 px-3.5 py-2 text-xs font-semibold text-emerald-100"><Phone className="h-4 w-4" /> Voice Call</a>
           <a href="#call-contacts" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-300/30 bg-sky-400/15 px-3.5 py-2 text-xs font-semibold text-sky-100"><Video className="h-4 w-4" /> Video Call</a>
-          <a href="#call-rooms" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/15 px-3.5 py-2 text-xs font-semibold text-violet-100"><Users className="h-4 w-4" /> Group Room</a>
-          <a href="#call-device-test" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/15 px-3.5 py-2 text-xs font-semibold text-cyan-100"><Mic className="h-4 w-4" /> Mic / Cam Test</a>
+          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/15 px-3.5 py-2 text-xs font-semibold text-violet-100"><Users className="h-4 w-4" /> Group Room</a>
+          <a href="#call-tabs" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-300/30 bg-cyan-400/15 px-3.5 py-2 text-xs font-semibold text-cyan-100"><Mic className="h-4 w-4" /> Mic / Cam Test</a>
         </div>
       </section>
 
@@ -356,7 +356,7 @@ function SignedInCalls({ userId, inviteCode }: { userId: string; inviteCode?: st
         ].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-[#101625]/90 p-3 shadow-lg"><div className="flex items-center justify-between text-white/45"><span className="text-[10px]">{item.label}</span><item.icon className="h-3.5 w-3.5 text-cyan-300" /></div><p className="mt-1 text-xl font-bold text-white">{item.value}</p></div>)}
       </div>
 
-      <div className="rounded-2xl border border-white/10 bg-[#101625]/90 p-1.5 shadow-xl">
+      <div id="call-tabs" className="rounded-2xl border border-white/10 bg-[#101625]/90 p-1.5 shadow-xl">
         <div className="grid grid-cols-4 gap-1">
           {([
             ["recents", "Recents", Clock3],
@@ -487,9 +487,11 @@ function JitsiRoom({ audioOnly = false }: { audioOnly?: boolean }) {
       <div className="flex items-center justify-between">
         <h2 className="font-display font-semibold">{audioOnly ? "Audio watch-along (Jitsi Meet)" : "Group room (Jitsi Meet)"}</h2>
         {room ? (
-          <Button variant="destructive" size="sm" onClick={() => setRoom(null)}>
-            <PhoneOff className="h-4 w-4" /> Leave
-          </Button>
+          <span className="flex flex-wrap justify-end gap-1.5">
+            <Button variant="outline" size="sm" onClick={() => setRoom(`nexora-${crypto.randomUUID()}`)}><RotateCw className="h-4 w-4" /> New room</Button>
+            <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard.writeText(`https://meet.jit.si/${room}`); toast.success("Room link copied"); }}><Copy className="h-4 w-4" /> Copy link</Button>
+            <Button variant="destructive" size="sm" onClick={() => setRoom(null)}><PhoneOff className="h-4 w-4" /> Leave</Button>
+          </span>
         ) : (
           <Button size="sm" onClick={() => setRoom(`nexora-${crypto.randomUUID()}`)}>
             <Video className="h-4 w-4" /> Start room
