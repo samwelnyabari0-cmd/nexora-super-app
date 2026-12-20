@@ -181,7 +181,7 @@ function Messages() {
   const [channelInbox, setChannelInbox] = useState<ChannelInboxConversation[]>([]);
   const [inboxLoading, setInboxLoading] = useState(true);
   const [inboxSearch, setInboxSearch] = useState("");
-  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups" | "requests" | "hidden" | "archived">("all");
+  const [inboxFilter, setInboxFilter] = useState<"all" | "unread" | "groups" | "channels" | "requests" | "hidden" | "archived">("all");
   const [conversationPreferences, setConversationPreferences] = useState<ConversationPreference[]>([]);
   const [starredMessageIds, setStarredMessageIds] = useState<string[]>([]);
   const [starredMessages, setStarredMessages] = useState<DirectMessage[]>([]);
@@ -1703,9 +1703,10 @@ if (!recipient && !group) {
     !normalizedSearch || (channel.name + " " + channel.lastMessage).toLowerCase().includes(normalizedSearch)
   );
   const visibleInbox = orderedInbox.filter((conversation) => {
-    if (inboxFilter === "requests" || inboxFilter === "hidden") return false;
+    if (inboxFilter === "requests" || inboxFilter === "hidden" || inboxFilter === "channels") return false;
     const isGroup = conversation.kind === "group";
     if (inboxFilter === "groups" && !isGroup) return false;
+    if (inboxFilter === "channels") return false;
     if (inboxFilter === "unread" && (isGroup || conversation.unreadCount === 0)) return false;
     if (!normalizedSearch) return true;
     return [isGroup ? conversation.name : conversation.displayName, !isGroup ? conversation.handle : "", conversation.lastMessage]
@@ -1713,7 +1714,7 @@ if (!recipient && !group) {
   });
 
   return (
-    <main className={`messages-theme-root mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-none flex-col overflow-hidden bg-[#0b141a] px-0 py-0 text-[#e9edef] ${messagesTheme === "light" ? "messages-theme-light" : ""}`}>
+    <main className={`messages-theme-root mx-auto flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-[#080611] px-0 py-0 text-[#f8fafc] ${messagesTheme === "light" ? "messages-theme-light" : ""}`}>
       <style>{`
         .messages-theme-light { background:#f8fafc!important; color:#0f172a!important; }
         .messages-theme-light [class*="bg-[#202c33]"], .messages-theme-light [class*="bg-[#111b21]"], .messages-theme-light [class*="bg-[#0b141a]"] { background:#fff!important; color:#0f172a!important; border-color:#e2e8f0!important; }
@@ -1724,6 +1725,13 @@ if (!recipient && !group) {
         .messages-theme-light .messages-inbox-toolbar [class*="bg-[#17242b]"] { background:#f1f5f9!important; border-color:#cbd5e1!important; }
         .messages-theme-light .messages-inbox-toolbar [class*="text-[#dce5e9]"] { color:#334155!important; }
         .messages-theme-root #messages-status [aria-label="Stories"] { margin:0!important; border:0!important; padding:0!important; }
+        .messages-theme-root #messages-status > div { margin:0!important; }
+        .messages-theme-root #messages-status button > span:first-child { width:64px!important;height:64px!important; }
+        .messages-theme-root #messages-status img { width:100%!important;height:100%!important; }
+        .messages-theme-root #messages-status { border:0!important;background:transparent!important;padding:2px 14px 0!important; }
+        .messages-theme-root .messages-scroll-body { scrollbar-width:thin;scrollbar-color:rgba(139,92,246,.45) transparent; }
+        .messages-theme-root .messages-scroll-body::-webkit-scrollbar { width:4px; }
+        .messages-theme-root .messages-scroll-body::-webkit-scrollbar-thumb { background:rgba(139,92,246,.45);border-radius:999px; }
       `}</style>
       <MessagesInboxToolbar
         messagesTheme={messagesTheme}
@@ -1737,6 +1745,9 @@ if (!recipient && !group) {
         inboxFilter={inboxFilter}
         onInboxFilterChange={setInboxFilter}
         requestCount={requestInbox.length + creatorInquiryInbox.length}
+        unreadCount={inbox.reduce((total, item) => total + item.unreadCount, 0)}
+        groupCount={groupInbox.length}
+        channelCount={channelInbox.length}
         actions={<CreateGroupDialog
           userId={user.id}
           onCreated={(groupId) => {
@@ -1763,6 +1774,7 @@ if (!recipient && !group) {
         </section>
       )}
       </MessagesInboxToolbar>
+      <div className="messages-scroll-body min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-[14px] pb-6 pt-0">
       {inboxFilter === "requests" && !inboxLoading && (
         <section className="mb-5 space-y-2" aria-label="Message requests">
           {requestInbox.length === 0 && sentRequestInbox.length === 0 && creatorInquiryInbox.length === 0 && sentCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No message requests.</p> : <>
@@ -1794,7 +1806,7 @@ if (!recipient && !group) {
           {hiddenInbox.length === 0 && hiddenCreatorInquiries.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No hidden requests.</p> : <>{hiddenInbox.map((request) => <div key={request.conversationId} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{request.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{request.displayName}</p><p className="text-xs text-muted-foreground">Hidden message request · preview concealed</p></div></div>)}{hiddenCreatorInquiries.map((inquiry) => <div key={inquiry.id} className="flex items-center gap-3 rounded-xl border p-3"><span className="grid h-9 w-9 place-items-center rounded-full bg-muted font-semibold">{inquiry.displayName.charAt(0).toUpperCase()}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{inquiry.displayName}</p><p className="text-xs text-muted-foreground">Hidden creator inquiry · preview concealed</p></div></div>)}</>}
         </section>
       )}
-      {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && visibleChannelInbox.length > 0 && (
+      {!inboxLoading && inboxFilter !== "requests" && inboxFilter !== "hidden" && inboxFilter !== "groups" && visibleChannelInbox.length > 0 && (
         <section className="mb-5 space-y-2" aria-label="Broadcast channels">
           <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">Broadcast channels</h2><span className="text-[10px] text-muted-foreground">{visibleChannelInbox.length} joined</span></div>
           {visibleChannelInbox.map((channel) => (
@@ -1857,6 +1869,7 @@ if (!recipient && !group) {
           })}
         </div>
       )}
+      </div>
     </main>
   );
 }
