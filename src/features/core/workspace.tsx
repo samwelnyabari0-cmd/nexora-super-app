@@ -36,6 +36,7 @@ function useWorkspaceState() {
   const replaceDrafts = useCallback((next: Draft[]) => setDrafts(next), []);
   const [collections, setCollections] = useState<Record<string, string[]>>({});
   const [collectionsReadyForUser, setCollectionsReadyForUser] = useState<string | null>(null);
+  const [collectionsPersistenceAllowed, setCollectionsPersistenceAllowed] = useState(false);
   const [following, setFollowing] = useState<string[]>([]);
   const [muted, setMuted] = useState<string[]>([]);
   const [reports, setReports] = useState<{ target: string; reason: string }[]>([]);
@@ -53,6 +54,7 @@ function useWorkspaceState() {
     let active = true;
     setCollections({});
     setCollectionsReadyForUser(null);
+    setCollectionsPersistenceAllowed(false);
     if (!user) return () => { active = false; };
 
     void (async () => {
@@ -69,6 +71,7 @@ function useWorkspaceState() {
         return;
       }
       setCollections(normalizeSavedCollections(data?.settings?.saved_collections));
+      setCollectionsPersistenceAllowed(true);
       setCollectionsReadyForUser(user.id);
     })();
 
@@ -76,7 +79,7 @@ function useWorkspaceState() {
   }, [user?.id]);
 
   useEffect(() => {
-    if (!user || collectionsReadyForUser !== user.id) return;
+    if (!user || collectionsReadyForUser !== user.id || !collectionsPersistenceAllowed) return;
     const timer = window.setTimeout(() => {
       void (async () => {
         const { data: profile, error: readError } = await (supabase as any)
@@ -101,7 +104,7 @@ function useWorkspaceState() {
       })();
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [collections, collectionsReadyForUser, user?.id]);
+  }, [collections, collectionsPersistenceAllowed, collectionsReadyForUser, user?.id]);
 
   const notify = (title: string, detail: string, kind: Notice["kind"] = "activity") => {
     if (kind === "activity" && !preferences.activityNotices) return;
