@@ -43,14 +43,6 @@ export function Explore() {
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
   const peopleRequestRef = useRef(0);
-  const handleSearchChange = (value: string) => {
-    // Invalidate the in-flight request synchronously, before React commits the
-    // deferred search update. This also makes clearing the input race-safe.
-    peopleRequestRef.current += 1;
-    setPeople([]);
-    setPeopleLoading(true);
-    setQ(value);
-  };
   const [tab, setTab] = useState("All");
   const [selectedPost, setSelectedPost] = useState<(typeof posts)[number] | null>(null);
   const [people, setPeople] = useState<{
@@ -62,6 +54,14 @@ export function Explore() {
     private_profile: boolean;
   }[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
+  const handleSearchChange = (value: string) => {
+    // Invalidate the in-flight request synchronously, before React commits the
+    // deferred search update. This also makes clearing the input race-safe.
+    peopleRequestRef.current += 1;
+    setPeople([]);
+    setPeopleLoading(true);
+    setQ(value);
+  };
   const query = deferredQ.trim().toLowerCase();
   const searchQuery = q.trim().toLowerCase();
   useEffect(() => {
