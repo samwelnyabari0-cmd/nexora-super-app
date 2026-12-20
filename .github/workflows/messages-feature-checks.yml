@@ -42,6 +42,8 @@ jobs:
           src/routes/messages.tsx
           src/components/nexora/MessagesInboxToolbar.tsx
           src/components/nexora/MessagesInboxToolbar.test.tsx
+          src/components/nexora/MessagesConversationPreview.tsx
+          src/components/nexora/MessagesConversationPreview.test.tsx
           src/routes/explore.tsx
           'src/routes/profile.$handle.tsx'
           src/components/nexora/GroupChat.tsx
