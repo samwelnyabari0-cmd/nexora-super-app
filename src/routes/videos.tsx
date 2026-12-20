@@ -5,6 +5,7 @@ import {
   Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
   ListVideo, Gamepad2, GraduationCap, Newspaper, Cpu, Laugh, MessageCircle, ShieldCheck, Sparkles, UsersRound,
   Clock3, List, PanelLeftClose, PanelLeftOpen, ThumbsUp, Plus,
+  Pause, PictureInPicture2, Maximize2, Minimize2, Volume2, VolumeX,
 } from "lucide-react";
 import { useStrictMediaItems } from "@/components/nexora/StrictMediaFeed";
 import { useSession } from "@/lib/session";
@@ -84,6 +85,11 @@ function Videos() {
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [followedCreatorIds, setFollowedCreatorIds] = useState<string[]>([]);
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [playerMuted, setPlayerMuted] = useState(true);
+  const [playerTime, setPlayerTime] = useState(0);
+  const [playerDuration, setPlayerDuration] = useState(0);
+  const [isPlayerPlaying, setIsPlayerPlaying] = useState(false);
+  const [theaterMode, setTheaterMode] = useState(false);
   const watchVideoRef = useRef<HTMLVideoElement | null>(null);
   const libraryReturnTo = `/videos?category=${encodeURIComponent(category)}${entertainmentMode ? `&view=${entertainmentMode}` : ""}`;
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
@@ -131,7 +137,7 @@ function Videos() {
     if (key === " " || key === "k") { event.preventDefault(); if (video.paused) void video.play(); else video.pause(); }
     else if (key === "j" || key === "arrowleft") { event.preventDefault(); video.currentTime = Math.max(0, video.currentTime - 10); }
     else if (key === "l" || key === "arrowright") { event.preventDefault(); video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); }
-    else if (key === "m") { video.muted = !video.muted; }
+    else if (key === "m") { const nextMuted = !video.muted; video.muted = nextMuted; setPlayerMuted(nextMuted); }
     else if (key === "f") { event.preventDefault(); if (document.fullscreenElement) void document.exitFullscreen(); else void video.parentElement?.requestFullscreen?.(); }
   }
   useEffect(() => {
@@ -251,6 +257,9 @@ function Videos() {
 
   async function openVideo(postId: string) {
     recordViewedVideo(postId);
+    setPlayerTime(0);
+    setPlayerDuration(0);
+    setIsPlayerPlaying(false);
     setActiveId(postId);
     await navigate({ to: "/videos", search: mergeVideosSearch(currentSearch, { post: postId }), replace: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -361,6 +370,24 @@ function Videos() {
     }
     toast.success(wasReposted ? "Repost removed." : "Reposted to your profile.");
   }
+  async function togglePictureInPicture() {
+    const video = watchVideoRef.current;
+    if (!video) return;
+    if (document.pictureInPictureElement) {
+      await document.exitPictureInPicture();
+      return;
+    }
+    if (!document.pictureInPictureEnabled || !video.requestPictureInPicture) {
+      toast.error("Picture-in-Picture is not supported by this browser.");
+      return;
+    }
+    try {
+      await video.requestPictureInPicture();
+    } catch {
+      toast.error("Could not open Picture-in-Picture.");
+    }
+  }
+
   async function shareVideo() {
     if (!active) return;
     const url = `${window.location.origin}/videos?post=${active.id}`;
@@ -384,16 +411,21 @@ function Videos() {
   if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={handleBackFromVideo} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
 
   if (active) return (
-    <main className="mx-auto max-w-7xl space-y-5">
+    <main className={`mx-auto w-full space-y-4 rounded-[24px] border border-white/[0.08] bg-[radial-gradient(ellipse_at_10%_0%,rgba(124,58,237,0.16),transparent_42%),radial-gradient(ellipse_at_90%_5%,rgba(6,182,212,0.12),transparent_38%),#080a12] p-3 text-slate-100 shadow-[0_20px_70px_rgba(0,0,0,0.28)] sm:p-4 ${theaterMode ? "max-w-[1120px]" : "max-w-[1600px]"}`}>
       <AutoCommuteDownloader userId={user?.id} likedIds={liked} items={items} triggerId={playingVideoId} contentType="video" loadMediaUrl={loadMediaUrl} />
-      <header className="flex items-center justify-between gap-3">
-        <button onClick={handleBackFromVideo} className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Videos</button>
-        <Link to="/videos" className="text-lg font-black tracking-tight">NEXORA <span className="text-primary">Videos</span></Link>
+      <header className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.09] bg-[rgba(12,14,27,0.86)] px-3 py-2.5 backdrop-blur-xl">
+        <button onClick={handleBackFromVideo} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-sm font-semibold text-slate-200 hover:border-cyan-400/50"><ArrowLeft className="h-4 w-4" /> Videos</button>
+        <Link to="/videos" className="text-xs font-black tracking-[0.18em] text-white sm:text-sm">NEXORA <span className="bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent">VIDEOS</span></Link>
+        <span className="hidden items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold text-emerald-300 sm:inline-flex"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> NOW PLAYING</span>
       </header>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className={`grid gap-4 ${theaterMode ? "grid-cols-1" : "xl:grid-cols-[minmax(0,1fr)_336px]"}`}>
         <section className="min-w-0 space-y-4">
-          <div className="overflow-hidden rounded-xl bg-black">
-            <div className="aspect-video" tabIndex={0} onKeyDown={handlePlayerKeyDown} aria-label="Video player. Keyboard shortcuts: Space or K play and pause, J and L seek, M mute, F fullscreen.">
+          <div className="overflow-hidden rounded-[20px] border border-white/10 bg-[#05060c] shadow-[0_18px_55px_rgba(0,0,0,0.48)]">
+            <div className="relative aspect-video max-h-[52dvh] min-h-[190px] bg-black" tabIndex={0} onKeyDown={handlePlayerKeyDown} aria-label="Video player. Keyboard shortcuts: Space or K play and pause, J and L seek, M mute, F fullscreen.">
+              <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-10 h-4 w-4 border-l-2 border-t-2 border-cyan-300/70" />
+              <span aria-hidden="true" className="pointer-events-none absolute right-2 top-2 z-10 h-4 w-4 border-r-2 border-t-2 border-cyan-300/70" />
+              <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 z-10 h-4 w-4 border-b-2 border-l-2 border-cyan-300/70" />
+              <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-10 h-4 w-4 border-b-2 border-r-2 border-cyan-300/70" />
               {active.mediaSrc && (
                 <NexoraVideoPlayer
                   ref={watchVideoRef}
@@ -404,12 +436,14 @@ function Videos() {
                   isActive
                   autoPlay
                   defaultMuted
-                  controls
-                  showMuteButton
+                  muted={playerMuted}
+                  controls={false}
+                  showMuteButton={false}
                   preload="metadata"
                   onPlaybackError={(failedUrl) => { if (playbackSessionRef.current.isCurrent(active.id)) void refreshItemUrl(active, "media", failedUrl); }}
                   onPlay={(event) => {
                     if (!playbackSessionRef.current.isCurrent(active.id)) return;
+                    setIsPlayerPlaying(true);
                     setPlayingVideoId(active.id);
                     recordViewedVideo(active.id);
                     if (user?.id) void recordUserMediaPostImpression(active.id, "videos");
@@ -421,8 +455,17 @@ function Videos() {
                     state.lastPingSecond = Math.floor(event.currentTarget.currentTime);
                     watchProgressRef.current.set(active.id, state);
                   }}
-                  onTimeUpdate={(event) => { if (playbackSessionRef.current.isCurrent(active.id)) trackVideoWatch(active.id, event.currentTarget); }}
+                  onTimeUpdate={(event) => {
+                    if (playbackSessionRef.current.isCurrent(active.id)) {
+                      setPlayerTime(event.currentTarget.currentTime);
+                      if (Number.isFinite(event.currentTarget.duration)) setPlayerDuration(event.currentTarget.duration);
+                      trackVideoWatch(active.id, event.currentTarget);
+                    }
+                  }}
+                  onLoadedMetadata={(event) => setPlayerDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
+                  onPause={() => setIsPlayerPlaying(false)}
                   onEnded={() => {
+                    setIsPlayerPlaying(false);
                     if (playbackSessionRef.current.isCurrent(active.id) && autoPlayNext && recommendations.length) void openVideo(recommendations[0].id);
                   }}
                   onWatchMore={recommendations.length ? () => void openVideo(recommendations[0].id) : undefined}
@@ -430,15 +473,55 @@ function Videos() {
                 />
               )}
             </div>
+            <div className="flex flex-col gap-2 border-t border-white/[0.08] bg-[rgba(9,11,22,0.96)] px-3 py-3">
+              <input
+                aria-label="Seek video"
+                type="range"
+                min={0}
+                max={playerDuration || 0}
+                step={0.1}
+                value={Math.min(playerTime, playerDuration || 0)}
+                disabled={!playerDuration}
+                onChange={(event) => {
+                  const nextTime = Number(event.target.value);
+                  if (watchVideoRef.current) watchVideoRef.current.currentTime = nextTime;
+                  setPlayerTime(nextTime);
+                }}
+                className="h-1.5 w-full cursor-pointer accent-cyan-400 disabled:cursor-not-allowed"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => {
+                    const video = watchVideoRef.current;
+                    if (!video) return;
+                    if (video.paused) void video.play(); else video.pause();
+                  }} aria-label={isPlayerPlaying ? "Pause video" : "Play video"} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.06] text-white hover:border-cyan-400/60">
+                    {isPlayerPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+                  </button>
+                  <button type="button" onClick={() => {
+                    const nextMuted = !playerMuted;
+                    setPlayerMuted(nextMuted);
+                    if (watchVideoRef.current) watchVideoRef.current.muted = nextMuted;
+                  }} aria-label={playerMuted ? "Unmute video" : "Mute video"} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.06] text-slate-200 hover:border-cyan-400/60">
+                    {playerMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  </button>
+                  <span className="text-[11px] tabular-nums text-slate-400">{formatVideoTime(playerTime)} / {formatVideoTime(playerDuration)}</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <label className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1 text-[10px] text-slate-300">Speed
+                    <select aria-label="Playback speed" value={playbackRate} onChange={(event) => setPlaybackRate(Number(event.target.value))} className="bg-transparent text-[10px] font-bold text-cyan-300 outline-none">
+                      {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => <option key={rate} value={rate} className="bg-slate-900">{rate === 1 ? "1×" : `${rate}×`}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => void togglePictureInPicture()} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.05] text-slate-300 hover:border-cyan-400/60" aria-label="Picture in Picture"><PictureInPicture2 className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => setTheaterMode((enabled) => !enabled)} className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[0.05] text-slate-300 hover:border-cyan-400/60" aria-label={theaterMode ? "Exit theater mode" : "Enter theater mode"}>{theaterMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-3 rounded-[18px] border border-white/[0.08] bg-[rgba(14,17,34,0.72)] p-3 backdrop-blur-xl sm:p-4">
             <div className="flex items-center justify-between gap-3">
-              <h1 className="text-lg font-bold leading-snug md:text-xl">{active.caption || "NEXORA Video"}</h1>
-              <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">Speed
-                <select aria-label="Playback speed" value={playbackRate} onChange={(event) => setPlaybackRate(Number(event.target.value))} className="rounded-lg border bg-background px-2 py-1.5 text-foreground">
-                  {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => <option key={rate} value={rate}>{rate === 1 ? "Normal" : `${rate}×`}</option>)}
-                </select>
-              </label>
+              <h1 className="min-w-0 text-base font-extrabold leading-snug text-white md:text-xl">{active.caption || "NEXORA Video"}</h1>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
@@ -471,8 +554,8 @@ function Videos() {
             </div>
           </section>
         </section>
-        <aside className="hidden space-y-3 xl:block">
-          <h2 className="text-sm font-bold">Up next</h2>
+        <aside className={`hidden space-y-3 rounded-[18px] border border-white/[0.08] bg-[rgba(14,17,34,0.72)] p-3 backdrop-blur-xl ${theaterMode ? "" : "xl:block"}`}>
+          <div className="flex items-center justify-between gap-2"><h2 className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Up next</h2><span className="rounded-full border border-cyan-400/20 bg-cyan-400/10 px-2 py-1 text-[9px] font-bold text-cyan-300">{recommendations.length} videos</span></div>
           {recommendations.slice(0, 5).map((item) => <VideoRecommendation key={item.id} item={item} onOpen={() => void openVideo(item.id)} compact profile={creatorProfiles[item.user_id ?? ""]} />)}
         </aside>
       </div>
@@ -568,6 +651,15 @@ function Videos() {
       </div>
     </main>
   );
+}
+
+function formatVideoTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const whole = Math.floor(seconds);
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const remainder = whole % 60;
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}` : `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
 function CreatorAvatar({ profile, userId }: { profile?: { display_name: string | null; handle: string; avatar_url: string | null }; userId?: string }) {
