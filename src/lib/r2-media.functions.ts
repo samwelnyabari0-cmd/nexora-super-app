@@ -256,6 +256,69 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
     };
   });
 
+const multipartResumeSchema = z.object({
+  key: z.string().min(1).max(512),
+  uploadId: z.string().min(1).max(512),
+  contentType: mediaTypeSchema,
+  size: z.number().int().gt(MAX_SINGLE_PUT_BYTES).max(MAX_R2_MEDIA_BYTES),
+});
+
+export const resumeR2MultipartUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => multipartResumeSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const tier = assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    if (tier !== "studio_vip") throw new Error("Only active Studio VIP accounts can resume uploads larger than 5 GB.");
+    if (!isValidR2PostObjectKey(context.userId, data.key)) throw new Error("Invalid media object key.");
+
+    const { client, bucket } = getR2MediaConfig();
+    const listed = await client.send(new ListPartsCommand({
+      Bucket: bucket,
+      Key: data.key,
+      UploadId: data.uploadId,
+    }));
+    if (listed.IsTruncated) throw new Error("R2 returned an incomplete multipart part listing. Retry resume.");
+
+    const expectedParts = Math.ceil(data.size / R2_MULTIPART_PART_BYTES);
+    const uploaded = (listed.Parts ?? [])
+      .filter((part) => typeof part.PartNumber === "number" && typeof part.ETag === "string")
+      .sort((a, b) => (a.PartNumber ?? 0) - (b.PartNumber ?? 0));
+    if (uploaded.some((part, index) => {
+      const number = part.PartNumber ?? 0;
+      const expectedSize = number === expectedParts
+        ? data.size - (expectedParts - 1) * R2_MULTIPART_PART_BYTES
+        : R2_MULTIPART_PART_BYTES;
+      return number < 1 || number > expectedParts || (index > 0 && uploaded[index - 1].PartNumber === number) || part.Size !== expectedSize;
+    })) {
+      throw new Error("The saved multipart upload contains unexpected part data and cannot be resumed safely.");
+    }
+
+    const uploadedPartNumbers = new Set(uploaded.map((part) => part.PartNumber!));
+    const missingParts = await Promise.all(
+      Array.from({ length: expectedParts }, async (_, index) => index + 1)
+        .filter((partNumber) => !uploadedPartNumbers.has(partNumber))
+        .map(async (partNumber) => ({
+          partNumber,
+          url: await getSignedUrl(client, new UploadPartCommand({
+            Bucket: bucket,
+            Key: data.key,
+            UploadId: data.uploadId,
+            PartNumber: partNumber,
+          }), { expiresIn: 3600 }),
+        })),
+    );
+
+    return {
+      provider: "r2" as const,
+      key: data.key,
+      uploadId: data.uploadId,
+      partSize: R2_MULTIPART_PART_BYTES,
+      uploadedParts: uploaded.map((part) => ({ partNumber: part.PartNumber!, size: part.Size ?? 0 })),
+      parts: missingParts,
+      expiresInSeconds: 3600,
+    };
+  });
+
 const multipartCompleteSchema = z.object({
   key: z.string().min(1).max(512),
   uploadId: z.string().min(1).max(512),
