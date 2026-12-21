@@ -9,6 +9,7 @@ export type LocalCreatorDraft = {
   mediaType?: string;
   contentType: string;
   mediaFiles: Blob[];
+  cover?: Blob | null;
   coverSlideIndex?: number;
   slideFrameRatios?: import("./media-framing").MediaFrameRatio[];
   focalPoints?: { x: number; y: number }[];
