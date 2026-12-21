@@ -82,8 +82,15 @@ export async function uploadFileInParts(
   parts: Array<{ partNumber: number; url: string }>,
   partSize: number,
   onProgress: (loaded: number, total: number) => void,
+  alreadyUploadedParts: Array<{ partNumber: number; size: number }> = [],
 ): Promise<void> {
   const loadedByPart = new Array(parts.length).fill(0);
+  const previouslyUploadedBytes = alreadyUploadedParts.reduce((sum, part) => sum + part.size, 0);
+  const reportProgress = () => onProgress(
+    previouslyUploadedBytes + loadedByPart.reduce((sum, value) => sum + value, 0),
+    file.size,
+  );
+  reportProgress();
   let nextIndex = 0;
   const worker = async () => {
     while (nextIndex < parts.length) {
@@ -94,11 +101,11 @@ export async function uploadFileInParts(
       let lastError: unknown;
       for (let attempt = 1; attempt <= MULTIPART_PART_MAX_ATTEMPTS; attempt += 1) {
         loadedByPart[index] = 0;
-        onProgress(loadedByPart.reduce((sum, value) => sum + value, 0), file.size);
+        reportProgress();
         try {
           await uploadFileWithProgress(part.url, chunk, {}, (loaded) => {
             loadedByPart[index] = loaded;
-            onProgress(loadedByPart.reduce((sum, value) => sum + value, 0), file.size);
+            reportProgress();
           });
           lastError = undefined;
           break;
