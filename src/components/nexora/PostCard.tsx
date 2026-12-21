@@ -329,7 +329,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       )}
       {user?.id && post.creatorId !== "me" && (
         <Button size="sm" variant={socialGraph.isFollowing ? "outline" : "default"} disabled={socialGraph.loading}
-          onClick={() => void socialGraph.toggleFollow()} className="h-7 shrink-0 rounded-full px-3 text-xs">
+          onClick={() => void socialGraph.toggleFollow()} className="h-7 shrink-0 rounded-full border-cyan-300/70 bg-cyan-300/10 px-3 text-xs font-bold text-cyan-200 hover:bg-cyan-300 hover:text-slate-950">
           {socialGraph.isFollowing ? "Following" : socialGraph.isPending ? "Requested" : "Follow"}
         </Button>
       )}
@@ -370,7 +370,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   );
 
   const actions = (
-    <div className="flex min-w-0 items-center justify-between gap-2 rounded-full border border-white/10 bg-[rgba(17,19,34,0.72)] p-1.5 backdrop-blur-[10px]">
+    <div className="relative flex min-w-0 items-center justify-between gap-1.5 rounded-full border border-[rgba(148,175,255,0.26)] bg-[rgba(17,22,42,0.88)] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl before:mr-1 before:h-1.5 before:w-1.5 before:shrink-0 before:animate-pulse before:rounded-full before:bg-cyan-300 before:shadow-[0_0_8px_rgba(34,211,238,0.9)]">
       <div className="flex min-w-0 items-center gap-0.5">
         <Action label={isLiked ? "Unlike" : "Like"} onClick={() => toggleLike(post.id)} active={isLiked} count={post.likes} tone="like">
           <Heart className={cn("h-[19px] w-[19px]", isLiked && "fill-rose-500 text-rose-500")} />
@@ -384,8 +384,11 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
         <Action label="Share" onClick={() => setShareOpen(true)} count={post.shares + shareBump} tone="share">
           <Share2 className="h-[19px] w-[19px]" />
         </Action>
+        <Action label="Views" onClick={() => toast.message((post.views ?? 0).toLocaleString() + " views")} count={post.views ?? 0} tone="default">
+          <Eye className="h-[18px] w-[18px]" />
+        </Action>
       </div>
-      <span className="h-5 w-px shrink-0 bg-white/10" aria-hidden="true" />
+      <span className="h-5 w-px shrink-0 bg-white/15" aria-hidden="true" />
       <div className="flex shrink-0 items-center gap-0.5">
         {post.mediaType?.startsWith("video/") && (
           <button type="button" onClick={() => {
@@ -409,7 +412,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   if (notInterested) return null;
 
   return (
-    <article ref={cardRef} className={cn("media-feed-item relative w-full min-w-0 max-w-full overflow-hidden rounded-[22px] border border-[rgba(148,175,255,0.20)] bg-[linear-gradient(145deg,rgba(139,92,246,0.075),rgba(12,16,32,0.96)_38%,rgba(34,211,238,0.035))] shadow-[0_16px_40px_rgba(0,0,0,0.42)]", isHomeFeed && "sm:rounded-[22px]")}>
+    <article ref={cardRef} data-testid="uploaded-post-card" className={cn("media-feed-item relative w-full min-w-0 max-w-full overflow-hidden rounded-[22px] border border-[rgba(148,175,255,0.20)] bg-[#0c1020] shadow-[0_16px_40px_rgba(0,0,0,0.45)]", isHomeFeed && "sm:rounded-[22px]")}>
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
       {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
       <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
@@ -519,7 +522,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           )}
         </div>
       ) : post.image ? (
-        <div onDoubleClick={handleMediaDoubleClick} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-[#f5f0f6]" style={{
+        <div onDoubleClick={handleMediaDoubleClick} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/30 bg-[#f5f0f6] shadow-[inset_0_0_0_1px_rgba(34,211,238,0.08)]" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: mediaFrameRatio ?? undefined,
           width: "100%",

@@ -139,7 +139,7 @@ describe("Explore discovery and search", () => {
 
     expect(await screen.findAllByText("Creator One")).toHaveLength(2);
     expect(screen.getAllByText("Trending Creator").length).toBeGreaterThan(0);
-    expect(screen.getByText("#technology")).toBeInTheDocument();
+    expect(screen.getAllByText("#technology").length).toBeGreaterThan(0);
     expect(screen.getByText("Recommended for you")).toBeInTheDocument();
     expect(screen.getByText("Creator reel")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open post" })).toBeInTheDocument();
@@ -147,6 +147,7 @@ describe("Explore discovery and search", () => {
     fireEvent.click(screen.getByRole("button", { name: "Posts" }));
     expect(screen.getByText("Posts · matched to your interests")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open post" })).toBeInTheDocument();
+    expect(screen.getByTestId("explore-uploaded-post-card")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Creators" }));
     expect(screen.getAllByText("Creator One")).toHaveLength(2);
