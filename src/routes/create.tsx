@@ -87,7 +87,7 @@ function Create() {
     if (supported.includes(requested as ContentType)) {
       const selected = requested as ContentType;
       setContentType(selected);
-      setMediaClassification({ contentType: selected === "story" ? "post" : selected, aspectRatio: null, durationSeconds: null });
+      setMediaClassification({ contentType: selected === "video" || selected === "reel" ? selected : "post", aspectRatio: null, durationSeconds: null });
     } else if (requested === "edits") {
       setContentType("reel");
       setMediaClassification({ contentType: "reel", aspectRatio: null, durationSeconds: null });
@@ -650,13 +650,14 @@ const previewFilter =
             let thumbnailStorageProvider: "supabase" | "r2" = "supabase";
             let thumbnailStorageKey: string | null = null;
             const pendingR2Keys: string[] = [];
+            const uploadedStorageKeys: string[] = [];
             let generatedPoster: Awaited<ReturnType<typeof createMediaPoster>> | null = null;
             if (cover || mediaFiles.length === 1) {
               try {
                 const posterSource = cover
                   ? new File([cover], "selected-cover", { type: cover.type || "image/jpeg" })
                   : (mediaFiles[0] as File);
-                generatedPoster = await createMediaPoster(posterSource, previewSettings.posterWidth);
+                generatedPoster = await createMediaPoster(posterSource, 960);
                 if (generatedPoster) setDominantColor(generatedPoster.dominantColor);
               } catch (posterError) {
                 console.warn("Automatic poster generation skipped:", posterError);
@@ -675,7 +676,6 @@ const previewFilter =
                 r2MediaTypes.includes(mediaFiles[0].type) &&
                 mediaFiles[0].size <= 10 * 1024 ** 3;
               const uploadedPaths: string[] = [];
-              const uploadedStorageKeys: string[] = [];
               const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
                 (mediaFiles.length === 1 ? posterBlob?.size ?? 0 : 0);
               let completedUploadBytes = 0;
@@ -686,8 +686,9 @@ const previewFilter =
                 if (useR2) {
                   setUploadStatus("Uploading media...");
                   try {
+                    const uploadFile = file instanceof File ? file : new File([file], "creator-media", { type: file.type || "application/octet-stream" });
                     const verified = await uploadR2MediaFile(
-                      file,
+                      uploadFile,
                       (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                     );
                     pendingR2Keys.push(verified.key);
