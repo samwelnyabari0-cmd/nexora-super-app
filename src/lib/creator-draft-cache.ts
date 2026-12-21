@@ -13,6 +13,8 @@ export type LocalCreatorDraft = {
   slideFrameRatios?: import("./media-framing").MediaFrameRatio[];
   focalPoints?: { x: number; y: number }[];
   zooms?: number[];
+  focalPoints?: { x: number; y: number }[];
+  zooms?: number[];
   updatedAt: number;
 };
 
