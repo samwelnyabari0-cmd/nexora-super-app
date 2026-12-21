@@ -446,7 +446,6 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               showEndOverlay={false}
               controls
               playbackRate={playbackRate}
-              style={{ objectFit: activeFrameRatio && activeFrameRatio !== "original" ? "cover" : "contain", objectPosition: (normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalY + "%", transform: "scale(" + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).zoom + ")" }}
               loop={post.kind !== "short"}
               preload="none"
               onPlay={(event) => {
@@ -491,7 +490,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
                 if (video.paused) requestFeedVideoPlayback(video, videoMuted);
                 else video.pause();
               }}
-              className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
+              className={cn("block w-full", activeFrameRatio && activeFrameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
             />
           ) : post.thumbnailUrl ? (
             <img src={post.thumbnailUrl} alt={post.caption || "Video preview"} loading="lazy"
