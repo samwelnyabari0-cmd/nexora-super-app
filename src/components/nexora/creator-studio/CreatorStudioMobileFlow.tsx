@@ -20,6 +20,7 @@ import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/sr
 
 import { CaptionField } from "@/components/nexora/CaptionExperience";
 import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
+import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
 
 type Step = "select" | "edit" | "publish";
 
@@ -95,6 +96,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
   const [previewZoom, setPreviewZoom] = useState(1);
+  const previewSettings = useCreatorPreviewSettings();
 
   useEffect(() => {
     setPreviewZoom(1);
@@ -164,7 +166,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             <div className="relative flex min-h-[190px] max-h-[42dvh] min-w-0 flex-[0.9] items-center justify-center overflow-hidden rounded-2xl border bg-neutral-950">
               {props.media ? (
                 props.mediaType?.startsWith("video/") ? (
-                  <video src={props.media} controls playsInline className="h-full w-full object-contain" />
+                  <video src={props.media} controls playsInline preload={previewSettings.videoPreload} className="h-full w-full object-contain" />
                 ) : (
                   <img src={props.media} alt="Selected media preview" className="h-full w-full object-contain" />
                 )
@@ -256,7 +258,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             >
               {props.media ? (
                 props.mediaType?.startsWith("video/") ? (
-                  <video src={props.media} controls playsInline className="max-h-full max-w-full rounded-xl object-cover" style={{ aspectRatio: props.frameRatio === "4:5" ? "4 / 5" : props.frameRatio === "16:9" ? "16 / 9" : props.frameRatio === "9:16" ? "9 / 16" : "1 / 1", height: "100%", width: "auto", maxHeight: "100%", maxWidth: "100%", filter: props.previewFilter, transform: `scale(${previewZoom})`, transition: "transform 80ms ease-out" }} />
+                  <video src={props.media} controls playsInline preload={previewSettings.videoPreload} className="max-h-full max-w-full rounded-xl object-cover" style={{ aspectRatio: props.frameRatio === "4:5" ? "4 / 5" : props.frameRatio === "16:9" ? "16 / 9" : props.frameRatio === "9:16" ? "9 / 16" : "1 / 1", height: "100%", width: "auto", maxHeight: "100%", maxWidth: "100%", filter: props.previewFilter, transform: `scale(${previewZoom})`, transition: "transform 80ms ease-out" }} />
                 ) : (
                   <img src={props.media} alt="Edit preview" className="max-h-full max-w-full rounded-xl object-cover" style={{ aspectRatio: props.frameRatio === "4:5" ? "4 / 5" : props.frameRatio === "16:9" ? "16 / 9" : props.frameRatio === "9:16" ? "9 / 16" : "1 / 1", maxHeight: "100%", maxWidth: "100%", filter: props.previewFilter, transform: `scale(${previewZoom})`, transition: "transform 80ms ease-out" }} />
                 )
@@ -311,7 +313,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
                 <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-neutral-950">
                   {props.media ? (
                     props.mediaType?.startsWith("video/") ? (
-                      <video src={props.media} muted playsInline className="h-full w-full object-cover" />
+                      <video src={props.media} muted playsInline preload="none" className="h-full w-full object-cover" />
                     ) : (
                       <img src={props.media} alt="Post thumbnail" className="h-full w-full object-cover" />
                     )
