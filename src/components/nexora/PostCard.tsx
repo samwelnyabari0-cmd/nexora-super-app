@@ -90,6 +90,17 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [activeSlide, setActiveSlide] = useState(0);
   const activeMediaItem = post.mediaItems?.[activeSlide];
   useEffect(() => setActiveSlide(0), [post.id]);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const framing = normalizeMediaFraming({
+      focalX: activeMediaItem?.focal_x ?? post.focalX,
+      focalY: activeMediaItem?.focal_y ?? post.focalY,
+      zoom: activeMediaItem?.zoom ?? post.zoom,
+    });
+    video.style.objectPosition = framing.focalX + "% " + framing.focalY + "%";
+    video.style.transform = "scale(" + framing.zoom + ")";
+  }, [activeSlide, activeMediaItem?.focal_x, activeMediaItem?.focal_y, activeMediaItem?.zoom, post.focalX, post.focalY, post.zoom]);
   const mediaSource = mediaSources[Math.min(activeSlide, Math.max(0, mediaSources.length - 1))];
   const activeMediaType = activeMediaItem?.media_type ?? post.mediaType;
   const [refreshedMediaUrl, setRefreshedMediaUrl] = useState<string | undefined>();
