@@ -22,20 +22,25 @@ export function MediaComments({
   onClose,
   variant = "panel",
   onCountChange,
+  initialTimestamp = null,
 }: {
   postId: string;
   open: boolean;
   onClose: () => void;
   variant?: "panel" | "sheet";
   onCountChange?: (count: number) => void;
+  initialTimestamp?: number | null;
 }) {
   const { user } = useSession();
   const [comments, setComments] = useState<MediaComment[]>([]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [timestamp, setTimestamp] = useState<number | null>(initialTimestamp);
   const onCountChangeRef = useRef(onCountChange);
   onCountChangeRef.current = onCountChange;
+
+  useEffect(() => { setTimestamp(initialTimestamp); }, [initialTimestamp, open]);
 
   const loadComments = useCallback(async () => {
     setLoading(true);
@@ -76,7 +81,9 @@ export function MediaComments({
 
   async function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const content = draft.trim();
+    const plainText = draft.trim();
+    const stamp = timestamp === null ? "" : "[" + Math.floor(timestamp / 60) + ":" + String(Math.floor(timestamp % 60)).padStart(2, "0") + "] ";
+    const content = (stamp + plainText).slice(0, 2000);
     if (!content || sending) return;
     if (!user) {
       toast.error("Sign in to comment.");
@@ -123,6 +130,7 @@ export function MediaComments({
             </article>;
           })}
       </div>
+      {timestamp !== null && <div className="flex items-center justify-between border-t border-white/10 px-3 pt-2 text-[10px] text-cyan-200"><span>Chapter anchor · {Math.floor(timestamp / 60)}:{String(Math.floor(timestamp % 60)).padStart(2, "0")}</span><button type="button" onClick={() => setTimestamp(null)} className="text-slate-400">Remove</button></div>}
       <form onSubmit={submitComment} className="flex items-center gap-2 border-t p-3">
         <label className="sr-only" htmlFor={`media-comment-${postId}`}>Write a comment</label>
         <input id={`media-comment-${postId}`} value={draft} onChange={(event) => setDraft(event.target.value)}
