@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useState } from "react";
+import { BookmarkPlus, Camera, Check, ChevronDown, Copy, GitBranch, Info, Layers3, Link2, MessageSquareText, Pause, Play, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Timer, X } from "lucide-react";
+import { toast } from "sonner";
+
+type StudioTab = "inspect" | "playback" | "chapters" | "creator" | "trust";
+type Hotspot = { id: string; label: string; detail: string; at: number };
+type Cut = { id: string; label: string; url: string };
+
+function readLocal<T>(key: string, fallback: T): T {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) as T : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function ReelsSpatialStudio({
+  postId,
+  caption,
+  videoRef,
+  isOwner,
+  onOpenComments,
+}: {
+  postId: string;
+  caption: string;
+  videoRef: HTMLVideoElement | null;
+  isOwner: boolean;
+  onOpenComments: (timestamp?: number) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<StudioTab>("inspect");
+  const [hotspots, setHotspots] = useState<Hotspot[]>([]);
+  const [cuts, setCuts] = useState<Cut[]>([]);
+  const [activeCut, setActiveCut] = useState("main");
+  const [loopA, setLoopA] = useState<number | null>(null);
+  const [loopB, setLoopB] = useState<number | null>(null);
+  const [rate, setRate] = useState(1);
+  const [sceneLabel, setSceneLabel] = useState("SCENE MODE");
+  const [draftNote, setDraftNote] = useState("");
+  const [fingerprint, setFingerprint] = useState("Camera original · creator declared");
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+
+  const key = useMemo(() => "nexora-reels-studio:" + postId, [postId]);
+
+  useEffect(() => {
+    setHotspots(readLocal(key + ":hotspots", []));
+    setCuts(readLocal(key + ":cuts", []));
+    setFingerprint(readLocal(key + ":fingerprint", "Camera original · creator declared"));
+    setActiveCut("main");
+    setLoopA(null);
+    setLoopB(null);
+  }, [key]);
+
+  useEffect(() => {
+    if (!videoRef) return;
+    const sync = () => {
+      setCurrentTime(videoRef.currentTime || 0);
+      setDuration(Number.isFinite(videoRef.duration) ? videoRef.duration : 0);
+      if (loopA !== null && loopB !== null && loopB > loopA && videoRef.currentTime >= loopB) {
+        videoRef.currentTime = loopA;
+        void videoRef.play().catch(() => undefined);
+      }
+    };
+    videoRef.addEventListener("timeupdate", sync);
+    videoRef.addEventListener("loadedmetadata", sync);
+    sync();
+    return () => {
+      videoRef.removeEventListener("timeupdate", sync);
+      videoRef.removeEventListener("loadedmetadata", sync);
+    };
+  }, [videoRef, loopA, loopB]);
+
+  useEffect(() => {
+    if (videoRef) videoRef.playbackRate = rate;
+  }, [videoRef, rate]);
+
+  function saveHotspots(next: Hotspot[]) {
+    setHotspots(next);
+    localStorage.setItem(key + ":hotspots", JSON.stringify(next));
+  }
+
+  function addHotspot() {
+    if (!isOwner) return toast.message("Only the creator can add scene markers.");
+    const label = window.prompt("Marker name (for example: Torque wrench)");
+    if (!label?.trim()) return;
+    const detail = window.prompt("What should viewers inspect?") || "Creator note";
+    const next = [...hotspots, { id: crypto.randomUUID(), label: label.trim().slice(0, 48), detail: detail.slice(0, 240), at: videoRef?.currentTime ?? 0 }];
+    saveHotspots(next);
+    toast.success("Scene marker saved on this device.");
+  }
+
+  function addCut() {
+    if (!isOwner) return toast.message("Only the creator can attach alternate cuts.");
+    const label = window.prompt("Alternate cut name (Raw Take, Fix Applied, etc.)");
+    if (!label?.trim()) return;
+    const url = window.prompt("Paste a direct video URL for this alternate cut");
+    if (!url?.trim()) return;
+    try {
+      const parsed = new URL(url.trim());
+      if (!["https:", "http:"].includes(parsed.protocol)) throw new Error("Invalid protocol");
+      const next = [...cuts, { id: crypto.randomUUID(), label: label.trim().slice(0, 32), url: parsed.toString() }];
+      setCuts(next);
+      localStorage.setItem(key + ":cuts", JSON.stringify(next));
+      toast.success("Alternate cut saved on this device.");
+    } catch {
+      toast.error("Enter a valid http or https video URL.");
+    }
+  }
+
+  function switchCut(cut: Cut | null) {
+    if (!videoRef) return;
+    const url = cut?.url;
+    if (!url) {
+      toast.message("The original cut is already selected.");
+      return;
+    }
+    videoRef.pause();
+    videoRef.src = url;
+    videoRef.load();
+    videoRef.playbackRate = rate;
+    setActiveCut(cut.id);
+    void videoRef.play().catch(() => toast.message("Tap the video to start this cut."));
+  }
+
+  function captureFrame() {
+    if (!videoRef || !videoRef.videoWidth) return toast.error("Wait until the video frame is ready.");
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = videoRef.videoWidth;
+      canvas.height = videoRef.videoHeight;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Canvas unavailable");
+      context.drawImage(videoRef, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) return toast.error("This source does not allow frame export.");
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "nexora-frame-" + Math.floor(videoRef.currentTime) + "s.png";
+        anchor.click();
+        URL.revokeObjectURL(url);
+        toast.success("Frame exported as PNG.");
+      }, "image/png");
+    } catch {
+      toast.error("Frame export is blocked by this video source. Try an uploaded NEXORA video.");
+    }
+  }
+
+  function saveDraftNote() {
+    if (!draftNote.trim()) return;
+    const queue = readLocal<Array<{ postId: string; note: string; savedAt: string }>>("nexora-reels-offline-drafts", []);
+    queue.unshift({ postId, note: draftNote.trim().slice(0, 500), savedAt: new Date().toISOString() });
+    localStorage.setItem("nexora-reels-offline-drafts", JSON.stringify(queue.slice(0, 50)));
+    setDraftNote("");
+    toast.success("Draft note saved locally on this device.");
+  }
+
+  function setProvenance(value: string) {
+    setFingerprint(value);
+    localStorage.setItem(key + ":fingerprint", value);
+  }
+
+  const tabs: { id: StudioTab; label: string; icon: typeof Info }[] = [
+    { id: "inspect", label: "Inspect", icon: Info },
+    { id: "playback", label: "Playback", icon: SlidersHorizontal },
+    { id: "chapters", label: "Chapters", icon: MessageSquareText },
+    { id: "creator", label: "Studio", icon: Layers3 },
+    { id: "trust", label: "Trust", icon: ShieldCheck },
+  ];
+
+  return (
+    <>
+      <div className="absolute right-3 top-4 z-30 flex flex-col items-end gap-2">
+        <button type="button" onClick={() => setOpen((value) => !value)} aria-label="Open spatial reel inspector"
+          className={`grid h-10 w-10 place-items-center rounded-full border bg-black/65 text-cyan-200 shadow-lg backdrop-blur-xl transition ${open ? "border-cyan-300/80" : "border-white/20"}`}>
+          <span className="relative grid h-5 w-5 place-items-center"><span className="absolute inset-0 border border-current/70" /><span className="h-1.5 w-1.5 rounded-full bg-current" /></span>
+        </button>
+        <span className="rounded-full border border-cyan-300/25 bg-black/65 px-2 py-1 text-[8px] font-black tracking-[.16em] text-cyan-100">{sceneLabel}</span>
+        {cuts.length > 0 && <div className="flex max-w-[180px] flex-wrap justify-end gap-1">
+          <button type="button" onClick={() => { setActiveCut("main"); toast.message("Select the original source again by reloading this Reel."); }}
+            className="rounded-full border border-white/20 bg-black/70 px-2 py-1 text-[9px] font-bold">Original</button>
+          {cuts.map((cut) => <button key={cut.id} type="button" onClick={() => switchCut(cut)}
+            className={`rounded-full border px-2 py-1 text-[9px] font-bold ${activeCut === cut.id ? "border-cyan-300/70 bg-cyan-400/20 text-cyan-100" : "border-white/20 bg-black/70"}`}>{cut.label}</button>)}
+        </div>}
+      </div>
+
+      {open && <div className="absolute inset-x-2 bottom-3 z-[70] mx-auto flex max-h-[66%] max-w-[420px] flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#090d1b]/95 text-white shadow-2xl shadow-black/60 backdrop-blur-2xl">
+        <header className="flex items-center justify-between border-b border-white/10 px-3 py-2.5">
+          <div><p className="text-[11px] font-black tracking-[.14em] text-cyan-200">NEXORA SPATIAL STUDIO</p><p className="text-[9px] text-slate-400">Context tools · {Math.floor(currentTime)}s / {Math.floor(duration)}s</p></div>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close inspector" className="grid h-8 w-8 place-items-center rounded-full bg-white/5"><X className="h-4 w-4" /></button>
+        </header>
+        <nav className="flex gap-1 overflow-x-auto border-b border-white/10 px-2 py-2">
+          {tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setTab(id)}
+            className={`flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1.5 text-[9px] font-bold ${tab === id ? "border-cyan-300/70 bg-cyan-400/15 text-cyan-100" : "border-white/10 bg-white/[.03] text-slate-400"}`}><Icon className="h-3 w-3" />{label}</button>)}
+        </nav>
+        <div className="min-h-0 space-y-3 overflow-y-auto p-3">
+          {tab === "inspect" && <>
+            <div className="flex items-center justify-between"><div><p className="text-xs font-bold">Interactive frame regions</p><p className="text-[10px] text-slate-400">Hidden scene markers at selected moments</p></div>{isOwner && <button type="button" onClick={addHotspot} className="flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1.5 text-[9px] font-bold text-cyan-100"><Plus className="h-3 w-3" /> Add marker</button>}</div>
+            {hotspots.length ? hotspots.map((spot) => <button key={spot.id} type="button" onClick={() => { if (videoRef) videoRef.currentTime = spot.at; }}
+              className="flex w-full items-start gap-2 rounded-xl border border-white/10 bg-white/[.04] p-2.5 text-left"><span className="rounded-lg bg-cyan-400/10 px-2 py-1 text-[9px] font-bold text-cyan-200">{Math.floor(spot.at)}s</span><span className="min-w-0 flex-1"><span className="block text-[11px] font-bold">{spot.label}</span><span className="block text-[10px] text-slate-400">{spot.detail}</span></span></button>) : <p className="rounded-xl border border-dashed border-white/15 p-3 text-[10px] text-slate-400">No scene markers have been added to this Reel yet.</p>}
+            <div className="flex flex-wrap gap-2"><button type="button" onClick={captureFrame} className="flex items-center gap-1 rounded-full border border-white/15 px-3 py-2 text-[10px] font-bold"><Camera className="h-3 w-3" /> Freeze frame PNG</button><button type="button" onClick={() => { void navigator.clipboard?.writeText(caption).then(() => toast.success("Caption copied.")); }} className="flex items-center gap-1 rounded-full border border-white/15 px-3 py-2 text-[10px] font-bold"><Copy className="h-3 w-3" /> Copy context</button></div>
+          </>}
+
+          {tab === "playback" && <>
+            <div><p className="mb-2 text-xs font-bold">Playback speed</p><div className="grid grid-cols-4 gap-1">{[0.5, 1, 1.5, 2].map((value) => <button key={value} type="button" onClick={() => setRate(value)} className={`rounded-lg border py-2 text-[10px] font-bold ${rate === value ? "border-cyan-300/70 bg-cyan-400/15 text-cyan-100" : "border-white/10 bg-white/[.03]"}`}>{value}×</button>)}</div></div>
+            <div><p className="mb-2 text-xs font-bold">A / B study loop</p><div className="flex gap-2"><button type="button" onClick={() => setLoopA(currentTime)} className="flex-1 rounded-lg border border-white/10 bg-white/[.04] p-2 text-[10px]">Set A · {loopA === null ? "—" : loopA.toFixed(1) + "s"}</button><button type="button" onClick={() => setLoopB(currentTime)} className="flex-1 rounded-lg border border-white/10 bg-white/[.04] p-2 text-[10px]">Set B · {loopB === null ? "—" : loopB.toFixed(1) + "s"}</button><button type="button" onClick={() => { setLoopA(null); setLoopB(null); }} className="rounded-lg border border-white/10 px-3"><RotateCcw className="h-3 w-3" /></button></div><p className="mt-1 text-[9px] text-slate-500">Loop repeats between A and B once both points are set.</p></div>
+            <div className="rounded-xl border border-amber-300/15 bg-amber-300/[.05] p-2.5"><p className="text-[10px] font-bold text-amber-100">Audio stem balance</p><p className="mt-1 text-[9px] text-slate-400">Voice, ambient, and music controls require separately uploaded audio stems. This source is a single mixed track, so independent balancing is not available for it.</p></div>
+          </>}
+
+          {tab === "chapters" && <>
+            <div><p className="text-xs font-bold">Timestamped discussion</p><p className="text-[10px] text-slate-400">Open comments with the current playback position attached.</p></div>
+            <button type="button" onClick={() => onOpenComments(currentTime)} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500/15 px-3 py-3 text-[10px] font-bold text-cyan-100"><MessageSquareText className="h-4 w-4" /> Comment at {Math.floor(currentTime / 60)}:{String(Math.floor(currentTime % 60)).padStart(2, "0")}</button>
+            <div className="rounded-xl border border-white/10 p-3 text-[10px] text-slate-400">The timestamp is passed into the comments composer. Existing comments remain unchanged.</div>
+          </>}
+
+          {tab === "creator" && <>
+            <div className="flex items-center justify-between"><div><p className="text-xs font-bold">Alternate cuts</p><p className="text-[10px] text-slate-400">Attach a direct video URL for a fork</p></div><button type="button" onClick={addCut} disabled={!isOwner} className="flex items-center gap-1 rounded-full bg-violet-500/15 px-2.5 py-1.5 text-[9px] font-bold text-violet-100 disabled:opacity-40"><GitBranch className="h-3 w-3" /> Add cut</button></div>
+            <div className="rounded-xl border border-white/10 p-2.5"><p className="text-[10px] font-bold">Offline-first creator notes</p><textarea value={draftNote} onChange={(event) => setDraftNote(event.target.value)} placeholder="Metadata, shot notes, or publish checklist…" rows={2} className="mt-2 w-full resize-none rounded-lg border border-white/10 bg-black/30 p-2 text-[10px] outline-none focus:border-cyan-300/50" /><button type="button" onClick={saveDraftNote} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-[9px] font-bold">Save local draft note</button></div>
+            <p className="text-[9px] text-slate-500">Cuts and notes are stored in this browser on this device; cloud sync, resumable chunk uploads, and cross-device draft recovery are not enabled by this panel.</p>
+          </>}
+
+          {tab === "trust" && <>
+            <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-emerald-300" /><div><p className="text-xs font-bold">Media provenance</p><p className="text-[9px] text-slate-400">Creator-declared source label · not cryptographic verification</p></div></div>
+            <select value={fingerprint} onChange={(event) => setProvenance(event.target.value)} disabled={!isOwner} className="w-full rounded-xl border border-white/10 bg-black/30 p-2.5 text-[10px] text-white"><option>Camera original · creator declared</option><option>AI-assisted · creator declared</option><option>Remixed / forked · creator declared</option><option>Edited · creator declared</option></select>
+            <div className="rounded-xl border border-white/10 p-2.5 text-[9px] text-slate-400">A verified fingerprint needs server-side hashing and a signed edit-history record. This label is informational and can be changed by the creator.</div>
+            <button type="button" onClick={() => toast.message("Remix attribution graph will appear when a source-to-fork relationship is recorded.")} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-[10px]"><Link2 className="h-3 w-3" /> Provenance / remix chain</button>
+          </>}
+        </div>
+        <footer className="flex items-center justify-between border-t border-white/10 px-3 py-2 text-[9px] text-slate-500"><span className="flex items-center gap-1"><Sparkles className="h-3 w-3" /> Context tools stay tucked away</span><span>REELS STUDIO</span></footer>
+      </div>}
+    </>
+  );
+}
