@@ -1009,7 +1009,7 @@ const previewFilter =
             />
           </label>
           {(contentType === "post" || contentType === "reel") && user?.id && audience === "public" && (
-            <CollabInvitePicker userId={user.id} selectedIds={selectedCollaboratorIds} onChange={setSelectedCollaboratorIds} />
+            <CollabInvitePicker userId={user.id} selectedIds={selectedCollaboratorIds} onChange={(ids) => setSelectedCollaboratorIds(ids.slice(0, userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY))} maxSelected={userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY} />
           )}
           {(contentType === "post" || contentType === "reel") && audience === "private" && (
             <p className="rounded-lg border border-dashed p-3 text-xs text-muted-foreground">Set the audience to Public to invite collaborators.</p>
