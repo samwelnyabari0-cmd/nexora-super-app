@@ -38,6 +38,7 @@ const baseProps = {
   onCapture: vi.fn(),
   onCaptureError: vi.fn(),
   onUploadFiles: vi.fn(),
+  onAppendFiles: vi.fn(),
   accept: "image/*,video/*",
   onNewComposition: vi.fn(),
   onRemoveMedia: vi.fn(),
@@ -75,6 +76,20 @@ describe("NEXORA Spatial Forge", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} advancedEditor={<div>Carousel composition controls</div>} />);
     fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
     expect(screen.getByText("Carousel composition controls")).toBeTruthy();
+  });
+
+  it("shows an Add slide action in Lens for a single-item composition", () => {
+    const onAppendFiles = vi.fn();
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} onAppendFiles={onAppendFiles} advancedEditor={<div>Carousel editor · 1 slide</div>} />);
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    expect(screen.getByText("Carousel editor · 1 slide")).toBeTruthy();
+    const addSlide = screen.getByRole("button", { name: /Add slide/ });
+    expect(addSlide).toBeTruthy();
+    fireEvent.click(addSlide);
+    const input = screen.getByLabelText("Add carousel slides") as HTMLInputElement;
+    const file = new File(["slide"], "slide.png", { type: "image/png" });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(onAppendFiles).toHaveBeenCalledWith([file]);
   });
 
   it("keeps creators in Launch Matrix after choosing a content format", () => {

@@ -386,6 +386,22 @@ function Create() {
     });
   };
 
+  const appendSelectedFiles = (picked: File[]) => {
+    const existingCount = mediaFiles.length;
+    const existingFiles = mediaFiles.map((file, index) => file instanceof File ? file : new File([file], `slide-${index + 1}`, { type: file.type || "application/octet-stream" }));
+    pickMedia([...existingFiles, ...picked], {
+      contentType, tier: uploadTier, setError, setNote,
+      accept: (url, files, type, classification) => {
+        setMedia(url); setOriginalMedia(url); setMediaFiles(files);
+        setMediaType(type); setMediaClassification(classification);
+        setSlideFrameRatios((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => "original" as MediaFrameRatio)]);
+        setSlideFocalPoints((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => ({ x: 50, y: 50 }))]);
+        setSlideZooms((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => 1)]);
+        if (type.startsWith("video/") && contentType !== "collab") setContentType(classification.contentType);
+      },
+    });
+  };
+
   const changeFrameRatio = (value: MediaFrameRatio) => {
     setFrameRatio(value);
     setFormat(value === "9:16" ? "portrait" : value === "16:9" ? "landscape" : value === "original" ? "landscape" : "square");
@@ -414,7 +430,7 @@ const previewFilter =
         drafts={drafts.map((item) => ({ id: item.id, caption: item.caption }))}
         onRestoreDraft={(draftId) => void restoreDraft(draftId)}
         onCapture={handleCapture} onCaptureError={setError} onUploadFiles={uploadSelectedFiles}
-        accept={accept} onNewComposition={reset}
+        accept={accept} onAppendFiles={appendSelectedFiles} onNewComposition={reset}
         onRemoveMedia={() => {
           setMedia(undefined); setOriginalMedia(undefined); setMediaFiles([]); setMediaType(undefined); setCover(null);
           setContentType("post"); setMediaClassification({ contentType: "post", aspectRatio: null, durationSeconds: null });
@@ -429,10 +445,9 @@ const previewFilter =
         onPublish={() => publishFormRef.current?.requestSubmit()}
         onSaveDraft={() => saveDraftButtonRef.current?.click()}
         onCancel={() => void nav({ to: "/" })}
-        advancedEditor={mediaFiles.length > 1 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
+        advancedEditor={mediaFiles.length > 0 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
           <>
-          {mediaFiles.length > 1 && <CreatorMediaCarouselEditor files={mediaFiles} onFilesChange={setMediaFiles} onReplaceFile={(file, index) => pickMedia([file], { contentType, tier: uploadTier, setError, setNote, accept: (url, files, type, classification) => { const next = [...mediaFiles]; next[index] = files[0]; setMediaFiles(next); if (index === 0) { setMedia(url); setOriginalMedia(url); setMediaType(type); setMediaClassification(classification); } } })} onVideoCoverChange={setCover} coverIndex={coverSlideIndex} onCoverIndexChange={setCoverSlideIndex} frameRatios={slideFrameRatios} onFrameRatiosChange={setSlideFrameRatios} focalPoints={slideFocalPoints} onFocalPointsChange={setSlideFocalPoints} zooms={slideZooms} onZoomsChange={setSlideZooms} />}
-          {media && mediaType?.startsWith("video/") && mediaFiles.length <= 1 ? <CoverPicker videoSrc={media} onCoverChange={(selected) => setCover(selected?.blob ?? null)} /> : null}
+          {mediaFiles.length > 0 && <CreatorMediaCarouselEditor files={mediaFiles} onFilesChange={setMediaFiles} onReplaceFile={(file, index) => pickMedia([file], { contentType, tier: uploadTier, setError, setNote, accept: (url, files, type, classification) => { const next = [...mediaFiles]; next[index] = files[0]; setMediaFiles(next); if (index === 0) { setMedia(url); setOriginalMedia(url); setMediaType(type); setMediaClassification(classification); } } })} onVideoCoverChange={setCover} coverIndex={coverSlideIndex} onCoverIndexChange={setCoverSlideIndex} frameRatios={slideFrameRatios} onFrameRatiosChange={setSlideFrameRatios} focalPoints={slideFocalPoints} onFocalPointsChange={setSlideFocalPoints} zooms={slideZooms} onZoomsChange={setSlideZooms} />}
           {media && mediaType?.startsWith("video/") && userPlan === "studio" ? <><AdvancedVideoStudioEditor
             key={originalMedia || media} videoSrc={originalMedia || media}
             onExported={(file) => {
