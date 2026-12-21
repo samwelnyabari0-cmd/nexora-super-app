@@ -30,6 +30,7 @@ import {
   unlikePost,
 } from "@/lib/social-activity";
 import {
+type ProfileLookup = { display_name?: string | null; handle?: string | null; avatar_url?: string | null };
   seedTxns,
   type Conversation,
   type Post,
@@ -257,7 +258,7 @@ if (ownProfile) {
       const { data: postAuthorProfiles, error: postAuthorError } = await (supabase as any)
         .rpc("get_post_author_profiles", { target_user_ids: postAuthorIds });
       if (postAuthorError) console.error("Could not load post authors:", postAuthorError.message);
-      const postAuthorById = new Map((postAuthorProfiles ?? []).map((profile: any) => [profile.id, profile]));
+      const postAuthorById = new Map<string, ProfileLookup>((postAuthorProfiles ?? []).map((profile: any) => [profile.id, profile as ProfileLookup]));
       const commentUserIds = [
   ...new Set((savedComments ?? []).map((comment: any) => comment.user_id)),
 ];
@@ -271,8 +272,8 @@ if (commentProfilesError) {
   console.error("Could not load comment profiles:", commentProfilesError.message);
 }
 
-const commentProfileById = new Map(
-  (commentProfiles ?? []).map((profile: any) => [profile.id, profile]),
+const commentProfileById = new Map<string, ProfileLookup>(
+  (commentProfiles ?? []).map((profile: any) => [profile.id, profile as ProfileLookup]),
 );
       const { data: myBookmarks, error: bookmarkError } = await (supabase as any)
   .from("user_media_post_bookmarks")
@@ -382,7 +383,7 @@ if (bookmarkError) {
           creatorId: id,
           ownerId: user.id,
           unread: 0,
-          messages: rows.map((row: any) => ({
+          messages: (rows as any[]).map((row: any) => ({
             id: row.id,
             from: "me" as const,
             text: row.body,
@@ -440,7 +441,7 @@ if (bookmarkError) {
             : Promise.resolve({ data: [] }),
         ]);
         if (profilesResult.error) console.error("Could not refresh Home feed authors:", profilesResult.error.message);
-        const profileById = new Map((profilesResult.data ?? []).map((profile: any) => [profile.id, profile]));
+        const profileById = new Map<string, ProfileLookup>((profilesResult.data ?? []).map((profile: any) => [profile.id, profile as ProfileLookup]));
         const mediaUrlByPath = createSignedStorageUrlMap(mediaSigned.data);
         const thumbnailUrlByPath = createSignedStorageUrlMap(thumbnailSigned.data);
         const hydrated = await Promise.all(feedRows.map(async (row: any) => {
@@ -602,7 +603,7 @@ if (bookmarkError) {
         mediaPaths.length ? supabase.storage.from("post-media").createSignedUrls(mediaPaths, 3600) : Promise.resolve({ data: [] }),
         thumbnailPaths.length ? supabase.storage.from("post-media").createSignedUrls(thumbnailPaths, 3600) : Promise.resolve({ data: [] }),
       ]);
-      const profileById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+      const profileById = new Map<string, ProfileLookup>((profiles ?? []).map((profile: any) => [profile.id, profile as ProfileLookup]));
       const mediaUrlByPath = createSignedStorageUrlMap(mediaSigned.data);
       const thumbnailUrlByPath = createSignedStorageUrlMap(thumbnailSigned.data);
       const hydrated = await Promise.all(page.map(async (row: any) => {
