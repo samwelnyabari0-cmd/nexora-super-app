@@ -972,8 +972,8 @@ const previewFilter =
               return;
             }
 
-            setUploadProgress(100);
-            setUploadStatus("Published successfully!");
+            setUploadProgress(99);
+            setUploadStatus("Finalizing your post...");
             const key = id || crypto.randomUUID();
             let displayMediaUrl = mediaStorageProvider === "r2" ? media : mediaPath ?? undefined;
             let displayThumbnailUrl = thumbnailUrl ?? undefined;
@@ -1035,6 +1035,8 @@ const previewFilter =
 
             const { data: refreshedUsage } = await (supabase as any).rpc("get_my_account_storage_usage");
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
+            setUploadProgress(100);
+            setUploadStatus("Published successfully!");
             notify("Post published", collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
             setSelectedCollaboratorIds([]);
             void nav({ to: "/" });
