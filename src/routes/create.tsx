@@ -20,6 +20,7 @@ import { ContentTypePicker } from "@/components/nexora/ContentTypePicker";
 import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type UploadClassification } from "@/lib/post-types";
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syncMyR2StorageUsage } from "@/lib/r2-media.functions";
 import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
+import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
@@ -181,6 +182,37 @@ function Create() {
     mediaPaths: drafts.find((item) => item.id === key)?.mediaPaths,
     contentType,
   });
+  // Keep a private, device-local recovery copy so refreshes and brief offline periods
+  // do not discard the creator's current composition or selected media blobs.
+  useEffect(() => {
+    if (!user?.id || (!caption.trim() && mediaFiles.length === 0)) return;
+    const draftId = id || crypto.randomUUID();
+    if (!id) setId(draftId);
+    const timeout = window.setTimeout(() => {
+      void saveLocalCreatorDraft({
+        id: draftId,
+        ownerId: user.id,
+        caption,
+        tags: tagList,
+        audience,
+        filter,
+        format,
+        mediaType,
+        contentType,
+        mediaFiles,
+        updatedAt: Date.now(),
+      }).then(() => {
+        saveDraft({
+          id: draftId, caption, media, mediaType, tags: tagList, audience,
+          filter, format, contentType,
+          mediaPaths: drafts.find((item) => item.id === draftId)?.mediaPaths,
+        });
+      }).catch((cacheError) => {
+        console.warn("Local creator draft recovery could not be updated:", cacheError);
+      });
+    }, 650);
+    return () => window.clearTimeout(timeout);
+  }, [user?.id, id, caption, tags, audience, filter, format, mediaType, contentType, mediaFiles, media, saveDraft]);
   useEffect(() => {
     let active = true;
     if (!user?.id) {
@@ -222,6 +254,7 @@ function Create() {
     (item) => item.kind === "post" && (item.payload as { draftId?: string }).draftId === id,
   );
   const reset = () => {
+    if (id) void deleteLocalCreatorDraft(id).catch(() => undefined);
     setId("");
     setCaption("");
     setTags("creators");
@@ -274,6 +307,21 @@ function Create() {
     setMediaType(saved.mediaType); setContentType((saved.contentType as ContentType) || "post");
     setAudience(saved.audience); setFilter(saved.filter || "original");
     setFormat(saved.format || "landscape"); setError("");
+    const localDraft = user?.id ? await getLocalCreatorDraft(user.id, draftId).catch(() => null) : null;
+    if (localDraft?.mediaFiles?.length) {
+      const files = localDraft.mediaFiles;
+      const urls = files.map((file) => URL.createObjectURL(file));
+      setMedia(urls[0]); setOriginalMedia(urls[0]); setMediaFiles(files);
+      setMediaType(localDraft.mediaType ?? saved.mediaType);
+      setCaption(localDraft.caption);
+      setTags(localDraft.tags.join(", "));
+      setAudience(localDraft.audience);
+      setFilter(localDraft.filter);
+      setFormat(localDraft.format);
+      setContentType((localDraft.contentType as ContentType) || "post");
+      setNote("Recovered this composition and its media from this device.");
+      return;
+    }
     if (saved.mediaPaths?.length) {
       const downloads = await Promise.all(saved.mediaPaths.map((storedPath) => supabase.storage.from("creator-drafts").download(storedPath)));
       if (downloads.some(({ data, error: downloadError }) => downloadError || !data)) {
@@ -1008,11 +1056,25 @@ const previewFilter =
             disabled={(!caption.trim() && !media) || queued || savingDraft}
             onClick={async () => {
               if (!user?.id) {
-                notify("Sign in required", "Sign in to save drafts to your account.");
+                notify("Sign in required", "Sign in to save drafts privately on this device and sync them to your account.");
                 void nav({ to: "/auth" });
                 return;
               }
               const key = id || crypto.randomUUID();
+              try {
+                await saveLocalCreatorDraft({
+                  id: key, ownerId: user.id, caption: caption.trim(), tags: tagList,
+                  audience, filter, format, mediaType, contentType, mediaFiles, updatedAt: Date.now(),
+                });
+              } catch (cacheError) {
+                console.warn("Local draft cache unavailable; attempting cloud save:", cacheError);
+              }
+              if (!navigator.onLine) {
+                setId(key);
+                saveDraft({ ...draft(key), mediaPaths: drafts.find((item) => item.id === key)?.mediaPaths, contentType });
+                setNote("Draft saved on this device. It will remain available here while you are offline.");
+                return;
+              }
               const existing = drafts.find((item) => item.id === key);
               let mediaPaths = media ? existing?.mediaPaths ?? [] : [];
               const uploadedPaths: string[] = [];
@@ -1052,7 +1114,7 @@ const previewFilter =
                 }
                 setId(key);
                 saveDraft({ ...draft(key), mediaPaths, contentType });
-                setNote("Draft saved securely to your account.");
+                setNote("Draft saved securely to your account and cached on this device.");
               } catch (saveError) {
                 if (uploadedPaths.length) {
                   await supabase.storage.from("creator-drafts").remove(uploadedPaths);
