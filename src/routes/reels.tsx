@@ -54,6 +54,7 @@ function Reels() {
   const [reposted, setReposted] = useState<string[]>([]);
   const [creatorProfiles, setCreatorProfiles] = useState<Record<string, { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }>>({});
   const [activeReelId, setActiveReelId] = useState<string | null>(null);
+  const [shelfOpen, setShelfOpen] = useState(false);
   const [playBlockedId, setPlayBlockedId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [requestedComedyPlaybackId, setRequestedComedyPlaybackId] = useState<string | null>(null);
@@ -381,14 +382,14 @@ function Reels() {
   return (
     <main className="fixed inset-0 z-[60] flex h-[100dvh] flex-col overflow-hidden bg-[#07080f] text-white [background-image:radial-gradient(ellipse_62%_45%_at_14%_4%,rgba(124,58,237,.22),transparent_65%),radial-gradient(ellipse_52%_42%_at_88%_12%,rgba(6,182,212,.16),transparent_65%)]">
       <AutoCommuteDownloader userId={user?.id} likedIds={liked} items={items} triggerId={playingReelId} contentType="reel" loadMediaUrl={loadMediaUrl} />
-      <header className="relative z-40 flex h-[52px] shrink-0 items-center justify-between border-b border-white/10 bg-[#07080f]/90 px-3 backdrop-blur-xl">
+      <header className="relative z-40 flex h-[54px] shrink-0 items-center justify-between border-b border-white/10 bg-[#07080f]/90 px-3 backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-2">
           <button type="button" onClick={handleBack} aria-label="Go back" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5"><ArrowLeft className="h-4 w-4" /></button>
           <span className="whitespace-nowrap bg-gradient-to-r from-white via-cyan-300 to-violet-400 bg-clip-text text-[12px] font-black tracking-[.14em] text-transparent">NEXORA REELS</span>
           <span className="hidden items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-[10px] font-bold text-emerald-300 sm:inline-flex"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Online</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="hidden rounded-full border border-rose-400/30 bg-rose-500/10 px-2 py-1 text-[10px] font-extrabold tracking-wide text-rose-300 sm:inline-flex">REELS</span>
+          <span className="inline-flex items-center gap-1 rounded-full border border-rose-400/35 bg-rose-500/15 px-2.5 py-1 text-[10px] font-extrabold tracking-wide text-rose-300"><span className="h-1.5 w-1.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,.9)]" /> REELS</span>
           <Link to="/create" className="rounded-full bg-gradient-to-r from-violet-600 to-cyan-500 px-3 py-2 text-[11px] font-extrabold text-white">＋ Create</Link>
         </div>
       </header>
@@ -543,10 +544,36 @@ function Reels() {
         </aside>
       </div>
 
-      <nav className="flex h-[40px] shrink-0 items-center justify-around border-t border-white/10 bg-[#07080f]/95 px-2 lg:hidden">
-        {["For You", "Following", "Comedy", "Learn"].map((label, index) => <span key={label} className={`rounded-full px-3 py-1 text-[10px] font-extrabold ${index === 0 ? "border border-cyan-400/40 bg-cyan-400/10 text-cyan-200" : "border border-white/10 bg-white/5 text-slate-400"}`}>{label}</span>)}
+      <nav aria-label="Reels tools" className="grid h-[48px] shrink-0 grid-cols-6 gap-1 border-t border-white/10 bg-[#07080f]/95 px-2 py-1 lg:hidden">
+        <button type="button" onClick={() => {
+          const index = ordered.findIndex((item) => item.id === (activeReelId ?? activeItem?.id));
+          if (index > 0) scrollToReel(ordered[index - 1].id);
+        }} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-slate-200">↑ Prev</button>
+        <button type="button" onClick={() => {
+          const index = ordered.findIndex((item) => item.id === (activeReelId ?? activeItem?.id));
+          if (index >= 0 && index < ordered.length - 1) scrollToReel(ordered[index + 1].id);
+        }} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-slate-200">↓ Next</button>
+        <button type="button" onClick={() => setShelfOpen(true)} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-slate-200">Shelf</button>
+        <button type="button" onClick={() => activeItem ? setCommentsReelId(activeItem.id) : toast.message("Select a Reel to open its comments.")} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-slate-200">Chat</button>
+        <button type="button" onClick={() => {
+          const nextMuted = !isMuted;
+          setIsMuted(nextMuted);
+          videoRefs.current.forEach((video) => { video.muted = nextMuted; });
+        }} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-cyan-200">{isMuted ? "Audio off" : "Audio on"}</button>
+        <button type="button" onClick={() => {
+          if (activeItem && user?.id === activeItem.user_id) void navigate({ to: "/dashboard", search: { postId: activeItem.id } });
+          else toast.message("Private insights are available on your own Reels.");
+        }} className="rounded-xl border border-cyan-400/25 bg-cyan-400/[.06] text-[10px] font-bold text-cyan-200">Insights</button>
       </nav>
-      <footer className="grid h-[58px] shrink-0 grid-cols-7 items-center border-t border-white/10 bg-[#07080f]/[.98] lg:hidden">
+      {shelfOpen && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-sm" role="presentation" onClick={() => setShelfOpen(false)}>
+        <section role="dialog" aria-modal="true" aria-label="Reels shelf" className="max-h-[70dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[20px] border border-cyan-300/20 bg-[#0c1022] p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="mb-3 flex items-center justify-between"><div><p className="text-sm font-extrabold">Reels Shelf</p><p className="text-[10px] text-slate-400">Jump to a video in your feed</p></div><button type="button" onClick={() => setShelfOpen(false)} className="rounded-full border border-white/10 px-3 py-1 text-xs">Close</button></div>
+          {ordered.map((item, index) => <button key={item.id} type="button" onClick={() => { setShelfOpen(false); scrollToReel(item.id); }} className={`mb-2 flex w-full items-center gap-3 rounded-xl border p-3 text-left ${activeReelId === item.id ? "border-cyan-300/50 bg-cyan-300/10" : "border-white/10 bg-white/[.03]"}`}><span className="grid h-9 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-violet-600/40 to-cyan-500/30 text-[10px] font-black">{String(index + 1).padStart(2, "0")}</span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold">{item.caption || "NEXORA Reel"}</span><span className="text-[10px] text-slate-400">{formatRelativeTime(item.created_at)}</span></span><span className="text-[10px] font-bold text-cyan-300">OPEN</span></button>)}
+          {comedyVideos.map((video) => <div key={video.provider_id} className="mb-2 rounded-xl border border-white/10 bg-white/[.03] p-3"><p className="text-xs font-bold">{video.match_label}</p><p className="text-[10px] text-amber-300">COMEDY · {video.source_name}</p></div>)}
+          {educationVideos.map((video) => <div key={video.provider_id} className="mb-2 rounded-xl border border-white/10 bg-white/[.03] p-3"><p className="text-xs font-bold">{video.match_label}</p><p className="text-[10px] text-cyan-300">LEARN · {video.source_name}</p></div>)}
+        </section>
+      </div>}
+      <footer className="grid h-[56px] shrink-0 grid-cols-7 items-center border-t border-white/10 bg-[#07080f]/[.98] lg:hidden">
         <Link to="/" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">⌂</span>Home</Link>
         <Link to="/explore" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">◎</span>Explore</Link>
         <span className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-cyan-300"><span className="text-base">▶</span>Reels</span>
