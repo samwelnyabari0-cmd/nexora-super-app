@@ -20,6 +20,7 @@ describe("CreatorMediaCarouselEditor",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Set post cover"}));
   await waitFor(()=>expect(screen.getAllByText("COVER").length).toBe(1));
   fireEvent.click(screen.getByRole("button",{name:"Remove slide"}));
-  expect(screen.getByText("1/2")).toBeTruthy();
+  expect(screen.getByText((_, element) => element?.textContent?.replace(/\\s/g, "") === "2/2")).toBeTruthy();
+  expect(screen.getByText(/Carousel editor · 2 slides/)).toBeTruthy();
  });
 });
