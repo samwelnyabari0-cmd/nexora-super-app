@@ -3,7 +3,7 @@ import {
   Archive, BarChart2, Bookmark, Crop, Download, Eye, EyeOff, Flag, Heart,
   Link2, MessageCircle, MessageSquareOff, MoreHorizontal, Music2, Pencil,
   Pin, Play, QrCode, Repeat2, RotateCcw, Send, Trash2, TrendingUp,
-  UserCheck, Volume2, VolumeX,
+  UserCheck, Volume2, VolumeX, Maximize2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar } from "@/components/nexora/ui";
