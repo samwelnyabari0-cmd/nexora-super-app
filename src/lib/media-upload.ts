@@ -63,6 +63,19 @@ type R2MediaContentType =
   | "video/mp4" | "video/webm" | "video/quicktime" | "video/x-matroska"
   | "image/jpeg" | "image/png" | "image/webp" | "image/avif";
 
+const MULTIPART_PART_MAX_ATTEMPTS = 4;
+
+function isRetryableMultipartError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  const statusMatch = message.match(/\\((\\d{3})/);
+  if (!statusMatch) return true;
+  const status = Number(statusMatch[1]);
+  return status === 408 || status === 429 || status >= 500;
+}
+
+const waitForMultipartRetry = (attempt: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, Math.min(8000, 500 * 2 ** (attempt - 1))));
+
 export async function uploadFileInParts(
   file: Blob,
   parts: Array<{ partNumber: number; url: string }>,
@@ -75,12 +88,26 @@ export async function uploadFileInParts(
     while (nextIndex < parts.length) {
       const index = nextIndex++;
       const part = parts[index];
-      const start = index * partSize;
+      const start = (part.partNumber - 1) * partSize;
       const chunk = file.slice(start, Math.min(file.size, start + partSize));
-      await uploadFileWithProgress(part.url, chunk, {}, (loaded) => {
-        loadedByPart[index] = loaded;
+      let lastError: unknown;
+      for (let attempt = 1; attempt <= MULTIPART_PART_MAX_ATTEMPTS; attempt += 1) {
+        loadedByPart[index] = 0;
         onProgress(loadedByPart.reduce((sum, value) => sum + value, 0), file.size);
-      });
+        try {
+          await uploadFileWithProgress(part.url, chunk, {}, (loaded) => {
+            loadedByPart[index] = loaded;
+            onProgress(loadedByPart.reduce((sum, value) => sum + value, 0), file.size);
+          });
+          lastError = undefined;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt === MULTIPART_PART_MAX_ATTEMPTS || !isRetryableMultipartError(error)) break;
+          await waitForMultipartRetry(attempt);
+        }
+      }
+      if (lastError) throw lastError;
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, parts.length) }, () => worker()));
