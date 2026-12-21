@@ -446,6 +446,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               showEndOverlay={false}
               controls
               playbackRate={playbackRate}
+              style={{ objectPosition: (activeMediaItem?.focal_x ?? post.focalX ?? 50) + "% " + (activeMediaItem?.focal_y ?? post.focalY ?? 50) + "%", transform: "scale(" + (activeMediaItem?.zoom ?? post.zoom ?? 1) + ")" }}
               loop={post.kind !== "short"}
               preload="none"
               onPlay={(event) => {
