@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreatorMediaCarouselEditor } from "./CreatorMediaCarouselEditor";
 const makeFiles = () => [new Blob(["first"], { type: "image/png" }), new Blob(["second item"], { type: "video/mp4" })];
 const props = (files: Blob[]) => ({
-  files, onFilesChange: vi.fn(), coverIndex: 0, onCoverIndexChange: vi.fn(),
+  files, onFilesChange: vi.fn(), onReplaceFile: vi.fn(), onVideoCoverChange: vi.fn(), coverIndex: 0, onCoverIndexChange: vi.fn(),
   frameRatios: ["original", "original"] as any, onFrameRatiosChange: vi.fn(),
   focalPoints: [{x:50,y:50},{x:50,y:50}], onFocalPointsChange: vi.fn(),
   zooms: [1,1], onZoomsChange: vi.fn(),
