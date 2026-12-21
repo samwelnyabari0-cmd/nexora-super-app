@@ -1,5 +1,6 @@
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 import CreatorStudioMobileFlow from "@/components/nexora/creator-studio/CreatorStudioMobileFlow";
+import { CreatorMediaCarouselEditor } from "@/components/nexora/creator-studio/CreatorMediaCarouselEditor";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -76,6 +77,10 @@ function Create() {
   const [zoom, setZoom] = useState(1);
   const [dominantColor, setDominantColor] = useState("#171717");
   const [cover, setCover] = useState<Blob | null>(null);
+  const [coverSlideIndex, setCoverSlideIndex] = useState(0);
+  const [slideFrameRatios, setSlideFrameRatios] = useState<MediaFrameRatio[]>([]);
+  const [slideFocalPoints, setSlideFocalPoints] = useState<{ x: number; y: number }[]>([]);
+  const [slideZooms, setSlideZooms] = useState<number[]>([]);
   const [contentType, setContentType] = useState<ContentType>("post");
   useEffect(() => {
     let requested = "";
@@ -87,7 +92,7 @@ function Create() {
     if (supported.includes(requested as ContentType)) {
       const selected = requested as ContentType;
       setContentType(selected);
-      setMediaClassification({ contentType: selected === "story" ? "post" : selected, aspectRatio: null, durationSeconds: null });
+      setMediaClassification({ contentType: selected === "video" || selected === "reel" ? selected : "post", aspectRatio: null, durationSeconds: null });
     } else if (requested === "edits") {
       setContentType("reel");
       setMediaClassification({ contentType: "reel", aspectRatio: null, durationSeconds: null });
@@ -182,6 +187,7 @@ function Create() {
     format,
     mediaPaths: drafts.find((item) => item.id === key)?.mediaPaths,
     contentType,
+    mediaComposition: { version: 1 as const, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms },
   });
   // Keep a private, device-local recovery copy so refreshes and brief offline periods
   // do not discard the creator's current composition or selected media blobs.
@@ -201,19 +207,25 @@ function Create() {
         mediaType,
         contentType,
         mediaFiles,
+        cover,
+        coverSlideIndex,
+        slideFrameRatios,
+        focalPoints: slideFocalPoints,
+        zooms: slideZooms,
         updatedAt: Date.now(),
       }).then(() => {
         saveDraft({
           id: draftId, caption, media, mediaType, tags: tagList, audience,
           filter, format, contentType,
           mediaPaths: drafts.find((item) => item.id === draftId)?.mediaPaths,
+          mediaComposition: { version: 1 as const, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms },
         }, { announce: false });
       }).catch((cacheError) => {
         console.warn("Local creator draft recovery could not be updated:", cacheError);
       });
     }, 650);
     return () => window.clearTimeout(timeout);
-  }, [user?.id, id, caption, tags, audience, filter, format, mediaType, contentType, mediaFiles, media, saveDraft]);
+  }, [user?.id, id, caption, tags, audience, filter, format, mediaType, contentType, mediaFiles, media, cover, coverSlideIndex, slideFrameRatios, slideFocalPoints, slideZooms, saveDraft]);
   useEffect(() => {
     let active = true;
     if (!user?.id) {
@@ -225,7 +237,7 @@ function Create() {
     void (async () => {
       const { data, error: loadError } = await (supabase as any)
         .from("creator_drafts")
-        .select("id, caption, media_paths, media_type, content_type, tags, audience, filter, format")
+        .select("id, caption, media_paths, media_type, content_type, tags, audience, filter, format, media_composition")
         .order("updated_at", { ascending: false });
       if (!active) return;
       if (loadError) {
@@ -242,16 +254,18 @@ function Create() {
         audience: row.audience === "private" ? "private" as const : "public" as const,
         filter: row.filter ?? "original",
         format: row.format ?? "square",
+        mediaComposition: row.media_composition ?? { version: 1, coverSlideIndex: 0, slideFrameRatios: [], focalPoints: [], zooms: [], coverPath: null },
       }));
       const localDrafts = await listLocalCreatorDrafts(user.id).catch(() => []);
       if (!active) return;
-      const merged = new Map(cloudDrafts.map((item: any) => [item.id, item]));
+      const merged = new Map<string, (typeof drafts)[number]>(cloudDrafts.map((item: any) => [item.id, item as (typeof drafts)[number]]));
       for (const item of localDrafts) {
         merged.set(item.id, {
           id: item.id, caption: item.caption, mediaType: item.mediaType,
           mediaPaths: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaPaths ?? [],
           contentType: item.contentType, tags: item.tags, audience: item.audience,
           filter: item.filter, format: item.format,
+          mediaComposition: { version: 1, coverSlideIndex: item.coverSlideIndex ?? 0, slideFrameRatios: item.slideFrameRatios ?? [], focalPoints: item.focalPoints ?? [], zooms: item.zooms ?? [], coverPath: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaComposition?.coverPath ?? null },
         });
       }
       replaceDrafts(Array.from(merged.values()));
@@ -272,6 +286,10 @@ function Create() {
     setMedia(undefined);
     setOriginalMedia(undefined);
     setMediaFiles([]);
+    setSlideFrameRatios([]);
+    setSlideFocalPoints([]);
+    setSlideZooms([]);
+    setCoverSlideIndex(0);
     setMediaType(undefined);
     setCover(null);
     setContentType("post");
@@ -323,6 +341,11 @@ function Create() {
       const files = localDraft.mediaFiles;
       const urls = files.map((file) => URL.createObjectURL(file));
       setMedia(urls[0]); setOriginalMedia(urls[0]); setMediaFiles(files);
+      setCover(localDraft.cover ?? null);
+      setCoverSlideIndex(localDraft.coverSlideIndex ?? saved.mediaComposition?.coverSlideIndex ?? 0);
+      setSlideFrameRatios((localDraft.slideFrameRatios ?? saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original")) as MediaFrameRatio[]);
+      setSlideFocalPoints(localDraft.focalPoints ?? saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
+      setSlideZooms(localDraft.zooms ?? saved.mediaComposition?.zooms ?? files.map(() => 1));
       setMediaType(localDraft.mediaType ?? saved.mediaType);
       setCaption(localDraft.caption);
       setTags(localDraft.tags.join(", "));
@@ -342,6 +365,11 @@ function Create() {
       const files = downloads.map(({ data }) => data as Blob);
       const urls = files.map((file) => URL.createObjectURL(file));
       setMedia(urls[0]); setOriginalMedia(urls[0]); setMediaFiles(files);
+      setCoverSlideIndex(saved.mediaComposition?.coverSlideIndex ?? 0);
+      setSlideFrameRatios((saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original")) as MediaFrameRatio[]);
+      setSlideFocalPoints(saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
+      setSlideZooms(saved.mediaComposition?.zooms ?? files.map(() => 1));
+      if (saved.mediaComposition?.coverPath) { const { data: coverBlob, error: coverError } = await supabase.storage.from("creator-drafts").download(saved.mediaComposition.coverPath); if (!coverError && coverBlob) setCover(coverBlob); }
     }
   };
 
@@ -352,6 +380,7 @@ function Create() {
         setMedia(url); setOriginalMedia(url); setMediaFiles(files);
         setMediaType(type); setMediaClassification(classification);
         setFrameRatio("original"); setFocalX(50); setFocalY(50); setZoom(1);
+        setSlideFrameRatios(files.map(() => "original")); setSlideFocalPoints(files.map(() => ({ x: 50, y: 50 }))); setSlideZooms(files.map(() => 1)); setCoverSlideIndex(0);
         if (type.startsWith("video/") && contentType !== "collab") setContentType(classification.contentType);
       },
     });
@@ -400,8 +429,11 @@ const previewFilter =
         onPublish={() => publishFormRef.current?.requestSubmit()}
         onSaveDraft={() => saveDraftButtonRef.current?.click()}
         onCancel={() => void nav({ to: "/" })}
-        advancedEditor={media && mediaType?.startsWith("video/") && userPlan === "studio" ? (
-          <AdvancedVideoStudioEditor
+        advancedEditor={mediaFiles.length > 1 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
+          <>
+          {mediaFiles.length > 1 && <CreatorMediaCarouselEditor files={mediaFiles} onFilesChange={setMediaFiles} onReplaceFile={(file, index) => pickMedia([file], { contentType, tier: uploadTier, setError, setNote, accept: (url, files, type, classification) => { const next = [...mediaFiles]; next[index] = files[0]; setMediaFiles(next); if (index === 0) { setMedia(url); setOriginalMedia(url); setMediaType(type); setMediaClassification(classification); } } })} onVideoCoverChange={setCover} coverIndex={coverSlideIndex} onCoverIndexChange={setCoverSlideIndex} frameRatios={slideFrameRatios} onFrameRatiosChange={setSlideFrameRatios} focalPoints={slideFocalPoints} onFocalPointsChange={setSlideFocalPoints} zooms={slideZooms} onZoomsChange={setSlideZooms} />}
+          {media && mediaType?.startsWith("video/") && mediaFiles.length <= 1 ? <CoverPicker videoSrc={media} onCoverChange={(selected) => setCover(selected?.blob ?? null)} /> : null}
+          {media && mediaType?.startsWith("video/") && userPlan === "studio" ? <><AdvancedVideoStudioEditor
             key={originalMedia || media} videoSrc={originalMedia || media}
             onExported={(file) => {
               const mimeType = file.type.split(";")[0] || "video/webm";
@@ -418,7 +450,8 @@ const previewFilter =
                 },
               });
             }}
-          />
+          /></> : null}
+          </>
         ) : null}
       />
       <div className="hidden lg:block space-y-6">
@@ -472,7 +505,7 @@ const previewFilter =
                 size="icon"
                 aria-label="Open Pulse Passport"
                 title="Pulse Passport"
-                onClick={() => void nav({ to: "/profile" })}
+                onClick={() => void nav({ to: "/profile", search: { handle: "", explore: false } })}
               >
                 <ShieldCheck className="h-5 w-5 text-accent" />
               </Button>
@@ -650,13 +683,14 @@ const previewFilter =
             let thumbnailStorageProvider: "supabase" | "r2" = "supabase";
             let thumbnailStorageKey: string | null = null;
             const pendingR2Keys: string[] = [];
+            const uploadedStorageKeys: string[] = [];
             let generatedPoster: Awaited<ReturnType<typeof createMediaPoster>> | null = null;
-            if (cover || mediaFiles.length === 1) {
+            if (cover || mediaFiles.length === 1 || mediaFiles[coverSlideIndex]?.type.startsWith("image/")) {
               try {
                 const posterSource = cover
                   ? new File([cover], "selected-cover", { type: cover.type || "image/jpeg" })
-                  : (mediaFiles[0] as File);
-                generatedPoster = await createMediaPoster(posterSource, previewSettings.posterWidth);
+                  : ((mediaFiles[coverSlideIndex] ?? mediaFiles[0]) as File);
+                generatedPoster = await createMediaPoster(posterSource, 960);
                 if (generatedPoster) setDominantColor(generatedPoster.dominantColor);
               } catch (posterError) {
                 console.warn("Automatic poster generation skipped:", posterError);
@@ -675,9 +709,8 @@ const previewFilter =
                 r2MediaTypes.includes(mediaFiles[0].type) &&
                 mediaFiles[0].size <= 10 * 1024 ** 3;
               const uploadedPaths: string[] = [];
-              const uploadedStorageKeys: string[] = [];
               const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
-                (mediaFiles.length === 1 ? posterBlob?.size ?? 0 : 0);
+                (mediaFiles.length === 1 || cover ? posterBlob?.size ?? 0 : 0);
               let completedUploadBytes = 0;
               setUploadProgress(0);
               setUploadStatus("Preparing upload...");
@@ -686,8 +719,9 @@ const previewFilter =
                 if (useR2) {
                   setUploadStatus("Uploading media...");
                   try {
+                    const uploadFile = file instanceof File ? file : new File([file], "creator-media", { type: file.type || "application/octet-stream" });
                     const verified = await uploadR2MediaFile(
-                      file,
+                      uploadFile,
                       (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                     );
                     pendingR2Keys.push(verified.key);
@@ -804,7 +838,7 @@ const previewFilter =
                   completedUploadBytes += file.size;
                   const { data: publicData } = supabase.storage.from("post-media").getPublicUrl(storagePath);
                   uploadedPaths.push(publicData.publicUrl);
-                  if (posterBlob && mediaFiles.length === 1) {
+                  if (posterBlob && (mediaFiles.length === 1 || cover)) {
                     const posterExtension = posterBlob.type === "image/webp" ? "webp" : "jpg";
                     const coverPath = storagePath.replace(/\.[^./]+$/, "-poster." + posterExtension);
                     const { error: posterReserveError } = await (supabase as any).rpc("reserve_account_storage", {
@@ -859,6 +893,7 @@ const previewFilter =
                 }
               }
               if (!useR2) mediaPath = uploadedPaths.length > 1 ? JSON.stringify(uploadedPaths) : uploadedPaths[0];
+              if (!thumbnailUrl && mediaFiles[coverSlideIndex]?.type.startsWith("image/") && uploadedPaths[coverSlideIndex]) { thumbnailUrl = uploadedPaths[coverSlideIndex]; thumbnailStorageProvider = "supabase"; thumbnailStorageKey = null; }
               setUploadProgress(100);
               setUploadStatus("Upload complete. Publishing your post...");
             }
@@ -888,6 +923,14 @@ const previewFilter =
                 duration_seconds: mediaClassification.durationSeconds,
                 audience,
                 tags: typedTags,
+                media_items: mediaFiles.map((file, index) => {
+                  let storagePath: string | null = null;
+                  if (typeof mediaPath === "string") {
+                    if (mediaPath.startsWith("[")) { try { storagePath = (JSON.parse(mediaPath) as string[])[index] ?? null; } catch { storagePath = null; } }
+                    else storagePath = mediaPath;
+                  }
+                  return { position: index, media_type: file.type, frame_ratio: slideFrameRatios[index] ?? frameRatio, focal_x: slideFocalPoints[index]?.x ?? 50, focal_y: slideFocalPoints[index]?.y ?? 50, zoom: slideZooms[index] ?? 1, is_cover: index === coverSlideIndex, storage_provider: mediaStorageProvider, storage_path: storagePath };
+                }),
               })
               .select("id")
               .single();
@@ -1089,6 +1132,7 @@ const previewFilter =
               const existing = drafts.find((item) => item.id === key);
               let mediaPaths = media ? existing?.mediaPaths ?? [] : [];
               const uploadedPaths: string[] = [];
+              let uploadedCoverPath: string | null = null;
               setSavingDraft(true);
               setError("");
               try {
@@ -1102,6 +1146,7 @@ const previewFilter =
                   uploadedPaths.push(uploadedPath);
                 }
                 if (uploadedPaths.length) mediaPaths = uploadedPaths;
+                if (cover) { const extension = cover.type.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "jpg"; uploadedCoverPath = user.id + "/" + key + "/cover-" + crypto.randomUUID() + "." + extension; const { error: coverUploadError } = await supabase.storage.from("creator-drafts").upload(uploadedCoverPath, cover, { contentType: cover.type || "image/jpeg", upsert: false }); if (coverUploadError) throw coverUploadError; }
                 const draftData = {
                   id: key,
                   user_id: user.id,
@@ -1113,18 +1158,20 @@ const previewFilter =
                   audience,
                   filter,
                   format,
+                  media_composition: { version: 1, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms, coverPath: uploadedCoverPath },
                   updated_at: new Date().toISOString(),
                 };
                 const { error: saveError } = await (supabase as any)
                   .from("creator_drafts")
                   .upsert(draftData, { onConflict: "id" });
                 if (saveError) throw saveError;
+                if (existing?.mediaComposition?.coverPath && existing.mediaComposition.coverPath !== uploadedCoverPath) await supabase.storage.from("creator-drafts").remove([existing.mediaComposition.coverPath]);
                 const oldPaths = (existing?.mediaPaths ?? []).filter((path) => !mediaPaths.includes(path));
                 if (oldPaths.length) {
                   await supabase.storage.from("creator-drafts").remove(oldPaths);
                 }
                 setId(key);
-                saveDraft({ ...draft(key), mediaPaths, contentType });
+                saveDraft({ ...draft(key), mediaPaths, contentType, mediaComposition: { ...draft(key).mediaComposition, coverPath: uploadedCoverPath } });
                 setNote("Draft saved securely to your account and cached on this device.");
               } catch (saveError) {
                 if (uploadedPaths.length) {

@@ -10,6 +10,12 @@ export type StrictMediaItem = {
   caption: string | null;
   media_url: string | null;
   media_type: string | null;
+  media_items?: { position: number; media_type: string; frame_ratio: string; focal_x: number; focal_y: number; zoom: number; is_cover: boolean; storage_path: string | null; storage_provider: string }[] | null;
+  hide_likes?: boolean | null;
+  hide_shares?: boolean | null;
+  comments_disabled?: boolean | null;
+  is_archived?: boolean | null;
+  partnership_label_enabled?: boolean | null;
   thumbnail_url: string | null;
   content_type: StrictFeedType;
   aspect_ratio: string | null;
@@ -106,7 +112,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
         } else {
           const query = (supabase as any)
             .from("user_media_posts")
-            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
+            .select("id, user_id, caption, media_url, media_items, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
             .eq("content_type", contentType)
             .eq("audience", "public")
             .order("created_at", { ascending: false })
@@ -116,7 +122,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
           queryError = fallback.error;
         }
       } else {
-        const postSelect = "id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled";
+        const postSelect = "id, user_id, caption, media_url, media_items, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled";
         const [profileResult, membershipResult] = await Promise.all([
           (supabase as any).from("user_media_posts").select(postSelect)
             .eq("content_type", contentType).eq("user_id", userId).eq("is_archived", false)

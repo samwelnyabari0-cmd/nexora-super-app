@@ -15,6 +15,7 @@ export type Post = {
   kind: "short" | "video" | "post";
   image?: string;
   mediaType?: string;
+  mediaItems?: { position: number; media_type: string; frame_ratio: string; focal_x: number; focal_y: number; zoom: number; is_cover: boolean; storage_path: string | null; storage_provider: string }[];
   mediaPostId?: string;
   mediaStorageProvider?: "supabase" | "r2" | null;
   mediaStorageKey?: string | null;
