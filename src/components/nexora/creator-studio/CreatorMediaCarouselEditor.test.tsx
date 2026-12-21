@@ -20,7 +20,7 @@ describe("CreatorMediaCarouselEditor", () => {
     render(<CreatorMediaCarouselEditor {...p} />);
     fireEvent.change(screen.getByRole("combobox", { name: "Slide framing" }), { target: { value: "16:9" } });
     expect(p.onFrameRatiosChange).toHaveBeenCalledWith(["16:9", "original"]);
-    expect(screen.getByTestId("slide-preview-frame").getAttribute("style")).toContain("aspect-ratio: 16 / 9");
+    expect((screen.getByTestId("slide-preview-frame") as HTMLElement).style.aspectRatio).toBe("16 / 9");
     fireEvent.change(screen.getByRole("slider", { name: "Slide zoom" }), { target: { value: "2" } });
     expect(p.onZoomsChange).toHaveBeenCalledWith([2, 1]);
   });
