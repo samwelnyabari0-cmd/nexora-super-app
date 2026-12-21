@@ -506,7 +506,7 @@ function Reels() {
                     videoRefs.current.forEach((reelVideo) => { reelVideo.muted = nextMuted; });
                   }} aria-label={isMuted ? "Unmute Reel" : "Mute Reel"} className={`flex flex-col items-center gap-0.5 ${isMuted ? "text-cyan-300" : "text-white"}`}><span className="grid h-8 w-8 place-items-center rounded-full bg-white/5">{isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</span><span className="text-[9px] font-bold">{isMuted ? "Muted" : "Audio"}</span></button>
                 </div>
-                <MediaComments postId={item.id} open={commentsReelId === item.id} variant="sheet" initialTimestamp={commentsReelId === item.id ? commentTimestamp : null} onClose={() => { setCommentsReelId(null); setCommentTimestamp(null); }} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [item.id]: count }))} />
+                <MediaComments postId={item.id} open={commentsReelId === item.id} variant="sheet" initialTimestamp={commentsReelId === item.id ? commentTimestamp : null} onTimestampClick={(seconds) => { const video = videoRefs.current.get(item.id); if (video) { video.currentTime = seconds; void video.play().catch(() => undefined); } }} onClose={() => { setCommentsReelId(null); setCommentTimestamp(null); }} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [item.id]: count }))} />
               </article>
               {index === 4 && <SponsoredBoostReel />}
               </Fragment>
