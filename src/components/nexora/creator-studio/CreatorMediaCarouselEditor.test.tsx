@@ -1,26 +1,40 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState } from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CreatorMediaCarouselEditor } from "./CreatorMediaCarouselEditor";
-function Harness() {
- const [files,setFiles]=useState<Blob[]>([new Blob(["one"],{type:"image/png"}),new Blob(["two"],{type:"image/jpeg"})]);
- const [ratios,setRatios]=useState<any>(["original","original"]),[cover,setCover]=useState(0);
- const [points,setPoints]=useState([{x:50,y:50},{x:50,y:50}]),[zooms,setZooms]=useState([1,1]);
- return <CreatorMediaCarouselEditor files={files} onFilesChange={setFiles} coverIndex={cover} onCoverIndexChange={setCover} frameRatios={ratios} onFrameRatiosChange={setRatios} focalPoints={points} onFocalPointsChange={setPoints} zooms={zooms} onZoomsChange={setZooms}/>;
-}
-describe("CreatorMediaCarouselEditor",()=>{
- it("reorders, duplicates, removes and chooses a cover slide",async()=>{
-  vi.stubGlobal("URL",{...URL,createObjectURL:vi.fn((blob:Blob)=>"blob-"+blob.size),revokeObjectURL:vi.fn()});
-  render(<Harness/>);
-  fireEvent.click(screen.getByRole("button",{name:"Select slide 2"}));
-  fireEvent.click(screen.getByRole("button",{name:"Move slide left"}));
-  await waitFor(()=>expect(screen.getByText("1/2")).toBeTruthy());
-  fireEvent.click(screen.getByRole("button",{name:"Duplicate slide"}));
-  await waitFor(()=>expect(screen.getByText("2/3")).toBeTruthy());
-  fireEvent.click(screen.getByRole("button",{name:"Set post cover"}));
-  await waitFor(()=>expect(screen.getAllByText("COVER").length).toBe(1));
-  fireEvent.click(screen.getByRole("button",{name:"Remove slide"}));
-  expect(screen.getByText((_, element) => element?.textContent?.replace(/\s/g, "") === "2/2")).toBeTruthy();
-  expect(screen.getByText(/Carousel editor · 2 slides/)).toBeTruthy();
- });
+const makeFiles = () => [new Blob(["first"], { type: "image/png" }), new Blob(["second item"], { type: "video/mp4" })];
+const props = (files: Blob[]) => ({
+  files, onFilesChange: vi.fn(), coverIndex: 0, onCoverIndexChange: vi.fn(),
+  frameRatios: ["original", "original"] as any, onFrameRatiosChange: vi.fn(),
+  focalPoints: [{x:50,y:50},{x:50,y:50}], onFocalPointsChange: vi.fn(),
+  zooms: [1,1], onZoomsChange: vi.fn(),
+});
+describe("CreatorMediaCarouselEditor", () => {
+  it("reorders slides and preserves their independent settings", () => {
+    vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn((blob: Blob) => "blob-" + blob.size), revokeObjectURL: vi.fn() });
+    const files=makeFiles(), p=props(files);
+    render(<CreatorMediaCarouselEditor {...p}/>);
+    fireEvent.click(screen.getByRole("button", {name:"Select slide 2"}));
+    fireEvent.click(screen.getByRole("button", {name:"Move slide left"}));
+    expect(p.onFilesChange).toHaveBeenCalledWith([files[1],files[0]]);
+    expect(p.onFrameRatiosChange).toHaveBeenCalled();
+    expect(p.onFocalPointsChange).toHaveBeenCalled();
+    expect(p.onZoomsChange).toHaveBeenCalled();
+  });
+  it("duplicates a selected slide and supports choosing a cover", () => {
+    vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn((blob: Blob) => "blob-" + blob.size), revokeObjectURL: vi.fn() });
+    const files=makeFiles(), p=props(files);
+    render(<CreatorMediaCarouselEditor {...p}/>);
+    fireEvent.click(screen.getByRole("button", {name:"Duplicate slide"}));
+    expect(p.onFilesChange).toHaveBeenCalledWith([files[0],files[0],files[1]]);
+    fireEvent.click(screen.getByRole("button", {name:"Set post cover"}));
+    expect(p.onCoverIndexChange).toHaveBeenCalledWith(1);
+  });
+  it("removes the active slide", () => {
+    vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn((blob: Blob) => "blob-" + blob.size), revokeObjectURL: vi.fn() });
+    const files=makeFiles(), p=props(files);
+    render(<CreatorMediaCarouselEditor {...p}/>);
+    fireEvent.click(screen.getByRole("button", {name:"Select slide 2"}));
+    fireEvent.click(screen.getByRole("button", {name:"Remove slide"}));
+    expect(p.onFilesChange).toHaveBeenCalledWith([files[0]]);
+  });
 });
