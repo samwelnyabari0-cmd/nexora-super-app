@@ -7,6 +7,7 @@ type StudioTab = "inspect" | "playback" | "chapters" | "creator" | "trust";
 type Hotspot = { id: string; label: string; detail: string; at: number };
 type Cut = { id: string; label: string; url: string };
 type ReelInsight = { impressions: number; unique_reach: number; attributed_views: number; average_watch_seconds: number; completion_rate: number; replay_rate: number };
+type RetentionBucket = { second: number; viewers: number; retention_percent: number };
 
 function readLocal<T>(key: string, fallback: T): T {
   try {
@@ -47,6 +48,8 @@ export function ReelsSpatialStudio({
   const [duration, setDuration] = useState(0);
   const [insight, setInsight] = useState<ReelInsight | null>(null);
   const [insightLoading, setInsightLoading] = useState(false);
+  const [retentionBuckets, setRetentionBuckets] = useState<RetentionBucket[]>([]);
+  const [retentionStarts, setRetentionStarts] = useState(0);
 
   const key = useMemo(() => "nexora-reels-studio:" + postId, [postId]);
 
@@ -122,16 +125,22 @@ export function ReelsSpatialStudio({
     const end = new Date();
     const start = new Date(end);
     start.setDate(start.getDate() - 29);
-    void (supabase as any).rpc("get_creator_analytics_attribution", {
-      p_start_date: toLocalDate(start),
-      p_end_date: toLocalDate(end),
-    }).then(({ data, error }: { data: any; error: any }) => {
+    void Promise.all([
+      (supabase as any).rpc("get_creator_analytics_attribution", {
+        p_start_date: toLocalDate(start),
+        p_end_date: toLocalDate(end),
+      }),
+      (supabase as any).rpc("get_reel_retention_curve", {
+        p_post_id: postId,
+        p_days: 30,
+      }),
+    ]).then(([analyticsResult, retentionResult]: any[]) => {
       if (!active) return;
-      if (error) {
+      if (analyticsResult.error) {
         toast.error("Could not load Reel insights.");
         setInsight(null);
       } else {
-        const row = (data?.content ?? []).find((item: any) => item.post_id === postId);
+        const row = (analyticsResult.data?.content ?? []).find((item: any) => item.post_id === postId);
         setInsight(row ? {
           impressions: Number(row.impressions ?? 0),
           unique_reach: Number(row.unique_reach ?? 0),
@@ -140,6 +149,14 @@ export function ReelsSpatialStudio({
           completion_rate: Number(row.completion_rate ?? 0),
           replay_rate: Number(row.replay_rate ?? 0),
         } : null);
+      }
+      if (retentionResult.error) {
+        console.warn("Could not load Reel retention curve:", retentionResult.error.message);
+        setRetentionBuckets([]);
+        setRetentionStarts(0);
+      } else {
+        setRetentionBuckets(Array.isArray(retentionResult.data?.buckets) ? retentionResult.data.buckets : []);
+        setRetentionStarts(Number(retentionResult.data?.started_sessions ?? 0));
       }
       setInsightLoading(false);
     });
@@ -334,7 +351,17 @@ export function ReelsSpatialStudio({
                   ["Replay rate", insight.replay_rate.toFixed(1) + "%"],
                 ].map(([label, value]) => <div key={label} className="rounded-xl border border-white/10 bg-white/[.03] p-3"><p className="text-[9px] text-slate-400">{label}</p><p className="mt-1 text-base font-black text-cyan-100">{value}</p></div>)}
               </div>
-              <p className="text-[9px] text-slate-500">Metrics are aggregate creator analytics, not a second-by-second retention curve. Hook/drop-off timestamps require new event capture.</p>
+              <div className="mt-3 rounded-xl border border-white/10 p-3">
+                <div className="mb-2 flex items-center justify-between"><p className="text-[10px] font-bold">Audience retention · 5-second checkpoints</p><span className="text-[9px] text-slate-500">{retentionStarts} starts</span></div>
+                {retentionBuckets.length ? <div className="space-y-1.5">
+                  {retentionBuckets.slice(0, 12).map((bucket) => <div key={bucket.second} className="grid grid-cols-[38px_1fr_34px] items-center gap-2 text-[9px]">
+                    <span className="text-slate-400">{Math.floor(bucket.second / 60)}:{String(bucket.second % 60).padStart(2, "0")}</span>
+                    <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-400" style={{ width: Math.max(0, Math.min(100, bucket.retention_percent)) + "%" }} /></div>
+                    <span className="text-right text-cyan-100">{bucket.retention_percent}%</span>
+                  </div>)}
+                </div> : <p className="text-[9px] text-slate-500">Retention checkpoints will appear as viewers watch this Reel. Historical checkpoints are not backfilled.</p>}
+                <p className="mt-2 text-[9px] text-slate-500">Counts unique playback sessions reaching each checkpoint. This shows audience drop-off, not individual viewer identities.</p>
+              </div>
             </> : <p className="rounded-xl border border-dashed border-white/15 p-3 text-[10px] text-slate-400">No attributed insights are available for this Reel in the selected period.</p>}
           </>}
 
