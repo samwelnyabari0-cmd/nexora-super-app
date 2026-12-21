@@ -30,12 +30,13 @@ import {
   unlikePost,
 } from "@/lib/social-activity";
 import {
-type ProfileLookup = { display_name?: string | null; handle?: string | null; avatar_url?: string | null };
   seedTxns,
   type Conversation,
   type Post,
   type Txn,
 } from "./data";
+
+type ProfileLookup = { display_name?: string | null; handle?: string | null; avatar_url?: string | null };
 
 // ---------- Shared identity + permissions (Pulse Passport) ----------
 export type Passport = {
