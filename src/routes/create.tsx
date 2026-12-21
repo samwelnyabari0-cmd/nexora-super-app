@@ -258,7 +258,7 @@ function Create() {
       }));
       const localDrafts = await listLocalCreatorDrafts(user.id).catch(() => []);
       if (!active) return;
-      const merged = new Map(cloudDrafts.map((item: any) => [item.id, item]));
+      const merged = new Map<string, (typeof drafts)[number]>(cloudDrafts.map((item: any) => [item.id, item as (typeof drafts)[number]]));
       for (const item of localDrafts) {
         merged.set(item.id, {
           id: item.id, caption: item.caption, mediaType: item.mediaType,
@@ -343,7 +343,7 @@ function Create() {
       setMedia(urls[0]); setOriginalMedia(urls[0]); setMediaFiles(files);
       setCover(localDraft.cover ?? null);
       setCoverSlideIndex(localDraft.coverSlideIndex ?? saved.mediaComposition?.coverSlideIndex ?? 0);
-      setSlideFrameRatios(localDraft.slideFrameRatios ?? saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original"));
+      setSlideFrameRatios((localDraft.slideFrameRatios ?? saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original")) as MediaFrameRatio[]);
       setSlideFocalPoints(localDraft.focalPoints ?? saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
       setSlideZooms(localDraft.zooms ?? saved.mediaComposition?.zooms ?? files.map(() => 1));
       setMediaType(localDraft.mediaType ?? saved.mediaType);
@@ -366,7 +366,7 @@ function Create() {
       const urls = files.map((file) => URL.createObjectURL(file));
       setMedia(urls[0]); setOriginalMedia(urls[0]); setMediaFiles(files);
       setCoverSlideIndex(saved.mediaComposition?.coverSlideIndex ?? 0);
-      setSlideFrameRatios(saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original"));
+      setSlideFrameRatios((saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original")) as MediaFrameRatio[]);
       setSlideFocalPoints(saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
       setSlideZooms(saved.mediaComposition?.zooms ?? files.map(() => 1));
       if (saved.mediaComposition?.coverPath) { const { data: coverBlob, error: coverError } = await supabase.storage.from("creator-drafts").download(saved.mediaComposition.coverPath); if (!coverError && coverBlob) setCover(coverBlob); }
