@@ -134,10 +134,12 @@ function useWorkspaceState() {
     notices,
     preferences,
     setPreferences,
-    saveDraft: (d: Draft) => {
+    saveDraft: (d: Draft, options: { announce?: boolean } = {}) => {
       setDrafts((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
-      notify("Draft saved", d.caption || "Untitled draft");
-      toast.success("Draft saved to your account");
+      if (options.announce !== false) {
+        notify("Draft saved", d.caption || "Untitled draft");
+        toast.success("Draft saved to your account");
+      }
     },
     removeDraft: (id: string) => setDrafts((ds) => ds.filter((d) => d.id !== id)),
     addCollection: (name: string) => {
