@@ -59,7 +59,6 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const [ghostVoice, setGhostVoice] = useState(80);
   const [scheduled, setScheduled] = useState(false);
   const [geoFence, setGeoFence] = useState(false);
-  const [collaboratorsOpen, setCollaboratorsOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
