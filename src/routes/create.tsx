@@ -709,7 +709,7 @@ const previewFilter =
                 mediaFiles[0].size <= 10 * 1024 ** 3;
               const uploadedPaths: string[] = [];
               const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
-                (mediaFiles.length === 1 ? posterBlob?.size ?? 0 : 0);
+                (mediaFiles.length === 1 || cover ? posterBlob?.size ?? 0 : 0);
               let completedUploadBytes = 0;
               setUploadProgress(0);
               setUploadStatus("Preparing upload...");
@@ -837,7 +837,7 @@ const previewFilter =
                   completedUploadBytes += file.size;
                   const { data: publicData } = supabase.storage.from("post-media").getPublicUrl(storagePath);
                   uploadedPaths.push(publicData.publicUrl);
-                  if (posterBlob && mediaFiles.length === 1) {
+                  if (posterBlob && (mediaFiles.length === 1 || cover)) {
                     const posterExtension = posterBlob.type === "image/webp" ? "webp" : "jpg";
                     const coverPath = storagePath.replace(/\.[^./]+$/, "-poster." + posterExtension);
                     const { error: posterReserveError } = await (supabase as any).rpc("reserve_account_storage", {
