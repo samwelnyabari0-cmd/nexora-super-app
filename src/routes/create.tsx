@@ -207,6 +207,7 @@ function Create() {
         mediaType,
         contentType,
         mediaFiles,
+        cover,
         coverSlideIndex,
         slideFrameRatios,
         focalPoints: slideFocalPoints,
@@ -224,7 +225,7 @@ function Create() {
       });
     }, 650);
     return () => window.clearTimeout(timeout);
-  }, [user?.id, id, caption, tags, audience, filter, format, mediaType, contentType, mediaFiles, media, coverSlideIndex, slideFrameRatios, slideFocalPoints, slideZooms, saveDraft]);
+  }, [user?.id, id, caption, tags, audience, filter, format, mediaType, contentType, mediaFiles, media, cover, coverSlideIndex, slideFrameRatios, slideFocalPoints, slideZooms, saveDraft]);
   useEffect(() => {
     let active = true;
     if (!user?.id) {
@@ -253,7 +254,7 @@ function Create() {
         audience: row.audience === "private" ? "private" as const : "public" as const,
         filter: row.filter ?? "original",
         format: row.format ?? "square",
-        mediaComposition: row.media_composition ?? { version: 1, coverSlideIndex: 0, slideFrameRatios: [], focalPoints: [], zooms: [] },
+        mediaComposition: row.media_composition ?? { version: 1, coverSlideIndex: 0, slideFrameRatios: [], focalPoints: [], zooms: [], coverPath: null },
       }));
       const localDrafts = await listLocalCreatorDrafts(user.id).catch(() => []);
       if (!active) return;
@@ -340,6 +341,7 @@ function Create() {
       const files = localDraft.mediaFiles;
       const urls = files.map((file) => URL.createObjectURL(file));
       setMedia(urls[0]); setOriginalMedia(urls[0]); setMediaFiles(files);
+      setCover(localDraft.cover ?? null);
       setCoverSlideIndex(localDraft.coverSlideIndex ?? saved.mediaComposition?.coverSlideIndex ?? 0);
       setSlideFrameRatios(localDraft.slideFrameRatios ?? saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original"));
       setSlideFocalPoints(localDraft.focalPoints ?? saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
@@ -367,6 +369,7 @@ function Create() {
       setSlideFrameRatios(saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original"));
       setSlideFocalPoints(saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
       setSlideZooms(saved.mediaComposition?.zooms ?? files.map(() => 1));
+      if (saved.mediaComposition?.coverPath) { const { data: coverBlob, error: coverError } = await supabase.storage.from("creator-drafts").download(saved.mediaComposition.coverPath); if (!coverError && coverBlob) setCover(coverBlob); }
     }
   };
 
@@ -429,7 +432,7 @@ const previewFilter =
         advancedEditor={mediaFiles.length > 1 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
           <>
           {mediaFiles.length > 1 && <CreatorMediaCarouselEditor files={mediaFiles} onFilesChange={setMediaFiles} coverIndex={coverSlideIndex} onCoverIndexChange={setCoverSlideIndex} frameRatios={slideFrameRatios} onFrameRatiosChange={setSlideFrameRatios} focalPoints={slideFocalPoints} onFocalPointsChange={setSlideFocalPoints} zooms={slideZooms} onZoomsChange={setSlideZooms} />}
-          {media && mediaType?.startsWith("video/") && userPlan === "studio" ? <AdvancedVideoStudioEditor
+          {media && mediaType?.startsWith("video/") && userPlan === "studio" ? <><CoverPicker videoSrc={media} onCoverChange={(selected) => setCover(selected?.blob ?? null)} /><AdvancedVideoStudioEditor
             key={originalMedia || media} videoSrc={originalMedia || media}
             onExported={(file) => {
               const mimeType = file.type.split(";")[0] || "video/webm";
@@ -446,7 +449,7 @@ const previewFilter =
                 },
               });
             }}
-          /> : null}
+          /></> : null}
           </>
         ) : null}
       />
@@ -1128,6 +1131,7 @@ const previewFilter =
               const existing = drafts.find((item) => item.id === key);
               let mediaPaths = media ? existing?.mediaPaths ?? [] : [];
               const uploadedPaths: string[] = [];
+              let uploadedCoverPath: string | null = null;
               setSavingDraft(true);
               setError("");
               try {
@@ -1141,6 +1145,7 @@ const previewFilter =
                   uploadedPaths.push(uploadedPath);
                 }
                 if (uploadedPaths.length) mediaPaths = uploadedPaths;
+                if (cover) { const extension = cover.type.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "jpg"; uploadedCoverPath = user.id + "/" + key + "/cover-" + crypto.randomUUID() + "." + extension; const { error: coverUploadError } = await supabase.storage.from("creator-drafts").upload(uploadedCoverPath, cover, { contentType: cover.type || "image/jpeg", upsert: false }); if (coverUploadError) throw coverUploadError; }
                 const draftData = {
                   id: key,
                   user_id: user.id,
@@ -1152,19 +1157,20 @@ const previewFilter =
                   audience,
                   filter,
                   format,
-                  media_composition: { version: 1, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms },
+                  media_composition: { version: 1, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms, coverPath: uploadedCoverPath },
                   updated_at: new Date().toISOString(),
                 };
                 const { error: saveError } = await (supabase as any)
                   .from("creator_drafts")
                   .upsert(draftData, { onConflict: "id" });
                 if (saveError) throw saveError;
+                if (existing?.mediaComposition?.coverPath && existing.mediaComposition.coverPath !== uploadedCoverPath) await supabase.storage.from("creator-drafts").remove([existing.mediaComposition.coverPath]);
                 const oldPaths = (existing?.mediaPaths ?? []).filter((path) => !mediaPaths.includes(path));
                 if (oldPaths.length) {
                   await supabase.storage.from("creator-drafts").remove(oldPaths);
                 }
                 setId(key);
-                saveDraft({ ...draft(key), mediaPaths, contentType });
+                saveDraft({ ...draft(key), mediaPaths, contentType, mediaComposition: { ...draft(key).mediaComposition, coverPath: uploadedCoverPath } });
                 setNote("Draft saved securely to your account and cached on this device.");
               } catch (saveError) {
                 if (uploadedPaths.length) {
