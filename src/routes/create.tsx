@@ -23,6 +23,7 @@ import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
 import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
+import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getMediaAspectRatioValue, normalizeMediaFraming, type MediaFrameRatio } from "@/lib/media-framing";
 import { CaptionField, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
@@ -655,7 +656,7 @@ const previewFilter =
                 const posterSource = cover
                   ? new File([cover], "selected-cover", { type: cover.type || "image/jpeg" })
                   : (mediaFiles[0] as File);
-                generatedPoster = await createMediaPoster(posterSource);
+                generatedPoster = await createMediaPoster(posterSource, previewSettings.posterWidth);
                 if (generatedPoster) setDominantColor(generatedPoster.dominantColor);
               } catch (posterError) {
                 console.warn("Automatic poster generation skipped:", posterError);
