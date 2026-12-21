@@ -1,5 +1,6 @@
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 import CreatorStudioMobileFlow from "@/components/nexora/creator-studio/CreatorStudioMobileFlow";
+import { CREATOR_STUDIO_ACTION_HOST_CLASS } from "@/components/nexora/creator-studio/creatorStudioActionHost";
 import { CreatorPublishProgress } from "@/components/nexora/creator-studio/CreatorPublishProgress";
 import { CreatorMediaCarouselEditor } from "@/components/nexora/creator-studio/CreatorMediaCarouselEditor";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
@@ -469,7 +470,7 @@ const previewFilter =
           </>
         ) : null}
       />
-      <div className="hidden lg:block space-y-6">
+      <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <div className="space-y-6">
       <PageHeader title="Creator Studio Plus" subtitle={user ? "Publish to your account" : "Sign in to publish"} />
       <ContentTypePicker
