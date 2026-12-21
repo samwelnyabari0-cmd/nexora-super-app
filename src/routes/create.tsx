@@ -505,7 +505,7 @@ const previewFilter =
                 size="icon"
                 aria-label="Open Pulse Passport"
                 title="Pulse Passport"
-                onClick={() => void nav({ to: "/profile" })}
+                onClick={() => void nav({ to: "/profile", search: { handle: "", explore: false } })}
               >
                 <ShieldCheck className="h-5 w-5 text-accent" />
               </Button>
