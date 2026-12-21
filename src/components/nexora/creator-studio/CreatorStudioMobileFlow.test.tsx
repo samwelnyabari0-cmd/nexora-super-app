@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import CreatorStudioMobileFlow from "./CreatorStudioMobileFlow";
 
@@ -72,7 +73,11 @@ describe("NEXORA Spatial Forge", () => {
 
   it("allows one collaborator on the Free tier and rejects a second", () => {
     const onCollaboratorsChange = vi.fn();
-    render(<CreatorStudioMobileFlow {...(baseProps as any)} onCollaboratorsChange={onCollaboratorsChange} />);
+    function Harness() {
+      const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
+      return <CreatorStudioMobileFlow {...(baseProps as any)} selectedCollaboratorIds={selectedCollaboratorIds} onCollaboratorsChange={(ids: string[]) => { onCollaboratorsChange(ids); setSelectedCollaboratorIds(ids); }} />;
+    }
+    render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.click(screen.getByText(/Collaborators/));
