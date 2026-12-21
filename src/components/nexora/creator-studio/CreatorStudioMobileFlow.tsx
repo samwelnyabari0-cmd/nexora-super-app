@@ -1,3 +1,4 @@
+import { CreatorPublishProgress } from "./CreatorPublishProgress";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Camera, ImagePlus, Plus, Sparkles, Upload, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon, ArrowLeft, ArrowRight } from "lucide-react";
@@ -242,7 +243,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
           </div>
           <div className="nx-card shrink-0 p-2">
             <div className="flex items-center justify-between text-[9px]"><span className="font-bold">Pre-flight check</span><span className={props.caption.trim().length>=10&&!!props.media?"text-emerald-300":"text-amber-300"}>{props.caption.trim().length>=10&&props.media?"● READY":"● NEEDS REVIEW"}</span></div><div className="nx-compact-checklist mt-1 text-slate-400"><span>{props.caption.trim().length>=10?"✓":"○"} Caption</span><span>{props.media?"✓":"○"} Media</span><span>✓ Safe-zone</span><span>{hotspots.length} hotspot{hotspots.length===1?"":"s"}</span></div>
-            {props.uploadProgress!==null&&<div className="mt-2"><div className="mb-1 flex justify-between text-[9px]"><span>{props.uploadStatus||"Uploading…"}</span><b>{props.uploadProgress}%</b></div><div className="h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-cyan-300" style={{width:`${props.uploadProgress}%`}}/></div></div>}
+            {props.uploadProgress!==null&&<CreatorPublishProgress progress={props.uploadProgress} status={props.uploadStatus||"Publishing content..."} className="mt-2 border-white/10 bg-white/[0.04] text-white"/>}
           </div>
         </section>}
 

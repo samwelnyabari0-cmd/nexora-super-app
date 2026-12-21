@@ -1,5 +1,6 @@
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 import CreatorStudioMobileFlow from "@/components/nexora/creator-studio/CreatorStudioMobileFlow";
+import { CreatorPublishProgress } from "@/components/nexora/creator-studio/CreatorPublishProgress";
 import { CreatorMediaCarouselEditor } from "@/components/nexora/creator-studio/CreatorMediaCarouselEditor";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -767,7 +768,7 @@ const previewFilter =
                       thumbnailStorageProvider = "r2";
                       thumbnailStorageKey = coverVerified.key;
                     }
-                    setUploadProgress(100);
+                    setUploadProgress(99);
                     setUploadStatus("Upload complete. Publishing your post...");
                   } catch (uploadFailure) {
                     console.error("R2 media upload failed:", uploadFailure);
@@ -909,7 +910,7 @@ const previewFilter =
               }
               if (!useR2) mediaPath = uploadedPaths.length > 1 ? JSON.stringify(uploadedPaths) : uploadedPaths[0];
               if (!thumbnailUrl && mediaFiles[coverSlideIndex]?.type.startsWith("image/") && uploadedPaths[coverSlideIndex]) { thumbnailUrl = uploadedPaths[coverSlideIndex]; thumbnailStorageProvider = "supabase"; thumbnailStorageKey = null; }
-              setUploadProgress(100);
+              setUploadProgress(99);
               setUploadStatus("Upload complete. Publishing your post...");
             }
                         const typedTags = [...tagList, typeTag(contentType), ...(shareToAcademicHub ? ["nx-education-content"] : [])];
@@ -971,6 +972,8 @@ const previewFilter =
               return;
             }
 
+            setUploadProgress(99);
+            setUploadStatus("Finalizing your post...");
             const key = id || crypto.randomUUID();
             let displayMediaUrl = mediaStorageProvider === "r2" ? media : mediaPath ?? undefined;
             let displayThumbnailUrl = thumbnailUrl ?? undefined;
@@ -1032,6 +1035,8 @@ const previewFilter =
 
             const { data: refreshedUsage } = await (supabase as any).rpc("get_my_account_storage_usage");
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
+            setUploadProgress(100);
+            setUploadStatus("Published successfully!");
             notify("Post published", collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
             setSelectedCollaboratorIds([]);
             void nav({ to: "/" });
@@ -1096,24 +1101,7 @@ const previewFilter =
               <option value="private">Only me</option>
             </select>
           </label>
-          {uploadProgress !== null && (
-            <div className="space-y-2 rounded-xl border bg-card p-3" role="status" aria-live="polite">
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="font-medium">{uploadStatus || "Uploading media..."}</span>
-                <span className="font-semibold tabular-nums">{uploadProgress}%</span>
-              </div>
-              <div
-                className="h-2 w-full overflow-hidden rounded-full bg-muted"
-                role="progressbar"
-                aria-label="Media upload progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={uploadProgress}
-              >
-                <div className="h-full rounded-full bg-primary transition-[width] duration-150" style={{ width: `${uploadProgress}%` }} />
-              </div>
-            </div>
-          )}
+          {uploadProgress !== null && <CreatorPublishProgress progress={uploadProgress} status={uploadStatus || "Publishing content..."} />}
           <Button className="w-full bg-brand" disabled={!caption.trim() || queued || uploadProgress !== null}>
             {queued ? "Already queued" : user ? "Publish" : "Sign in to publish"}
           </Button>
