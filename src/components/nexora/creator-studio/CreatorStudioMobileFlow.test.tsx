@@ -80,7 +80,7 @@ describe("NEXORA Spatial Forge", () => {
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
     fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
-    fireEvent.click(screen.getByText(/Collaborators/));
+    fireEvent.click(screen.getByText("＋ Collaborators"));
     fireEvent.click(screen.getByRole("button", { name: "Add test collaborator" }));
     expect(onCollaboratorsChange).toHaveBeenCalledWith(["collaborator-1"]);
     onCollaboratorsChange.mockClear();
