@@ -10,6 +10,7 @@ export type Draft = {
   media?: string;
   mediaType?: string;
   mediaPaths?: string[];
+  mediaComposition?: { version: 1; coverSlideIndex: number; slideFrameRatios: string[]; focalPoints?: { x: number; y: number }[]; zooms?: number[] };
   contentType?: string;
   tags: string[];
   audience: "public" | "private";
