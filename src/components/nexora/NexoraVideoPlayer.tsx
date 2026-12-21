@@ -27,7 +27,9 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     const [ended, setEnded] = useState(false);
     const [failed, setFailed] = useState(false);
     const [playBlocked, setPlayBlocked] = useState(false);
-    const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+    const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
+      typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
+    );
     const currentMuted = controlledMuted ?? localMuted;
 
     const attachRef = (element: HTMLVideoElement | null) => {
@@ -36,9 +38,9 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       else if (forwardedRef) forwardedRef.current = element;
     };
 
-    const attemptPlay = useCallback(() => {
+    const attemptPlay = useCallback((allowReducedMotion = false) => {
       const video = localRef.current;
-      if (!video || !videoUrl || !isActive || document.visibilityState === "hidden") return;
+      if (!video || !videoUrl || !isActive || document.visibilityState === "hidden" || (prefersReducedMotion && !allowReducedMotion)) return;
       const source = videoUrl;
       const attempt = ++attemptRef.current;
       try {
@@ -55,7 +57,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       } catch {
         if (attemptRef.current === attempt && sourceRef.current === source) setPlayBlocked(true);
       }
-    }, [videoUrl, isActive]);
+    }, [videoUrl, isActive, prefersReducedMotion]);
 
     useEffect(() => {
       sourceRef.current = videoUrl;
@@ -98,7 +100,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
         const video = localRef.current;
         if (!video) return;
         if (document.visibilityState !== "visible") { attemptRef.current++; video.pause(); }
-        else if (isActive && autoPlay && video.paused) attemptPlay();
+        else if (isActive && autoPlay && !prefersReducedMotion && video.paused) attemptPlay();
       };
       document.addEventListener("visibilitychange", syncVisibility);
       return () => document.removeEventListener("visibilitychange", syncVisibility);
@@ -135,12 +137,12 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
         {failed && <div role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 p-4 text-center text-white">
           <p className="text-sm font-semibold">This video couldn't be loaded.</p>
           <p className="max-w-xs text-xs text-white/65">Check your connection and try again.</p>
-          <button type="button" onClick={() => { setFailed(false); setPlayBlocked(false); const video = localRef.current; if (video) { video.load(); attemptPlay(); } }} className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black">Try again</button>
+          <button type="button" onClick={() => { setFailed(false); setPlayBlocked(false); const video = localRef.current; if (video) { video.load(); attemptPlay(true); } }} className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black">Try again</button>
         </div>}
-        {showPlayBlockedOverlay && playBlocked && !failed && isActive && <button type="button" onClick={attemptPlay} className="absolute inset-0 z-10 grid place-items-center bg-black/25 text-white" aria-label="Tap to play video"><span className="rounded-full bg-black/75 px-5 py-3 text-sm font-semibold ring-1 ring-white/30">Tap to play</span></button>}
+        {showPlayBlockedOverlay && playBlocked && !failed && isActive && <button type="button" onClick={() => attemptPlay(true)} className="absolute inset-0 z-10 grid place-items-center bg-black/25 text-white" aria-label="Tap to play video"><span className="rounded-full bg-black/75 px-5 py-3 text-sm font-semibold ring-1 ring-white/30">Tap to play</span></button>}
         {ended && showEndOverlay && <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/65 text-white">
           {onWatchMore && <button type="button" onClick={onWatchMore} className="flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-black"><Play className="h-3.5 w-3.5 fill-current" /> Watch more reels</button>}
-          <button type="button" onClick={() => { setEnded(false); const video = localRef.current; if (video) { video.currentTime = 0; attemptPlay(); } }} className="flex items-center gap-1.5 text-xs font-medium"><RotateCcw className="h-3.5 w-3.5" /> Watch again</button>
+          <button type="button" onClick={() => { setEnded(false); const video = localRef.current; if (video) { video.currentTime = 0; attemptPlay(true); } }} className="flex items-center gap-1.5 text-xs font-medium"><RotateCcw className="h-3.5 w-3.5" /> Watch again</button>
         </div>}
         {showMuteButton && <button type="button" onClick={(event) => {
           event.stopPropagation(); const next = !currentMuted;
