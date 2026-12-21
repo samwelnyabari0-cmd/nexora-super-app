@@ -370,41 +370,43 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   );
 
   const actions = (
-    <div className="nexora-interaction-rail relative flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-[rgba(148,175,255,0.26)] bg-[rgba(17,22,42,0.92)] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-      <div className="nexora-interaction-group flex min-w-0 flex-1 flex-wrap items-center justify-between gap-1">
-        <Action label={isLiked ? "Unlike" : "Like"} onClick={() => toggleLike(post.id)} active={isLiked} count={post.likes} tone="like">
-          <Heart className={cn("h-[19px] w-[19px]", isLiked && "fill-rose-500 text-rose-500")} />
-        </Action>
-        <Action label="Comments" onClick={() => setShowComments((v) => !v)} count={post.comments.length} tone="comment">
-          <MessageCircle className="h-[19px] w-[19px]" />
-        </Action>
-        <Action label={reposted.has(post.id) ? "Already reposted" : "Repost"} onClick={() => repost(post.id)} count={post.reposts ?? 0} active={reposted.has(post.id)} disabled={reposted.has(post.id)} tone="comment">
-          <Repeat2 className="h-[19px] w-[19px]" />
-        </Action>
-        <Action label="Share" onClick={() => setShareOpen(true)} count={post.shares + shareBump} tone="share">
-          <Share2 className="h-[19px] w-[19px]" />
-        </Action>
-        <Action label="Views" onClick={() => toast.message((post.views ?? 0).toLocaleString() + " views")} count={post.views ?? 0} tone="default">
-          <Eye className="h-[18px] w-[18px]" />
-        </Action>
-      </div>
-      <div className="nexora-interaction-tools flex shrink-0 items-center gap-1">
-        {post.mediaType?.startsWith("video/") && (
-          <button type="button" onClick={() => {
-            const video = videoRef.current;
-            if (!video) return;
-            if (document.pictureInPictureElement === video) void document.exitPictureInPicture();
-            else if (document.pictureInPictureEnabled && video.requestPictureInPicture) void video.requestPictureInPicture().catch(() => toast.error("Picture-in-picture is not available for this video."));
-            else toast.error("Picture-in-picture is not supported by this browser.");
-          }} aria-label="Picture in picture" title="Picture in picture" className="grid h-8 w-8 place-items-center rounded-full text-slate-300 transition hover:bg-cyan-400/10 hover:text-cyan-300">
-            <PictureInPicture2 className="h-[18px] w-[18px]" />
-          </button>
-        )}
-        <button onClick={() => toggleSave(post.id)} aria-pressed={isSaved} aria-label={isSaved ? "Unsave" : "Save"} title={isSaved ? "Saved" : "Save to collection"}
-          className={cn("grid h-8 w-8 place-items-center rounded-full transition hover:bg-amber-400/10 hover:text-amber-300", isSaved && "bg-amber-400/10 text-amber-300")}>
-          <Bookmark className={cn("h-[18px] w-[18px]", isSaved && "fill-amber-400")} />
-        </button>
-      </div>
+    <div data-testid="nexora-creator-dock" className="nexora-interaction-rail flex w-full min-w-0 items-center gap-1 overflow-x-auto rounded-[15px] border border-[rgba(148,175,255,0.22)] bg-[rgba(15,20,40,0.94)] px-1.5 py-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <DockAction label="Resonate" count={post.likes} active={isLiked} tone="like" onClick={() => toggleLike(post.id)}>
+        <Heart className={cn("h-[17px] w-[17px]", isLiked && "fill-current")} />
+      </DockAction>
+      <DockAction label="Echo" count={post.comments.length} tone="cyan" onClick={() => setShowComments(true)}>
+        <MessageCircle className="h-[17px] w-[17px]" />
+      </DockAction>
+      <DockAction label="Amplify" count={post.reposts ?? 0} active={reposted.has(post.id)} disabled={reposted.has(post.id)} tone="cyan" onClick={() => repost(post.id)}>
+        <Repeat2 className="h-[17px] w-[17px]" />
+      </DockAction>
+      <DockAction label="Beam" count={post.shares + shareBump} tone="violet" onClick={() => setShareOpen(true)}>
+        <Share2 className="h-[17px] w-[17px]" />
+      </DockAction>
+      <DockAction label="Scan" count={post.views ?? 0} tone="muted" onClick={() => toast.message((post.views ?? 0).toLocaleString() + " views")}>
+        <Eye className="h-[17px] w-[17px]" />
+      </DockAction>
+      <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-white/15" />
+      <button type="button" onClick={() => toggleSave(post.id)} aria-pressed={isSaved} aria-label={isSaved ? "Remove from Vault" : "Save to Vault"} title={isSaved ? "Saved to Vault" : "Vault"}
+        className={cn("inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[11px] px-2 text-xs font-semibold text-slate-200 transition hover:bg-amber-400/10 hover:text-amber-300", isSaved && "bg-amber-400/15 text-amber-300")}>
+        <Bookmark className={cn("h-[17px] w-[17px]", isSaved && "fill-current")} />
+        <span className="hidden sm:inline">Vault</span>
+      </button>
+      <button type="button" onClick={() => {
+        if (post.mediaType?.startsWith("video/")) {
+          const target = videoRef.current?.parentElement;
+          if (target?.requestFullscreen) void target.requestFullscreen().catch(() => toast.error("Full-screen viewing is unavailable."));
+          else toast.error("Full-screen viewing is not supported by this browser.");
+        } else setPhotoInspectOpen(true);
+      }} aria-label="Expand media" title="Expand"
+        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[11px] px-2 text-xs font-semibold text-slate-200 transition hover:bg-cyan-400/10 hover:text-cyan-200">
+        <Maximize2 className="h-[17px] w-[17px]" />
+        <span className="hidden sm:inline">Expand</span>
+      </button>
+      <button type="button" onClick={() => setScene(true)} aria-label="Open Lens Tray" title="Lens Tray"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-slate-300 transition hover:bg-white/10 hover:text-white">
+        <MoreHorizontal className="h-[19px] w-[19px]" />
+      </button>
     </div>
   );
 
@@ -682,35 +684,32 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   );
 }
 
-function Action({
-  children,
-  label,
-  onClick,
-  count,
-  active,
-  disabled,
-  tone = "default",
+function DockAction({
+  children, label, count, active, disabled, tone, onClick,
 }: {
   children: React.ReactNode;
   label: string;
-  onClick: () => void;
   count: number;
   active?: boolean;
   disabled?: boolean;
-  tone?: "default" | "like" | "comment" | "share";
+  tone: "like" | "cyan" | "violet" | "muted";
+  onClick: () => void;
 }) {
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      aria-pressed={active}
-      className={cn("nexora-interaction-action flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-1.5 py-1 text-[11px] font-bold text-slate-200 transition duration-150 sm:gap-2 sm:px-2 sm:text-xs", tone === "like" && "hover:bg-rose-500/10 hover:text-rose-300", tone === "comment" && "hover:bg-cyan-400/10 hover:text-cyan-200", tone === "share" && "hover:bg-violet-500/10 hover:text-violet-200", active && tone === "like" && "bg-rose-500/10 text-rose-300", active && tone === "comment" && "bg-cyan-400/10 text-cyan-200", active && tone === "share" && "bg-violet-500/10 text-violet-200")}
-    >
-      <span className={cn("nexora-interaction-glyph grid h-8 w-8 shrink-0 place-items-center rounded-[11px] border", tone === "like" && "border-rose-300/20 bg-gradient-to-br from-rose-400/25 to-pink-500/10 text-rose-300 shadow-[0_3px_12px_rgba(244,63,94,0.12)]", tone === "comment" && "border-cyan-300/20 bg-gradient-to-br from-cyan-300/25 to-blue-500/10 text-cyan-200 shadow-[0_3px_12px_rgba(34,211,238,0.12)]", tone === "share" && "border-violet-300/20 bg-gradient-to-br from-violet-400/25 to-fuchsia-500/10 text-violet-200 shadow-[0_3px_12px_rgba(168,85,247,0.12)]", tone === "default" && "border-emerald-300/20 bg-gradient-to-br from-emerald-300/20 to-teal-500/10 text-emerald-200")}>
-        {children}
-      </span>
-      <span className="tabular-nums leading-none">{compact(count)}</span>
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={label} aria-pressed={active}
+      title={label}
+      className={cn(
+        "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[11px] px-2 text-xs font-semibold tabular-nums transition",
+        tone === "like" && "text-slate-200 hover:bg-rose-500/10 hover:text-rose-300",
+        tone === "cyan" && "text-slate-200 hover:bg-cyan-400/10 hover:text-cyan-200",
+        tone === "violet" && "text-slate-200 hover:bg-violet-500/10 hover:text-violet-200",
+        tone === "muted" && "text-slate-300 hover:bg-white/5 hover:text-white",
+        active && tone === "like" && "bg-rose-500/15 text-rose-300",
+        active && tone === "cyan" && "bg-cyan-400/15 text-cyan-200",
+        disabled && "cursor-default opacity-60",
+      )}>
+      <span className="grid h-7 w-7 shrink-0 place-items-center">{children}</span>
+      <span>{compact(count)}</span>
     </button>
   );
 }
