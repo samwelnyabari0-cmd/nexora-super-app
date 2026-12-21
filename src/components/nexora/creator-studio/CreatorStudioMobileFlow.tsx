@@ -89,8 +89,12 @@ export default function CreatorStudioMobileFlow(props: Props) {
     setPreviewZoom(Math.min(3, Math.max(.5, pinchStart.current.zoom * distance(event.touches) / pinchStart.current.distance)));
   };
   const goNext = () => {
-    if (step === "launch") setStep("lens");
-    else if (step === "lens") setStep("publish");
+    if (step === "launch") {
+      // Surface the composition tools immediately when a multi-item selection
+      // is ready, instead of hiding the carousel editor behind another tab.
+      if (props.advancedEditor) setTab("studio");
+      setStep("lens");
+    } else if (step === "lens") setStep("publish");
     else props.onPublish();
   };
   const goBack = () => {
