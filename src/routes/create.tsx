@@ -265,7 +265,7 @@ function Create() {
           mediaPaths: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaPaths ?? [],
           contentType: item.contentType, tags: item.tags, audience: item.audience,
           filter: item.filter, format: item.format,
-          mediaComposition: { version: 1, coverSlideIndex: item.coverSlideIndex ?? 0, slideFrameRatios: item.slideFrameRatios ?? [], focalPoints: item.focalPoints ?? [], zooms: item.zooms ?? [] },
+          mediaComposition: { version: 1, coverSlideIndex: item.coverSlideIndex ?? 0, slideFrameRatios: item.slideFrameRatios ?? [], focalPoints: item.focalPoints ?? [], zooms: item.zooms ?? [], coverPath: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaComposition?.coverPath ?? null },
         });
       }
       replaceDrafts(Array.from(merged.values()));
