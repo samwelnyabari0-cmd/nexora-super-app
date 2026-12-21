@@ -308,7 +308,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const header = (
     <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
       {creatorProfileLink ? (
-        <Link to="/u/$userId" reloadDocument params={{ userId: creatorProfileUserId! }} className="shrink-0" aria-label="Open creator profile">
+        <Link to="/u/$userId" reloadDocument params={{ userId: creatorProfileUserId! }} search={{ handle: "", explore: false }} className="shrink-0" aria-label="Open creator profile">
           <Avatar name={c.name} hue={c.hue} src={c.avatarUrl} size={38} storyUserId={creatorProfileUserId} />
         </Link>
       ) : (
@@ -317,7 +317,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
         </span>
       )}
       {creatorProfileLink ? (
-        <Link to="/u/$userId" reloadDocument params={{ userId: creatorProfileUserId! }} className="min-w-0 flex-1">
+        <Link to="/u/$userId" reloadDocument params={{ userId: creatorProfileUserId! }} search={{ handle: "", explore: false }} className="min-w-0 flex-1">
           <p className="flex min-w-0 items-center gap-1 truncate text-sm font-semibold"
             aria-label={typeLabel + " by " + c.name + " at " + post.createdAt}>
             <span className="truncate">{c.name}</span>
