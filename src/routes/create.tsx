@@ -691,6 +691,8 @@ const previewFilter =
               void nav({ to: "/auth" });
               return;
             }
+            setUploadProgress(1);
+            setUploadStatus("Preparing your post...");
             let mediaPath: string | null = null;
             let thumbnailUrl: string | null = null;
             let mediaStorageProvider: "supabase" | "r2" = "supabase";
@@ -727,7 +729,6 @@ const previewFilter =
               const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
                 (mediaFiles.length === 1 || cover ? posterBlob?.size ?? 0 : 0);
               let completedUploadBytes = 0;
-              setUploadProgress(0);
               setUploadStatus("Preparing upload...");
 
               for (const file of mediaFiles) {
@@ -912,7 +913,9 @@ const previewFilter =
               setUploadProgress(99);
               setUploadStatus("Upload complete. Publishing your post...");
             }
-                        const typedTags = [...tagList, typeTag(contentType), ...(shareToAcademicHub ? ["nx-education-content"] : [])];
+                        setUploadProgress(99);
+            setUploadStatus("Saving your post...");
+            const typedTags = [...tagList, typeTag(contentType), ...(shareToAcademicHub ? ["nx-education-content"] : [])];
             const strictContentType = contentType === "collab" || tagList.some((tag) => tag.toLowerCase() === "collab")
               ? "collab"
               : mediaClassification.contentType;
