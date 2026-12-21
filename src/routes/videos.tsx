@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark,
+  Play, Video, ArrowLeft, BarChart3, Heart, Share2, Repeat2, Bookmark, MoreHorizontal,
   Eye, Search, House, Music2, Trophy, Clapperboard, Tv, Radio,
   ListVideo, Gamepad2, GraduationCap, Newspaper, Cpu, Laugh, MessageCircle, ShieldCheck, Sparkles, UsersRound,
   Clock3, List, PanelLeftClose, PanelLeftOpen, ThumbsUp, Plus,
