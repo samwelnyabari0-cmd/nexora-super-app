@@ -65,9 +65,9 @@ describe("NEXORA Spatial Forge", () => {
   it("moves through Launch Matrix, Lens Canvas and Publish Deck", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
     expect(screen.getAllByText(/Lens Canvas/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
     expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
 
@@ -78,8 +78,8 @@ describe("NEXORA Spatial Forge", () => {
       return <CreatorStudioMobileFlow {...(baseProps as any)} selectedCollaboratorIds={selectedCollaboratorIds} onCollaboratorsChange={(ids: string[]) => { onCollaboratorsChange(ids); setSelectedCollaboratorIds(ids); }} />;
     }
     render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
     fireEvent.click(screen.getByText(/Collaborators & Splits/));
     fireEvent.click(screen.getByRole("button", { name: "Add test collaborator" }));
     expect(onCollaboratorsChange).toHaveBeenCalledWith(["collaborator-1"]);
