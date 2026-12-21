@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreatorMediaCarouselEditor } from "./CreatorMediaCarouselEditor";
 const makeFiles = () => [new Blob(["first"], { type: "image/png" }), new Blob(["second item"], { type: "video/mp4" })];
 const props = (files: Blob[]) => ({
@@ -9,8 +9,13 @@ const props = (files: Blob[]) => ({
   zooms: [1,1], onZoomsChange: vi.fn(),
 });
 describe("CreatorMediaCarouselEditor", () => {
-  it("reorders slides and preserves their independent settings", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn((blob: Blob) => "blob-" + blob.size), revokeObjectURL: vi.fn() });
+  });
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  it("reorders slides and preserves their independent settings", () => {
     const files=makeFiles(), p=props(files);
     render(<CreatorMediaCarouselEditor {...p}/>);
     fireEvent.click(screen.getByRole("button", {name:"Select slide 2"}));
