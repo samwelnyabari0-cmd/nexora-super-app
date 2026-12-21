@@ -71,6 +71,12 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
 
+  it("opens the Studio tab when a multi-item composition is ready", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} advancedEditor={<div>Carousel composition controls</div>} />);
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    expect(screen.getByText("Carousel composition controls")).toBeTruthy();
+  });
+
   it("keeps creators in Launch Matrix after choosing a content format", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     fireEvent.click(screen.getByRole("button", { name: /Post/ }));
