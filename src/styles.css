@@ -310,3 +310,60 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
     transition: none !important;
   }
 }
+
+
+/* NEXORA interaction icon language: vivid, legible, consistent across every surface. */
+:where(button, a, [role="button"]) svg.lucide-heart,
+svg.lucide-heart { color: #fb7185; filter: drop-shadow(0 1px 5px rgb(244 63 94 / 22%)); }
+:where(button, a, [role="button"]) svg.lucide-message-circle,
+:where(button, a, [role="button"]) svg.lucide-message-square,
+svg.lucide-message-circle,
+svg.lucide-message-square { color: #67e8f9; filter: drop-shadow(0 1px 5px rgb(34 211 238 / 22%)); }
+:where(button, a, [role="button"]) svg.lucide-repeat-2,
+:where(button, a, [role="button"]) svg.lucide-repeat,
+svg.lucide-repeat-2,
+svg.lucide-repeat { color: #a5b4fc; filter: drop-shadow(0 1px 5px rgb(129 140 248 / 22%)); }
+:where(button, a, [role="button"]) svg.lucide-share-2,
+:where(button, a, [role="button"]) svg.lucide-send,
+svg.lucide-share-2,
+svg.lucide-send { color: #c4b5fd; filter: drop-shadow(0 1px 5px rgb(167 139 250 / 24%)); }
+:where(button, a, [role="button"]) svg.lucide-bookmark,
+:where(button, a, [role="button"]) svg.lucide-bookmark-check,
+svg.lucide-bookmark,
+svg.lucide-bookmark-check { color: #fbbf24; filter: drop-shadow(0 1px 5px rgb(245 158 11 / 20%)); }
+:where(button, a, [role="button"]) svg.lucide-eye,
+:where(button, a, [role="button"]) svg.lucide-eye-off,
+svg.lucide-eye,
+svg.lucide-eye-off { color: #6ee7b7; filter: drop-shadow(0 1px 5px rgb(16 185 129 / 20%)); }
+:where(button, a, [role="button"]) svg.lucide-thumbs-up,
+:where(button, a, [role="button"]) svg.lucide-forward,
+svg.lucide-thumbs-up,
+svg.lucide-forward { color: #7dd3fc; filter: drop-shadow(0 1px 5px rgb(14 165 233 / 20%)); }
+
+.nexora-interaction-action svg {
+  color: currentColor !important;
+  filter: none !important;
+  stroke-width: 2.35;
+}
+.nexora-interaction-action:focus-visible {
+  outline: 2px solid rgb(103 232 249 / 90%);
+  outline-offset: 2px;
+}
+.nexora-interaction-action:disabled { opacity: 0.55; cursor: not-allowed; }
+
+@media (max-width: 420px) {
+  .nexora-interaction-group {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    gap: 0.25rem;
+  }
+  .nexora-interaction-action {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    padding-inline: 0.25rem;
+  }
+  .nexora-interaction-tools {
+    margin-left: auto;
+  }
+}
