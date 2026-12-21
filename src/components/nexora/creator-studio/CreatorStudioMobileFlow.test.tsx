@@ -75,7 +75,7 @@ describe("NEXORA Spatial Forge", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} onCollaboratorsChange={onCollaboratorsChange} />);
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    fireEvent.click(screen.getByText("Collaborators"));
+    fireEvent.click(screen.getByText(/Collaborators/));
     fireEvent.click(screen.getByRole("button", { name: "Add test collaborator" }));
     expect(onCollaboratorsChange).toHaveBeenCalledWith(["collaborator-1"]);
     onCollaboratorsChange.mockClear();
