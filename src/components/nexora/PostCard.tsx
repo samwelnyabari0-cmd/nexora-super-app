@@ -20,7 +20,6 @@ import {
   Users,
   Copy,
   Expand,
-  PictureInPicture2,
   Gauge,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
