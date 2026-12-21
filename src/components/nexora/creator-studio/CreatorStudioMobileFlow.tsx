@@ -21,7 +21,7 @@ type Props = {
   userId?: string; selectedCollaboratorIds: string[]; onCollaboratorsChange: (ids: string[]) => void;
   drafts: DraftItem[]; onRestoreDraft: (id: string) => void;
   onCapture: (url: string, type: string) => void; onCaptureError: (message: string) => void;
-  onUploadFiles: (files: File[]) => void; accept: string;
+  onUploadFiles: (files: File[]) => void; onAppendFiles: (files: File[]) => void; accept: string;
   onNewComposition: () => void; onRemoveMedia: () => void;
   caption: string; onCaptionChange: (value: string) => void;
   tags: string; onTagsChange: (value: string) => void;
@@ -163,6 +163,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         <div className="grid shrink-0 grid-cols-3 gap-1.5">
           {(["launch","lens","publish"] as Step[]).map((item,index)=><button key={item} type="button" onClick={()=>setStep(item)} className={`rounded-xl border px-2 py-1.5 text-[10px] font-semibold ${step===item?"border-cyan-300/60 bg-cyan-300/10 text-cyan-200":"border-white/10 bg-white/[.03] text-slate-500"}`}>{String(index+1).padStart(2,"0")} · {item==="launch"?"Launch":item==="lens"?"Lens":"Publish"}</button>)}
         </div>
+        <input ref={fileInput} type="file" accept={props.accept} multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length){if(step==="lens")props.onAppendFiles(files);else props.onUploadFiles(files);}}}/>
 
         {step === "launch" && <section className="flex min-h-0 flex-1 flex-col gap-2.5">
           <div className="flex items-center justify-between"><div><p className="text-sm font-bold">Choose your launch vector</p><p className="text-[10px] text-slate-400">Primary formats · Streams & growth</p></div><span className="text-[9px] text-cyan-300">ORBITAL GRID</span></div>
@@ -185,7 +186,6 @@ export default function CreatorStudioMobileFlow(props: Props) {
               <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={props.onNewComposition}><Plus className="mr-1 h-3 w-3"/>New</Button>
             </div>
             <StudioCapture onCapture={props.onCapture} onError={props.onCaptureError} openRequest={cameraRequest} hiddenWhenIdle/>
-            <input ref={fileInput} type="file" accept={props.accept} multiple className="sr-only" aria-label="Choose photos or videos" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length)props.onUploadFiles(files)}}/>
             <div className="mt-2 flex gap-2 overflow-x-auto">{props.drafts.slice(0,4).map(draft=><button key={draft.id} type="button" onClick={()=>props.onRestoreDraft(draft.id)} className="nx-chip shrink-0">{draft.caption||"Untitled draft"}</button>)}</div>
           </div>
         </section>}
@@ -204,7 +204,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
           <div className="nx-card min-h-0 shrink-0 p-2.5">
             {tab==="filters"&&<><div className="mb-1 flex justify-between text-[10px]"><span>Ghost filter preview · {props.filter}</span><b>{ghostIntensity}%</b></div><input aria-label="Filter intensity preview" type="range" min="0" max="100" value={ghostIntensity} onChange={e=>setGhostIntensity(Number(e.target.value))}/><div className="mt-1 flex gap-1 overflow-x-auto">{["original","vivid","mono","cinema","soft"].map(value=><button key={value} type="button" onClick={()=>props.onFilterChange(value)} className={`nx-chip capitalize ${props.filter===value?"active":""}`}>{value}</button>)}</div><button type="button" className="nx-chip mt-2 w-full" onClick={()=>planCaps.filterCommit?props.onFilterIntensityChange(ghostIntensity):void navigate({to:"/subscriptions"})}>Commit filter{planCaps.filterCommit?"":" · Pro unlock"}</button></>}
             {tab==="audio"&&<><div className="mb-1 flex justify-between text-[10px]"><span>Ghost audio balance</span><b>{ghostVoice}%</b></div><input aria-label="Audio mix preview" type="range" min="0" max="100" value={ghostVoice} onChange={e=>setGhostVoice(Number(e.target.value))}/><p className="mt-1 text-[9px] text-slate-400">Preview voice / soundtrack balance. Multi-stem export is available on Studio.</p><button type="button" className="nx-chip mt-2 w-full" onClick={()=>planCaps.audioBalance?undefined:void navigate({to:"/subscriptions"})}>Commit audio balance{planCaps.audioBalance?" · Pro+":" · Pro unlock"}</button><p className="mt-1 text-[9px] text-slate-400">{planCaps.multiStem?"Studio multi-stem tools enabled.":"Multi-stem separation and ducking · Studio."}</p></>}
-            {tab==="studio"&&<><p className="text-[10px]">Branching takes · Beat-snap · Provenance seal</p><p className="mt-1 text-[9px] text-slate-400">{isStudio?"Studio tools ready for this project.":"Preview tools are visible; export unlocks with Studio."}</p><div className="mt-2">{props.advancedEditor??<button type="button" className="nx-chip w-full" onClick={()=>void navigate({to:"/subscriptions"})}>Open Studio tools</button>}</div></>}
+            {tab==="studio"&&<><p className="text-[10px]">Carousel composition · Branching takes · Beat-snap · Provenance seal</p><p className="mt-1 text-[9px] text-slate-400">{isStudio?"Studio tools ready for this project.":"Carousel editing is available; premium export tools unlock with Studio."}</p>{props.media&&<button type="button" className="nx-chip mt-2 w-full border-cyan-300/40 text-cyan-200" onClick={()=>fileInput.current?.click()}>＋ Add slide</button>}<div className="mt-2">{props.advancedEditor??<button type="button" className="nx-chip w-full" onClick={()=>void navigate({to:"/subscriptions"})}>Open Studio tools</button>}</div></>}
           </div>
         </section>}
 
