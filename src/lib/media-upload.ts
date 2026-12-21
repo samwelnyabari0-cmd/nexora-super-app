@@ -67,7 +67,7 @@ const MULTIPART_PART_MAX_ATTEMPTS = 4;
 
 function isRetryableMultipartError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  const statusMatch = message.match(/\((\d{3})/;
+  const statusMatch = message.match(/\((\d{3})/);
   if (!statusMatch) return true;
   const status = Number(statusMatch[1]);
   return status === 408 || status === 429 || status >= 500;
