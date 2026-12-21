@@ -11,6 +11,7 @@ type MediaComment = {
   user_id: string;
   content: string;
   created_at: string;
+  timestamp_seconds?: number | null;
   display_name?: string | null;
   handle?: string | null;
   avatar_url?: string | null;
@@ -48,7 +49,7 @@ export function MediaComments({
     setLoading(true);
     const { data, error } = await (supabase as any)
       .from("user_media_post_comments")
-      .select("id, user_id, text, created_at")
+      .select("id, user_id, text, created_at, timestamp_seconds")
       .eq("post_id", postId)
       .order("created_at", { ascending: true });
     if (error) {
@@ -58,7 +59,7 @@ export function MediaComments({
       return;
     }
 
-    const rows = (data ?? []).map((row: any) => ({ ...row, content: row.text })) as MediaComment[];
+    const rows = (data ?? []).map((row: any) => ({ ...row, content: row.text, timestamp_seconds: row.timestamp_seconds ?? null })) as MediaComment[];
     const userIds = [...new Set(rows.map((comment) => comment.user_id).filter(Boolean))];
     let profileById: Record<string, { display_name: string | null; handle: string | null; avatar_url: string | null }> = {};
     if (userIds.length) {
@@ -84,17 +85,17 @@ export function MediaComments({
   async function submitComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const plainText = draft.trim();
-    const stamp = timestamp === null ? "" : "[" + Math.floor(timestamp / 60) + ":" + String(Math.floor(timestamp % 60)).padStart(2, "0") + "] ";
-    const content = (stamp + plainText).slice(0, 2000);
+    const content = plainText.slice(0, 2000);
     if (!content || sending) return;
     if (!user) {
       toast.error("Sign in to comment.");
       return;
     }
     setSending(true);
-    const { error } = await (supabase as any).rpc("add_user_media_post_comment", {
+    const { error } = await (supabase as any).rpc("add_user_media_post_comment_with_timestamp", {
       target_post_id: postId,
       comment_text: content,
+      comment_timestamp_seconds: timestamp,
     });
     if (error) {
       console.error("Could not add media comment:", error);
@@ -123,13 +124,14 @@ export function MediaComments({
           : comments.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No comments yet. Start the conversation.</p>
           : comments.map((comment) => {
             const name = comment.display_name || comment.handle || "NEXORA User";
-            const anchor = comment.content.match(/^\\[(\\d{1,2}):(\\d{2})\\]\\s*/);
-            const body = anchor ? comment.content.slice(anchor[0].length) : comment.content;
-            const anchorSeconds = anchor ? Number(anchor[1]) * 60 + Number(anchor[2]) : null;
+            const legacyAnchor = comment.content.match(/^\[(\d{1,2}):(\d{2})\]\s*/);
+            const body = legacyAnchor ? comment.content.slice(legacyAnchor[0].length) : comment.content;
+            const anchorSeconds = comment.timestamp_seconds ?? (legacyAnchor ? Number(legacyAnchor[1]) * 60 + Number(legacyAnchor[2]) : null);
+            const anchorLabel = anchorSeconds === null ? null : Math.floor(anchorSeconds / 60) + ":" + String(Math.floor(anchorSeconds % 60)).padStart(2, "0");
             return <article key={comment.id} className="flex items-start gap-3">
               <Avatar name={name} src={comment.avatar_url} size={36} storyUserId={comment.user_id} />
               <div className="min-w-0 flex-1">
-                <p className="text-sm"><span className="mr-2 font-semibold">{name}</span>{anchorSeconds !== null && <button type="button" onClick={() => onTimestampClick?.(anchorSeconds)} className="mr-2 rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">[{anchor?.[1]}:{anchor?.[2]}]</button>}{body}</p>
+                <p className="text-sm"><span className="mr-2 font-semibold">{name}</span>{anchorSeconds !== null && <button type="button" onClick={() => onTimestampClick?.(anchorSeconds)} className="mr-2 rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">[{anchorLabel}]</button>}{body}</p>
                 <time className="mt-1 block text-[11px] text-muted-foreground">{new Date(comment.created_at).toLocaleString()}</time>
               </div>
             </article>;
