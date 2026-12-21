@@ -207,7 +207,7 @@ function Create() {
           id: draftId, caption, media, mediaType, tags: tagList, audience,
           filter, format, contentType,
           mediaPaths: drafts.find((item) => item.id === draftId)?.mediaPaths,
-        });
+        }, { announce: false });
       }).catch((cacheError) => {
         console.warn("Local creator draft recovery could not be updated:", cacheError);
       });
