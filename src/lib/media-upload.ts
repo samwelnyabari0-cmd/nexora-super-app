@@ -1,4 +1,5 @@
-import { abortR2MultipartUpload, completeR2MultipartUpload, createR2MediaUploadUrl, createR2MultipartUpload, releaseR2MediaUpload, verifyR2MediaUpload, createR2ChannelMediaUploadUrl, releaseR2ChannelMediaUpload, verifyR2ChannelMediaUpload } from "@/lib/r2-media.functions";
+import { completeR2MultipartUpload, createR2MediaUploadUrl, createR2MultipartUpload, resumeR2MultipartUpload, releaseR2MediaUpload, verifyR2MediaUpload, createR2ChannelMediaUploadUrl, releaseR2ChannelMediaUpload, verifyR2ChannelMediaUpload } from "@/lib/r2-media.functions";
+import { clearMultipartUploadSession, getMultipartUploadSession, saveMultipartUploadSession } from "@/lib/multipart-upload-session";
 
 export function uploadFileWithProgress(
   url: string,
@@ -135,27 +136,53 @@ export async function uploadR2MediaFile(
     }
   }
 
-  const multipart = await createR2MultipartUpload({
-    data: { contentType, size: file.size },
-  });
-  try {
-    await uploadFileInParts(file, multipart.parts, multipart.partSize, onProgress);
-    const completed = await completeR2MultipartUpload({
+  const savedSession = getMultipartUploadSession(file);
+  let multipart: {
+    key: string;
+    uploadId: string;
+    partSize: number;
+    parts: Array<{ partNumber: number; url: string }>;
+    uploadedParts: Array<{ partNumber: number; size: number }>;
+  };
+
+  if (savedSession) {
+    const resumed = await resumeR2MultipartUpload({
       data: {
-        key: multipart.key,
-        uploadId: multipart.uploadId,
+        key: savedSession.key,
+        uploadId: savedSession.uploadId,
         contentType,
         size: file.size,
       },
     });
-    if (!completed.verified) throw new Error("R2 multipart upload could not be verified.");
-    return completed;
-  } catch (error) {
-    await abortR2MultipartUpload({
-      data: { key: multipart.key, uploadId: multipart.uploadId },
-    }).catch(() => undefined);
-    throw error;
+    multipart = resumed;
+  } else {
+    const created = await createR2MultipartUpload({
+      data: { contentType, size: file.size },
+    });
+    multipart = { ...created, uploadedParts: [] };
+    saveMultipartUploadSession({
+      key: created.key,
+      uploadId: created.uploadId,
+      partSize: created.partSize,
+      contentType,
+      size: file.size,
+      fileName: file.name,
+      lastModified: file.lastModified,
+    });
   }
+
+  await uploadFileInParts(file, multipart.parts, multipart.partSize, onProgress, multipart.uploadedParts);
+  const completed = await completeR2MultipartUpload({
+    data: {
+      key: multipart.key,
+      uploadId: multipart.uploadId,
+      contentType,
+      size: file.size,
+    },
+  });
+  if (!completed.verified) throw new Error("R2 multipart upload could not be verified.");
+  clearMultipartUploadSession(file);
+  return completed;
 }
 
 const CHANNEL_UPLOAD_TYPES = new Set([
