@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Camera, Copy, GitBranch, Info, Layers3, Link2, MessageSquareText, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { BarChart3, Camera, Copy, GitBranch, Info, Layers3, Link2, MessageSquareText, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 type StudioTab = "inspect" | "playback" | "chapters" | "creator" | "trust";
 type Hotspot = { id: string; label: string; detail: string; at: number };
 type Cut = { id: string; label: string; url: string };
+type ReelInsight = { impressions: number; unique_reach: number; attributed_views: number; average_watch_seconds: number; completion_rate: number; replay_rate: number };
 
 function readLocal<T>(key: string, fallback: T): T {
   try {
@@ -44,6 +45,8 @@ export function ReelsSpatialStudio({
   const [fingerprint, setFingerprint] = useState("Camera original · creator declared");
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [insight, setInsight] = useState<ReelInsight | null>(null);
+  const [insightLoading, setInsightLoading] = useState(false);
 
   const key = useMemo(() => "nexora-reels-studio:" + postId, [postId]);
 
@@ -105,6 +108,43 @@ export function ReelsSpatialStudio({
   useEffect(() => {
     if (videoRef) videoRef.playbackRate = rate;
   }, [videoRef, rate]);
+
+  useEffect(() => {
+    if (tab !== "insights" || !isOwner) return;
+    let active = true;
+    setInsightLoading(true);
+    const toLocalDate = (date: Date) => {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return year + "-" + month + "-" + day;
+    };
+    const end = new Date();
+    const start = new Date(end);
+    start.setDate(start.getDate() - 29);
+    void (supabase as any).rpc("get_creator_analytics_attribution", {
+      p_start_date: toLocalDate(start),
+      p_end_date: toLocalDate(end),
+    }).then(({ data, error }: { data: any; error: any }) => {
+      if (!active) return;
+      if (error) {
+        toast.error("Could not load Reel insights.");
+        setInsight(null);
+      } else {
+        const row = (data?.content ?? []).find((item: any) => item.post_id === postId);
+        setInsight(row ? {
+          impressions: Number(row.impressions ?? 0),
+          unique_reach: Number(row.unique_reach ?? 0),
+          attributed_views: Number(row.attributed_views ?? 0),
+          average_watch_seconds: Number(row.average_watch_seconds ?? 0),
+          completion_rate: Number(row.completion_rate ?? 0),
+          replay_rate: Number(row.replay_rate ?? 0),
+        } : null);
+      }
+      setInsightLoading(false);
+    });
+    return () => { active = false; };
+  }, [tab, isOwner, postId]);
 
   async function persistMetadata(
     nextHotspots: Hotspot[] = hotspots,
@@ -227,6 +267,7 @@ export function ReelsSpatialStudio({
     { id: "chapters", label: "Chapters", icon: MessageSquareText },
     { id: "creator", label: "Studio", icon: Layers3 },
     { id: "trust", label: "Trust", icon: ShieldCheck },
+    { id: "insights", label: "Insights", icon: BarChart3 },
   ];
 
   return (
@@ -278,6 +319,23 @@ export function ReelsSpatialStudio({
             <div className="flex items-center justify-between"><div><p className="text-xs font-bold">Alternate cuts</p><p className="text-[10px] text-slate-400">Attach a direct video URL for a fork</p></div><button type="button" onClick={addCut} disabled={!isOwner} className="flex items-center gap-1 rounded-full bg-violet-500/15 px-2.5 py-1.5 text-[9px] font-bold text-violet-100 disabled:opacity-40"><GitBranch className="h-3 w-3" /> Add cut</button></div>
             <div className="rounded-xl border border-white/10 p-2.5"><p className="text-[10px] font-bold">Offline-first creator notes</p><textarea value={draftNote} onChange={(event) => setDraftNote(event.target.value)} placeholder="Metadata, shot notes, or publish checklist…" rows={2} className="mt-2 w-full resize-none rounded-lg border border-white/10 bg-black/30 p-2 text-[10px] outline-none focus:border-cyan-300/50" /><button type="button" onClick={saveDraftNote} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-[9px] font-bold">Save local draft note</button></div>
             <p className="text-[9px] text-slate-500">Scene markers, alternate cuts, and provenance labels sync to your NEXORA account when online. Draft notes remain local; resumable chunk uploads and cross-device draft recovery are not enabled by this panel.</p>
+          </>}
+
+          {tab === "insights" && <>
+            <div><p className="text-xs font-bold">Creator intelligence · last 30 days</p><p className="text-[10px] text-slate-400">Aggregated from NEXORA's existing attributed views and watch signals.</p></div>
+            {!isOwner ? <p className="rounded-xl border border-white/10 p-3 text-[10px] text-slate-400">Insights are visible only to the Reel owner.</p> : insightLoading ? <p className="p-3 text-[10px] text-slate-400">Loading creator metrics…</p> : insight ? <>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  ["Impressions", insight.impressions.toLocaleString()],
+                  ["Unique reach", insight.unique_reach.toLocaleString()],
+                  ["Attributed views", insight.attributed_views.toLocaleString()],
+                  ["Avg. watch", insight.average_watch_seconds.toFixed(1) + "s"],
+                  ["Completion", insight.completion_rate.toFixed(1) + "%"],
+                  ["Replay rate", insight.replay_rate.toFixed(1) + "%"],
+                ].map(([label, value]) => <div key={label} className="rounded-xl border border-white/10 bg-white/[.03] p-3"><p className="text-[9px] text-slate-400">{label}</p><p className="mt-1 text-base font-black text-cyan-100">{value}</p></div>)}
+              </div>
+              <p className="text-[9px] text-slate-500">Metrics are aggregate creator analytics, not a second-by-second retention curve. Hook/drop-off timestamps require new event capture.</p>
+            </> : <p className="rounded-xl border border-dashed border-white/15 p-3 text-[10px] text-slate-400">No attributed insights are available for this Reel in the selected period.</p>}
           </>}
 
           {tab === "trust" && <>
