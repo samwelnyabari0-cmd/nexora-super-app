@@ -9,6 +9,10 @@ export type LocalCreatorDraft = {
   mediaType?: string;
   contentType: string;
   mediaFiles: Blob[];
+  coverSlideIndex?: number;
+  slideFrameRatios?: import("./media-framing").MediaFrameRatio[];
+  focalPoints?: { x: number; y: number }[];
+  zooms?: number[];
   updatedAt: number;
 };
 
@@ -30,7 +34,8 @@ function openDraftDatabase(): Promise<IDBDatabase> {
       }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Could not open local draft storage."));
+    request.onerror = () =>
+      reject(request.error ?? new Error("Could not open local draft storage."));
   });
 }
 
@@ -41,15 +46,20 @@ export async function saveLocalCreatorDraft(draft: LocalCreatorDraft): Promise<v
       const transaction = database.transaction(STORE_NAME, "readwrite");
       transaction.objectStore(STORE_NAME).put(draft);
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error("Could not save local draft."));
-      transaction.onabort = () => reject(transaction.error ?? new Error("Local draft save was interrupted."));
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error("Could not save local draft."));
+      transaction.onabort = () =>
+        reject(transaction.error ?? new Error("Local draft save was interrupted."));
     });
   } finally {
     database.close();
   }
 }
 
-export async function getLocalCreatorDraft(ownerId: string, id: string): Promise<LocalCreatorDraft | null> {
+export async function getLocalCreatorDraft(
+  ownerId: string,
+  id: string,
+): Promise<LocalCreatorDraft | null> {
   const database = await openDraftDatabase();
   try {
     return await new Promise((resolve, reject) => {
@@ -69,8 +79,13 @@ export async function listLocalCreatorDrafts(ownerId: string): Promise<LocalCrea
   const database = await openDraftDatabase();
   try {
     return await new Promise((resolve, reject) => {
-      const request = database.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).index("ownerId").getAll(ownerId);
-      request.onsuccess = () => resolve((request.result as LocalCreatorDraft[]).sort((a, b) => b.updatedAt - a.updatedAt));
+      const request = database
+        .transaction(STORE_NAME, "readonly")
+        .objectStore(STORE_NAME)
+        .index("ownerId")
+        .getAll(ownerId);
+      request.onsuccess = () =>
+        resolve((request.result as LocalCreatorDraft[]).sort((a, b) => b.updatedAt - a.updatedAt));
       request.onerror = () => reject(request.error ?? new Error("Could not list local drafts."));
     });
   } finally {
@@ -85,7 +100,8 @@ export async function deleteLocalCreatorDraft(id: string): Promise<void> {
       const transaction = database.transaction(STORE_NAME, "readwrite");
       transaction.objectStore(STORE_NAME).delete(id);
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error("Could not delete local draft."));
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error("Could not delete local draft."));
     });
   } finally {
     database.close();
