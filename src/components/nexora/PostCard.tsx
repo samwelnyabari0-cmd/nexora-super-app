@@ -100,6 +100,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const isDbPost = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(post.id);
   const [videoMuted, setVideoMuted] = useState(true);
   const [photoInspectOpen, setPhotoInspectOpen] = useState(false);
+  const [contrastLens, setContrastLens] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<1 | 1.5>(1);
   useEffect(() => {
     let active = true;
@@ -408,12 +409,12 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   if (notInterested) return null;
 
   return (
-    <article ref={cardRef} className={cn("media-feed-item w-full min-w-0 max-w-full overflow-hidden rounded-[20px] border border-white/[0.09] bg-[rgba(13,16,32,0.72)] shadow-[0_14px_40px_rgba(0,0,0,0.18)]", isHomeFeed && "sm:rounded-[20px]")}>
+    <article ref={cardRef} className={cn("media-feed-item relative w-full min-w-0 max-w-full overflow-hidden rounded-[22px] border border-[rgba(148,175,255,0.20)] bg-[linear-gradient(145deg,rgba(139,92,246,0.075),rgba(12,16,32,0.96)_38%,rgba(34,211,238,0.035))] shadow-[0_16px_40px_rgba(0,0,0,0.42)]", isHomeFeed && "sm:rounded-[22px]")}>
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
       {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
       <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
       {mediaSource && post.mediaType?.startsWith("video/") ? (
-        <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
+        <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
           width: "100%",
@@ -421,6 +422,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           marginInline: "auto",
           maxHeight: "78dvh",
         }}>
+          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-20 h-[18px] w-[18px] rounded-tl-md border-l-2 border-t-2 border-cyan-300/80" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-20 h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/80" />
           {videoVisible ? (
             <NexoraVideoPlayer
               ref={videoRef}
@@ -516,7 +519,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           )}
         </div>
       ) : post.image ? (
-        <div onDoubleClick={handleMediaDoubleClick} className="relative w-full overflow-hidden bg-muted" style={{
+        <div onDoubleClick={handleMediaDoubleClick} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-[#f5f0f6]" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: mediaFrameRatio ?? undefined,
           width: "100%",
@@ -525,17 +528,17 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           maxHeight: "78svh",
         }}>
           <div className="pointer-events-none absolute inset-0 z-[1] opacity-40" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.16) .7px, transparent .7px)", backgroundSize: "18px 18px", maskImage: "linear-gradient(135deg, black, transparent 68%)" }} />
-          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-[2] h-3 w-3 border-l-2 border-t-2 border-cyan-300/70" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-[2] h-3 w-3 border-b-2 border-r-2 border-cyan-300/70" />
+          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-[2] h-[18px] w-[18px] rounded-tl-md border-l-2 border-t-2 border-cyan-300/80" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-[2] h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/80" />
           <img src={displayedMediaSource} onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
             alt={post.caption} loading="lazy" decoding="async" fetchPriority="low"
-            className={cn("relative z-0 block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78dvh]")}
+            className={cn("relative z-0 block w-full transition-[filter] duration-200", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78dvh]", contrastLens && "contrast-[1.22] brightness-[0.94]")}
             style={{
               objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
               objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
               transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
             }} />
-          <button type="button" onClick={() => setPhotoInspectOpen(true)} aria-label="Inspect photo" title="Inspect photo" className="absolute right-3 top-3 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur hover:bg-black/75"><Expand className="h-4 w-4" /></button>
+          <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(8,12,24,0.82)] p-1 shadow-lg backdrop-blur-xl"><button type="button" onClick={() => setContrastLens((value) => !value)} aria-pressed={contrastLens} aria-label={contrastLens ? "Turn contrast lens off" : "Turn contrast lens on"} title="Contrast lens" className={cn("grid h-8 w-8 place-items-center rounded-full text-white transition hover:bg-white/10", contrastLens && "bg-cyan-300/20 text-cyan-200")}><span className="text-base leading-none">◐</span></button><button type="button" onClick={() => setPhotoInspectOpen(true)} aria-label="Inspect photo" title="Inspect photo" className="grid h-8 w-8 place-items-center rounded-full text-white transition hover:bg-white/10"><Expand className="h-4 w-4" /></button></div>
           {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
         </div>
       ) : null}
