@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Camera, Check, ChevronDown, Clapperboard, ImagePlus, Plus, Sparkles, Upload, X, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon } from "lucide-react";
+import { Camera, ImagePlus, Plus, Sparkles, Upload, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudioCapture } from "@/components/nexora/StudioCapture";
 import type { MediaFrameRatio } from "@/lib/media-framing";
 import type { ContentType } from "@/lib/post-types";
-import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 import { CaptionField } from "@/components/nexora/CaptionExperience";
 import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
@@ -98,7 +97,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
     if (type === "live") void navigate({ to: "/live" });
     if (type === "reel" || type === "video" || type === "post" || type === "story" || type === "ad") setStep("lens");
   };
-  const pinHotspot = (event: React.MouseEvent<HTMLDivElement>) => {
+  const pinHotspot = (event: MouseEvent<HTMLDivElement>) => {
     if (hotspots.length >= hotspotLimit) return;
     const rect = event.currentTarget.getBoundingClientRect();
     setHotspots((current) => [...current, { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }]);
@@ -108,6 +107,12 @@ export default function CreatorStudioMobileFlow(props: Props) {
     props.onCollaboratorsChange(ids);
   };
   const tagCount = props.tags.split(",").map((tag) => tag.trim()).filter(Boolean).length;
+  const ghostPreviewFilter =
+    props.filter === "original" ? "none" :
+    props.filter === "vivid" ? `saturate(${0.5 + ghostIntensity / 100 * 1.5})` :
+    props.filter === "mono" ? `grayscale(${ghostIntensity / 100})` :
+    props.filter === "cinema" ? `contrast(${0.9 + ghostIntensity / 100 * 0.4}) saturate(${0.8 + ghostIntensity / 100 * 0.4})` :
+    `brightness(${0.9 + ghostIntensity / 100 * 0.15}) saturate(${0.85 + ghostIntensity / 100 * 0.3})`;
   const stageTitle = step === "launch" ? "Launch Matrix" : step === "lens" ? "Lens Canvas" : "Publish Deck";
 
   return (
@@ -171,7 +176,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         {step === "lens" && <section className="flex min-h-0 flex-1 flex-col gap-2">
           <div className="flex items-center justify-between"><div><p className="text-sm font-bold">Lens Canvas</p><p className="text-[10px] text-slate-400">Frame · focus · inspect</p></div><span className="text-[9px] text-cyan-300">SAFE-ZONE HUD</span></div>
           <div ref={canvasRef} onClick={pinHotspot} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={e=>{if(e.touches.length<2)pinchStart.current=null}} onTouchCancel={()=>{pinchStart.current=null}} className="nx-stage nx-aurora flex items-center justify-center touch-none">
-            {props.media?(props.mediaType?.startsWith("video/")?<video src={props.media} controls playsInline preload={previewSettings.videoPreload} className="max-h-full max-w-full object-contain" style={{filter:props.previewFilter,transform:`scale(${previewZoom})`}}/>:<img src={props.media} alt="Lens canvas preview" className="max-h-full max-w-full object-contain" style={{filter:props.previewFilter,transform:`scale(${previewZoom})`}}/>):<div className="text-center text-slate-400"><ImagePlus className="mx-auto mb-2 h-8 w-8"/><p className="text-xs">Your media preview appears here</p></div>}
+            {props.media?(props.mediaType?.startsWith("video/")?<video src={props.media} controls playsInline preload={previewSettings.videoPreload} className="max-h-full max-w-full object-contain" style={{filter:ghostPreviewFilter,transform:`scale(${previewZoom})`}}/>:<img src={props.media} alt="Lens canvas preview" className="max-h-full max-w-full object-contain" style={{filter:ghostPreviewFilter,transform:`scale(${previewZoom})`}}/>):<div className="text-center text-slate-400"><ImagePlus className="mx-auto mb-2 h-8 w-8"/><p className="text-xs">Your media preview appears here</p></div>}
             <div className="nx-bracket tl"/><div className="nx-bracket tr"/><div className="nx-bracket bl"/><div className="nx-bracket br"/>
             <div className="nx-glass absolute left-1/2 top-3 z-10 flex -translate-x-1/2 gap-1 rounded-full p-1">{FRAME_OPTIONS.map(frame=><button key={frame.value} type="button" onClick={e=>{e.stopPropagation();props.onFrameRatioChange(frame.value)}} className={`rounded-full px-2 py-1 text-[9px] ${props.frameRatio===frame.value?"bg-gradient-to-r from-violet-500 to-cyan-400 font-bold text-slate-950":"text-slate-300"}`}>{frame.label}</button>)}</div>
             <span className="absolute bottom-3 left-3 z-10 rounded-full bg-black/65 px-2 py-1 text-[8px] text-cyan-100">NEXORA HUD SAFE AREA</span>
