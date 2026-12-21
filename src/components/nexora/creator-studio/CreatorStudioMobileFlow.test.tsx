@@ -99,6 +99,20 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.queryByText(/Lens Canvas/)).toBeNull();
   });
 
+  it("dispatches Save Draft and Publish from the mobile footer", () => {
+    const onSaveDraft = vi.fn();
+    const onPublish = vi.fn();
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} onSaveDraft={onSaveDraft} onPublish={onPublish} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSaveDraft).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish creation" }));
+    expect(onPublish).toHaveBeenCalledOnce();
+  });
+
   it("allows one collaborator on the Free tier and rejects a second", () => {
     const onCollaboratorsChange = vi.fn();
     function Harness() {
