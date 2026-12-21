@@ -1,419 +1,221 @@
 import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  Camera,
-  Check,
-  ChevronDown,
-  Clapperboard,
-  ImagePlus,
-  Plus,
-  Sparkles,
-  Upload,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Camera, Check, ChevronDown, Clapperboard, ImagePlus, Plus, Sparkles, Upload, X, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudioCapture } from "@/components/nexora/StudioCapture";
 import type { MediaFrameRatio } from "@/lib/media-framing";
 import type { ContentType } from "@/lib/post-types";
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
-
 import { CaptionField } from "@/components/nexora/CaptionExperience";
 import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
 
-type Step = "select" | "edit" | "publish";
-
+type Step = "launch" | "lens" | "publish";
 type DraftItem = { id: string; caption: string };
-
 type Props = {
   userPlan: "free" | "pro" | "studio";
-  media?: string;
-  mediaType?: string;
-  frameRatio: MediaFrameRatio;
-  onFrameRatioChange: (value: MediaFrameRatio) => void;
-  filter: string;
-  onFilterChange: (value: string) => void;
-  filterIntensity: number;
-  onFilterIntensityChange: (value: number) => void;
-  previewFilter: string;
-  contentType: ContentType;
-  onContentTypeChange: (value: ContentType) => void;
-  userId?: string;
-  selectedCollaboratorIds: string[];
-  onCollaboratorsChange: (ids: string[]) => void;
-  drafts: DraftItem[];
-  onRestoreDraft: (id: string) => void;
-  onCapture: (url: string, type: string) => void;
-  onCaptureError: (message: string) => void;
-  onUploadFiles: (files: File[]) => void;
-  accept: string;
-  onNewComposition: () => void;
-  onRemoveMedia: () => void;
-  caption: string;
-  onCaptionChange: (value: string) => void;
-  tags: string;
-  onTagsChange: (value: string) => void;
-  audience: "public" | "private";
-  onAudienceChange: (value: "public" | "private") => void;
-  shareToAcademicHub: boolean;
-  onShareToAcademicHubChange: (value: boolean) => void;
-  uploadLimits: string;
-  error: string;
-  note: string;
-  uploadProgress: number | null;
-  uploadStatus: string;
-  publishDisabled: boolean;
-  saveDraftDisabled: boolean;
-  onPublish: () => void;
-  onSaveDraft: () => void;
-  onCancel: () => void;
+  media?: string; mediaType?: string;
+  frameRatio: MediaFrameRatio; onFrameRatioChange: (value: MediaFrameRatio) => void;
+  filter: string; onFilterChange: (value: string) => void;
+  filterIntensity: number; onFilterIntensityChange: (value: number) => void;
+  previewFilter: string; contentType: ContentType; onContentTypeChange: (value: ContentType) => void;
+  userId?: string; selectedCollaboratorIds: string[]; onCollaboratorsChange: (ids: string[]) => void;
+  drafts: DraftItem[]; onRestoreDraft: (id: string) => void;
+  onCapture: (url: string, type: string) => void; onCaptureError: (message: string) => void;
+  onUploadFiles: (files: File[]) => void; accept: string;
+  onNewComposition: () => void; onRemoveMedia: () => void;
+  caption: string; onCaptionChange: (value: string) => void;
+  tags: string; onTagsChange: (value: string) => void;
+  audience: "public" | "private"; onAudienceChange: (value: "public" | "private") => void;
+  shareToAcademicHub: boolean; onShareToAcademicHubChange: (value: boolean) => void;
+  uploadLimits: string; error: string; note: string;
+  uploadProgress: number | null; uploadStatus: string;
+  publishDisabled: boolean; saveDraftDisabled: boolean;
+  onPublish: () => void; onSaveDraft: () => void; onCancel: () => void;
   advancedEditor?: ReactNode;
 };
 
 const FRAME_OPTIONS: { value: MediaFrameRatio; label: string }[] = [
-  { value: "1:1", label: "Square" },
-  { value: "4:5", label: "Portrait" },
-  { value: "16:9", label: "Landscape" },
+  { value: "1:1", label: "Square" }, { value: "4:5", label: "Portrait" }, { value: "16:9", label: "Landscape" },
 ];
 
-const CONTENT_OPTIONS: { value: ContentType; label: string }[] = [
-  { value: "post", label: "Post" },
-  { value: "reel", label: "Reel" },
-  { value: "story", label: "Story" },
-  { value: "carousel", label: "Carousel" },
-  { value: "video", label: "Video" },
-  { value: "collab", label: "Collab" },
-  { value: "ad", label: "Ad" },
+const TILE_META = [
+  { label: "Reel", icon: Film, type: "reel" as ContentType, hint: "9:16", tier: "free" },
+  { label: "Video", icon: Video, type: "video" as ContentType, hint: "16:9", tier: "free" },
+  { label: "Post", icon: ImageIcon, type: "post" as ContentType, hint: "Lens", tier: "free" },
+  { label: "Story", icon: Sparkles, type: "story" as ContentType, hint: "24h", tier: "free" },
+  { label: "Live", icon: Radio, type: "live" as ContentType, hint: "On air", tier: "free" },
+  { label: "Edits", icon: WandSparkles, type: "reel" as ContentType, hint: "Remix", tier: "pro" },
+  { label: "Channel", icon: Layers, type: "video" as ContentType, hint: "Premiere", tier: "studio" },
+  { label: "Ad", icon: Megaphone, type: "ad" as ContentType, hint: "Campaign", tier: "studio" },
 ];
 
 export default function CreatorStudioMobileFlow(props: Props) {
-  const [step, setStep] = useState<Step>("select");
-  const [limitsOpen, setLimitsOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [step, setStep] = useState<Step>("launch");
+  const [tab, setTab] = useState<"filters" | "audio" | "studio">("filters");
   const [cameraRequest, setCameraRequest] = useState(0);
-  const navigate = useNavigate();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
   const [previewZoom, setPreviewZoom] = useState(1);
+  const [hotspots, setHotspots] = useState<Array<{ x: number; y: number }>>([]);
+  const [ghostIntensity, setGhostIntensity] = useState(props.filterIntensity);
+  const [ghostVoice, setGhostVoice] = useState(80);
+  const [scheduled, setScheduled] = useState(false);
+  const [geoFence, setGeoFence] = useState(false);
+  const [collaboratorsOpen, setCollaboratorsOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
+  const navigate = useNavigate();
   const previewSettings = useCreatorPreviewSettings();
+  const isPro = props.userPlan === "pro" || props.userPlan === "studio";
+  const isStudio = props.userPlan === "studio";
+  const hotspotLimit = isStudio ? Number.POSITIVE_INFINITY : isPro ? 5 : 1;
+  const collaboratorLimit = isStudio ? Number.POSITIVE_INFINITY : isPro ? 5 : 1;
 
-  useEffect(() => {
-    setPreviewZoom(1);
-    pinchStart.current = null;
-  }, [props.media]);
+  useEffect(() => { setPreviewZoom(1); pinchStart.current = null; }, [props.media]);
+  useEffect(() => { setGhostIntensity(props.filterIntensity); }, [props.filterIntensity]);
 
-  const touchDistance = (touches: TouchList) => {
-    const dx = touches[0].clientX - touches[1].clientX;
-    const dy = touches[0].clientY - touches[1].clientY;
-    return Math.hypot(dx, dy);
+  const distance = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length === 2) pinchStart.current = { distance: distance(event.touches), zoom: previewZoom };
   };
-
-  const handlePreviewTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (event.touches.length === 2) {
-      pinchStart.current = { distance: touchDistance(event.touches), zoom: previewZoom };
-    }
-  };
-
-  const handlePreviewTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+  const onTouchMove = (event: TouchEvent<HTMLDivElement>) => {
     if (event.touches.length !== 2 || !pinchStart.current) return;
     event.preventDefault();
-    const nextZoom = pinchStart.current.zoom * (touchDistance(event.touches) / pinchStart.current.distance);
-    setPreviewZoom(Math.min(3, Math.max(0.5, nextZoom)));
+    setPreviewZoom(Math.min(3, Math.max(.5, pinchStart.current.zoom * distance(event.touches) / pinchStart.current.distance)));
   };
-
-  const handlePreviewTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (event.touches.length < 2) pinchStart.current = null;
-  };
-
-  const moveNext = () => {
-    if (step === "select") setStep("edit");
-    else if (step === "edit") setStep("publish");
+  const goNext = () => {
+    if (step === "launch") setStep("lens");
+    else if (step === "lens") setStep("publish");
     else props.onPublish();
   };
-
-  const moveBack = () => {
-    if (step === "publish") setStep("edit");
-    else if (step === "edit") setStep("select");
+  const goBack = () => {
+    if (step === "publish") setStep("lens");
+    else if (step === "lens") setStep("launch");
     else props.onCancel();
   };
+  const chooseFormat = (type: ContentType) => {
+    props.onContentTypeChange(type);
+    if (type === "live") void navigate({ to: "/live" });
+    if (type === "reel" || type === "video" || type === "post" || type === "story" || type === "ad") setStep("lens");
+  };
+  const pinHotspot = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (hotspots.length >= hotspotLimit) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setHotspots((current) => [...current, { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }]);
+  };
+  const updateCollaborators = (ids: string[]) => {
+    if (ids.length > collaboratorLimit) return;
+    props.onCollaboratorsChange(ids);
+  };
+  const tagCount = props.tags.split(",").map((tag) => tag.trim()).filter(Boolean).length;
+  const stageTitle = step === "launch" ? "Launch Matrix" : step === "lens" ? "Lens Canvas" : "Publish Deck";
 
   return (
-    <div className="fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground lg:hidden">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background/95 px-3 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <Button type="button" variant="ghost" size="sm" className="px-2" onClick={moveBack}>
-          {step === "select" ? <X className="mr-1 h-4 w-4" /> : <ArrowLeft className="mr-1 h-4 w-4" />}
-          {step === "select" ? "Cancel" : "Back"}
-        </Button>
-        <div className="text-center leading-tight">
-          <p className="text-sm font-semibold">Creator Studio</p>
-          <p className="text-[10px] capitalize text-muted-foreground">{step} · NEXORA</p>
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          className="min-w-[76px]"
-          disabled={step !== "publish" && step === "select" && !props.media}
-          onClick={moveNext}
-        >
-          {step === "publish" ? "Publish" : "Next"}
-        </Button>
+    <div className="nx-forge fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-hidden text-white lg:hidden">
+      <style>{`
+        .nx-forge{--nx-bg:#060711;--nx-panel:#0c1022;--nx-line:rgba(148,175,255,.2);--nx-cyan:#22d3ee;--nx-vio:#8b5cf6;--nx-pink:#ec4899;--nx-mut:#9aa5c4;background:radial-gradient(circle at 85% 0%,rgba(34,211,238,.16),transparent 45%),radial-gradient(circle at 15% 12%,rgba(139,92,246,.2),transparent 42%),var(--nx-bg);color:#eef2ff;font:500 12px/1.35 system-ui,sans-serif}
+        .nx-forge button,.nx-forge input,.nx-forge textarea{font:inherit}.nx-glass{background:rgba(7,9,20,.84);border:1px solid var(--nx-line);backdrop-filter:blur(12px)}
+        .nx-card{background:var(--nx-panel);border:1px solid var(--nx-line);border-radius:16px}
+        .nx-tile{display:grid;place-items:center;gap:4px;min-width:0;padding:9px 3px;border-radius:14px;background:var(--nx-panel);border:1px solid var(--nx-line);color:#eef2ff}
+        .nx-tile.active{border-color:rgba(236,72,153,.65);box-shadow:0 0 15px rgba(236,72,153,.17)}
+        .nx-tile:disabled{opacity:.58}.nx-small{font-size:9px;color:var(--nx-mut)}
+        .nx-action{border-radius:999px;background:linear-gradient(135deg,var(--nx-vio),var(--nx-cyan));color:#041018;font-weight:800;padding:9px 16px}
+        .nx-chip{border:1px solid var(--nx-line);border-radius:999px;padding:5px 10px;background:rgba(255,255,255,.045);color:#cbd5e1;font-size:10px}
+        .nx-chip.active{border-color:var(--nx-cyan);color:var(--nx-cyan);background:rgba(34,211,238,.1)}
+        .nx-stage{position:relative;min-height:0;flex:1;border:1px solid rgba(34,211,238,.34);border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 45%,#222044,#0d1228 62%,#080b18)}
+        .nx-stage:before{content:"";position:absolute;inset:9px;border:1px dashed rgba(34,211,238,.38);border-radius:12px;pointer-events:none;z-index:2}
+        .nx-bracket{position:absolute;width:18px;height:18px;border-color:rgba(34,211,238,.8);border-style:solid;z-index:3;pointer-events:none}
+        .nx-bracket.tl{top:13px;left:13px;border-width:1px 0 0 1px}.nx-bracket.tr{top:13px;right:13px;border-width:1px 1px 0 0}.nx-bracket.bl{bottom:13px;left:13px;border-width:0 0 1px 1px}.nx-bracket.br{bottom:13px;right:13px;border-width:0 1px 1px 0}
+        .nx-forge input[type=range]{width:100%;accent-color:var(--nx-cyan)}.nx-forge textarea,.nx-forge input[type=text]{background:rgba(255,255,255,.045);border:1px solid var(--nx-line);border-radius:11px;padding:9px;color:#eef2ff;width:100%;outline:none}
+        .nx-aurora{border:1px solid transparent;background:linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,conic-gradient(from var(--nx-angle,0deg),#22d3ee,#8b5cf6,#ec4899,#22d3ee) border-box}
+        .nx-forge .nx-scroll{min-height:0;overflow:auto;scrollbar-width:none}.nx-forge .nx-scroll::-webkit-scrollbar{display:none}
+        @media(prefers-reduced-motion:no-preference){.nx-aurora{animation:nx-turn 7s linear infinite}@keyframes nx-turn{to{--nx-angle:360deg}}}
+      `}</style>
+
+      <header className="nx-glass flex h-12 shrink-0 items-center gap-2 px-3">
+        <button type="button" aria-label="Back" onClick={goBack} className="rounded-full px-2 py-1 text-lg">{step === "launch" ? "×" : "←"}</button>
+        <div className="min-w-0"><p className="text-xs font-bold tracking-wide">NEXORA · CREATOR FORGE</p><p className="text-[10px] text-slate-400">{stageTitle} · Stage {step === "launch" ? "01" : step === "lens" ? "02" : "03"}</p></div>
+        <span className="ml-auto rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-cyan-300">{props.userPlan} tier</span>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {step === "select" && (
-          <section className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-            <div className="relative flex min-h-[190px] max-h-[42dvh] min-w-0 flex-[0.9] items-center justify-center overflow-hidden rounded-2xl border bg-neutral-950">
-              {props.media ? (
-                props.mediaType?.startsWith("video/") ? (
-                  <video src={props.media} controls playsInline preload={previewSettings.videoPreload} className="h-full w-full object-contain" />
-                ) : (
-                  <img src={props.media} alt="Selected media preview" className="h-full w-full object-contain" />
-                )
-              ) : (
-                <div className="text-center text-sm text-white/70"><Camera className="mx-auto mb-2 h-8 w-8" />Tap Camera to capture a moment</div>
-              )}
-              <div className="absolute inset-x-3 bottom-3">
-                <StudioCapture onCapture={props.onCapture} onError={props.onCaptureError} openRequest={cameraRequest} hiddenWhenIdle />
-              </div>
-              {props.media && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  className="absolute right-2 top-2 rounded-full"
-                  aria-label="Remove selected media"
-                  onClick={props.onRemoveMedia}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
+      <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-3">
+        <div className="grid shrink-0 grid-cols-3 gap-1.5">
+          {(["launch","lens","publish"] as Step[]).map((item,index)=><button key={item} type="button" onClick={()=>setStep(item)} className={`rounded-xl border px-2 py-1.5 text-[10px] font-semibold ${step===item?"border-cyan-300/60 bg-cyan-300/10 text-cyan-200":"border-white/10 bg-white/[.03] text-slate-500"}`}>{String(index+1).padStart(2,"0")} · {item==="launch"?"Launch":item==="lens"?"Lens":"Publish"}</button>)}
+        </div>
+
+        {step === "launch" && <section className="flex min-h-0 flex-1 flex-col gap-2.5">
+          <div className="flex items-center justify-between"><div><p className="text-sm font-bold">Choose your launch vector</p><p className="text-[10px] text-slate-400">Primary formats · Streams & growth</p></div><span className="text-[9px] text-cyan-300">ORBITAL GRID</span></div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {TILE_META.map((item,index)=>{const locked=(item.tier==="pro"&&!isPro)||(item.tier==="studio"&&!isStudio);const Icon=item.icon;return <button key={item.label} type="button" onClick={()=>locked?void navigate({to:"/subscriptions"}):chooseFormat(item.type)} className={`nx-tile ${(props.contentType===item.type&&((index<4)||(item.label==="Edits")))?"active":""}`}><Icon className="h-4 w-4 text-cyan-300"/><span className="text-[10px] font-semibold">{item.label}</span><small className="nx-small">{locked?"🔒 "+item.tier:item.hint}</small></button>})}
+          </div>
+          <div className="nx-card flex items-center gap-3 p-2.5">
+            <svg viewBox="0 0 44 44" className="h-11 w-11 shrink-0 -rotate-90"><circle cx="22" cy="22" r="17" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4"/><circle cx="22" cy="22" r="17" fill="none" stroke="#22d3ee" strokeWidth="4" strokeDasharray="107" strokeDashoffset="106.9" strokeLinecap="round"/></svg>
+            <div className="min-w-0 flex-1"><p className="text-[11px] font-semibold">Vault quota · 0.01 / 10 GB</p><p className="text-[9px] text-slate-400">Live account usage: {props.uploadLimits}</p></div><span className="rounded-full bg-cyan-300/10 px-2 py-1 text-[9px] text-cyan-200">LIVE</span>
+          </div>
+          <div className="nx-card min-h-0 flex-1 overflow-hidden p-3">
+            <div className="flex items-center justify-between"><p className="text-xs font-semibold">Media intake</p><span className="text-[9px] text-slate-400">{props.media?"MEDIA READY":"AWAITING MEDIA"}</span></div>
+            <div className={`mt-2 flex h-[min(22dvh,150px)] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/30 bg-cyan-300/[.035] ${props.media?"nx-aurora":""}`}>
+              {props.media ? (props.mediaType?.startsWith("video/")?<video src={props.media} muted playsInline preload={previewSettings.videoPreload} className="h-full max-w-full object-contain"/>:<img src={props.media} alt="Selected upload" className="h-full max-w-full object-contain"/>) : <><ImagePlus className="h-7 w-7 text-cyan-300"/><span className="text-[10px] text-slate-400">Capture or select media</span></>}
             </div>
-
-            <div className="grid shrink-0 grid-cols-3 gap-2">
-              <Button type="button" variant="outline" className="h-14 flex-col gap-1" onClick={() => setCameraRequest((request) => request + 1)}>
-                <Camera className="h-5 w-5" />
-                <span className="text-xs">Camera</span>
-              </Button>
-              <Button type="button" variant="outline" className="h-14 flex-col gap-1" onClick={() => fileInput.current?.click()}>
-                <Upload className="h-5 w-5" />
-                <span className="text-xs">Upload</span>
-              </Button>
-              <Button type="button" variant="outline" className="h-14 flex-col gap-1" onClick={props.onNewComposition}>
-                <Plus className="h-5 w-5" />
-                <span className="text-xs">New composition</span>
-              </Button>
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={()=>setCameraRequest(n=>n+1)}><Camera className="mr-1 h-3 w-3"/>Camera</Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={()=>fileInput.current?.click()}><Upload className="mr-1 h-3 w-3"/>Upload</Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={props.onNewComposition}><Plus className="mr-1 h-3 w-3"/>New</Button>
             </div>
+            <StudioCapture onCapture={props.onCapture} onError={props.onCaptureError} openRequest={cameraRequest} hiddenWhenIdle/>
+            <input ref={fileInput} type="file" accept={props.accept} multiple className="sr-only" aria-label="Choose photos or videos" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length)props.onUploadFiles(files)}}/>
+            <div className="mt-2 flex gap-2 overflow-x-auto">{props.drafts.slice(0,4).map(draft=><button key={draft.id} type="button" onClick={()=>props.onRestoreDraft(draft.id)} className="nx-chip shrink-0">{draft.caption||"Untitled draft"}</button>)}</div>
+          </div>
+        </section>}
 
-            {props.error && <p role="alert" className="text-xs text-destructive">{props.error}</p>}
-            {props.note && !props.error && <p className="text-xs text-muted-foreground">{props.note}</p>}
+        {step === "lens" && <section className="flex min-h-0 flex-1 flex-col gap-2">
+          <div className="flex items-center justify-between"><div><p className="text-sm font-bold">Lens Canvas</p><p className="text-[10px] text-slate-400">Frame · focus · inspect</p></div><span className="text-[9px] text-cyan-300">SAFE-ZONE HUD</span></div>
+          <div ref={canvasRef} onClick={pinHotspot} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={e=>{if(e.touches.length<2)pinchStart.current=null}} onTouchCancel={()=>{pinchStart.current=null}} className="nx-stage nx-aurora flex items-center justify-center touch-none">
+            {props.media?(props.mediaType?.startsWith("video/")?<video src={props.media} controls playsInline preload={previewSettings.videoPreload} className="max-h-full max-w-full object-contain" style={{filter:props.previewFilter,transform:`scale(${previewZoom})`}}/>:<img src={props.media} alt="Lens canvas preview" className="max-h-full max-w-full object-contain" style={{filter:props.previewFilter,transform:`scale(${previewZoom})`}}/>):<div className="text-center text-slate-400"><ImagePlus className="mx-auto mb-2 h-8 w-8"/><p className="text-xs">Your media preview appears here</p></div>}
+            <div className="nx-bracket tl"/><div className="nx-bracket tr"/><div className="nx-bracket bl"/><div className="nx-bracket br"/>
+            <div className="nx-glass absolute left-1/2 top-3 z-10 flex -translate-x-1/2 gap-1 rounded-full p-1">{FRAME_OPTIONS.map(frame=><button key={frame.value} type="button" onClick={e=>{e.stopPropagation();props.onFrameRatioChange(frame.value)}} className={`rounded-full px-2 py-1 text-[9px] ${props.frameRatio===frame.value?"bg-gradient-to-r from-violet-500 to-cyan-400 font-bold text-slate-950":"text-slate-300"}`}>{frame.label}</button>)}</div>
+            <span className="absolute bottom-3 left-3 z-10 rounded-full bg-black/65 px-2 py-1 text-[8px] text-cyan-100">NEXORA HUD SAFE AREA</span>
+            {hotspots.map((point,index)=><button key={index} type="button" onClick={e=>{e.stopPropagation()}} style={{left:`${point.x*100}%`,top:`${point.y*100}%`}} className="absolute z-20 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-cyan-300 text-[10px] font-black text-slate-950 shadow-[0_0_14px_#22d3ee]">{index+1}</button>)}
+          </div>
+          <div className="nx-card flex shrink-0 items-center justify-between gap-2 p-2"><span className="text-[9px] text-slate-300">⌕ Pinch-to-zoom · Snap grid</span><span className="text-[9px] text-cyan-300">{hotspots.length}/{hotspotLimit===Infinity?"∞":hotspotLimit} hotspots</span><button type="button" className="nx-chip" onClick={()=>setHotspots([])}>Clear</button></div>
+          <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-white/10 bg-[#0c1022] p-1">{(["filters","audio","studio"] as const).map(item=><button key={item} type="button" onClick={()=>setTab(item)} className={`rounded-lg py-2 text-[10px] font-semibold capitalize ${tab===item?"bg-violet-500/25 text-white":"text-slate-400"}`}>{item}</button>)}</div>
+          <div className="nx-card min-h-0 shrink-0 p-2.5">
+            {tab==="filters"&&<><div className="mb-1 flex justify-between text-[10px]"><span>Ghost filter preview · {props.filter}</span><b>{ghostIntensity}%</b></div><input aria-label="Filter intensity preview" type="range" min="0" max="100" value={ghostIntensity} onChange={e=>setGhostIntensity(Number(e.target.value))}/><div className="mt-1 flex gap-1 overflow-x-auto">{["original","vivid","mono","cinema","soft"].map(value=><button key={value} type="button" onClick={()=>props.onFilterChange(value)} className={`nx-chip capitalize ${props.filter===value?"active":""}`}>{value}</button>)}</div><button type="button" className="nx-chip mt-2 w-full" onClick={()=>props.onFilterIntensityChange(ghostIntensity)}>Commit filter{!isPro?" · Pro precision unlock":""}</button></>}
+            {tab==="audio"&&<><div className="mb-1 flex justify-between text-[10px]"><span>Ghost audio balance</span><b>{ghostVoice}%</b></div><input aria-label="Audio mix preview" type="range" min="0" max="100" value={ghostVoice} onChange={e=>setGhostVoice(Number(e.target.value))}/><p className="mt-1 text-[9px] text-slate-400">Preview voice / soundtrack balance. Multi-stem export is available on Studio.</p><button type="button" className="nx-chip mt-2 w-full" onClick={()=>isStudio?undefined:void navigate({to:"/subscriptions"})}>Commit audio mix{isStudio?"":" · Studio"}</button></>}
+            {tab==="studio"&&<><p className="text-[10px]">Branching takes · Beat-snap · Provenance seal</p><p className="mt-1 text-[9px] text-slate-400">{isStudio?"Studio tools ready for this project.":"Preview tools are visible; export unlocks with Studio."}</p><div className="mt-2">{props.advancedEditor??<button type="button" className="nx-chip w-full" onClick={()=>void navigate({to:"/subscriptions"})}>Open Studio tools</button>}</div></>}
+          </div>
+        </section>}
 
-            <input
-              ref={fileInput}
-              type="file"
-              accept={props.accept}
-              multiple
-              className="sr-only"
-              aria-label="Choose photos or videos"
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                event.target.value = "";
-                if (files.length) props.onUploadFiles(files);
-              }}
-            />
-
-            <div className="min-h-0 shrink-0">
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-semibold">Recent media & drafts</p>
-                <span className="text-xs text-muted-foreground">{props.drafts.length} saved</span>
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {props.drafts.slice(0, 8).map((draft) => (
-                  <button
-                    key={draft.id}
-                    type="button"
-                    onClick={() => props.onRestoreDraft(draft.id)}
-                    className="min-w-0 max-w-36 shrink-0 rounded-xl border bg-card px-3 py-2 text-left"
-                  >
-                    <span className="block truncate text-xs font-medium">{draft.caption || "Untitled draft"}</span>
-                    <span className="text-[10px] text-muted-foreground">Resume draft</span>
-                  </button>
-                ))}
-                {!props.drafts.length && (
-                  <p className="text-xs text-muted-foreground">Your saved drafts will appear here.</p>
-                )}
-              </div>
+        {step === "publish" && <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+          <div className="flex min-h-0 flex-1 gap-2">
+            <div className="nx-card flex w-[34%] shrink-0 flex-col gap-2 p-2">
+              <div className="flex items-center gap-1.5"><div className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-300 text-[9px] font-black text-slate-950">N</div><span className="truncate text-[9px] font-bold">Your profile</span></div>
+              <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-black/40">{props.media?(props.mediaType?.startsWith("video/")?<video src={props.media} muted playsInline preload="none" className="h-full w-full object-cover"/>:<img src={props.media} alt="Post mini preview" className="h-full w-full object-cover"/>):<ImagePlus className="h-6 w-6 text-slate-500"/>}</div>
+              <p className="line-clamp-3 text-[9px] text-slate-300">{props.caption||"Your caption preview appears here…"}</p>
+              {props.shareToAcademicHub&&<span className="rounded-full bg-violet-400/15 px-1.5 py-1 text-center text-[8px] text-violet-200">Academic Hub</span>}
             </div>
-          </section>
-        )}
-
-        {step === "edit" && (
-          <section className="flex min-h-0 flex-1 flex-col">
-            <div
-              className="relative flex min-h-0 flex-[52] touch-none items-center justify-center overflow-hidden bg-neutral-950 p-3"
-              onTouchStart={handlePreviewTouchStart}
-              onTouchMove={handlePreviewTouchMove}
-              onTouchEnd={handlePreviewTouchEnd}
-              onTouchCancel={() => { pinchStart.current = null; }}
-            >
-              {props.media ? (
-                props.mediaType?.startsWith("video/") ? (
-                  <video src={props.media} controls playsInline preload={previewSettings.videoPreload} className="max-h-full max-w-full rounded-xl object-cover" style={{ aspectRatio: props.frameRatio === "4:5" ? "4 / 5" : props.frameRatio === "16:9" ? "16 / 9" : props.frameRatio === "9:16" ? "9 / 16" : "1 / 1", height: "100%", width: "auto", maxHeight: "100%", maxWidth: "100%", filter: props.previewFilter, transform: `scale(${previewZoom})`, transition: "transform 80ms ease-out" }} />
-                ) : (
-                  <img src={props.media} alt="Edit preview" className="max-h-full max-w-full rounded-xl object-cover" style={{ aspectRatio: props.frameRatio === "4:5" ? "4 / 5" : props.frameRatio === "16:9" ? "16 / 9" : props.frameRatio === "9:16" ? "9 / 16" : "1 / 1", maxHeight: "100%", maxWidth: "100%", filter: props.previewFilter, transform: `scale(${previewZoom})`, transition: "transform 80ms ease-out" }} />
-                )
-              ) : (
-                <div className="text-center text-sm text-white/70">
-                  <ImagePlus className="mx-auto mb-2 h-8 w-8" />
-                  Select media to start editing
-                </div>
-              )}
-              <div className="absolute bottom-2 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-black/65 px-3 py-1.5 text-[10px] text-white shadow-lg">
-                <span className="whitespace-nowrap">Pinch with two fingers to zoom in or out</span>
-                {Math.abs(previewZoom - 1) > 0.01 && (
-                  <button type="button" className="shrink-0 font-semibold underline underline-offset-2" onClick={() => setPreviewZoom(1)}>
-                    Reset {Math.round(previewZoom * 100)}%
-                  </button>
-                )}
-              </div>
-              <div className="absolute left-3 right-3 top-3 flex justify-between gap-2">
-                {FRAME_OPTIONS.map((frame) => (
-                  <Button
-                    key={frame.value}
-                    type="button"
-                    size="sm"
-                    variant={props.frameRatio === frame.value || (props.frameRatio === "original" && frame.value === "1:1") ? "default" : "secondary"}
-                    className="rounded-full shadow-lg"
-                    onClick={() => props.onFrameRatioChange(frame.value)}
-                  >
-                    {frame.label}
-                    {props.frameRatio === frame.value && <Check className="ml-1 h-3 w-3" />}
-                  </Button>
-                ))}
-              </div>
+            <div className="nx-scroll min-w-0 flex-1 space-y-2 pr-0.5">
+              <label className="block text-[10px] font-semibold">Caption<CaptionField value={props.caption} onChange={props.onCaptionChange} rows={3} placeholder="What's the scene?" className="mt-1 w-full resize-none rounded-xl border border-white/10 bg-white/[.04] p-2 text-xs font-normal text-white outline-none"/></label>
+              <details open className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold"># Hashtags <span className="float-right text-cyan-300">{tagCount}/5</span></summary><input type="text" className="mt-2" value={props.tags} onChange={e=>props.onTagsChange(e.target.value)} aria-label="Hashtags" placeholder="creators, nexora"/></details>
+              <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Collaborators <span className="float-right text-cyan-300">{props.selectedCollaboratorIds.length}/{collaboratorLimit===Infinity?"∞":collaboratorLimit}</span></summary>{props.userId&&<div className="mt-2"><CollabInvitePicker userId={props.userId} selectedIds={props.selectedCollaboratorIds} onChange={updateCollaborators}/></div>}</details>
+              <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Scheduled Drop & Geo-Fence</summary><label className="mt-2 flex items-center justify-between text-[9px]"><span>Schedule drop{!isPro?" · Pro":""}</span><input type="checkbox" checked={scheduled} disabled={!isPro} onChange={e=>setScheduled(e.target.checked)}/></label><label className="mt-2 flex items-center justify-between text-[9px]"><span>Geo-fence{!isPro?" · Pro":""}</span><input type="checkbox" checked={geoFence} disabled={!isPro} onChange={e=>setGeoFence(e.target.checked)}/></label></details>
+              <label className="nx-card flex items-center gap-2 p-2 text-[10px]"><input type="checkbox" checked={props.shareToAcademicHub} onChange={e=>props.onShareToAcademicHubChange(e.target.checked)}/> Cross-post to Academic Hub</label>
+              <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Audience & quota</summary><select value={props.audience} onChange={e=>props.onAudienceChange(e.target.value==="private"?"private":"public")} className="mt-2 w-full rounded-lg border border-white/10 bg-[#10152a] p-2 text-[10px]"><option value="public">Public</option><option value="private">Only me</option></select><p className="mt-2 text-[9px] text-slate-400">{props.uploadLimits}</p></details>
             </div>
-            <div className="flex min-h-0 flex-[48] flex-col overflow-hidden border-t bg-background">
-              <TierGatedCreatorStudio
-                userPlan={props.userPlan}
-                selectedFilter={props.filter}
-                onFilterChange={props.onFilterChange}
-                filterIntensity={props.filterIntensity}
-                onFilterIntensityChange={props.onFilterIntensityChange}
-                onNavigateToSubscriptions={() => void navigate({ to: "/subscriptions" })}
-                advancedEditor={props.advancedEditor}
-              />
-            </div>
-          </section>
-        )}
+          </div>
+          <div className="nx-card shrink-0 p-2">
+            <div className="flex items-center justify-between text-[9px]"><span>Pre-flight · hook · safe-zone · format</span><span className="text-emerald-300">● Ready</span></div>
+            {props.uploadProgress!==null&&<div className="mt-2"><div className="mb-1 flex justify-between text-[9px]"><span>{props.uploadStatus||"Uploading…"}</span><b>{props.uploadProgress}%</b></div><div className="h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-cyan-300" style={{width:`${props.uploadProgress}%`}}/></div></div>}
+          </div>
+        </section>}
 
-        {step === "publish" && (
-          <section className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 pb-5">
-              <div className="flex items-start gap-3">
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-neutral-950">
-                  {props.media ? (
-                    props.mediaType?.startsWith("video/") ? (
-                      <video src={props.media} muted playsInline preload="none" className="h-full w-full object-cover" />
-                    ) : (
-                      <img src={props.media} alt="Post thumbnail" className="h-full w-full object-cover" />
-                    )
-                  ) : (
-                    <ImagePlus className="h-6 w-6 text-muted-foreground" />
-                  )}
-                </div>
-                <label className="min-w-0 flex-1 space-y-2 text-sm font-medium">
-                  Caption
-                  <CaptionField
-                    value={props.caption}
-                    onChange={props.onCaptionChange}
-                    rows={4}
-                    placeholder="What's the scene?"
-                    className="w-full resize-none rounded-xl border bg-card p-3 text-sm font-normal outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </label>
-              </div>
+        {(props.error||props.note)&&<p role={props.error?"alert":"status"} className="shrink-0 truncate text-[10px] text-rose-300">{props.error||props.note}</p>}
+      </main>
 
-              <details className="rounded-xl border bg-card p-3">
-                <summary className="cursor-pointer text-sm font-semibold">Before you publish · quick checklist</summary>
-                <ul className="mt-3 space-y-2 text-xs text-muted-foreground">
-                  <li>✓ Start with a clear opening hook.</li>
-                  <li>✓ Write a useful, easy-to-read caption.</li>
-                  <li>✓ Add relevant tags for discovery in Advanced settings.</li>
-                  <li>✓ Check the crop, framing and audio in the Edit step.</li>
-                </ul>
-              </details>
-
-              <label className="flex items-start gap-3 rounded-xl border bg-card p-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={props.shareToAcademicHub}
-                  onChange={(event) => props.onShareToAcademicHubChange(event.target.checked)}
-                  className="mt-0.5 h-4 w-4 accent-primary"
-                />
-                <span className="space-y-1">
-                  <span className="block font-semibold">Share to Academic Hub</span>
-                  <span className="block text-xs text-muted-foreground">Also show this public post in Academic Hub. Views and engagement stay on the same post.</span>
-                </span>
-              </label>
-
-              <button type="button" onClick={() => setLimitsOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl border bg-card px-3 py-3 text-left">
-                <span className="flex items-center gap-2 text-sm font-medium"><Clapperboard className="h-4 w-4" /> Plan limits</span>
-                <ChevronDown className={`h-4 w-4 transition-transform ${limitsOpen ? "rotate-180" : ""}`} />
-              </button>
-              {limitsOpen && <p className="rounded-xl bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">{props.uploadLimits}</p>}
-
-              <button type="button" onClick={() => setSettingsOpen((open) => !open)} className="flex w-full items-center justify-between rounded-xl border bg-card px-3 py-3 text-left">
-                <span className="flex items-center gap-2 text-sm font-medium"><Sparkles className="h-4 w-4" /> Advanced settings</span>
-                <ChevronDown className={`h-4 w-4 transition-transform ${settingsOpen ? "rotate-180" : ""}`} />
-              </button>
-              {settingsOpen && (
-                <div className="space-y-3 rounded-xl border bg-card p-3">
-                  <label className="block space-y-1 text-xs font-medium">
-                    Tags
-                    <input value={props.tags} onChange={(event) => props.onTagsChange(event.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal" />
-                  </label>
-                  {(props.contentType === "post" || props.contentType === "reel") && props.userId && (
-                    <CollabInvitePicker
-                      userId={props.userId}
-                      selectedIds={props.selectedCollaboratorIds}
-                      onChange={props.onCollaboratorsChange}
-                    />
-                  )}
-                  <label className="block space-y-1 text-xs font-medium">
-                    Audience
-                    <select value={props.audience} onChange={(event) => props.onAudienceChange(event.target.value === "private" ? "private" : "public")} className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal">
-                      <option value="public">Public</option>
-                      <option value="private">Only me</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1 text-xs font-medium">
-                    Content type
-                    <select value={props.contentType} onChange={(event) => props.onContentTypeChange(event.target.value as ContentType)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal">
-                      {CONTENT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </select>
-                  </label>
-                </div>
-              )}
-
-              {props.error && <p role="alert" className="text-sm text-destructive">{props.error}</p>}
-              {props.note && !props.error && <p className="text-xs text-muted-foreground">{props.note}</p>}
-              {props.uploadProgress !== null && (
-                <div className="space-y-2 rounded-xl border bg-card p-3" role="status" aria-live="polite">
-                  <div className="flex justify-between gap-2 text-xs"><span>{props.uploadStatus || "Uploading media…"}</span><span className="font-semibold tabular-nums">{props.uploadProgress}%</span></div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${props.uploadProgress}%` }} /></div>
-                </div>
-              )}
-            </div>
-
-            <footer className="shrink-0 border-t bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" className="shrink-0" disabled={props.saveDraftDisabled} onClick={props.onSaveDraft}>Save draft</Button>
-                <Button type="button" className="flex-1" disabled={props.publishDisabled} onClick={props.onPublish}>Publish to Nexora</Button>
-              </div>
-            </footer>
-          </section>
-        )}
-      </div>
+      <footer className="nx-glass flex h-14 shrink-0 items-center justify-between gap-2 px-3 pb-[env(safe-area-inset-bottom)]">
+        <div className="flex gap-2 text-[9px] text-slate-400"><span>{step==="launch"?"01 / 03":step==="lens"?"02 / 03":"03 / 03"}</span><span>·</span><span>{props.media?"Media ready":"No media selected"}</span></div>
+        <div className="flex gap-2"><Button type="button" variant="ghost" size="sm" className="text-[10px]" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}>Save</Button><button type="button" className="nx-action min-w-24" disabled={step==="publish"?props.publishDisabled:step==="launch"&&!props.media} onClick={goNext}>{step==="publish"?"Publish":"Continue →"}</button></div>
+      </footer>
     </div>
   );
 }
