@@ -23,6 +23,7 @@ export function MediaComments({
   variant = "panel",
   onCountChange,
   initialTimestamp = null,
+  onTimestampClick,
 }: {
   postId: string;
   open: boolean;
@@ -30,6 +31,7 @@ export function MediaComments({
   variant?: "panel" | "sheet";
   onCountChange?: (count: number) => void;
   initialTimestamp?: number | null;
+  onTimestampClick?: (seconds: number) => void;
 }) {
   const { user } = useSession();
   const [comments, setComments] = useState<MediaComment[]>([]);
@@ -121,10 +123,13 @@ export function MediaComments({
           : comments.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No comments yet. Start the conversation.</p>
           : comments.map((comment) => {
             const name = comment.display_name || comment.handle || "NEXORA User";
+            const anchor = comment.content.match(/^\\[(\\d{1,2}):(\\d{2})\\]\\s*/);
+            const body = anchor ? comment.content.slice(anchor[0].length) : comment.content;
+            const anchorSeconds = anchor ? Number(anchor[1]) * 60 + Number(anchor[2]) : null;
             return <article key={comment.id} className="flex items-start gap-3">
               <Avatar name={name} src={comment.avatar_url} size={36} storyUserId={comment.user_id} />
               <div className="min-w-0 flex-1">
-                <p className="text-sm"><span className="mr-2 font-semibold">{name}</span>{comment.content}</p>
+                <p className="text-sm"><span className="mr-2 font-semibold">{name}</span>{anchorSeconds !== null && <button type="button" onClick={() => onTimestampClick?.(anchorSeconds)} className="mr-2 rounded-full bg-cyan-500/15 px-2 py-0.5 text-[10px] font-bold text-cyan-300">[{anchor?.[1]}:{anchor?.[2]}]</button>}{body}</p>
                 <time className="mt-1 block text-[11px] text-muted-foreground">{new Date(comment.created_at).toLocaleString()}</time>
               </div>
             </article>;
