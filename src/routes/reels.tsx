@@ -472,6 +472,7 @@ function Reels() {
                   postId={item.id}
                   caption={item.caption || ""}
                   videoRef={videoRefs.current.get(item.id) ?? null}
+                  originalUrl={item.mediaSrc || ""}
                   isOwner={user?.id === item.user_id}
                   onOpenComments={(timestamp) => {
                     setCommentTimestamp(timestamp ?? null);
@@ -571,11 +572,11 @@ function Reels() {
           const nextMuted = !isMuted;
           setIsMuted(nextMuted);
           videoRefs.current.forEach((video) => { video.muted = nextMuted; });
-        }} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-cyan-200">{isMuted ? "Audio off" : "Audio on"}</button>
+        }} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-slate-200">{isMuted ? "Audio off" : "Audio on"}</button>
         <button type="button" onClick={() => {
           if (activeItem && user?.id === activeItem.user_id) void navigate({ to: "/dashboard", search: { postId: activeItem.id } });
           else toast.message("Private insights are available on your own Reels.");
-        }} className="rounded-xl border border-cyan-400/25 bg-cyan-400/[.06] text-[10px] font-bold text-cyan-200">Insights</button>
+        }} className="rounded-xl border border-white/10 bg-white/[.04] text-[10px] font-bold text-slate-200">Insights</button>
       </nav>
       {shelfOpen && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 backdrop-blur-sm" role="presentation" onClick={() => setShelfOpen(false)}>
         <section role="dialog" aria-modal="true" aria-label="Reels shelf" className="max-h-[70dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[20px] border border-cyan-300/20 bg-[#0c1022] p-4 shadow-2xl" onClick={(event) => event.stopPropagation()}>
