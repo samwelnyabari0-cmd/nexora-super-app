@@ -62,6 +62,7 @@ export function ProfilePostDetail({
   children?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const articleRef = useRef<HTMLElement | null>(null);
   const [muted, setMuted] = useState(true);
   const [ended, setEnded] = useState(false);
   const [detailTab, setDetailTab] = useState<"post" | "insights">("post");
@@ -115,7 +116,7 @@ export function ProfilePostDetail({
   };
 
   return (
-    <article className="relative flex min-h-[100dvh] snap-start snap-always flex-col items-center justify-center gap-3 px-3 pb-8 pt-20">
+    <article ref={articleRef} className="relative flex min-h-[100dvh] snap-start snap-always flex-col items-center justify-center gap-3 px-3 pb-8 pt-20">
       <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between bg-gradient-to-b from-black/80 via-black/30 to-transparent px-3 pb-8 pt-[calc(env(safe-area-inset-top)+14px)]">
         <div className="flex min-w-0 items-center gap-2.5">
           <Avatar name={author.display_name ?? author.handle} src={author.avatar_url} size={38} storyUserId={post.user_id} />
@@ -235,25 +236,16 @@ export function ProfilePostDetail({
         </div>
       )}
 
-      <div className="flex w-full max-w-3xl items-center justify-between px-2 pt-1">
-        <div className="flex items-center gap-4">
-          <button type="button" onClick={onLike} className="inline-flex items-center gap-1.5" aria-label="Like post">
-            <Heart className={`h-6 w-6 ${liked ? "fill-rose-500 text-rose-500" : "text-white"}`} />
-            {(!post.hide_likes || isOwner) && <span className="text-xs font-semibold">{compact(post.likes)}</span>}
-          </button>
-          {!post.comments_disabled && <button type="button" onClick={onComment} className="inline-flex items-center gap-1.5">
-            <MessageCircle className="h-6 w-6" /><span className="text-xs font-semibold">{compact(post.comments ?? 0)}</span>
-          </button>}
-          <button type="button" onClick={onRepost} className="inline-flex items-center gap-1.5">
-            <Repeat2 className={`h-6 w-6 ${reposted ? "text-emerald-400" : ""}`} /><span className="text-xs font-semibold">{compact(post.reposts)}</span>
-          </button>
-          <button type="button" onClick={onShare} className="inline-flex items-center gap-1.5">
-            <Send className="h-5 w-5" />{(!post.hide_shares || isOwner) && <span className="text-xs font-semibold">{compact(post.shares)}</span>}
-          </button>
-        </div>
-        <button type="button" onClick={onSave} aria-label={saved ? "Remove saved post" : "Save post"}>
-          <Bookmark className={`h-6 w-6 ${saved ? "fill-white text-white" : ""}`} />
-        </button>
+      <div data-testid="nexora-creator-dock" aria-label="Post interactions" className="flex w-full max-w-3xl items-center gap-1 overflow-x-auto rounded-[15px] border border-white/15 bg-[#0f1428]/95 px-1.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ProfileDockAction label="Resonate" count={post.hide_likes && !isOwner ? null : post.likes} active={liked} onClick={onLike} tone="like"><Heart className={`h-[17px] w-[17px] ${liked ? "fill-current" : ""}`} /></ProfileDockAction>
+        {!post.comments_disabled && <ProfileDockAction label="Echo" count={post.comments ?? 0} onClick={onComment} tone="cyan"><MessageCircle className="h-[17px] w-[17px]" /></ProfileDockAction>}
+        <ProfileDockAction label="Amplify" count={post.reposts} active={reposted} onClick={onRepost} tone="cyan"><Repeat2 className="h-[17px] w-[17px]" /></ProfileDockAction>
+        <ProfileDockAction label="Beam" count={post.hide_shares && !isOwner ? null : post.shares} onClick={onShare} tone="violet"><Send className="h-[17px] w-[17px]" /></ProfileDockAction>
+        <ProfileDockAction label="Scan" count={post.views ?? 0} onClick={() => setDetailTab("insights")} tone="muted"><Eye className="h-[17px] w-[17px]" /></ProfileDockAction>
+        <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-white/15" />
+        <button type="button" onClick={onSave} aria-pressed={saved} aria-label={saved ? "Remove from Vault" : "Save to Vault"} title="Vault" className={`grid h-9 w-9 shrink-0 place-items-center rounded-[11px] transition hover:bg-amber-400/10 hover:text-amber-300 ${saved ? "bg-amber-400/15 text-amber-300" : "text-white/80"}`}><Bookmark className={`h-[17px] w-[17px] ${saved ? "fill-current" : ""}`} /></button>
+        <button type="button" onClick={() => { const target = videoRef.current ?? articleRef.current; if (target?.requestFullscreen) void target.requestFullscreen().catch(() => toast.error("Full-screen viewing is unavailable.")); else toast.error("Full-screen viewing is not supported by this browser."); }} aria-label="Expand media" title="Expand" className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white/80 transition hover:bg-cyan-400/10 hover:text-cyan-200"><Maximize2 className="h-[17px] w-[17px]" /></button>
+        <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open Lens Tray" title="Lens Tray" className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white/80 transition hover:bg-white/10"><MoreHorizontal className="h-[19px] w-[19px]" /></button>
       </div>
 
       <div className="w-full max-w-3xl space-y-1 px-2 pb-2">
@@ -336,4 +328,9 @@ function MenuAction({ icon, label, onClick, accent, destructive, disabled }: { i
 }
 function compact(value: number) {
   return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(Number(value) || 0);
+}
+
+
+function ProfileDockAction({ children, label, count, active, onClick, tone }: { children: ReactNode; label: string; count: number | null; active?: boolean; onClick: () => void; tone: "like" | "cyan" | "violet" | "muted" }) {
+  return <button type="button" onClick={onClick} aria-label={label} aria-pressed={active} title={label} className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-[11px] px-2 text-xs font-semibold tabular-nums transition ${tone === "like" ? "text-white hover:bg-rose-500/10 hover:text-rose-300" : tone === "cyan" ? "text-white hover:bg-cyan-400/10 hover:text-cyan-200" : tone === "violet" ? "text-white hover:bg-violet-500/10 hover:text-violet-200" : "text-white/75 hover:bg-white/5"} ${active && tone === "like" ? "bg-rose-500/15 text-rose-300" : ""}`}><span className="grid h-7 w-7 shrink-0 place-items-center">{children}</span>{count !== null && <span>{compact(count)}</span>}</button>;
 }
