@@ -15,6 +15,17 @@ describe("CreatorMediaCarouselEditor", () => {
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn((blob: Blob) => "blob-" + blob.size), revokeObjectURL: vi.fn() });
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  it("applies the selected output ratio and zoom to the slide preview", () => {
+    const files = makeFiles(), p = props(files);
+    const view = render(<CreatorMediaCarouselEditor {...p} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Slide framing" }), { target: { value: "16:9" } });
+    expect(p.onFrameRatiosChange).toHaveBeenCalledWith(["16:9", "original"]);
+    p.frameRatios = ["16:9", "original"] as any;
+    view.rerender(<CreatorMediaCarouselEditor {...p} />);
+    expect((screen.getByTestId("slide-preview-frame") as HTMLElement).style.aspectRatio).toBe("16 / 9");
+    fireEvent.change(screen.getByRole("slider", { name: "Slide zoom" }), { target: { value: "2" } });
+    expect(p.onZoomsChange).toHaveBeenCalledWith([2, 1]);
+  });
   it("reorders slides and preserves their independent settings", () => {
     const files=makeFiles(), p=props(files);
     render(<CreatorMediaCarouselEditor {...p}/>);
