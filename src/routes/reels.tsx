@@ -243,12 +243,12 @@ function Reels() {
       state.lastPingSecond = 0;
     }
     const retentionBucket = Math.floor(currentSecond / 5) * 5;
-    while (state.lastRetentionBucket < retentionBucket) {
-      state.lastRetentionBucket += 5;
+    if (retentionBucket > state.lastRetentionBucket) {
+      state.lastRetentionBucket = retentionBucket;
       void (supabase as any).rpc("record_reel_retention_sample", {
         p_post_id: postId,
         p_session_id: state.retentionSessionId,
-        p_bucket_second: state.lastRetentionBucket,
+        p_bucket_second: retentionBucket,
       });
     }
     const watchDelta = currentSecond - state.lastPingSecond;
