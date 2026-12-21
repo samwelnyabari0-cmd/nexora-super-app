@@ -101,7 +101,9 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const chooseFormat = (type: ContentType) => {
     props.onContentTypeChange(type);
     if (type === "live") void navigate({ to: "/live" });
-    if (type === "reel" || type === "video" || type === "post" || type === "story" || type === "ad") setStep("lens");
+    // Keep creators in Launch Matrix while they choose a format and add media.
+    // The forward action is the only path into Lens Canvas, and it is disabled
+    // until a valid media item has been selected.
   };
   const pinHotspot = (event: MouseEvent<HTMLDivElement>) => {
     if (hotspots.length >= hotspotLimit) return;
