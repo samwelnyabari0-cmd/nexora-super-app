@@ -71,6 +71,13 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
 
+  it("keeps creators in Launch Matrix after choosing a content format", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
+    fireEvent.click(screen.getByRole("button", { name: /Post/ }));
+    expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
+    expect(screen.queryByText(/Lens Canvas/)).toBeNull();
+  });
+
   it("allows one collaborator on the Free tier and rejects a second", () => {
     const onCollaboratorsChange = vi.fn();
     function Harness() {
