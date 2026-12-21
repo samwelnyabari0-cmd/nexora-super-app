@@ -370,8 +370,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   );
 
   const actions = (
-    <div className="relative flex min-w-0 items-center justify-between gap-1.5 rounded-full border border-[rgba(148,175,255,0.26)] bg-[rgba(17,22,42,0.88)] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl before:mr-1 before:h-1.5 before:w-1.5 before:shrink-0 before:animate-pulse before:rounded-full before:bg-cyan-300 before:shadow-[0_0_8px_rgba(34,211,238,0.9)]">
-      <div className="flex min-w-0 items-center gap-0.5">
+    <div className="nexora-interaction-rail relative flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-[rgba(148,175,255,0.26)] bg-[rgba(17,22,42,0.92)] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_8px_20px_rgba(0,0,0,0.35)] backdrop-blur-xl">
+      <div className="nexora-interaction-group flex min-w-0 flex-1 flex-wrap items-center justify-between gap-1">
         <Action label={isLiked ? "Unlike" : "Like"} onClick={() => toggleLike(post.id)} active={isLiked} count={post.likes} tone="like">
           <Heart className={cn("h-[19px] w-[19px]", isLiked && "fill-rose-500 text-rose-500")} />
         </Action>
@@ -388,8 +388,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           <Eye className="h-[18px] w-[18px]" />
         </Action>
       </div>
-      <span className="h-5 w-px shrink-0 bg-white/15" aria-hidden="true" />
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="nexora-interaction-tools flex shrink-0 items-center gap-1">
         {post.mediaType?.startsWith("video/") && (
           <button type="button" onClick={() => {
             const video = videoRef.current;
@@ -706,10 +705,12 @@ function Action({
       disabled={disabled}
       aria-label={label}
       aria-pressed={active}
-      className={cn("flex shrink-0 items-center gap-1 rounded-full px-2 py-1.5 text-[11px] font-semibold text-slate-300 transition duration-150 sm:gap-1.5 sm:px-2.5 sm:text-xs", tone === "like" && "hover:bg-rose-500/15 hover:text-rose-400", tone === "comment" && "hover:bg-cyan-400/15 hover:text-cyan-300", tone === "share" && "hover:bg-violet-500/15 hover:text-violet-300", active && tone === "like" && "bg-rose-500/10 text-rose-400", active && tone === "comment" && "bg-cyan-400/10 text-cyan-300", active && tone === "share" && "bg-violet-500/10 text-violet-300")}
+      className={cn("nexora-interaction-action flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-1.5 py-1 text-[11px] font-bold text-slate-200 transition duration-150 sm:gap-2 sm:px-2 sm:text-xs", tone === "like" && "hover:bg-rose-500/10 hover:text-rose-300", tone === "comment" && "hover:bg-cyan-400/10 hover:text-cyan-200", tone === "share" && "hover:bg-violet-500/10 hover:text-violet-200", active && tone === "like" && "bg-rose-500/10 text-rose-300", active && tone === "comment" && "bg-cyan-400/10 text-cyan-200", active && tone === "share" && "bg-violet-500/10 text-violet-200")}
     >
-      {children}
-      <span className="tabular-nums">{compact(count)}</span>
+      <span className={cn("nexora-interaction-glyph grid h-8 w-8 shrink-0 place-items-center rounded-[11px] border", tone === "like" && "border-rose-300/20 bg-gradient-to-br from-rose-400/25 to-pink-500/10 text-rose-300 shadow-[0_3px_12px_rgba(244,63,94,0.12)]", tone === "comment" && "border-cyan-300/20 bg-gradient-to-br from-cyan-300/25 to-blue-500/10 text-cyan-200 shadow-[0_3px_12px_rgba(34,211,238,0.12)]", tone === "share" && "border-violet-300/20 bg-gradient-to-br from-violet-400/25 to-fuchsia-500/10 text-violet-200 shadow-[0_3px_12px_rgba(168,85,247,0.12)]", tone === "default" && "border-emerald-300/20 bg-gradient-to-br from-emerald-300/20 to-teal-500/10 text-emerald-200")}>
+        {children}
+      </span>
+      <span className="tabular-nums leading-none">{compact(count)}</span>
     </button>
   );
 }
