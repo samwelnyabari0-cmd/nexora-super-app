@@ -1,5 +1,6 @@
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 import CreatorStudioMobileFlow from "@/components/nexora/creator-studio/CreatorStudioMobileFlow";
+import { CreatorMediaCarouselEditor } from "@/components/nexora/creator-studio/CreatorMediaCarouselEditor";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -284,6 +285,10 @@ function Create() {
     setMedia(undefined);
     setOriginalMedia(undefined);
     setMediaFiles([]);
+    setSlideFrameRatios([]);
+    setSlideFocalPoints([]);
+    setSlideZooms([]);
+    setCoverSlideIndex(0);
     setMediaType(undefined);
     setCover(null);
     setContentType("post");
