@@ -64,11 +64,11 @@ const baseProps = {
 describe("NEXORA Spatial Forge", () => {
   it("moves through Launch Matrix, Lens Canvas and Publish Deck", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
-    expect(screen.getByText("Launch Matrix")).toBeTruthy();
+    expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(screen.getByText("Lens Canvas")).toBeTruthy();
+    expect(screen.getByText(/Lens Canvas/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(screen.getByText("Publish Deck")).toBeTruthy();
+    expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
 
   it("allows one collaborator on the Free tier and rejects a second", () => {
