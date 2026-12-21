@@ -38,6 +38,12 @@ const FRAME_OPTIONS: { value: MediaFrameRatio; label: string }[] = [
   { value: "1:1", label: "Square" }, { value: "4:5", label: "Portrait" }, { value: "16:9", label: "Landscape" },
 ];
 
+const PLAN_CAPABILITIES = {
+  free: { collaborators: 1, hotspots: 1, hashtags: 5, schedule: false, multiStem: false, branching: false, label: "FREE" },
+  pro: { collaborators: 5, hotspots: 5, hashtags: 15, schedule: true, multiStem: false, branching: false, label: "PRO" },
+  studio: { collaborators: Number.POSITIVE_INFINITY, hotspots: Number.POSITIVE_INFINITY, hashtags: 30, schedule: true, multiStem: true, branching: true, label: "STUDIO" },
+} as const;
+
 const TILE_META = [
   { label: "Reel", icon: Film, type: "reel" as ContentType, hint: "9:16", tier: "free" },
   { label: "Video", icon: Video, type: "video" as ContentType, hint: "16:9", tier: "free" },
@@ -67,7 +73,8 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const isPro = props.userPlan === "pro" || props.userPlan === "studio";
   const isStudio = props.userPlan === "studio";
   const hotspotLimit = isStudio ? Number.POSITIVE_INFINITY : isPro ? 5 : 1;
-  const collaboratorLimit = isStudio ? Number.POSITIVE_INFINITY : isPro ? 5 : 1;
+  const collaboratorLimit = PLAN_CAPABILITIES[props.userPlan].collaborators;
+  const planCaps = PLAN_CAPABILITIES[props.userPlan];
 
   useEffect(() => { setPreviewZoom(1); pinchStart.current = null; }, [props.media]);
   useEffect(() => { setGhostIntensity(props.filterIntensity); }, [props.filterIntensity]);
@@ -201,14 +208,15 @@ export default function CreatorStudioMobileFlow(props: Props) {
             <div className="nx-scroll min-w-0 flex-1 space-y-2 pr-0.5">
               <label className="block text-[10px] font-semibold">Caption<CaptionField value={props.caption} onChange={props.onCaptionChange} rows={3} placeholder="What's the scene?" className="mt-1 w-full resize-none rounded-xl border border-white/10 bg-white/[.04] p-2 text-xs font-normal text-white outline-none"/></label>
               <details open className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold"># Hashtags <span className="float-right text-cyan-300">{tagCount}/5</span></summary><input type="text" className="mt-2" value={props.tags} onChange={e=>props.onTagsChange(e.target.value)} aria-label="Hashtags" placeholder="creators, nexora"/></details>
-              <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Collaborators <span className="float-right text-cyan-300">{props.selectedCollaboratorIds.length}/{collaboratorLimit===Infinity?"∞":collaboratorLimit}</span></summary>{props.userId&&<div className="mt-2"><CollabInvitePicker userId={props.userId} selectedIds={props.selectedCollaboratorIds} onChange={updateCollaborators} maxSelected={collaboratorLimit}/></div>}</details>
+              <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Collaborators & Splits <span className="float-right text-cyan-300">{props.selectedCollaboratorIds.length}/{collaboratorLimit===Infinity?"∞":collaboratorLimit} {planCaps.label}</span></summary>{props.userId&&<div className="mt-2"><CollabInvitePicker userId={props.userId} selectedIds={props.selectedCollaboratorIds} onChange={updateCollaborators} maxSelected={collaboratorLimit}/></div>}</details>
               <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Scheduled Drop & Geo-Fence</summary><label className="mt-2 flex items-center justify-between text-[9px]"><span>Schedule drop{!isPro?" · Pro":""}</span><input type="checkbox" checked={scheduled} disabled={!isPro} onChange={e=>setScheduled(e.target.checked)}/></label><label className="mt-2 flex items-center justify-between text-[9px]"><span>Geo-fence{!isPro?" · Pro":""}</span><input type="checkbox" checked={geoFence} disabled={!isPro} onChange={e=>setGeoFence(e.target.checked)}/></label></details>
               <label className="nx-card flex items-center gap-2 p-2 text-[10px]"><input type="checkbox" checked={props.shareToAcademicHub} onChange={e=>props.onShareToAcademicHubChange(e.target.checked)}/> Cross-post to Academic Hub</label>
               <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Audience & quota</summary><select value={props.audience} onChange={e=>props.onAudienceChange(e.target.value==="private"?"private":"public")} className="mt-2 w-full rounded-lg border border-white/10 bg-[#10152a] p-2 text-[10px]"><option value="public">Public</option><option value="private">Only me</option></select><p className="mt-2 text-[9px] text-slate-400">{props.uploadLimits}</p></details>
+              <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Plan Limits <span className="float-right text-cyan-300">{planCaps.label}</span></summary><div className="mt-2 grid grid-cols-2 gap-2 text-[9px] text-slate-300"><span>Spatial hotspots</span><b className="text-right">{planCaps.hotspots===Infinity?"Unlimited":planCaps.hotspots}</b><span>Hashtags</span><b className="text-right">{planCaps.hashtags}</b><span>Collaborators</span><b className="text-right">{planCaps.collaborators===Infinity?"Unlimited":planCaps.collaborators}</b><span>Scheduled drops</span><b className="text-right">{planCaps.schedule?"Included":"Upgrade required"}</b><span>Multi-stem audio</span><b className="text-right">{planCaps.multiStem?"Included":"Studio"}</b><span>Branching takes</span><b className="text-right">{planCaps.branching?"Included":"Studio"}</b></div><p className="mt-2 text-[8px] text-slate-500">Storage and daily upload allowances are enforced by your account's live upload policy.</p></details>
             </div>
           </div>
           <div className="nx-card shrink-0 p-2">
-            <div className="flex items-center justify-between text-[9px]"><span>Pre-flight · hook · safe-zone · format</span><span className="text-emerald-300">● Ready</span></div>
+            <div className="flex items-center justify-between text-[9px]"><span>Pre-flight Checklist Guard</span><span className={props.caption.trim().length>=10&&!!props.media?"text-emerald-300":"text-amber-300"}>{props.caption.trim().length>=10&&props.media?"● Ready":"● Review"}</span></div><div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-1 text-[8px] text-slate-400"><span>{props.caption.trim().length>=10?"✓":"○"} Hook length ≥ 10 chars</span><span>{props.media?"✓":"○"} Media selected</span><span>✓ Safe-zone guide active</span><span>{hotspots.length} hotspot{hotspots.length===1?"":"s"} pinned</span><span>✓ Provenance metadata available</span></div>
             {props.uploadProgress!==null&&<div className="mt-2"><div className="mb-1 flex justify-between text-[9px]"><span>{props.uploadStatus||"Uploading…"}</span><b>{props.uploadProgress}%</b></div><div className="h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-cyan-300" style={{width:`${props.uploadProgress}%`}}/></div></div>}
           </div>
         </section>}
