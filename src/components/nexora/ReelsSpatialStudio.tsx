@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookmarkPlus, Camera, Check, ChevronDown, Copy, GitBranch, Info, Layers3, Link2, MessageSquareText, Pause, Play, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, Timer, X } from "lucide-react";
+import { Camera, Copy, GitBranch, Info, Layers3, Link2, MessageSquareText, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 
 type StudioTab = "inspect" | "playback" | "chapters" | "creator" | "trust";
@@ -19,12 +19,14 @@ export function ReelsSpatialStudio({
   postId,
   caption,
   videoRef,
+  originalUrl,
   isOwner,
   onOpenComments,
 }: {
   postId: string;
   caption: string;
   videoRef: HTMLVideoElement | null;
+  originalUrl: string;
   isOwner: boolean;
   onOpenComments: (timestamp?: number) => void;
 }) {
@@ -112,15 +114,13 @@ export function ReelsSpatialStudio({
   function switchCut(cut: Cut | null) {
     if (!videoRef) return;
     const url = cut?.url;
-    if (!url) {
-      toast.message("The original cut is already selected.");
-      return;
-    }
+    const targetUrl = url || originalUrl;
+    if (!targetUrl) return;
     videoRef.pause();
-    videoRef.src = url;
+    videoRef.src = targetUrl;
     videoRef.load();
     videoRef.playbackRate = rate;
-    setActiveCut(cut.id);
+    setActiveCut(cut?.id ?? "main");
     void videoRef.play().catch(() => toast.message("Tap the video to start this cut."));
   }
 
@@ -179,7 +179,7 @@ export function ReelsSpatialStudio({
         </button>
         <span className="rounded-full border border-cyan-300/25 bg-black/65 px-2 py-1 text-[8px] font-black tracking-[.16em] text-cyan-100">{sceneLabel}</span>
         {cuts.length > 0 && <div className="flex max-w-[180px] flex-wrap justify-end gap-1">
-          <button type="button" onClick={() => { setActiveCut("main"); toast.message("Select the original source again by reloading this Reel."); }}
+          <button type="button" onClick={() => switchCut(null)}
             className="rounded-full border border-white/20 bg-black/70 px-2 py-1 text-[9px] font-bold">Original</button>
           {cuts.map((cut) => <button key={cut.id} type="button" onClick={() => switchCut(cut)}
             className={`rounded-full border px-2 py-1 text-[9px] font-bold ${activeCut === cut.id ? "border-cyan-300/70 bg-cyan-400/20 text-cyan-100" : "border-white/20 bg-black/70"}`}>{cut.label}</button>)}
