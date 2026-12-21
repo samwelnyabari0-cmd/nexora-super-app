@@ -3,7 +3,7 @@ import { BarChart3, Camera, Copy, GitBranch, Info, Layers3, Link2, MessageSquare
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-type StudioTab = "inspect" | "playback" | "chapters" | "creator" | "trust";
+type StudioTab = "inspect" | "playback" | "chapters" | "creator" | "trust" | "insights";
 type Hotspot = { id: string; label: string; detail: string; at: number };
 type Cut = { id: string; label: string; url: string };
 type ReelInsight = { impressions: number; unique_reach: number; attributed_views: number; average_watch_seconds: number; completion_rate: number; replay_rate: number };
