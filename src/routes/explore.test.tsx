@@ -147,6 +147,7 @@ describe("Explore discovery and search", () => {
     fireEvent.click(screen.getByRole("button", { name: "Posts" }));
     expect(screen.getByText("Posts · matched to your interests")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open post" })).toBeInTheDocument();
+    expect(screen.getByTestId("explore-uploaded-post-card")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Creators" }));
     expect(screen.getAllByText("Creator One")).toHaveLength(2);
