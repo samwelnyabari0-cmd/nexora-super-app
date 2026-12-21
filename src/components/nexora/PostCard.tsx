@@ -414,7 +414,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
       <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
       {mediaSource && post.mediaType?.startsWith("video/") ? (
-        <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden bg-muted" style={{
+        <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
           width: "100%",
@@ -422,6 +422,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           marginInline: "auto",
           maxHeight: "78dvh",
         }}>
+          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-20 h-[18px] w-[18px] rounded-tl-md border-l-2 border-t-2 border-cyan-300/80" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-20 h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/80" />
           {videoVisible ? (
             <NexoraVideoPlayer
               ref={videoRef}
