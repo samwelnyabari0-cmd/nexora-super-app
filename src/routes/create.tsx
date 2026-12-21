@@ -231,19 +231,29 @@ function Create() {
         setError("Your saved drafts could not be loaded. Please refresh and try again.");
         return;
       }
-      replaceDrafts(
-        (data ?? []).map((row: any) => ({
-          id: row.id,
-          caption: row.caption ?? "",
-          mediaType: row.media_type ?? undefined,
-          mediaPaths: Array.isArray(row.media_paths) ? row.media_paths : [],
-          contentType: row.content_type ?? "post",
-          tags: Array.isArray(row.tags) ? row.tags : [],
-          audience: row.audience === "private" ? "private" : "public",
-          filter: row.filter ?? "original",
-          format: row.format ?? "square",
-        })),
-      );
+      const cloudDrafts = (data ?? []).map((row: any) => ({
+        id: row.id,
+        caption: row.caption ?? "",
+        mediaType: row.media_type ?? undefined,
+        mediaPaths: Array.isArray(row.media_paths) ? row.media_paths : [],
+        contentType: row.content_type ?? "post",
+        tags: Array.isArray(row.tags) ? row.tags : [],
+        audience: row.audience === "private" ? "private" as const : "public" as const,
+        filter: row.filter ?? "original",
+        format: row.format ?? "square",
+      }));
+      const localDrafts = await listLocalCreatorDrafts(user.id).catch(() => []);
+      if (!active) return;
+      const merged = new Map(cloudDrafts.map((item: any) => [item.id, item]));
+      for (const item of localDrafts) {
+        merged.set(item.id, {
+          id: item.id, caption: item.caption, mediaType: item.mediaType,
+          mediaPaths: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaPaths ?? [],
+          contentType: item.contentType, tags: item.tags, audience: item.audience,
+          filter: item.filter, format: item.format,
+        });
+      }
+      replaceDrafts(Array.from(merged.values()));
     })();
     return () => {
       active = false;
