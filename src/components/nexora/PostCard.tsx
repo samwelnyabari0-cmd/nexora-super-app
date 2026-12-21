@@ -78,6 +78,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [collabMembershipId, setCollabMembershipId] = useState<string | null>(null);
   const [reason, setReason] = useState("Spam");
   const mediaSources = useMemo(() => {
+    if (post.mediaItems?.length) return post.mediaItems.map((item) => item.storage_provider === "r2" ? post.image ?? item.storage_path : item.storage_path).filter((value): value is string => Boolean(value));
     if (!post.image) return [];
     try {
       const parsed = JSON.parse(post.image);
@@ -85,8 +86,12 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     } catch {
       return [post.image];
     }
-  }, [post.image]);
-  const mediaSource = mediaSources[0];
+  }, [post.image, post.mediaItems]);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const activeMediaItem = post.mediaItems?.[activeSlide];
+  useEffect(() => setActiveSlide(0), [post.id]);
+  const mediaSource = mediaSources[Math.min(activeSlide, Math.max(0, mediaSources.length - 1))];
+  const activeMediaType = activeMediaItem?.media_type ?? post.mediaType;
   const [refreshedMediaUrl, setRefreshedMediaUrl] = useState<string | undefined>();
   const attemptedRefresh = useRef(new Set<string>());
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -127,7 +132,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     if (freshUrl && freshUrl !== failedUrl) setRefreshedMediaUrl(freshUrl);
   };
   useEffect(() => {
-    if (!post.mediaType?.startsWith("video/")) return;
+    if (!activeMediaType?.startsWith("video/")) return;
     const target = videoMountRef.current;
     if (!target) return;
     if (typeof IntersectionObserver === "undefined") {
@@ -140,7 +145,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     }, { threshold: 0.05, rootMargin: "240px" });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [post.id, post.mediaType, displayedMediaSource]);
+  }, [post.id, activeMediaType, displayedMediaSource]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -172,7 +177,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     // its presentation-level post id differs from the media row id.
     const trackedPostId = post.mediaPostId || post.id;
     const isTrackableId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trackedPostId);
-    if (!card || !user?.id || !isTrackableId || post.mediaType?.startsWith("video/") || typeof IntersectionObserver === "undefined") return;
+    if (!card || !user?.id || !isTrackableId || activeMediaType?.startsWith("video/") || typeof IntersectionObserver === "undefined") return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let recorded = false;
     const observer = new IntersectionObserver((entries) => {
@@ -195,7 +200,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       observer.disconnect();
       if (timer) clearTimeout(timer);
     };
-  }, [post.id, post.mediaPostId, post.mediaType, analyticsSource, user?.id]);
+  }, [post.id, post.mediaPostId, activeMediaType, analyticsSource, user?.id]);
 
   const isHomeFeed = analyticsSource === "home_feed";
   const isLiked = liked.has(post.id);
@@ -245,7 +250,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           ? "Carousel"
           : post.kind === "short"
             ? "Reel"
-            : post.kind === "video" || post.mediaType?.startsWith("video/")
+            : post.kind === "video" || activeMediaType?.startsWith("video/")
               ? "Video"
               : "Post";
 
@@ -392,7 +397,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
         <span className="hidden sm:inline">Vault</span>
       </button>
       <button type="button" onClick={() => {
-        if (post.mediaType?.startsWith("video/")) {
+        if (activeMediaType?.startsWith("video/")) {
           const target = videoRef.current?.parentElement;
           if (target?.requestFullscreen) void target.requestFullscreen().catch(() => toast.error("Full-screen viewing is unavailable."));
           else toast.error("Full-screen viewing is not supported by this browser.");
@@ -416,7 +421,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
       {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
       <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
-      {mediaSource && post.mediaType?.startsWith("video/") ? (
+      {mediaSource && activeMediaType?.startsWith("video/") ? (
         <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
@@ -485,9 +490,9 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               }}
               className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
               style={{
-                objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
-                objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
-                transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
+                objectFit: activeFrameRatio && activeFrameRatio !== "original" ? "cover" : "contain",
+                objectPosition: (normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalY + "%",
+                transform: "scale(" + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).zoom + ")",
               }}
             />
           ) : post.thumbnailUrl ? (
@@ -495,8 +500,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
               style={{
                 objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
-                objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
-                transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
+                objectPosition: (normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalY + "%",
+                transform: "scale(" + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).zoom + ")",
               }}
             />
           ) : (
@@ -535,12 +540,13 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-[2] h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/80" />
           <img src={displayedMediaSource} onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
             alt={post.caption} loading="lazy" decoding="async" fetchPriority="low"
-            className={cn("relative z-0 block w-full transition-[filter] duration-200", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78dvh]", contrastLens && "contrast-[1.22] brightness-[0.94]")}
+            className={cn("relative z-0 block w-full transition-[filter] duration-200", activeFrameRatio && activeFrameRatio !== "original" ? "h-full" : "h-auto max-h-[78dvh]", contrastLens && "contrast-[1.22] brightness-[0.94]")}
             style={{
               objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
-              objectPosition: (normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).focalY + "%",
-              transform: "scale(" + normalizeMediaFraming({ focalX: post.focalX, focalY: post.focalY, zoom: post.zoom }).zoom + ")",
+              objectPosition: (normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalX + "% ") + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).focalY + "%",
+              transform: "scale(" + normalizeMediaFraming({ focalX: activeMediaItem?.focal_x ?? post.focalX, focalY: activeMediaItem?.focal_y ?? post.focalY, zoom: activeMediaItem?.zoom ?? post.zoom }).zoom + ")",
             }} />
+          {mediaSources.length > 1 && <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white"><button type="button" aria-label="Previous carousel slide" disabled={activeSlide===0} onClick={()=>setActiveSlide((value)=>Math.max(0,value-1))}>‹</button><span>{activeSlide+1} / {mediaSources.length}</span><button type="button" aria-label="Next carousel slide" disabled={activeSlide>=mediaSources.length-1} onClick={()=>setActiveSlide((value)=>Math.min(mediaSources.length-1,value+1))}>›</button></div>}
           <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(8,12,24,0.82)] p-1 shadow-lg backdrop-blur-xl"><button type="button" onClick={() => setContrastLens((value) => !value)} aria-pressed={contrastLens} aria-label={contrastLens ? "Turn contrast lens off" : "Turn contrast lens on"} title="Contrast lens" className={cn("grid h-8 w-8 place-items-center rounded-full text-white transition hover:bg-white/10", contrastLens && "bg-cyan-300/20 text-cyan-200")}><span className="text-base leading-none">◐</span></button><button type="button" onClick={() => setPhotoInspectOpen(true)} aria-label="Inspect photo" title="Inspect photo" className="grid h-8 w-8 place-items-center rounded-full text-white transition hover:bg-white/10"><Expand className="h-4 w-4" /></button></div>
           {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
         </div>
