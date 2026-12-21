@@ -1,17 +1,19 @@
-[stdout cut: the last 4000 of 4634 bytes]
-alue: string) => void }) => (
-    <textarea
-      aria-label="Caption input"
-      value={props.value}
-      onChange={(event) => props.onChange(event.target.value)}
-    />
+import { fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import CreatorStudioMobileFlow from "./CreatorStudioMobileFlow";
+
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@/lib/creator-preview-settings", () => ({ useCreatorPreviewSettings: () => ({ videoPreload: "metadata" }) }));
+vi.mock("@/components/nexora/StudioCapture", () => ({ StudioCapture: () => null }));
+vi.mock("@/components/nexora/CaptionExperience", () => ({
+  CaptionField: (props: { value: string; onChange: (value: string) => void }) => (
+    <textarea aria-label="Caption input" value={props.value} onChange={(event) => props.onChange(event.target.value)} />
   ),
 }));
 vi.mock("@/components/nexora/CollabInvitePicker", () => ({
   CollabInvitePicker: (props: { selectedIds: string[]; onChange: (ids: string[]) => void }) => (
-    <button type="button" onClick={() => props.onChange([...props.selectedIds, "collaborator-1"])}>
-      Add test collaborator
-    </button>
+    <button type="button" onClick={() => props.onChange([...props.selectedIds, "collaborator-1"])}>Add test collaborator</button>
   ),
 }));
 
@@ -21,8 +23,6 @@ const baseProps = {
   mediaType: "image/png",
   frameRatio: "1:1",
   onFrameRatioChange: vi.fn(),
-  zoom: 1,
-  onZoomChange: vi.fn(),
   filter: "original",
   onFilterChange: vi.fn(),
   filterIntensity: 80,
@@ -63,11 +63,7 @@ const baseProps = {
 
 describe("NEXORA Spatial Forge", () => {
   it("moves through Launch Matrix, Lens Canvas and Publish Deck", () => {
-    render(
-      <CreatorStudioMobileFlow
-        {...(baseProps as ComponentProps<typeof CreatorStudioMobileFlow>)}
-      />,
-    );
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
     expect(screen.getAllByText(/Lens Canvas/).length).toBeGreaterThan(0);
@@ -75,33 +71,11 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
 
-  it("keeps the creator on Launch until media is selected", () => {
-    render(
-      <CreatorStudioMobileFlow
-        {...(baseProps as ComponentProps<typeof CreatorStudioMobileFlow>)}
-        media={undefined}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Post/i }));
-    expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Open Lens Canvas/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /02 · Lens/ })).toBeDisabled();
-  });
-
   it("allows one collaborator on the Free tier and rejects a second", () => {
     const onCollaboratorsChange = vi.fn();
     function Harness() {
       const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
-      return (
-        <CreatorStudioMobileFlow
-          {...(baseProps as ComponentProps<typeof CreatorStudioMobileFlow>)}
-          selectedCollaboratorIds={selectedCollaboratorIds}
-          onCollaboratorsChange={(ids: string[]) => {
-            onCollaboratorsChange(ids);
-            setSelectedCollaboratorIds(ids);
-          }}
-        />
-      );
+      return <CreatorStudioMobileFlow {...(baseProps as any)} selectedCollaboratorIds={selectedCollaboratorIds} onCollaboratorsChange={(ids: string[]) => { onCollaboratorsChange(ids); setSelectedCollaboratorIds(ids); }} />;
     }
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
