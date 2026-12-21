@@ -676,7 +676,7 @@ const previewFilter =
         </div>
         <form
           ref={publishFormRef}
-          className="hidden space-y-4 lg:block"
+          className="fixed left-[-10000px] top-0 h-px w-px overflow-hidden opacity-0 lg:static lg:h-auto lg:w-auto lg:overflow-visible lg:opacity-100 lg:space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
             if (!caption.trim() || queued) return;
