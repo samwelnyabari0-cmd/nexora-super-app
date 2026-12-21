@@ -11,6 +11,11 @@ export type StrictMediaItem = {
   media_url: string | null;
   media_type: string | null;
   media_items?: { position: number; media_type: string; frame_ratio: string; focal_x: number; focal_y: number; zoom: number; is_cover: boolean; storage_path: string | null; storage_provider: string }[] | null;
+  hide_likes?: boolean | null;
+  hide_shares?: boolean | null;
+  comments_disabled?: boolean | null;
+  is_archived?: boolean | null;
+  partnership_label_enabled?: boolean | null;
   thumbnail_url: string | null;
   content_type: StrictFeedType;
   aspect_ratio: string | null;
