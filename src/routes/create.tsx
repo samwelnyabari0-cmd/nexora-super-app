@@ -432,7 +432,7 @@ const previewFilter =
         advancedEditor={mediaFiles.length > 1 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
           <>
           {mediaFiles.length > 1 && <CreatorMediaCarouselEditor files={mediaFiles} onFilesChange={setMediaFiles} onReplaceFile={(file, index) => pickMedia([file], { contentType, tier: uploadTier, setError, setNote, accept: (url, files, type, classification) => { const next = [...mediaFiles]; next[index] = files[0]; setMediaFiles(next); if (index === 0) { setMedia(url); setOriginalMedia(url); setMediaType(type); setMediaClassification(classification); } } })} onVideoCoverChange={setCover} coverIndex={coverSlideIndex} onCoverIndexChange={setCoverSlideIndex} frameRatios={slideFrameRatios} onFrameRatiosChange={setSlideFrameRatios} focalPoints={slideFocalPoints} onFocalPointsChange={setSlideFocalPoints} zooms={slideZooms} onZoomsChange={setSlideZooms} />}
-          {media && mediaType?.startsWith("video/") && mediaFiles.length <= 1 ? {mediaFiles.length <= 1 && <CoverPicker videoSrc={media} onCoverChange={(selected) => setCover(selected?.blob ?? null)} />} : null}
+          {media && mediaType?.startsWith("video/") && mediaFiles.length <= 1 ? <CoverPicker videoSrc={media} onCoverChange={(selected) => setCover(selected?.blob ?? null)} /> : null}
           {media && mediaType?.startsWith("video/") && userPlan === "studio" ? <><AdvancedVideoStudioEditor
             key={originalMedia || media} videoSrc={originalMedia || media}
             onExported={(file) => {
