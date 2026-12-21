@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Camera, Copy, GitBranch, Info, Layers3, Link2, MessageSquareText, Plus, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 type StudioTab = "inspect" | "playback" | "chapters" | "creator" | "trust";
 type Hotspot = { id: string; label: string; detail: string; at: number };
@@ -47,13 +48,40 @@ export function ReelsSpatialStudio({
   const key = useMemo(() => "nexora-reels-studio:" + postId, [postId]);
 
   useEffect(() => {
-    setHotspots(readLocal(key + ":hotspots", []));
-    setCuts(readLocal(key + ":cuts", []));
-    setFingerprint(readLocal(key + ":fingerprint", "Camera original · creator declared"));
+    let active = true;
+    const localHotspots = readLocal<Hotspot[]>(key + ":hotspots", []);
+    const localCuts = readLocal<Cut[]>(key + ":cuts", []);
+    const localFingerprint = readLocal(key + ":fingerprint", "Camera original · creator declared");
+    setHotspots(localHotspots);
+    setCuts(localCuts);
+    setFingerprint(localFingerprint);
     setActiveCut("main");
     setLoopA(null);
     setLoopB(null);
-  }, [key]);
+
+    void (supabase as any).from("reel_studio_metadata")
+      .select("scene_markers,alternate_cuts,provenance_claim")
+      .eq("post_id", postId)
+      .maybeSingle()
+      .then(({ data, error }: { data: any; error: any }) => {
+        if (!active || error || !data) return;
+        const nextHotspots = Array.isArray(data.scene_markers) ? data.scene_markers : [];
+        const nextCuts = Array.isArray(data.alternate_cuts) ? data.alternate_cuts : [];
+        const claims: Record<string, string> = {
+          camera_original: "Camera original · creator declared",
+          ai_assisted: "AI-assisted · creator declared",
+          remixed: "Remixed / forked · creator declared",
+          edited: "Edited · creator declared",
+        };
+        setHotspots(nextHotspots);
+        setCuts(nextCuts);
+        setFingerprint(claims[data.provenance_claim] ?? "Camera original · creator declared");
+        localStorage.setItem(key + ":hotspots", JSON.stringify(nextHotspots));
+        localStorage.setItem(key + ":cuts", JSON.stringify(nextCuts));
+        localStorage.setItem(key + ":fingerprint", claims[data.provenance_claim] ?? "Camera original · creator declared");
+      });
+    return () => { active = false; };
+  }, [key, postId]);
 
   useEffect(() => {
     if (!videoRef) return;
@@ -78,9 +106,38 @@ export function ReelsSpatialStudio({
     if (videoRef) videoRef.playbackRate = rate;
   }, [videoRef, rate]);
 
+  async function persistMetadata(
+    nextHotspots: Hotspot[] = hotspots,
+    nextCuts: Cut[] = cuts,
+    nextFingerprint: string = fingerprint,
+  ) {
+    if (!isOwner) return;
+    const { data: authData } = await supabase.auth.getUser();
+    if (!authData.user?.id) return;
+    const claimMap: Record<string, string> = {
+      "Camera original · creator declared": "camera_original",
+      "AI-assisted · creator declared": "ai_assisted",
+      "Remixed / forked · creator declared": "remixed",
+      "Edited · creator declared": "edited",
+    };
+    const { error } = await (supabase as any).from("reel_studio_metadata").upsert({
+      post_id: postId,
+      creator_id: authData.user.id,
+      scene_markers: nextHotspots,
+      alternate_cuts: nextCuts,
+      provenance_claim: claimMap[nextFingerprint] ?? "camera_original",
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "post_id" });
+    if (error) {
+      console.warn("Could not sync Reels studio metadata:", error.message);
+      toast.error("Saved on this device; cloud sync failed.");
+    }
+  }
+
   function saveHotspots(next: Hotspot[]) {
     setHotspots(next);
     localStorage.setItem(key + ":hotspots", JSON.stringify(next));
+    void persistMetadata(next, cuts, fingerprint);
   }
 
   function addHotspot() {
@@ -105,7 +162,8 @@ export function ReelsSpatialStudio({
       const next = [...cuts, { id: crypto.randomUUID(), label: label.trim().slice(0, 32), url: parsed.toString() }];
       setCuts(next);
       localStorage.setItem(key + ":cuts", JSON.stringify(next));
-      toast.success("Alternate cut saved on this device.");
+      void persistMetadata(hotspots, next, fingerprint);
+      toast.success("Alternate cut saved.");
     } catch {
       toast.error("Enter a valid http or https video URL.");
     }
@@ -160,6 +218,7 @@ export function ReelsSpatialStudio({
   function setProvenance(value: string) {
     setFingerprint(value);
     localStorage.setItem(key + ":fingerprint", value);
+    void persistMetadata(hotspots, cuts, value);
   }
 
   const tabs: { id: StudioTab; label: string; icon: typeof Info }[] = [
@@ -218,7 +277,7 @@ export function ReelsSpatialStudio({
           {tab === "creator" && <>
             <div className="flex items-center justify-between"><div><p className="text-xs font-bold">Alternate cuts</p><p className="text-[10px] text-slate-400">Attach a direct video URL for a fork</p></div><button type="button" onClick={addCut} disabled={!isOwner} className="flex items-center gap-1 rounded-full bg-violet-500/15 px-2.5 py-1.5 text-[9px] font-bold text-violet-100 disabled:opacity-40"><GitBranch className="h-3 w-3" /> Add cut</button></div>
             <div className="rounded-xl border border-white/10 p-2.5"><p className="text-[10px] font-bold">Offline-first creator notes</p><textarea value={draftNote} onChange={(event) => setDraftNote(event.target.value)} placeholder="Metadata, shot notes, or publish checklist…" rows={2} className="mt-2 w-full resize-none rounded-lg border border-white/10 bg-black/30 p-2 text-[10px] outline-none focus:border-cyan-300/50" /><button type="button" onClick={saveDraftNote} className="mt-2 rounded-lg border border-white/15 px-3 py-2 text-[9px] font-bold">Save local draft note</button></div>
-            <p className="text-[9px] text-slate-500">Cuts and notes are stored in this browser on this device; cloud sync, resumable chunk uploads, and cross-device draft recovery are not enabled by this panel.</p>
+            <p className="text-[9px] text-slate-500">Scene markers, alternate cuts, and provenance labels sync to your NEXORA account when online. Draft notes remain local; resumable chunk uploads and cross-device draft recovery are not enabled by this panel.</p>
           </>}
 
           {tab === "trust" && <>
