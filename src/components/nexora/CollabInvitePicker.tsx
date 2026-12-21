@@ -10,11 +10,13 @@ export function CollabInvitePicker({
   selectedIds,
   onChange,
   excludeIds = [],
+  maxSelected = 5,
 }: {
   userId: string;
   selectedIds: string[];
   onChange: (ids: string[]) => void;
   excludeIds?: string[];
+  maxSelected?: number;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Candidate[]>([]);
@@ -43,14 +45,14 @@ export function CollabInvitePicker({
 
   function toggle(id: string) {
     if (selectedIds.includes(id)) onChange(selectedIds.filter((value) => value !== id));
-    else if (selectedIds.length < 5) onChange([...selectedIds, id]);
+    else if (selectedIds.length < maxSelected) onChange([...selectedIds, id]);
   }
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-semibold"><UserPlus className="h-4 w-4 text-primary" /> Invite collaborators</div>
-        <span className="text-xs text-muted-foreground">{selectedIds.length}/5 selected</span>
+        <span className="text-xs text-muted-foreground">{selectedIds.length}/{maxSelected === Number.POSITIVE_INFINITY ? "∞" : maxSelected} selected</span>
       </div>
       <div className="flex gap-2">
         <input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchAccounts(); } }} placeholder="Search by @handle" aria-label="Search collaborators" className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm" />
@@ -64,7 +66,7 @@ export function CollabInvitePicker({
         )}
         {results.map((candidate) => {
           const selected = selectedIds.includes(candidate.id);
-          const disabled = !selected && selectedIds.length >= 5;
+          const disabled = !selected && selectedIds.length >= maxSelected;
           return <button key={candidate.id} type="button" disabled={disabled} onClick={() => toggle(candidate.id)} className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-muted disabled:opacity-40">
             {candidate.avatar_url ? <img src={candidate.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-full bg-muted text-sm font-semibold">{(candidate.display_name || candidate.handle || "?").slice(0,1).toUpperCase()}</span>}
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{candidate.display_name || candidate.handle || "Nexora user"}</span><span className="block truncate text-xs text-muted-foreground">@{candidate.handle || "user"}</span></span>
