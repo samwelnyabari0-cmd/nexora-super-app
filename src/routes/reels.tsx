@@ -15,6 +15,7 @@ import { SponsoredBoostReel } from "@/components/nexora/SponsoredBoostReel";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { CaptionText } from "@/components/nexora/CaptionExperience";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
+import { ReelsSpatialStudio } from "@/components/nexora/ReelsSpatialStudio";
 import { isDoubleTap, shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
 
 type ComedyReelVideo = { provider_id: string; match_label: string; source_name: string; thumbnail_url: string | null; video_url: string; published_at: string };
@@ -59,6 +60,7 @@ function Reels() {
   const [isMuted, setIsMuted] = useState(true);
   const [requestedComedyPlaybackId, setRequestedComedyPlaybackId] = useState<string | null>(null);
   const [commentsReelId, setCommentsReelId] = useState<string | null>(null);
+  const [commentTimestamp, setCommentTimestamp] = useState<number | null>(null);
   const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
   const [playingReelId, setPlayingReelId] = useState<string | null>(null);
   const [heartBurstReelId, setHeartBurstReelId] = useState<string | null>(null);
@@ -466,6 +468,16 @@ function Reels() {
                     className="h-full w-full object-contain"
                   />
                 ) : <p className="p-8 text-center">{item.caption}</p>}
+                <ReelsSpatialStudio
+                  postId={item.id}
+                  caption={item.caption || ""}
+                  videoRef={videoRefs.current.get(item.id) ?? null}
+                  isOwner={user?.id === item.user_id}
+                  onOpenComments={(timestamp) => {
+                    setCommentTimestamp(timestamp ?? null);
+                    setCommentsReelId(item.id);
+                  }}
+                />
                 {heartBurstReelId === item.id && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 grid place-items-center"><Heart className="h-20 w-20 animate-pop fill-pink-500 text-pink-500 drop-shadow-[0_4px_18px_rgba(236,72,153,0.65)]" /></div>}
                 {playBlockedId === item.id && activeReelId === item.id && <button type="button" onClick={() => {
                   const video = videoRefs.current.get(item.id);
@@ -493,7 +505,7 @@ function Reels() {
                     videoRefs.current.forEach((reelVideo) => { reelVideo.muted = nextMuted; });
                   }} aria-label={isMuted ? "Unmute Reel" : "Mute Reel"} className={`flex flex-col items-center gap-0.5 ${isMuted ? "text-cyan-300" : "text-white"}`}><span className="grid h-8 w-8 place-items-center rounded-full bg-white/5">{isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}</span><span className="text-[9px] font-bold">{isMuted ? "Muted" : "Audio"}</span></button>
                 </div>
-                <MediaComments postId={item.id} open={commentsReelId === item.id} variant="sheet" onClose={() => setCommentsReelId(null)} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [item.id]: count }))} />
+                <MediaComments postId={item.id} open={commentsReelId === item.id} variant="sheet" initialTimestamp={commentsReelId === item.id ? commentTimestamp : null} onClose={() => { setCommentsReelId(null); setCommentTimestamp(null); }} onCountChange={(count) => setCommentCounts((current) => ({ ...current, [item.id]: count }))} />
               </article>
               {index === 4 && <SponsoredBoostReel />}
               </Fragment>
