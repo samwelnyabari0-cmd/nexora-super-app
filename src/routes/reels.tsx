@@ -69,7 +69,7 @@ function Reels() {
   const lastTapAtRef = useRef<number | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
-  const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean }>());
+  const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean; retentionSessionId: string; lastRetentionBucket: number }>());
   const qualifiedViewsRef = useRef(new Set<string>());
   useEffect(() => () => {
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
@@ -230,13 +230,26 @@ function Reels() {
       lastPingSecond: Math.floor(video.currentTime),
       lastPlaybackSecond: video.currentTime,
       completionRecorded: false,
+      retentionSessionId: crypto.randomUUID(),
+      lastRetentionBucket: -5,
     };
     const currentSecond = Math.floor(video.currentTime);
     if (state.lastPlaybackSecond > 5 && currentSecond < 1) {
+      state.retentionSessionId = crypto.randomUUID();
+      state.lastRetentionBucket = -5;
       void (supabase as any).rpc("record_nexora_post_watch", {
         p_post_id: postId, p_watch_seconds: 0, p_replay_count: 1, p_completed: false,
       });
       state.lastPingSecond = 0;
+    }
+    const retentionBucket = Math.floor(currentSecond / 5) * 5;
+    while (state.lastRetentionBucket < retentionBucket) {
+      state.lastRetentionBucket += 5;
+      void (supabase as any).rpc("record_reel_retention_sample", {
+        p_post_id: postId,
+        p_session_id: state.retentionSessionId,
+        p_bucket_second: state.lastRetentionBucket,
+      });
     }
     const watchDelta = currentSecond - state.lastPingSecond;
     if (watchDelta >= 10 && watchDelta <= 15) {
@@ -458,6 +471,8 @@ function Reels() {
                         lastPingSecond: Math.floor(event.currentTarget.currentTime),
                         lastPlaybackSecond: event.currentTarget.currentTime,
                         completionRecorded: false,
+                        retentionSessionId: crypto.randomUUID(),
+                        lastRetentionBucket: -5,
                       };
                       watchState.lastPingSecond = Math.floor(event.currentTarget.currentTime);
                       watchState.lastPlaybackSecond = event.currentTarget.currentTime;
