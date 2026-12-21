@@ -354,7 +354,6 @@ function Create() {
       setFilter(localDraft.filter);
       setFormat(localDraft.format);
       setContentType((localDraft.contentType as ContentType) || "post");
-      setNote("Recovered this composition and its media from this device.");
       return;
     }
     if (saved.mediaPaths?.length) {
