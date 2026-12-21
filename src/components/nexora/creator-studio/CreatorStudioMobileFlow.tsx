@@ -243,13 +243,13 @@ export default function CreatorStudioMobileFlow(props: Props) {
           </div>
           <div className="nx-card shrink-0 p-2">
             <div className="flex items-center justify-between text-[9px]"><span className="font-bold">Pre-flight check</span><span className={props.caption.trim().length>=10&&!!props.media?"text-emerald-300":"text-amber-300"}>{props.caption.trim().length>=10&&props.media?"● READY":"● NEEDS REVIEW"}</span></div><div className="nx-compact-checklist mt-1 text-slate-400"><span>{props.caption.trim().length>=10?"✓":"○"} Caption</span><span>{props.media?"✓":"○"} Media</span><span>✓ Safe-zone</span><span>{hotspots.length} hotspot{hotspots.length===1?"":"s"}</span></div>
-            {props.uploadProgress!==null&&<CreatorPublishProgress progress={props.uploadProgress} status={props.uploadStatus||"Publishing content..."} className="mt-2 border-white/10 bg-white/[0.04] text-white"/>}
           </div>
         </section>}
 
         {(props.error||props.note)&&<p role={props.error?"alert":"status"} className="shrink-0 truncate text-[10px] text-rose-300">{props.error||props.note}</p>}
       </main>
 
+      {props.uploadProgress!==null&&<div className="nx-glass shrink-0 px-3 pt-2"><CreatorPublishProgress progress={props.uploadProgress} status={props.uploadStatus||"Publishing content..."} className="border-white/10 bg-white/[0.04] text-white"/></div>}
       <footer className="nx-glass flex h-14 shrink-0 items-center justify-between gap-2 px-3 pb-[env(safe-area-inset-bottom)]">
         <div className="flex gap-2 text-[9px] text-slate-400"><span>{step==="launch"?"01 / 03":step==="lens"?"02 / 03":"03 / 03"}</span><span>·</span><span>{props.media?"Media ready":"No media selected"}</span></div>
         <div className="flex gap-2"><Button type="button" variant="ghost" size="sm" className="text-[10px]" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}>Save</Button><button type="button" aria-label={step==="launch"?"Open Lens Canvas":step==="lens"?"Open Publish Deck":"Publish creation"} className="nx-forward" disabled={step==="publish"?props.publishDisabled:step==="launch"&&!props.media} onClick={goNext}><span>{step==="launch"?"Open Lens":step==="lens"?"Open Publish":"Publish"}</span>{step==="publish"?<Sparkles className="h-4 w-4"/>:<ArrowRight className="h-4 w-4"/>}</button></div>
