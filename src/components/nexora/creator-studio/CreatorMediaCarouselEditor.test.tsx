@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CreatorMediaCarouselEditor } from "./CreatorMediaCarouselEditor";
@@ -9,16 +9,16 @@ function Harness() {
  return <CreatorMediaCarouselEditor files={files} onFilesChange={setFiles} coverIndex={cover} onCoverIndexChange={setCover} frameRatios={ratios} onFrameRatiosChange={setRatios} focalPoints={points} onFocalPointsChange={setPoints} zooms={zooms} onZoomsChange={setZooms}/>;
 }
 describe("CreatorMediaCarouselEditor",()=>{
- it("reorders, duplicates, removes and chooses a cover slide",()=>{
+ it("reorders, duplicates, removes and chooses a cover slide",async()=>{
   vi.stubGlobal("URL",{...URL,createObjectURL:vi.fn((blob:Blob)=>"blob-"+blob.size),revokeObjectURL:vi.fn()});
   render(<Harness/>);
   fireEvent.click(screen.getByRole("button",{name:"Select slide 2"}));
   fireEvent.click(screen.getByRole("button",{name:"Move slide left"}));
-  expect(screen.getByText("1/2")).toBeTruthy();
+  await waitFor(()=>expect(screen.getByText("1/2")).toBeTruthy());
   fireEvent.click(screen.getByRole("button",{name:"Duplicate slide"}));
-  expect(screen.getByText("2/3")).toBeTruthy();
+  await waitFor(()=>expect(screen.getByText("2/3")).toBeTruthy());
   fireEvent.click(screen.getByRole("button",{name:"Set post cover"}));
-  expect(screen.getAllByText("COVER").length).toBe(1);
+  await waitFor(()=>expect(screen.getAllByText("COVER").length).toBe(1));
   fireEvent.click(screen.getByRole("button",{name:"Remove slide"}));
   expect(screen.getByText("1/2")).toBeTruthy();
  });
