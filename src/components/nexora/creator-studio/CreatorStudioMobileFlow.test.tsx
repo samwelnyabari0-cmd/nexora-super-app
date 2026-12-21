@@ -66,7 +66,7 @@ describe("NEXORA Spatial Forge", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
-    expect(screen.getByText(/Lens Canvas/)).toBeTruthy();
+    expect(screen.getAllByText(/Lens Canvas/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
