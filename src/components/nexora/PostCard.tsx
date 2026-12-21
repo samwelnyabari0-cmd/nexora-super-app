@@ -118,11 +118,12 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     return () => { active = false; };
   }, [post.mediaPostId, post.id, post.creatorId, user?.id]);
   const displayedMediaSource = refreshedMediaUrl ?? mediaSource;
+  const activeFrameRatio = activeMediaItem?.frame_ratio ?? post.frameRatio;
   const mediaFrameRatio = useMemo(
-    () => post.frameRatio && post.frameRatio !== "original"
-      ? getFrameAspectRatio(post.frameRatio as any, getMediaAspectRatioValue(post.aspectRatio))
+    () => activeFrameRatio && activeFrameRatio !== "original"
+      ? getFrameAspectRatio(activeFrameRatio as any, getMediaAspectRatioValue(post.aspectRatio))
       : getMediaAspectRatioValue(post.aspectRatio),
-    [post.frameRatio, post.aspectRatio],
+    [activeFrameRatio, post.aspectRatio],
   );
   const refreshMediaUrl = async (failedUrl: string) => {
     if (!post.mediaPostId || !failedUrl) return;
@@ -424,12 +425,13 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       {mediaSource && activeMediaType?.startsWith("video/") ? (
         <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
-          aspectRatio: post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
+          aspectRatio: activeFrameRatio && activeFrameRatio !== "original" ? mediaFrameRatio ?? "16 / 9" : post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
           width: "100%",
           maxWidth: "100%",
           marginInline: "auto",
           maxHeight: "78dvh",
         }}>
+          {mediaSources.length > 1 && <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white"><button type="button" aria-label="Previous carousel slide" disabled={activeSlide===0} onClick={()=>setActiveSlide((value)=>Math.max(0,value-1))}>‹</button><span>{activeSlide+1} / {mediaSources.length}</span><button type="button" aria-label="Next carousel slide" disabled={activeSlide>=mediaSources.length-1} onClick={()=>setActiveSlide((value)=>Math.min(mediaSources.length-1,value+1))}>›</button></div>}
           <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-20 h-[18px] w-[18px] rounded-tl-md border-l-2 border-t-2 border-cyan-300/80" />
           <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-20 h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/80" />
           {videoVisible ? (
