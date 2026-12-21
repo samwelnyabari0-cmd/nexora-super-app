@@ -112,7 +112,11 @@ export default function CreatorStudioMobileFlow(props: Props) {
     if (ids.length > collaboratorLimit) return;
     props.onCollaboratorsChange(ids);
   };
-  const tagCount = props.tags.split(",").map((tag) => tag.trim()).filter(Boolean).length;
+  const tagCount = props.tags.split(",").map((tag) => tag.trim().replace(/^#/, "")).filter(Boolean).length;
+  const updateTagsWithinLimit = (value: string) => {
+    const count = value.split(",").map((tag) => tag.trim().replace(/^#/, "")).filter(Boolean).length;
+    if (count <= planCaps.hashtags) props.onTagsChange(value);
+  };
   const ghostPreviewFilter =
     props.filter === "original" ? "none" :
     props.filter === "vivid" ? `saturate(${0.5 + ghostIntensity / 100 * 1.5})` :
@@ -207,7 +211,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             </div>
             <div className="nx-scroll min-w-0 flex-1 space-y-2 pr-0.5">
               <label className="block text-[10px] font-semibold">Caption<CaptionField value={props.caption} onChange={props.onCaptionChange} rows={3} placeholder="What's the scene?" className="mt-1 w-full resize-none rounded-xl border border-white/10 bg-white/[.04] p-2 text-xs font-normal text-white outline-none"/></label>
-              <details open className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold"># Hashtags <span className="float-right text-cyan-300">{tagCount}/5</span></summary><input type="text" className="mt-2" value={props.tags} onChange={e=>props.onTagsChange(e.target.value)} aria-label="Hashtags" placeholder="creators, nexora"/></details>
+              <details open className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold"># Hashtags <span className="float-right text-cyan-300">{tagCount}/{planCaps.hashtags}</span></summary><input type="text" className="mt-2" value={props.tags} onChange={e=>updateTagsWithinLimit(e.target.value)} aria-label="Hashtags" placeholder="creators, nexora"/></details>
               <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Collaborators & Splits <span className="float-right text-cyan-300">{props.selectedCollaboratorIds.length}/{collaboratorLimit===Infinity?"∞":collaboratorLimit} {planCaps.label}</span></summary>{props.userId&&<div className="mt-2"><CollabInvitePicker userId={props.userId} selectedIds={props.selectedCollaboratorIds} onChange={updateCollaborators} maxSelected={collaboratorLimit}/></div>}</details>
               <details className="nx-card p-2"><summary className="cursor-pointer text-[10px] font-bold">Scheduled Drop & Geo-Fence</summary><label className="mt-2 flex items-center justify-between text-[9px]"><span>Schedule drop{!isPro?" · Pro":""}</span><input type="checkbox" checked={scheduled} disabled={!isPro} onChange={e=>setScheduled(e.target.checked)}/></label><label className="mt-2 flex items-center justify-between text-[9px]"><span>Geo-fence{!isPro?" · Pro":""}</span><input type="checkbox" checked={geoFence} disabled={!isPro} onChange={e=>setGeoFence(e.target.checked)}/></label></details>
               <label className="nx-card flex items-center gap-2 p-2 text-[10px]"><input type="checkbox" checked={props.shareToAcademicHub} onChange={e=>props.onShareToAcademicHubChange(e.target.checked)}/> Cross-post to Academic Hub</label>
