@@ -33,7 +33,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const [beatSnap, setBeatSnap] = useState(false);
   const [transition, setTransition] = useState<"Cut" | "Crossfade" | "Seam bridge">("Crossfade");
   const [duckMusic, setDuckMusic] = useState(true);
-  const [durations, setDurations] = useState<Record<number, number>>({});
+  const [durations, setDurations] = useState<Record<string, number>>({});
   const replaceInput = useRef<HTMLInputElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const scrollDeckTo = (index: number) => {
