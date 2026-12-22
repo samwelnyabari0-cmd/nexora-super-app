@@ -170,7 +170,9 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const reviewSlideFiles = props.mediaFiles ?? [];
   const updateReviewSlide = (index: number) => {
     setActiveReviewSlide(index);
-    reviewScrollerRef.current?.scrollTo({ left: index * reviewScrollerRef.current.clientWidth, behavior: "smooth" });
+    const node = reviewScrollerRef.current;
+    if (node && typeof node.scrollTo === "function") node.scrollTo({ left: index * node.clientWidth, behavior: "smooth" });
+    else if (node) node.scrollLeft = index * node.clientWidth;
   };
   const syncReviewSlide = () => {
     const node = reviewScrollerRef.current;
@@ -322,7 +324,8 @@ export default function CreatorStudioMobileFlow(props: Props) {
           <div className="nx-card nx-aurora nx-publish-preview shrink-0">
             <span className="nx-bracket tl" aria-hidden="true"/><span className="nx-bracket tr" aria-hidden="true"/><span className="nx-bracket bl" aria-hidden="true"/><span className="nx-bracket br" aria-hidden="true"/>
             <div className="nx-review-surface-switch" role="group" aria-label="Preview destination">
-              {(["deck", "feed", "reel"] as const).map((surface) => <button key={surface} type="button" className={"nx-chip " + (reviewSurface === surface ? "active" : "")} aria-pressed={reviewSurface === surface} onClick={() => { setReviewSurface(surface); setActiveReviewSlide(0); reviewScrollerRef.current?.scrollTo({ left: 0, behavior: "smooth" }); }}>{surface === "deck" ? "Deck" : surface === "feed" ? "Feed" : "Reel"}</button>)}
+              {(["deck", "feed", "reel"] as const).map((surface) => <button key={surface} type="button" className={"nx-chip " + (reviewSurface === surface ? "active" : "")} aria-pressed={reviewSurface === surface} onClick={() => { setReviewSurface(surface); setActiveReviewSlide(0); if (reviewScrollerRef.current && typeof reviewScrollerRef.current.scrollTo === "function") reviewScrollerRef.current.scrollTo({ left: 0, behavior: "smooth" });
+                else if (reviewScrollerRef.current) reviewScrollerRef.current.scrollLeft = 0; }}>{surface === "deck" ? "Deck" : surface === "feed" ? "Feed" : "Reel"}</button>)}
               <span className="ml-auto text-[8px] text-cyan-200">{previewAspectRatio}</span>
             </div>
             <div className="nx-publish-preview-media" data-testid="review-deck-viewport" style={{ aspectRatio: previewAspectRatio, maxHeight: "56dvh", maxWidth: "min(100%, " + Math.round(56 * previewRatioValue) + "dvh)" }}>
