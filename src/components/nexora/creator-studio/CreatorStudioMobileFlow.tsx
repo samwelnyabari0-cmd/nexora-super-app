@@ -64,7 +64,6 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const [hotspots, setHotspots] = useState<Array<{ x: number; y: number }>>([]);
   const [ghostIntensity, setGhostIntensity] = useState(props.filterIntensity);
   const [ghostVoice, setGhostVoice] = useState(80);
-  const [scheduled, setScheduled] = useState(false);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [activeDiagnostic, setActiveDiagnostic] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string>("Not saved yet");
