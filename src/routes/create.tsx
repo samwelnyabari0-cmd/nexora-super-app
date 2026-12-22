@@ -479,7 +479,7 @@ const previewFilter =
         onPublish={() => triggerCreatorPublish(publishSubmitButtonRef.current, publishFormRef.current)}
         onSaveDraft={() => saveDraftButtonRef.current?.click()}
         onCancel={() => void nav({ to: "/" })}
-        advancedEditor={mediaFiles.length > 0 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
+        advancedEditor={mediaFiles.length > 1 || (mediaFiles.length <= 1 && media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
           <>
             {mediaFiles.length > 0 && <CreatorMediaCarouselEditor
               files={mediaFiles}
