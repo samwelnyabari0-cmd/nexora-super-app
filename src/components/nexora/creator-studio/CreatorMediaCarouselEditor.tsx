@@ -23,9 +23,15 @@ const ratioValue = (ratio: MediaFrameRatio) => ratio === "original" ? "4 / 5" : 
 export function CreatorMediaCarouselEditor(p: Props) {
   const [active, setActive] = useState(0);
   const replaceInput = useRef<HTMLInputElement>(null);
+  const deckRef = useRef<HTMLDivElement>(null);
   const urls = useMemo(() => p.files.map((file) => URL.createObjectURL(file)), [p.files]);
   useEffect(() => () => urls.forEach(URL.revokeObjectURL), [urls]);
   useEffect(() => setActive((index) => Math.min(index, Math.max(0, p.files.length - 1))), [p.files.length]);
+  useEffect(() => {
+    const deck = deckRef.current;
+    if (!deck || !deck.clientWidth) return;
+    deck.scrollTo({ left: active * deck.clientWidth, behavior: "smooth" });
+  }, [active, p.files.length]);
   if (!p.files.length) return null;
 
   const move = (delta: number) => {
@@ -88,9 +94,31 @@ export function CreatorMediaCarouselEditor(p: Props) {
         <span className="text-xs tabular-nums text-cyan-200">{active + 1}/{p.files.length}</span>
       </header>
 
+      <div
+        ref={deckRef}
+        data-testid="spatial-slide-deck"
+        aria-label="Swipe through carousel slides"
+        className="mb-2 flex w-full snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain rounded-xl border border-cyan-300/15 bg-black/30 p-1"
+        style={{ scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch" }}
+        onScroll={(event) => {
+          const element = event.currentTarget;
+          if (!element.clientWidth) return;
+          const next = Math.max(0, Math.min(p.files.length - 1, Math.round(element.scrollLeft / element.clientWidth)));
+          setActive((current) => current === next ? current : next);
+        }}
+      >
+        {p.files.map((item, index) => (
+          <article key={index} data-testid="spatial-slide" aria-label={`Slide ${index + 1}${p.coverIndex === index ? ", post cover" : ""}`} className="relative flex h-28 min-w-full snap-start items-center justify-center overflow-hidden rounded-lg bg-slate-950" style={{ scrollSnapAlign: "start" }}>
+            {item.type.startsWith("video/") ? <video src={urls[index]} muted playsInline preload="metadata" className="h-full w-full object-contain" /> : <img src={urls[index]} alt={`Spatial slide ${index + 1}`} className="h-full w-full object-contain" /> }
+            <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/65 px-2 py-1 text-[9px] font-semibold text-white">{String(index + 1).padStart(2, "0")} / {String(p.files.length).padStart(2, "0")}</span>
+            {p.coverIndex === index && <span className="absolute bottom-2 left-2 rounded-full bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950">COVER LOCK</span>}
+            <span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2 py-1 text-[8px] text-cyan-100">SAFE-ZONE FRAME</span>
+          </article>
+        ))}
+      </div>
       <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
         {p.files.map((item, index) => (
-          <button key={index} type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => setActive(index)} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
+          <button key={index} type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); if (deckRef.current) deckRef.current.scrollTo({ left: index * deckRef.current.clientWidth, behavior: "smooth" }); }} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
             {item.type.startsWith("video/") ? <video src={urls[index]} muted className="h-full w-full object-cover" /> : <img src={urls[index]} alt={`Slide ${index + 1}`} className="h-full w-full object-cover" />}
             {p.coverIndex === index && <small className="absolute inset-x-0 bottom-0 bg-cyan-300 py-0.5 text-[7px] font-bold text-slate-950">COVER</small>}
           </button>
