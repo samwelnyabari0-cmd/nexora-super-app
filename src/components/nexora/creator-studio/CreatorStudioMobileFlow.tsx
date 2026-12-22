@@ -14,7 +14,7 @@ type Step = "launch" | "lens" | "publish";
 type DraftItem = { id: string; caption: string };
 type Props = {
   userPlan: "free" | "pro" | "studio";
-  media?: string; mediaType?: string; selectedMediaCount: number;
+  media?: string; mediaType?: string; mediaFiles?: File[]; selectedMediaCount: number;
   frameRatio: MediaFrameRatio; onFrameRatioChange: (value: MediaFrameRatio) => void;
   filter: string; onFilterChange: (value: string) => void;
   filterIntensity: number; onFilterIntensityChange: (value: number) => void;
@@ -67,6 +67,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [activeDiagnostic, setActiveDiagnostic] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string>("Not saved yet");
+  const [previewMediaUrls, setPreviewMediaUrls] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
@@ -79,6 +80,11 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const planCaps = PLAN_CAPABILITIES[props.userPlan];
 
   useEffect(() => { setPreviewZoom(1); pinchStart.current = null; }, [props.media]);
+  useEffect(() => {
+    const urls = (props.mediaFiles ?? []).map((file) => URL.createObjectURL(file));
+    setPreviewMediaUrls(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [props.mediaFiles]);
   useEffect(() => { setGhostIntensity(props.filterIntensity); }, [props.filterIntensity]);
   useEffect(() => { setRightsConfirmed(false); }, [props.media, props.caption]);
   useEffect(() => {
@@ -138,10 +144,12 @@ export default function CreatorStudioMobileFlow(props: Props) {
     props.filter === "mono" ? `grayscale(${ghostIntensity / 100})` :
     props.filter === "cinema" ? `contrast(${0.9 + ghostIntensity / 100 * 0.4}) saturate(${0.8 + ghostIntensity / 100 * 0.4})` :
     `brightness(${0.9 + ghostIntensity / 100 * 0.15}) saturate(${0.85 + ghostIntensity / 100 * 0.3})`;
-  const stageTitle = step === "launch" ? "Launch Matrix" : step === "lens" ? "Lens Canvas" : "Publish Deck";
+  const stageTitle = step === "launch" ? "Select media" : step === "lens" ? "Edit media" : "Review & publish";
+  const previewAspectRatio = props.contentType === "reel" || props.contentType === "story" ? "9 / 16" : props.contentType === "video" ? "16 / 9" : "4 / 5";
+  const previewRatioValue = props.contentType === "reel" || props.contentType === "story" ? 9 / 16 : props.contentType === "video" ? 16 / 9 : 4 / 5;
 
   return (
-    <div className="nx-forge fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-hidden text-white lg:hidden">
+    <div className="nx-forge fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden text-white lg:hidden" data-testid="creator-forge-fullscreen">
       <style>{`
         .nx-forge{--nx-bg:#060711;--nx-panel:#0c1022;--nx-line:rgba(148,175,255,.2);--nx-cyan:#22d3ee;--nx-vio:#8b5cf6;--nx-pink:#ec4899;--nx-mut:#9aa5c4;background:radial-gradient(circle at 85% 0%,rgba(34,211,238,.16),transparent 45%),radial-gradient(circle at 15% 12%,rgba(139,92,246,.2),transparent 42%),var(--nx-bg);color:#eef2ff;font:500 12px/1.35 system-ui,sans-serif}
         .nx-forge button,.nx-forge input,.nx-forge textarea{font:inherit}.nx-glass{background:rgba(7,9,20,.84);border:1px solid var(--nx-line);backdrop-filter:blur(12px)}
@@ -167,6 +175,27 @@ export default function CreatorStudioMobileFlow(props: Props) {
         .nx-forge .nx-lens-zoom{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px}
         @media(max-height:700px){.nx-forge .nx-lens-stage{height:clamp(160px,25dvh,220px);min-height:160px}.nx-forge .nx-lens-tools{max-height:34dvh}}.nx-forge .nx-scroll::-webkit-scrollbar{display:none}.nx-zone-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;font-size:9px;font-weight:800;letter-spacing:.12em;color:#9aa5c4;text-transform:uppercase}.nx-zone{border:1px solid var(--nx-line);border-radius:15px;padding:7px;background:rgba(12,16,34,.78)}.nx-forge .nx-tile{min-height:58px;padding:6px 2px}.nx-forge .nx-tile svg{height:15px;width:15px}.nx-forge .nx-mini{font-size:8px;line-height:1.15}.nx-forge .nx-publish-grid{display:grid;grid-template-columns:minmax(104px,.72fr) minmax(0,1.5fr);gap:7px;min-height:0;flex:1}.nx-forge .nx-publish-fields{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:5px}.nx-forge .nx-publish-fields details{min-width:0;padding:7px}.nx-forge .nx-publish-fields summary{font-size:9px}.nx-forge .nx-publish-fields .nx-wide{grid-column:1/-1}.nx-forge .nx-compact-caption textarea{min-height:54px!important;padding:6px!important;font-size:10px!important}.nx-forge .nx-compact-check{padding:6px;font-size:9px}.nx-forge .nx-compact-checklist{display:grid;grid-template-columns:1fr 1fr;gap:3px;font-size:8px}.nx-forge .nx-publish-layout{display:flex;min-height:0;flex:1;flex-direction:column;gap:7px}.nx-forge .nx-publish-preview{position:relative;display:grid;grid-template-columns:68px minmax(0,1fr);gap:9px;align-items:center;padding:8px}.nx-forge .nx-publish-preview-media{height:68px;width:68px;border-radius:11px;overflow:hidden;background:#050711;display:flex;align-items:center;justify-content:center}.nx-forge .nx-publish-caption{padding:8px}.nx-forge .nx-publish-caption textarea{min-height:52px!important;font-size:11px!important}.nx-forge .nx-publish-options{display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;max-height:40dvh;overflow-y:auto;overscroll-behavior:contain;padding:1px;scrollbar-width:thin;scrollbar-color:rgba(34,211,238,.35) transparent}.nx-forge .nx-publish-options details{min-width:0;padding:8px}.nx-forge .nx-publish-options summary{display:flex;align-items:center;justify-content:space-between;gap:5px;list-style:none;cursor:pointer;font-size:10px;font-weight:750}.nx-forge .nx-publish-options summary::-webkit-details-marker{display:none}.nx-forge .nx-publish-options summary span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nx-forge .nx-publish-options details[open]{grid-column:1/-1}.nx-forge .nx-publish-options::-webkit-scrollbar{width:4px}.nx-forge .nx-publish-options::-webkit-scrollbar-thumb{background:rgba(34,211,238,.35);border-radius:8px}.nx-forge .nx-publish-options input[type=text]{font-size:10px;padding:7px}.nx-forge .nx-publish-options .nx-limit-line{display:flex;justify-content:space-between;gap:8px;font-size:9px;color:#cbd5e1}.nx-forge .nx-publish-options .nx-limit-line b{color:#67e8f9}.nx-forge .nx-forward{display:flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;background:linear-gradient(110deg,#8b5cf6,#22d3ee);color:#06111c;font-size:11px;font-weight:850;box-shadow:0 0 18px rgba(34,211,238,.2)}
         @media(max-height:620px){.nx-forge header{height:40px}.nx-forge main{gap:5px;padding:7px}.nx-forge .nx-tile{min-height:46px}.nx-forge .nx-zone{padding:5px}.nx-forge .nx-lens-stage{height:clamp(125px,21dvh,170px);min-height:125px}.nx-forge .nx-lens-tools{max-height:25dvh}.nx-forge .nx-publish-preview{grid-template-columns:48px minmax(0,1fr);padding:5px}.nx-forge .nx-publish-preview-media{height:48px;width:48px}.nx-forge .nx-publish-caption{padding:5px}.nx-forge .nx-publish-caption textarea{min-height:38px!important}.nx-forge .nx-publish-options{max-height:none;gap:4px}.nx-forge .nx-publish-options details{padding:5px}.nx-forge footer{min-height:52px;padding-top:5px;padding-bottom:max(5px,env(safe-area-inset-bottom))}}@media(max-width:360px){.nx-forge .nx-publish-layout{gap:5px}.nx-forge .nx-publish-preview{grid-template-columns:42px minmax(0,1fr);gap:6px}.nx-forge .nx-publish-preview-media{height:42px;width:42px}.nx-forge footer{gap:4px;padding-left:7px;padding-right:7px}.nx-forge footer>div:first-child{font-size:8px}.nx-forge footer button{padding-left:6px;padding-right:6px}.nx-forge footer button svg{width:12px;height:12px}}@media(prefers-reduced-motion:no-preference){.nx-aurora{animation:nx-turn 7s linear infinite}@keyframes nx-turn{to{--nx-angle:360deg}}}
+        .nx-forge main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+        .nx-forge .nx-publish-layout{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:8px}
+        .nx-forge .nx-publish-preview{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px}
+        .nx-forge .nx-publish-preview-media{width:100%;height:auto;max-height:38dvh;flex:none;margin-inline:auto;border-radius:14px;background:#02040b;position:relative}
+        .nx-forge .nx-publish-preview-media img,.nx-forge .nx-publish-preview-media video{width:100%;height:100%;max-height:38dvh;object-fit:contain;background:#02040b}
+        .nx-forge .nx-publish-thumbnails{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 5px}
+        .nx-forge .nx-publish-thumbnail{width:52px;height:64px;flex:none;overflow:hidden;border:1px solid rgba(148,175,255,.25);border-radius:9px;background:#02040b}
+        .nx-forge .nx-publish-thumbnail img,.nx-forge .nx-publish-thumbnail video{width:100%;height:100%;object-fit:cover}
+        .nx-forge .nx-publish-options{max-height:none;overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+        .nx-forge .nx-publish-options details,.nx-forge .nx-publish-options>.nx-card{min-width:0;padding:10px}
+        .nx-forge .nx-publish-options summary{font-size:11px;min-height:22px}
+        .nx-forge .nx-publish-caption{padding:10px}
+        .nx-forge .nx-publish-caption textarea{min-height:76px!important;font-size:13px!important}
+        .nx-forge footer{position:fixed;left:0;right:0;bottom:0;z-index:70;display:flex;flex-direction:column;align-items:stretch;gap:7px;min-height:0;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(5,7,17,.97);border-top:1px solid rgba(34,211,238,.3);box-shadow:0 -10px 30px rgba(0,0,0,.35);backdrop-filter:blur(18px)}
+        .nx-forge footer .nx-dock-meta{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px;color:#9aa5c4}
+        .nx-forge footer .nx-dock-actions{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1.2fr);gap:7px;align-items:center}
+        .nx-forge footer .nx-dock-actions>button{height:44px;min-width:0;justify-content:center;white-space:nowrap;font-size:12px;font-weight:750}
+        .nx-forge footer .nx-dock-actions>button svg{width:16px;height:16px;flex:none}
+        .nx-forge footer .nx-dock-actions .nx-chip{height:44px;width:40px}
+        @media(max-height:680px){.nx-forge .nx-publish-preview-media{max-height:31dvh}.nx-forge .nx-publish-preview-media img,.nx-forge .nx-publish-preview-media video{max-height:31dvh}.nx-forge .nx-publish-caption textarea{min-height:58px!important}.nx-forge footer{gap:5px;padding-top:6px}.nx-forge footer .nx-dock-actions>button{height:40px}}
+        @media(max-width:360px){.nx-forge footer{padding-left:7px;padding-right:7px}.nx-forge footer .nx-dock-actions{grid-template-columns:36px minmax(0,1fr) minmax(0,1.15fr);gap:5px}.nx-forge footer .nx-dock-actions .nx-chip{width:36px}.nx-forge footer .nx-dock-actions>button{font-size:10px;padding-left:5px;padding-right:5px}.nx-forge .nx-publish-options{grid-template-columns:1fr}}
       `}</style>
 
       <header className="nx-glass flex h-12 shrink-0 items-center gap-2 px-3">
