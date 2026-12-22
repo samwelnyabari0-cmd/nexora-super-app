@@ -34,6 +34,9 @@ type Props = {
   onPublish: () => void; onSaveDraft: () => void; onCancel: () => void;
   advancedEditor?: ReactNode;
   onExtractReel?: () => void;
+  slideFrameRatios?: MediaFrameRatio[];
+  slideFocalPoints?: Array<{ x: number; y: number }>;
+  slideZooms?: number[];
 };
 
 const FRAME_OPTIONS: { value: MediaFrameRatio; label: string }[] = [
@@ -70,6 +73,10 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const [draftSavedAt, setDraftSavedAt] = useState<string>("Not saved yet");
   const [intakeNotice, setIntakeNotice] = useState("");
   const [previewMediaUrls, setPreviewMediaUrls] = useState<string[]>([]);
+  const [activeReviewSlide, setActiveReviewSlide] = useState(0);
+  const [reviewSurface, setReviewSurface] = useState<"deck" | "feed" | "reel">("deck");
+  const [originalAspectRatio, setOriginalAspectRatio] = useState<number | null>(null);
+  const reviewScrollerRef = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
@@ -153,8 +160,25 @@ export default function CreatorStudioMobileFlow(props: Props) {
     props.filter === "cinema" ? `contrast(${0.9 + ghostIntensity / 100 * 0.4}) saturate(${0.8 + ghostIntensity / 100 * 0.4})` :
     `brightness(${0.9 + ghostIntensity / 100 * 0.15}) saturate(${0.85 + ghostIntensity / 100 * 0.3})`;
   const stageTitle = step === "launch" ? "Select media" : step === "lens" ? "Edit media" : "Review & publish";
-  const previewAspectRatio = props.contentType === "reel" || props.contentType === "story" ? "9 / 16" : props.contentType === "video" ? "16 / 9" : "4 / 5";
-  const previewRatioValue = props.contentType === "reel" || props.contentType === "story" ? 9 / 16 : props.contentType === "video" ? 16 / 9 : 4 / 5;
+  const coverFrameRatio = props.slideFrameRatios?.[0] ?? props.frameRatio;
+  const deckAspectRatio = coverFrameRatio === "original"
+    ? (originalAspectRatio ? `${originalAspectRatio} / 1` : (props.contentType === "reel" || props.contentType === "story" ? "9 / 16" : props.contentType === "video" ? "16 / 9" : "4 / 5"))
+    : coverFrameRatio.replace(":", " / ");
+  const previewAspectRatio = reviewSurface === "feed" ? "4 / 5" : reviewSurface === "reel" ? "9 / 16" : deckAspectRatio;
+  const previewRatioValue = reviewSurface === "feed" ? 4 / 5 : reviewSurface === "reel" ? 9 / 16 : coverFrameRatio === "original" ? (originalAspectRatio ?? (props.contentType === "reel" || props.contentType === "story" ? 9 / 16 : props.contentType === "video" ? 16 / 9 : 4 / 5)) : Number(coverFrameRatio.split(":")[0]) / Number(coverFrameRatio.split(":")[1]);
+  const reviewSlides = previewMediaUrls.length ? previewMediaUrls : props.media ? [props.media] : [];
+  const reviewSlideFiles = props.mediaFiles ?? [];
+  const updateReviewSlide = (index: number) => {
+    setActiveReviewSlide(index);
+    const node = reviewScrollerRef.current;
+    if (node && typeof node.scrollTo === "function") node.scrollTo({ left: index * node.clientWidth, behavior: "smooth" });
+    else if (node) node.scrollLeft = index * node.clientWidth;
+  };
+  const syncReviewSlide = () => {
+    const node = reviewScrollerRef.current;
+    if (!node) return;
+    setActiveReviewSlide(Math.max(0, Math.min(reviewSlides.length - 1, Math.round(node.scrollLeft / Math.max(1, node.clientWidth)))));
+  };
 
   return (
     <div className="nx-forge fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden text-white lg:hidden" data-testid="creator-forge-fullscreen">
@@ -187,7 +211,17 @@ export default function CreatorStudioMobileFlow(props: Props) {
         .nx-forge .nx-publish-layout{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:8px}
         .nx-forge .nx-publish-preview{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px}
         .nx-forge .nx-publish-preview-media{width:100%;height:auto;max-height:38dvh;flex:none;margin-inline:auto;border-radius:14px;background:#02040b;position:relative}
-        .nx-forge .nx-publish-preview-media img,.nx-forge .nx-publish-preview-media video{width:100%;height:100%;max-height:38dvh;object-fit:contain;background:#02040b}
+        .nx-forge .nx-publish-preview-media{width:100%;height:auto;max-height:56dvh;max-width:100%;overflow:hidden;background:transparent;position:relative;aspect-ratio:var(--nx-review-ar,4/5)}
+        .nx-forge .nx-review-scroller{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+        .nx-forge .nx-review-scroller::-webkit-scrollbar{display:none}
+        .nx-forge .nx-review-slide{position:relative;flex:0 0 100%;width:100%;height:100%;overflow:hidden;scroll-snap-align:start;background:transparent}
+        .nx-forge .nx-review-slide img,.nx-forge .nx-review-slide video{display:block;width:100%;height:100%;object-fit:cover}
+        .nx-forge .nx-review-counter{position:absolute;top:9px;right:9px;z-index:4;padding:4px 9px;border-radius:999px;background:rgba(5,9,20,.78);border:1px solid var(--nx-line);color:#eef2ff;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+        .nx-forge .nx-review-dots{position:absolute;bottom:9px;left:50%;z-index:4;transform:translateX(-50%);display:flex;gap:5px;padding:5px 8px;border-radius:999px;background:rgba(5,9,20,.62);backdrop-filter:blur(6px)}
+        .nx-forge .nx-review-dots button{width:6px;height:6px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.4)}
+        .nx-forge .nx-review-dots button.active{width:16px;background:var(--nx-cyan)}
+        .nx-forge .nx-review-surface-switch{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+        .nx-forge .nx-publish-thumbnail{padding:0;cursor:pointer}.nx-forge .nx-publish-thumbnail.active{border:1.5px solid var(--nx-cyan);box-shadow:0 0 12px rgba(34,211,238,.35)}
         .nx-forge .nx-publish-thumbnails{display:flex;gap:7px;overflow-x:auto;padding:2px 1px 5px}
         .nx-forge .nx-publish-thumbnail{width:52px;height:64px;flex:none;overflow:hidden;border:1px solid rgba(148,175,255,.25);border-radius:9px;background:#02040b}
         .nx-forge .nx-publish-thumbnail img,.nx-forge .nx-publish-thumbnail video{width:100%;height:100%;object-fit:cover}
@@ -202,7 +236,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         .nx-forge footer .nx-dock-actions>button{height:44px;min-width:0;justify-content:center;white-space:nowrap;font-size:12px;font-weight:750}
         .nx-forge footer .nx-dock-actions>button svg{width:16px;height:16px;flex:none}
         .nx-forge footer .nx-dock-actions .nx-chip{height:44px;width:40px}
-        @media(max-height:680px){.nx-forge .nx-publish-preview-media{max-height:31dvh}.nx-forge .nx-publish-preview-media img,.nx-forge .nx-publish-preview-media video{max-height:31dvh}.nx-forge .nx-publish-caption textarea{min-height:58px!important}.nx-forge footer{gap:5px;padding-top:6px}.nx-forge footer .nx-dock-actions>button{height:40px}}
+        @media(max-height:680px){.nx-forge .nx-publish-preview-media{max-height:56dvh}.nx-forge .nx-publish-caption textarea{min-height:58px!important}.nx-forge footer{gap:5px;padding-top:6px}.nx-forge footer .nx-dock-actions>button{height:40px}}
         @media(max-width:360px){.nx-forge footer{padding-left:7px;padding-right:7px}.nx-forge footer .nx-dock-actions{grid-template-columns:36px minmax(0,1fr) minmax(0,1.15fr);gap:5px}.nx-forge footer .nx-dock-actions .nx-chip{width:36px}.nx-forge footer .nx-dock-actions>button{font-size:10px;padding-left:5px;padding-right:5px}.nx-forge .nx-publish-options{grid-template-columns:1fr}}
       `}</style>
 
@@ -289,10 +323,29 @@ export default function CreatorStudioMobileFlow(props: Props) {
           <div className="flex shrink-0 items-center justify-between gap-2"><div><p className="text-base font-bold">Review your post</p><p className="text-[11px] text-slate-400">Check the media preview, caption and sharing before publishing.</p></div><span className="rounded-full border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-1 text-[9px] font-bold text-cyan-200">{planCaps.label} PLAN</span></div>
           <div className="nx-card nx-aurora nx-publish-preview shrink-0">
             <span className="nx-bracket tl" aria-hidden="true"/><span className="nx-bracket tr" aria-hidden="true"/><span className="nx-bracket bl" aria-hidden="true"/><span className="nx-bracket br" aria-hidden="true"/>
-            <div className="nx-publish-preview-media" style={{ aspectRatio: previewAspectRatio, maxWidth: "min(100%, " + Math.round(38 * previewRatioValue) + "dvh)" }}>
-              {props.media ? (props.mediaType?.startsWith("video/") ? <video src={props.media} controls muted playsInline preload="metadata" aria-label="Video post preview"/> : <img src={props.media} alt="Full post preview" loading="eager"/>) : <div className="grid h-full w-full place-items-center"><ImagePlus className="h-8 w-8 text-slate-500"/><span className="text-[10px] text-slate-500">Select a photo or video</span></div>}
+            <div className="nx-review-surface-switch" role="group" aria-label="Preview destination">
+              {(["deck", "feed", "reel"] as const).map((surface) => <button key={surface} type="button" className={"nx-chip " + (reviewSurface === surface ? "active" : "")} aria-pressed={reviewSurface === surface} onClick={() => { setReviewSurface(surface); setActiveReviewSlide(0); if (reviewScrollerRef.current && typeof reviewScrollerRef.current.scrollTo === "function") reviewScrollerRef.current.scrollTo({ left: 0, behavior: "smooth" });
+                else if (reviewScrollerRef.current) reviewScrollerRef.current.scrollLeft = 0; }}>{surface === "deck" ? "Deck" : surface === "feed" ? "Feed" : "Reel"}</button>)}
+              <span className="ml-auto text-[8px] text-cyan-200">{previewAspectRatio}</span>
             </div>
-            {previewMediaUrls.length > 1 && <div className="nx-publish-thumbnails" aria-label="Selected media thumbnails">{previewMediaUrls.map((url,index)=>{const file=props.mediaFiles?.[index];return <div key={index} className="nx-publish-thumbnail" aria-label={"Selected item " + (index+1)}>{file?.type.startsWith("video/")?<video src={url} muted playsInline preload="metadata"/>:<img src={url} alt={"Selected item " + (index+1)} loading="lazy"/>}</div>})}</div>}
+            <div className="nx-publish-preview-media" data-testid="review-deck-viewport" style={{ aspectRatio: previewAspectRatio, maxHeight: "56dvh", maxWidth: "min(100%, " + Math.round(56 * previewRatioValue) + "dvh)" }}>
+              <div ref={reviewScrollerRef} className="nx-review-scroller" data-testid="review-deck-scroller" onScroll={syncReviewSlide}>
+                {reviewSlides.map((url, index) => {
+                  const file = reviewSlideFiles[index];
+                  const isVideo = file ? file.type.startsWith("video/") : index === 0 && props.mediaType?.startsWith("video/");
+                  const focal = props.slideFocalPoints?.[index] ?? { x: 50, y: 50 };
+                  const slideZoom = props.slideZooms?.[index] ?? (index === 0 ? previewZoom : 1);
+                  const slideFilter = props.previewFilter || ghostPreviewFilter;
+                  const mediaStyle = { objectFit: "cover" as const, objectPosition: `${focal.x}% ${focal.y}%`, transform: `scale(${slideZoom})`, filter: slideFilter };
+                  return <div className="nx-review-slide" key={url + "-" + index} data-testid="review-deck-slide">
+                    {isVideo ? <video src={url} controls muted playsInline preload="metadata" aria-label={`Slide ${index + 1} video preview`} style={mediaStyle}/> : <img src={url} alt={index === 0 ? "Full post preview" : `Slide ${index + 1} preview`} loading={index === 0 ? "eager" : "lazy"} style={mediaStyle} onLoad={index === 0 ? (event) => { const image = event.currentTarget; if (coverFrameRatio === "original" && image.naturalHeight) setOriginalAspectRatio(image.naturalWidth / image.naturalHeight); } : undefined}/>}
+                  </div>;
+                })}
+                {!reviewSlides.length && <div className="grid h-full w-full place-items-center"><ImagePlus className="h-8 w-8 text-slate-500"/><span className="text-[10px] text-slate-500">Select a photo or video</span></div>}
+              </div>
+              {reviewSlides.length > 1 && <><span className="nx-review-counter">{activeReviewSlide + 1} / {reviewSlides.length}</span><div className="nx-review-dots" aria-label="Slide indicators">{reviewSlides.map((_, index) => <button key={index} type="button" aria-label={`Go to slide ${index + 1}`} aria-current={activeReviewSlide === index ? "true" : undefined} className={activeReviewSlide === index ? "active" : ""} onClick={() => updateReviewSlide(index)}/>)}</div></>}
+            </div>
+            {reviewSlides.length > 1 && <div className="nx-publish-thumbnails" aria-label="Selected media thumbnails">{reviewSlides.map((url,index)=>{const file=reviewSlideFiles[index];return <button type="button" key={url + "-thumb-" + index} className={"nx-publish-thumbnail " + (activeReviewSlide === index ? "active" : "")} aria-label={`Select review slide ${index + 1}`} aria-pressed={activeReviewSlide === index} onClick={() => updateReviewSlide(index)}>{file?.type.startsWith("video/")?<video src={url} muted playsInline preload="metadata"/>:<img src={url} alt={`Thumbnail ${index + 1}`} loading="lazy"/>}</button>})}</div>}
             <div className="min-w-0"><div className="flex items-center gap-1.5"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-300 text-[10px] font-black text-slate-950">N</span><span className="truncate text-[12px] font-bold">Your NEXORA profile</span><span className="ml-auto text-[9px] text-emerald-300">● READY</span></div><p className="mt-1 text-[12px] text-slate-300">{props.caption||"Your caption will appear here."}</p><div className="mt-2 flex flex-wrap gap-1 text-[9px] text-cyan-200"><span className="nx-chip">{props.media?"MEDIA ATTACHED":"MEDIA REQUIRED"}</span><span className="nx-chip">{props.contentType.toUpperCase()}</span><span className="nx-chip">DRAFT V1 · {draftSavedAt}</span></div></div>
           </div>
           <label className="nx-card nx-publish-caption block shrink-0 text-[10px] font-bold">Caption
@@ -307,7 +360,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             <div className="nx-card p-2"><p className="mb-1 text-[9px] font-bold">Destination sync matrix</p><div className="grid grid-cols-2 gap-1 text-[9px]"><div className="nx-chip active">✓ Feed · profile post</div><div className="nx-chip active">{props.contentType==="reel"?"✓ Reels · selected":"— Reels · format dependent"}</div><label className="nx-chip flex items-center gap-1"><input type="checkbox" checked={props.shareToAcademicHub} onChange={e=>props.onShareToAcademicHubChange(e.target.checked)}/>Academic Hub</label><span className="nx-chip opacity-60">Broadcast Channel · not connected</span></div><p className="mt-1 text-[8px] text-slate-500">Feed and Reels placement follows the selected content type. Academic Hub adds the existing education discovery tag.</p><p className="mt-1 text-[8px] text-amber-200">Aspect review: {props.contentType==="reel"?"9:16 vertical framing is recommended.":props.contentType==="video"?"16:9 landscape framing is recommended.":"Check the preview crop on each surface."} Broadcast delivery requires a channel publishing service.</p></div>
             <details className="nx-card"><summary><span>◇ Provenance & remix rights</span><b className="text-cyan-300">REVIEW</b></summary><label className="mt-2 flex items-start gap-2 text-[9px]"><input type="checkbox" className="mt-0.5" checked={rightsConfirmed} onChange={e=>setRightsConfirmed(e.target.checked)}/><span><b>Creator rights confirmation</b><br/>I own this content or have permission to publish it, including any music, images and people shown.</span></label><div className="mt-2 flex items-center justify-between gap-2 text-[8px]"><span>Remix permissions</span><b className="text-slate-400">Off · not stored by current backend</b></div><p className="mt-1 text-[8px] text-slate-500">This confirmation is a publishing check; it does not create a legal ownership certificate or change download/remix settings.</p></details>
           </div>
-          <div className="nx-card shrink-0 p-2"><div className="flex items-center justify-between text-[9px]"><span className="font-bold">Pre-flight diagnostics</span><span className={props.caption.trim().length>=10&&!!props.media&&rightsConfirmed?"text-emerald-300":"text-amber-300"}>{props.caption.trim().length>=10&&!!props.media&&rightsConfirmed?"● READY TO SUBMIT":"● REVIEW REQUIRED"}</span></div><div className="mt-1 flex flex-wrap gap-1">{[{id:"caption",label:"Caption",ok:props.caption.trim().length>=10},{id:"media",label:"Media",ok:!!props.media},{id:"safe-zone",label:"Safe-zone",ok:props.frameRatio!=="original"},{id:"hotspots",label:"Hotspots",ok:hotspots.length>0}].map(item=><button key={item.id} type="button" aria-expanded={activeDiagnostic===item.id} onClick={()=>setActiveDiagnostic(activeDiagnostic===item.id?null:item.id)} className={"nx-chip "+(item.ok?"active":"")}>{item.ok?"✓":"○"} {item.label}</button>)}</div>{activeDiagnostic&&<p className="mt-1 text-[8px] text-slate-300">{activeDiagnostic==="caption"?(props.caption.trim().length>=10?"Caption check passed.":"Add at least 10 characters.") : activeDiagnostic==="media"?(props.media?"Media is attached and ready for the existing upload pipeline.":"Choose a photo or video in Media selection.") : activeDiagnostic==="safe-zone"?(props.frameRatio==="original"?"Review the original crop on Feed and Reels before publishing.":"A framing preset is active; check the crop in Media editor.") : (hotspots.length?hotspots.length+" hotspot(s) are present in this session.":"No hotspots added. This check is informational.")}</p>}</div>
+          <div className="nx-card shrink-0 p-2"><div className="flex items-center justify-between text-[9px]"><span className="font-bold">Pre-flight diagnostics</span><span className={props.caption.trim().length>=1&&!!props.media&&rightsConfirmed?"text-emerald-300":"text-amber-300"}>{props.caption.trim().length>=1&&!!props.media&&rightsConfirmed?"● READY TO SUBMIT":"● REVIEW REQUIRED"}</span></div><div className="mt-1 flex flex-wrap gap-1">{[{id:"caption",label:"Caption",ok:props.caption.trim().length>=1},{id:"media",label:"Media",ok:!!props.media},{id:"safe-zone",label:"Safe-zone",ok:props.frameRatio!=="original"},{id:"hotspots",label:"Hotspots",ok:hotspots.length>0}].map(item=><button key={item.id} type="button" aria-expanded={activeDiagnostic===item.id} onClick={()=>setActiveDiagnostic(activeDiagnostic===item.id?null:item.id)} className={"nx-chip "+(item.ok?"active":"")}>{item.ok?"✓":"○"} {item.label}</button>)}</div>{activeDiagnostic&&<p className="mt-1 text-[8px] text-slate-300">{activeDiagnostic==="caption"?(props.caption.trim().length>=1?"Caption check passed.":"Add a caption to continue.") : activeDiagnostic==="media"?(props.media?"Media is attached and ready for the existing upload pipeline.":"Choose a photo or video in Media selection.") : activeDiagnostic==="safe-zone"?(props.frameRatio==="original"?"Review the original crop on Feed and Reels before publishing.":"A framing preset is active; check the crop in Media editor.") : (hotspots.length?hotspots.length+" hotspot(s) are present in this session.":"No hotspots added. This check is informational.")}</p>}</div>
         </section>}
 
         {(props.error||props.note)&&<p role={props.error?"alert":"status"} className="shrink-0 truncate text-[10px] text-rose-300">{props.error||props.note}</p>}
@@ -316,7 +369,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
       {props.uploadProgress!==null&&<div className="nx-glass shrink-0 px-3 pt-2"><CreatorPublishProgress progress={props.uploadProgress} status={props.uploadStatus||"Publishing content..."} className="border-white/10 bg-white/[0.04] text-white"/></div>}
       <footer className="nx-glass" data-testid="creator-forge-action-dock">
         <div className="nx-dock-meta"><span>{step==="launch"?"01 · Media":step==="lens"?"02 · Edit":"03 · Review"} · {props.selectedMediaCount} selected</span><span className="nx-chip">DRAFT V1 · {draftSavedAt}</span></div>
-        <div className="nx-dock-actions"><button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button>{step==="publish"?<><Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}><Save/><span>Save draft</span></Button><Button type="button" size="sm" className="gap-1.5" onClick={props.onPublish} disabled={props.publishDisabled||!rightsConfirmed}><Send/><span>Publish post</span></Button></>:<button type="button" aria-label={step==="launch"?"Continue to edit":"Review post"} className="nx-forward col-span-2 justify-center" disabled={step==="launch"&&props.selectedMediaCount<1} onClick={goNext}><span>{step==="launch"?"Continue to edit":"Review post"}</span><ArrowRight className="h-4 w-4"/></button>}</div>
+        <div className="nx-dock-actions"><button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button>{step==="publish"?<><Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}><Save/><span>Save draft</span></Button><Button type="button" size="sm" className="gap-1.5 bg-gradient-to-r from-violet-500 to-cyan-300 font-extrabold text-slate-950 shadow-[0_0_18px_rgba(34,211,238,.22)] disabled:opacity-40" onClick={props.onPublish} disabled={props.publishDisabled||!rightsConfirmed}><Send/><span>Publish post</span></Button></>:<button type="button" aria-label={step==="launch"?"Continue to edit":"Review post"} className="nx-forward col-span-2 justify-center" disabled={step==="launch"&&props.selectedMediaCount<1} onClick={goNext}><span>{step==="launch"?"Continue to edit":"Review post"}</span><ArrowRight className="h-4 w-4"/></button>}</div>
       </footer>
 
     </div>
