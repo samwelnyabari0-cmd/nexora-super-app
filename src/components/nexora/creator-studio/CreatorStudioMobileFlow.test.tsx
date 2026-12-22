@@ -115,6 +115,24 @@ describe("NEXORA Spatial Forge", () => {
   });
 
 
+  it("renders a full-format media preview and a fixed action dock without requiring caption focus", () => {
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} contentType="reel" />);
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    const preview = container.querySelector(".nx-publish-preview-media") as HTMLElement;
+    expect(preview).toBeTruthy();
+    expect(preview.style.aspectRatio).toBe("9 / 16");
+    expect(screen.getByAltText("Full post preview")).toBeTruthy();
+    const dock = screen.getByTestId("creator-forge-action-dock");
+    expect(dock).toBeTruthy();
+    expect(dock.querySelector(".nx-dock-actions")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Save draft/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Publish post/ })).toBeTruthy();
+    const styles = container.querySelector("style")?.textContent ?? "";
+    expect(styles).toContain("position:fixed;left:0;right:0;bottom:0;z-index:70");
+    expect(styles).toContain("max-height:38dvh");
+  });
+
   it("shows production-backed destinations and explicit unavailable delivery controls", () => {
     const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
