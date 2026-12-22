@@ -481,7 +481,7 @@ const previewFilter =
         onCancel={() => void nav({ to: "/" })}
         advancedEditor={mediaFiles.length > 1 || (mediaFiles.length <= 1 && media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
           <>
-            {mediaFiles.length > 0 && <CreatorMediaCarouselEditor
+            {mediaFiles.length > 1 && <CreatorMediaCarouselEditor
               files={mediaFiles}
               tier={userPlan as "free" | "pro" | "studio"}
               maxSlides={userPlan === "studio" ? 30 : userPlan === "pro" ? 15 : 6}
