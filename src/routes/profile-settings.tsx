@@ -11,6 +11,7 @@ import { useSession } from "@/lib/session";
 import { useApp } from "@/features/core/store";
 import { normalizeEducationSkills } from "@/features/academy/educatorDirectory";
 import { goBackOrFallback } from "@/lib/navigation-history";
+import { NexoraAppearanceSettings } from "@/components/nexora/NexoraAppearanceSettings";
 
 export const Route = createFileRoute("/profile-settings")({
   head: () => ({ meta: [{ title: "Profile settings — NEXORA" }] }),
@@ -234,6 +235,8 @@ function ProfileSettings() {
         <label className="block space-y-1 text-sm font-medium">Handle<input value={handle} onChange={e=>setHandle(e.target.value.replace(/[^a-zA-Z0-9._@]/g,""))} maxLength={30} className="w-full rounded-xl border bg-background px-3 py-2 font-normal" /></label>
         <label className="block space-y-1 text-sm font-medium">Bio<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={160} rows={3} className="w-full rounded-xl border bg-background px-3 py-2 font-normal" /></label>
       </Panel>
+
+      <NexoraAppearanceSettings />
 
       <Panel className="space-y-3">
         <div className="flex items-center justify-between gap-3">

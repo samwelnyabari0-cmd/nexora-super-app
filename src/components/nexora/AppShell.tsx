@@ -49,6 +49,7 @@ import { useSession } from "@/lib/session";
 import { OfflinePackManager } from "./OfflinePackManager";
 import { flushOfflineMessages } from "@/lib/offline-messages";
 import { getQueuedMessages } from "@/lib/offline-storage";
+import { applyNexoraAppearance, readNexoraAppearance } from "@/lib/nexora-appearance";
 
 const nav = [
   // Core social destinations stay first so the mobile bar follows this same order.
@@ -94,6 +95,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { online, setOnline, relay, syncRelay, passport, conversations } = useApp();
   const { notices } = useWorkspace();
   const { user } = useSession();
+
+  useEffect(() => {
+    applyNexoraAppearance(readNexoraAppearance());
+    const syncAppearance = (event: StorageEvent) => {
+      if (event.key === "nexora_appearance") applyNexoraAppearance(readNexoraAppearance(), false);
+    };
+    window.addEventListener("storage", syncAppearance);
+    return () => window.removeEventListener("storage", syncAppearance);
+  }, []);
 
   // App-wide media lifecycle: pause videos when they scroll out of view,
   // the route changes, or the app is backgrounded/closed.
