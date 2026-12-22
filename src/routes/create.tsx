@@ -113,6 +113,7 @@ function Create() {
   const input = useRef<HTMLInputElement>(null);
   const publishFormRef = useRef<HTMLFormElement>(null);
   const publishSubmitButtonRef = useRef<HTMLButtonElement>(null);
+  const publishInFlightRef = useRef(false);
   const saveDraftButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const reactionCaption = window.sessionStorage.getItem("nexora:match-reaction-caption");
@@ -695,6 +696,8 @@ const previewFilter =
               void nav({ to: "/auth" });
               return;
             }
+            if (publishInFlightRef.current) return;
+            publishInFlightRef.current = true;
             setError("");
             setNote("");
             setUploadProgress(1);
@@ -1061,6 +1064,8 @@ const previewFilter =
               } else {
                 setError(publishFailure instanceof Error ? publishFailure.message : "Publishing failed unexpectedly. Please check your connection and try again.");
               }
+            } finally {
+              publishInFlightRef.current = false;
             }
           }}
         >

@@ -105,15 +105,20 @@ describe("NEXORA Spatial Forge", () => {
     const onPublish = vi.fn();
     render(<CreatorStudioMobileFlow {...(baseProps as any)} onSaveDraft={onSaveDraft} onPublish={onPublish} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onSaveDraft).toHaveBeenCalledOnce();
-
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
     fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Publish creation" }));
+    fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
+    expect(onSaveDraft).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: /Publish post/ }));
     expect(onPublish).toHaveBeenCalledOnce();
   });
 
+
+  it("shows the live upload percentage while a publish is in progress", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} uploadProgress={47} uploadStatus="Uploading media..." />);
+    expect(screen.getAllByText("47%").length).toBeGreaterThan(0);
+    expect(screen.getByRole("progressbar", { name: "Publishing progress" })).toHaveAttribute("aria-valuenow", "47");
+  });
 
   it("keeps the Matrix-to-Lens action disabled until content is selected", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} selectedMediaCount={0} media={undefined} />);
