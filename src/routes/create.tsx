@@ -406,6 +406,36 @@ function Create() {
     });
   };
 
+  const extractMotionAsReel = () => {
+    const motionFiles = mediaFiles.filter((file) => file.type.startsWith("video/"));
+    if (!motionFiles.length) {
+      setError("Add at least one video or Reel before extracting a Reel.");
+      return;
+    }
+    pickMedia(motionFiles, {
+      contentType: "reel",
+      tier: uploadTier,
+      setError,
+      setNote,
+      accept: (url, files, type, classification) => {
+        setMedia(url);
+        setOriginalMedia(url);
+        setMediaFiles(files);
+        setMediaType(type);
+        setMediaClassification({ ...classification, contentType: "reel" });
+        setContentType("reel");
+        setFrameRatio("9:16");
+        setFormat("portrait");
+        setSlideFrameRatios(files.map(() => "original"));
+        setSlideFocalPoints(files.map(() => ({ x: 50, y: 50 })));
+        setSlideZooms(files.map(() => 1));
+        setCoverSlideIndex(0);
+        setCover(null);
+        setNote(`Extracted ${files.length} motion clip(s) into a Reel composition. Photos remain in the original deck draft.`);
+      },
+    });
+  };
+
   const changeFrameRatio = (value: MediaFrameRatio) => {
     setFrameRatio(value);
     setFormat(value === "9:16" ? "portrait" : value === "16:9" ? "landscape" : value === "original" ? "landscape" : "square");
@@ -434,7 +464,7 @@ const previewFilter =
         drafts={drafts.map((item) => ({ id: item.id, caption: item.caption }))}
         onRestoreDraft={(draftId) => void restoreDraft(draftId)}
         onCapture={handleCapture} onCaptureError={setError} onUploadFiles={uploadSelectedFiles}
-        accept={accept} onAppendFiles={appendSelectedFiles} onNewComposition={reset}
+        accept={accept} onAppendFiles={appendSelectedFiles} onExtractReel={extractMotionAsReel} onNewComposition={reset}
         onRemoveMedia={() => {
           setMedia(undefined); setOriginalMedia(undefined); setMediaFiles([]); setMediaType(undefined); setCover(null);
           setContentType("post"); setMediaClassification({ contentType: "post", aspectRatio: null, durationSeconds: null });
