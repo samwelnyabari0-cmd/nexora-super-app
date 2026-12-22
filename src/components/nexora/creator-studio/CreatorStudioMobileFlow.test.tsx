@@ -344,7 +344,7 @@ describe("NEXORA Spatial Forge", () => {
     const styles = container.querySelector("style")?.textContent ?? "";
     expect(styles).toContain(".nx-publish-preview-fixed{flex:none");
     expect(styles).toContain(".nx-publish-details-scroll{min-height:0;flex:1;overflow-y:auto");
-    expect(styles).toContain("max-height:26dvh");
+    expect(styles).toContain("max-height:20dvh!important");
   });
 
 
