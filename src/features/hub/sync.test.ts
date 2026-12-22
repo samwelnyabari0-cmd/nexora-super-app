@@ -22,7 +22,7 @@ describe("sanitizeHub", () => {
       city: 7,
     });
     expect(clean).not.toBeNull();
-    expect(clean!.modules).toEqual(["tasks"]);
+    expect(clean!.modules).toEqual(["tasks", "bible"]);
     expect(clean!.tasks).toHaveLength(1);
     expect(clean!.tasks[0].text).toBe("ok");
     expect(clean!.notes).toEqual([]);
@@ -52,7 +52,7 @@ describe("resolveHub", () => {
     const res = resolveHub(local, cloud, 0);
     expect(res.winner).toBe("cloud");
     expect(res.data.tasks[0].text).toBe("from phone");
-    expect(res.data.modules).toEqual(["notes"]);
+    expect(res.data.modules).toEqual(["notes", "bible"]);
   });
 
   it("local wins when this device pushed after the cloud write", () => {
