@@ -12,7 +12,7 @@ import {
   Pencil,
   X,
   Sparkles,
-  BrainCircuit, BarChart3, Bookmark, CheckSquare, CircleHelp,
+  BrainCircuit, BarChart3, Bookmark, BookOpen, CheckSquare, CircleHelp,
   Clapperboard, Compass, GraduationCap, Handshake, MessageCircle, Phone,
   PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell, LayoutGrid,
   type LucideIcon,
