@@ -484,6 +484,7 @@ const previewFilter =
       <CreatorStudioMobileFlow
         userPlan={userPlan as "free" | "pro" | "studio"}
         media={media} mediaType={mediaType} mediaFiles={mediaFiles} selectedMediaCount={mediaFiles.length} frameRatio={frameRatio} onFrameRatioChange={changeFrameRatio}
+        slideFrameRatios={slideFrameRatios} slideFocalPoints={slideFocalPoints} slideZooms={slideZooms}
         filter={filter} onFilterChange={setFilter} filterIntensity={filterIntensity} onFilterIntensityChange={setFilterIntensity}
         previewFilter={previewFilter}
         contentType={contentType}
