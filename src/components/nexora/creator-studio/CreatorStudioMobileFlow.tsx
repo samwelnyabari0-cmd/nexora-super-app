@@ -234,6 +234,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             </div>
             <StudioCapture onCapture={props.onCapture} onError={props.onCaptureError} openRequest={cameraRequest} hiddenWhenIdle/>
             <div className="mt-2 flex gap-2 overflow-x-auto">{props.drafts.slice(0,4).map(draft=><button key={draft.id} type="button" onClick={()=>props.onRestoreDraft(draft.id)} className="nx-chip shrink-0">{draft.caption||"Untitled draft"}</button>)}</div>
+            {props.selectedMediaCount > 1 && props.advancedEditor && <div data-testid="native-mixed-media-carousel" className="mt-3 space-y-2"><div className="flex items-center justify-between"><b className="text-[10px] text-cyan-100">NEXORA mixed-media carousel</b><span className="text-[9px] text-cyan-300">{props.selectedMediaCount} slides · swipe to edit</span></div>{props.advancedEditor}</div>}
           </div>
         </section>}
 
