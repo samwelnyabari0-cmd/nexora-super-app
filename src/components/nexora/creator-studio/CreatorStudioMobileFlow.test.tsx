@@ -152,6 +152,6 @@ describe("NEXORA Spatial Forge", () => {
     expect(container.querySelector(".nx-card.overflow-y-auto")).toBeTruthy();
     expect(styles).toContain("height:clamp(180px,30dvh,280px)");
     expect(styles).toContain("max-height:40dvh;overflow-y:auto");
-    expect(styles).toContain("min-[420px]:grid-cols-2");
+    expect(container.innerHTML).toContain("min-[420px]:grid-cols-2");
   });
 });
