@@ -70,6 +70,29 @@ const formatTime = (value: number) => {
   return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
 };
 
+async function buildAudioWaveform(file: File): Promise<number[]> {
+  if (file.size > 40 * 1024 * 1024 || typeof AudioContext === "undefined") return [];
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(await file.arrayBuffer());
+    const channel = decoded.getChannelData(0);
+    const buckets = 56;
+    const peaks = Array.from({ length: buckets }, (_, index) => {
+      const start = Math.floor((index / buckets) * channel.length);
+      const end = Math.max(start + 1, Math.floor(((index + 1) / buckets) * channel.length));
+      let peak = 0;
+      for (let sample = start; sample < end; sample += 1)
+        peak = Math.max(peak, Math.abs(channel[sample]));
+      return Math.round(Math.min(1, peak) * 100) / 100;
+    });
+    return peaks;
+  } catch {
+    return [];
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+}
+
 function persistedProject(project: ChronoProject): ChronoProject {
   return {
     ...project,
@@ -420,9 +443,11 @@ export default function ChronoWorkspace() {
               media.onerror = () => resolve(5);
               media.src = src;
             });
+      const waveform = type === "audio" ? await buildAudioWaveform(file) : undefined;
       const clip: ChronoClip = {
         id,
         assetId,
+        waveform,
         type,
         src,
         name: file.name,
@@ -628,6 +653,57 @@ export default function ChronoWorkspace() {
       };
     });
     setSelectedClipId(id);
+  };
+
+  const addCaption = () => {
+    const id = uid();
+    const clip: ChronoClip = {
+      id,
+      type: "text",
+      src: "",
+      text: "Type your caption",
+      name: "Caption",
+      caption: true,
+      textStyle: {
+        fontSize: 26,
+        color: "#ffffff",
+        background: "rgba(0,0,0,0.72)",
+        align: "center",
+      },
+      start: playhead,
+      duration: 4,
+      trim: { start: 0, end: 4 },
+      filter: "original",
+      opacity: 1,
+    };
+    updateProject((current) => {
+      const existing = current.tracks.find((track) => track.type === "text");
+      if (existing)
+        return {
+          ...current,
+          tracks: current.tracks.map((track) =>
+            track.id === existing.id ? { ...track, clips: [...track.clips, clip] } : track,
+          ),
+          duration: Math.max(current.duration, playhead + 4),
+        };
+      return {
+        ...current,
+        tracks: [
+          ...current.tracks,
+          {
+            id: uid(),
+            type: "text",
+            name: "CAPTIONS",
+            order: current.tracks.length,
+            muted: false,
+            clips: [clip],
+          },
+        ],
+        duration: Math.max(current.duration, playhead + 4),
+      };
+    });
+    setSelectedClipId(id);
+    setNotice("Caption added to timeline");
   };
 
   const addTrack = (type: ChronoTrackType) =>
@@ -843,19 +919,21 @@ export default function ChronoWorkspace() {
     if (!selectedClip) return;
     const time = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
     const transform = selectedClip.transform ?? { scale: 1, rotation: 0, x: 0, y: 0 };
+    const values = {
+      opacity: selectedClip.opacity ?? 1,
+      scale: transform.scale,
+      rotation: transform.rotation,
+      x: transform.x,
+      y: transform.y,
+    } as const;
     const keyframes = (selectedClip.keyframes ?? []).filter(
-      (keyframe) =>
-        !(
-          Math.abs(keyframe.time - time) < 0.001 &&
-          (keyframe.property === "opacity" || keyframe.property === "scale")
-        ),
+      (keyframe) => !(Math.abs(keyframe.time - time) < 0.001 && keyframe.property in values),
     );
-    keyframes.push(
-      { time, property: "opacity", value: selectedClip.opacity ?? 1 },
-      { time, property: "scale", value: transform.scale },
-    );
+    for (const [property, value] of Object.entries(values)) {
+      keyframes.push({ time, property: property as keyof typeof values, value });
+    }
     updateClip(selectedClip.id, { keyframes });
-    setNotice("Opacity and scale keyframes added");
+    setNotice("Motion keyframes added at playhead");
   };
 
   return (
@@ -1122,9 +1200,12 @@ export default function ChronoWorkspace() {
           <div className="relative flex min-h-[300px] items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#03050a] p-3 sm:min-h-[420px]">
             {selectedClip?.type === "text" ? (
               <div
-                className="max-w-full rounded bg-black/20 px-5 py-3 text-center text-3xl font-black text-white"
+                className="max-w-full rounded px-5 py-3 font-black text-white"
                 style={{
-                  color: selectedClip.color ?? "#ffffff",
+                  color: selectedClip.textStyle?.color ?? selectedClip.color ?? "#ffffff",
+                  background: selectedClip.textStyle?.background ?? "rgba(0,0,0,0.2)",
+                  fontSize: (selectedClip.textStyle?.fontSize ?? 28) + "px",
+                  textAlign: selectedClip.textStyle?.align ?? "center",
                   opacity: selectedRenderState?.opacity,
                   transform:
                     "translate(" +
@@ -1276,6 +1357,14 @@ export default function ChronoWorkspace() {
               size="sm"
               variant="outline"
               className="h-8 border-white/10 text-[10px]"
+              onClick={addCaption}
+            >
+              <span className="mr-1 font-bold">CC</span>Caption
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-white/10 text-[10px]"
               onClick={addShape}
             >
               <Shapes className="mr-1 h-3.5 w-3.5" />
@@ -1406,11 +1495,27 @@ export default function ChronoWorkspace() {
                           }}
                         >
                           <span className="block truncate">
+                            {clip.caption ? "CC · " : ""}
                             {clip.name || clip.type.toUpperCase()}
                           </span>
-                          <span className="block text-[8px] opacity-60">
-                            {formatTime(clip.duration)}
-                          </span>
+                          {clip.type === "audio" && clip.waveform?.length ? (
+                            <span
+                              className="absolute inset-x-1 bottom-1 flex h-3 items-center gap-px overflow-hidden opacity-80"
+                              aria-label="Audio waveform"
+                            >
+                              {clip.waveform.map((peak, index) => (
+                                <span
+                                  key={index}
+                                  className="min-w-0 flex-1 rounded-full bg-cyan-200"
+                                  style={{ height: Math.max(2, peak * 12) + "px" }}
+                                />
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="block text-[8px] opacity-60">
+                              {formatTime(clip.duration)}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>
@@ -1568,7 +1673,7 @@ export default function ChronoWorkspace() {
                   onChange={(event) =>
                     updateClip(selectedClip.id, {
                       transition: {
-                        type: event.target.value as "none" | "crossfade",
+                        type: event.target.value as "none" | "crossfade" | "fade",
                         duration: selectedClip.transition?.duration ?? 0.6,
                       },
                     })
@@ -1577,8 +1682,30 @@ export default function ChronoWorkspace() {
                 >
                   <option value="none">None</option>
                   <option value="crossfade">Crossfade</option>
+                  <option value="fade">Fade in + out</option>
                 </select>
               </label>
+              {selectedClip.transition?.type && selectedClip.transition.type !== "none" && (
+                <label className="block text-[10px] text-slate-400">
+                  Transition duration · {(selectedClip.transition.duration ?? 0.6).toFixed(1)}s
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="2"
+                    step="0.1"
+                    value={selectedClip.transition.duration ?? 0.6}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        transition: {
+                          type: selectedClip.transition?.type ?? "none",
+                          duration: Number(event.target.value),
+                        },
+                      })
+                    }
+                    className="mt-2 w-full accent-cyan-300"
+                  />
+                </label>
+              )}
               {selectedClip.type === "overlay" && selectedClip.shape && (
                 <>
                   <label className="block text-[10px] text-slate-400">
@@ -1787,7 +1914,7 @@ export default function ChronoWorkspace() {
                 className="w-full border-white/10 text-[10px]"
                 onClick={setClipKeyframes}
               >
-                Set opacity + scale keyframe at playhead
+                Set motion keyframes at playhead
               </Button>
               <label className="block text-[10px] text-slate-400">
                 Opacity · {Math.round((selectedClip.opacity ?? 1) * 100)}%
@@ -1803,6 +1930,105 @@ export default function ChronoWorkspace() {
                   className="mt-2 w-full accent-cyan-300"
                 />
               </label>
+              {selectedClip.type === "audio" && (
+                <>
+                  <label className="block text-[10px] text-slate-400">
+                    Fade in · {(selectedClip.audioFadeIn ?? 0).toFixed(1)}s
+                    <input
+                      type="range"
+                      min="0"
+                      max={Math.min(8, selectedClip.duration / 2)}
+                      step="0.1"
+                      value={selectedClip.audioFadeIn ?? 0}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, { audioFadeIn: Number(event.target.value) })
+                      }
+                      className="mt-2 w-full accent-cyan-300"
+                    />
+                  </label>
+                  <label className="block text-[10px] text-slate-400">
+                    Fade out · {(selectedClip.audioFadeOut ?? 0).toFixed(1)}s
+                    <input
+                      type="range"
+                      min="0"
+                      max={Math.min(8, selectedClip.duration / 2)}
+                      step="0.1"
+                      value={selectedClip.audioFadeOut ?? 0}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, { audioFadeOut: Number(event.target.value) })
+                      }
+                      className="mt-2 w-full accent-cyan-300"
+                    />
+                  </label>
+                  <p className="text-[9px] text-slate-500">
+                    Waveform is generated from the imported audio when the browser can decode it.
+                  </p>
+                </>
+              )}
+              {selectedClip.type === "text" && (
+                <>
+                  <label className="block text-[10px] text-slate-400">
+                    Text size · {selectedClip.textStyle?.fontSize ?? 28}px
+                    <input
+                      type="range"
+                      min="12"
+                      max="72"
+                      step="1"
+                      value={selectedClip.textStyle?.fontSize ?? 28}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          textStyle: {
+                            fontSize: Number(event.target.value),
+                            color: selectedClip.textStyle?.color ?? "#ffffff",
+                            background: selectedClip.textStyle?.background ?? "transparent",
+                            align: selectedClip.textStyle?.align ?? "center",
+                          },
+                        })
+                      }
+                      className="mt-2 w-full accent-cyan-300"
+                    />
+                  </label>
+                  <label className="block text-[10px] text-slate-400">
+                    Text color
+                    <input
+                      type="color"
+                      value={selectedClip.textStyle?.color ?? "#ffffff"}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          textStyle: {
+                            fontSize: selectedClip.textStyle?.fontSize ?? 28,
+                            color: event.target.value,
+                            background: selectedClip.textStyle?.background ?? "transparent",
+                            align: selectedClip.textStyle?.align ?? "center",
+                          },
+                        })
+                      }
+                      className="mt-1 h-8 w-full rounded border border-white/10 bg-transparent"
+                    />
+                  </label>
+                  <label className="block text-[10px] text-slate-400">
+                    Text alignment
+                    <select
+                      value={selectedClip.textStyle?.align ?? "center"}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          textStyle: {
+                            fontSize: selectedClip.textStyle?.fontSize ?? 28,
+                            color: selectedClip.textStyle?.color ?? "#ffffff",
+                            background: selectedClip.textStyle?.background ?? "transparent",
+                            align: event.target.value as "left" | "center" | "right",
+                          },
+                        })
+                      }
+                      className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                    >
+                      <option value="left">Left</option>
+                      <option value="center">Center</option>
+                      <option value="right">Right</option>
+                    </select>
+                  </label>
+                </>
+              )}
               {selectedClip.type === "text" && (
                 <label className="block text-[10px] text-slate-400">
                   Title text

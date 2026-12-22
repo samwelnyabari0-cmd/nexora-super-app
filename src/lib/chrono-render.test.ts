@@ -37,6 +37,12 @@ describe("Chrono render metadata", () => {
           { time: 2, property: "opacity", value: 1 },
           { time: 0, property: "scale", value: 1 },
           { time: 2, property: "scale", value: 2 },
+          { time: 0, property: "rotation", value: 0 },
+          { time: 2, property: "rotation", value: 30 },
+          { time: 0, property: "x", value: 0 },
+          { time: 2, property: "x", value: 10 },
+          { time: 0, property: "y", value: 0 },
+          { time: 2, property: "y", value: -4 },
         ],
         transition: { type: "crossfade", duration: 2 },
       },
@@ -45,12 +51,22 @@ describe("Chrono render metadata", () => {
     expect(result.opacity).toBe(0.25);
     expect(result.scale).toBe(1.5);
     expect(result.rotation).toBe(15);
-    expect(result.x).toBe(2);
+    expect(result.x).toBe(5);
+    expect(result.y).toBe(-2);
   });
 
-  it("mixes audio fade envelopes with track mute and clip volume", () => {
-    const audio = { ...clip(), type: "audio" as const, effects: ["audio-fade-in"] };
-    expect(getChronoAudioGain(audio, 0.5)).toBeCloseTo(0.4);
-    expect(getChronoAudioGain(audio, 0.5, true)).toBe(0);
+  it("mixes configurable audio fade envelopes with track mute and clip volume", () => {
+    const audio = { ...clip(), type: "audio" as const, audioFadeIn: 2, audioFadeOut: 2 };
+    expect(getChronoAudioGain(audio, 1)).toBeCloseTo(0.4);
+    expect(getChronoAudioGain(audio, 4)).toBeCloseTo(0.4);
+    expect(getChronoAudioGain(audio, 1, true)).toBe(0);
+  });
+
+  it("fades a clip in and out when the fade transition is selected", () => {
+    const result = getChronoClipRenderState(
+      { ...clip(), transition: { type: "fade", duration: 1 } },
+      4.75,
+    );
+    expect(result.opacity).toBeCloseTo(0.25);
   });
 });

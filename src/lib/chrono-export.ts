@@ -396,21 +396,62 @@ export async function exportChronoTimeline(
             context.restore();
           } else if (clip.type === "text" && clip.text) {
             const renderState = getChronoClipRenderState(clip, localTime);
+            const style = clip.textStyle;
+            const fontSize = Math.round((style?.fontSize ?? 28) * (canvas.height / 420));
+            const maxWidth = canvas.width * 0.86;
+            const lines = clip.text.split(/\r?\n/).slice(0, 8);
+            const lineHeight = fontSize * 1.2;
+            const paddingX = fontSize * 0.45;
+            const paddingY = fontSize * 0.25;
             context.save();
             context.globalAlpha = renderState.opacity;
-            context.fillStyle = clip.color ?? "#ffffff";
-            context.textAlign = "center";
-            context.textBaseline = "middle";
             context.translate(
               canvas.width / 2 + (renderState.x / 100) * canvas.width,
               canvas.height / 2 + (renderState.y / 100) * canvas.height,
             );
             context.rotate((renderState.rotation * Math.PI) / 180);
             context.scale(renderState.scale, renderState.scale);
-            context.font = "bold " + Math.round(canvas.height * 0.055) + "px system-ui, sans-serif";
+            context.font = "bold " + fontSize + "px system-ui, sans-serif";
+            context.textAlign = style?.align ?? "center";
+            context.textBaseline = "middle";
+            const textX =
+              context.textAlign === "left"
+                ? -maxWidth / 2
+                : context.textAlign === "right"
+                  ? maxWidth / 2
+                  : 0;
+            const measuredWidth = Math.min(
+              maxWidth,
+              Math.max(...lines.map((line) => context.measureText(line).width), 0),
+            );
+            const boxWidth = Math.min(maxWidth, measuredWidth + paddingX * 2);
+            const boxX =
+              context.textAlign === "left"
+                ? -maxWidth / 2
+                : context.textAlign === "right"
+                  ? maxWidth / 2 - boxWidth
+                  : -boxWidth / 2;
+            const blockHeight = lines.length * lineHeight;
+            if (style?.background && style.background !== "transparent") {
+              context.fillStyle = style.background;
+              context.fillRect(
+                boxX,
+                -blockHeight / 2 - paddingY,
+                boxWidth,
+                blockHeight + paddingY * 2,
+              );
+            }
+            context.fillStyle = style?.color ?? clip.color ?? "#ffffff";
             context.shadowColor = "rgba(0,0,0,.8)";
             context.shadowBlur = 12;
-            context.fillText(clip.text, 0, 0, canvas.width * 0.86);
+            lines.forEach((line, index) => {
+              context.fillText(
+                line,
+                textX,
+                (index - (lines.length - 1) / 2) * lineHeight,
+                maxWidth,
+              );
+            });
             context.restore();
           }
         }
