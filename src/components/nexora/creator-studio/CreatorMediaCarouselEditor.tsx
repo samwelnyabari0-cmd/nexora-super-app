@@ -24,13 +24,22 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const [active, setActive] = useState(0);
   const replaceInput = useRef<HTMLInputElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
+  const scrollDeckTo = (index: number) => {
+    const deck = deckRef.current;
+    if (!deck) return;
+    const left = index * deck.clientWidth;
+    if (typeof deck.scrollTo === "function") deck.scrollTo({ left, behavior: "smooth" });
+    else deck.scrollLeft = left;
+  };
   const urls = useMemo(() => p.files.map((file) => URL.createObjectURL(file)), [p.files]);
   useEffect(() => () => urls.forEach(URL.revokeObjectURL), [urls]);
   useEffect(() => setActive((index) => Math.min(index, Math.max(0, p.files.length - 1))), [p.files.length]);
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck || !deck.clientWidth) return;
-    deck.scrollTo({ left: active * deck.clientWidth, behavior: "smooth" });
+    const left = active * deck.clientWidth;
+    if (typeof deck.scrollTo === "function") deck.scrollTo({ left, behavior: "smooth" });
+    else deck.scrollLeft = left;
   }, [active, p.files.length]);
   if (!p.files.length) return null;
 
@@ -118,7 +127,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
       </div>
       <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
         {p.files.map((item, index) => (
-          <button key={index} type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); if (deckRef.current) deckRef.current.scrollTo({ left: index * deckRef.current.clientWidth, behavior: "smooth" }); }} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
+          <button key={index} type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
             {item.type.startsWith("video/") ? <video src={urls[index]} muted className="h-full w-full object-cover" /> : <img src={urls[index]} alt={`Slide ${index + 1}`} className="h-full w-full object-cover" />}
             {p.coverIndex === index && <small className="absolute inset-x-0 bottom-0 bg-cyan-300 py-0.5 text-[7px] font-bold text-slate-950">COVER</small>}
           </button>
