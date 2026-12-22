@@ -64,13 +64,13 @@ const baseProps = {
 };
 
 describe("NEXORA Spatial Forge", () => {
-  it("moves through Media selection, Media editor and Publish Deck", () => {
+  it("moves through Media selection, Media editor and Review & publish", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     expect(screen.getByText(/Media selection/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
     expect(screen.getAllByText(/Media editor/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
-    expect(screen.getByText(/Publish Deck/)).toBeTruthy();
+    expect(screen.getByText(/Review & publish/)).toBeTruthy();
   });
 
   it("opens the Studio tab when a multi-item composition is ready", () => {
