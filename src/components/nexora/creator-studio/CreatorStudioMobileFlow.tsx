@@ -1,7 +1,7 @@
 import { CreatorPublishProgress } from "./CreatorPublishProgress";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Camera, ImagePlus, Plus, Sparkles, Upload, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon, ArrowLeft, ArrowRight } from "lucide-react";
+import { Camera, ImagePlus, Plus, Sparkles, Upload, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon, ArrowLeft, ArrowRight, Home, Clapperboard, MessageCircle, Wallet, Compass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudioCapture } from "@/components/nexora/StudioCapture";
 import type { MediaFrameRatio } from "@/lib/media-framing";
@@ -253,6 +253,30 @@ export default function CreatorStudioMobileFlow(props: Props) {
         <div className="flex gap-2 text-[9px] text-slate-400"><span>{step==="launch"?"01 / 03":step==="lens"?"02 / 03":"03 / 03"}</span><span>·</span><span>{props.selectedMediaCount>0?`${props.selectedMediaCount} item${props.selectedMediaCount===1?"":"s"} selected`:"No content selected"}</span></div>
         <div className="flex items-center gap-2"><button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid h-9 w-9 shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button><Button type="button" variant="ghost" size="sm" className="text-[10px]" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}>Save</Button><button type="button" aria-label={step==="launch"?"Move selected content from Matrix to Lens":step==="lens"?"Move to Publish Deck":"Publish creation"} className="nx-forward" disabled={step==="publish"?props.publishDisabled:step==="launch"&&props.selectedMediaCount<1} onClick={goNext}><span>{step==="launch"?"Move to Lens":step==="lens"?"Open Publish":"Publish"}</span>{step==="publish"?<Sparkles className="h-4 w-4"/>:<ArrowRight className="h-4 w-4"/>}</button></div>
       </footer>
+
+      <nav aria-label="NEXORA main navigation" className="nx-glass grid h-[58px] shrink-0 grid-cols-7 items-center border-t border-white/10 px-1 pb-[env(safe-area-inset-bottom)]">
+        <button type="button" onClick={() => void navigate({ to: "/" })} className="flex min-w-0 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold text-slate-400" aria-label="Home">
+          <Home className="h-[17px] w-[17px]" /><span>Home</span>
+        </button>
+        <button type="button" onClick={() => { if (props.selectedMediaCount > 0) setStep("lens"); }} disabled={props.selectedMediaCount < 1} className={`flex min-w-0 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold ${step === "lens" ? "text-cyan-300" : "text-slate-400"} disabled:opacity-30`} aria-label="Lens">
+          <Compass className="h-[17px] w-[17px]" /><span>Lens</span>
+        </button>
+        <button type="button" onClick={() => void navigate({ to: "/reels" })} className="flex min-w-0 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold text-slate-400" aria-label="Reels">
+          <Film className="h-[17px] w-[17px]" /><span>Reels</span>
+        </button>
+        <button type="button" onClick={() => setStep("launch")} className="mx-auto grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-pink-500 to-cyan-400 text-xl font-black text-white shadow-lg shadow-cyan-500/20" aria-label="Create">
+          <Plus className="h-5 w-5" />
+        </button>
+        <button type="button" onClick={() => void navigate({ to: "/videos" })} className="flex min-w-0 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold text-slate-400" aria-label="Videos">
+          <Clapperboard className="h-[17px] w-[17px]" /><span>Videos</span>
+        </button>
+        <button type="button" onClick={() => void navigate({ to: "/messages" })} className="flex min-w-0 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold text-slate-400" aria-label="Inbox">
+          <MessageCircle className="h-[17px] w-[17px]" /><span>Inbox</span>
+        </button>
+        <button type="button" onClick={() => void navigate({ to: "/wallet" })} className="flex min-w-0 flex-col items-center justify-center gap-0.5 text-[9px] font-semibold text-slate-400" aria-label="Vault">
+          <Wallet className="h-[17px] w-[17px]" /><span>Vault</span>
+        </button>
+      </nav>
     </div>
   );
 }
