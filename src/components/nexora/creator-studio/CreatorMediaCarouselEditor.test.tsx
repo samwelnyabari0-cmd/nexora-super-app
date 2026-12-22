@@ -1,12 +1,20 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreatorMediaCarouselEditor } from "./CreatorMediaCarouselEditor";
+
+vi.mock("@/components/nexora/AdvancedVideoStudioEditor", () => ({
+  default: (props: { onExported: (file: Blob) => void }) => (
+    <button type="button" data-testid="mock-advanced-video-editor" onClick={() => props.onExported(new Blob(["edited"], { type: "video/webm" }))}>
+      Export edited video
+    </button>
+  ),
+}));
 const makeFiles = () => [new Blob(["first"], { type: "image/png" }), new Blob(["second item"], { type: "video/mp4" })];
 const props = (files: Blob[]) => ({
   files, onFilesChange: vi.fn(), onReplaceFile: vi.fn(), onVideoCoverChange: vi.fn(), coverIndex: 0, onCoverIndexChange: vi.fn(),
   frameRatios: ["original", "original"] as any, onFrameRatiosChange: vi.fn(),
   focalPoints: [{x:50,y:50},{x:50,y:50}], onFocalPointsChange: vi.fn(),
-  zooms: [1,1], onZoomsChange: vi.fn(),
+  zooms: [1,1], onZoomsChange: vi.fn(), onVideoExported: vi.fn(),
 });
 describe("CreatorMediaCarouselEditor", () => {
   beforeEach(() => {
@@ -23,7 +31,17 @@ describe("CreatorMediaCarouselEditor", () => {
     expect(screen.getAllByTestId("spatial-slide")).toHaveLength(2);
     expect(screen.getAllByTestId("spatial-slide")[0]).toHaveStyle({ scrollSnapAlign: "start" });
   });
-  it("applies the selected output ratio and zoom to the slide preview", () => {
+  it("shows advanced video editing only when a video slide is active in a multi-item deck", () => {
+    const files = makeFiles();
+    const p = props(files);
+    render(<CreatorMediaCarouselEditor {...p} />);
+    expect(screen.queryByTestId("multi-video-advanced-editor")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select slide 2" }));
+    expect(screen.getByTestId("multi-video-advanced-editor")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Export edited video" }));
+    expect(p.onVideoExported).toHaveBeenCalledWith(expect.any(Blob), 1);
+  });
+    it("applies the selected output ratio and zoom to the slide preview", () => {
     const files = makeFiles(), p = props(files);
     const view = render(<CreatorMediaCarouselEditor {...p} />);
     fireEvent.change(screen.getByRole("combobox", { name: "Slide framing" }), { target: { value: "16:9" } });
