@@ -1,7 +1,7 @@
 import { CreatorPublishProgress } from "./CreatorPublishProgress";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Camera, ImagePlus, Plus, Sparkles, Upload, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon, ArrowLeft, ArrowRight } from "lucide-react";
+import { Camera, ImagePlus, Plus, Sparkles, Upload, Radio, Layers, WandSparkles, Megaphone, Film, Video, Image as ImageIcon, ArrowLeft, ArrowRight, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StudioCapture } from "@/components/nexora/StudioCapture";
 import type { MediaFrameRatio } from "@/lib/media-framing";
@@ -251,7 +251,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
       {props.uploadProgress!==null&&<div className="nx-glass shrink-0 px-3 pt-2"><CreatorPublishProgress progress={props.uploadProgress} status={props.uploadStatus||"Publishing content..."} className="border-white/10 bg-white/[0.04] text-white"/></div>}
       <footer className="nx-glass flex h-14 shrink-0 items-center justify-between gap-2 px-3 pb-[env(safe-area-inset-bottom)]">
         <div className="flex gap-2 text-[9px] text-slate-400"><span>{step==="launch"?"01 / 03":step==="lens"?"02 / 03":"03 / 03"}</span><span>·</span><span>{props.selectedMediaCount>0?`${props.selectedMediaCount} item${props.selectedMediaCount===1?"":"s"} selected`:"No content selected"}</span></div>
-        <div className="flex items-center gap-2"><button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid h-9 w-9 shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button><Button type="button" variant="ghost" size="sm" className="text-[10px]" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}>Save</Button><button type="button" aria-label={step==="launch"?"Move selected content from Matrix to Lens":step==="lens"?"Move to Publish Deck":"Publish creation"} className="nx-forward" disabled={step==="publish"?props.publishDisabled:step==="launch"&&props.selectedMediaCount<1} onClick={goNext}><span>{step==="launch"?"Move to Lens":step==="lens"?"Open Publish":"Publish"}</span>{step==="publish"?<Sparkles className="h-4 w-4"/>:<ArrowRight className="h-4 w-4"/>}</button></div>
+        <div className="flex min-w-0 items-center gap-1.5"><button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid h-9 w-9 shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button>{step==="publish"?<><Button type="button" variant="outline" size="sm" className="h-9 gap-1 px-2 text-[10px]" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}><Save className="h-3.5 w-3.5"/>Save draft</Button><Button type="button" size="sm" className="h-9 gap-1 px-2 text-[10px]" onClick={props.onPublish} disabled={props.publishDisabled}><Send className="h-3.5 w-3.5"/>Publish post</Button></>:<button type="button" aria-label={step==="launch"?"Move selected content from Matrix to Lens":"Move to Publish Deck"} className="nx-forward" disabled={step==="launch"&&props.selectedMediaCount<1} onClick={goNext}><span>{step==="launch"?"Move to Lens":"Open Publish"}</span><ArrowRight className="h-4 w-4"/></button>}</div>
       </footer>
 
     </div>
