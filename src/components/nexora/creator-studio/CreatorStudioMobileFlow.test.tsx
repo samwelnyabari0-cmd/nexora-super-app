@@ -73,6 +73,13 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByText(/Review & publish/)).toBeTruthy();
   });
 
+  it("shows the mixed-media carousel during initial media selection", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} selectedMediaCount={3} advancedEditor={<div data-testid="mixed-media-carousel">Mixed media carousel</div>} />);
+    expect(screen.getByTestId("mixed-media-carousel")).toBeTruthy();
+    expect(screen.getByText(/Select media/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Continue to edit/ })).toBeEnabled();
+  });
+
   it("opens the Studio tab when a multi-item composition is ready", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} advancedEditor={<div>Carousel composition controls</div>} />);
     fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
