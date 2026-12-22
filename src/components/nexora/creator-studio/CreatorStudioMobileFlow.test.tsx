@@ -323,7 +323,7 @@ describe("NEXORA Spatial Forge", () => {
     expect(container.querySelector(".nx-stage-one-storage-card")).toBeNull();
     expect(container.querySelector(".nx-stage-one-preview img")?.className).toContain("object-cover");
     expect(screen.getByRole("button", { name: "Cam" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Vault" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Vault/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Multi" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "+ Draft" })).toBeTruthy();
     expect(container.querySelectorAll(".nx-stage-one-draft-chip")).toHaveLength(2);
