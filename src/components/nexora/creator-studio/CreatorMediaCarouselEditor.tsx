@@ -3,6 +3,7 @@ import type { MediaFrameRatio } from "@/lib/media-framing";
 import type { ContentType } from "@/lib/post-types";
 import { CoverPicker } from "@/components/nexora/src/components/nexora/src/components/nexora/CoverPicker";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
+import { CreatorForgeTimeline } from "./CreatorForgeTimeline";
 
 type Props = {
   files: Blob[];
@@ -158,6 +159,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
           </div>
         ))}
       </div>
+      <CreatorForgeTimeline files={p.files} activeIndex={active} onSelect={(index) => { setActive(index); scrollDeckTo(index); }} onMove={(index, delta) => { if (index === active) move(delta); }} />
       {motionSlides.length > 1 && <section data-testid="chrono-suite-timeline" aria-label="Chrono Suite multi-video timeline" className="mb-2 rounded-lg border border-violet-300/25 bg-violet-950/20 p-2">
         <div className="mb-1 flex items-center justify-between gap-2">
           <button type="button" aria-expanded={chronoOpen} onClick={() => setChronoOpen((value) => !value)} className="text-left text-[9px] font-black tracking-wider text-violet-100">CHRONO SUITE · {motionSlides.length} MOTION TRACKS {chronoOpen ? "▾" : "▸"}</button>
