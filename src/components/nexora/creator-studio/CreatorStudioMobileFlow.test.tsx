@@ -21,6 +21,7 @@ const baseProps = {
   userPlan: "free",
   media: "blob:test-image",
   mediaType: "image/png",
+  selectedMediaCount: 1,
   frameRatio: "1:1",
   onFrameRatioChange: vi.fn(),
   filter: "original",
@@ -66,22 +67,22 @@ describe("NEXORA Spatial Forge", () => {
   it("moves through Launch Matrix, Lens Canvas and Publish Deck", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
     expect(screen.getAllByText(/Lens Canvas/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
 
   it("opens the Studio tab when a multi-item composition is ready", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} advancedEditor={<div>Carousel composition controls</div>} />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
     expect(screen.getByText("Carousel composition controls")).toBeTruthy();
   });
 
   it("shows an Add slide action in Lens for a single-item composition", () => {
     const onAppendFiles = vi.fn();
     render(<CreatorStudioMobileFlow {...(baseProps as any)} onAppendFiles={onAppendFiles} advancedEditor={<div>Carousel editor · 1 slide</div>} />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
     expect(screen.getByText("Carousel editor · 1 slide")).toBeTruthy();
     const addSlide = screen.getByRole("button", { name: /Add slide/ });
     expect(addSlide).toBeTruthy();
@@ -107,10 +108,24 @@ describe("NEXORA Spatial Forge", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSaveDraft).toHaveBeenCalledOnce();
 
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     fireEvent.click(screen.getByRole("button", { name: "Publish creation" }));
     expect(onPublish).toHaveBeenCalledOnce();
+  });
+
+
+  it("keeps the Matrix-to-Lens action disabled until content is selected", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} selectedMediaCount={0} media={undefined} />);
+    expect(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Select content for Lens/ })).toBeTruthy();
+  });
+
+  it("places previous and forward navigation controls in the bottom footer", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
+    expect(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    expect(screen.getByRole("button", { name: "Previous stage" })).toBeTruthy();
   });
 
   it("allows one collaborator on the Free tier and rejects a second", () => {
@@ -120,8 +135,8 @@ describe("NEXORA Spatial Forge", () => {
       return <CreatorStudioMobileFlow {...(baseProps as any)} selectedCollaboratorIds={selectedCollaboratorIds} onCollaboratorsChange={(ids: string[]) => { onCollaboratorsChange(ids); setSelectedCollaboratorIds(ids); }} />;
     }
     render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Open Lens Canvas|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     fireEvent.click(screen.getByText("＋ Collaborators"));
     fireEvent.click(screen.getByRole("button", { name: "Add test collaborator" }));
     expect(onCollaboratorsChange).toHaveBeenCalledWith(["collaborator-1"]);

@@ -422,7 +422,7 @@ const previewFilter =
     <>
       <CreatorStudioMobileFlow
         userPlan={userPlan as "free" | "pro" | "studio"}
-        media={media} mediaType={mediaType} frameRatio={frameRatio} onFrameRatioChange={changeFrameRatio}
+        media={media} mediaType={mediaType} selectedMediaCount={mediaFiles.length} frameRatio={frameRatio} onFrameRatioChange={changeFrameRatio}
         filter={filter} onFilterChange={setFilter} filterIntensity={filterIntensity} onFilterIntensityChange={setFilterIntensity}
         previewFilter={previewFilter}
         contentType={contentType}
@@ -443,7 +443,7 @@ const previewFilter =
         shareToAcademicHub={shareToAcademicHub} onShareToAcademicHubChange={setShareToAcademicHub}
         uploadLimits={`${uploadTier.replaceAll("_", " ")} plan: up to ${DAILY_MEDIA_UPLOAD_LIMITS[uploadTier]} media files per day (carousel files count individually). Format limits: ${uploadLimits.short === Infinity ? "unlimited" : uploadLimits.short} Reels, ${uploadLimits.feed === Infinity ? "unlimited" : uploadLimits.feed} feed posts, ${uploadLimits.long_form === Infinity ? "unlimited" : uploadLimits.long_form} long-form videos. Maximum combined upload size: ${uploadLimits.maxBytes >= 1024 ** 3 ? `${uploadLimits.maxBytes / 1024 ** 3} GB` : `${uploadLimits.maxBytes / 1024 ** 2} MB`}. Storage: ${storageLabel}.${storageWarning ? ` ${storageWarning}` : ""}`}
         error={error} note={note} uploadProgress={uploadProgress} uploadStatus={uploadStatus}
-        publishDisabled={!caption.trim() || !isCaptionWithinLimit(caption) || !isCaptionWithinHashtagLimit(caption) || queued || uploadProgress !== null}
+        publishDisabled={!caption.trim() || mediaFiles.length === 0 || !isCaptionWithinLimit(caption) || !isCaptionWithinHashtagLimit(caption) || queued || uploadProgress !== null}
         saveDraftDisabled={(!caption.trim() && !media) || queued || savingDraft}
         onPublish={() => triggerCreatorPublish(publishSubmitButtonRef.current, publishFormRef.current)}
         onSaveDraft={() => saveDraftButtonRef.current?.click()}
@@ -683,6 +683,7 @@ const previewFilter =
           onSubmit={async (e) => {
             e.preventDefault();
             if (!caption.trim() || queued) return;
+            if (mediaFiles.length === 0) { setError("Select at least one photo or video from Launch Matrix before publishing."); return; }
             if (!isCaptionWithinLimit(caption)) { setError("Captions can contain up to 2,200 characters."); return; }
             if (!isCaptionWithinHashtagLimit(caption)) { setError("Use no more than 5 hashtags in a caption."); return; }
             if (isMatchReaction && (!mediaType?.startsWith("video/") || mediaClassification.durationSeconds === null || mediaClassification.durationSeconds > 15)) {
