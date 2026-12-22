@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { triggerCreatorPublish } from "./triggerCreatorPublish";
 
 describe("triggerCreatorPublish", () => {
-  it("clicks the real enabled submit button so the form submit handler runs", () => {
-    const click = vi.fn();
-    const form = { requestSubmit: vi.fn() } as unknown as HTMLFormElement;
-    triggerCreatorPublish({ disabled: false, click } as unknown as HTMLButtonElement, form);
-    expect(click).toHaveBeenCalledOnce();
-    expect(form.requestSubmit).not.toHaveBeenCalled();
+  it("submits the actual form with the enabled submit button", () => {
+    const requestSubmit = vi.fn();
+    const button = { disabled: false } as HTMLButtonElement;
+    const form = { requestSubmit } as unknown as HTMLFormElement;
+    triggerCreatorPublish(button, form);
+    expect(requestSubmit).toHaveBeenCalledOnce();
+    expect(requestSubmit).toHaveBeenCalledWith(button);
   });
 
   it("falls back to form requestSubmit when the submit button is unavailable", () => {
