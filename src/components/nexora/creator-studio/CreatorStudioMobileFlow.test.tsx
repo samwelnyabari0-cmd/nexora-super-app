@@ -171,7 +171,38 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByRole("button", { name: /Publish post/ })).toBeTruthy();
     const styles = container.querySelector("style")?.textContent ?? "";
     expect(styles).toContain("position:fixed;left:0;right:0;bottom:0;z-index:70");
-    expect(styles).toContain("max-height:38dvh");
+    expect(styles).toContain("scroll-snap-type:x mandatory");
+    expect(styles).toContain("object-fit:cover");
+  });
+
+  it("inherits the Stage 02 cover crop and renders a swipeable review deck with destination previews", () => {
+    const mediaFiles = [
+      new File(["cover"], "cover.jpg", { type: "image/jpeg" }),
+      new File(["slide"], "slide.jpg", { type: "image/jpeg" }),
+    ];
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} mediaFiles={mediaFiles} selectedMediaCount={2} frameRatio="1:1" slideFrameRatios={["4:5", "16:9"]} slideFocalPoints={[{ x: 50, y: 50 }, { x: 42, y: 63 }]} slideZooms={[1.2, 1.5]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
+    const viewport = screen.getByTestId("review-deck-viewport");
+    expect(viewport).toHaveStyle({ aspectRatio: "4 / 5" });
+    expect(screen.getAllByTestId("review-deck-slide")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Select review slide 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Go to slide 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Go to slide 2" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Feed" }));
+    expect(viewport).toHaveStyle({ aspectRatio: "4 / 5" });
+    fireEvent.click(screen.getByRole("button", { name: "Reel" }));
+    expect(viewport).toHaveStyle({ aspectRatio: "9 / 16" });
+    expect(container.querySelector(".nx-review-surface-switch")).toBeTruthy();
+  });
+
+  it("marks a one-word caption valid in pre-flight diagnostics", () => {
+    const { rerender } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="" />);
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
+    expect(screen.getByRole("button", { name: "○ Caption" })).toBeTruthy();
+    rerender(<CreatorStudioMobileFlow {...(baseProps as any)} caption="Ready" />);
+    expect(screen.getByRole("button", { name: "✓ Caption" })).toBeTruthy();
   });
 
   it("shows production-backed destinations and explicit unavailable delivery controls", () => {
