@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MediaFrameRatio } from "@/lib/media-framing";
 import { CoverPicker } from "@/components/nexora/src/components/nexora/src/components/nexora/CoverPicker";
+import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
 
 type Props = {
   files: Blob[];
@@ -15,6 +16,7 @@ type Props = {
   onFocalPointsChange: (points: { x: number; y: number }[]) => void;
   zooms: number[];
   onZoomsChange: (zooms: number[]) => void;
+  onVideoExported?: (file: Blob, index: number) => void;
 };
 
 const ratios: MediaFrameRatio[] = ["original", "1:1", "4:5", "16:9"];
@@ -169,6 +171,15 @@ export function CreatorMediaCarouselEditor(p: Props) {
         <button type="button" aria-label="Duplicate slide" onClick={duplicate} className="rounded-lg border border-white/10 p-1.5 text-xs">＋</button>
         <button type="button" aria-label="Remove slide" disabled={p.files.length === 1} onClick={remove} className="rounded-lg border border-white/10 p-1.5 text-xs disabled:opacity-30">×</button>
       </div>
+      {p.files.length > 1 && isVideo && p.onVideoExported && (
+        <div data-testid="multi-video-advanced-editor" className="mt-3 space-y-2 rounded-xl border border-violet-300/25 bg-violet-950/20 p-2">
+          <div className="flex items-center justify-between gap-2">
+            <b className="text-[10px] text-violet-100">Advanced video studio · slide {active + 1}</b>
+            <span className="text-[8px] text-cyan-200">TRIM · FILTERS · AUDIO · BRANDING</span>
+          </div>
+          <AdvancedVideoStudioEditor key={url} videoSrc={url} onExported={(editedFile) => p.onVideoExported?.(editedFile, active)} />
+        </div>
+      )}
     </section>
   );
 }
