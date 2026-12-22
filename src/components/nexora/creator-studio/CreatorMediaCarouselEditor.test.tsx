@@ -41,7 +41,19 @@ describe("CreatorMediaCarouselEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export edited video" }));
     expect(p.onVideoExported).toHaveBeenCalledWith(expect.any(Blob), 1);
   });
-    it("applies the selected output ratio and zoom to the slide preview", () => {
+    it("shows a selectable Chrono Suite track for every motion clip in a multi-video deck", () => {
+    const files = [
+      new Blob(["image"], { type: "image/png" }),
+      new Blob(["video one"], { type: "video/mp4" }),
+      new Blob(["video two"], { type: "video/webm" }),
+    ];
+    render(<CreatorMediaCarouselEditor {...props(files)} />);
+    expect(screen.getByTestId("chrono-suite-timeline")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Select Chrono track 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Select Chrono track 2" })).toBeTruthy();
+  });
+
+  it("applies the selected output ratio and zoom to the slide preview", () => {
     const files = makeFiles(), p = props(files);
     const view = render(<CreatorMediaCarouselEditor {...p} />);
     fireEvent.change(screen.getByRole("combobox", { name: "Slide framing" }), { target: { value: "16:9" } });
