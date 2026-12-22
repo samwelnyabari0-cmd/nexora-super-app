@@ -33,6 +33,7 @@ type Props = {
   publishDisabled: boolean; saveDraftDisabled: boolean;
   onPublish: () => void; onSaveDraft: () => void; onCancel: () => void;
   advancedEditor?: ReactNode;
+  onExtractReel?: () => void;
 };
 
 const FRAME_OPTIONS: { value: MediaFrameRatio; label: string }[] = [
@@ -67,6 +68,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [activeDiagnostic, setActiveDiagnostic] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string>("Not saved yet");
+  const [intakeNotice, setIntakeNotice] = useState("");
   const [previewMediaUrls, setPreviewMediaUrls] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -171,7 +173,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         .nx-bracket{position:absolute;width:18px;height:18px;border-color:rgba(34,211,238,.8);border-style:solid;z-index:3;pointer-events:none}
         .nx-bracket.tl{top:13px;left:13px;border-width:1px 0 0 1px}.nx-bracket.tr{top:13px;right:13px;border-width:1px 1px 0 0}.nx-bracket.bl{bottom:13px;left:13px;border-width:0 0 1px 1px}.nx-bracket.br{bottom:13px;right:13px;border-width:0 1px 1px 0}
         .nx-forge input[type=range]{width:100%;accent-color:var(--nx-cyan)}.nx-forge textarea,.nx-forge input[type=text]{background:rgba(255,255,255,.045);border:1px solid var(--nx-line);border-radius:11px;padding:9px;color:#eef2ff;width:100%;outline:none}
-        .nx-aurora{border:1px solid transparent;background:linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,conic-gradient(from var(--nx-angle,0deg),#22d3ee,#8b5cf6,#ec4899,#22d3ee) border-box}
+        .nx-aurora{border:1px solid transparent;background:linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,conic-gradient(from var(--nx-angle,0deg),#22d3ee,#8b5cf6,#ec4899,#22d3ee) border-box}.nx-deck-resolver{height:42px;min-height:42px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;box-shadow:0 0 18px rgba(34,211,238,.08)}.nx-deck-resolver::-webkit-scrollbar{display:none}
         .nx-forge .nx-scroll{min-height:0;overflow:hidden;scrollbar-width:none}.nx-forge main{overscroll-behavior:none}.nx-forge main>section{min-height:0;overflow:hidden}.nx-forge .nx-step-rail:after{content:"";position:absolute;left:8%;right:8%;bottom:-3px;height:2px;border-radius:99px;background:linear-gradient(90deg,#8b5cf6,#22d3ee,#ec4899);opacity:.7;filter:drop-shadow(0 0 5px rgba(34,211,238,.65));pointer-events:none}.nx-forge .nx-publish-layout{min-height:0;overflow:hidden}.nx-forge .nx-publish-options{flex:1 1 auto}
         .nx-forge .nx-lens-tools{max-height:35dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(34,211,238,.35) transparent}
         .nx-forge .nx-lens-tools::-webkit-scrollbar{width:4px}.nx-forge .nx-lens-tools::-webkit-scrollbar-thumb{background:rgba(34,211,238,.35);border-radius:8px}
@@ -216,7 +218,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             {(["launch","lens","publish"] as Step[]).map((item,index)=><button key={item} type="button" onClick={()=>setStep(item)} disabled={item!=="launch"&&props.selectedMediaCount<1} className={"rounded-xl border px-1.5 py-1.5 text-[10px] font-semibold disabled:opacity-30 "+(step===item?"border-cyan-300/60 bg-cyan-300/10 text-cyan-200":"border-white/10 bg-white/[.03] text-slate-500")}>{String(index+1).padStart(2,"0")} · {item==="launch"?"Media":item==="lens"?"Edit":"Review"}</button>)}
           </div>
         </div>
-        <input ref={fileInput} type="file" accept="image/*,video/*" multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length){if(step==="lens"||props.selectedMediaCount>0)props.onAppendFiles(files);else props.onUploadFiles(files);}}}/>
+        <input ref={fileInput} type="file" accept="image/*,video/*" multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(!files.length)return;const remaining=Math.max(0,deckLimit-props.selectedMediaCount);if(files.length>remaining)setIntakeNotice(`${props.userPlan.toUpperCase()} decks allow ${deckLimit} items. Added the first ${remaining} available item(s).`);else setIntakeNotice("");const accepted=files.slice(0,remaining);if(!accepted.length)return;if(step==="lens"||props.selectedMediaCount>0)props.onAppendFiles(accepted);else props.onUploadFiles(accepted);}}/>
 
         {step === "launch" && <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
           <div className="flex items-center justify-between"><div><p className="text-sm font-bold">Select your media</p><p className="text-[10px] text-slate-400">Post formats · More formats</p></div><span className="text-[9px] text-cyan-300">CREATE</span></div>
@@ -229,13 +231,13 @@ export default function CreatorStudioMobileFlow(props: Props) {
             <div className="min-w-0 flex-1"><p className="text-[11px] font-semibold">Storage & upload limits</p><p className="text-[9px] text-slate-400">Your active plan limits · tap to review</p></div><span className="rounded-full bg-cyan-300/10 px-2 py-1 text-[9px] text-cyan-200">LIVE</span>
           </div>
           <div className="nx-card min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-            {hasHybridDeck && <div data-testid="aurora-deck-resolver" className="nx-aurora mb-2 flex flex-wrap items-center gap-1.5 rounded-xl p-2">
+            {hasHybridDeck && <div data-testid="aurora-deck-resolver" className="nx-aurora nx-deck-resolver mb-2 flex items-center gap-1.5 rounded-xl px-2">
               <span className="text-[9px] font-black tracking-[.12em] text-cyan-100">AURORA DECK</span>
               {intakeImageCount > 0 && <span className="rounded-full border border-cyan-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-cyan-100">{intakeImageCount} IMG</span>}
               {intakeVideoCount > 0 && <span className="rounded-full border border-violet-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-violet-100">{intakeVideoCount} VID</span>}
-              {props.contentType === "reel" && <span className="rounded-full border border-pink-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-pink-100">REEL MODE</span>}
+              {intakeVideoCount > 0 && props.contentType === "reel" && <span className="rounded-full border border-pink-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-pink-100">RL</span>}
               <span className="ml-auto text-[9px] font-semibold tabular-nums text-slate-300">{props.selectedMediaCount}/{deckLimit} {planCaps.label}</span>
-              <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[9px] font-black tracking-wide text-cyan-200">DECK READY</span>
+              <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[9px] font-black tracking-wide text-cyan-200">◉ DECK READY</span>
               {hasChronoSuite && <button type="button" className="nx-chip border-violet-300/40 text-violet-100" onClick={()=>{setStep("lens");setTab("studio");}}>Chrono Suite · {intakeVideoCount} tracks</button>}
               <button type="button" className="nx-chip border-cyan-300/40 text-cyan-100" onClick={()=>{setStep("lens");setTab("studio");}}>Send to Forge →</button>
             </div>}
