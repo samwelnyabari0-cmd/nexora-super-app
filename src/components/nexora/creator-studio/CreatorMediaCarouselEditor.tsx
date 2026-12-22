@@ -17,6 +17,9 @@ type Props = {
   zooms: number[];
   onZoomsChange: (zooms: number[]) => void;
   onVideoExported?: (file: Blob, index: number) => void;
+  tier?: "free" | "pro" | "studio";
+  maxSlides?: number;
+  onExtractReel?: () => void;
 };
 
 const ratios: MediaFrameRatio[] = ["original", "1:1", "4:5", "16:9"];
@@ -24,6 +27,11 @@ const ratioValue = (ratio: MediaFrameRatio) => ratio === "original" ? "4 / 5" : 
 
 export function CreatorMediaCarouselEditor(p: Props) {
   const [active, setActive] = useState(0);
+  const [chronoOpen, setChronoOpen] = useState(true);
+  const [beatSnap, setBeatSnap] = useState(false);
+  const [transition, setTransition] = useState<"Cut" | "Crossfade" | "Seam bridge">("Crossfade");
+  const [duckMusic, setDuckMusic] = useState(true);
+  const [durations, setDurations] = useState<Record<number, number>>({});
   const replaceInput = useRef<HTMLInputElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const scrollDeckTo = (index: number) => {
@@ -79,7 +87,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
     const frames = [...p.frameRatios];
     const points = [...p.focalPoints];
     const zooms = [...p.zooms];
-    files.splice(active + 1, 0, files[active]);
+    if (p.files.length >= maxSlides) return;\n    files.splice(active + 1, 0, files[active]);
     frames.splice(active + 1, 0, frames[active] ?? "original");
     points.splice(active + 1, 0, points[active] ?? { x: 50, y: 50 });
     zooms.splice(active + 1, 0, zooms[active] ?? 1);
@@ -98,6 +106,10 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const zoom = p.zooms[active] ?? 1;
   const isVideo = file.type.startsWith("video/");
   const motionSlides = p.files.map((item, index) => ({ item, index })).filter(({ item }) => item.type.startsWith("video/"));
+  const tier = p.tier ?? "free";
+  const maxSlides = p.maxSlides ?? (tier === "studio" ? 30 : tier === "pro" ? 15 : 6);
+  const labelFor = (item: Blob) => item.type.startsWith("video/") ? "VID" : "IMG";
+  const durationLabel = (index: number) => durations[index] ? `${durations[index].toFixed(1)}s` : labelFor(p.files[index]);
 
   return (
     <section aria-label="Mixed media carousel editor" className="rounded-xl border border-cyan-300/20 bg-slate-950/60 p-2.5 text-white">
@@ -121,8 +133,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
       >
         {p.files.map((item, index) => (
           <article key={index} data-testid="spatial-slide" aria-label={`Slide ${index + 1}${p.coverIndex === index ? ", post cover" : ""}`} className="relative flex h-28 min-w-full snap-start items-center justify-center overflow-hidden rounded-lg bg-slate-950" style={{ scrollSnapAlign: "start" }}>
-            {item.type.startsWith("video/") ? <video src={urls[index]} muted playsInline preload="metadata" className="h-full w-full object-contain" /> : <img src={urls[index]} alt={`Spatial slide ${index + 1}`} className="h-full w-full object-contain" /> }
-            <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/65 px-2 py-1 text-[9px] font-semibold text-white">{String(index + 1).padStart(2, "0")} / {String(p.files.length).padStart(2, "0")}</span>
+            {item.type.startsWith("video/") ? <video src={urls[index]} muted playsInline preload="metadata" onLoadedMetadata={(event) => setDurations((current) => ({ ...current, [index]: event.currentTarget.duration }))} className="h-full w-full object-contain" /> : <img src={urls[index]} alt={`Spatial slide ${index + 1}`} className="h-full w-full object-contain" /> }
+            <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/65 px-2 py-1 text-[9px] font-semibold text-white">{String(index + 1).padStart(2, "0")} / {String(p.files.length).padStart(2, "0")} · {labelFor(item)}</span>\n            <span className="absolute right-2 top-2 rounded-full bg-black/70 px-1.5 py-1 text-[8px] font-bold text-cyan-100">{durationLabel(index)}</span>
             {p.coverIndex === index && <span className="absolute bottom-2 left-2 rounded-full bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950">COVER LOCK</span>}
             <span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2 py-1 text-[8px] text-cyan-100">SAFE-ZONE FRAME</span>
           </article>
@@ -132,7 +144,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
         {p.files.map((item, index) => (
           <button key={index} type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
             {item.type.startsWith("video/") ? <video src={urls[index]} muted className="h-full w-full object-cover" /> : <img src={urls[index]} alt={`Slide ${index + 1}`} className="h-full w-full object-cover" />}
-            <small className="absolute left-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-black text-cyan-100">{item.type.startsWith("video/") ? "VID" : "IMG"}</small>
+            <small className="absolute left-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-black text-cyan-100">{p.contentType === "reel" && item.type.startsWith("video/") ? "RL" : labelFor(item)}</small>\n            <small className="absolute right-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-bold text-white">{durationLabel(index)}</small>
             {p.coverIndex === index && <small className="absolute inset-x-0 bottom-0 bg-cyan-300 py-0.5 text-[7px] font-bold text-slate-950">COVER</small>}
           </button>
         ))}
