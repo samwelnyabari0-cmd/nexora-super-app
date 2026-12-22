@@ -112,7 +112,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const tier = p.tier ?? "free";
   const maxSlides = p.maxSlides ?? (tier === "studio" ? 30 : tier === "pro" ? 15 : 6);
   const labelFor = (item: Blob) => item.type.startsWith("video/") ? "VID" : "IMG";
-  const durationLabel = (index: number) => durations[index] ? `${durations[index].toFixed(1)}s` : labelFor(p.files[index]);
+  const durationLabel = (index: number) => p.files[index].type.startsWith("video/") ? (durations[index] ? `${durations[index].toFixed(1)}s` : "VIDEO") : (p.frameRatios[index] && p.frameRatios[index] !== "original" ? p.frameRatios[index] : "AUTO");
 
   return (
     <section aria-label="Mixed media carousel editor" className="rounded-xl border border-cyan-300/20 bg-slate-950/60 p-2.5 text-white">
@@ -181,10 +181,12 @@ export function CreatorMediaCarouselEditor(p: Props) {
       </section>}
 
       <div className="grid grid-cols-[minmax(76px,.62fr)_minmax(0,1.38fr)] items-start gap-2">
-        <div data-testid="slide-preview-frame" className="w-full overflow-hidden rounded-lg border border-white/10 bg-black" style={{ aspectRatio: ratioValue(frameRatio), maxHeight: 138 }}>
+        <div data-testid="slide-preview-frame" className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-black" style={{ aspectRatio: ratioValue(frameRatio), maxHeight: 138 }}>
           {isVideo
             ? <video src={url} controls muted playsInline className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")" }} />
             : <img src={url} alt="Slide preview" className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")" }} />}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 top-1 flex justify-between"><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">TITLE SAFE</span><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">HUD RAIL</span></div>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 bottom-1 flex justify-between"><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">AUDIO STEM CLEAR</span><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">DOCK CLEARANCE</span></div>
         </div>
 
         <div className="min-w-0 space-y-1.5">
