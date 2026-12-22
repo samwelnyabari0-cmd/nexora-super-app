@@ -231,8 +231,32 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     if ((event.target as HTMLElement).closest("button") || Date.now() - lastTouchTap.current < 500) return;
     triggerHeartBurst();
   };
+  const mediaTouchStart = useRef<{ x: number; y: number } | null>(null);
+  const handleMediaTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest("button")) {
+      mediaTouchStart.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    mediaTouchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null;
+  };
   const handleMediaTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest("button")) return;
+    if ((event.target as HTMLElement).closest("button")) {
+      mediaTouchStart.current = null;
+      return;
+    }
+    const start = mediaTouchStart.current;
+    mediaTouchStart.current = null;
+    const touch = event.changedTouches[0];
+    if (start && touch && mediaSources.length > 1) {
+      const deltaX = touch.clientX - start.x;
+      const deltaY = touch.clientY - start.y;
+      if (Math.abs(deltaX) >= 48 && Math.abs(deltaX) > Math.abs(deltaY) * 1.2) {
+        setActiveSlide((current) => Math.max(0, Math.min(mediaSources.length - 1, current + (deltaX < 0 ? 1 : -1))));
+        lastTouchTap.current = Date.now();
+        return;
+      }
+    }
     const now = Date.now();
     if (now - lastTouchTap.current < 320) {
       event.preventDefault();
@@ -434,7 +458,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
       <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
       {mediaSource && activeMediaType?.startsWith("video/") ? (
-        <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-muted" style={{
+        <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchStart={handleMediaTouchStart} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: activeFrameRatio && activeFrameRatio !== "original" ? mediaFrameRatio ?? "16 / 9" : post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
           width: "100%",
@@ -535,7 +559,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           )}
         </div>
       ) : post.image ? (
-        <div onDoubleClick={handleMediaDoubleClick} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/30 bg-[#f5f0f6] shadow-[inset_0_0_0_1px_rgba(34,211,238,0.08)]" style={{
+        <div onDoubleClick={handleMediaDoubleClick} onTouchStart={handleMediaTouchStart} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/30 bg-[#f5f0f6] shadow-[inset_0_0_0_1px_rgba(34,211,238,0.08)]" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: mediaFrameRatio ?? undefined,
           width: "100%",
