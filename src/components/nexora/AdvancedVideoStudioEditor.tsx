@@ -31,7 +31,7 @@ const FILTERS: Record<string, (intensity: number) => string> = {
 };
 
 export function snapToBeat(time: number, bpm: number, subdivision = 1): number {
-  const safeBpm = Number.isFinite(bpm) ? Math.min(240, Math.max(40, bpm)) : 120;
+  const safeBpm = Number.isFinite(bpm) && bpm > 0 ? Math.min(240, Math.max(40, bpm)) : 120;
   const safeSubdivision = Number.isFinite(subdivision) ? Math.max(1, subdivision) : 1;
   const interval = 60 / safeBpm / safeSubdivision;
   return Math.round(Math.max(0, time) / interval) * interval;
