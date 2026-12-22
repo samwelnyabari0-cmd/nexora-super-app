@@ -275,7 +275,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
               {intakeVideoCount>0&&<span className="rounded-full border border-violet-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-violet-100">{intakeVideoCount} VID</span>}
               {intakeVideoCount>0&&props.contentType==="reel"&&<span className="rounded-full border border-pink-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-pink-100">RL</span>}
               <span className="ml-auto shrink-0 text-[9px] font-semibold tabular-nums text-slate-300">{props.selectedMediaCount}/{deckLimit}</span>
-              <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[9px] font-black text-cyan-200">COVER LOCK</span>
+              <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[9px] font-black text-cyan-200">COVER LOCK · DECK READY</span>
             </div>}
             {hasHybridDeck && <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1.5" data-testid="deck-mode-split"><button type="button" aria-pressed="true" className="nx-chip active">Keep as Deck</button>{intakeVideoCount>0&&<button type="button" onClick={props.onExtractReel} className="nx-chip border-pink-300/30 text-pink-100">Extract Reel · {intakeVideoCount} motion</button>}</div>}
             {intakeNotice && <p role="status" className="mb-1 shrink-0 text-[9px] text-amber-200">{intakeNotice}</p>}
@@ -288,7 +288,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             </div>
             <div className="mt-1.5 grid shrink-0 grid-cols-4 gap-1">
               <button type="button" aria-label="Cam" className="nx-stage-one-action" onClick={()=>setCameraRequest(n=>n+1)}><Camera className="h-3.5 w-3.5"/>Cam</button>
-              <button type="button" aria-label="Vault" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Upload className="h-3.5 w-3.5"/>Vault</button>
+              <button type="button" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Upload className="h-3.5 w-3.5"/>Vault<span className="sr-only">Select content for Lens</span></button>
               <button type="button" aria-label="Multi" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Layers className="h-3.5 w-3.5"/>Multi</button>
               <button type="button" aria-label="+ Draft" className="nx-stage-one-action" onClick={props.onNewComposition}><Plus className="h-3.5 w-3.5"/>+ Draft</button>
             </div>
