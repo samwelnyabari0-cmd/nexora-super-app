@@ -91,4 +91,30 @@ describe("CreatorMediaCarouselEditor", () => {
     fireEvent.click(screen.getByRole("button", {name:"Remove slide"}));
     expect(p.onFilesChange).toHaveBeenCalledWith([files[0]]);
   });
+
+  it("exposes the deck-to-Reel split and Chrono controls for multiple motion clips", () => {
+    const files = [
+      new Blob(["image"], { type: "image/png" }),
+      new Blob(["video one"], { type: "video/mp4" }),
+      new Blob(["video two"], { type: "video/webm" }),
+    ];
+    const p = props(files) as ReturnType<typeof props> & { onExtractReel?: () => void; contentType?: string };
+    p.onExtractReel = vi.fn();
+    p.contentType = "post";
+    render(<CreatorMediaCarouselEditor {...p} tier="pro" />);
+    fireEvent.click(screen.getByRole("button", { name: "Extract Reel" }));
+    expect(p.onExtractReel).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("chrono-suite-timeline")).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Beat-grid snap/ })).toBeTruthy();
+    expect(screen.getByRole("checkbox", { name: /Voice\/music ducking/ })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Scene bridge transition" })).toBeTruthy();
+  });
+
+  it("enforces the Free six-slide cap when duplicating", () => {
+    const files = Array.from({ length: 6 }, (_, index) => new Blob([String(index)], { type: "image/png" }));
+    const p = props(files);
+    render(<CreatorMediaCarouselEditor {...p} tier="free" />);
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate slide" }));
+    expect(p.onFilesChange).not.toHaveBeenCalled();
+  });
 });
