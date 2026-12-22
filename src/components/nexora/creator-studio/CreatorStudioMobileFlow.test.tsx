@@ -119,13 +119,14 @@ describe("NEXORA Spatial Forge", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
     fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
-    expect(screen.getByText("Feed")).toBeTruthy();
-    expect(screen.getByText("Reels")).toBeTruthy();
+    expect(screen.getByText(/Feed · profile post/)).toBeTruthy();
+    expect(screen.getByText(/Reels · format dependent/)).toBeTruthy();
     expect(screen.getByText("Academic Hub")).toBeTruthy();
     expect(screen.getByText(/Broadcast Channel.*not connected/i)).toBeTruthy();
     expect(screen.getByText(/Scheduled publishing is not connected to a production scheduler yet/i)).toBeTruthy();
     expect(screen.getByText(/Creator rights confirmation/i)).toBeTruthy();
     expect(screen.getByText(/Hook score/i)).toBeTruthy();
+    expect(container.querySelectorAll(".nx-publish-preview .nx-bracket")).toHaveLength(4);
   });
 
   it("requires the creator rights confirmation before dispatching Publish Post", () => {
