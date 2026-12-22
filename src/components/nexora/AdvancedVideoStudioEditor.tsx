@@ -30,6 +30,13 @@ const FILTERS: Record<string, (intensity: number) => string> = {
   soft: (value) => `brightness(${1 + value * 0.15}) contrast(${1 - value * 0.15}) blur(${value * 0.5}px)`,
 };
 
+export function snapToBeat(time: number, bpm: number, subdivision = 1): number {
+  const safeBpm = Number.isFinite(bpm) ? Math.min(240, Math.max(40, bpm)) : 120;
+  const safeSubdivision = Number.isFinite(subdivision) ? Math.max(1, subdivision) : 1;
+  const interval = 60 / safeBpm / safeSubdivision;
+  return Math.round(Math.max(0, time) / interval) * interval;
+}
+
 function supportedWebmType(): string | null {
   if (typeof MediaRecorder === "undefined") return null;
   const candidates = [
@@ -52,7 +59,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
   const [tab, setTab] = useState<EditorTab>("trim");
   const [duration, setDuration] = useState(0);
   const [start, setStart] = useState(0);
-  const [end, setEnd] = useState(0);
+  const [end, setEnd] = useState(0);\n  const [beatSnapEnabled, setBeatSnapEnabled] = useState(false);\n  const [beatBpm, setBeatBpm] = useState(120);\n  const [beatSubdivision, setBeatSubdivision] = useState(1);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [mirrorHorizontal, setMirrorHorizontal] = useState(false);
   const [filter, setFilter] = useState("vivid");
@@ -368,12 +375,12 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
 
       {tab === "trim" && (
         <div className="space-y-3 rounded-xl bg-muted/40 p-3">
-          <div className="flex justify-between text-xs"><span>Start: {start.toFixed(1)}s</span><span>End: {end.toFixed(1)}s</span></div>
+          <div className="flex justify-between text-xs"><span>Start: {start.toFixed(2)}s</span><span>End: {end.toFixed(2)}s</span></div>\n          <div className="rounded-lg border border-primary/20 bg-background/60 p-3">\n            <div className="flex items-center justify-between gap-2">\n              <label className="flex items-center gap-2 text-xs font-semibold"><input aria-label="Snap trim to beat grid" type="checkbox" checked={beatSnapEnabled} onChange={(event) => setBeatSnapEnabled(event.target.checked)} /> Snap to beat grid</label>\n              <span className="text-[10px] text-muted-foreground">{(60 / beatBpm / beatSubdivision).toFixed(3)}s grid</span>\n            </div>\n            <div className="mt-2 grid grid-cols-2 gap-2">\n              <label className="text-[10px]">Tempo (BPM)<input aria-label="Beat grid BPM" type="number" min="40" max="240" value={beatBpm} onChange={(event) => setBeatBpm(Math.min(240, Math.max(40, Number(event.target.value) || 120)))} className="mt-1 w-full rounded-md border bg-background p-2 text-xs" /></label>\n              <label className="text-[10px]">Grid division<select aria-label="Beat grid division" value={String(beatSubdivision)} onChange={(event) => setBeatSubdivision(Number(event.target.value))} className="mt-1 w-full rounded-md border bg-background p-2 text-xs"><option value="1">1/1 · Beat</option><option value="2">1/2 · Eighth</option><option value="4">1/4 · Sixteenth</option></select></label>\n            </div>\n            <p className="mt-2 text-[10px] text-muted-foreground">Trim handles align to the selected tempo grid when snapping is enabled.</p>\n          </div>
           <label className="block text-xs">Trim start
-            <input aria-label="Trim start" type="range" min="0" max={Math.max(0, end - 0.25)} step="0.1" value={start} onChange={(event) => setStart(Number(event.target.value))} className="mt-2 w-full accent-primary" />
+            <input aria-label="Trim start" type="range" min="0" max={Math.max(0, end - 0.25)} step="0.1" value={start} onChange={(event) => { const value = Number(event.target.value); setStart(beatSnapEnabled ? snapToBeat(value, beatBpm, beatSubdivision) : value); }} className="mt-2 w-full accent-primary" />
           </label>
           <label className="block text-xs">Trim end
-            <input aria-label="Trim end" type="range" min={Math.min(duration, start + 0.25)} max={Math.max(duration, 0.25)} step="0.1" value={Math.min(end, Math.max(duration, 0.25))} onChange={(event) => setEnd(Number(event.target.value))} className="mt-2 w-full accent-primary" />
+            <input aria-label="Trim end" type="range" min={Math.min(duration, start + 0.25)} max={Math.max(duration, 0.25)} step="0.1" value={Math.min(end, Math.max(duration, 0.25))} onChange={(event) => { const value = Number(event.target.value); setEnd(beatSnapEnabled ? snapToBeat(value, beatBpm, beatSubdivision) : value); }} className="mt-2 w-full accent-primary" />
           </label>
           <p className="text-xs text-muted-foreground">Selected length: {Math.max(0, end - start).toFixed(1)} seconds</p>
         </div>
