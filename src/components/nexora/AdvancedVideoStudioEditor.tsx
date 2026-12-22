@@ -11,6 +11,7 @@ import {
   Sticker,
   Type,
   Volume2,
+  Gauge,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -19,7 +20,7 @@ type Props = {
   onExported: (file: Blob) => void;
 };
 
-type EditorTab = "trim" | "filters" | "audio" | "branding";
+type EditorTab = "trim" | "speed" | "filters" | "audio" | "branding";
 
 const FILTERS: Record<string, (intensity: number) => string> = {
   original: () => "none",
@@ -52,6 +53,8 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
   const [duration, setDuration] = useState(0);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [mirrorHorizontal, setMirrorHorizontal] = useState(false);
   const [filter, setFilter] = useState("vivid");
   const [intensity, setIntensity] = useState(0.8);
   const [videoVolume, setVideoVolume] = useState(1);
@@ -79,6 +82,10 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
     if (video.readyState >= 1) loaded();
     return () => video.removeEventListener("loadedmetadata", loaded);
   }, [videoSrc]);
+
+  useEffect(() => {
+    if (previewRef.current) previewRef.current.playbackRate = playbackSpeed;
+  }, [playbackSpeed, videoSrc]);
 
   useEffect(() => () => {
     if (musicUrlRef.current) URL.revokeObjectURL(musicUrlRef.current);
@@ -160,6 +167,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
       renderVideo.preload = "auto";
       renderVideo.playsInline = true;
       renderVideo.muted = false;
+      renderVideo.playbackRate = playbackSpeed;
 
       await new Promise<void>((resolve, reject) => {
         if (!renderVideo) return reject(new Error("Video could not be opened."));
@@ -229,7 +237,13 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
         if (!context || !renderVideo) return;
         context.clearRect(0, 0, canvas.width, canvas.height);
         context.filter = FILTERS[filter]?.(intensity) ?? "none";
+        context.save();
+        if (mirrorHorizontal) {
+          context.translate(canvas.width, 0);
+          context.scale(-1, 1);
+        }
         context.drawImage(renderVideo, 0, 0, canvas.width, canvas.height);
+        context.restore();
         context.filter = "none";
 
         if (overlayText.trim()) {
@@ -313,7 +327,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
       </div>
 
       <div className="relative overflow-hidden rounded-xl bg-black">
-        <video ref={previewRef} src={videoSrc} controls playsInline className="max-h-[55dvh] w-full object-contain" style={{ filter: previewFilter }} />
+        <video ref={previewRef} src={videoSrc} controls playsInline className="max-h-[55dvh] w-full object-contain" style={{ filter: previewFilter, transform: mirrorHorizontal ? "scaleX(-1)" : undefined }} />
         {overlayText.trim() && (
           <span className={`pointer-events-none absolute rounded bg-black/60 px-2 py-1 text-xs font-bold text-white ${
             position === "top-left" ? "left-3 top-3" :
@@ -324,9 +338,10 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
         {sticker && <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl">{sticker}</span>}
       </div>
 
-      <div className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
+      <div className="grid grid-cols-5 gap-1 rounded-xl bg-muted p-1">
         {([
           ["trim", "Trim", Scissors],
+          ["speed", "Speed", Gauge],
           ["filters", "Filters", Sliders],
           ["audio", "Audio", Volume2],
           ["branding", "Brand", Type],
@@ -347,6 +362,26 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
             <input aria-label="Trim end" type="range" min={Math.min(duration, start + 0.25)} max={Math.max(duration, 0.25)} step="0.1" value={Math.min(end, Math.max(duration, 0.25))} onChange={(event) => setEnd(Number(event.target.value))} className="mt-2 w-full accent-primary" />
           </label>
           <p className="text-xs text-muted-foreground">Selected length: {Math.max(0, end - start).toFixed(1)} seconds</p>
+        </div>
+      )}
+
+      {tab === "speed" && (
+        <div className="space-y-3 rounded-xl bg-muted/40 p-3">
+          <label className="block text-xs">Playback speed · {playbackSpeed.toFixed(2)}×
+            <select aria-label="Playback speed" value={String(playbackSpeed)} onChange={(event) => setPlaybackSpeed(Number(event.target.value))} className="mt-2 w-full rounded-lg border bg-background p-2">
+              <option value="0.5">0.5× · Slow motion</option>
+              <option value="0.75">0.75× · Smooth slow</option>
+              <option value="1">1× · Normal</option>
+              <option value="1.25">1.25× · Fast</option>
+              <option value="1.5">1.5× · Faster</option>
+              <option value="2">2× · Double speed</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-xs">
+            <input aria-label="Mirror horizontally" type="checkbox" checked={mirrorHorizontal} onChange={(event) => setMirrorHorizontal(event.target.checked)} />
+            Mirror horizontally
+          </label>
+          <p className="text-xs text-muted-foreground">Speed and mirror settings are applied to the exported clip, not just the preview.</p>
         </div>
       )}
 

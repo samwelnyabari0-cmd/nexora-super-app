@@ -4,7 +4,7 @@ Date: 2026-12-22
 Status: Approved implementation constraints
 
 ## Goal
-Upgrade the existing Creator Forge Stage 02 carousel editor into a spatial deck of real uploaded media, without replacing the existing 100dvh Creator Forge shell, stage navigation, fixed action dock, or publishing pipeline.
+Make a mixed-media carousel a first-class creation experience as soon as a user selects multiple photos and/or videos/Reels, while retaining the spatial deck editor and existing publishing pipeline. Multi-video decks expose the advanced video editor on each active video slide. Do not replace the existing 100dvh Creator Forge shell, stage navigation, fixed action dock, or publishing pipeline.
 
 ## Non-negotiable bottom dock contract
 The existing bottom fixed action dock in `CreatorStudioMobileFlow.tsx` is already working and must be preserved exactly. Do not redesign, move, resize, restyle, replace, or add a second fixed dock.
@@ -17,18 +17,20 @@ The existing bottom fixed action dock in `CreatorStudioMobileFlow.tsx` is alread
 
 ## Current architecture
 - `src/routes/create.tsx` owns selected media blobs, cover index, per-slide framing, focal points, zoom, draft persistence, and upload/publish handlers.
-- `CreatorMediaCarouselEditor.tsx` renders real selected media, thumbnails, cover selection, per-slide framing/position/zoom, replacement, reordering, duplication, and removal.
+- `CreatorMediaCarouselEditor.tsx` renders real selected media, thumbnails, cover selection, per-slide framing/position/zoom, replacement, reordering, duplication, and removal. Multi-item decks are surfaced inside Media intake immediately after selection; mixed image/video selections are allowed regardless of the initial Post/Reel format.
+- When a multi-item deck's active slide is a video, the existing `AdvancedVideoStudioEditor` is available for that slide. Export replaces only that slide and revalidates the full deck through the existing `pickMedia` validation path.
 - `CreatorStudioMobileFlow.tsx` owns the Launch → Lens → Publish mobile flow and supplies the editor as `advancedEditor`.
 - Draft persistence currently serializes cover index, frame ratios, focal points, and zooms through `media_composition` plus local draft cache.
 
 ## Design
-1. Keep the existing shell and real media blobs. The Lens stage remains bounded by the current mobile viewport and its scroll container; the existing footer dock is immutable.
-2. Make the carousel a spatial deck: swipe/scroll-snap between full-size slide frames, synchronize active slide and thumbnail selection, and keep the cover indicator attached to the selected cover.
-3. Add per-slide hotspot authoring with normalized 0–100 coordinates and a compact reticle overlay. Free permits one hotspot per deck; Pro permits five; Studio has no configured cap. Hotspots remain editor metadata until a viewer-side renderer and persistence contract are explicitly available.
-4. Add tier-gated advanced controls. Free: up to six slides, cover lock, framing and one hotspot. Pro: up to 15 slides, reorder/swap, per-slide filters/hotspots and swipe analytics entry points. Studio: seam-bridge and A/B branch authoring, collaborator slide locks, provenance-signing entry points.
-5. Do not fake analytics, provenance signatures, collaborator locks, or remote branching. Where backend/viewer support is absent, show a clearly labelled preview/locked state and keep metadata local to the draft until a versioned persistence shape is implemented.
-6. Extend the existing draft `media_composition` payload compatibly (versioned optional metadata); preserve reads of version 1 drafts and existing publish handlers. Do not change media upload or feed publishing semantics.
-7. Preserve accessibility: keyboard-operable controls, labelled slide navigation, visible focus, reduced-motion-aware scrolling, and non-color-only active states.
+1. Keep the existing shell and real media blobs. Render the mixed-media deck inside the scrollable Media intake area immediately after multiple files are selected, before the creator presses Continue to edit. Keep the deck available in the Lens editing flow as well. The existing footer dock is immutable.
+2. Make the carousel a spatial deck: allow mixed image/video slides, swipe/scroll-snap between full-size slide frames, synchronize active slide and thumbnail selection, and keep the cover indicator attached to the selected cover. The mobile multi-select input must accept both `image/*` and `video/*` even when the selected top-level format is Reel or Video. If a creator opens the picker again while media is already selected, append the new items instead of replacing the deck.
+3. For a deck with more than one item, expose the existing advanced video studio on every active video slide (including a single video mixed with photos). Export must replace only the active video, preserve all other slides and order, and pass the full updated file list through `pickMedia` so current upload-size/type validation still applies. The advanced editor adds playback-speed and horizontal-mirror controls that are applied to the rendered export.
+4. Add per-slide hotspot authoring with normalized 0–100 coordinates and a compact reticle overlay. Free permits one hotspot per deck; Pro permits five; Studio has no configured cap. Hotspots remain editor metadata until a viewer-side renderer and persistence contract are explicitly available.
+5. Add tier-gated advanced controls. Free: up to six slides, cover lock, framing and one hotspot. Pro: up to 15 slides, reorder/swap, per-slide filters/hotspots and swipe analytics entry points. Studio: seam-bridge and A/B branch authoring, collaborator slide locks, provenance-signing entry points.
+6. Do not fake analytics, provenance signatures, collaborator locks, or remote branching. Where backend/viewer support is absent, show a clearly labelled preview/locked state and keep metadata local to the draft until a versioned persistence shape is implemented.
+7. Extend the existing draft `media_composition` payload compatibly (versioned optional metadata); preserve reads of version 1 drafts and existing publish handlers. Do not change media upload or feed publishing semantics.
+8. Preserve accessibility: keyboard-operable controls, labelled slide navigation, visible focus, reduced-motion-aware scrolling, and non-color-only active states.
 
 ## Data flow
 Selected File/Blob[] remains the source of truth in `create.tsx`. The editor receives the current files and per-slide arrays through props and emits changes through existing callbacks. New hotspot/branch/bridge metadata is lifted to `create.tsx` so autosave, explicit draft save, and draft restoration can round-trip it. Publish continues to consume the existing media files and selected cover; unsupported advanced metadata must not block publishing.
