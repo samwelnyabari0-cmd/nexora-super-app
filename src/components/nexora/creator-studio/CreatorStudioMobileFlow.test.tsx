@@ -109,10 +109,50 @@ describe("NEXORA Spatial Forge", () => {
     fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
     expect(onSaveDraft).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("checkbox", { name: /I own this content or have permission to publish it/i }));
     fireEvent.click(screen.getByRole("button", { name: /Publish post/ }));
     expect(onPublish).toHaveBeenCalledOnce();
   });
 
+
+  it("shows production-backed destinations and explicit unavailable delivery controls", () => {
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    expect(screen.getByText(/Feed · profile post/)).toBeTruthy();
+    expect(screen.getByText(/Reels · format dependent/)).toBeTruthy();
+    expect(screen.getByText("Academic Hub")).toBeTruthy();
+    expect(screen.getByText(/Broadcast Channel.*not connected/i)).toBeTruthy();
+    expect(screen.getByText(/Scheduling requires Pro or Studio/i)).toBeTruthy();
+    expect(screen.getByText(/Creator rights confirmation/i)).toBeTruthy();
+    expect(screen.getByText(/Hook score/i)).toBeTruthy();
+    expect(container.querySelectorAll(".nx-publish-preview .nx-bracket")).toHaveLength(4);
+  });
+
+  it("requires the creator rights confirmation before dispatching Publish Post", () => {
+    const onPublish = vi.fn();
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" onPublish={onPublish} />);
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    const publish = screen.getByRole("button", { name: /Publish post/ });
+    expect(publish).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /I own this content or have permission to publish it/i }));
+    expect(publish).toBeEnabled();
+    fireEvent.click(publish);
+    expect(onPublish).toHaveBeenCalledOnce();
+  });
+
+  it("keeps draft and publish actions visible in the fixed dock with a version badge", () => {
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    const footer = container.querySelector("footer");
+    expect(footer).toBeTruthy();
+    expect(footer?.querySelector('button[aria-label="Previous stage"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Save draft/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Publish post/ })).toBeTruthy();
+    expect(footer?.textContent).toContain("DRAFT V1");
+  });
 
   it("shows the live upload percentage while a publish is in progress", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} uploadProgress={47} uploadStatus="Uploading media..." />);
