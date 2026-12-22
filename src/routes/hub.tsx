@@ -219,7 +219,8 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
     deals: <Deals data={data} update={update} />,
     tools: <QuickTools />,
     focus: <Focus data={data} update={update} />,
-    workflow: <Workflow update={update} />,\n    bible: <NexoraBible />,
+    workflow: <Workflow update={update} />,
+    bible: <NexoraBible />,
   };
   return (
     <div className="mx-auto max-w-3xl">
