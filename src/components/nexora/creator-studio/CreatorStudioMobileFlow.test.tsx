@@ -153,7 +153,9 @@ describe("NEXORA Spatial Forge", () => {
   it("keeps launch intake scrollable and gives Lens and Publish controls usable mobile space", () => {
     const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     const styles = container.querySelector("style")?.textContent ?? "";
-    expect(container.querySelector("main")?.className).toContain("overflow-y-auto");
+    expect(container.querySelector("main")?.className).toContain("overflow-hidden");
+    expect(styles).toContain("@media(max-height:620px)");
+    expect(styles).toContain(".nx-forge main>section{min-height:0;overflow:hidden}");
     expect(container.querySelector(".nx-card.overflow-y-auto")).toBeTruthy();
     expect(styles).toContain("height:clamp(180px,30dvh,280px)");
     expect(styles).toContain("max-height:40dvh;overflow-y:auto");
