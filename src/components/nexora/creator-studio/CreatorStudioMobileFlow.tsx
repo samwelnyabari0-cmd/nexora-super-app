@@ -344,7 +344,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
                 else if (reviewScrollerRef.current) reviewScrollerRef.current.scrollLeft = 0; }}>{surface === "deck" ? "Deck" : surface === "feed" ? "Feed" : "Reel"}</button>)}
               <span className="ml-auto text-[8px] text-cyan-200">{previewAspectRatio}</span>
             </div>
-            <div className="nx-publish-preview-media" data-testid="review-deck-viewport" style={{ aspectRatio: previewAspectRatio, maxHeight: "26dvh", maxWidth: "min(100%, " + Math.round(26 * previewRatioValue) + "dvh)" }}>
+            <div className="nx-publish-preview-media" data-testid="review-deck-viewport" style={{ aspectRatio: previewAspectRatio, maxHeight: "20dvh", maxWidth: "min(100%, " + Math.round(20 * previewRatioValue) + "dvh)" }}>
               <div ref={reviewScrollerRef} className="nx-review-scroller" data-testid="review-deck-scroller" onScroll={syncReviewSlide}>
                 {reviewSlides.map((url, index) => {
                   const file = reviewSlideFiles[index];
@@ -389,7 +389,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
 
       {props.uploadProgress!==null&&<div className="nx-glass shrink-0 px-3 pt-2"><CreatorPublishProgress progress={props.uploadProgress} status={props.uploadStatus||"Publishing content..."} className="border-white/10 bg-white/[0.04] text-white"/></div>}
       <footer className="nx-glass" data-testid="creator-forge-action-dock">
-        <div className="nx-dock-meta"><span>{step==="launch"?"01 · Media":step==="lens"?"02 · Edit":"03 · Review"} · {props.selectedMediaCount} selected</span><span className="nx-chip">DRAFT V1 · {draftSavedAt}</span></div>
+        <div className="nx-dock-meta"><span>{step==="launch"?"01 · Media":step==="lens"?"02 · Edit":"03 · Review"} · {props.selectedMediaCount} selected</span><span className="nx-chip">DRAFT V1</span></div>
         <div className="nx-dock-actions"><button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button>{step==="publish"?<><Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}><Save/><span>Save draft</span></Button><Button type="button" size="sm" className="gap-1.5 bg-gradient-to-r from-violet-500 to-cyan-300 font-extrabold text-slate-950 shadow-[0_0_18px_rgba(34,211,238,.22)] disabled:opacity-40" onClick={props.onPublish} disabled={props.publishDisabled||!rightsConfirmed}><Send/><span>Publish post</span></Button></>:<button type="button" aria-label={step==="launch"?"Continue to edit":"Review post"} className="nx-forward col-span-2 justify-center" disabled={step==="launch"&&props.selectedMediaCount<1} onClick={goNext}><span>{step==="launch"?"Continue to edit":"Review post"}</span><ArrowRight className="h-4 w-4"/></button>}</div>
       </footer>
 
