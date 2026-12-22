@@ -18,6 +18,12 @@ import { Button } from "@/components/ui/button";
 type Props = {
   videoSrc: string;
   onExported: (file: Blob) => void;
+  beatSnapEnabled?: boolean;
+  onBeatSnapEnabledChange?: (enabled: boolean) => void;
+  duckMusicUnderVoiceover?: boolean;
+  onDuckMusicUnderVoiceoverChange?: (enabled: boolean) => void;
+  canBeatSnap?: boolean;
+  canDuckMusic?: boolean;
 };
 
 type EditorTab = "trim" | "speed" | "filters" | "audio" | "branding";
@@ -47,7 +53,7 @@ function supportedWebmType(): string | null {
   return candidates.find((type) => MediaRecorder.isTypeSupported(type)) ?? null;
 }
 
-export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Props) {
+export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSnapEnabled: sharedBeatSnap, onBeatSnapEnabledChange, duckMusicUnderVoiceover: sharedDuckMusic, onDuckMusicUnderVoiceoverChange, canBeatSnap = true, canDuckMusic = true }: Props) {
   const previewRef = useRef<HTMLVideoElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
@@ -79,6 +85,9 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
   const [exporting, setExporting] = useState(false);
   const [exportedUrl, setExportedUrl] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => { if (sharedBeatSnap !== undefined) setBeatSnapEnabled(sharedBeatSnap); }, [sharedBeatSnap]);
+  useEffect(() => { if (sharedDuckMusic !== undefined) setDuckMusicUnderVoiceover(sharedDuckMusic); }, [sharedDuckMusic]);
 
   useEffect(() => {
     const video = previewRef.current;
@@ -381,7 +390,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
           <div className="flex justify-between text-xs"><span>Start: {start.toFixed(2)}s</span><span>End: {end.toFixed(2)}s</span></div>
           <div className="rounded-lg border border-primary/20 bg-background/60 p-3">
             <div className="flex items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-xs font-semibold"><input aria-label="Snap trim to beat grid" type="checkbox" checked={beatSnapEnabled} onChange={(event) => setBeatSnapEnabled(event.target.checked)} /> Snap to beat grid</label>
+              <label className="flex items-center gap-2 text-xs font-semibold"><input aria-label="Snap trim to beat grid" type="checkbox" checked={beatSnapEnabled} disabled={!canBeatSnap} onChange={(event) => { setBeatSnapEnabled(event.target.checked); onBeatSnapEnabledChange?.(event.target.checked); }} /> Snap to beat grid{!canBeatSnap && " · Pro"}</label>
               <span className="text-[10px] text-muted-foreground">{(60 / beatBpm / beatSubdivision).toFixed(3)}s grid</span>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
