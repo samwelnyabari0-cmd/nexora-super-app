@@ -80,6 +80,26 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByRole("button", { name: /Continue to edit/ })).toBeEnabled();
   });
 
+  it("resolves mixed media into a live deck tray with per-type counts", () => {
+    const mediaFiles = [
+      new File(["a"], "a.jpg", { type: "image/jpeg" }),
+      new File(["b"], "b.jpg", { type: "image/jpeg" }),
+      new File(["c"], "c.mp4", { type: "video/mp4" }),
+      new File(["d"], "d.mp4", { type: "video/mp4" }),
+      new File(["e"], "e.mp4", { type: "video/mp4" }),
+    ];
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} mediaFiles={mediaFiles} selectedMediaCount={5} advancedEditor={<div>Deck</div>} />);
+    expect(screen.getByTestId("aurora-deck-resolver")).toBeTruthy();
+    expect(screen.getByText("2 IMG")).toBeTruthy();
+    expect(screen.getByText("3 VID")).toBeTruthy();
+    expect(screen.getByText(/DECK READY/)).toBeTruthy();
+  });
+
+  it("keeps single-media intake free of deck resolver chrome", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} selectedMediaCount={1} />);
+    expect(screen.queryByTestId("aurora-deck-resolver")).toBeNull();
+  });
+
   it("opens the Studio tab when a multi-item composition is ready", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} advancedEditor={<div>Carousel composition controls</div>} />);
     fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
