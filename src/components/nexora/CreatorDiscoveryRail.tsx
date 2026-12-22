@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Plus, Sparkles } from "lucide-react";
+import { Avatar } from "@/components/nexora/ui";
 
 export type CreatorRailPerson = {
   id: string;
@@ -36,9 +37,8 @@ export function CreatorDiscoveryRail({ people, loading, currentUserId }: {
             {creators.map((person) => <Link key={person.id} to="/u/$userId" params={{ userId: person.id }}
               className="group flex w-[66px] shrink-0 flex-col items-center gap-1.5" aria-label={`View ${person.display_name || person.handle} profile`}>
               <span className="rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px] shadow-[0_0_16px_rgba(168,85,247,.18)] transition group-hover:scale-105">
-                <span className="grid h-[54px] w-[54px] place-items-center overflow-hidden rounded-full border-2 border-[#090b16] bg-slate-900">
-                  {person.avatar_url ? <img src={person.avatar_url} alt="" loading="lazy" className="h-full w-full object-cover" /> :
-                    <span className="text-base font-black text-cyan-100">{(person.display_name || person.handle).slice(0, 1).toUpperCase()}</span>}
+                <span className="block rounded-full border-2 border-[#090b16] bg-slate-900 p-[1px]">
+                  <Avatar name={person.display_name || person.handle} src={person.avatar_url} size={50} storyUserId={person.id} />
                 </span>
               </span>
               <span className="w-full truncate text-center text-[9px] font-semibold text-slate-300 group-hover:text-white">{(person.display_name || person.handle).split(" ")[0]}</span>
