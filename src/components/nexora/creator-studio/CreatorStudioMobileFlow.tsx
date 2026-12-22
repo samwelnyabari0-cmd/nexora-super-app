@@ -80,6 +80,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
 
   useEffect(() => { setPreviewZoom(1); pinchStart.current = null; }, [props.media]);
   useEffect(() => { setGhostIntensity(props.filterIntensity); }, [props.filterIntensity]);
+  useEffect(() => { setRightsConfirmed(false); }, [props.media, props.caption]);
   useEffect(() => {
     if (/draft saved|saved securely/i.test(props.note)) setDraftSavedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   }, [props.note]);
