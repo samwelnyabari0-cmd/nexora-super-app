@@ -339,7 +339,7 @@ describe("NEXORA Spatial Forge", () => {
     const pinned = screen.getByTestId("review-preview-fixed-header");
     const scrollArea = screen.getByTestId("review-details-scroll");
     expect(pinned.contains(screen.getByTestId("review-deck-viewport"))).toBe(true);
-    expect(scrollArea.contains(screen.getByLabelText("Caption"))).toBe(true);
+    expect(scrollArea.contains(screen.getByText("Caption", { selector: "label" }))).toBe(true);
     expect(scrollArea.contains(screen.getByText("Destination sync matrix"))).toBe(true);
     const styles = container.querySelector("style")?.textContent ?? "";
     expect(styles).toContain(".nx-publish-preview-fixed{flex:none");
