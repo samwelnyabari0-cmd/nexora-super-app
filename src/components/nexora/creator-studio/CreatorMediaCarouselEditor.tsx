@@ -171,8 +171,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
           </button>)}
         </div>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
-          <label className="flex items-center gap-1.5 rounded-md border border-white/10 p-1.5 text-[8px] text-slate-200"><input type="checkbox" checked={beatSnap} onChange={(event) => setBeatSnap(event.target.checked)} /> Beat-grid snap {tier === "free" ? "· Pro" : "· On"}</label>
-          <label className="flex items-center gap-1.5 rounded-md border border-white/10 p-1.5 text-[8px] text-slate-200"><input type="checkbox" checked={duckMusic} onChange={(event) => setDuckMusic(event.target.checked)} /> Voice/music ducking {tier === "studio" ? "· Studio" : "· Preview"}</label>
+          <label className="flex items-center gap-1.5 rounded-md border border-white/10 p-1.5 text-[8px] text-slate-200"><input type="checkbox" checked={beatSnap} disabled={tier === "free"} onChange={(event) => setBeatSnap(event.target.checked)} /> Beat-grid snap {tier === "free" ? "· Pro" : "· On"}</label>
+          <label className="flex items-center gap-1.5 rounded-md border border-white/10 p-1.5 text-[8px] text-slate-200"><input type="checkbox" checked={duckMusic} disabled={tier === "free"} onChange={(event) => setDuckMusic(event.target.checked)} /> Voice/music ducking {tier === "studio" ? "· Studio" : tier === "pro" ? "· Pro" : "· Pro"}</label>
           <label className="col-span-2 block text-[8px] text-slate-300">Scene bridge <select aria-label="Scene bridge transition" value={transition} onChange={(event) => setTransition(event.target.value as typeof transition)} className="ml-2 rounded border border-white/10 bg-slate-900 px-2 py-1"><option>Cut</option><option>Crossfade</option><option>Seam bridge</option></select></label>
         </div>
         <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[8px] text-slate-400">Safe-zone ghost rail · title top / action dock bottom</span><span className="text-[8px] text-cyan-200">{beatSnap && tier !== "free" ? "BEAT LOCK" : "FRAME LOCK"}</span></div>
@@ -221,7 +221,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
             <b className="text-[10px] text-violet-100">Advanced video studio · slide {active + 1}</b>
             <span className="text-[8px] text-cyan-200">TRIM · FILTERS · AUDIO · BRANDING</span>
           </div>
-          <AdvancedVideoStudioEditor key={url} videoSrc={url} onExported={(editedFile) => p.onVideoExported?.(editedFile, active)} />
+          <AdvancedVideoStudioEditor key={url} videoSrc={url} beatSnapEnabled={beatSnap} onBeatSnapEnabledChange={setBeatSnap} duckMusicUnderVoiceover={duckMusic} onDuckMusicUnderVoiceoverChange={setDuckMusic} canBeatSnap={tier !== "free"} canDuckMusic={tier !== "free"} onExported={(editedFile) => p.onVideoExported?.(editedFile, active)} />
         </div>
       )}
     </section>
