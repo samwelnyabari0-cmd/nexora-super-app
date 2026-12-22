@@ -1291,6 +1291,30 @@ export type Database = {
         }
         Relationships: []
       }
+      chrono_projects: {
+        Row: {
+          id: string
+          owner_id: string
+          schema_version: number
+          project: Json
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          owner_id: string
+          schema_version?: number
+          project: Json
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          owner_id?: string
+          schema_version?: number
+          project?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       creator_drafts: {
         Row: {
           audience: string

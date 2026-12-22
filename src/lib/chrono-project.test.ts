@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import {
+  createChronoProject,
+  decodeChronoProject,
+  encodeChronoProject,
+  type ChronoProject,
+} from "./chrono-project";
+
+function mixedProject(): ChronoProject {
+  return createChronoProject({
+    id: "project-1",
+    ownerId: "owner-1",
+    title: "Launch edit",
+    now: 100,
+    tracks: [
+      {
+        id: "track-video",
+        type: "video",
+        name: "Video",
+        order: 0,
+        muted: false,
+        clips: [
+          {
+            id: "clip-video",
+            assetId: "asset-video",
+            type: "video",
+            src: "https://media.example/video.webm",
+            start: 0,
+            duration: 12,
+            trim: { start: 1, end: 13 },
+            aspectRatio: "9:16",
+            filter: "cinema",
+          },
+        ],
+      },
+      {
+        id: "track-image",
+        type: "overlay",
+        name: "Photos",
+        order: 1,
+        muted: false,
+        clips: [
+          {
+            id: "clip-image",
+            assetId: "asset-image",
+            type: "image",
+            src: "https://media.example/image.jpg",
+            start: 2,
+            duration: 4,
+            trim: { start: 0, end: 4 },
+            aspectRatio: "1:1",
+            filter: "original",
+          },
+        ],
+      },
+    ],
+  });
+}
+
+describe("Chrono project serialization", () => {
+  it("round-trips mixed photo/video tracks without changing stable IDs or order", () => {
+    const project = mixedProject();
+    expect(decodeChronoProject(encodeChronoProject(project))).toEqual(project);
+  });
+
+  it("rejects a future schema without mutating the source snapshot", () => {
+    const future = { ...mixedProject(), schemaVersion: 99 };
+    const encoded = JSON.stringify(future);
+    expect(() => decodeChronoProject(encoded)).toThrow(/newer|unsupported/i);
+    expect(JSON.parse(encoded).schemaVersion).toBe(99);
+  });
+
+  it("migrates version zero projects with defaults while preserving IDs", () => {
+    const legacy = {
+      schemaVersion: 0,
+      id: "legacy-project",
+      ownerId: "owner-1",
+      title: "Legacy",
+      tracks: [],
+    };
+    const migrated = decodeChronoProject(JSON.stringify(legacy));
+    expect(migrated.schemaVersion).toBe(1);
+    expect(migrated.id).toBe("legacy-project");
+    expect(migrated.tracks).toEqual([]);
+  });
+
+  it("migrates legacy media clips with missing trim and filter fields", () => {
+    const legacy = {
+      schemaVersion: 0,
+      id: "legacy-project",
+      ownerId: "owner-1",
+      title: "Old edit",
+      tracks: [
+        {
+          id: "old-track",
+          clips: [{ id: "old-clip", type: "photo", src: "https://media.example/old.jpg" }],
+        },
+      ],
+    };
+    const migrated = decodeChronoProject(JSON.stringify(legacy));
+    expect(migrated.tracks[0].id).toBe("old-track");
+    expect(migrated.tracks[0].clips[0]).toMatchObject({
+      id: "old-clip",
+      type: "image",
+      filter: "original",
+      trim: { start: 0, end: 5 },
+    });
+  });
+
+  it("rejects invalid trim ranges and out-of-range opacity", () => {
+    const project = mixedProject();
+    const invalidTrim = {
+      ...project,
+      tracks: project.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          trim: { start: 4, end: 2 },
+        })),
+      })),
+    };
+    expect(() => decodeChronoProject(JSON.stringify(invalidTrim))).toThrow(/trim end/i);
+    const invalidOpacity = {
+      ...project,
+      tracks: project.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({ ...clip, opacity: 2 })),
+      })),
+    };
+    expect(() => decodeChronoProject(JSON.stringify(invalidOpacity))).toThrow(/opacity/i);
+  });
+
+  it("rejects an invalid owner or duplicate clip identity", () => {
+    const project = mixedProject();
+    expect(() => decodeChronoProject(JSON.stringify({ ...project, ownerId: "" }))).toThrow(
+      /owner/i,
+    );
+    const duplicated = {
+      ...project,
+      tracks: project.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({ ...clip, id: "same" })),
+      })),
+    };
+    expect(() => decodeChronoProject(JSON.stringify(duplicated))).toThrow(/duplicate/i);
+  });
+});

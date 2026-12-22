@@ -407,7 +407,9 @@ function Create() {
   };
 
   const extractMotionAsReel = async () => {
-    const motionFiles = mediaFiles.filter((file) => file.type.startsWith("video/"));
+    const motionFiles = mediaFiles
+      .filter((file) => file.type.startsWith("video/"))
+      .map((file, index) => file instanceof File ? file : new File([file], "motion-" + (index + 1), { type: file.type || "video/webm" }));
     if (!motionFiles.length) {
       setError("Add at least one video or Reel before extracting a Reel.");
       return;
@@ -490,6 +492,11 @@ const previewFilter =
         contentType={contentType}
         onContentTypeChange={(next) => next === "live" ? void nav({ to: "/live" }) : setContentType(next)}
         userId={user?.id}
+        draftId={id}
+        cover={cover}
+        onCoverChange={setCover}
+        activeMediaIndex={coverSlideIndex}
+        onReplaceMediaFile={(index, file) => setMediaFiles((current) => current.map((item, itemIndex) => itemIndex === index ? file : item))}
         selectedCollaboratorIds={selectedCollaboratorIds}
         onCollaboratorsChange={setSelectedCollaboratorIds}
         drafts={drafts.map((item) => ({ id: item.id, caption: item.caption }))}
@@ -546,7 +553,10 @@ const previewFilter =
                 const mimeType = file.type.split(";")[0] || "video/webm";
                 const extension = mimeType.includes("mp4") ? "mp4" : "webm";
                 const editedFile = new File([file], `edited-slide-${index + 1}.${extension}`, { type: mimeType });
-                const nextFiles = mediaFiles.map((currentFile, currentIndex) => currentIndex === index ? editedFile : currentFile);
+                const nextFiles = mediaFiles.map((currentFile, currentIndex) => {
+                  if (currentIndex === index) return editedFile;
+                  return currentFile instanceof File ? currentFile : new File([currentFile], "slide-" + (currentIndex + 1), { type: currentFile.type || "application/octet-stream" });
+                });
                 pickMedia(nextFiles, {
                   contentType, tier: uploadTier, setError, setNote,
                   accept: (editedUrl, files, detectedType, classification) => {

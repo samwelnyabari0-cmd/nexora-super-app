@@ -1,0 +1,445 @@
+import type { ChronoClip, ChronoProject } from "./chrono-project";
+import { getChronoAudioGain, getChronoClipRenderState } from "./chrono-render";
+
+export type ChronoExportResult = {
+  blob: Blob;
+  mimeType: string;
+  extension: "jpg" | "png" | "webm";
+};
+
+export function supportedChronoVideoType(): string | null {
+  if (typeof MediaRecorder === "undefined") return null;
+  return (
+    ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((type) =>
+      MediaRecorder.isTypeSupported(type),
+    ) ?? null
+  );
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("The selected image could not be loaded for export."));
+    image.src = src;
+  });
+}
+
+export async function exportChronoImage(
+  clip: ChronoClip,
+  options: { width: number; height: number; format: "image/jpeg" | "image/png"; quality: number },
+): Promise<ChronoExportResult> {
+  if (clip.type !== "image") throw new Error("Select a photo clip to export an image.");
+  const image = await loadImage(clip.src);
+  const canvas = document.createElement("canvas");
+  canvas.width = options.width;
+  canvas.height = options.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas export is not supported in this browser.");
+  const filters: Record<string, string> = {
+    original: "none",
+    vivid: "saturate(1.6) contrast(1.2)",
+    cinema: "contrast(1.25) sepia(0.25)",
+    mono: "grayscale(1) contrast(1.15)",
+    soft: "brightness(1.08) contrast(0.9)",
+  };
+  context.filter =
+    (filters[clip.filter] ?? "none") + (clip.effects?.includes("blur") ? " blur(2px)" : "");
+  if (clip.effects?.includes("glow")) {
+    context.shadowColor = "rgba(34,211,238,.8)";
+    context.shadowBlur = 24;
+  }
+  const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (result) =>
+        result ? resolve(result) : reject(new Error("The browser could not encode this image.")),
+      options.format,
+      options.quality,
+    );
+  });
+  return {
+    blob,
+    mimeType: options.format,
+    extension: options.format === "image/png" ? "png" : "jpg",
+  };
+}
+
+export async function exportChronoVideo(
+  project: ChronoProject,
+  clip: ChronoClip,
+): Promise<ChronoExportResult> {
+  const mimeType = supportedChronoVideoType();
+  if (!mimeType) throw new Error("This browser does not support WebM video export.");
+  if (clip.type !== "video") throw new Error("Select a video clip to export a video.");
+  const video = document.createElement("video");
+  video.src = clip.src;
+  video.muted = true;
+  video.playsInline = true;
+  video.crossOrigin = "anonymous";
+  await new Promise<void>((resolve, reject) => {
+    video.onloadedmetadata = () => resolve();
+    video.onerror = () => reject(new Error("The selected video could not be loaded for export."));
+  });
+  const canvas = document.createElement("canvas");
+  canvas.width = project.width;
+  canvas.height = project.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas video export is not supported.");
+  const stream = canvas.captureStream(project.frameRate);
+  const recorder = new MediaRecorder(stream, { mimeType });
+  const chunks: Blob[] = [];
+  const done = new Promise<Blob>((resolve, reject) => {
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunks.push(event.data);
+    };
+    recorder.onerror = () => reject(new Error("Video export failed while recording."));
+    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+  });
+  const duration = Math.max(0.25, Math.min(clip.duration, clip.trim.end - clip.trim.start));
+  if (Math.abs(video.currentTime - clip.trim.start) > 0.01) {
+    video.currentTime = clip.trim.start;
+    await new Promise<void>((resolve) => {
+      video.onseeked = () => resolve();
+    });
+  }
+  if (video.readyState < 2) {
+    await new Promise<void>((resolve) => {
+      video.oncanplay = () => resolve();
+    });
+  }
+  recorder.start(250);
+  await video.play();
+  const started = performance.now();
+  await new Promise<void>((resolve) => {
+    const draw = () => {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+      const width = video.videoWidth * scale;
+      const height = video.videoHeight * scale;
+      context.drawImage(
+        video,
+        (canvas.width - width) / 2,
+        (canvas.height - height) / 2,
+        width,
+        height,
+      );
+      if (performance.now() - started >= duration * 1000 || video.ended) {
+        video.pause();
+        resolve();
+      } else requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  });
+  recorder.stop();
+  stream.getTracks().forEach((track) => track.stop());
+  const blob = await done;
+  return { blob, mimeType, extension: "webm" };
+}
+
+export async function saveChronoExportToDevice(
+  result: ChronoExportResult,
+  filename: string,
+): Promise<"saved" | "downloaded"> {
+  const safeName =
+    filename.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "") || "nexora-chrono-export";
+  const file = new File([result.blob], safeName + "." + result.extension, {
+    type: result.mimeType,
+  });
+  const picker = (
+    window as Window & {
+      showSaveFilePicker?: (options: {
+        suggestedName: string;
+        types: Array<{ description: string; accept: Record<string, string[]> }>;
+      }) => Promise<{
+        createWritable: () => Promise<{
+          write: (file: File) => Promise<void>;
+          close: () => Promise<void>;
+        }>;
+      }>;
+    }
+  ).showSaveFilePicker;
+  if (picker) {
+    const handle = await picker({
+      suggestedName: file.name,
+      types: [
+        { description: "Chrono export", accept: { [result.mimeType]: ["." + result.extension] } },
+      ],
+    });
+    const writable = await handle.createWritable();
+    await writable.write(file);
+    await writable.close();
+    return "saved";
+  }
+  const url = URL.createObjectURL(result.blob);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = file.name;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    return "downloaded";
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+}
+
+export async function exportChronoTimeline(
+  project: ChronoProject,
+  options: { quality?: "standard" | "high" | "maximum" } = {},
+): Promise<ChronoExportResult> {
+  const mimeType = supportedChronoVideoType();
+  if (!mimeType) throw new Error("This browser does not support WebM video export.");
+  const clips = project.tracks.flatMap((track) => track.clips.map((clip) => ({ track, clip })));
+  if (!clips.length) throw new Error("Add media to the timeline before exporting.");
+  const duration = Math.max(
+    project.duration,
+    ...clips.map(({ clip }) => clip.start + clip.duration),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = project.width;
+  canvas.height = project.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas video export is not supported.");
+  const canvasStream = canvas.captureStream(project.frameRate);
+  const AudioContextConstructor = window.AudioContext;
+  const audioContext = AudioContextConstructor ? new AudioContextConstructor() : null;
+  const audioResume = audioContext?.resume();
+  const audioDestination = audioContext?.createMediaStreamDestination();
+  const media = new Map<string, HTMLMediaElement>();
+  const gains = new Map<string, GainNode>();
+  const images = new Map<string, HTMLImageElement>();
+
+  try {
+    const loadTasks = clips.map(async ({ clip, track }) => {
+      if (clip.type === "image" || clip.type === "overlay") {
+        if (!clip.src) return;
+        images.set(clip.id, await loadImage(clip.src));
+        return;
+      }
+      if (clip.type !== "video" && clip.type !== "audio") return;
+      const element = document.createElement(clip.type === "video" ? "video" : "audio");
+      element.src = clip.src;
+      element.preload = "auto";
+      element.crossOrigin = "anonymous";
+      if (element instanceof HTMLVideoElement) element.playsInline = true;
+      element.muted = false;
+      element.playbackRate = clip.speed ?? 1;
+      element.load();
+      media.set(clip.id, element);
+      await new Promise<void>((resolve, reject) => {
+        if (element.readyState >= 2) resolve();
+        else {
+          element.oncanplay = () => resolve();
+          element.onerror = () =>
+            reject(new Error("A timeline media item could not be loaded for export."));
+        }
+      });
+      if (audioContext && audioDestination) {
+        const source = audioContext.createMediaElementSource(element);
+        const gain = audioContext.createGain();
+        gain.gain.value = track.muted ? 0 : (clip.volume ?? 1);
+        source.connect(gain);
+        gain.connect(audioDestination);
+        gains.set(clip.id, gain);
+      } else if (track.muted) {
+        element.muted = true;
+      }
+    });
+    await Promise.all(loadTasks);
+    if (audioResume) await audioResume;
+
+    const streamTracks = [
+      ...canvasStream.getVideoTracks(),
+      ...(audioDestination?.stream.getAudioTracks() ?? []),
+    ];
+    const bitrates = {
+      standard: 4_000_000,
+      high: 8_000_000,
+      maximum: project.width >= 3000 || project.height >= 3000 ? 24_000_000 : 16_000_000,
+    };
+    const recorder = new MediaRecorder(new MediaStream(streamTracks), {
+      mimeType,
+      videoBitsPerSecond: bitrates[options.quality ?? "high"],
+      audioBitsPerSecond: 192_000,
+    });
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunks.push(event.data);
+    };
+
+    const ordered = [...clips].sort((a, b) => a.track.order - b.track.order);
+    const started = performance.now();
+    recorder.start(250);
+
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      let raf = 0;
+      const render = () => {
+        const elapsed = (performance.now() - started) / 1000;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = "#05070d";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+
+        for (const { track, clip } of ordered) {
+          const localTime = elapsed - clip.start;
+          const active = localTime >= 0 && localTime < clip.duration;
+          const element = media.get(clip.id);
+          if (element) {
+            if (active) {
+              const targetTime = clip.trim.start + localTime * (clip.speed ?? 1);
+              const maxMediaTime = Math.max(clip.trim.start, clip.trim.end);
+              if (Math.abs(element.currentTime - Math.min(targetTime, maxMediaTime)) > 0.4) {
+                try {
+                  element.currentTime = Math.min(targetTime, maxMediaTime);
+                } catch {
+                  /* Media may still be seeking. */
+                }
+              }
+              if (element.paused && targetTime < maxMediaTime) {
+                void element.play().catch(() => undefined);
+              }
+              if (element instanceof HTMLVideoElement && element.readyState >= 2) {
+                const renderState = getChronoClipRenderState(clip, localTime);
+                const scale = Math.max(
+                  canvas.width / element.videoWidth,
+                  canvas.height / element.videoHeight,
+                );
+                const width = element.videoWidth * scale;
+                const height = element.videoHeight * scale;
+                context.save();
+                context.globalAlpha = renderState.opacity;
+                context.filter = renderState.filter;
+                context.translate(
+                  canvas.width / 2 + (renderState.x / 100) * canvas.width,
+                  canvas.height / 2 + (renderState.y / 100) * canvas.height,
+                );
+                context.rotate((renderState.rotation * Math.PI) / 180);
+                context.scale(renderState.scale, renderState.scale);
+                if (clip.effects?.includes("glow")) {
+                  context.shadowColor = "rgba(34,211,238,.8)";
+                  context.shadowBlur = 24;
+                }
+                context.drawImage(element, -width / 2, -height / 2, width, height);
+                context.restore();
+              }
+              const gain = gains.get(clip.id);
+              if (gain) gain.gain.value = getChronoAudioGain(clip, localTime, track.muted);
+              else element.volume = getChronoAudioGain(clip, localTime, track.muted);
+            } else if (!element.paused) {
+              element.pause();
+            }
+          }
+
+          if (!active || track.muted) continue;
+          if (clip.type === "image" || (clip.type === "overlay" && clip.src)) {
+            const image = images.get(clip.id);
+            if (!image) continue;
+            const renderState = getChronoClipRenderState(clip, localTime);
+            const scale = Math.max(
+              canvas.width / image.naturalWidth,
+              canvas.height / image.naturalHeight,
+            );
+            const width = image.naturalWidth * scale;
+            const height = image.naturalHeight * scale;
+            context.save();
+            context.globalAlpha = renderState.opacity;
+            context.filter = renderState.filter;
+            context.translate(
+              canvas.width / 2 + (renderState.x / 100) * canvas.width,
+              canvas.height / 2 + (renderState.y / 100) * canvas.height,
+            );
+            context.rotate((renderState.rotation * Math.PI) / 180);
+            context.scale(renderState.scale, renderState.scale);
+            if (clip.effects?.includes("glow")) {
+              context.shadowColor = "rgba(34,211,238,.8)";
+              context.shadowBlur = 24;
+            }
+            context.drawImage(image, -width / 2, -height / 2, width, height);
+            context.restore();
+          } else if (clip.type === "overlay" && clip.shape) {
+            const renderState = getChronoClipRenderState(clip, localTime);
+            const size = Math.min(canvas.width, canvas.height) * 0.24;
+            context.save();
+            context.globalAlpha = renderState.opacity;
+            context.fillStyle = clip.color ?? "#22d3ee";
+            context.translate(
+              canvas.width / 2 + (renderState.x / 100) * canvas.width,
+              canvas.height / 2 + (renderState.y / 100) * canvas.height,
+            );
+            context.rotate((renderState.rotation * Math.PI) / 180);
+            context.scale(renderState.scale, renderState.scale);
+            if (clip.shape === "circle") {
+              context.beginPath();
+              context.arc(0, 0, size / 2, 0, Math.PI * 2);
+              context.fill();
+            } else if (clip.shape === "star") {
+              context.beginPath();
+              for (let point = 0; point < 10; point += 1) {
+                const radius = point % 2 === 0 ? size / 2 : size / 4;
+                const angle = (Math.PI / 5) * point - Math.PI / 2;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                if (point === 0) context.moveTo(x, y);
+                else context.lineTo(x, y);
+              }
+              context.closePath();
+              context.fill();
+            } else {
+              context.fillRect(-size / 2, -size / 2, size, size);
+            }
+            context.restore();
+          } else if (clip.type === "text" && clip.text) {
+            const renderState = getChronoClipRenderState(clip, localTime);
+            context.save();
+            context.globalAlpha = renderState.opacity;
+            context.fillStyle = clip.color ?? "#ffffff";
+            context.textAlign = "center";
+            context.textBaseline = "middle";
+            context.translate(
+              canvas.width / 2 + (renderState.x / 100) * canvas.width,
+              canvas.height / 2 + (renderState.y / 100) * canvas.height,
+            );
+            context.rotate((renderState.rotation * Math.PI) / 180);
+            context.scale(renderState.scale, renderState.scale);
+            context.font = "bold " + Math.round(canvas.height * 0.055) + "px system-ui, sans-serif";
+            context.shadowColor = "rgba(0,0,0,.8)";
+            context.shadowBlur = 12;
+            context.fillText(clip.text, 0, 0, canvas.width * 0.86);
+            context.restore();
+          }
+        }
+
+        if (elapsed >= duration) {
+          for (const element of media.values()) element.pause();
+          recorder.stop();
+          return;
+        }
+        raf = requestAnimationFrame(render);
+      };
+      recorder.onstop = () => {
+        cancelAnimationFrame(raf);
+        resolve(new Blob(chunks, { type: mimeType }));
+      };
+      recorder.onerror = () => {
+        cancelAnimationFrame(raf);
+        reject(new Error("Timeline export failed while recording."));
+      };
+      requestAnimationFrame(render);
+    });
+    return { blob, mimeType, extension: "webm" };
+  } finally {
+    for (const element of media.values()) {
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
+    }
+    canvasStream.getTracks().forEach((track) => track.stop());
+    audioContext?.close().catch(() => undefined);
+  }
+}

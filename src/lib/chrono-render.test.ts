@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState } from "./chrono-render";
+
+function clip() {
+  return {
+    id: "clip",
+    type: "image" as const,
+    src: "image.jpg",
+    start: 0,
+    duration: 5,
+    trim: { start: 0, end: 5 },
+    filter: "vivid",
+    opacity: 1,
+    volume: 0.8,
+  };
+}
+
+describe("Chrono render metadata", () => {
+  it("combines filter intensity and color adjustments", () => {
+    const result = getChronoClipFilter({
+      ...clip(),
+      filterIntensity: 0.5,
+      adjustments: { brightness: 1.1, contrast: 1, saturation: 1.2, temperature: 0.2, tint: 8 },
+    });
+    expect(result).toContain("saturate(1.3)");
+    expect(result).toContain("brightness(1.1)");
+    expect(result).toContain("hue-rotate(8deg)");
+  });
+
+  it("interpolates opacity and scale keyframes and applies a transition", () => {
+    const result = getChronoClipRenderState(
+      {
+        ...clip(),
+        transform: { scale: 1, rotation: 15, x: 2, y: -1 },
+        keyframes: [
+          { time: 0, property: "opacity", value: 0 },
+          { time: 2, property: "opacity", value: 1 },
+          { time: 0, property: "scale", value: 1 },
+          { time: 2, property: "scale", value: 2 },
+        ],
+        transition: { type: "crossfade", duration: 2 },
+      },
+      1,
+    );
+    expect(result.opacity).toBe(0.25);
+    expect(result.scale).toBe(1.5);
+    expect(result.rotation).toBe(15);
+    expect(result.x).toBe(2);
+  });
+
+  it("mixes audio fade envelopes with track mute and clip volume", () => {
+    const audio = { ...clip(), type: "audio" as const, effects: ["audio-fade-in"] };
+    expect(getChronoAudioGain(audio, 0.5)).toBeCloseTo(0.4);
+    expect(getChronoAudioGain(audio, 0.5, true)).toBe(0);
+  });
+});
