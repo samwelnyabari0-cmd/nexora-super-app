@@ -58,7 +58,8 @@ export const allModules: { id: ModuleId; label: string }[] = [
   { id: "deals", label: "TrustSpot" },
   { id: "tools", label: "ShareTab" },
   { id: "focus", label: "DeepPulse" },
-  { id: "workflow", label: "TaskForge" },\n  { id: "bible", label: "Nexora Bible" },
+  { id: "workflow", label: "TaskForge" },
+  { id: "bible", label: "Nexora Bible" },
 ];
 
 /** Split an amount in KES cents fairly; leftover cents go to the first people. */
