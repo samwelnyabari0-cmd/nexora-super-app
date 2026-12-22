@@ -94,9 +94,16 @@ export function sanitizeHub(value: unknown): HubData | null {
       },
     ];
   });
+  const hidden = arr(v.hidden).filter(known);
+  const modules = [...new Set(arr(v.modules).filter(known))];
+  // One-time compatibility migration: make the newly shipped Bible mini-app
+  // visible to existing Hub users while respecting an explicit hidden choice.
+  if (Array.isArray(v.modules) && !modules.includes("bible") && !hidden.includes("bible")) {
+    modules.push("bible");
+  }
   return {
-    modules: [...new Set(arr(v.modules).filter(known))],
-    hidden: arr(v.hidden).filter(known),
+    modules,
+    hidden,
     tasks,
     notes,
     subs,
