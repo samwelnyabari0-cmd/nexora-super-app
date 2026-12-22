@@ -446,8 +446,8 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
             <input aria-label="Original audio volume" type="range" min="0" max="100" value={Math.round(videoVolume * 100)} onChange={(event) => setVideoVolume(Number(event.target.value) / 100)} className="mt-2 w-full accent-primary" />
           </label>
           <label className="flex items-center gap-2 text-xs">
-            <input aria-label="Duck music under voiceover" type="checkbox" checked={duckMusicUnderVoiceover} onChange={(event) => setDuckMusicUnderVoiceover(event.target.checked)} />
-            Duck music under voiceover
+            <input aria-label="Duck music under voiceover" type="checkbox" checked={duckMusicUnderVoiceover} disabled={!canDuckMusic} onChange={(event) => { setDuckMusicUnderVoiceover(event.target.checked); onDuckMusicUnderVoiceoverChange?.(event.target.checked); }} />
+            Duck music under voiceover{!canDuckMusic && " · Pro"}
           </label>
           <p className="text-[11px] text-muted-foreground">Music fades to 20% while the voiceover plays, then smoothly returns to its selected level.</p>
           <label className="block text-xs">Background music volume: {Math.round(musicVolume * 100)}%
