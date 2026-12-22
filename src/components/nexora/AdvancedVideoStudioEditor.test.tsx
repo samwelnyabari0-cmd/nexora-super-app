@@ -3,6 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import AdvancedVideoStudioEditor from "./AdvancedVideoStudioEditor";
 
 describe("AdvancedVideoStudioEditor", () => {
+  it("offers voiceover-aware background music ducking in the audio mixer", () => {
+    render(<AdvancedVideoStudioEditor videoSrc="blob:video" onExported={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Audio/ }));
+    const ducking = screen.getByRole("checkbox", { name: "Duck music under voiceover" }) as HTMLInputElement;
+    expect(ducking.checked).toBe(true);
+    fireEvent.click(ducking);
+    expect(ducking.checked).toBe(false);
+  });
+
   it("exposes playback speed and mirror controls for exported clips", () => {
     render(<AdvancedVideoStudioEditor videoSrc="blob:video" onExported={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Speed/ }));

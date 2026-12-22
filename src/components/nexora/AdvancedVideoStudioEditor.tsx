@@ -59,6 +59,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
   const [intensity, setIntensity] = useState(0.8);
   const [videoVolume, setVideoVolume] = useState(1);
   const [musicVolume, setMusicVolume] = useState(0.35);
+  const [duckMusicUnderVoiceover, setDuckMusicUnderVoiceover] = useState(true);
   const [musicUrl, setMusicUrl] = useState("");
   const [voiceUrl, setVoiceUrl] = useState("");
   const [recordingVoice, setRecordingVoice] = useState(false);
@@ -156,6 +157,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
     let outputStream: MediaStream | null = null;
     let renderVideo: HTMLVideoElement | null = null;
     let musicAudio: HTMLAudioElement | null = null;
+    let musicGainNode: GainNode | null = null;
     let voiceAudio: HTMLAudioElement | null = null;
     let animationFrame = 0;
     let recorder: MediaRecorder | null = null;
@@ -204,16 +206,28 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
         musicAudio = new Audio(musicUrl);
         musicAudio.loop = true;
         const musicSource = audioContext.createMediaElementSource(musicAudio);
-        const musicGain = audioContext.createGain();
-        musicGain.gain.value = musicVolume;
-        musicSource.connect(musicGain);
-        musicGain.connect(mix);
+        musicGainNode = audioContext.createGain();
+        musicGainNode.gain.value = musicVolume;
+        musicSource.connect(musicGainNode);
+        musicGainNode.connect(mix);
       }
 
       if (voiceUrl) {
         voiceAudio = new Audio(voiceUrl);
         const voiceSource = audioContext.createMediaElementSource(voiceAudio);
         voiceSource.connect(mix);
+        const restoreMusic = () => {
+          if (!musicGainNode || !audioContext || !duckMusicUnderVoiceover) return;
+          musicGainNode.gain.cancelScheduledValues(audioContext.currentTime);
+          musicGainNode.gain.setTargetAtTime(musicVolume, audioContext.currentTime, 0.12);
+        };
+        voiceAudio.addEventListener("play", () => {
+          if (!musicGainNode || !audioContext || !duckMusicUnderVoiceover) return;
+          musicGainNode.gain.cancelScheduledValues(audioContext.currentTime);
+          musicGainNode.gain.setTargetAtTime(musicVolume * 0.2, audioContext.currentTime, 0.08);
+        });
+        voiceAudio.addEventListener("pause", restoreMusic);
+        voiceAudio.addEventListener("ended", restoreMusic);
       }
 
       canvasStream = canvas.captureStream(30);
@@ -401,7 +415,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported }: Prop
           <label className="block text-xs">Original audio: {Math.round(videoVolume * 100)}%
             <input aria-label="Original audio volume" type="range" min="0" max="100" value={Math.round(videoVolume * 100)} onChange={(event) => setVideoVolume(Number(event.target.value) / 100)} className="mt-2 w-full accent-primary" />
           </label>
-          <label className="block text-xs">Background music volume: {Math.round(musicVolume * 100)}%
+          <label className="flex items-center gap-2 text-xs">\n            <input aria-label="Duck music under voiceover" type="checkbox" checked={duckMusicUnderVoiceover} onChange={(event) => setDuckMusicUnderVoiceover(event.target.checked)} />\n            Duck music under voiceover\n          </label>\n          <p className="text-[11px] text-muted-foreground">Music fades to 20% while the voiceover plays, then smoothly returns to its selected level.</p>\n          <label className="block text-xs">Background music volume: {Math.round(musicVolume * 100)}%
             <input aria-label="Background music volume" type="range" min="0" max="100" value={Math.round(musicVolume * 100)} onChange={(event) => setMusicVolume(Number(event.target.value) / 100)} className="mt-2 w-full accent-primary" />
           </label>
           <label className="block cursor-pointer rounded-lg border bg-background p-3 text-center text-xs font-semibold">
