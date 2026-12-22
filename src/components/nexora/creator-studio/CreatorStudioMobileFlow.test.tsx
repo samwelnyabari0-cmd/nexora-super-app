@@ -123,7 +123,7 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByText(/Reels · format dependent/)).toBeTruthy();
     expect(screen.getByText("Academic Hub")).toBeTruthy();
     expect(screen.getByText(/Broadcast Channel.*not connected/i)).toBeTruthy();
-    expect(screen.getByText(/Scheduled publishing is not connected to a production scheduler yet/i)).toBeTruthy();
+    expect(screen.getByText(/Scheduling requires Pro or Studio/i)).toBeTruthy();
     expect(screen.getByText(/Creator rights confirmation/i)).toBeTruthy();
     expect(screen.getByText(/Hook score/i)).toBeTruthy();
     expect(container.querySelectorAll(".nx-publish-preview .nx-bracket")).toHaveLength(4);
