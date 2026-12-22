@@ -94,3 +94,45 @@ export function getChronoAudioGain(
   }
   return gain;
 }
+
+export function getChronoChromaKeyAlpha(
+  red: number,
+  green: number,
+  blue: number,
+  keyColor: string,
+  tolerance: number,
+  softness: number,
+): number {
+  const hex = keyColor.replace("#", "");
+  const key =
+    hex.length === 3
+      ? hex.split("").map((part) => parseInt(part + part, 16))
+      : [
+          parseInt(hex.slice(0, 2), 16),
+          parseInt(hex.slice(2, 4), 16),
+          parseInt(hex.slice(4, 6), 16),
+        ];
+  if (key.some((part) => Number.isNaN(part))) return 1;
+  const distance = Math.sqrt((red - key[0]) ** 2 + (green - key[1]) ** 2 + (blue - key[2]) ** 2);
+  const threshold = Math.max(0, Math.min(100, tolerance)) * 4.4;
+  const edge = Math.max(1, Math.min(100, softness)) * 2.2;
+  return Math.max(0, Math.min(1, (distance - threshold) / edge));
+}
+
+export function getChronoAudioEqValues(eq?: { low: number; mid: number; high: number }) {
+  const clamp = (value: number) => Math.max(-12, Math.min(12, value ?? 0));
+  return { low: clamp(eq?.low ?? 0), mid: clamp(eq?.mid ?? 0), high: clamp(eq?.high ?? 0) };
+}
+
+export function getChronoMaskClipPath(mask?: {
+  shape: string;
+  inverted?: boolean;
+}): string | undefined {
+  if (!mask || mask.shape === "rectangle") return undefined;
+  const paths: Record<string, string> = {
+    rounded: "inset(0 round 12%)",
+    circle: "ellipse(48% 48% at 50% 50%)",
+    diamond: "polygon(50% 0%,100% 50%,50% 100%,0% 50%)",
+  };
+  return paths[mask.shape];
+}

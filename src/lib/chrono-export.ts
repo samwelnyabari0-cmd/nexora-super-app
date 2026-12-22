@@ -1,5 +1,10 @@
 import type { ChronoClip, ChronoProject } from "./chrono-project";
-import { getChronoAudioGain, getChronoClipRenderState } from "./chrono-render";
+import {
+  getChronoAudioGain,
+  getChronoClipRenderState,
+  getChronoChromaKeyAlpha,
+  getChronoAudioEqValues,
+} from "./chrono-render";
 
 export type ChronoExportResult = {
   blob: Blob;
@@ -24,6 +29,72 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     image.onerror = () => reject(new Error("The selected image could not be loaded for export."));
     image.src = src;
   });
+}
+
+function drawChronoMediaFrame(
+  context: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  clip: ChronoClip,
+) {
+  context.save();
+  const mask = clip.mask;
+  if (mask && mask.shape !== "rectangle") {
+    context.beginPath();
+    if (mask.inverted) context.rect(x, y, width, height);
+    if (mask.shape === "circle")
+      context.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
+    else if (mask.shape === "rounded")
+      context.roundRect(x, y, width, height, Math.min(width, height) * 0.12);
+    else if (mask.shape === "diamond") {
+      context.moveTo(x + width / 2, y);
+      context.lineTo(x + width, y + height / 2);
+      context.lineTo(x + width / 2, y + height);
+      context.lineTo(x, y + height / 2);
+      context.closePath();
+    }
+    context.clip(mask.inverted ? "evenodd" : "nonzero");
+  }
+  if (clip.chromaKey?.enabled) {
+    const temp = document.createElement("canvas");
+    const tempWidth = Math.max(1, Math.min(1280, Math.round(Math.abs(width))));
+    const tempHeight = Math.max(1, Math.round(tempWidth * Math.abs(height / width)));
+    temp.width = tempWidth;
+    temp.height = tempHeight;
+    const tempContext = temp.getContext("2d", { willReadFrequently: true });
+    if (!tempContext) throw new Error("Green-screen processing is not supported in this browser.");
+    tempContext.drawImage(source, 0, 0, tempWidth, tempHeight);
+    let pixels: ImageData;
+    try {
+      pixels = tempContext.getImageData(0, 0, tempWidth, tempHeight);
+    } catch {
+      throw new Error(
+        "Green-screen removal requires media with canvas-safe access. Import the file into your NEXORA Vault and retry.",
+      );
+    }
+    const key = clip.chromaKey;
+    for (let index = 0; index < pixels.data.length; index += 4) {
+      pixels.data[index + 3] = Math.round(
+        pixels.data[index + 3] *
+          getChronoChromaKeyAlpha(
+            pixels.data[index],
+            pixels.data[index + 1],
+            pixels.data[index + 2],
+            key.color,
+            key.tolerance,
+            key.softness,
+          ),
+      );
+    }
+    tempContext.putImageData(pixels, 0, 0);
+    context.drawImage(temp, x, y, width, height);
+  } else {
+    context.drawImage(source, x, y, width, height);
+  }
+  context.restore();
 }
 
 export async function exportChronoImage(
@@ -53,7 +124,15 @@ export async function exportChronoImage(
   const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
   const width = image.naturalWidth * scale;
   const height = image.naturalHeight * scale;
-  context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+  drawChronoMediaFrame(
+    context,
+    image,
+    (canvas.width - width) / 2,
+    (canvas.height - height) / 2,
+    width,
+    height,
+    clip,
+  );
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (result) =>
@@ -213,7 +292,10 @@ export async function exportChronoTimeline(
   const audioResume = audioContext?.resume();
   const audioDestination = audioContext?.createMediaStreamDestination();
   const media = new Map<string, HTMLMediaElement>();
-  const gains = new Map<string, GainNode>();
+  const gains = new Map<
+    string,
+    { gain: GainNode; low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode }
+  >();
   const images = new Map<string, HTMLImageElement>();
 
   try {
@@ -243,11 +325,28 @@ export async function exportChronoTimeline(
       });
       if (audioContext && audioDestination) {
         const source = audioContext.createMediaElementSource(element);
+        const low = audioContext.createBiquadFilter();
+        low.type = "lowshelf";
+        low.frequency.value = 180;
+        const mid = audioContext.createBiquadFilter();
+        mid.type = "peaking";
+        mid.frequency.value = 1000;
+        mid.Q.value = 0.8;
+        const high = audioContext.createBiquadFilter();
+        high.type = "highshelf";
+        high.frequency.value = 5000;
+        const eq = getChronoAudioEqValues(clip.audioEq);
+        low.gain.value = eq.low;
+        mid.gain.value = eq.mid;
+        high.gain.value = eq.high;
         const gain = audioContext.createGain();
         gain.gain.value = track.muted ? 0 : (clip.volume ?? 1);
-        source.connect(gain);
+        source.connect(low);
+        low.connect(mid);
+        mid.connect(high);
+        high.connect(gain);
         gain.connect(audioDestination);
-        gains.set(clip.id, gain);
+        gains.set(clip.id, { gain, low, mid, high });
       } else if (track.muted) {
         element.muted = true;
       }
@@ -325,11 +424,19 @@ export async function exportChronoTimeline(
                   context.shadowColor = "rgba(34,211,238,.8)";
                   context.shadowBlur = 24;
                 }
-                context.drawImage(element, -width / 2, -height / 2, width, height);
+                drawChronoMediaFrame(
+                  context,
+                  element,
+                  -width / 2,
+                  -height / 2,
+                  width,
+                  height,
+                  clip,
+                );
                 context.restore();
               }
               const gain = gains.get(clip.id);
-              if (gain) gain.gain.value = getChronoAudioGain(clip, localTime, track.muted);
+              if (gain) gain.gain.gain.value = getChronoAudioGain(clip, localTime, track.muted);
               else element.volume = getChronoAudioGain(clip, localTime, track.muted);
             } else if (!element.paused) {
               element.pause();
@@ -360,7 +467,7 @@ export async function exportChronoTimeline(
               context.shadowColor = "rgba(34,211,238,.8)";
               context.shadowBlur = 24;
             }
-            context.drawImage(image, -width / 2, -height / 2, width, height);
+            drawChronoMediaFrame(context, image, -width / 2, -height / 2, width, height, clip);
             context.restore();
           } else if (clip.type === "overlay" && clip.shape) {
             const renderState = getChronoClipRenderState(clip, localTime);

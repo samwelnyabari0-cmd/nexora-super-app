@@ -24,6 +24,19 @@ export type ChronoKeyframe = {
   value: number;
 };
 
+export type ChronoMask = {
+  shape: "rectangle" | "rounded" | "circle" | "diamond";
+  feather: number;
+  inverted: boolean;
+};
+export type ChronoChromaKey = {
+  enabled: boolean;
+  color: string;
+  tolerance: number;
+  softness: number;
+};
+export type ChronoAudioEq = { low: number; mid: number; high: number };
+
 export type ChronoClip = {
   id: string;
   assetId?: string;
@@ -54,6 +67,9 @@ export type ChronoClip = {
   adjustments?: ChronoAdjustments;
   filterIntensity?: number;
   keyframes?: ChronoKeyframe[];
+  mask?: ChronoMask;
+  chromaKey?: ChronoChromaKey;
+  audioEq?: ChronoAudioEq;
   transition?: { type: "none" | "crossfade" | "fade"; duration: number };
   shape?: "rectangle" | "circle" | "star";
   color?: string;
@@ -321,13 +337,42 @@ export function decodeChronoProject(serialized: string): ChronoProject {
             throw new Error("Chrono " + name + " adjustment is invalid.");
         }
       }
+      if (clip.mask) {
+        if (
+          !["rectangle", "rounded", "circle", "diamond"].includes(clip.mask.shape) ||
+          !Number.isFinite(clip.mask.feather) ||
+          clip.mask.feather < 0 ||
+          clip.mask.feather > 50
+        ) {
+          throw new Error("Chrono clip mask is invalid.");
+        }
+      }
+      if (clip.chromaKey) {
+        if (
+          !/^#[0-9a-fA-F]{6}$/.test(clip.chromaKey.color) ||
+          !Number.isFinite(clip.chromaKey.tolerance) ||
+          clip.chromaKey.tolerance < 0 ||
+          clip.chromaKey.tolerance > 100 ||
+          !Number.isFinite(clip.chromaKey.softness) ||
+          clip.chromaKey.softness < 0 ||
+          clip.chromaKey.softness > 100
+        ) {
+          throw new Error("Chrono chroma key settings are invalid.");
+        }
+      }
+      if (clip.audioEq) {
+        for (const [band, value] of Object.entries(clip.audioEq)) {
+          if (!Number.isFinite(value) || value < -12 || value > 12)
+            throw new Error("Chrono audio EQ " + band + " value is invalid.");
+        }
+      }
       if (clip.keyframes) {
         for (const keyframe of clip.keyframes) {
           assertFiniteNonNegative(keyframe.time, "keyframe time");
           if (
             keyframe.time > clip.duration ||
             !Number.isFinite(keyframe.value) ||
-            (keyframe.property !== "opacity" && keyframe.property !== "scale")
+            !["opacity", "scale", "rotation", "x", "y"].includes(keyframe.property)
           ) {
             throw new Error("Chrono clip keyframe is invalid.");
           }
@@ -335,7 +380,7 @@ export function decodeChronoProject(serialized: string): ChronoProject {
       }
       if (clip.transition) {
         assertFiniteNonNegative(clip.transition.duration, "transition duration");
-        if (clip.transition.type !== "none" && clip.transition.type !== "crossfade") {
+        if (!["none", "crossfade", "fade"].includes(clip.transition.type)) {
           throw new Error("Chrono transition type is unsupported.");
         }
       }
