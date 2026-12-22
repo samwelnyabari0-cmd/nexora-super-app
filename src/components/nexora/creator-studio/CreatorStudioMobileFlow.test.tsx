@@ -109,6 +109,7 @@ describe("NEXORA Spatial Forge", () => {
     fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
     expect(onSaveDraft).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("checkbox", { name: /I own this content or have permission to publish it/i }));
     fireEvent.click(screen.getByRole("button", { name: /Publish post/ }));
     expect(onPublish).toHaveBeenCalledOnce();
   });
@@ -122,7 +123,7 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByText("Reels")).toBeTruthy();
     expect(screen.getByText("Academic Hub")).toBeTruthy();
     expect(screen.getByText(/Broadcast Channel.*not connected/i)).toBeTruthy();
-    expect(screen.getByText(/Queue Slot.*not available yet/i)).toBeTruthy();
+    expect(screen.getByText(/Scheduled publishing is not connected to a production scheduler yet/i)).toBeTruthy();
     expect(screen.getByText(/Creator rights confirmation/i)).toBeTruthy();
     expect(screen.getByText(/Hook score/i)).toBeTruthy();
   });
