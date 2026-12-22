@@ -64,25 +64,25 @@ const baseProps = {
 };
 
 describe("NEXORA Spatial Forge", () => {
-  it("moves through Launch Matrix, Lens Canvas and Publish Deck", () => {
+  it("moves through Media selection, Media editor and Review & publish", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
-    expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
-    expect(screen.getAllByText(/Lens Canvas/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
-    expect(screen.getByText(/Publish Deck/)).toBeTruthy();
+    expect(screen.getByText(/Select media/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
+    expect(screen.getAllByText(/Edit media/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
+    expect(screen.getByText(/Review & publish/)).toBeTruthy();
   });
 
   it("opens the Studio tab when a multi-item composition is ready", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} advancedEditor={<div>Carousel composition controls</div>} />);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
     expect(screen.getByText("Carousel composition controls")).toBeTruthy();
   });
 
   it("shows an Add slide action in Lens for a single-item composition", () => {
     const onAppendFiles = vi.fn();
     render(<CreatorStudioMobileFlow {...(baseProps as any)} onAppendFiles={onAppendFiles} advancedEditor={<div>Carousel editor · 1 slide</div>} />);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
     expect(screen.getByText("Carousel editor · 1 slide")).toBeTruthy();
     const addSlide = screen.getByRole("button", { name: /Add slide/ });
     expect(addSlide).toBeTruthy();
@@ -93,11 +93,11 @@ describe("NEXORA Spatial Forge", () => {
     expect(onAppendFiles).toHaveBeenCalledWith([file]);
   });
 
-  it("keeps creators in Launch Matrix after choosing a content format", () => {
+  it("keeps creators in Media selection after choosing a content format", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     fireEvent.click(screen.getByRole("button", { name: /Post/ }));
-    expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
-    expect(screen.queryByText(/Lens Canvas/)).toBeNull();
+    expect(screen.getByText(/Select media/)).toBeTruthy();
+    expect(screen.queryByText(/Edit media/)).toBeNull();
   });
 
   it("dispatches Save Draft and Publish from the mobile footer", () => {
@@ -105,8 +105,8 @@ describe("NEXORA Spatial Forge", () => {
     const onPublish = vi.fn();
     render(<CreatorStudioMobileFlow {...(baseProps as any)} onSaveDraft={onSaveDraft} onPublish={onPublish} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
     expect(onSaveDraft).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("checkbox", { name: /I own this content or have permission to publish it/i }));
@@ -115,10 +115,28 @@ describe("NEXORA Spatial Forge", () => {
   });
 
 
+  it("renders a full-format media preview and a fixed action dock without requiring caption focus", () => {
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} contentType="reel" />);
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
+    const preview = container.querySelector(".nx-publish-preview-media") as HTMLElement;
+    expect(preview).toBeTruthy();
+    expect(preview.style.aspectRatio).toBe("9 / 16");
+    expect(screen.getByAltText("Full post preview")).toBeTruthy();
+    const dock = screen.getByTestId("creator-forge-action-dock");
+    expect(dock).toBeTruthy();
+    expect(dock.querySelector(".nx-dock-actions")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Save draft/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Publish post/ })).toBeTruthy();
+    const styles = container.querySelector("style")?.textContent ?? "";
+    expect(styles).toContain("position:fixed;left:0;right:0;bottom:0;z-index:70");
+    expect(styles).toContain("max-height:38dvh");
+  });
+
   it("shows production-backed destinations and explicit unavailable delivery controls", () => {
     const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     expect(screen.getByText(/Feed · profile post/)).toBeTruthy();
     expect(screen.getByText(/Reels · format dependent/)).toBeTruthy();
     expect(screen.getByText("Academic Hub")).toBeTruthy();
@@ -132,8 +150,8 @@ describe("NEXORA Spatial Forge", () => {
   it("requires the creator rights confirmation before dispatching Publish Post", () => {
     const onPublish = vi.fn();
     render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" onPublish={onPublish} />);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     const publish = screen.getByRole("button", { name: /Publish post/ });
     expect(publish).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: /I own this content or have permission to publish it/i }));
@@ -144,8 +162,8 @@ describe("NEXORA Spatial Forge", () => {
 
   it("keeps draft and publish actions visible in the fixed dock with a version badge", () => {
     const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     const footer = container.querySelector("footer");
     expect(footer).toBeTruthy();
     expect(footer?.querySelector('button[aria-label="Previous stage"]')).toBeTruthy();
@@ -162,14 +180,14 @@ describe("NEXORA Spatial Forge", () => {
 
   it("keeps the Matrix-to-Lens action disabled until content is selected", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} selectedMediaCount={0} media={undefined} />);
-    expect(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Continue to edit/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Select content for Lens/ })).toBeTruthy();
   });
 
   it("places previous and forward navigation controls in the bottom footer", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
-    expect(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    expect(screen.getByRole("button", { name: /Continue to edit/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
     expect(screen.getByRole("button", { name: "Previous stage" })).toBeTruthy();
   });
 
@@ -180,8 +198,8 @@ describe("NEXORA Spatial Forge", () => {
       return <CreatorStudioMobileFlow {...(baseProps as any)} selectedCollaboratorIds={selectedCollaboratorIds} onCollaboratorsChange={(ids: string[]) => { onCollaboratorsChange(ids); setSelectedCollaboratorIds(ids); }} />;
     }
     render(<Harness />);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     fireEvent.click(screen.getByText("＋ Collaborators"));
     fireEvent.click(screen.getByRole("button", { name: "Add test collaborator" }));
     expect(onCollaboratorsChange).toHaveBeenCalledWith(["collaborator-1"]);
