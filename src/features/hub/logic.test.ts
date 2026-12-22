@@ -38,7 +38,7 @@ describe("hub rules", () => {
 describe("Hub mini-app branding", () => {
   it("maps all existing module IDs to the approved brand identities", () => {
     expect(Object.keys(moduleBranding).sort()).toEqual([
-      "budget", "deals", "focus", "notes", "tasks", "tools", "workflow",
+      "bible", "budget", "deals", "focus", "notes", "tasks", "tools", "workflow",
     ]);
     expect(moduleBranding).toMatchObject({
       budget: { name: "PesaVault", accent: "emerald" },
@@ -47,7 +47,7 @@ describe("Hub mini-app branding", () => {
       workflow: { name: "TaskForge", accent: "indigo" },
       notes: { name: "MindGrid", feature: "Notes", accent: "slate" },
       tasks: { name: "MindGrid", feature: "Tasks", accent: "slate" },
-      deals: { name: "TrustSpot", accent: "amber" },
+      deals: { name: "TrustSpot", accent: "amber" },\n      bible: { name: "Nexora Bible", feature: "Scripture & Sanctuary", accent: "violet" },
     });
   });
 });
