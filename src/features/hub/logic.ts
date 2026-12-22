@@ -49,6 +49,12 @@ export const moduleBranding: Record<
     accent: "amber",
     description: "Browse local services and clearly labelled listings.",
   },
+  bible: {
+    name: "Nexora Bible",
+    feature: "Scripture & Sanctuary",
+    accent: "violet",
+    description: "Read, highlight and save scripture passages.",
+  },
 };
 
 export const allModules: { id: ModuleId; label: string }[] = [
