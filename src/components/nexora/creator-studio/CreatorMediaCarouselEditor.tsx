@@ -28,11 +28,13 @@ const ratios: MediaFrameRatio[] = ["original", "1:1", "4:5", "16:9", "9:16"];
 const ratioValue = (ratio: MediaFrameRatio) => ratio === "original" ? "4 / 5" : ratio.replace(":", " / ");
 
 export function CreatorMediaCarouselEditor(p: Props) {
+  const tier = p.tier ?? "free";
+  const maxSlides = p.maxSlides ?? (tier === "studio" ? 30 : tier === "pro" ? 15 : 6);
   const [active, setActive] = useState(0);
   const [chronoOpen, setChronoOpen] = useState(true);
   const [beatSnap, setBeatSnap] = useState(false);
   const [transition, setTransition] = useState<"Cut" | "Crossfade" | "Seam bridge">("Crossfade");
-  const [duckMusic, setDuckMusic] = useState(true);
+  const [duckMusic, setDuckMusic] = useState(tier !== "free");
   const [durations, setDurations] = useState<Record<string, number>>({});
   const replaceInput = useRef<HTMLInputElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -46,6 +48,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const urls = useMemo(() => p.files.map((file) => URL.createObjectURL(file)), [p.files]);
   useEffect(() => () => urls.forEach(URL.revokeObjectURL), [urls]);
   useEffect(() => setActive((index) => Math.min(index, Math.max(0, p.files.length - 1))), [p.files.length]);
+  useEffect(() => { if (tier === "free") { setBeatSnap(false); setDuckMusic(false); } }, [tier]);
   useEffect(() => {
     const deck = deckRef.current;
     if (!deck || !deck.clientWidth) return;
@@ -109,8 +112,6 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const zoom = p.zooms[active] ?? 1;
   const isVideo = file.type.startsWith("video/");
   const motionSlides = p.files.map((item, index) => ({ item, index })).filter(({ item }) => item.type.startsWith("video/"));
-  const tier = p.tier ?? "free";
-  const maxSlides = p.maxSlides ?? (tier === "studio" ? 30 : tier === "pro" ? 15 : 6);
   const labelFor = (item: Blob) => item.type.startsWith("video/") ? "VID" : "IMG";
   const durationLabel = (index: number) => p.files[index].type.startsWith("video/") ? (durations[urls[index]] ? `${durations[urls[index]].toFixed(1)}s` : "VIDEO") : (p.frameRatios[index] && p.frameRatios[index] !== "original" ? p.frameRatios[index] : "AUTO");
 
