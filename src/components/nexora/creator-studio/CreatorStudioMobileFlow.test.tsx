@@ -66,9 +66,9 @@ const baseProps = {
 describe("NEXORA Spatial Forge", () => {
   it("moves through Media selection, Media editor and Review & publish", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
-    expect(screen.getByText(/Media selection/)).toBeTruthy();
+    expect(screen.getByText(/Select media/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Continue to edit|Review post/ }));
-    expect(screen.getAllByText(/Media editor/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Edit media/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     expect(screen.getByText(/Review & publish/)).toBeTruthy();
   });
@@ -96,8 +96,8 @@ describe("NEXORA Spatial Forge", () => {
   it("keeps creators in Media selection after choosing a content format", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} />);
     fireEvent.click(screen.getByRole("button", { name: /Post/ }));
-    expect(screen.getByText(/Media selection/)).toBeTruthy();
-    expect(screen.queryByText(/Media editor/)).toBeNull();
+    expect(screen.getByText(/Select media/)).toBeTruthy();
+    expect(screen.queryByText(/Edit media/)).toBeNull();
   });
 
   it("dispatches Save Draft and Publish from the mobile footer", () => {
