@@ -69,7 +69,7 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByText(/Launch Matrix/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
     expect(screen.getAllByText(/Lens Canvas/).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     expect(screen.getByText(/Publish Deck/)).toBeTruthy();
   });
 
@@ -136,7 +136,7 @@ describe("NEXORA Spatial Forge", () => {
     }
     render(<Harness />);
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens|Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     fireEvent.click(screen.getByText("＋ Collaborators"));
     fireEvent.click(screen.getByRole("button", { name: "Add test collaborator" }));
     expect(onCollaboratorsChange).toHaveBeenCalledWith(["collaborator-1"]);
