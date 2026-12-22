@@ -406,6 +406,66 @@ function Create() {
     });
   };
 
+  const extractMotionAsReel = async () => {
+    const motionFiles = mediaFiles.filter((file) => file.type.startsWith("video/"));
+    if (!motionFiles.length) {
+      setError("Add at least one video or Reel before extracting a Reel.");
+      return;
+    }
+    if (!user?.id) {
+      setError("Sign in before extracting a Reel so the original mixed deck can be preserved as a draft.");
+      return;
+    }
+    const sourceDeckDraftId = id || crypto.randomUUID();
+    try {
+      await saveLocalCreatorDraft({
+        id: sourceDeckDraftId,
+        ownerId: user.id,
+        caption,
+        tags: tagList,
+        audience,
+        filter,
+        format,
+        mediaType,
+        contentType,
+        mediaFiles: [...mediaFiles],
+        cover,
+        coverSlideIndex,
+        slideFrameRatios: [...slideFrameRatios],
+        focalPoints: [...slideFocalPoints],
+        zooms: [...slideZooms],
+        updatedAt: Date.now(),
+      });
+      saveDraft(draft(sourceDeckDraftId), { announce: false });
+    } catch {
+      setError("The original mixed deck could not be preserved. Reel extraction was cancelled.");
+      return;
+    }
+    setId(crypto.randomUUID());
+    pickMedia(motionFiles, {
+      contentType: "reel",
+      tier: uploadTier,
+      setError,
+      setNote,
+      accept: (url, files, type, classification) => {
+        setMedia(url);
+        setOriginalMedia(url);
+        setMediaFiles(files);
+        setMediaType(type);
+        setMediaClassification({ ...classification, contentType: "reel" });
+        setContentType("reel");
+        setFrameRatio("9:16");
+        setFormat("portrait");
+        setSlideFrameRatios(files.map(() => "original"));
+        setSlideFocalPoints(files.map(() => ({ x: 50, y: 50 })));
+        setSlideZooms(files.map(() => 1));
+        setCoverSlideIndex(0);
+        setCover(null);
+        setNote(`Mixed deck preserved as draft. Extracted ${files.length} motion clip(s) into a separate Reel composition.`);
+      },
+    });
+  };
+
   const changeFrameRatio = (value: MediaFrameRatio) => {
     setFrameRatio(value);
     setFormat(value === "9:16" ? "portrait" : value === "16:9" ? "landscape" : value === "original" ? "landscape" : "square");
@@ -434,7 +494,7 @@ const previewFilter =
         drafts={drafts.map((item) => ({ id: item.id, caption: item.caption }))}
         onRestoreDraft={(draftId) => void restoreDraft(draftId)}
         onCapture={handleCapture} onCaptureError={setError} onUploadFiles={uploadSelectedFiles}
-        accept={accept} onAppendFiles={appendSelectedFiles} onNewComposition={reset}
+        accept={accept} onAppendFiles={appendSelectedFiles} onExtractReel={extractMotionAsReel} onNewComposition={reset}
         onRemoveMedia={() => {
           setMedia(undefined); setOriginalMedia(undefined); setMediaFiles([]); setMediaType(undefined); setCover(null);
           setContentType("post"); setMediaClassification({ contentType: "post", aspectRatio: null, durationSeconds: null });
@@ -449,10 +509,14 @@ const previewFilter =
         onPublish={() => triggerCreatorPublish(publishSubmitButtonRef.current, publishFormRef.current)}
         onSaveDraft={() => saveDraftButtonRef.current?.click()}
         onCancel={() => void nav({ to: "/" })}
-        advancedEditor={mediaFiles.length > 0 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
+        advancedEditor={mediaFiles.length > 1 || (mediaFiles.length <= 1 && media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
           <>
-            {mediaFiles.length > 0 && <CreatorMediaCarouselEditor
+            {mediaFiles.length > 1 && <CreatorMediaCarouselEditor
               files={mediaFiles}
+              tier={userPlan as "free" | "pro" | "studio"}
+              maxSlides={userPlan === "studio" ? 30 : userPlan === "pro" ? 15 : 6}
+              contentType={contentType}
+              onExtractReel={extractMotionAsReel}
               onFilesChange={setMediaFiles}
               onReplaceFile={(file, index) => pickMedia([file], {
                 contentType, tier: uploadTier, setError, setNote,

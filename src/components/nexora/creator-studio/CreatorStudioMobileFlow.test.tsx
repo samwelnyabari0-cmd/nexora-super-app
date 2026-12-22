@@ -260,4 +260,28 @@ describe("NEXORA Spatial Forge", () => {
     expect(styles).toContain("max-height:40dvh;overflow-y:auto");
     expect(container.innerHTML).toContain("min-[420px]:grid-cols-2");
   });
+
+  it("offers Keep as Deck and routes motion clips to Reel extraction", () => {
+    const onExtractReel = vi.fn();
+    const mediaFiles = [
+      new File(["photo"], "photo.jpg", { type: "image/jpeg" }),
+      new File(["clip"], "clip.mp4", { type: "video/mp4" }),
+      new File(["clip2"], "clip2.mp4", { type: "video/mp4" }),
+    ];
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} mediaFiles={mediaFiles} selectedMediaCount={3} onExtractReel={onExtractReel} />);
+    expect(screen.getByRole("button", { name: "Keep as Deck" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Extract Reel · 2 motion/ }));
+    expect(onExtractReel).toHaveBeenCalledOnce();
+  });
+
+  it("enforces the Free six-slot intake cap when appending", () => {
+    const onAppendFiles = vi.fn();
+    const mediaFiles = Array.from({ length: 5 }, (_, index) => new File([String(index)], `photo-${index}.jpg`, { type: "image/jpeg" }));
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} mediaFiles={mediaFiles} selectedMediaCount={5} onAppendFiles={onAppendFiles} />);
+    const first = new File(["first"], "first.jpg", { type: "image/jpeg" });
+    const second = new File(["second"], "second.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByLabelText("Add carousel slides"), { target: { files: [first, second] } });
+    expect(onAppendFiles).toHaveBeenCalledWith([first]);
+    expect(screen.getByRole("status").textContent).toMatch(/FREE decks allow 6 items/);
+  });
 });
