@@ -190,7 +190,7 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getByRole("button", { name: "Go to slide 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Go to slide 2" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Feed" }));
-    expect(viewport).toHaveStyle({ aspectRatio: "4 / 5" });
+    expect(viewport.style.aspectRatio).toBe("4 / 5");
     fireEvent.click(screen.getByRole("button", { name: "Reel" }));
     expect(viewport.style.aspectRatio).toBe("9 / 16");
     expect(container.querySelector(".nx-review-surface-switch")).toBeTruthy();
