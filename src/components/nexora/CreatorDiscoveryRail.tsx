@@ -33,7 +33,7 @@ export function CreatorDiscoveryRail({ people, loading, currentUserId }: {
               <span className="grid h-[58px] w-[58px] place-items-center rounded-full border border-cyan-300/50 bg-cyan-300/10 text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,.12)]"><Plus className="h-6 w-6" /></span>
               <span className="max-w-full truncate text-[9px] font-semibold text-slate-300">Your post</span>
             </Link>
-            {creators.map((person) => <Link key={person.id} to="/profile" search={{ handle: person.handle } as never}
+            {creators.map((person) => <Link key={person.id} to="/u/$userId" params={{ userId: person.id }}
               className="group flex w-[66px] shrink-0 flex-col items-center gap-1.5" aria-label={`View ${person.display_name || person.handle} profile`}>
               <span className="rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px] shadow-[0_0_16px_rgba(168,85,247,.18)] transition group-hover:scale-105">
                 <span className="grid h-[54px] w-[54px] place-items-center overflow-hidden rounded-full border-2 border-[#090b16] bg-slate-900">
