@@ -24,7 +24,7 @@ type Props = {
   onExtractReel?: () => void;
 };
 
-const ratios: MediaFrameRatio[] = ["original", "1:1", "4:5", "16:9"];
+const ratios: MediaFrameRatio[] = ["original", "1:1", "4:5", "16:9", "9:16"];
 const ratioValue = (ratio: MediaFrameRatio) => ratio === "original" ? "4 / 5" : ratio.replace(":", " / ");
 
 export function CreatorMediaCarouselEditor(p: Props) {
@@ -112,7 +112,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const tier = p.tier ?? "free";
   const maxSlides = p.maxSlides ?? (tier === "studio" ? 30 : tier === "pro" ? 15 : 6);
   const labelFor = (item: Blob) => item.type.startsWith("video/") ? "VID" : "IMG";
-  const durationLabel = (index: number) => p.files[index].type.startsWith("video/") ? (durations[index] ? `${durations[index].toFixed(1)}s` : "VIDEO") : (p.frameRatios[index] && p.frameRatios[index] !== "original" ? p.frameRatios[index] : "AUTO");
+  const durationLabel = (index: number) => p.files[index].type.startsWith("video/") ? (durations[urls[index]] ? `${durations[urls[index]].toFixed(1)}s` : "VIDEO") : (p.frameRatios[index] && p.frameRatios[index] !== "original" ? p.frameRatios[index] : "AUTO");
 
   return (
     <section aria-label="Mixed media carousel editor" className="rounded-xl border border-cyan-300/20 bg-slate-950/60 p-2.5 text-white">
@@ -136,7 +136,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
       >
         {p.files.map((item, index) => (
           <article key={index} data-testid="spatial-slide" aria-label={`Slide ${index + 1}${p.coverIndex === index ? ", post cover" : ""}`} className="relative flex h-28 min-w-full snap-start items-center justify-center overflow-hidden rounded-lg bg-slate-950" style={{ scrollSnapAlign: "start" }}>
-            {item.type.startsWith("video/") ? <video src={urls[index]} muted playsInline preload="metadata" onLoadedMetadata={(event) => setDurations((current) => ({ ...current, [index]: event.currentTarget.duration }))} className="h-full w-full object-contain" /> : <img src={urls[index]} alt={`Spatial slide ${index + 1}`} className="h-full w-full object-contain" /> }
+            {item.type.startsWith("video/") ? <video src={urls[index]} muted playsInline preload="metadata" onLoadedMetadata={(event) => setDurations((current) => ({ ...current, [urls[index]]: event.currentTarget.duration }))} className="h-full w-full object-contain" /> : <img src={urls[index]} alt={`Spatial slide ${index + 1}`} className="h-full w-full object-contain" /> }
             <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/65 px-2 py-1 text-[9px] font-semibold text-white">{String(index + 1).padStart(2, "0")} / {String(p.files.length).padStart(2, "0")} · {labelFor(item)}</span>
             <span className="absolute right-2 top-2 rounded-full bg-black/70 px-1.5 py-1 text-[8px] font-bold text-cyan-100">{durationLabel(index)}</span>
             {p.coverIndex === index && <span className="absolute bottom-2 left-2 rounded-full bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950">COVER LOCK</span>}
@@ -214,7 +214,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
         <button type="button" onClick={() => replaceInput.current?.click()} className="rounded-lg border border-cyan-300/30 p-1.5 text-[8px]">Replace</button>
         <button type="button" aria-label="Move slide left" disabled={!active} onClick={() => move(-1)} className="rounded-lg border border-white/10 p-1.5 text-xs disabled:opacity-30">←</button>
         <button type="button" aria-label="Move slide right" disabled={active === p.files.length - 1} onClick={() => move(1)} className="rounded-lg border border-white/10 p-1.5 text-xs disabled:opacity-30">→</button>
-        <button type="button" aria-label="Duplicate slide" onClick={duplicate} className="rounded-lg border border-white/10 p-1.5 text-xs">＋</button>
+        <button type="button" aria-label="Duplicate slide" title={p.files.length >= maxSlides ? `Deck limit reached (${maxSlides})` : "Duplicate slide"} disabled={p.files.length >= maxSlides} onClick={duplicate} className="rounded-lg border border-white/10 p-1.5 text-xs disabled:opacity-30">＋</button>
         <button type="button" aria-label="Remove slide" disabled={p.files.length === 1} onClick={remove} className="rounded-lg border border-white/10 p-1.5 text-xs disabled:opacity-30">×</button>
       </div>
       {p.files.length > 1 && isVideo && p.onVideoExported && (
