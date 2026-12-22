@@ -109,7 +109,7 @@ describe("NEXORA Spatial Forge", () => {
     expect(onSaveDraft).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Open Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     fireEvent.click(screen.getByRole("button", { name: "Publish creation" }));
     expect(onPublish).toHaveBeenCalledOnce();
   });
