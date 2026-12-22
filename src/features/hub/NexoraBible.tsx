@@ -35,9 +35,9 @@ const crossRefs: Record<string, { refs: string[]; root: string; note: string }> 
   "John:5": { refs: ["John 3:19", "John 8:12", "1 John 2:8"], root: "Phōs (φῶς) · light", note: "The light imagery contrasts revelation with darkness." },
   "Psalms:1": { refs: ["John 10:11", "Isaiah 40:11", "Ezekiel 34:11"], root: "Rō‘eh · shepherd (Hebrew)", note: "A picture of guidance, care, and provision." },
   "Psalms:2": { refs: ["Ezekiel 34:14", "Isaiah 49:10", "Revelation 7:17"], root: "Nāwāh · pleasant pasture (Hebrew)", note: "Rest and refreshment are central images in this verse." },
-  "Psalms:3": { refs: ["Proverbs 3:6", "Isaiah 58:11", "Psalm  чин"], root: "Nefesh · soul, life (Hebrew)", note: "Restoration is paired with a guided path." },
+  "Psalms:3": { refs: ["Proverbs 3:6", "Isaiah 58:11", "Psalm 23:3"], root: "Nefesh · soul, life (Hebrew)", note: "Restoration is paired with a guided path." },
   "Proverbs:5": { refs: ["Psalm 37:5", "Jeremiah 17:7", "Matthew 6:25"], root: "Bāṭaḥ · trust, rely (Hebrew)", note: "Trust is presented as whole-hearted reliance." },
-  "Proverbs:6": { refs: ["Psalm 25:4", "Isaiah  માર્ગ"], root: "Yāḏa‘ · know, acknowledge (Hebrew)", note: "Acknowledging God shapes the direction of one's path." },
+  "Proverbs:6": { refs: ["Psalm 25:4", "Isaiah 30:21"], root: "Yāḏa‘ · know, acknowledge (Hebrew)", note: "Acknowledging God shapes the direction of one's path." },
 };
 
 function readState(): BibleState {
@@ -176,7 +176,7 @@ export function NexoraBible() {
       </main>
       <footer data-testid="bible-audio-dock" className="relative z-10 flex shrink-0 items-center gap-2 border-t border-white/10 bg-slate-950/95 px-2.5 py-2">
         <button type="button" onClick={speak} aria-label={playing ? "Pause Bible audio" : "Play Bible audio"} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-slate-950">{playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}</button>
-        <div className="min-w-0 flex-1"><p className="truncate text-[10px] font-bold">{playing ? `Reading ${book}` : "Audio · Ready"}{sleepTimer ? " · Sleep timer 15m" : ""}</p><div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all" style={{ width: `${progress}%` }} /></div></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-[10px] font-bold">{playing ? `Reading ${book}` : "Audio · Ready"}{sleepTimer ? " · Sleep timer · 15m" : ""}</p><div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all" style={{ width: `${progress}%` }} /></div></div>
         <button type="button" aria-label="Playback speed" onClick={cycleSpeed} className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] font-bold text-slate-300">{speed}x</button>
         <button type="button" aria-label="15 minute sleep timer" aria-pressed={sleepTimer} onClick={() => setSleepTimer((value) => !value)} className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold ${sleepTimer ? "border-amber-300/40 text-amber-200" : "border-white/10 text-slate-400"}`}>15m</button>
       </footer>
