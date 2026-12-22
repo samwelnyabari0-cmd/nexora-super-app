@@ -157,7 +157,7 @@ describe("NEXORA Spatial Forge", () => {
 
 
   it("renders a full-format media preview and a fixed action dock without requiring caption focus", () => {
-    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} contentType="reel" />);
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} contentType="reel" frameRatio="9:16" />);
     fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
     fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     const preview = container.querySelector(".nx-publish-preview-media") as HTMLElement;
@@ -184,7 +184,7 @@ describe("NEXORA Spatial Forge", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
     fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
     const viewport = screen.getByTestId("review-deck-viewport");
-    expect(viewport).toHaveStyle({ aspectRatio: "4 / 5" });
+    expect(viewport.style.aspectRatio).toBe("4 / 5");
     expect(screen.getAllByTestId("review-deck-slide")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Select review slide 2" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Go to slide 1" })).toBeTruthy();
@@ -192,7 +192,7 @@ describe("NEXORA Spatial Forge", () => {
     fireEvent.click(screen.getByRole("button", { name: "Feed" }));
     expect(viewport).toHaveStyle({ aspectRatio: "4 / 5" });
     fireEvent.click(screen.getByRole("button", { name: "Reel" }));
-    expect(viewport).toHaveStyle({ aspectRatio: "9 / 16" });
+    expect(viewport.style.aspectRatio).toBe("9 / 16");
     expect(container.querySelector(".nx-review-surface-switch")).toBeTruthy();
   });
 
