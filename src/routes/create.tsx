@@ -695,8 +695,12 @@ const previewFilter =
               void nav({ to: "/auth" });
               return;
             }
+            setError("");
+            setNote("");
             setUploadProgress(1);
             setUploadStatus("Preparing your post...");
+            let savedPostId: string | null = null;
+            try {
             let mediaPath: string | null = null;
             let thumbnailUrl: string | null = null;
             let mediaStorageProvider: "supabase" | "r2" = "supabase";
@@ -978,6 +982,7 @@ const previewFilter =
               return;
             }
 
+            savedPostId = savedPost.id;
             setUploadProgress(99);
             setUploadStatus("Finalizing your post...");
             const key = id || crypto.randomUUID();
@@ -1046,7 +1051,17 @@ const previewFilter =
             notify("Post published", collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
             setSelectedCollaboratorIds([]);
             void nav({ to: "/" });
-            
+            } catch (publishFailure) {
+              console.error("Creator publish pipeline failed:", publishFailure);
+              setUploadProgress(null);
+              setUploadStatus("");
+              if (savedPostId) {
+                notify("Post published", "Your post was saved, but the final confirmation step failed. Check your profile before trying again.");
+                void nav({ to: "/" });
+              } else {
+                setError(publishFailure instanceof Error ? publishFailure.message : "Publishing failed unexpectedly. Please check your connection and try again.");
+              }
+            }
           }}
         >
           <details className="rounded-xl border bg-card p-3">
