@@ -61,6 +61,11 @@ export function applyNexoraAppearance(appearance: NexoraAppearance, persist = tr
   root.dataset.nxAtmosphere = appearance.atmosphereTint ? "on" : "off";
   root.style.setProperty("--nx-a", appearance.accentA || theme.a);
   root.style.setProperty("--nx-b", appearance.accentB || theme.b);
+  root.style.setProperty("--nx-border", "color-mix(in srgb, var(--nx-a) 42%, transparent)");
+  root.style.setProperty("--nx-glow-a", "color-mix(in srgb, var(--nx-a) 38%, transparent)");
+  root.style.setProperty("--nx-glow-b", "color-mix(in srgb, var(--nx-b) 30%, transparent)");
+  root.style.setProperty("--nx-grid", "color-mix(in srgb, var(--nx-a) 16%, transparent)");
+  root.style.setProperty("--nx-wash", "color-mix(in srgb, var(--nx-a) 12%, transparent)");
   if (persist) {
     try {
       window.localStorage.setItem(NEXORA_APPEARANCE_KEY, JSON.stringify(appearance));
