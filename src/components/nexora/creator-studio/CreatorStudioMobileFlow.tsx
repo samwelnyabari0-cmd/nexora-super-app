@@ -219,6 +219,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         .nx-forge main{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
         .nx-forge .nx-publish-layout{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:8px}
         .nx-forge .nx-publish-preview-fixed{flex:none;min-height:0;max-height:46dvh;overflow:hidden;display:flex;flex-direction:column;gap:5px}
+        .nx-forge .nx-publish-preview-media{max-height:26dvh!important}
         .nx-forge .nx-publish-details-scroll{min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(34,211,238,.35) transparent;padding:2px 1px 8px}
         .nx-forge .nx-publish-details-scroll::-webkit-scrollbar{width:4px}.nx-forge .nx-publish-details-scroll::-webkit-scrollbar-thumb{background:rgba(34,211,238,.35);border-radius:8px}
         .nx-forge .nx-publish-preview{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px}
