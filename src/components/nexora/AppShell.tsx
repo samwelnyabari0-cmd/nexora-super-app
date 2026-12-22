@@ -85,6 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const isAuthRoute = path === "/auth" || path.startsWith("/auth/");
+  const isCreatorForge = path === "/create";
   const isProfileHub = path === "/profile";
   const isPublicProfile = path.startsWith("/profile/") || isProfileHub;
   const search = useRouterState({ select: (s) => s.location.search });
@@ -421,7 +422,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {!activeConversation && !isProfileHub && !isPublicProfile && path !== "/messages" && (
+      {!activeConversation && !isProfileHub && !isPublicProfile && path !== "/messages" && !isCreatorForge && (
       <>
       {/* Top bar */}
       <header className="glass sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 md:px-6">
@@ -513,13 +514,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </>
       )}
 
-      <main className={cn("min-w-0 max-w-full", isAuthRoute ? "w-full max-w-none overflow-visible p-0" : activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isMessagesInbox ? "h-[calc(100dvh-70px)] w-full max-w-none overflow-hidden p-0" : (path === "/wallet" || path === "/explore") ? "h-[calc(100dvh-3.5rem)] w-full max-w-none overflow-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
-        {!isAuthRoute && <NexoraStories showTray={path === "/"} />}
+      <main className={cn("min-w-0 max-w-full", isCreatorForge ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isAuthRoute ? "w-full max-w-none overflow-visible p-0" : activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isMessagesInbox ? "h-[calc(100dvh-70px)] w-full max-w-none overflow-hidden p-0" : (path === "/wallet" || path === "/explore") ? "h-[calc(100dvh-3.5rem)] w-full max-w-none overflow-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
+        {!isAuthRoute && !isCreatorForge && <NexoraStories showTray={path === "/"} />}
         {children}
       </main>
 
       {/* Mobile bottom nav */}
-      {!isAuthRoute && !activeConversation && !isProfileHub && <nav
+      {!isAuthRoute && !activeConversation && !isProfileHub && !isCreatorForge && <nav
         aria-label="Main"
         className={cn(isMessagesInbox ? "fixed inset-x-0 bottom-0 z-40 grid h-[70px] grid-cols-7 items-center border-t border-violet-400/20 bg-[#0d0a1a]/[0.97] px-1 pb-[calc(env(safe-area-inset-bottom)+6px)] pt-0 backdrop-blur-2xl md:hidden" : "glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
       >
