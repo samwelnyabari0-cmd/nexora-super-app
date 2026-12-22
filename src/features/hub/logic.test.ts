@@ -47,7 +47,8 @@ describe("Hub mini-app branding", () => {
       workflow: { name: "TaskForge", accent: "indigo" },
       notes: { name: "MindGrid", feature: "Notes", accent: "slate" },
       tasks: { name: "MindGrid", feature: "Tasks", accent: "slate" },
-      deals: { name: "TrustSpot", accent: "amber" },\n      bible: { name: "Nexora Bible", feature: "Scripture & Sanctuary", accent: "violet" },
+      deals: { name: "TrustSpot", accent: "amber" },
+      bible: { name: "Nexora Bible", feature: "Scripture & Sanctuary", accent: "violet" },
     });
   });
 });
