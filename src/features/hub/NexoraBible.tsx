@@ -1,113 +1,181 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, Bookmark, Check, ChevronDown, Pause, Play, Search, Send, Sparkles, Store } from "lucide-react";
+import { Bookmark, ChevronDown, Pause, Play, Search, Send, Sparkles, Store } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 const SCRIPTURE = {
-  John: [{ n: 1, t: "In the beginning was the Word, and the Word was with God, and the Word was God." }, { n: 4, t: "In him was life; and the life was the light of men." }, { n: 5, t: "And the light shineth in darkness; and the darkness comprehended it not." }],
-  Psalms: [{ n: 1, t: "The LORD is my shepherd; I shall not want." }, { n: 2, t: "He maketh me to lie down in green pastures: he leadeth me beside the still waters." }, { n: 3, t: "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake." }],
-  Proverbs: [{ n: 5, t: "Trust in the LORD with all thine heart; and lean not unto thine own understanding." }, { n: 6, t: "In all thy ways acknowledge him, and he shall direct thy paths." }],
+  John: [
+    { n: 1, kjv: "In the beginning was the Word, and the Word was with God, and the Word was God.", web: "In the beginning was the Word, and the Word was with God, and the Word was God." },
+    { n: 4, kjv: "In him was life; and the life was the light of men.", web: "In him was life, and the life was the light of men." },
+    { n: 5, kjv: "And the light shineth in darkness; and the darkness comprehended it not.", web: "The light shines in the darkness, and the darkness hasn't overcome it." },
+  ],
+  Psalms: [
+    { n: 1, kjv: "The LORD is my shepherd; I shall not want.", web: "Yahweh is my shepherd; I shall lack nothing." },
+    { n: 2, kjv: "He maketh me to lie down in green pastures: he leadeth me beside the still waters.", web: "He makes me lie down in green pastures. He leads me beside still waters." },
+    { n: 3, kjv: "He restoreth my soul: he leadeth me in the paths of righteousness for his name's sake.", web: "He restores my soul. He guides me in the paths of righteousness for his name's sake." },
+  ],
+  Proverbs: [
+    { n: 5, kjv: "Trust in the LORD with all thine heart; and lean not unto thine own understanding.", web: "Trust in Yahweh with all your heart, and don't lean on your own understanding." },
+    { n: 6, kjv: "In all thy ways acknowledge him, and he shall direct thy paths.", web: "In all your ways acknowledge him, and he will make your paths straight." },
+  ],
 } as const;
 type Book = keyof typeof SCRIPTURE;
 type Highlight = "cyan" | "amber" | "violet";
-type BibleState = { highlights: Record<string, Highlight>; vault: string[]; theme: number };
-const STORAGE_KEY = "nexora.bible.v1";
-const themes = [{ cyan: "#22d3ee", violet: "#8b5cf6" }, { cyan: "#10b981", violet: "#06b6d4" }, { cyan: "#f59e0b", violet: "#ec4899" }];
-const defaults: BibleState = { highlights: {}, vault: [], theme: 0 };
-
+type Theme = "cyan" | "emerald" | "solar" | "obsidian";
+type BibleState = { highlights: Record<string, Highlight>; vault: string[]; notes: Record<string, string>; theme: Theme; streak: number; lastRead: string };
+const STORAGE_KEY = "nexora.bible.v2";
+const palettes: Record<Theme, { cyan: string; violet: string; amber: string }> = {
+  cyan: { cyan: "#22d3ee", violet: "#8b5cf6", amber: "#f59e0b" },
+  emerald: { cyan: "#10b981", violet: "#06b6d4", amber: "#34d399" },
+  solar: { cyan: "#f59e0b", violet: "#ec4899", amber: "#fbbf24" },
+  obsidian: { cyan: "#cbd5e1", violet: "#64748b", amber: "#94a3b8" },
+};
+const defaults: BibleState = { highlights: {}, vault: [], notes: {}, theme: "cyan", streak: 0, lastRead: "" };
 function readState(): BibleState {
   if (typeof window === "undefined") return defaults;
   try {
     const value = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<BibleState> | null;
-    return { highlights: value?.highlights && typeof value.highlights === "object" ? value.highlights : {}, vault: Array.isArray(value?.vault) ? value.vault.filter((x): x is string => typeof x === "string") : [], theme: Number.isInteger(value?.theme) ? Math.max(0, Math.min(2, value!.theme!)) : 0 };
+    return { ...defaults, ...value, highlights: value?.highlights ?? {}, vault: Array.isArray(value?.vault) ? value.vault.filter((x): x is string => typeof x === "string") : [], notes: value?.notes ?? {}, theme: value?.theme && value.theme in palettes ? value.theme : "cyan" };
   } catch { return defaults; }
 }
+const dayKey = () => new Date().toLocaleDateString("en-CA");
+function recordReading(current: BibleState): BibleState {
+  const today = dayKey();
+  if (current.lastRead === today) return current;
+  const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+  const prior = yesterday.toLocaleDateString("en-CA");
+  return { ...current, lastRead: today, streak: current.lastRead === prior ? current.streak + 1 : 1 };
+}
+const crossRefs: Record<string, string[]> = {
+  "John:1": ["Genesis 1:1", "John 1:14", "1 John 1:1"],
+  "John:4": ["John 5:26", "John 6:63", "1 John 5:11"],
+  "John:5": ["John 3:19", "John 8:12", "1 John 2:8"],
+  "Psalms:1": ["Isaiah 40:11", "John 10:11", "1 Peter 2:25"],
+  "Proverbs:5": ["Psalm 37:5", "Jeremiah 17:7", "Matthew 6:25"],
+};
+const themes: Theme[] = ["cyan", "emerald", "solar", "obsidian"];
+const speeds = [0.75, 1, 1.5, 2];
 
 export function NexoraBible() {
   const [book, setBook] = useState<Book>("John");
   const [query, setQuery] = useState("");
   const [onlyVault, setOnlyVault] = useState(false);
+  const [parallel, setParallel] = useState(true);
+  const [focus, setFocus] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [state, setState] = useState<BibleState>(readState);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [sleepTimer, setSleepTimer] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }, [state]);
   useEffect(() => {
-    const palette = themes[state.theme];
-    document.documentElement.style.setProperty("--bible-cyan", palette.cyan);
-    document.documentElement.style.setProperty("--bible-violet", palette.violet);
+    const palette = palettes[state.theme];
+    const root = document.documentElement;
+    root.style.setProperty("--bible-cyan", palette.cyan);
+    root.style.setProperty("--bible-violet", palette.violet);
+    root.style.setProperty("--bible-amber", palette.amber);
   }, [state.theme]);
   useEffect(() => () => { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); }, []);
 
   const rows = useMemo(() => {
-    const source = query.trim() ? Object.entries(SCRIPTURE).flatMap(([name, verses]) => verses.map((verse) => ({ ...verse, book: name as Book }))) : SCRIPTURE[book].map((verse) => ({ ...verse, book }));
+    const source = query.trim()
+      ? Object.entries(SCRIPTURE).flatMap(([name, verses]) => verses.map((verse) => ({ ...verse, book: name as Book })))
+      : SCRIPTURE[book].map((verse) => ({ ...verse, book }));
     return source.filter((verse) => {
       const key = `${verse.book}:${verse.n}`;
-      return (!onlyVault || state.vault.includes(key)) && (!query.trim() || `${key} ${verse.t}`.toLowerCase().includes(query.trim().toLowerCase()));
+      return (!onlyVault || state.vault.includes(key)) && (!query.trim() || `${key} ${verse.kjv} ${verse.web}`.toLowerCase().includes(query.trim().toLowerCase()));
     });
   }, [book, onlyVault, query, state.vault]);
 
+  const markRead = () => setState((current) => recordReading(current));
   const setHighlight = (key: string, color: Highlight) => setState((current) => {
     const highlights = { ...current.highlights };
     if (highlights[key] === color) delete highlights[key]; else highlights[key] = color;
-    return { ...current, highlights };
+    return recordReading({ ...current, highlights });
   });
   const toggleVault = (key: string) => setState((current) => ({ ...current, vault: current.vault.includes(key) ? current.vault.filter((item) => item !== key) : [...current.vault, key] }));
+  const updateNote = (key: string, note: string) => setState((current) => ({ ...current, notes: { ...current.notes, [key]: note } }));
+  const cycleTheme = () => setState((current) => ({ ...current, theme: themes[(themes.indexOf(current.theme) + 1) % themes.length] }));
   const speak = () => {
     if (!("speechSynthesis" in window)) { toast.error("Audio reading is not supported on this device."); return; }
     if (playing) { window.speechSynthesis.cancel(); setPlaying(false); return; }
     if (!rows.length) return;
-    const utterance = new SpeechSynthesisUtterance(rows.map((verse) => `${verse.book} chapter 1 verse ${verse.n}. ${verse.t}`).join(" "));
+    const utterance = new SpeechSynthesisUtterance(rows.map((verse) => `${verse.book} chapter 1 verse ${verse.n}. ${verse.kjv}`).join(" "));
     utterance.rate = speed;
     utterance.onend = () => { setPlaying(false); setProgress(100); };
     utterance.onerror = () => setPlaying(false);
     utterance.onboundary = (event) => { if (utterance.text.length) setProgress(Math.min(99, Math.round((event.charIndex / utterance.text.length) * 100))); };
-    setProgress(0); setPlaying(true); window.speechSynthesis.speak(utterance);
+    setProgress(0); setPlaying(true); markRead(); window.speechSynthesis.speak(utterance);
   };
-  const cycleSpeed = () => setSpeed((current) => current === 1 ? 1.5 : current === 1.5 ? 2 : 1);
+  const cycleSpeed = () => setSpeed((current) => speeds[(speeds.indexOf(current) + 1) % speeds.length]);
+  const toggleSleepTimer = () => {
+    if (sleepTimer) { setSleepTimer(false); toast.info("Sleep timer cancelled."); return; }
+    setSleepTimer(true);
+    window.setTimeout(() => {
+      window.speechSynthesis?.cancel();
+      setPlaying(false);
+      setSleepTimer(false);
+      toast.info("15-minute sleep timer finished.");
+    }, 15 * 60 * 1000);
+    toast.success("Sleep timer set for 15 minutes.");
+  };
   const sendToForge = async (reference: string, text: string) => {
     try { await navigator.clipboard.writeText(`${reference} — ${text}`); toast.success(`${reference} copied for Creator Forge`); }
     catch { toast.error("Clipboard access is unavailable."); }
   };
 
   return (
-    <section className="relative overflow-hidden rounded-[24px] border border-violet-300/20 bg-[#060711] text-slate-100 shadow-2xl" data-testid="nexora-bible">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_5%,rgba(139,92,246,.22),transparent_42%),radial-gradient(circle_at_90%_8%,rgba(34,211,238,.16),transparent_40%)]" />
-      <div className="relative">
-        <header className="flex flex-wrap items-center gap-3 border-b border-white/10 bg-black/20 px-3 py-3">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 text-sm font-black text-slate-950">N</span>
-          <div className="min-w-0 flex-1"><p className="text-xs font-black tracking-wide">NEXORA · Bible</p><p className="text-[10px] text-slate-400">{book} · KJV · Sanctuary</p></div>
-          <Link to="/hub" search={{}} className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-bold text-slate-300"><Store className="h-3 w-3" /> Mini-Apps</Link>
-          <label className="relative"><span className="sr-only">Choose Bible book</span><select value={book} onChange={(event) => setBook(event.target.value as Book)} className="max-w-[116px] appearance-none rounded-full border border-cyan-300/30 bg-cyan-300/10 py-2 pl-3 pr-7 text-[10px] font-bold text-cyan-200"><option value="John">John 1</option><option value="Psalms">Psalms 23</option><option value="Proverbs">Proverbs 3</option></select><ChevronDown className="pointer-events-none absolute right-2 top-2.5 h-3 w-3 text-cyan-200" /></label>
-        </header>
-        <div className="flex gap-2 border-b border-white/10 bg-slate-950/40 p-3">
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3"><Search className="h-4 w-4 shrink-0 text-cyan-300" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search verses, words..." className="w-full min-w-0 bg-transparent py-2 text-xs outline-none placeholder:text-slate-500" /></label>
-          <button type="button" onClick={() => setOnlyVault((value) => !value)} aria-pressed={onlyVault} className={`rounded-full border px-3 text-[10px] font-bold ${onlyVault ? "border-cyan-300/50 bg-cyan-300/10 text-cyan-200" : "border-white/10 bg-white/5 text-slate-400"}`}><Bookmark className="mr-1 inline h-3 w-3" />Vault</button>
-          <button type="button" onClick={() => setState((current) => ({ ...current, theme: (current.theme + 1) % themes.length }))} className="rounded-full border border-white/10 bg-white/5 px-3 text-[10px] font-bold text-slate-300">Theme</button>
-        </div>
-        <div className="relative grid max-h-[min(62dvh,680px)] gap-2 overflow-y-auto p-3">
-          {rows.length ? rows.map((verse) => {
-            const key = `${verse.book}:${verse.n}`, highlight = state.highlights[key], saved = state.vault.includes(key);
-            return <article key={key} className={`rounded-2xl border border-white/10 bg-[#0d1226]/90 p-3 shadow-lg ${highlight === "cyan" ? "border-l-[3px] border-l-cyan-400 bg-cyan-400/10" : highlight === "amber" ? "border-l-[3px] border-l-amber-400 bg-amber-400/10" : highlight === "violet" ? "border-l-[3px] border-l-violet-400 bg-violet-400/10" : ""}`}>
-              <div className="flex items-center justify-between text-[10px] font-black text-cyan-300"><span>{verse.book} 1:{verse.n}</span>{saved && <span className="text-amber-300">★ IN VAULT</span>}</div>
-              <p className="mt-2 text-[13px] leading-relaxed text-slate-100">{verse.t}</p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {(["cyan", "amber", "violet"] as const).map((color) => <button key={color} type="button" onClick={() => setHighlight(key, color)} aria-label={`Highlight ${verse.book} ${verse.n} ${color}`} className={`rounded-full border px-2.5 py-1 text-[9px] font-bold ${highlight === color ? "border-white/40 bg-white/15 text-white" : "border-white/10 bg-white/[0.03] text-slate-400"}`}>{color[0].toUpperCase() + color.slice(1)}</button>)}
-                <button type="button" onClick={() => toggleVault(key)} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold text-slate-300">{saved ? "Saved" : "☆ Vault"}</button>
-                <button type="button" onClick={() => void sendToForge(`${verse.book} 1:${verse.n}`, verse.t)} className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-[9px] font-bold text-slate-300"><Send className="mr-1 inline h-3 w-3" />Forge</button>
-              </div>
-            </article>;
-          }) : <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-xs text-slate-400">No verses matched your search.</div>}
-        </div>
-        <footer className="flex items-center gap-3 border-t border-white/10 bg-slate-950/70 px-3 py-3">
-          <button type="button" onClick={speak} aria-label={playing ? "Pause Bible audio" : "Play Bible audio"} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-slate-950">{playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}</button>
-          <div className="min-w-0 flex-1"><p className="text-[10px] font-bold">{playing ? `Reading ${book}` : "Audio · Ready"}</p><div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all" style={{ width: `${progress}%` }} /></div></div>
-          <button type="button" onClick={cycleSpeed} className="rounded-full border border-white/10 px-3 py-2 text-[10px] font-bold text-slate-300">{speed}x</button>
-          <span className="text-cyan-300"><Sparkles className="h-4 w-4" /></span>
-        </footer>
-        <p className="border-t border-white/5 px-3 py-2 text-center text-[9px] text-slate-500">Nexora Bible · Your reading highlights and Vault are saved on this device.</p>
+    <section data-testid="nexora-bible" data-theme={state.theme} className="relative flex h-[min(78dvh,820px)] min-h-[420px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#060711] text-slate-100 shadow-2xl" style={{ backgroundImage: "radial-gradient(circle at 12% 4%, color-mix(in srgb, var(--bible-violet, #8b5cf6) 20%, transparent), transparent 42%), radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--bible-cyan, #22d3ee) 16%, transparent), transparent 40%)" }}>
+      <div aria-hidden="true" className="pointer-events-none absolute left-2 top-2 h-4 w-4 border-l border-t border-[var(--bible-cyan)]/60" />
+      <div aria-hidden="true" className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r border-t border-[var(--bible-cyan)]/60" />
+      <header data-testid="bible-compact-header" className="relative z-10 flex min-w-0 shrink-0 items-center gap-2 border-b border-white/10 bg-black/30 px-2.5 py-2">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[var(--bible-violet)] to-[var(--bible-cyan)] text-xs font-black text-slate-950">N</span>
+        <div className="min-w-0 flex-1"><p className="truncate whitespace-nowrap text-[12px] font-black">NEXORA · Sanctuary</p><p className="truncate whitespace-nowrap text-[9px] text-slate-400">{book} · KJV{parallel ? " + WEB" : ""} · {state.streak}/7 day streak</p></div>
+        <label className="relative shrink-0"><span className="sr-only">Choose Bible book</span><select value={book} onChange={(event) => setBook(event.target.value as Book)} className="max-w-[94px] appearance-none rounded-full border border-[var(--bible-cyan)]/40 bg-slate-950/80 py-1.5 pl-2 pr-6 text-[10px] font-bold text-[var(--bible-cyan)]"><option value="John">John 1</option><option value="Psalms">Psalms 23</option><option value="Proverbs">Proverbs 3</option></select><ChevronDown className="pointer-events-none absolute right-1.5 top-2 h-3 w-3 text-[var(--bible-cyan)]" /></label>
+        <Link to="/hub" search={{}} aria-label="Mini-Apps" className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-bold text-slate-300"><Store className="inline h-3 w-3" /></Link>
+      </header>
+
+      <div className="relative z-10 flex shrink-0 items-center gap-1.5 border-b border-white/10 bg-slate-950/50 p-2">
+        <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5"><Search className="h-3.5 w-3.5 shrink-0 text-[var(--bible-cyan)]" /><input aria-label="Search verses" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search verses..." className="w-full min-w-0 bg-transparent py-1.5 text-[10px] outline-none placeholder:text-slate-500" /></label>
+        <button type="button" aria-label={parallel ? "Single translation" : "Parallel translations"} aria-pressed={parallel} onClick={() => setParallel((value) => !value)} className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">KJV|WEB</button>
+        <button type="button" aria-label={focus ? "Study mode" : "Clean reading mode"} aria-pressed={focus} onClick={() => { setFocus((value) => !value); markRead(); }} className="shrink-0 rounded-full border border-[var(--bible-cyan)]/40 bg-[var(--bible-cyan)]/10 px-2 py-1.5 text-[9px] font-bold text-[var(--bible-cyan)]"><span className="mr-1">◌</span>{focus ? "Clean" : "Focus"} <span className="ml-1 text-emerald-300">{state.streak}/7</span></button>
+        <button type="button" aria-pressed={onlyVault} onClick={() => setOnlyVault((value) => !value)} className={`shrink-0 rounded-full border px-2 py-1.5 text-[9px] font-bold ${onlyVault ? "border-amber-300/50 bg-amber-300/10 text-amber-200" : "border-white/10 bg-white/5 text-slate-300"}`}><Bookmark className="inline h-3 w-3" /></button>
+        <button type="button" onClick={cycleTheme} aria-label="Change reading theme" className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">◐</button>
       </div>
+
+      <main data-testid="bible-verse-list" className="relative z-0 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:thin]">
+        {rows.length ? rows.map((verse) => {
+          const key = `${verse.book}:${verse.n}`, highlight = state.highlights[key], saved = state.vault.includes(key), isExpanded = expanded === key;
+          return <article key={key} className={`rounded-xl border border-white/10 bg-[#0d1226]/90 p-2.5 shadow-lg ${highlight === "cyan" ? "border-l-[3px] border-l-[var(--bible-cyan)] bg-cyan-400/[0.07]" : highlight === "amber" ? "border-l-[3px] border-l-[var(--bible-amber)] bg-amber-400/[0.07]" : highlight === "violet" ? "border-l-[3px] border-l-[var(--bible-violet)] bg-violet-400/[0.09]" : ""}`}>
+            <div className="flex items-center justify-between gap-2 text-[10px] font-black text-[var(--bible-cyan)]"><button type="button" aria-label={`Show cross references for ${verse.book} 1:${verse.n}`} aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : key)}>{verse.book} 1:{verse.n} <span className="ml-1 text-slate-500">⌄</span></button>{saved && <span className="text-amber-300">★ VAULT</span>}</div>
+            <div className={`mt-2 grid gap-2 ${parallel ? "grid-cols-1 min-[430px]:grid-cols-2" : "grid-cols-1"}`}>
+              <div className="min-w-0 text-[12px] leading-relaxed text-slate-100"><span className="mb-0.5 block text-[8px] font-black tracking-widest text-slate-500">KJV</span>{verse.kjv}</div>
+              {parallel && <div className="min-w-0 border-t border-white/10 pt-2 text-[12px] leading-relaxed text-slate-300 min-[430px]:border-l min-[430px]:border-t-0 min-[430px]:border-white/10 min-[430px]:pl-2 min-[430px]:pt-0"><span className="mb-0.5 block text-[8px] font-black tracking-widest text-slate-500">WEB</span>{verse.web}</div>}
+            </div>
+            {isExpanded && <div className="mt-2 space-y-2 rounded-lg border border-[var(--bible-cyan)]/20 bg-slate-950/70 p-2">
+              <p className="text-[9px] font-black uppercase tracking-wider text-[var(--bible-cyan)]">Parallel references</p>
+              <div className="flex flex-wrap gap-1">{(crossRefs[key] ?? ["Open a study Bible for additional references"]).map((ref) => <span key={ref} className="rounded-full border border-white/10 px-2 py-1 text-[9px] text-slate-300">{ref}</span>)}</div>
+              <label className="block text-[9px] font-bold text-slate-400">Personal margin note<textarea aria-label={`Margin note for ${verse.book} 1:${verse.n}`} value={state.notes[key] ?? ""} onChange={(event) => updateNote(key, event.target.value)} placeholder="Write a note for this verse..." rows={2} className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-white/[0.04] p-2 text-[11px] font-normal text-slate-100 outline-none focus:border-[var(--bible-cyan)]/50" /></label>
+            </div>}
+            {!focus && <div className="mt-2 flex min-w-0 items-center gap-1.5">
+              {(["cyan", "amber", "violet"] as const).map((color) => <button key={color} type="button" aria-label={`Highlight ${verse.book} ${verse.n} ${color}`} aria-pressed={highlight === color} onClick={() => setHighlight(key, color)} className={`h-3.5 w-3.5 shrink-0 rounded-full border border-white/30 ${color === "cyan" ? "bg-[var(--bible-cyan)]" : color === "amber" ? "bg-[var(--bible-amber)]" : "bg-[var(--bible-violet)]"}`} />)}
+              <span className="flex-1" />
+              <button type="button" onClick={() => toggleVault(key)} aria-label={saved ? `Remove ${verse.book} ${verse.n} from Vault` : `Save ${verse.book} ${verse.n} to Vault`} className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-slate-300">{saved ? "★ Vault" : "☆ Vault"}</button>
+              <button type="button" onClick={() => void sendToForge(`${verse.book} 1:${verse.n}`, verse.kjv)} className="shrink-0 rounded-full border border-[var(--bible-cyan)]/30 bg-[var(--bible-cyan)]/10 px-2 py-1 text-[9px] font-bold text-[var(--bible-cyan)]"><Send className="mr-0.5 inline h-2.5 w-2.5" />Forge ↗</button>
+            </div>}
+          </article>;
+        }) : <div className="rounded-xl border border-dashed border-white/15 p-7 text-center text-xs text-slate-400">No verses matched your search.</div>}
+      </main>
+
+      <footer data-testid="bible-audio-dock" className="relative z-10 flex shrink-0 items-center gap-2 border-t border-white/10 bg-slate-950/95 px-2.5 py-2">
+        <button type="button" onClick={speak} aria-label={playing ? "Pause Bible audio" : "Play Bible audio"} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--bible-violet)] to-[var(--bible-cyan)] text-slate-950">{playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}</button>
+        <div className="min-w-0 flex-1"><p className="truncate text-[9px] font-bold">Audio · {playing ? `Reading ${book}` : "Ready"}</p><div className="mt-1 flex h-2 items-center gap-[2px] overflow-hidden">{Array.from({ length: 32 }, (_, i) => <span key={i} className="w-[2px] shrink-0 rounded-full bg-[var(--bible-cyan)]/70" style={{ height: `${3 + ((i * 7) % 8)}px`, opacity: playing ? 1 : 0.45 }} />)}</div><div className="mt-1 h-0.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-gradient-to-r from-[var(--bible-violet)] to-[var(--bible-cyan)]" style={{ width: `${progress}%` }} /></div></div>
+        <button type="button" aria-label="Audio speed" onClick={cycleSpeed} className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] font-bold text-slate-300">{speed}×</button>
+        <button type="button" aria-label="15 minute sleep timer" aria-pressed={sleepTimer} onClick={toggleSleepTimer} className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold ${sleepTimer ? "border-amber-300/50 text-amber-200" : "border-white/10 text-slate-400"}`}>15m</button>
+        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--bible-cyan)]" />
+      </footer>
     </section>
   );
 }
