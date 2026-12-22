@@ -241,6 +241,11 @@ export default function CreatorStudioMobileFlow(props: Props) {
               {hasChronoSuite && <button type="button" className="nx-chip border-violet-300/40 text-violet-100" onClick={()=>{setStep("lens");setTab("studio");}}>Chrono Suite · {intakeVideoCount} tracks</button>}
               <button type="button" className="nx-chip border-cyan-300/40 text-cyan-100" onClick={()=>{setStep("lens");setTab("studio");}}>Send to Forge →</button>
             </div>}
+            {hasHybridDeck && <div className="mb-2 flex flex-wrap items-center gap-1.5" data-testid="deck-mode-split">
+              <button type="button" aria-pressed="true" className="nx-chip active">Keep as Deck</button>
+              {intakeVideoCount > 0 && <button type="button" onClick={props.onExtractReel} className="nx-chip border-pink-300/30 text-pink-100">Extract Reel · {intakeVideoCount} motion</button>}
+            </div>}
+            {intakeNotice && <p role="status" className="mb-1 text-[9px] text-amber-200">{intakeNotice}</p>}
             <div className="flex items-center justify-between"><p className="text-xs font-semibold">Media intake</p><span className="text-[9px] text-slate-400">{props.media?"MEDIA READY":"AWAITING MEDIA"}</span></div>
             <div className={`mt-2 flex h-[min(22dvh,150px)] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/30 bg-cyan-300/[.035] ${props.media?"nx-aurora":""}`}>
               {props.media ? (props.mediaType?.startsWith("video/")?<video src={props.media} muted playsInline preload={previewSettings.videoPreload} className="h-full max-w-full object-contain"/>:<img src={props.media} alt="Selected upload" className="h-full max-w-full object-contain"/>) : <><ImagePlus className="h-7 w-7 text-cyan-300"/><span className="text-[10px] text-slate-400">Capture or select media</span></>}
