@@ -14,7 +14,7 @@ type Step = "launch" | "lens" | "publish";
 type DraftItem = { id: string; caption: string };
 type Props = {
   userPlan: "free" | "pro" | "studio";
-  media?: string; mediaType?: string;
+  media?: string; mediaType?: string; selectedMediaCount: number;
   frameRatio: MediaFrameRatio; onFrameRatioChange: (value: MediaFrameRatio) => void;
   filter: string; onFilterChange: (value: string) => void;
   filterIntensity: number; onFilterIntensityChange: (value: number) => void;
@@ -93,6 +93,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
     if (step === "launch") {
       // Surface the composition tools immediately when a multi-item selection
       // is ready, instead of hiding the carousel editor behind another tab.
+      if (props.selectedMediaCount < 1) return;
       if (props.advancedEditor) setTab("studio");
       setStep("lens");
     } else if (step === "lens") setStep("publish");
@@ -169,11 +170,9 @@ export default function CreatorStudioMobileFlow(props: Props) {
 
       <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain p-3">
         <div className="flex shrink-0 items-center gap-1.5">
-          <button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid h-8 w-8 shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button>
           <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
             {(["launch","lens","publish"] as Step[]).map((item,index)=><button key={item} type="button" onClick={()=>setStep(item)} className={"rounded-xl border px-1.5 py-1.5 text-[10px] font-semibold "+(step===item?"border-cyan-300/60 bg-cyan-300/10 text-cyan-200":"border-white/10 bg-white/[.03] text-slate-500")}>{String(index+1).padStart(2,"0")} · {item==="launch"?"Launch":item==="lens"?"Lens":"Publish"}{item!=="publish"&&<ArrowRight className="ml-1 inline h-3 w-3 opacity-70"/>}</button>)}
           </div>
-          <button type="button" aria-label="Next stage" onClick={goNext} disabled={step==="publish"||(step==="launch"&&!props.media)} className="nx-chip grid h-8 w-8 shrink-0 place-items-center border-cyan-300/30 text-cyan-200 disabled:opacity-30"><ArrowRight className="h-4 w-4"/></button>
         </div>
         <input ref={fileInput} type="file" accept={props.accept} multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length){if(step==="lens")props.onAppendFiles(files);else props.onUploadFiles(files);}}}/>
 
@@ -194,7 +193,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             </div>
             <div className="mt-2 grid grid-cols-3 gap-1.5">
               <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={()=>setCameraRequest(n=>n+1)}><Camera className="mr-1 h-3 w-3"/>Camera</Button>
-              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={()=>fileInput.current?.click()}><Upload className="mr-1 h-3 w-3"/>Upload</Button>
+              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={()=>fileInput.current?.click()}><Upload className="mr-1 h-3 w-3"/>Select content for Lens</Button>
               <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={props.onNewComposition}><Plus className="mr-1 h-3 w-3"/>New</Button>
             </div>
             <StudioCapture onCapture={props.onCapture} onError={props.onCaptureError} openRequest={cameraRequest} hiddenWhenIdle/>
@@ -251,8 +250,8 @@ export default function CreatorStudioMobileFlow(props: Props) {
 
       {props.uploadProgress!==null&&<div className="nx-glass shrink-0 px-3 pt-2"><CreatorPublishProgress progress={props.uploadProgress} status={props.uploadStatus||"Publishing content..."} className="border-white/10 bg-white/[0.04] text-white"/></div>}
       <footer className="nx-glass flex h-14 shrink-0 items-center justify-between gap-2 px-3 pb-[env(safe-area-inset-bottom)]">
-        <div className="flex gap-2 text-[9px] text-slate-400"><span>{step==="launch"?"01 / 03":step==="lens"?"02 / 03":"03 / 03"}</span><span>·</span><span>{props.media?"Media ready":"No media selected"}</span></div>
-        <div className="flex gap-2"><Button type="button" variant="ghost" size="sm" className="text-[10px]" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}>Save</Button><button type="button" aria-label={step==="launch"?"Open Lens Canvas":step==="lens"?"Open Publish Deck":"Publish creation"} className="nx-forward" disabled={step==="publish"?props.publishDisabled:step==="launch"&&!props.media} onClick={goNext}><span>{step==="launch"?"Open Lens":step==="lens"?"Open Publish":"Publish"}</span>{step==="publish"?<Sparkles className="h-4 w-4"/>:<ArrowRight className="h-4 w-4"/>}</button></div>
+        <div className="flex gap-2 text-[9px] text-slate-400"><span>{step==="launch"?"01 / 03":step==="lens"?"02 / 03":"03 / 03"}</span><span>·</span><span>{props.selectedMediaCount>0?`${props.selectedMediaCount} item${props.selectedMediaCount===1?"":"s"} selected`:"No content selected"}</span></div>
+        <div className="flex items-center gap-2"><button type="button" aria-label="Previous stage" onClick={goBack} disabled={step==="launch"} className="nx-chip grid h-9 w-9 shrink-0 place-items-center disabled:opacity-30"><ArrowLeft className="h-4 w-4"/></button><Button type="button" variant="ghost" size="sm" className="text-[10px]" onClick={props.onSaveDraft} disabled={props.saveDraftDisabled}>Save</Button><button type="button" aria-label={step==="launch"?"Move selected content from Matrix to Lens":step==="lens"?"Move to Publish Deck":"Publish creation"} className="nx-forward" disabled={step==="publish"?props.publishDisabled:step==="launch"&&props.selectedMediaCount<1} onClick={goNext}><span>{step==="launch"?"Move to Lens":step==="lens"?"Open Publish":"Publish"}</span>{step==="publish"?<Sparkles className="h-4 w-4"/>:<ArrowRight className="h-4 w-4"/>}</button></div>
       </footer>
     </div>
   );
