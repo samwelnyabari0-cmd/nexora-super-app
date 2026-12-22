@@ -288,7 +288,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             </div>
             <div className="mt-1.5 grid shrink-0 grid-cols-4 gap-1">
               <button type="button" aria-label="Cam" className="nx-stage-one-action" onClick={()=>setCameraRequest(n=>n+1)}><Camera className="h-3.5 w-3.5"/>Cam</button>
-              <button type="button" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Upload className="h-3.5 w-3.5"/>Vault<span className="sr-only">Select content for Lens</span></button>
+              <button type="button" aria-label="Vault" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Upload className="h-3.5 w-3.5"/>Vault</button>
               <button type="button" aria-label="Multi" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Layers className="h-3.5 w-3.5"/>Multi</button>
               <button type="button" aria-label="+ Draft" className="nx-stage-one-action" onClick={props.onNewComposition}><Plus className="h-3.5 w-3.5"/>+ Draft</button>
             </div>
