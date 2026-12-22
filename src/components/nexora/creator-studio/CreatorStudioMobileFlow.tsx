@@ -234,7 +234,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         .nx-forge footer .nx-dock-actions>button{height:44px;min-width:0;justify-content:center;white-space:nowrap;font-size:12px;font-weight:750}
         .nx-forge footer .nx-dock-actions>button svg{width:16px;height:16px;flex:none}
         .nx-forge footer .nx-dock-actions .nx-chip{height:44px;width:40px}
-        @media(max-height:680px){.nx-forge .nx-publish-preview-media{max-height:56dvh}.nx-forge .nx-publish-preview-media img,.nx-forge .nx-publish-preview-media video{max-height:31dvh}.nx-forge .nx-publish-caption textarea{min-height:58px!important}.nx-forge footer{gap:5px;padding-top:6px}.nx-forge footer .nx-dock-actions>button{height:40px}}
+        @media(max-height:680px){.nx-forge .nx-publish-preview-media{max-height:56dvh}.nx-forge .nx-publish-caption textarea{min-height:58px!important}.nx-forge footer{gap:5px;padding-top:6px}.nx-forge footer .nx-dock-actions>button{height:40px}}
         @media(max-width:360px){.nx-forge footer{padding-left:7px;padding-right:7px}.nx-forge footer .nx-dock-actions{grid-template-columns:36px minmax(0,1fr) minmax(0,1.15fr);gap:5px}.nx-forge footer .nx-dock-actions .nx-chip{width:36px}.nx-forge footer .nx-dock-actions>button{font-size:10px;padding-left:5px;padding-right:5px}.nx-forge .nx-publish-options{grid-template-columns:1fr}}
       `}</style>
 
