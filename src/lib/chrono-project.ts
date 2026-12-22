@@ -20,7 +20,7 @@ export type ChronoAdjustments = {
 
 export type ChronoKeyframe = {
   time: number;
-  property: "opacity" | "scale";
+  property: "opacity" | "scale" | "rotation" | "x" | "y";
   value: number;
 };
 
@@ -36,6 +36,16 @@ export type ChronoClip = {
   aspectRatio?: string;
   filter: string;
   volume?: number;
+  audioFadeIn?: number;
+  audioFadeOut?: number;
+  waveform?: number[];
+  caption?: boolean;
+  textStyle?: {
+    fontSize: number;
+    color: string;
+    background: string;
+    align: "left" | "center" | "right";
+  };
   opacity?: number;
   speed?: number;
   text?: string;
@@ -44,7 +54,7 @@ export type ChronoClip = {
   adjustments?: ChronoAdjustments;
   filterIntensity?: number;
   keyframes?: ChronoKeyframe[];
-  transition?: { type: "none" | "crossfade"; duration: number };
+  transition?: { type: "none" | "crossfade" | "fade"; duration: number };
   shape?: "rectangle" | "circle" | "star";
   color?: string;
 };
@@ -149,6 +159,26 @@ function migrateLegacyClip(value: unknown, trackIndex: number, clipIndex: number
     filter: typeof clip.filter === "string" ? clip.filter : "original",
     opacity: numberOr(clip.opacity, 1),
     volume: numberOr(clip.volume, 1),
+    audioFadeIn: Math.max(0, numberOr(clip.audioFadeIn, 0)),
+    audioFadeOut: Math.max(0, numberOr(clip.audioFadeOut, 0)),
+    waveform: Array.isArray(clip.waveform)
+      ? clip.waveform.filter((v): v is number => typeof v === "number").slice(0, 96)
+      : [],
+    caption: clip.caption === true,
+    textStyle: isRecord(clip.textStyle)
+      ? {
+          fontSize: Math.max(8, Math.min(120, numberOr(clip.textStyle.fontSize, 28))),
+          color: typeof clip.textStyle.color === "string" ? clip.textStyle.color : "#ffffff",
+          background:
+            typeof clip.textStyle.background === "string"
+              ? clip.textStyle.background
+              : "transparent",
+          align:
+            clip.textStyle.align === "left" || clip.textStyle.align === "right"
+              ? clip.textStyle.align
+              : "center",
+        }
+      : undefined,
     speed: numberOr(clip.speed, 1),
   } as ChronoClip;
 }
