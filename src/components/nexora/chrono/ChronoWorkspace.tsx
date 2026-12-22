@@ -156,6 +156,10 @@ function supportsChrono4k(): boolean {
 }
 
 export default function ChronoWorkspace() {
+  const [dockTab, setDockTab] = useState<
+    "media" | "clip" | "transform" | "color" | "mask" | "fx" | "save"
+  >("clip");
+  const [showAllTracks, setShowAllTracks] = useState(false);
   const { user, ready } = useSession();
   const navigate = useNavigate();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -1089,8 +1093,11 @@ export default function ChronoWorkspace() {
   };
 
   return (
-    <main className="min-h-[100dvh] bg-[#070a10] text-slate-100">
-      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#090d16]/95 px-3 backdrop-blur">
+    <main
+      id="nexora-chrono-studio"
+      className="chrono-locked-studio min-h-[100dvh] bg-[#070a10] text-slate-100"
+    >
+      <header className="chrono-topbar sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#090d16]/95 px-3 backdrop-blur">
         <div className="flex min-w-0 items-center gap-2">
           <Button
             variant="ghost"
@@ -1105,7 +1112,7 @@ export default function ChronoWorkspace() {
               <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 text-[10px] font-bold tracking-[0.18em] text-cyan-200">
                 NEXORA
               </span>
-              <span className="text-xs text-slate-500">CHRONO</span>
+              <span className="hidden text-xs text-slate-500 sm:inline">CHRONO</span>
             </div>
             <input
               aria-label="Project title"
@@ -1113,7 +1120,7 @@ export default function ChronoWorkspace() {
               onChange={(event) =>
                 updateProject((current) => ({ ...current, title: event.target.value }))
               }
-              className="w-36 truncate bg-transparent text-sm font-semibold outline-none sm:w-64"
+              className="chrono-project-title w-36 min-w-0 truncate bg-transparent text-sm font-semibold outline-none sm:w-64"
             />
           </div>
         </div>
@@ -1145,7 +1152,7 @@ export default function ChronoWorkspace() {
         </div>
       </header>
 
-      <div className="mx-auto grid max-w-[1800px] grid-cols-1 gap-2 p-2 lg:grid-cols-[240px_minmax(0,1fr)_270px]">
+      <div className="chrono-workspace-grid mx-auto grid max-w-[1800px] grid-cols-1 gap-2 p-2 lg:grid-cols-[240px_minmax(0,1fr)_270px]">
         <aside
           className={
             (mediaOpen ? "block" : "hidden") +
@@ -1587,9 +1594,36 @@ export default function ChronoWorkspace() {
                 <Scissors className="h-4 w-4 text-cyan-300" />
                 TIMELINE
               </span>
-              <span className="text-[10px] text-slate-500">
-                {tracks.length} tracks · {project.frameRate} FPS
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-slate-500">
+                  {tracks.length} tracks · {project.frameRate} FPS
+                </span>
+                <button
+                  type="button"
+                  className="rounded-full border border-cyan-400/30 px-2 py-1 text-[9px] font-bold text-cyan-200"
+                  onClick={() => {
+                    if (!showAllTracks) {
+                      updateProject((current) => ({
+                        ...current,
+                        tracks: [
+                          ...current.tracks,
+                          {
+                            id: uid(),
+                            type: "overlay",
+                            name: "OVERLAY " + (current.tracks.length + 1),
+                            order: current.tracks.length,
+                            muted: false,
+                            clips: [],
+                          },
+                        ],
+                      }));
+                      setShowAllTracks(true);
+                    } else setShowAllTracks(false);
+                  }}
+                >
+                  {showAllTracks ? "− Compact" : "+ Track"}
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto p-2">
               <div className="min-w-[540px]">
@@ -1604,7 +1638,7 @@ export default function ChronoWorkspace() {
                     </span>
                   ))}
                 </div>
-                {tracks.map((track) => (
+                {(showAllTracks ? tracks : tracks.slice(0, 3)).map((track) => (
                   <div key={track.id} className="flex min-h-14 border-b border-white/5">
                     <div className="flex w-24 shrink-0 items-center gap-1 border-r border-white/10 pr-2 text-[9px] font-semibold tracking-wide text-slate-400">
                       <span className="truncate">{track.name}</span>
@@ -2530,6 +2564,345 @@ export default function ChronoWorkspace() {
           Non-destructive editing · Originals remain unchanged
         </span>
       </div>
+
+      <section className="chrono-mobile-dock" aria-label="Chrono editing controls">
+        <div className="chrono-dock-tabs" role="tablist" aria-label="Editor panels">
+          {(["media", "clip", "transform", "color", "mask", "fx", "save"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={dockTab === tab}
+              className={dockTab === tab ? "chrono-dock-tab is-active" : "chrono-dock-tab"}
+              onClick={() => setDockTab(tab)}
+            >
+              {tab === "fx" ? "FX" : tab === "save" ? "Save" : tab[0].toUpperCase() + tab.slice(1)}
+            </button>
+          ))}
+        </div>
+        <div className="chrono-dock-pane">
+          {dockTab === "media" && (
+            <div className="chrono-dock-actions">
+              <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
+                <Upload className="mr-1 h-3.5 w-3.5" />
+                Import media
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => audioInput.current?.click()}>
+                <Music2 className="mr-1 h-3.5 w-3.5" />
+                Import audio
+              </Button>
+              <span className="chrono-dock-hint">
+                {project?.tracks.reduce((n, track) => n + track.clips.length, 0) ?? 0} clips in
+                project
+              </span>
+            </div>
+          )}
+          {dockTab === "clip" &&
+            (selectedClip ? (
+              <div className="chrono-dock-grid">
+                <label>
+                  Trim in{" "}
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={selectedClip.trim.start}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        trim: {
+                          ...selectedClip.trim,
+                          start: Math.max(0, Number(event.target.value) || 0),
+                        },
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Trim out{" "}
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={selectedClip.trim.end}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        trim: {
+                          ...selectedClip.trim,
+                          end: Math.max(selectedClip.trim.start, Number(event.target.value) || 0),
+                        },
+                      })
+                    }
+                  />
+                </label>
+                <Button size="sm" variant="outline" onClick={splitSelectedClip}>
+                  <Scissors className="mr-1 h-3.5 w-3.5" />
+                  Split
+                </Button>
+                <Button size="sm" variant="outline" onClick={duplicateSelectedClip}>
+                  <Copy className="mr-1 h-3.5 w-3.5" />
+                  Duplicate
+                </Button>
+              </div>
+            ) : (
+              <span className="chrono-dock-hint">Select a clip on the timeline to edit it.</span>
+            ))}
+          {dockTab === "transform" &&
+            (selectedClip ? (
+              <div className="chrono-dock-grid">
+                {(["scale", "rotation", "x", "y"] as const).map((key) => (
+                  <label key={key}>
+                    {key === "scale" ? "Zoom" : key === "rotation" ? "Rotate" : key.toUpperCase()}
+                    <input
+                      type="range"
+                      min={key === "scale" ? 0.2 : -100}
+                      max={key === "scale" ? 4 : key === "rotation" ? 360 : 100}
+                      step={key === "scale" ? 0.05 : 1}
+                      value={selectedClip.transform?.[key] ?? (key === "scale" ? 1 : 0)}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          transform: {
+                            scale: 1,
+                            rotation: 0,
+                            x: 0,
+                            y: 0,
+                            ...selectedClip.transform,
+                            [key]: Number(event.target.value),
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <Button size="sm" variant="outline" onClick={setClipKeyframes}>
+                  Set motion keyframes
+                </Button>
+              </div>
+            ) : (
+              <span className="chrono-dock-hint">Select a clip to transform it.</span>
+            ))}
+          {dockTab === "color" &&
+            (selectedClip ? (
+              <div className="chrono-dock-grid">
+                {(["brightness", "contrast", "saturation", "temperature"] as const).map((key) => (
+                  <label key={key}>
+                    {key}
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      value={selectedClip.adjustments?.[key] ?? 0}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          adjustments: {
+                            brightness: 0,
+                            contrast: 0,
+                            saturation: 0,
+                            temperature: 0,
+                            tint: 0,
+                            ...selectedClip.adjustments,
+                            [key]: Number(event.target.value),
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <span className="chrono-dock-hint">Select a clip to adjust color.</span>
+            ))}
+          {dockTab === "mask" &&
+            (selectedClip ? (
+              <div className="chrono-dock-grid">
+                <label>
+                  Mask shape
+                  <select
+                    value={selectedClip.mask?.shape ?? "rectangle"}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        mask: {
+                          shape: event.target.value as NonNullable<ChronoClip["mask"]>["shape"],
+                          feather: selectedClip.mask?.feather ?? 0,
+                          inverted: selectedClip.mask?.inverted ?? false,
+                        },
+                      })
+                    }
+                  >
+                    <option value="rectangle">Rectangle</option>
+                    <option value="rounded">Rounded</option>
+                    <option value="circle">Circle</option>
+                    <option value="diamond">Diamond</option>
+                  </select>
+                </label>
+                <label className="chrono-dock-check">
+                  <input
+                    type="checkbox"
+                    checked={selectedClip.chromaKey?.enabled ?? false}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        chromaKey: {
+                          enabled: event.target.checked,
+                          color: selectedClip.chromaKey?.color ?? "#00ff00",
+                          tolerance: selectedClip.chromaKey?.tolerance ?? 28,
+                          softness: selectedClip.chromaKey?.softness ?? 18,
+                        },
+                      })
+                    }
+                  />
+                  Green-screen key
+                </label>
+                <label>
+                  Key tolerance
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={selectedClip.chromaKey?.tolerance ?? 28}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        chromaKey: {
+                          enabled: true,
+                          color: selectedClip.chromaKey?.color ?? "#00ff00",
+                          tolerance: Number(event.target.value),
+                          softness: selectedClip.chromaKey?.softness ?? 18,
+                        },
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Feather
+                  <input
+                    type="range"
+                    min="0"
+                    max="50"
+                    value={selectedClip.mask?.feather ?? 0}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        mask: {
+                          shape: selectedClip.mask?.shape ?? "rectangle",
+                          feather: Number(event.target.value),
+                          inverted: selectedClip.mask?.inverted ?? false,
+                        },
+                      })
+                    }
+                  />
+                </label>
+              </div>
+            ) : (
+              <span className="chrono-dock-hint">
+                Select a clip to edit masks and green screen.
+              </span>
+            ))}
+          {dockTab === "fx" &&
+            (selectedClip ? (
+              <div className="chrono-dock-grid">
+                <label>
+                  Filter
+                  <select
+                    value={selectedClip.filter}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, { filter: event.target.value })
+                    }
+                  >
+                    <option value="original">Original</option>
+                    <option value="vivid">Vivid</option>
+                    <option value="cinematic">Cinematic</option>
+                    <option value="mono">Mono</option>
+                    <option value="warm">Warm</option>
+                    <option value="cool">Cool</option>
+                  </select>
+                </label>
+                <label>
+                  Transition
+                  <select
+                    value={selectedClip.transition?.type ?? "none"}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        transition: {
+                          type: event.target.value as "none" | "fade" | "crossfade",
+                          duration: selectedClip.transition?.duration ?? 0.5,
+                        },
+                      })
+                    }
+                  >
+                    <option value="none">None</option>
+                    <option value="fade">Fade</option>
+                    <option value="crossfade">Crossfade</option>
+                  </select>
+                </label>
+                {selectedClip.type === "audio" && (
+                  <label>
+                    Audio EQ · Low
+                    <input
+                      type="range"
+                      min="-12"
+                      max="12"
+                      value={selectedClip.audioEq?.low ?? 0}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          audioEq: {
+                            low: Number(event.target.value),
+                            mid: selectedClip.audioEq?.mid ?? 0,
+                            high: selectedClip.audioEq?.high ?? 0,
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                )}
+              </div>
+            ) : (
+              <span className="chrono-dock-hint">Select a clip to apply effects.</span>
+            ))}
+          {dockTab === "save" && (
+            <div className="chrono-dock-actions">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void saveProject()}
+              >
+                <Save className="mr-1 h-3.5 w-3.5" />
+                Save project
+              </Button>
+              <Button
+                size="sm"
+                disabled={
+                  busy ||
+                  !selectedClip ||
+                  (selectedClip.type !== "image" && selectedClip.type !== "video")
+                }
+                onClick={() => void exportSelected(selectedClip?.type === "image" ? "png" : "webm")}
+              >
+                <Download className="mr-1 h-3.5 w-3.5" />
+                Save to device
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => void returnToCreator()}>
+                Return to Creator Studio
+              </Button>
+            </div>
+          )}
+        </div>
+      </section>
+      <style>{`
+        .chrono-locked-studio{height:100dvh;min-height:0;overflow:hidden;display:grid;grid-template-rows:48px minmax(0,1fr) auto;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:radial-gradient(circle at 12% 4%,rgba(139,92,246,.18),transparent 42%),radial-gradient(circle at 88% 8%,rgba(34,211,238,.13),transparent 42%),#070a10}
+        .chrono-topbar{min-width:0;min-height:44px!important;height:44px;border:1px solid rgba(148,175,255,.2);border-radius:13px;padding:0 8px}
+        .chrono-topbar>div:first-child{flex:1;min-width:0;overflow:hidden}.chrono-topbar>div:last-child{flex-shrink:0}.chrono-project-title{width:clamp(72px,34vw,230px)!important;max-width:100%;min-width:0}
+        .chrono-workspace-grid{width:100%;height:100%;min-height:0;overflow:hidden;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);gap:6px;padding:0!important}
+        .chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:none!important}
+        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}
+        .chrono-workspace-grid>section>div:first-child{height:32px;min-height:32px;overflow:hidden}
+        .chrono-workspace-grid>section>div:nth-child(2){min-height:0;overflow:hidden;display:flex;flex-direction:column}
+        .chrono-workspace-grid>section>div:nth-child(2)>div:last-child{min-height:0;flex:1}
+        .chrono-workspace-grid>section>div:nth-child(3){height:116px;min-height:0;overflow:hidden}
+        .chrono-mobile-dock{min-height:116px;max-height:142px;border:1px solid rgba(148,175,255,.2);border-radius:14px;background:rgba(13,18,38,.96);padding:6px;display:grid;grid-template-rows:30px minmax(0,1fr);gap:5px;overflow:hidden}
+        .chrono-dock-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.chrono-dock-tabs::-webkit-scrollbar{display:none}
+        .chrono-dock-tab{flex:0 0 auto;padding:4px 10px;border:1px solid rgba(148,175,255,.18);border-radius:999px;color:#94a3b8;font-size:10px;font-weight:800}.chrono-dock-tab.is-active{color:#06121b;background:linear-gradient(90deg,#8b5cf6,#22d3ee);border-color:transparent}
+        .chrono-dock-pane{min-height:0;overflow:auto;display:flex;align-items:center}.chrono-dock-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 10px;align-items:center}.chrono-dock-grid label{display:grid;grid-template-columns:auto minmax(60px,1fr);align-items:center;gap:6px;color:#a8b4c8;font-size:10px;text-transform:capitalize}.chrono-dock-grid input[type=range]{width:100%;accent-color:#22d3ee}.chrono-dock-grid input[type=number],.chrono-dock-grid select{min-width:0;width:100%;border:1px solid rgba(148,175,255,.2);border-radius:6px;background:#080d19;padding:4px;color:#eef2ff;font-size:10px}.chrono-dock-check{display:flex!important;align-items:center}.chrono-dock-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.chrono-dock-hint{color:#94a3b8;font-size:10px}
+        @media(min-width:900px){.chrono-locked-studio{grid-template-rows:48px minmax(0,1fr);grid-template-columns:minmax(0,1fr)}.chrono-workspace-grid{grid-template-columns:220px minmax(0,1fr) 260px!important}.chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:block!important;min-height:0;overflow:auto}.chrono-workspace-grid>section{grid-template-rows:32px minmax(0,1fr) 132px}.chrono-mobile-dock{display:none}}
+        @media(max-height:700px){.chrono-locked-studio{gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}.chrono-workspace-grid>section{grid-template-rows:28px minmax(0,1fr) 102px}.chrono-workspace-grid>section>div:nth-child(3){height:102px}.chrono-mobile-dock{min-height:104px;max-height:116px;grid-template-rows:27px minmax(0,1fr)}}
+      `}</style>
     </main>
   );
 }
