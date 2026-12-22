@@ -315,4 +315,19 @@ describe("NEXORA Spatial Forge", () => {
     expect(onAppendFiles).toHaveBeenCalledWith([first]);
     expect(screen.getByRole("status").textContent).toMatch(/FREE decks allow 6 items/);
   });
+  it("uses a compact format capsule rail and prioritizes the full-bleed media intake", () => {
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} drafts={[{ id: "1", caption: "A very long draft title that should never force horizontal overflow" }, { id: "2", caption: "Second draft" }]} />);
+    expect(screen.getByTestId("stage-one-format-rail")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Reel|Video|Post|Story|Live|Edits|Channel|Ad/ }).length).toBeGreaterThanOrEqual(8);
+    expect(screen.getByTestId("stage-one-storage-telemetry")).toBeTruthy();
+    expect(container.querySelector(".nx-stage-one-storage-card")).toBeNull();
+    expect(screen.getByTestId("stage-one-media-preview").className).toContain("object-cover");
+    expect(screen.getByRole("button", { name: "Cam" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Vault" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Multi" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "+ Draft" })).toBeTruthy();
+    expect(container.querySelectorAll(".nx-stage-one-draft-chip")).toHaveLength(2);
+    expect(container.querySelector(".nx-stage-one-draft-chip")?.className).toContain("max-w");
+  });
+
 });
