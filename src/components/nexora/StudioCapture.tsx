@@ -139,22 +139,35 @@ export function StudioCapture({
 
   if (hiddenWhenIdle && !stream && !busy) return null;
 
+  const immersive = hiddenWhenIdle && (Boolean(stream) || busy);
+
   return (
-    <section className="space-y-3">
+    <section
+      role={immersive ? "dialog" : undefined}
+      aria-modal={immersive ? true : undefined}
+      aria-label={immersive ? "Camera capture" : undefined}
+      className={immersive
+        ? "fixed inset-0 z-[70] flex min-h-0 flex-col gap-3 bg-[#050711] p-3 pb-[max(12px,env(safe-area-inset-bottom))] text-white"
+        : "space-y-3"}
+    >
+      {busy && !stream && <p role="status" className="shrink-0 text-center text-sm text-cyan-200">Opening camera…</p>}
       {stream && (
         <video
           ref={video}
           autoPlay
           playsInline
           muted
-          className="aspect-video w-full rounded-xl bg-muted object-contain"
+          aria-label="Live camera preview"
+          className={immersive
+            ? "min-h-0 w-full flex-1 rounded-2xl bg-black object-contain"
+            : "aspect-video w-full rounded-xl bg-muted object-contain"}
         />
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" disabled={busy || recording} onClick={open}>
+      <div className={immersive ? "flex shrink-0 flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[.04] p-3" : "flex flex-wrap items-center gap-2"}>
+        {!immersive && <Button variant="outline" disabled={busy || recording} onClick={open}>
           <Camera />
           {busy ? "Waiting for camera…" : stream ? "Restart camera" : "Open camera"}
-        </Button>
+        </Button>}
         {stream && (
           <>
             {!recording && (
