@@ -100,6 +100,14 @@ describe("NEXORA Spatial Forge", () => {
     expect(onAppendFiles).toHaveBeenCalledWith([file]);
   });
 
+  it("appends additional media from the initial selection screen", () => {
+    const onAppendFiles = vi.fn();
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} selectedMediaCount={1} onAppendFiles={onAppendFiles} />);
+    const file = new File(["second"], "second.mp4", { type: "video/mp4" });
+    fireEvent.change(screen.getByLabelText("Add carousel slides"), { target: { files: [file] } });
+    expect(onAppendFiles).toHaveBeenCalledWith([file]);
+  });
+
   it("allows image and video files when the selected format is Reel", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} contentType="reel" accept="video/*" />);
     expect((screen.getByLabelText("Add carousel slides") as HTMLInputElement).accept).toContain("image/*");
