@@ -114,7 +114,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const frameRatio = p.frameRatios[active] ?? "original";
   const zoom = p.zooms[active] ?? 1;
   const adjustment = adjustments[active] ?? { brightness: 100, contrast: 100, saturation: 100, warmth: 0 };
-  const previewFilter = `brightness(${adjustment.brightness}%) contrast(${adjustment.contrast}%) saturate(${adjustment.saturation}%) sepia(${adjustment.warmth / 200})`;
+  const previewFilter = `brightness(${adjustment.brightness}%) contrast(${adjustment.contrast}%) saturate(${adjustment.saturation}%) sepia(${Math.max(0, adjustment.warmth) / 200}) hue-rotate(${adjustment.warmth < 0 ? adjustment.warmth * 0.25 : 0}deg)`;
   const isVideo = file.type.startsWith("video/");
   const motionSlides = p.files.map((item, index) => ({ item, index })).filter(({ item }) => item.type.startsWith("video/"));
   const labelFor = (item: Blob) => item.type.startsWith("video/") ? "VID" : "IMG";
