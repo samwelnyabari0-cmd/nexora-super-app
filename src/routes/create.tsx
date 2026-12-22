@@ -451,25 +451,73 @@ const previewFilter =
         onCancel={() => void nav({ to: "/" })}
         advancedEditor={mediaFiles.length > 0 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
           <>
-          {mediaFiles.length > 0 && <CreatorMediaCarouselEditor files={mediaFiles} onFilesChange={setMediaFiles} onReplaceFile={(file, index) => pickMedia([file], { contentType, tier: uploadTier, setError, setNote, accept: (url, files, type, classification) => { const next = [...mediaFiles]; next[index] = files[0]; setMediaFiles(next); if (index === 0) { setMedia(url); setOriginalMedia(url); setMediaType(type); setMediaClassification(classification); } } })} onVideoCoverChange={setCover} coverIndex={coverSlideIndex} onCoverIndexChange={setCoverSlideIndex} frameRatios={slideFrameRatios} onFrameRatiosChange={setSlideFrameRatios} focalPoints={slideFocalPoints} onFocalPointsChange={setSlideFocalPoints} zooms={slideZooms} onZoomsChange={setSlideZooms} />}
-          {media && mediaType?.startsWith("video/") && userPlan === "studio" ? <><AdvancedVideoStudioEditor
-            key={originalMedia || media} videoSrc={originalMedia || media}
-            onExported={(file) => {
-              const mimeType = file.type.split(";")[0] || "video/webm";
-              const extension = mimeType.includes("mp4") ? "mp4" : "webm";
-              const editedFile = new File([file], `edited.${extension}`, { type: mimeType });
-              pickMedia([editedFile], {
+            {mediaFiles.length > 0 && <CreatorMediaCarouselEditor
+              files={mediaFiles}
+              onFilesChange={setMediaFiles}
+              onReplaceFile={(file, index) => pickMedia([file], {
                 contentType, tier: uploadTier, setError, setNote,
-                accept: (editedUrl, files, detectedType, classification) => {
-                  setMedia(editedUrl); setOriginalMedia(editedUrl); setMediaFiles(files);
-                  setMediaType(detectedType); setMediaClassification(classification);
-                  setFrameRatio("original"); setFocalX(50); setFocalY(50); setZoom(1);
-                  if (contentType !== "collab") setContentType(classification.contentType);
-                  setCover(null); setNote("Your edited video is ready. Publishing will upload the edited copy.");
+                accept: (url, files, type, classification) => {
+                  const next = [...mediaFiles];
+                  next[index] = files[0];
+                  setMediaFiles(next);
+                  if (index === 0) {
+                    setMedia(url);
+                    setOriginalMedia(url);
+                    setMediaType(type);
+                    setMediaClassification(classification);
+                  }
                 },
-              });
-            }}
-          /></> : null}
+              })}
+              onVideoCoverChange={setCover}
+              coverIndex={coverSlideIndex}
+              onCoverIndexChange={setCoverSlideIndex}
+              frameRatios={slideFrameRatios}
+              onFrameRatiosChange={setSlideFrameRatios}
+              focalPoints={slideFocalPoints}
+              onFocalPointsChange={setSlideFocalPoints}
+              zooms={slideZooms}
+              onZoomsChange={setSlideZooms}
+              onVideoExported={(file, index) => {
+                const mimeType = file.type.split(";")[0] || "video/webm";
+                const extension = mimeType.includes("mp4") ? "mp4" : "webm";
+                const editedFile = new File([file], `edited-slide-${index + 1}.${extension}`, { type: mimeType });
+                setMediaFiles((current) => current.map((currentFile, currentIndex) => currentIndex === index ? editedFile : currentFile));
+                if (index === 0) {
+                  const editedUrl = URL.createObjectURL(editedFile);
+                  setMedia(editedUrl);
+                  setOriginalMedia(editedUrl);
+                  setMediaType(mimeType);
+                  setMediaClassification({ contentType: contentType === "reel" ? "reel" : "video", aspectRatio: null, durationSeconds: null });
+                }
+                setNote(`Slide ${index + 1} video edit exported. The edited clip will be included in the existing publish upload.`);
+              }}
+            />}
+            {mediaFiles.length <= 1 && media && mediaType?.startsWith("video/") && userPlan === "studio" ? <AdvancedVideoStudioEditor
+              key={originalMedia || media}
+              videoSrc={originalMedia || media}
+              onExported={(file) => {
+                const mimeType = file.type.split(";")[0] || "video/webm";
+                const extension = mimeType.includes("mp4") ? "mp4" : "webm";
+                const editedFile = new File([file], `edited.${extension}`, { type: mimeType });
+                pickMedia([editedFile], {
+                  contentType, tier: uploadTier, setError, setNote,
+                  accept: (editedUrl, files, detectedType, classification) => {
+                    setMedia(editedUrl);
+                    setOriginalMedia(editedUrl);
+                    setMediaFiles(files);
+                    setMediaType(detectedType);
+                    setMediaClassification(classification);
+                    setFrameRatio("original");
+                    setFocalX(50);
+                    setFocalY(50);
+                    setZoom(1);
+                    if (contentType !== "collab") setContentType(classification.contentType);
+                    setCover(null);
+                    setNote("Your edited video is ready. Publishing will upload the edited copy.");
+                  },
+                });
+              }}
+            /> : null}
           </>
         ) : null}
       />
