@@ -38,7 +38,8 @@ import {
   type ModuleAccent,
 } from "@/features/hub/logic";
 import { useHub, newId, type HubData, type TrustListing } from "@/features/hub/useHub";
-import { Tasks } from "@/features/hub/Tasks";\nimport { NexoraBible } from "@/features/hub/NexoraBible";
+import { Tasks } from "@/features/hub/Tasks";
+import { NexoraBible } from "@/features/hub/NexoraBible";
 
 export const Route = createFileRoute("/hub")({
   validateSearch: (search: Record<string, unknown>) => ({
