@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { createUniqueRealtimeChannelName } from "@/lib/realtime-channel-name";
+import { CreatorDiscoveryRail } from "@/components/nexora/CreatorDiscoveryRail";
 
 type DirectoryPerson = {
   id: string;
@@ -218,6 +219,7 @@ function Home() {
         </aside>
 
         <section className="min-w-0 overflow-hidden rounded-[20px] border border-white/[0.09] bg-[rgba(10,12,24,0.58)] shadow-[0_18px_55px_rgba(0,0,0,0.18)] backdrop-blur-xl">
+          <CreatorDiscoveryRail people={people} loading={peopleLoading} currentUserId={user?.id} />
           <div className="border-b border-white/[0.08] bg-[rgba(13,16,32,0.72)] p-3 backdrop-blur-xl sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
