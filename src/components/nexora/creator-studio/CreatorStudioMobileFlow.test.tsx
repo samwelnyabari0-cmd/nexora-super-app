@@ -142,6 +142,18 @@ describe("NEXORA Spatial Forge", () => {
     expect(onPublish).toHaveBeenCalledOnce();
   });
 
+  it("keeps draft and publish actions visible in the fixed dock with a version badge", () => {
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    const footer = container.querySelector("footer");
+    expect(footer).toBeTruthy();
+    expect(footer?.querySelector('button[aria-label="Previous stage"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Save draft/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Publish post/ })).toBeTruthy();
+    expect(footer?.textContent).toContain("DRAFT V1");
+  });
+
   it("shows the live upload percentage while a publish is in progress", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} uploadProgress={47} uploadStatus="Uploading media..." />);
     expect(screen.getAllByText("47%").length).toBeGreaterThan(0);
