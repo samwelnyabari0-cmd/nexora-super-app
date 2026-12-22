@@ -481,15 +481,18 @@ const previewFilter =
                 const mimeType = file.type.split(";")[0] || "video/webm";
                 const extension = mimeType.includes("mp4") ? "mp4" : "webm";
                 const editedFile = new File([file], `edited-slide-${index + 1}.${extension}`, { type: mimeType });
-                setMediaFiles((current) => current.map((currentFile, currentIndex) => currentIndex === index ? editedFile : currentFile));
-                if (index === 0) {
-                  const editedUrl = URL.createObjectURL(editedFile);
-                  setMedia(editedUrl);
-                  setOriginalMedia(editedUrl);
-                  setMediaType(mimeType);
-                  setMediaClassification({ contentType: contentType === "reel" ? "reel" : "video", aspectRatio: null, durationSeconds: null });
-                }
-                setNote(`Slide ${index + 1} video edit exported. The edited clip will be included in the existing publish upload.`);
+                const nextFiles = mediaFiles.map((currentFile, currentIndex) => currentIndex === index ? editedFile : currentFile);
+                pickMedia(nextFiles, {
+                  contentType, tier: uploadTier, setError, setNote,
+                  accept: (editedUrl, files, detectedType, classification) => {
+                    setMediaFiles(files);
+                    setMedia(editedUrl);
+                    setOriginalMedia(editedUrl);
+                    setMediaType(detectedType);
+                    setMediaClassification(classification);
+                    setNote(`Slide ${index + 1} video edit exported. The edited clip will be included in the existing publish upload.`);
+                  },
+                });
               }}
             />}
             {mediaFiles.length <= 1 && media && mediaType?.startsWith("video/") && userPlan === "studio" ? <AdvancedVideoStudioEditor
