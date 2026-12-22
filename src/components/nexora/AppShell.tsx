@@ -422,10 +422,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {!activeConversation && !isProfileHub && !isPublicProfile && path !== "/messages" && !isCreatorForge && (
+      {!activeConversation && !isProfileHub && !isPublicProfile && path !== "/messages" && (
       <>
       {/* Top bar */}
-      <header className="glass sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 md:px-6">
+      <header className={cn("glass sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 md:px-6", isCreatorForge && "hidden md:flex")}>
         {isFeaturePage ? (
           <Link
             to="/hub"
@@ -514,7 +514,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </>
       )}
 
-      <main className={cn("min-w-0 max-w-full", isCreatorForge ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isAuthRoute ? "w-full max-w-none overflow-visible p-0" : activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isMessagesInbox ? "h-[calc(100dvh-70px)] w-full max-w-none overflow-hidden p-0" : (path === "/wallet" || path === "/explore") ? "h-[calc(100dvh-3.5rem)] w-full max-w-none overflow-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
+      <main className={cn("min-w-0 max-w-full", isCreatorForge ? "h-[100dvh] w-full max-w-none overflow-hidden p-0 md:h-auto md:max-w-6xl md:overflow-visible md:px-8 md:pb-12 md:pt-5" : isAuthRoute ? "w-full max-w-none overflow-visible p-0" : activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isMessagesInbox ? "h-[calc(100dvh-70px)] w-full max-w-none overflow-hidden p-0" : (path === "/wallet" || path === "/explore") ? "h-[calc(100dvh-3.5rem)] w-full max-w-none overflow-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && "pb-5")}>
         {!isAuthRoute && !isCreatorForge && <NexoraStories showTray={path === "/"} />}
         {children}
       </main>
