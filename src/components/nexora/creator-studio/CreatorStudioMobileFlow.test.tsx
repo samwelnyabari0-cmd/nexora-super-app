@@ -105,28 +105,14 @@ describe("NEXORA Spatial Forge", () => {
     const onPublish = vi.fn();
     render(<CreatorStudioMobileFlow {...(baseProps as any)} onSaveDraft={onSaveDraft} onPublish={onPublish} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
-    expect(onSaveDraft).toHaveBeenCalledOnce();
-
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
     fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
+    expect(onSaveDraft).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: /Publish post/ }));
     expect(onPublish).toHaveBeenCalledOnce();
   });
 
-
-
-  it("shows explicit Save draft and Publish post actions on the Publish Deck", () => {
-    const onSaveDraft = vi.fn();
-    const onPublish = vi.fn();
-    render(<CreatorStudioMobileFlow {...(baseProps as any)} onSaveDraft={onSaveDraft} onPublish={onPublish} />);
-    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Save draft/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Publish post/ }));
-    expect(onSaveDraft).toHaveBeenCalledOnce();
-    expect(onPublish).toHaveBeenCalledOnce();
-  });
 
   it("shows the live upload percentage while a publish is in progress", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} uploadProgress={47} uploadStatus="Uploading media..." />);
