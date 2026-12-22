@@ -52,7 +52,7 @@ export function readNexoraAppearance(): NexoraAppearance {
   }
 }
 
-export function applyNexoraAppearance(appearance: NexoraAppearance): void {
+export function applyNexoraAppearance(appearance: NexoraAppearance, persist = true): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   const theme = NEXORA_THEMES.find((item) => item.id === appearance.themeId) ?? NEXORA_THEMES[0];
@@ -61,10 +61,12 @@ export function applyNexoraAppearance(appearance: NexoraAppearance): void {
   root.dataset.nxAtmosphere = appearance.atmosphereTint ? "on" : "off";
   root.style.setProperty("--nx-a", appearance.accentA || theme.a);
   root.style.setProperty("--nx-b", appearance.accentB || theme.b);
-  try {
-    window.localStorage.setItem(NEXORA_APPEARANCE_KEY, JSON.stringify(appearance));
-  } catch {
-    // Private browsing or storage restrictions should not break the app.
+  if (persist) {
+    try {
+      window.localStorage.setItem(NEXORA_APPEARANCE_KEY, JSON.stringify(appearance));
+    } catch {
+      // Private browsing or storage restrictions should not break the app.
+    }
   }
   window.dispatchEvent(new CustomEvent("nexora:appearance-change", { detail: appearance }));
 }
