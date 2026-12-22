@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MediaFrameRatio } from "@/lib/media-framing";
+import type { ContentType } from "@/lib/post-types";
 import { CoverPicker } from "@/components/nexora/src/components/nexora/src/components/nexora/CoverPicker";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
 
@@ -19,6 +20,7 @@ type Props = {
   onVideoExported?: (file: Blob, index: number) => void;
   tier?: "free" | "pro" | "studio";
   maxSlides?: number;
+  contentType?: ContentType;
   onExtractReel?: () => void;
 };
 
