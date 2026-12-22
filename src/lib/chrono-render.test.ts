@@ -70,3 +70,26 @@ describe("Chrono render metadata", () => {
     expect(result.opacity).toBeCloseTo(0.25);
   });
 });
+
+describe("advanced Chrono effects", () => {
+  it("keys out the selected chroma colour and keeps distant colours", async () => {
+    const { getChronoChromaKeyAlpha } = await import("./chrono-render");
+    expect(getChronoChromaKeyAlpha(0, 255, 0, "#00ff00", 28, 18)).toBe(0);
+    expect(getChronoChromaKeyAlpha(220, 30, 40, "#00ff00", 28, 18)).toBe(1);
+  });
+
+  it("clamps three-band equalizer values to a safe range", async () => {
+    const { getChronoAudioEqValues } = await import("./chrono-render");
+    expect(getChronoAudioEqValues({ low: -20, mid: 4, high: 18 })).toEqual({
+      low: -12,
+      mid: 4,
+      high: 12,
+    });
+  });
+
+  it("provides shape mask paths for preview", async () => {
+    const { getChronoMaskClipPath } = await import("./chrono-render");
+    expect(getChronoMaskClipPath({ shape: "circle" })).toContain("ellipse");
+    expect(getChronoMaskClipPath({ shape: "rectangle" })).toBeUndefined();
+  });
+});

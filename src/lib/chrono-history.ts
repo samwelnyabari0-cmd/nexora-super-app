@@ -52,7 +52,7 @@ export function redoChronoHistory(
 
 export function getChronoAnimatedValue(
   keyframes: ChronoProject["tracks"][number]["clips"][number]["keyframes"],
-  property: "opacity" | "scale",
+  property: "opacity" | "scale" | "rotation" | "x" | "y",
   time: number,
   fallback: number,
 ): number {

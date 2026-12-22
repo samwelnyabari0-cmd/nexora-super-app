@@ -25,6 +25,8 @@ import {
   Redo2,
   Copy,
   Shapes,
+  Captions,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/session";
@@ -42,7 +44,17 @@ import {
   redoChronoHistory,
   type ChronoHistory,
 } from "@/lib/chrono-history";
-import { getChronoAudioGain, getChronoClipRenderState } from "@/lib/chrono-render";
+import {
+  getChronoAudioGain,
+  getChronoClipRenderState,
+  getChronoAudioEqValues,
+  getChronoMaskClipPath,
+} from "@/lib/chrono-render";
+import {
+  decodeChronoAudio,
+  transcribeChronoAudio,
+  splitChronoTranscript,
+} from "@/lib/chrono-transcription";
 import {
   loadChronoAsset,
   loadLocalChronoProject,
@@ -63,6 +75,13 @@ const DEFAULT_TRACKS: ChronoTrack[] = [
   { id: "track-overlay", type: "overlay", name: "OVERLAYS", order: 1, muted: false, clips: [] },
   { id: "track-audio", type: "audio", name: "AUDIO 1", order: 2, muted: false, clips: [] },
 ];
+const chronoPreviewAudioGraphs = new WeakMap<
+  HTMLAudioElement,
+  {
+    context: AudioContext;
+    nodes: { low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode };
+  }
+>();
 const uid = () => crypto.randomUUID();
 const formatTime = (value: number) => {
   const minutes = Math.floor(value / 60);
@@ -142,6 +161,13 @@ export default function ChronoWorkspace() {
   const fileInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewAudioContextRef = useRef<AudioContext | null>(null);
+  const previewEqNodesRef = useRef<{
+    low: BiquadFilterNode;
+    mid: BiquadFilterNode;
+    high: BiquadFilterNode;
+  } | null>(null);
   const historyRef = useRef<ChronoHistory>(createChronoHistory());
   const [project, setProject] = useState<ChronoProject | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
@@ -152,6 +178,8 @@ export default function ChronoWorkspace() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("Ready");
   const [syncStatus, setSyncStatus] = useState("SAVED");
+  const [transcribing, setTranscribing] = useState(false);
+  const [transcriptionProgress, setTranscriptionProgress] = useState(0);
   const [exportQuality, setExportQuality] = useState<"standard" | "high" | "maximum">("high");
   const [handoff, setHandoff] = useState<ChronoHandoff | null>(null);
   const [mediaItems, setMediaItems] = useState<
@@ -396,6 +424,47 @@ export default function ChronoWorkspace() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [undoProject, redoProject]);
 
+  useEffect(() => {
+    const element = previewAudioRef.current;
+    if (!element || selectedClip?.type !== "audio" || !window.AudioContext) return;
+    let graph = chronoPreviewAudioGraphs.get(element);
+    if (!graph) {
+      const context = new AudioContext();
+      const source = context.createMediaElementSource(element);
+      const low = context.createBiquadFilter();
+      low.type = "lowshelf";
+      low.frequency.value = 180;
+      const mid = context.createBiquadFilter();
+      mid.type = "peaking";
+      mid.frequency.value = 1000;
+      mid.Q.value = 0.8;
+      const high = context.createBiquadFilter();
+      high.type = "highshelf";
+      high.frequency.value = 5000;
+      source.connect(low);
+      low.connect(mid);
+      mid.connect(high);
+      high.connect(context.destination);
+      graph = { context, nodes: { low, mid, high } };
+      chronoPreviewAudioGraphs.set(element, graph);
+    }
+    previewAudioContextRef.current = graph.context;
+    previewEqNodesRef.current = graph.nodes;
+    return () => {
+      previewEqNodesRef.current = null;
+      previewAudioContextRef.current = null;
+    };
+  }, [selectedClip?.id, selectedClip?.type]);
+
+  useEffect(() => {
+    const nodes = previewEqNodesRef.current;
+    if (!nodes || selectedClip?.type !== "audio") return;
+    const eq = getChronoAudioEqValues(selectedClip.audioEq);
+    nodes.low.gain.value = eq.low;
+    nodes.mid.gain.value = eq.mid;
+    nodes.high.gain.value = eq.high;
+  }, [selectedClip?.audioEq, selectedClip?.id, selectedClip?.type]);
+
   const updateClip = useCallback(
     (clipId: string, patch: Partial<ChronoClip>) => {
       updateProject((current) => ({
@@ -612,6 +681,89 @@ export default function ChronoWorkspace() {
     project.duration,
     ...tracks.flatMap((track) => track.clips.map((clip) => clip.start + clip.duration)),
   );
+  const transcribeSelectedClip = async () => {
+    if (!selectedClip || (selectedClip.type !== "video" && selectedClip.type !== "audio")) {
+      setNotice("Select a video or audio clip to create captions.");
+      return;
+    }
+    setTranscribing(true);
+    setTranscriptionProgress(0);
+    try {
+      setNotice(
+        "Preparing audio. First use downloads the speech model; your audio stays on this device.",
+      );
+      const response = await fetch(selectedClip.src);
+      if (!response.ok) throw new Error("The selected media could not be read for transcription.");
+      const audio = await decodeChronoAudio(await response.blob());
+      const transcript = await transcribeChronoAudio(audio, (progress) => {
+        setTranscriptionProgress(progress.value);
+        setNotice(progress.label + (progress.value ? ` · ${progress.value}%` : "…"));
+      });
+      const captions = splitChronoTranscript(
+        transcript,
+        selectedClip.start,
+        selectedClip.start + selectedClip.duration,
+        selectedClip.trim.start,
+      );
+      if (!captions.length) throw new Error("No speech was detected in this clip.");
+      const captionClips: ChronoClip[] = captions.map((caption) => ({
+        id: uid(),
+        type: "text",
+        src: "",
+        text: caption.text,
+        name: "Auto caption",
+        start: caption.start,
+        duration: caption.duration,
+        trim: { start: 0, end: caption.duration },
+        filter: "original",
+        opacity: 1,
+        textStyle: {
+          color: "#ffffff",
+          background: "rgba(0,0,0,0.65)",
+          fontSize: 22,
+          align: "center",
+        },
+      }));
+      updateProject((current) => {
+        const existing = current.tracks.find((track) => track.type === "text");
+        if (existing)
+          return {
+            ...current,
+            tracks: current.tracks.map((track) =>
+              track.id === existing.id
+                ? { ...track, clips: [...track.clips, ...captionClips] }
+                : track,
+            ),
+          };
+        return {
+          ...current,
+          tracks: [
+            ...current.tracks,
+            {
+              id: uid(),
+              type: "text",
+              name: "CAPTIONS",
+              order: current.tracks.length,
+              muted: false,
+              clips: captionClips,
+            },
+          ],
+        };
+      });
+      setSelectedClipId(captionClips[0].id);
+      setNotice(
+        `Created ${captionClips.length} captions on your device. Review wording and timing before export.`,
+      );
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Speech transcription could not be completed.",
+      );
+    } finally {
+      setTranscribing(false);
+      setTranscriptionProgress(0);
+    }
+  };
+
   const addTitle = () => {
     const id = uid();
     const clip: ChronoClip = {
@@ -1248,7 +1400,14 @@ export default function ChronoWorkspace() {
               <div className="text-center text-cyan-200">
                 <AudioLines className="mx-auto mb-2 h-10 w-10" />
                 <p className="text-xs">{selectedClip.name}</p>
-                <audio controls src={selectedClip.src} className="mt-3 max-w-full" />
+                <audio
+                  key={selectedClip.id}
+                  ref={previewAudioRef}
+                  controls
+                  src={selectedClip.src}
+                  onPlay={() => void previewAudioContextRef.current?.resume()}
+                  className="mt-3 max-w-full"
+                />
               </div>
             ) : selectedClip?.type === "image" ||
               (selectedClip?.type === "overlay" && Boolean(selectedClip.src)) ? (
@@ -1259,6 +1418,7 @@ export default function ChronoWorkspace() {
                 style={{
                   opacity: selectedRenderState?.opacity,
                   filter: selectedRenderState?.filter,
+                  clipPath: getChronoMaskClipPath(selectedClip.mask),
                   transform:
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -1286,6 +1446,7 @@ export default function ChronoWorkspace() {
                 style={{
                   opacity: selectedRenderState?.opacity,
                   filter: selectedRenderState?.filter,
+                  clipPath: getChronoMaskClipPath(selectedClip.mask),
                   transform:
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -1352,6 +1513,20 @@ export default function ChronoWorkspace() {
               onClick={addTitle}
             >
               <span className="mr-1">T</span>Add title
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-cyan-400/30 text-[10px] text-cyan-200"
+              onClick={transcribeSelectedClip}
+              disabled={
+                transcribing ||
+                !selectedClip ||
+                (selectedClip.type !== "video" && selectedClip.type !== "audio")
+              }
+            >
+              <Captions className="mr-1 h-3.5 w-3.5" />
+              {transcribing ? `Transcribing ${transcriptionProgress}%` : "Auto captions"}
             </Button>
             <Button
               size="sm"
@@ -1752,6 +1927,177 @@ export default function ChronoWorkspace() {
                   <option value="16:9">16:9 Landscape</option>
                 </select>
               </label>
+              {(selectedClip.type === "video" || selectedClip.type === "image") && (
+                <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.025] p-3">
+                  <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-cyan-200">
+                    <SlidersHorizontal className="h-3.5 w-3.5" /> MASK & GREEN SCREEN
+                  </div>
+                  <label className="block text-[10px] text-slate-400">
+                    Mask shape
+                    <select
+                      value={selectedClip.mask?.shape ?? "rectangle"}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          mask: {
+                            shape: event.target.value as
+                              "rectangle" | "rounded" | "circle" | "diamond",
+                            feather: selectedClip.mask?.feather ?? 0,
+                            inverted: selectedClip.mask?.inverted ?? false,
+                          },
+                        })
+                      }
+                      className="mt-1 w-full rounded border border-white/10 bg-[#070a10] p-2 text-xs text-white"
+                    >
+                      <option value="rectangle">No mask</option>
+                      <option value="rounded">Rounded</option>
+                      <option value="circle">Circle / ellipse</option>
+                      <option value="diamond">Diamond</option>
+                    </select>
+                  </label>
+                  <label className="flex items-center justify-between text-[10px] text-slate-300">
+                    <span>Invert mask</span>
+                    <input
+                      type="checkbox"
+                      disabled={!selectedClip.mask || selectedClip.mask.shape === "rectangle"}
+                      checked={selectedClip.mask?.inverted ?? false}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          mask: {
+                            shape: selectedClip.mask?.shape ?? "circle",
+                            feather: selectedClip.mask?.feather ?? 0,
+                            inverted: event.target.checked,
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  {selectedClip.mask?.inverted && (
+                    <p className="text-[9px] text-slate-500">
+                      The inverted cutout is applied during export; preview shows the selected mask
+                      shape.
+                    </p>
+                  )}
+                  <div className="border-t border-white/10 pt-2">
+                    <label className="flex items-center justify-between text-[10px] text-slate-300">
+                      <span>Enable chroma key</span>
+                      <input
+                        type="checkbox"
+                        checked={selectedClip.chromaKey?.enabled ?? false}
+                        onChange={(event) =>
+                          updateClip(selectedClip.id, {
+                            chromaKey: {
+                              enabled: event.target.checked,
+                              color: selectedClip.chromaKey?.color ?? "#00ff00",
+                              tolerance: selectedClip.chromaKey?.tolerance ?? 28,
+                              softness: selectedClip.chromaKey?.softness ?? 18,
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                    <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+                      Key colour{" "}
+                      <input
+                        aria-label="Chroma key colour"
+                        type="color"
+                        value={selectedClip.chromaKey?.color ?? "#00ff00"}
+                        onChange={(event) =>
+                          updateClip(selectedClip.id, {
+                            chromaKey: {
+                              enabled: selectedClip.chromaKey?.enabled ?? true,
+                              color: event.target.value,
+                              tolerance: selectedClip.chromaKey?.tolerance ?? 28,
+                              softness: selectedClip.chromaKey?.softness ?? 18,
+                            },
+                          })
+                        }
+                      />
+                    </div>
+                    <label className="mt-2 block text-[10px] text-slate-400">
+                      Tolerance · {selectedClip.chromaKey?.tolerance ?? 28}
+                      <input
+                        type="range"
+                        min="1"
+                        max="80"
+                        value={selectedClip.chromaKey?.tolerance ?? 28}
+                        onChange={(event) =>
+                          updateClip(selectedClip.id, {
+                            chromaKey: {
+                              enabled: selectedClip.chromaKey?.enabled ?? true,
+                              color: selectedClip.chromaKey?.color ?? "#00ff00",
+                              tolerance: Number(event.target.value),
+                              softness: selectedClip.chromaKey?.softness ?? 18,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full accent-cyan-300"
+                      />
+                    </label>
+                    <label className="mt-2 block text-[10px] text-slate-400">
+                      Edge softness · {selectedClip.chromaKey?.softness ?? 18}
+                      <input
+                        type="range"
+                        min="1"
+                        max="80"
+                        value={selectedClip.chromaKey?.softness ?? 18}
+                        onChange={(event) =>
+                          updateClip(selectedClip.id, {
+                            chromaKey: {
+                              enabled: selectedClip.chromaKey?.enabled ?? true,
+                              color: selectedClip.chromaKey?.color ?? "#00ff00",
+                              tolerance: selectedClip.chromaKey?.tolerance ?? 28,
+                              softness: Number(event.target.value),
+                            },
+                          })
+                        }
+                        className="mt-1 w-full accent-cyan-300"
+                      />
+                    </label>
+                    <p className="mt-2 text-[9px] leading-relaxed text-slate-500">
+                      Green-screen keying is processed during export. Use footage with clear colour
+                      separation for the cleanest edge.
+                    </p>
+                  </div>
+                </div>
+              )}
+              {selectedClip.type === "audio" && (
+                <div className="space-y-3 rounded-lg border border-white/10 bg-white/[0.025] p-3">
+                  <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.14em] text-cyan-200">
+                    <SlidersHorizontal className="h-3.5 w-3.5" /> 3-BAND AUDIO EQ
+                  </div>
+                  {(["low", "mid", "high"] as const).map((band) => (
+                    <label key={band} className="block text-[10px] capitalize text-slate-400">
+                      {band} · {getChronoAudioEqValues(selectedClip.audioEq)[band]} dB
+                      <input
+                        type="range"
+                        min="-12"
+                        max="12"
+                        step="1"
+                        value={getChronoAudioEqValues(selectedClip.audioEq)[band]}
+                        onChange={(event) =>
+                          updateClip(selectedClip.id, {
+                            audioEq: {
+                              ...getChronoAudioEqValues(selectedClip.audioEq),
+                              [band]: Number(event.target.value),
+                            },
+                          })
+                        }
+                        className="mt-1 w-full accent-cyan-300"
+                      />
+                    </label>
+                  ))}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    onClick={() =>
+                      updateClip(selectedClip.id, { audioEq: { low: 0, mid: 0, high: 0 } })
+                    }
+                  >
+                    Reset EQ
+                  </Button>
+                </div>
+              )}
               <p className="border-t border-white/10 pt-3 text-[10px] font-semibold tracking-wide text-slate-400">
                 TRANSFORM & COLOR
               </p>
