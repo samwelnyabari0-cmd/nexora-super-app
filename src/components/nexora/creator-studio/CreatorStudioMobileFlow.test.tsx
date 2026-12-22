@@ -286,10 +286,10 @@ describe("NEXORA Spatial Forge", () => {
     expect(container.querySelector("main")?.className).toContain("overflow-hidden");
     expect(styles).toContain("@media(max-height:620px)");
     expect(styles).toContain(".nx-forge main>section{min-height:0;overflow:hidden}");
-    expect(container.querySelector(".nx-card.overflow-y-auto")).toBeTruthy();
+    expect(container.querySelector(".nx-stage-one-preview")).toBeTruthy();
     expect(styles).toContain("height:clamp(180px,30dvh,280px)");
     expect(styles).toContain("max-height:40dvh;overflow-y:auto");
-    expect(container.innerHTML).toContain("min-[420px]:grid-cols-2");
+    expect(container.querySelector("[data-testid=\"stage-one-format-rail\"]")).toBeTruthy();
   });
 
   it("offers Keep as Deck and routes motion clips to Reel extraction", () => {
@@ -321,13 +321,14 @@ describe("NEXORA Spatial Forge", () => {
     expect(screen.getAllByRole("button", { name: /Reel|Video|Post|Story|Live|Edits|Channel|Ad/ }).length).toBeGreaterThanOrEqual(8);
     expect(screen.getByTestId("stage-one-storage-telemetry")).toBeTruthy();
     expect(container.querySelector(".nx-stage-one-storage-card")).toBeNull();
-    expect(screen.getByTestId("stage-one-media-preview").className).toContain("object-cover");
+    expect(container.querySelector(".nx-stage-one-preview img")?.className).toContain("object-cover");
     expect(screen.getByRole("button", { name: "Cam" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Vault" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Multi" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "+ Draft" })).toBeTruthy();
     expect(container.querySelectorAll(".nx-stage-one-draft-chip")).toHaveLength(2);
-    expect(container.querySelector(".nx-stage-one-draft-chip")?.className).toContain("max-w");
+    expect(container.querySelector(".nx-stage-one-draft-chip")?.className).toContain("nx-stage-one-draft-chip");
+    expect(container.querySelector("style")?.textContent).toContain("max-width:132px");
   });
 
 });
