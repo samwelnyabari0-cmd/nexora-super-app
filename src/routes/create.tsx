@@ -483,6 +483,10 @@ const previewFilter =
           <>
             {mediaFiles.length > 0 && <CreatorMediaCarouselEditor
               files={mediaFiles}
+              tier={userPlan as "free" | "pro" | "studio"}
+              maxSlides={userPlan === "studio" ? 30 : userPlan === "pro" ? 15 : 6}
+              contentType={contentType}
+              onExtractReel={extractMotionAsReel}
               onFilesChange={setMediaFiles}
               onReplaceFile={(file, index) => pickMedia([file], {
                 contentType, tier: uploadTier, setError, setNote,
