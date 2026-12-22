@@ -114,6 +114,32 @@ describe("NEXORA Spatial Forge", () => {
   });
 
 
+  it("shows production-backed destinations and explicit unavailable delivery controls", () => {
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    expect(screen.getByText("Feed")).toBeTruthy();
+    expect(screen.getByText("Reels")).toBeTruthy();
+    expect(screen.getByText("Academic Hub")).toBeTruthy();
+    expect(screen.getByText(/Broadcast Channel.*not connected/i)).toBeTruthy();
+    expect(screen.getByText(/Queue Slot.*not available yet/i)).toBeTruthy();
+    expect(screen.getByText(/Creator rights confirmation/i)).toBeTruthy();
+    expect(screen.getByText(/Hook score/i)).toBeTruthy();
+  });
+
+  it("requires the creator rights confirmation before dispatching Publish Post", () => {
+    const onPublish = vi.fn();
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" onPublish={onPublish} />);
+    fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
+    const publish = screen.getByRole("button", { name: /Publish post/ });
+    expect(publish).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /I own this content or have permission to publish it/i }));
+    expect(publish).toBeEnabled();
+    fireEvent.click(publish);
+    expect(onPublish).toHaveBeenCalledOnce();
+  });
+
   it("shows the live upload percentage while a publish is in progress", () => {
     render(<CreatorStudioMobileFlow {...(baseProps as any)} uploadProgress={47} uploadStatus="Uploading media..." />);
     expect(screen.getAllByText("47%").length).toBeGreaterThan(0);
