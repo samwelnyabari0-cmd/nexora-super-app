@@ -406,12 +406,42 @@ function Create() {
     });
   };
 
-  const extractMotionAsReel = () => {
+  const extractMotionAsReel = async () => {
     const motionFiles = mediaFiles.filter((file) => file.type.startsWith("video/"));
     if (!motionFiles.length) {
       setError("Add at least one video or Reel before extracting a Reel.");
       return;
     }
+    if (!user?.id) {
+      setError("Sign in before extracting a Reel so the original mixed deck can be preserved as a draft.");
+      return;
+    }
+    const sourceDeckDraftId = id || crypto.randomUUID();
+    try {
+      await saveLocalCreatorDraft({
+        id: sourceDeckDraftId,
+        ownerId: user.id,
+        caption,
+        tags: tagList,
+        audience,
+        filter,
+        format,
+        mediaType,
+        contentType,
+        mediaFiles: [...mediaFiles],
+        cover,
+        coverSlideIndex,
+        slideFrameRatios: [...slideFrameRatios],
+        focalPoints: [...slideFocalPoints],
+        zooms: [...slideZooms],
+        updatedAt: Date.now(),
+      });
+      saveDraft(draft(sourceDeckDraftId), { announce: false });
+    } catch {
+      setError("The original mixed deck could not be preserved. Reel extraction was cancelled.");
+      return;
+    }
+    setId(crypto.randomUUID());
     pickMedia(motionFiles, {
       contentType: "reel",
       tier: uploadTier,
@@ -431,7 +461,7 @@ function Create() {
         setSlideZooms(files.map(() => 1));
         setCoverSlideIndex(0);
         setCover(null);
-        setNote(`Extracted ${files.length} motion clip(s) into a Reel composition. Photos remain in the original deck draft.`);
+        setNote(`Mixed deck preserved as draft. Extracted ${files.length} motion clip(s) into a separate Reel composition.`);
       },
     });
   };
