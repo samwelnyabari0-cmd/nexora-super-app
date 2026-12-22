@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import AdvancedVideoStudioEditor from "./AdvancedVideoStudioEditor";
+import AdvancedVideoStudioEditor, { snapToBeat } from "./AdvancedVideoStudioEditor";
 
-describe("AdvancedVideoStudioEditor", () => {
+describe("AdvancedVideoStudioEditor", () => {\n  it("snaps trim times to beat, eighth-note and sixteenth-note grids", () => {\n    expect(snapToBeat(1.12, 120)).toBeCloseTo(1);\n    expect(snapToBeat(0.62, 120, 2)).toBeCloseTo(0.5);\n    expect(snapToBeat(0.38, 120, 4)).toBeCloseTo(0.375);\n    expect(snapToBeat(1, 0)).toBeCloseTo(1);\n  });\n\n  it("offers tempo and subdivision controls in the trim panel", () => {\n    render(<AdvancedVideoStudioEditor videoSrc="blob:video" onExported={vi.fn()} />);\n    expect(screen.getByRole("checkbox", { name: "Snap trim to beat grid" })).toBeTruthy();\n    expect(screen.getByRole("spinbutton", { name: "Beat grid BPM" })).toBeTruthy();\n    expect(screen.getByRole("combobox", { name: "Beat grid division" })).toBeTruthy();\n  });
   it("offers voiceover-aware background music ducking in the audio mixer", () => {
     render(<AdvancedVideoStudioEditor videoSrc="blob:video" onExported={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Audio/ }));
