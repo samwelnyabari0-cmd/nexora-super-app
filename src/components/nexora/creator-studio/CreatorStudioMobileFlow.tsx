@@ -210,7 +210,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
             {(["launch","lens","publish"] as Step[]).map((item,index)=><button key={item} type="button" onClick={()=>setStep(item)} disabled={item!=="launch"&&props.selectedMediaCount<1} className={"rounded-xl border px-1.5 py-1.5 text-[10px] font-semibold disabled:opacity-30 "+(step===item?"border-cyan-300/60 bg-cyan-300/10 text-cyan-200":"border-white/10 bg-white/[.03] text-slate-500")}>{String(index+1).padStart(2,"0")} · {item==="launch"?"Media":item==="lens"?"Edit":"Review"}</button>)}
           </div>
         </div>
-        <input ref={fileInput} type="file" accept={props.accept} multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length){if(step==="lens")props.onAppendFiles(files);else props.onUploadFiles(files);}}}/>
+        <input ref={fileInput} type="file" accept="image/*,video/*" multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length){if(step==="lens")props.onAppendFiles(files);else props.onUploadFiles(files);}}}/>
 
         {step === "launch" && <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
           <div className="flex items-center justify-between"><div><p className="text-sm font-bold">Select your media</p><p className="text-[10px] text-slate-400">Post formats · More formats</p></div><span className="text-[9px] text-cyan-300">CREATE</span></div>
