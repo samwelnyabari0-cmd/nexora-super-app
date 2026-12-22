@@ -1,0 +1,1963 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  ArrowLeft,
+  AudioLines,
+  Check,
+  Download,
+  Film,
+  FolderOpen,
+  ImagePlus,
+  Layers,
+  LoaderCircle,
+  Music2,
+  Pause,
+  Play,
+  Plus,
+  Save,
+  Scissors,
+  Settings2,
+  Upload,
+  Video,
+  Volume2,
+  X,
+  Undo2,
+  Redo2,
+  Copy,
+  Shapes,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useSession } from "@/lib/session";
+import {
+  createChronoProject,
+  type ChronoClip,
+  type ChronoProject,
+  type ChronoTrack,
+  type ChronoTrackType,
+} from "@/lib/chrono-project";
+import {
+  createChronoHistory,
+  pushChronoHistory,
+  undoChronoHistory,
+  redoChronoHistory,
+  type ChronoHistory,
+} from "@/lib/chrono-history";
+import { getChronoAudioGain, getChronoClipRenderState } from "@/lib/chrono-render";
+import {
+  loadChronoAsset,
+  loadLocalChronoProject,
+  loadCloudChronoProjects,
+  saveChronoAsset,
+  saveLocalChronoProject,
+  syncChronoProject,
+} from "@/lib/chrono-project-store";
+import {
+  exportChronoImage,
+  exportChronoTimeline,
+  saveChronoExportToDevice,
+} from "@/lib/chrono-export";
+import { readChronoHandoff, saveChronoReturn, type ChronoHandoff } from "./ChronoCreatorBridge";
+
+const DEFAULT_TRACKS: ChronoTrack[] = [
+  { id: "track-video", type: "video", name: "VIDEO 1", order: 0, muted: false, clips: [] },
+  { id: "track-overlay", type: "overlay", name: "OVERLAYS", order: 1, muted: false, clips: [] },
+  { id: "track-audio", type: "audio", name: "AUDIO 1", order: 2, muted: false, clips: [] },
+];
+const uid = () => crypto.randomUUID();
+const formatTime = (value: number) => {
+  const minutes = Math.floor(value / 60);
+  const seconds = Math.floor(value % 60);
+  return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+};
+
+function persistedProject(project: ChronoProject): ChronoProject {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => ({
+      ...track,
+      clips: track.clips.map((clip) => ({
+        ...clip,
+        src: clip.assetId && clip.src.startsWith("blob:") ? "asset://" + clip.assetId : clip.src,
+      })),
+    })),
+  };
+}
+
+async function hydrateProject(project: ChronoProject): Promise<ChronoProject> {
+  const tracks = await Promise.all(
+    project.tracks.map(async (track) => ({
+      ...track,
+      clips: await Promise.all(
+        track.clips.map(async (clip) => {
+          if (!clip.assetId || !clip.src.startsWith("asset://")) return clip;
+          const blob = await loadChronoAsset(project.ownerId, clip.assetId);
+          return blob ? { ...clip, src: URL.createObjectURL(blob) } : clip;
+        }),
+      ),
+    })),
+  );
+  return { ...project, tracks };
+}
+
+function supportsChrono4k(): boolean {
+  if (typeof document === "undefined") return false;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0;
+  if (memory < 8) return false;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 3840;
+    canvas.height = 2160;
+    return canvas.width === 3840 && canvas.height === 2160 && Boolean(canvas.getContext("2d"));
+  } catch {
+    return false;
+  }
+}
+
+export default function ChronoWorkspace() {
+  const { user, ready } = useSession();
+  const navigate = useNavigate();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const audioInput = useRef<HTMLInputElement>(null);
+  const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const historyRef = useRef<ChronoHistory>(createChronoHistory());
+  const [project, setProject] = useState<ChronoProject | null>(null);
+  const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("Ready");
+  const [syncStatus, setSyncStatus] = useState("SAVED");
+  const [exportQuality, setExportQuality] = useState<"standard" | "high" | "maximum">("high");
+  const [handoff, setHandoff] = useState<ChronoHandoff | null>(null);
+  const [mediaItems, setMediaItems] = useState<
+    Array<{ id: string; name: string; type: string; src: string }>
+  >([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    const start = async () => {
+      const handoffData = readChronoHandoff();
+      setHandoff(handoffData);
+      const projectId = new URLSearchParams(window.location.search).get("project");
+      let next = projectId ? await loadLocalChronoProject(user.id, projectId) : null;
+      if (!next && !projectId) {
+        const cloudProjects = await loadCloudChronoProjects(user.id).catch(() => []);
+        next = cloudProjects[0] ?? null;
+        if (next) await saveLocalChronoProject(next).catch(() => undefined);
+      }
+      if (next) {
+        next = await hydrateProject(next);
+        setSelectedClipId(next.tracks.flatMap((track) => track.clips)[0]?.id ?? null);
+        setMediaItems(
+          next.tracks
+            .flatMap((track) => track.clips)
+            .map((clip) => ({
+              id: clip.id,
+              name: clip.name ?? clip.type,
+              type: clip.type,
+              src: clip.src,
+            })),
+        );
+      }
+      if (!next) {
+        next = createChronoProject({
+          id: uid(),
+          ownerId: user.id,
+          title: handoffData ? "Creator Studio edit" : "Untitled project",
+          tracks: handoffData
+            ? [
+                {
+                  ...DEFAULT_TRACKS[0],
+                  clips: [
+                    {
+                      ...handoffData.clip,
+                      type: handoffData.clip.type as ChronoClip["type"],
+                      start: 0,
+                    },
+                  ],
+                },
+                ...DEFAULT_TRACKS.slice(1),
+              ]
+            : DEFAULT_TRACKS,
+        });
+        if (handoffData) {
+          setMediaItems([
+            {
+              id: handoffData.clip.id,
+              name: "Creator Studio media",
+              type: handoffData.clip.type,
+              src: handoffData.clip.src,
+            },
+          ]);
+          setSelectedClipId(handoffData.clip.id);
+        }
+      }
+      if (handoffData?.clip.assetId && handoffData.clip.src.startsWith("asset://")) {
+        const blob = await loadChronoAsset(user.id, handoffData.clip.assetId);
+        if (blob) {
+          const src = URL.createObjectURL(blob);
+          next = {
+            ...next,
+            tracks: next.tracks.map((track) => ({
+              ...track,
+              clips: track.clips.map((clip) =>
+                clip.id === handoffData.clip.id ? { ...clip, src } : clip,
+              ),
+            })),
+          };
+          setMediaItems([
+            {
+              id: handoffData.clip.id,
+              name: "Creator Studio media",
+              type: handoffData.clip.type,
+              src,
+            },
+          ]);
+        }
+      }
+      if (active) {
+        historyRef.current = createChronoHistory();
+        setProject(next);
+      }
+    };
+    void start().catch((error) =>
+      setNotice(error instanceof Error ? error.message : "Could not open Chrono."),
+    );
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const projectDuration = project?.duration;
+  useEffect(() => {
+    if (!playing || projectDuration === undefined) return;
+    const max = Math.max(10, projectDuration);
+    const timer = window.setInterval(() => {
+      setPlayhead((current) => (current >= max ? 0 : current + 0.05));
+    }, 50);
+    return () => window.clearInterval(timer);
+  }, [playing, projectDuration]);
+
+  useEffect(() => {
+    if (!project) return;
+    const liveIds = new Set<string>();
+    for (const track of project.tracks) {
+      for (const clip of track.clips) {
+        if (clip.type !== "audio" || !clip.src) continue;
+        liveIds.add(clip.id);
+        let player = audioPlayers.current.get(clip.id);
+        if (!player) {
+          player = new Audio(clip.src);
+          player.preload = "auto";
+          audioPlayers.current.set(clip.id, player);
+        }
+        const active =
+          playing &&
+          playhead >= clip.start &&
+          playhead < clip.start + clip.duration &&
+          !track.muted;
+        player.volume = getChronoAudioGain(clip, playhead - clip.start, track.muted);
+        if (active) {
+          const target = clip.trim.start + (playhead - clip.start) * (clip.speed ?? 1);
+          if (Number.isFinite(player.currentTime) && Math.abs(player.currentTime - target) > 0.45) {
+            try {
+              player.currentTime = target;
+            } catch {
+              /* metadata may still be loading */
+            }
+          }
+          if (player.paused) void player.play().catch(() => undefined);
+        } else if (!player.paused) {
+          player.pause();
+        }
+      }
+    }
+    for (const [id, player] of audioPlayers.current) {
+      if (!liveIds.has(id)) {
+        player.pause();
+        player.removeAttribute("src");
+        audioPlayers.current.delete(id);
+      }
+    }
+  }, [project, playhead, playing]);
+
+  useEffect(
+    () => () => {
+      for (const player of audioPlayers.current.values()) player.pause();
+      audioPlayers.current.clear();
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!project || !user) return;
+    const stable = persistedProject(project);
+    const timer = window.setTimeout(() => {
+      void syncChronoProject(stable)
+        .then((result) => {
+          setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
+        })
+        .catch(() => setSyncStatus("OFFLINE"));
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [project, user]);
+
+  useEffect(() => {
+    if (!project || !user) return;
+    const syncWhenOnline = () => {
+      void syncChronoProject(persistedProject(project))
+        .then((result) => {
+          setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
+        })
+        .catch(() => setSyncStatus("OFFLINE"));
+    };
+    window.addEventListener("online", syncWhenOnline);
+    return () => window.removeEventListener("online", syncWhenOnline);
+  }, [project, user]);
+
+  const selectedClip = useMemo(
+    () =>
+      project?.tracks.flatMap((track) => track.clips).find((clip) => clip.id === selectedClipId) ??
+      null,
+    [project, selectedClipId],
+  );
+  const selectedRenderState = selectedClip
+    ? getChronoClipRenderState(selectedClip, Math.max(0, playhead - selectedClip.start))
+    : null;
+
+  const updateProject = useCallback((updater: (current: ChronoProject) => ChronoProject) => {
+    setProject((current) => {
+      if (!current) return current;
+      historyRef.current = pushChronoHistory(historyRef.current, current);
+      return { ...updater(current), updatedAt: Date.now() };
+    });
+  }, []);
+
+  const undoProject = useCallback(() => {
+    setProject((current) => {
+      if (!current) return current;
+      const result = undoChronoHistory(historyRef.current, current);
+      if (!result) return current;
+      historyRef.current = result.history;
+      return { ...result.project, updatedAt: Date.now() };
+    });
+  }, []);
+
+  const redoProject = useCallback(() => {
+    setProject((current) => {
+      if (!current) return current;
+      const result = redoChronoHistory(historyRef.current, current);
+      if (!result) return current;
+      historyRef.current = result.history;
+      return { ...result.project, updatedAt: Date.now() };
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "z") return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      )
+        return;
+      event.preventDefault();
+      if (event.shiftKey) redoProject();
+      else undoProject();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [undoProject, redoProject]);
+
+  const updateClip = useCallback(
+    (clipId: string, patch: Partial<ChronoClip>) => {
+      updateProject((current) => ({
+        ...current,
+        tracks: current.tracks.map((track) => ({
+          ...track,
+          clips: track.clips.map((clip) => (clip.id === clipId ? { ...clip, ...patch } : clip)),
+        })),
+      }));
+    },
+    [updateProject],
+  );
+
+  const importFiles = async (files: FileList | File[], audioOnly = false) => {
+    if (!project || !user) return;
+    const imported = Array.from(files).filter((file) =>
+      audioOnly
+        ? file.type.startsWith("audio/")
+        : file.type.startsWith("image/") || file.type.startsWith("video/"),
+    );
+    if (!imported.length) {
+      setNotice("Choose supported photo, video or audio files.");
+      return;
+    }
+    const clips: ChronoClip[] = [];
+    const items: Array<{ id: string; name: string; type: string; src: string }> = [];
+    for (const file of imported) {
+      const id = uid();
+      const assetId = uid();
+      const src = URL.createObjectURL(file);
+      await saveChronoAsset(user.id, assetId, file);
+      const type: ChronoClip["type"] = file.type.startsWith("image/")
+        ? "image"
+        : file.type.startsWith("audio/")
+          ? "audio"
+          : "video";
+      const duration =
+        type === "image"
+          ? 5
+          : await new Promise<number>((resolve) => {
+              const media = document.createElement(type === "audio" ? "audio" : "video");
+              media.preload = "metadata";
+              media.onloadedmetadata = () =>
+                resolve(Number.isFinite(media.duration) ? media.duration : 5);
+              media.onerror = () => resolve(5);
+              media.src = src;
+            });
+      const clip: ChronoClip = {
+        id,
+        assetId,
+        type,
+        src,
+        name: file.name,
+        start: 0,
+        duration: Math.max(1, duration),
+        trim: { start: 0, end: Math.max(1, duration) },
+        aspectRatio: "9:16",
+        filter: "original",
+        volume: 1,
+        opacity: 1,
+        speed: 1,
+      };
+      clips.push(clip);
+      items.push({ id, name: file.name, type, src });
+    }
+    const targetType: ChronoTrackType = audioOnly ? "audio" : "video";
+    updateProject((current) => {
+      let tracks = [...current.tracks];
+      let target = tracks.find((track) => track.type === targetType);
+      if (!target) {
+        target = {
+          id: uid(),
+          type: targetType,
+          name: targetType.toUpperCase() + " " + (tracks.length + 1),
+          order: tracks.length,
+          muted: false,
+          clips: [],
+        };
+        tracks.push(target);
+      }
+      let start = target.clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0);
+      const additions = clips.map((clip) => {
+        const result = { ...clip, start };
+        start += clip.duration;
+        return result;
+      });
+      tracks = tracks.map((track) =>
+        track.id === target?.id ? { ...track, clips: [...track.clips, ...additions] } : track,
+      );
+      return { ...current, tracks, duration: Math.max(current.duration, start) };
+    });
+    setMediaItems((current) => [...current, ...items]);
+    setSelectedClipId(clips[0]?.id ?? null);
+    setNotice(String(clips.length) + " media item(s) added");
+  };
+
+  const saveProject = async () => {
+    if (!project) return;
+    setBusy(true);
+    setSyncStatus("SYNCING");
+    try {
+      const stable = persistedProject(project);
+      await saveLocalChronoProject(stable);
+      const result = await syncChronoProject(stable);
+      setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
+      setNotice(
+        result.status === "synced"
+          ? "Saved on this device and synced to your account"
+          : result.status === "conflict"
+            ? "Cloud conflict — both versions preserved"
+            : "Saved locally · cloud sync pending",
+      );
+    } catch (error) {
+      setSyncStatus("OFFLINE");
+      setNotice(error instanceof Error ? error.message : "Could not save project.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportSelected = async (format: "jpg" | "png" | "webm") => {
+    if (!project || !selectedClip) return;
+    setBusy(true);
+    try {
+      const result =
+        format === "webm"
+          ? await exportChronoTimeline(project, { quality: exportQuality })
+          : await exportChronoImage(selectedClip, {
+              width: project.width,
+              height: project.height,
+              format: format === "png" ? "image/png" : "image/jpeg",
+              quality: 0.92,
+            });
+      const saved = await saveChronoExportToDevice(
+        result,
+        selectedClip.name?.replace(/\.[^.]+$/, "") || "nexora-chrono",
+      );
+      setNotice(saved === "saved" ? "Export saved to your device" : "Export download started");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") setNotice("Save cancelled");
+      else setNotice(error instanceof Error ? error.message : "Export failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const returnToCreator = async () => {
+    if (!project || !selectedClip || !handoff) {
+      setNotice("Open Chrono from Creator Studio to return an edited clip.");
+      return;
+    }
+    await saveProject();
+    saveChronoReturn(
+      handoff,
+      {
+        id: selectedClip.id,
+        assetId: selectedClip.assetId,
+        type: selectedClip.type,
+        src: selectedClip.src,
+        aspectRatio: selectedClip.aspectRatio,
+        trim: selectedClip.trim,
+        filter: selectedClip.filter,
+        duration: selectedClip.duration,
+        start: selectedClip.start,
+      },
+      handoff.draftId +
+        ":" +
+        selectedClip.id +
+        ":" +
+        selectedClip.filter +
+        ":" +
+        selectedClip.trim.start +
+        ":" +
+        selectedClip.trim.end,
+    );
+    await navigate({ to: "/create" });
+  };
+
+  if (!ready)
+    return (
+      <div className="grid min-h-[60vh] place-items-center text-sm text-slate-400">
+        <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+        Loading account…
+      </div>
+    );
+  if (!user)
+    return (
+      <div className="grid min-h-[70vh] place-items-center bg-[#080b12] p-6 text-center text-white">
+        <div>
+          <Film className="mx-auto mb-3 h-10 w-10 text-cyan-300" />
+          <h1 className="text-xl font-semibold">Sign in to use Chrono Editor</h1>
+          <p className="mt-2 text-sm text-slate-400">
+            Your projects are private to your NEXORA account.
+          </p>
+          <Button className="mt-4" onClick={() => void navigate({ to: "/auth" })}>
+            Sign in
+          </Button>
+        </div>
+      </div>
+    );
+  if (!project)
+    return (
+      <div className="grid min-h-[60vh] place-items-center text-sm text-slate-400">
+        <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+        Opening Chrono…
+      </div>
+    );
+
+  const tracks = [...project.tracks].sort((a, b) => a.order - b.order);
+  const maxTime = Math.max(
+    10,
+    project.duration,
+    ...tracks.flatMap((track) => track.clips.map((clip) => clip.start + clip.duration)),
+  );
+  const addTitle = () => {
+    const id = uid();
+    const clip: ChronoClip = {
+      id,
+      type: "text",
+      src: "",
+      text: "Your title",
+      name: "Title",
+      start: playhead,
+      duration: 5,
+      trim: { start: 0, end: 5 },
+      filter: "original",
+      opacity: 1,
+    };
+    updateProject((current) => {
+      const existing = current.tracks.find((track) => track.type === "text");
+      if (existing)
+        return {
+          ...current,
+          tracks: current.tracks.map((track) =>
+            track.id === existing.id ? { ...track, clips: [...track.clips, clip] } : track,
+          ),
+          duration: Math.max(current.duration, playhead + 5),
+        };
+      return {
+        ...current,
+        tracks: [
+          ...current.tracks,
+          {
+            id: uid(),
+            type: "text",
+            name: "TITLES",
+            order: current.tracks.length,
+            muted: false,
+            clips: [clip],
+          },
+        ],
+        duration: Math.max(current.duration, playhead + 5),
+      };
+    });
+    setSelectedClipId(id);
+  };
+
+  const addTrack = (type: ChronoTrackType) =>
+    updateProject((current) => ({
+      ...current,
+      tracks: [
+        ...current.tracks,
+        {
+          id: uid(),
+          type,
+          name: type.toUpperCase() + " " + (current.tracks.length + 1),
+          order: current.tracks.length,
+          muted: false,
+          clips: [],
+        },
+      ],
+    }));
+
+  const addShape = () => {
+    const id = uid();
+    const clip: ChronoClip = {
+      id,
+      type: "overlay",
+      src: "",
+      name: "Circle shape",
+      shape: "circle",
+      color: "#22d3ee",
+      start: playhead,
+      duration: 5,
+      trim: { start: 0, end: 5 },
+      filter: "original",
+      opacity: 1,
+    };
+    updateProject((current) => {
+      const existing = current.tracks.find((track) => track.type === "overlay");
+      if (existing)
+        return {
+          ...current,
+          tracks: current.tracks.map((track) =>
+            track.id === existing.id ? { ...track, clips: [...track.clips, clip] } : track,
+          ),
+          duration: Math.max(current.duration, playhead + 5),
+        };
+      return {
+        ...current,
+        tracks: [
+          ...current.tracks,
+          {
+            id: uid(),
+            type: "overlay",
+            name: "OVERLAYS",
+            order: current.tracks.length,
+            muted: false,
+            clips: [clip],
+          },
+        ],
+        duration: Math.max(current.duration, playhead + 5),
+      };
+    });
+    setSelectedClipId(id);
+  };
+
+  const addSticker = () => {
+    const id = uid();
+    const clip: ChronoClip = {
+      id,
+      type: "text",
+      src: "",
+      name: "Sticker",
+      text: "✨",
+      color: "#fef08a",
+      start: playhead,
+      duration: 4,
+      trim: { start: 0, end: 4 },
+      filter: "original",
+      opacity: 1,
+    };
+    updateProject((current) => {
+      const existing = current.tracks.find((track) => track.type === "text");
+      return {
+        ...current,
+        tracks: existing
+          ? current.tracks.map((track) =>
+              track.id === existing.id ? { ...track, clips: [...track.clips, clip] } : track,
+            )
+          : [
+              ...current.tracks,
+              {
+                id: uid(),
+                type: "text",
+                name: "TITLES",
+                order: current.tracks.length,
+                muted: false,
+                clips: [clip],
+              },
+            ],
+        duration: Math.max(current.duration, playhead + 4),
+      };
+    });
+    setSelectedClipId(id);
+  };
+
+  const moveTrack = (trackId: string, direction: -1 | 1) => {
+    updateProject((current) => {
+      const orderedTracks = [...current.tracks].sort((a, b) => a.order - b.order);
+      const index = orderedTracks.findIndex((track) => track.id === trackId);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= orderedTracks.length) return current;
+      [orderedTracks[index], orderedTracks[nextIndex]] = [
+        orderedTracks[nextIndex],
+        orderedTracks[index],
+      ];
+      return { ...current, tracks: orderedTracks.map((track, order) => ({ ...track, order })) };
+    });
+  };
+
+  const duplicateTrack = (trackId: string) => {
+    updateProject((current) => {
+      const source = current.tracks.find((track) => track.id === trackId);
+      if (!source) return current;
+      const duplicate: ChronoTrack = {
+        ...source,
+        id: uid(),
+        name: source.name + " copy",
+        order: current.tracks.length,
+        clips: source.clips.map((clip) => ({
+          ...clip,
+          id: uid(),
+          start: clip.start + clip.duration,
+          keyframes: clip.keyframes?.map((keyframe) => ({ ...keyframe })),
+        })),
+      };
+      return { ...current, tracks: [...current.tracks, duplicate] };
+    });
+  };
+
+  const deleteTrack = (trackId: string) => {
+    const track = project?.tracks.find((item) => item.id === trackId);
+    if (track?.clips.some((clip) => clip.id === selectedClipId)) setSelectedClipId(null);
+    updateProject((current) => ({
+      ...current,
+      tracks: current.tracks
+        .filter((item) => item.id !== trackId)
+        .map((item, order) => ({ ...item, order })),
+    }));
+  };
+
+  const splitSelectedClip = () => {
+    if (!selectedClip) return;
+    const leftDuration = playhead - selectedClip.start;
+    if (leftDuration < 0.1 || leftDuration > selectedClip.duration - 0.1) {
+      setNotice("Move the playhead inside the selected clip to split it.");
+      return;
+    }
+    const rightId = uid();
+    const splitTrim = Math.min(
+      selectedClip.trim.end,
+      selectedClip.trim.start + leftDuration * (selectedClip.speed ?? 1),
+    );
+    updateProject((current) => ({
+      ...current,
+      tracks: current.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.flatMap((clip) =>
+          clip.id !== selectedClip.id
+            ? [clip]
+            : [
+                { ...clip, duration: leftDuration, trim: { ...clip.trim, end: splitTrim } },
+                {
+                  ...clip,
+                  id: rightId,
+                  name: (clip.name || "Clip") + " · 2",
+                  start: playhead,
+                  duration: clip.duration - leftDuration,
+                  trim: { start: splitTrim, end: clip.trim.end },
+                },
+              ],
+        ),
+      })),
+    }));
+    setSelectedClipId(rightId);
+    setNotice("Clip split at the playhead");
+  };
+
+  const duplicateSelectedClip = () => {
+    if (!selectedClip) return;
+    const duplicateId = uid();
+    updateProject((current) => ({
+      ...current,
+      tracks: current.tracks.map((track) =>
+        track.clips.some((clip) => clip.id === selectedClip.id)
+          ? {
+              ...track,
+              clips: [
+                ...track.clips,
+                {
+                  ...selectedClip,
+                  id: duplicateId,
+                  name: (selectedClip.name || "Clip") + " copy",
+                  start: selectedClip.start + selectedClip.duration,
+                  keyframes: selectedClip.keyframes?.map((keyframe) => ({ ...keyframe })),
+                },
+              ],
+            }
+          : track,
+      ),
+      duration: Math.max(current.duration, selectedClip.start + selectedClip.duration * 2),
+    }));
+    setSelectedClipId(duplicateId);
+  };
+
+  const setClipKeyframes = () => {
+    if (!selectedClip) return;
+    const time = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
+    const transform = selectedClip.transform ?? { scale: 1, rotation: 0, x: 0, y: 0 };
+    const keyframes = (selectedClip.keyframes ?? []).filter(
+      (keyframe) =>
+        !(
+          Math.abs(keyframe.time - time) < 0.001 &&
+          (keyframe.property === "opacity" || keyframe.property === "scale")
+        ),
+    );
+    keyframes.push(
+      { time, property: "opacity", value: selectedClip.opacity ?? 1 },
+      { time, property: "scale", value: transform.scale },
+    );
+    updateClip(selectedClip.id, { keyframes });
+    setNotice("Opacity and scale keyframes added");
+  };
+
+  return (
+    <main className="min-h-[100dvh] bg-[#070a10] text-slate-100">
+      <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-2 border-b border-white/10 bg-[#090d16]/95 px-3 backdrop-blur">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Back"
+            onClick={() => void navigate({ to: "/create" })}
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-cyan-400/15 px-1.5 py-0.5 text-[10px] font-bold tracking-[0.18em] text-cyan-200">
+                NEXORA
+              </span>
+              <span className="text-xs text-slate-500">CHRONO</span>
+            </div>
+            <input
+              aria-label="Project title"
+              value={project.title}
+              onChange={(event) =>
+                updateProject((current) => ({ ...current, title: event.target.value }))
+              }
+              className="w-36 truncate bg-transparent text-sm font-semibold outline-none sm:w-64"
+            />
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="hidden text-[10px] text-slate-500 sm:inline">{syncStatus}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 border-white/15 bg-white/5 text-xs"
+            disabled={busy}
+            onClick={() => void saveProject()}
+          >
+            <Save className="mr-1.5 h-3.5 w-3.5" />
+            Save
+          </Button>
+          <Button
+            size="sm"
+            className="h-8 bg-cyan-300 text-slate-950 hover:bg-cyan-200"
+            disabled={
+              busy ||
+              !selectedClip ||
+              (selectedClip.type !== "image" && selectedClip.type !== "video")
+            }
+            onClick={() => void exportSelected("webm")}
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Export
+          </Button>
+        </div>
+      </header>
+
+      <div className="mx-auto grid max-w-[1800px] grid-cols-1 gap-2 p-2 lg:grid-cols-[240px_minmax(0,1fr)_270px]">
+        <aside
+          className={
+            (mediaOpen ? "block" : "hidden") +
+            " overflow-hidden rounded-lg border border-white/10 bg-[#0c111b] lg:block"
+          }
+        >
+          <div className="flex h-11 items-center justify-between border-b border-white/10 px-3">
+            <span className="flex items-center gap-2 text-xs font-semibold tracking-wide">
+              <FolderOpen className="h-4 w-4 text-cyan-300" />
+              MEDIA BIN
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Add media"
+              onClick={() => fileInput.current?.click()}
+            >
+              <Plus className="h-4 w-4" />
+            </Button>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*,video/*"
+            multiple
+            hidden
+            onChange={(event) => {
+              if (event.target.files) void importFiles(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          <input
+            ref={audioInput}
+            type="file"
+            accept="audio/*"
+            multiple
+            hidden
+            onChange={(event) => {
+              if (event.target.files) void importFiles(event.target.files, true);
+              event.target.value = "";
+            }}
+          />
+          <div className="flex gap-1 p-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 flex-1 border-white/10 text-[11px]"
+              onClick={() => fileInput.current?.click()}
+            >
+              <Upload className="mr-1 h-3.5 w-3.5" />
+              Import
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 flex-1 border-white/10 text-[11px]"
+              onClick={() => audioInput.current?.click()}
+            >
+              <Music2 className="mr-1 h-3.5 w-3.5" />
+              Audio
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 p-2">
+            {mediaItems.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => setSelectedClipId(item.id)}
+                className={
+                  "overflow-hidden rounded-md border text-left " +
+                  (selectedClipId === item.id ? "border-cyan-300" : "border-white/10")
+                }
+              >
+                <div className="aspect-video bg-[#06080d]">
+                  {item.type === "image" ? (
+                    <img src={item.src} alt="" className="h-full w-full object-cover" />
+                  ) : item.type === "video" ? (
+                    <video src={item.src} muted className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full place-items-center">
+                      <AudioLines className="h-7 w-7 text-cyan-300" />
+                    </div>
+                  )}
+                </div>
+                <div className="truncate px-1.5 py-1 text-[10px] text-slate-300">{item.name}</div>
+              </button>
+            ))}
+            {!mediaItems.length && (
+              <button
+                onClick={() => fileInput.current?.click()}
+                className="col-span-2 flex min-h-28 flex-col items-center justify-center rounded-md border border-dashed border-white/15 text-xs text-slate-500"
+              >
+                <ImagePlus className="mb-2 h-6 w-6" />
+                Import photos and videos
+              </button>
+            )}
+          </div>
+        </aside>
+
+        <section className="min-w-0 space-y-2">
+          <div className="flex min-h-10 items-center justify-between rounded-lg border border-white/10 bg-[#0c111b] px-3">
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 px-2 text-[11px] lg:hidden"
+                onClick={() => setMediaOpen((value) => !value)}
+              >
+                <FolderOpen className="mr-1 h-3.5 w-3.5" />
+                Media
+              </Button>
+              <span className="text-[10px] tracking-wider text-slate-500">PREVIEW MONITOR</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Export resolution"
+                  value={
+                    project.height === 1280 || project.width === 1280
+                      ? "720"
+                      : project.height >= 3000 || project.width >= 3000
+                        ? "4k"
+                        : "1080"
+                  }
+                  onChange={(event) => {
+                    const landscape = project.width > project.height;
+                    const size = event.target.value;
+                    updateProject((current) => ({
+                      ...current,
+                      width:
+                        size === "4k"
+                          ? landscape
+                            ? 3840
+                            : 2160
+                          : size === "720"
+                            ? landscape
+                              ? 1280
+                              : 720
+                            : landscape
+                              ? 1920
+                              : 1080,
+                      height:
+                        size === "4k"
+                          ? landscape
+                            ? 2160
+                            : 3840
+                          : size === "720"
+                            ? landscape
+                              ? 720
+                              : 1280
+                            : landscape
+                              ? 1080
+                              : 1920,
+                    }));
+                  }}
+                  className="max-w-[78px] rounded border border-white/10 bg-[#070a10] px-1 py-1 text-[9px] text-slate-300"
+                >
+                  <option value="720">720p</option>
+                  <option value="1080">1080p</option>
+                  <option value="4k" disabled={!supportsChrono4k()}>
+                    4K{supportsChrono4k() ? "" : " unavailable"}
+                  </option>
+                </select>
+                <select
+                  aria-label="Export frame rate"
+                  value={project.frameRate}
+                  onChange={(event) =>
+                    updateProject((current) => ({
+                      ...current,
+                      frameRate: Number(event.target.value) as 24 | 30 | 60,
+                    }))
+                  }
+                  className="max-w-[65px] rounded border border-white/10 bg-[#070a10] px-1 py-1 text-[9px] text-slate-300"
+                >
+                  <option value="24">24 FPS</option>
+                  <option value="30">30 FPS</option>
+                  <option value="60">60 FPS</option>
+                </select>
+                <select
+                  aria-label="Export quality"
+                  value={exportQuality}
+                  onChange={(event) =>
+                    setExportQuality(event.target.value as "standard" | "high" | "maximum")
+                  }
+                  className="max-w-[82px] rounded border border-white/10 bg-[#070a10] px-1 py-1 text-[9px] text-slate-300"
+                >
+                  <option value="standard">Standard</option>
+                  <option value="high">High</option>
+                  <option value="maximum">Max quality</option>
+                </select>
+                <span className="text-[10px] tabular-nums text-slate-400">
+                  {formatTime(playhead)} / {formatTime(maxTime)}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={playing ? "Pause timeline" : "Play timeline"}
+                onClick={() => setPlaying((value) => !value)}
+              >
+                {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              </Button>
+            </div>
+          </div>
+          <div className="relative flex min-h-[300px] items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#03050a] p-3 sm:min-h-[420px]">
+            {selectedClip?.type === "text" ? (
+              <div
+                className="max-w-full rounded bg-black/20 px-5 py-3 text-center text-3xl font-black text-white"
+                style={{
+                  color: selectedClip.color ?? "#ffffff",
+                  opacity: selectedRenderState?.opacity,
+                  transform:
+                    "translate(" +
+                    (selectedRenderState?.x ?? 0) +
+                    "%," +
+                    (selectedRenderState?.y ?? 0) +
+                    "%) scale(" +
+                    (selectedRenderState?.scale ?? 1) +
+                    ") rotate(" +
+                    (selectedRenderState?.rotation ?? 0) +
+                    "deg)",
+                }}
+              >
+                {selectedClip.text}
+              </div>
+            ) : selectedClip?.type === "overlay" && selectedClip.shape ? (
+              <div
+                className="h-40 w-40"
+                style={{
+                  backgroundColor: selectedClip.color ?? "#22d3ee",
+                  borderRadius: selectedClip.shape === "circle" ? "50%" : "0",
+                  clipPath:
+                    selectedClip.shape === "star"
+                      ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"
+                      : undefined,
+                  opacity: selectedRenderState?.opacity,
+                  transform:
+                    "translate(" +
+                    (selectedRenderState?.x ?? 0) +
+                    "%," +
+                    (selectedRenderState?.y ?? 0) +
+                    "%) scale(" +
+                    (selectedRenderState?.scale ?? 1) +
+                    ") rotate(" +
+                    (selectedRenderState?.rotation ?? 0) +
+                    "deg)",
+                }}
+              />
+            ) : selectedClip?.type === "audio" ? (
+              <div className="text-center text-cyan-200">
+                <AudioLines className="mx-auto mb-2 h-10 w-10" />
+                <p className="text-xs">{selectedClip.name}</p>
+                <audio controls src={selectedClip.src} className="mt-3 max-w-full" />
+              </div>
+            ) : selectedClip?.type === "image" ||
+              (selectedClip?.type === "overlay" && Boolean(selectedClip.src)) ? (
+              <img
+                src={selectedClip.src}
+                alt="Selected media preview"
+                className="max-h-[62vh] max-w-full rounded object-contain"
+                style={{
+                  opacity: selectedRenderState?.opacity,
+                  filter: selectedRenderState?.filter,
+                  transform:
+                    "translate(" +
+                    (selectedRenderState?.x ?? 0) +
+                    "%," +
+                    (selectedRenderState?.y ?? 0) +
+                    "%) scale(" +
+                    (selectedRenderState?.scale ?? 1) +
+                    ") rotate(" +
+                    (selectedRenderState?.rotation ?? 0) +
+                    "deg)",
+                  boxShadow: selectedClip.effects?.includes("glow")
+                    ? "0 0 22px rgba(34,211,238,.55)"
+                    : undefined,
+                }}
+              />
+            ) : selectedClip?.type === "video" ? (
+              <video
+                key={selectedClip.id}
+                src={selectedClip.src}
+                controls
+                onLoadedMetadata={(event) => {
+                  event.currentTarget.playbackRate = selectedClip.speed ?? 1;
+                }}
+                className="max-h-[62vh] max-w-full"
+                style={{
+                  opacity: selectedRenderState?.opacity,
+                  filter: selectedRenderState?.filter,
+                  transform:
+                    "translate(" +
+                    (selectedRenderState?.x ?? 0) +
+                    "%," +
+                    (selectedRenderState?.y ?? 0) +
+                    "%) scale(" +
+                    (selectedRenderState?.scale ?? 1) +
+                    ") rotate(" +
+                    (selectedRenderState?.rotation ?? 0) +
+                    "deg)",
+                  boxShadow: selectedClip.effects?.includes("glow")
+                    ? "0 0 22px rgba(34,211,238,.55)"
+                    : undefined,
+                }}
+              />
+            ) : (
+              <div className="text-center text-slate-600">
+                <Film className="mx-auto mb-3 h-12 w-12" />
+                <p className="text-xs">
+                  {selectedClip
+                    ? "Audio clip selected · use the timeline controls"
+                    : "Select media or import a file to begin"}
+                </p>
+              </div>
+            )}
+            {selectedClip && (
+              <div className="absolute bottom-3 left-3 rounded bg-black/60 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100">
+                {selectedClip.type} · {selectedClip.filter}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/10 bg-[#0c111b] p-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-white/10 text-[10px]"
+              onClick={() => addTrack("video")}
+            >
+              <Video className="mr-1 h-3.5 w-3.5" />
+              Video track
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-white/10 text-[10px]"
+              onClick={() => addTrack("overlay")}
+            >
+              <Layers className="mr-1 h-3.5 w-3.5" />
+              Overlay
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-white/10 text-[10px]"
+              onClick={() => addTrack("audio")}
+            >
+              <Music2 className="mr-1 h-3.5 w-3.5" />
+              Audio
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-white/10 text-[10px]"
+              onClick={addTitle}
+            >
+              <span className="mr-1">T</span>Add title
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-white/10 text-[10px]"
+              onClick={addShape}
+            >
+              <Shapes className="mr-1 h-3.5 w-3.5" />
+              Shape
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 border-white/10 text-[10px]"
+              onClick={addSticker}
+            >
+              Sticker
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 text-[10px]"
+              aria-label="Undo"
+              onClick={undoProject}
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 text-[10px]"
+              aria-label="Redo"
+              onClick={redoProject}
+            >
+              <Redo2 className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto h-8 text-[10px] lg:hidden"
+              onClick={() => setInspectorOpen((value) => !value)}
+            >
+              <Settings2 className="mr-1 h-3.5 w-3.5" />
+              Inspector
+            </Button>
+          </div>
+          <div className="overflow-hidden rounded-lg border border-white/10 bg-[#0c111b]">
+            <div className="flex h-10 items-center justify-between border-b border-white/10 px-3">
+              <span className="flex items-center gap-2 text-xs font-semibold tracking-wide">
+                <Scissors className="h-4 w-4 text-cyan-300" />
+                TIMELINE
+              </span>
+              <span className="text-[10px] text-slate-500">
+                {tracks.length} tracks · {project.frameRate} FPS
+              </span>
+            </div>
+            <div className="overflow-x-auto p-2">
+              <div className="min-w-[540px]">
+                <div className="relative ml-24 h-6 border-b border-white/10 text-[9px] text-slate-500">
+                  {Array.from({ length: Math.ceil(maxTime / 5) + 1 }, (_, index) => (
+                    <span
+                      key={index}
+                      className="absolute bottom-1"
+                      style={{ left: ((index * 5) / maxTime) * 100 + "%" }}
+                    >
+                      {formatTime(index * 5)}
+                    </span>
+                  ))}
+                </div>
+                {tracks.map((track) => (
+                  <div key={track.id} className="flex min-h-14 border-b border-white/5">
+                    <div className="flex w-24 shrink-0 items-center gap-1 border-r border-white/10 pr-2 text-[9px] font-semibold tracking-wide text-slate-400">
+                      <span className="truncate">{track.name}</span>
+                      <button
+                        aria-label={"Move " + track.name + " up"}
+                        onClick={() => moveTrack(track.id, -1)}
+                        className="text-[9px] text-slate-500"
+                      >
+                        ↑
+                      </button>
+                      <button
+                        aria-label={"Move " + track.name + " down"}
+                        onClick={() => moveTrack(track.id, 1)}
+                        className="text-[9px] text-slate-500"
+                      >
+                        ↓
+                      </button>
+                      <button
+                        aria-label={"Duplicate " + track.name}
+                        onClick={() => duplicateTrack(track.id)}
+                        className="text-[9px] text-slate-500"
+                      >
+                        ⧉
+                      </button>
+                      <button
+                        aria-label={"Delete " + track.name}
+                        onClick={() => deleteTrack(track.id)}
+                        className="text-[9px] text-rose-400"
+                      >
+                        ×
+                      </button>
+                      <button
+                        aria-label={"Mute " + track.name}
+                        onClick={() =>
+                          updateProject((current) => ({
+                            ...current,
+                            tracks: current.tracks.map((item) =>
+                              item.id === track.id ? { ...item, muted: !item.muted } : item,
+                            ),
+                          }))
+                        }
+                      >
+                        <Volume2 className={"h-3 w-3 " + (track.muted ? "text-rose-400" : "")} />
+                      </button>
+                    </div>
+                    <div className="relative min-w-0 flex-1" style={{ minWidth: 440 }}>
+                      {track.clips.map((clip) => (
+                        <button
+                          key={clip.id}
+                          onClick={() => {
+                            setSelectedClipId(clip.id);
+                            setPlayhead(clip.start);
+                          }}
+                          className={
+                            "absolute top-2 h-10 overflow-hidden rounded border px-2 text-left text-[9px] " +
+                            (selectedClipId === clip.id
+                              ? "border-cyan-200 bg-cyan-300/20 text-cyan-50"
+                              : "border-slate-600 bg-slate-700/70 text-slate-200")
+                          }
+                          style={{
+                            left: (clip.start / maxTime) * 100 + "%",
+                            width: Math.max(7, (clip.duration / maxTime) * 100) + "%",
+                          }}
+                        >
+                          <span className="block truncate">
+                            {clip.name || clip.type.toUpperCase()}
+                          </span>
+                          <span className="block text-[8px] opacity-60">
+                            {formatTime(clip.duration)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <div className="relative ml-24 h-4">
+                  <div
+                    className="absolute top-0 h-4 w-px bg-cyan-300"
+                    style={{ left: (playhead / maxTime) * 100 + "%" }}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 px-3 pb-3">
+              <input
+                aria-label="Timeline playhead"
+                type="range"
+                min="0"
+                max={maxTime}
+                step="0.05"
+                value={Math.min(playhead, maxTime)}
+                onChange={(event) => setPlayhead(Number(event.target.value))}
+                className="w-full accent-cyan-300"
+              />
+              <span className="w-12 text-right text-[10px] tabular-nums text-slate-400">
+                {formatTime(playhead)}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <aside
+          className={
+            (inspectorOpen ? "block" : "hidden") +
+            " rounded-lg border border-white/10 bg-[#0c111b] lg:block"
+          }
+        >
+          <div className="flex h-11 items-center justify-between border-b border-white/10 px-3">
+            <span className="flex items-center gap-2 text-xs font-semibold tracking-wide">
+              <Settings2 className="h-4 w-4 text-cyan-300" />
+              INSPECTOR
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label="Close inspector"
+              onClick={() => setInspectorOpen(false)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          {selectedClip ? (
+            <div className="space-y-4 p-3">
+              <div>
+                <p className="truncate text-xs font-semibold">
+                  {selectedClip.name || "Selected clip"}
+                </p>
+                <p className="mt-1 text-[10px] uppercase tracking-wider text-slate-500">
+                  {selectedClip.type} · {formatTime(selectedClip.duration)}
+                </p>
+              </div>
+              <label className="block text-[10px] text-slate-400">
+                Clip name
+                <input
+                  value={selectedClip.name ?? ""}
+                  onChange={(event) => updateClip(selectedClip.id, { name: event.target.value })}
+                  className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-white/10 text-[10px]"
+                  onClick={splitSelectedClip}
+                >
+                  <Scissors className="mr-1 h-3 w-3" />
+                  Split here
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-white/10 text-[10px]"
+                  onClick={duplicateSelectedClip}
+                >
+                  <Copy className="mr-1 h-3 w-3" />
+                  Duplicate
+                </Button>
+              </div>
+              <label className="block text-[10px] text-slate-400">
+                Trim start · {selectedClip.trim.start.toFixed(1)}s
+                <input
+                  type="range"
+                  min="0"
+                  max={Math.max(0, selectedClip.trim.end - 0.1)}
+                  step="0.1"
+                  value={selectedClip.trim.start}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      trim: { ...selectedClip.trim, start: Number(event.target.value) },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Trim end · {selectedClip.trim.end.toFixed(1)}s
+                <input
+                  type="range"
+                  min={selectedClip.trim.start + 0.1}
+                  max={Math.max(selectedClip.trim.start + 0.1, selectedClip.duration)}
+                  step="0.1"
+                  value={selectedClip.trim.end}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      trim: { ...selectedClip.trim, end: Number(event.target.value) },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Filter
+                <select
+                  value={selectedClip.filter}
+                  onChange={(event) => updateClip(selectedClip.id, { filter: event.target.value })}
+                  className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                >
+                  <option value="original">Original</option>
+                  <option value="vivid">Vivid</option>
+                  <option value="cinema">Cinema</option>
+                  <option value="mono">Monochrome</option>
+                  <option value="soft">Soft</option>
+                </select>
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Filter intensity · {Math.round((selectedClip.filterIntensity ?? 1) * 100)}%
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={selectedClip.filterIntensity ?? 1}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, { filterIntensity: Number(event.target.value) })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Transition
+                <select
+                  value={selectedClip.transition?.type ?? "none"}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      transition: {
+                        type: event.target.value as "none" | "crossfade",
+                        duration: selectedClip.transition?.duration ?? 0.6,
+                      },
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                >
+                  <option value="none">None</option>
+                  <option value="crossfade">Crossfade</option>
+                </select>
+              </label>
+              {selectedClip.type === "overlay" && selectedClip.shape && (
+                <>
+                  <label className="block text-[10px] text-slate-400">
+                    Shape
+                    <select
+                      value={selectedClip.shape}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, {
+                          shape: event.target.value as "rectangle" | "circle" | "star",
+                        })
+                      }
+                      className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                    >
+                      <option value="rectangle">Rectangle</option>
+                      <option value="circle">Circle</option>
+                      <option value="star">Star</option>
+                    </select>
+                  </label>
+                  <label className="block text-[10px] text-slate-400">
+                    Shape color
+                    <input
+                      type="color"
+                      value={selectedClip.color ?? "#22d3ee"}
+                      onChange={(event) =>
+                        updateClip(selectedClip.id, { color: event.target.value })
+                      }
+                      className="mt-1 h-9 w-full rounded border border-white/10 bg-[#070a10] p-1"
+                    />
+                  </label>
+                </>
+              )}
+              <label className="block text-[10px] text-slate-400">
+                Frame ratio
+                <select
+                  value={selectedClip.aspectRatio ?? "9:16"}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, { aspectRatio: event.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                >
+                  <option value="9:16">9:16 Vertical</option>
+                  <option value="4:5">4:5 Portrait</option>
+                  <option value="1:1">1:1 Square</option>
+                  <option value="16:9">16:9 Landscape</option>
+                </select>
+              </label>
+              <p className="border-t border-white/10 pt-3 text-[10px] font-semibold tracking-wide text-slate-400">
+                TRANSFORM & COLOR
+              </p>
+              <label className="block text-[10px] text-slate-400">
+                Zoom / scale · {(selectedClip.transform?.scale ?? 1).toFixed(2)}×
+                <input
+                  type="range"
+                  min="0.25"
+                  max="3"
+                  step="0.01"
+                  value={selectedClip.transform?.scale ?? 1}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      transform: {
+                        scale: Number(event.target.value),
+                        rotation: selectedClip.transform?.rotation ?? 0,
+                        x: selectedClip.transform?.x ?? 0,
+                        y: selectedClip.transform?.y ?? 0,
+                      },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Rotate · {(selectedClip.transform?.rotation ?? 0).toFixed(0)}°
+                <input
+                  type="range"
+                  min="-180"
+                  max="180"
+                  step="1"
+                  value={selectedClip.transform?.rotation ?? 0}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      transform: {
+                        scale: selectedClip.transform?.scale ?? 1,
+                        rotation: Number(event.target.value),
+                        x: selectedClip.transform?.x ?? 0,
+                        y: selectedClip.transform?.y ?? 0,
+                      },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Horizontal position
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  step="1"
+                  value={selectedClip.transform?.x ?? 0}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      transform: {
+                        scale: selectedClip.transform?.scale ?? 1,
+                        rotation: selectedClip.transform?.rotation ?? 0,
+                        x: Number(event.target.value),
+                        y: selectedClip.transform?.y ?? 0,
+                      },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Vertical position
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  step="1"
+                  value={selectedClip.transform?.y ?? 0}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      transform: {
+                        scale: selectedClip.transform?.scale ?? 1,
+                        rotation: selectedClip.transform?.rotation ?? 0,
+                        x: selectedClip.transform?.x ?? 0,
+                        y: Number(event.target.value),
+                      },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              {(["brightness", "contrast", "saturation"] as const).map((property) => (
+                <label key={property} className="block text-[10px] capitalize text-slate-400">
+                  {property}
+                  <input
+                    type="range"
+                    min="0"
+                    max="2"
+                    step="0.01"
+                    value={selectedClip.adjustments?.[property] ?? 1}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        adjustments: {
+                          brightness: selectedClip.adjustments?.brightness ?? 1,
+                          contrast: selectedClip.adjustments?.contrast ?? 1,
+                          saturation: selectedClip.adjustments?.saturation ?? 1,
+                          temperature: selectedClip.adjustments?.temperature ?? 0,
+                          tint: selectedClip.adjustments?.tint ?? 0,
+                          [property]: Number(event.target.value),
+                        },
+                      })
+                    }
+                    className="mt-2 w-full accent-cyan-300"
+                  />
+                </label>
+              ))}
+              <label className="block text-[10px] text-slate-400">
+                Temperature
+                <input
+                  type="range"
+                  min="-1"
+                  max="1"
+                  step="0.01"
+                  value={selectedClip.adjustments?.temperature ?? 0}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      adjustments: {
+                        brightness: selectedClip.adjustments?.brightness ?? 1,
+                        contrast: selectedClip.adjustments?.contrast ?? 1,
+                        saturation: selectedClip.adjustments?.saturation ?? 1,
+                        temperature: Number(event.target.value),
+                        tint: selectedClip.adjustments?.tint ?? 0,
+                      },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Tint
+                <input
+                  type="range"
+                  min="-60"
+                  max="60"
+                  step="1"
+                  value={selectedClip.adjustments?.tint ?? 0}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      adjustments: {
+                        brightness: selectedClip.adjustments?.brightness ?? 1,
+                        contrast: selectedClip.adjustments?.contrast ?? 1,
+                        saturation: selectedClip.adjustments?.saturation ?? 1,
+                        temperature: selectedClip.adjustments?.temperature ?? 0,
+                        tint: Number(event.target.value),
+                      },
+                    })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full border-white/10 text-[10px]"
+                onClick={setClipKeyframes}
+              >
+                Set opacity + scale keyframe at playhead
+              </Button>
+              <label className="block text-[10px] text-slate-400">
+                Opacity · {Math.round((selectedClip.opacity ?? 1) * 100)}%
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.01"
+                  value={selectedClip.opacity ?? 1}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, { opacity: Number(event.target.value) })
+                  }
+                  className="mt-2 w-full accent-cyan-300"
+                />
+              </label>
+              {selectedClip.type === "text" && (
+                <label className="block text-[10px] text-slate-400">
+                  Title text
+                  <textarea
+                    value={selectedClip.text ?? ""}
+                    onChange={(event) => updateClip(selectedClip.id, { text: event.target.value })}
+                    className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                    rows={3}
+                  />
+                </label>
+              )}
+              {selectedClip.type === "video" && (
+                <label className="block text-[10px] text-slate-400">
+                  Playback speed · {(selectedClip.speed ?? 1).toFixed(2)}×
+                  <input
+                    type="range"
+                    min="0.25"
+                    max="2"
+                    step="0.05"
+                    value={selectedClip.speed ?? 1}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, { speed: Number(event.target.value) })
+                    }
+                    className="mt-2 w-full accent-cyan-300"
+                  />
+                </label>
+              )}
+              <label className="block text-[10px] text-slate-400">
+                Effect
+                <select
+                  value={selectedClip.effects?.[0] ?? "none"}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      effects: event.target.value === "none" ? [] : [event.target.value],
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                >
+                  <option value="none">None</option>
+                  <option value="fade-in">Fade in</option>
+                  <option value="fade-out">Fade out</option>
+                  <option value="glow">Glow</option>
+                  <option value="blur">Soft blur</option>
+                  <option value="audio-fade-in">Audio fade in</option>
+                  <option value="audio-fade-out">Audio fade out</option>
+                </select>
+              </label>
+              {selectedClip.type === "audio" && (
+                <label className="block text-[10px] text-slate-400">
+                  Volume · {Math.round((selectedClip.volume ?? 1) * 100)}%
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={selectedClip.volume ?? 1}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, { volume: Number(event.target.value) })
+                    }
+                    className="mt-2 w-full accent-cyan-300"
+                  />
+                </label>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-white/10 text-[10px]"
+                  onClick={() =>
+                    updateClip(selectedClip.id, { start: Math.max(0, selectedClip.start - 1) })
+                  }
+                >
+                  Move left
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-white/10 text-[10px]"
+                  onClick={() => updateClip(selectedClip.id, { start: selectedClip.start + 1 })}
+                >
+                  Move right
+                </Button>
+              </div>
+              <Button
+                size="sm"
+                variant="destructive"
+                className="w-full text-xs"
+                onClick={() => {
+                  updateProject((current) => ({
+                    ...current,
+                    tracks: current.tracks.map((track) => ({
+                      ...track,
+                      clips: track.clips.filter((clip) => clip.id !== selectedClip.id),
+                    })),
+                  }));
+                  setSelectedClipId(null);
+                }}
+              >
+                Remove clip
+              </Button>
+              <div className="space-y-1 border-t border-white/10 pt-3">
+                <p className="text-[10px] font-semibold tracking-wide text-slate-400">
+                  SAVE OUTPUT
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full border-white/10 text-[10px]"
+                  disabled={
+                    busy || (selectedClip.type !== "image" && selectedClip.type !== "video")
+                  }
+                  onClick={() =>
+                    void exportSelected(selectedClip.type === "image" ? "png" : "webm")
+                  }
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  Save to device
+                </Button>
+                {selectedClip.type === "image" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full border-white/10 text-[10px]"
+                    disabled={busy}
+                    onClick={() => void exportSelected("jpg")}
+                  >
+                    Export JPG
+                  </Button>
+                )}
+              </div>
+              {handoff && (
+                <Button
+                  size="sm"
+                  disabled={selectedClip.type === "text" || !selectedClip.assetId}
+                  className="w-full bg-cyan-300 text-slate-950 hover:bg-cyan-200"
+                  onClick={() => void returnToCreator()}
+                >
+                  <Check className="mr-1.5 h-3.5 w-3.5" />
+                  Return to Creator Studio
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="p-4 text-xs text-slate-500">
+              Select a clip on the timeline to edit its properties.
+            </div>
+          )}
+        </aside>
+      </div>
+      <div className="mx-auto flex max-w-[1800px] items-center justify-between gap-2 px-3 pb-4 text-[10px] text-slate-500">
+        <span>{notice}</span>
+        <span className="hidden sm:inline">
+          Non-destructive editing · Originals remain unchanged
+        </span>
+      </div>
+    </main>
+  );
+}

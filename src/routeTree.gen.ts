@@ -9,19 +9,22 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as PublicProfileRouteImport } from './routes/profile.$handle'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as AccountStatusRouteImport } from './routes/account-status'
 import { Route as AiRouteImport } from './routes/ai'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BusinessSuiteRouteImport } from './routes/business-suite'
 import { Route as CallsRouteImport } from './routes/calls'
-import { Route as ChannelDetailRouteImport } from './routes/channels.$channelId'
 import { Route as ChannelsRouteImport } from './routes/channels'
+import { Route as ChronoRouteImport } from './routes/chrono'
 import { Route as ClubsRouteImport } from './routes/clubs'
 import { Route as CreateRouteImport } from './routes/create'
+import { Route as CreatorMarketplaceRouteImport } from './routes/creator-marketplace'
 import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as BusinessSuiteRouteImport } from './routes/business-suite'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as HighlightsRouteImport } from './routes/highlights'
 import { Route as HubRouteImport } from './routes/hub'
 import { Route as LearnRouteImport } from './routes/learn'
 import { Route as LiveRouteImport } from './routes/live'
@@ -30,21 +33,49 @@ import { Route as MatchCenterRouteImport } from './routes/match-center'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PlatformRouteImport } from './routes/platform'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
-import { Route as ProfileIdRouteImport } from './routes/profile.id.$userId'
-import { Route as UUserIdRouteImport } from './routes/u.$userId'
 import { Route as ProfileSettingsRouteImport } from './routes/profile-settings'
+import { Route as PromoteContentRouteImport } from './routes/promote-content'
+import { Route as ReelsRouteImport } from './routes/reels'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SponsoredPinsRouteImport } from './routes/sponsored-pins'
 import { Route as SubscriptionsRouteImport } from './routes/subscriptions'
+import { Route as VideosRouteImport } from './routes/videos'
 import { Route as WalletRouteImport } from './routes/wallet'
 import { Route as WatchRouteImport } from './routes/watch'
+import { Route as AdminFinanceRouteImport } from './routes/admin.finance'
+import { Route as ApiCallPushRouteImport } from './routes/api/call-push'
+import { Route as ApiChannelPushRouteImport } from './routes/api/channel-push'
+import { Route as ApiMessagePushRouteImport } from './routes/api/message-push'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as CertificateCodeRouteImport } from './routes/certificate.$code'
+import { Route as ChannelsChannelIdRouteImport } from './routes/channels.$channelId'
+import { Route as CreatorMarketplaceCampaignsRouteImport } from './routes/creator-marketplace.campaigns'
+import { Route as CreatorMarketplaceInboxRouteImport } from './routes/creator-marketplace.inbox'
 import { Route as CreatorAcademyRouteImport } from './routes/creator.academy'
+import { Route as HubModuleRouteImport } from './routes/hub.$module'
+import { Route as ProfileHandleRouteImport } from './routes/profile.$handle'
+import { Route as SponsoredPinTokenRouteImport } from './routes/sponsored-pin.$token'
+import { Route as StoriesCreateRouteImport } from './routes/stories.create'
+import { Route as UUserIdRouteImport } from './routes/u.$userId'
+import { Route as ApiPaystackWebhookRouteImport } from './routes/api/paystack/webhook'
+import { Route as ProfileIdUserIdRouteImport } from './routes/profile.id.$userId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountStatusRoute = AccountStatusRouteImport.update({
+  id: '/account-status',
+  path: '/account-status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AiRoute = AiRouteImport.update({
@@ -57,19 +88,24 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BusinessSuiteRoute = BusinessSuiteRouteImport.update({
+  id: '/business-suite',
+  path: '/business-suite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CallsRoute = CallsRouteImport.update({
   id: '/calls',
   path: '/calls',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ChannelDetailRoute = ChannelDetailRouteImport.update({
-  id: '/channels/$channelId',
-  path: '/channels/$channelId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ChannelsRoute = ChannelsRouteImport.update({
   id: '/channels',
   path: '/channels',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChronoRoute = ChronoRouteImport.update({
+  id: '/chrono',
+  path: '/chrono',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClubsRoute = ClubsRouteImport.update({
@@ -82,14 +118,14 @@ const CreateRoute = CreateRouteImport.update({
   path: '/create',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreatorMarketplaceRoute = CreatorMarketplaceRouteImport.update({
+  id: '/creator-marketplace',
+  path: '/creator-marketplace',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BusinessSuiteRoute = BusinessSuiteRouteImport.update({
-  id: '/business-suite',
-  path: '/business-suite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExploreRoute = ExploreRouteImport.update({
@@ -100,6 +136,11 @@ const ExploreRoute = ExploreRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HighlightsRoute = HighlightsRouteImport.update({
+  id: '/highlights',
+  path: '/highlights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HubRoute = HubRouteImport.update({
@@ -142,19 +183,14 @@ const PlatformRoute = PlatformRouteImport.update({
   path: '/platform',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ProfileIdRoute = ProfileIdRouteImport.update({
-  id: '/profile/id/$userId',
-  path: '/profile/id/$userId',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UUserIdRoute = UUserIdRouteImport.update({
-  id: '/u/$userId',
-  path: '/u/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProfileSettingsRoute = ProfileSettingsRouteImport.update({
@@ -162,9 +198,14 @@ const ProfileSettingsRoute = ProfileSettingsRouteImport.update({
   path: '/profile-settings',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PublicProfileRoute = PublicProfileRouteImport.update({
-  id: '/profile/$handle',
-  path: '/profile/$handle',
+const PromoteContentRoute = PromoteContentRouteImport.update({
+  id: '/promote-content',
+  path: '/promote-content',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReelsRoute = ReelsRouteImport.update({
+  id: '/reels',
+  path: '/reels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SavedRoute = SavedRouteImport.update({
@@ -177,9 +218,19 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SponsoredPinsRoute = SponsoredPinsRouteImport.update({
+  id: '/sponsored-pins',
+  path: '/sponsored-pins',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SubscriptionsRoute = SubscriptionsRouteImport.update({
   id: '/subscriptions',
   path: '/subscriptions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VideosRoute = VideosRouteImport.update({
+  id: '/videos',
+  path: '/videos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WalletRoute = WalletRouteImport.update({
@@ -192,31 +243,111 @@ const WatchRoute = WatchRouteImport.update({
   path: '/watch',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminFinanceRoute = AdminFinanceRouteImport.update({
+  id: '/admin/finance',
+  path: '/admin/finance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCallPushRoute = ApiCallPushRouteImport.update({
+  id: '/api/call-push',
+  path: '/api/call-push',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiChannelPushRoute = ApiChannelPushRouteImport.update({
+  id: '/api/channel-push',
+  path: '/api/channel-push',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMessagePushRoute = ApiMessagePushRouteImport.update({
+  id: '/api/message-push',
+  path: '/api/message-push',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/callback',
   path: '/callback',
   getParentRoute: () => AuthRoute,
+} as any)
+const CertificateCodeRoute = CertificateCodeRouteImport.update({
+  id: '/certificate/$code',
+  path: '/certificate/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChannelsChannelIdRoute = ChannelsChannelIdRouteImport.update({
+  id: '/$channelId',
+  path: '/$channelId',
+  getParentRoute: () => ChannelsRoute,
+} as any)
+const CreatorMarketplaceCampaignsRoute =
+  CreatorMarketplaceCampaignsRouteImport.update({
+    id: '/campaigns',
+    path: '/campaigns',
+    getParentRoute: () => CreatorMarketplaceRoute,
+  } as any)
+const CreatorMarketplaceInboxRoute = CreatorMarketplaceInboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => CreatorMarketplaceRoute,
 } as any)
 const CreatorAcademyRoute = CreatorAcademyRouteImport.update({
   id: '/creator/academy',
   path: '/creator/academy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HubModuleRoute = HubModuleRouteImport.update({
+  id: '/$module',
+  path: '/$module',
+  getParentRoute: () => HubRoute,
+} as any)
+const ProfileHandleRoute = ProfileHandleRouteImport.update({
+  id: '/$handle',
+  path: '/$handle',
+  getParentRoute: () => ProfileRoute,
+} as any)
+const SponsoredPinTokenRoute = SponsoredPinTokenRouteImport.update({
+  id: '/sponsored-pin/$token',
+  path: '/sponsored-pin/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StoriesCreateRoute = StoriesCreateRouteImport.update({
+  id: '/stories/create',
+  path: '/stories/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UUserIdRoute = UUserIdRouteImport.update({
+  id: '/u/$userId',
+  path: '/u/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPaystackWebhookRoute = ApiPaystackWebhookRouteImport.update({
+  id: '/api/paystack/webhook',
+  path: '/api/paystack/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileIdUserIdRoute = ProfileIdUserIdRouteImport.update({
+  id: '/id/$userId',
+  path: '/id/$userId',
+  getParentRoute: () => ProfileRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/account-status': typeof AccountStatusRoute
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
+  '/business-suite': typeof BusinessSuiteRoute
   '/calls': typeof CallsRoute
-  '/channels': typeof ChannelsRoute
-  '/channels/$channelId': typeof ChannelDetailRoute
+  '/channels': typeof ChannelsRouteWithChildren
+  '/chrono': typeof ChronoRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
+  '/creator-marketplace': typeof CreatorMarketplaceRouteWithChildren
   '/dashboard': typeof DashboardRoute
-  '/business-suite': typeof BusinessSuiteRoute
   '/explore': typeof ExploreRoute
   '/help': typeof HelpRoute
-  '/hub': typeof HubRoute
+  '/highlights': typeof HighlightsRoute
+  '/hub': typeof HubRouteWithChildren
   '/learn': typeof LearnRoute
   '/live': typeof LiveRoute
   '/maps': typeof MapsRoute
@@ -224,33 +355,54 @@ export interface FileRoutesByFullPath {
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/platform': typeof PlatformRoute
-  '/profile': typeof ProfileRoute
-  '/profile/id/$userId': typeof ProfileIdRoute
-  '/u/$userId': typeof UUserIdRoute
+  '/privacy': typeof PrivacyRoute
+  '/profile': typeof ProfileRouteWithChildren
   '/profile-settings': typeof ProfileSettingsRoute
-  '/profile/$handle': typeof PublicProfileRoute
+  '/promote-content': typeof PromoteContentRoute
+  '/reels': typeof ReelsRoute
   '/saved': typeof SavedRoute
   '/settings': typeof SettingsRoute
+  '/sponsored-pins': typeof SponsoredPinsRoute
   '/subscriptions': typeof SubscriptionsRoute
+  '/videos': typeof VideosRoute
   '/wallet': typeof WalletRoute
   '/watch': typeof WatchRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/api/call-push': typeof ApiCallPushRoute
+  '/api/channel-push': typeof ApiChannelPushRoute
+  '/api/message-push': typeof ApiMessagePushRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/certificate/$code': typeof CertificateCodeRoute
+  '/channels/$channelId': typeof ChannelsChannelIdRoute
+  '/creator-marketplace/campaigns': typeof CreatorMarketplaceCampaignsRoute
+  '/creator-marketplace/inbox': typeof CreatorMarketplaceInboxRoute
   '/creator/academy': typeof CreatorAcademyRoute
+  '/hub/$module': typeof HubModuleRoute
+  '/profile/$handle': typeof ProfileHandleRoute
+  '/sponsored-pin/$token': typeof SponsoredPinTokenRoute
+  '/stories/create': typeof StoriesCreateRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
+  '/profile/id/$userId': typeof ProfileIdUserIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/business-suite': typeof BusinessSuiteRoute
+  '/account': typeof AccountRoute
+  '/account-status': typeof AccountStatusRoute
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
+  '/business-suite': typeof BusinessSuiteRoute
   '/calls': typeof CallsRoute
-  '/channels': typeof ChannelsRoute
-  '/channels/$channelId': typeof ChannelDetailRoute
+  '/channels': typeof ChannelsRouteWithChildren
+  '/chrono': typeof ChronoRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
+  '/creator-marketplace': typeof CreatorMarketplaceRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/explore': typeof ExploreRoute
   '/help': typeof HelpRoute
-  '/hub': typeof HubRoute
+  '/highlights': typeof HighlightsRoute
+  '/hub': typeof HubRouteWithChildren
   '/learn': typeof LearnRoute
   '/live': typeof LiveRoute
   '/maps': typeof MapsRoute
@@ -258,34 +410,55 @@ export interface FileRoutesByTo {
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/platform': typeof PlatformRoute
-  '/profile': typeof ProfileRoute
-  '/profile/id/$userId': typeof ProfileIdRoute
-  '/u/$userId': typeof UUserIdRoute
+  '/privacy': typeof PrivacyRoute
+  '/profile': typeof ProfileRouteWithChildren
   '/profile-settings': typeof ProfileSettingsRoute
-  '/profile/$handle': typeof PublicProfileRoute
+  '/promote-content': typeof PromoteContentRoute
+  '/reels': typeof ReelsRoute
   '/saved': typeof SavedRoute
   '/settings': typeof SettingsRoute
+  '/sponsored-pins': typeof SponsoredPinsRoute
   '/subscriptions': typeof SubscriptionsRoute
+  '/videos': typeof VideosRoute
   '/wallet': typeof WalletRoute
   '/watch': typeof WatchRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/api/call-push': typeof ApiCallPushRoute
+  '/api/channel-push': typeof ApiChannelPushRoute
+  '/api/message-push': typeof ApiMessagePushRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/certificate/$code': typeof CertificateCodeRoute
+  '/channels/$channelId': typeof ChannelsChannelIdRoute
+  '/creator-marketplace/campaigns': typeof CreatorMarketplaceCampaignsRoute
+  '/creator-marketplace/inbox': typeof CreatorMarketplaceInboxRoute
   '/creator/academy': typeof CreatorAcademyRoute
+  '/hub/$module': typeof HubModuleRoute
+  '/profile/$handle': typeof ProfileHandleRoute
+  '/sponsored-pin/$token': typeof SponsoredPinTokenRoute
+  '/stories/create': typeof StoriesCreateRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
+  '/profile/id/$userId': typeof ProfileIdUserIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/business-suite': typeof BusinessSuiteRoute
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/account-status': typeof AccountStatusRoute
   '/ai': typeof AiRoute
   '/auth': typeof AuthRouteWithChildren
+  '/business-suite': typeof BusinessSuiteRoute
   '/calls': typeof CallsRoute
-  '/channels': typeof ChannelsRoute
-  '/channels/$channelId': typeof ChannelDetailRoute
+  '/channels': typeof ChannelsRouteWithChildren
+  '/chrono': typeof ChronoRoute
   '/clubs': typeof ClubsRoute
   '/create': typeof CreateRoute
+  '/creator-marketplace': typeof CreatorMarketplaceRouteWithChildren
   '/dashboard': typeof DashboardRoute
   '/explore': typeof ExploreRoute
   '/help': typeof HelpRoute
-  '/hub': typeof HubRoute
+  '/highlights': typeof HighlightsRoute
+  '/hub': typeof HubRouteWithChildren
   '/learn': typeof LearnRoute
   '/live': typeof LiveRoute
   '/maps': typeof MapsRoute
@@ -293,33 +466,55 @@ export interface FileRoutesById {
   '/messages': typeof MessagesRoute
   '/notifications': typeof NotificationsRoute
   '/platform': typeof PlatformRoute
-  '/profile': typeof ProfileRoute
-  '/profile/id/$userId': typeof ProfileIdRoute
-  '/u/$userId': typeof UUserIdRoute
+  '/privacy': typeof PrivacyRoute
+  '/profile': typeof ProfileRouteWithChildren
   '/profile-settings': typeof ProfileSettingsRoute
-  '/profile/$handle': typeof PublicProfileRoute
+  '/promote-content': typeof PromoteContentRoute
+  '/reels': typeof ReelsRoute
   '/saved': typeof SavedRoute
   '/settings': typeof SettingsRoute
+  '/sponsored-pins': typeof SponsoredPinsRoute
   '/subscriptions': typeof SubscriptionsRoute
+  '/videos': typeof VideosRoute
   '/wallet': typeof WalletRoute
   '/watch': typeof WatchRoute
+  '/admin/finance': typeof AdminFinanceRoute
+  '/api/call-push': typeof ApiCallPushRoute
+  '/api/channel-push': typeof ApiChannelPushRoute
+  '/api/message-push': typeof ApiMessagePushRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/certificate/$code': typeof CertificateCodeRoute
+  '/channels/$channelId': typeof ChannelsChannelIdRoute
+  '/creator-marketplace/campaigns': typeof CreatorMarketplaceCampaignsRoute
+  '/creator-marketplace/inbox': typeof CreatorMarketplaceInboxRoute
   '/creator/academy': typeof CreatorAcademyRoute
+  '/hub/$module': typeof HubModuleRoute
+  '/profile/$handle': typeof ProfileHandleRoute
+  '/sponsored-pin/$token': typeof SponsoredPinTokenRoute
+  '/stories/create': typeof StoriesCreateRoute
+  '/u/$userId': typeof UUserIdRoute
+  '/api/paystack/webhook': typeof ApiPaystackWebhookRoute
+  '/profile/id/$userId': typeof ProfileIdUserIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/account'
+    | '/account-status'
     | '/ai'
     | '/auth'
+    | '/business-suite'
     | '/calls'
     | '/channels'
-    | '/channels/$channelId'
+    | '/chrono'
     | '/clubs'
     | '/create'
+    | '/creator-marketplace'
     | '/dashboard'
     | '/explore'
     | '/help'
+    | '/highlights'
     | '/hub'
     | '/learn'
     | '/live'
@@ -328,31 +523,53 @@ export interface FileRouteTypes {
     | '/messages'
     | '/notifications'
     | '/platform'
+    | '/privacy'
     | '/profile'
-    | '/profile/id/$userId'
-    | '/u/$userId'
     | '/profile-settings'
-    | '/profile/$handle'
+    | '/promote-content'
+    | '/reels'
     | '/saved'
     | '/settings'
+    | '/sponsored-pins'
     | '/subscriptions'
+    | '/videos'
     | '/wallet'
     | '/watch'
+    | '/admin/finance'
+    | '/api/call-push'
+    | '/api/channel-push'
+    | '/api/message-push'
     | '/auth/callback'
+    | '/certificate/$code'
+    | '/channels/$channelId'
+    | '/creator-marketplace/campaigns'
+    | '/creator-marketplace/inbox'
     | '/creator/academy'
+    | '/hub/$module'
+    | '/profile/$handle'
+    | '/sponsored-pin/$token'
+    | '/stories/create'
+    | '/u/$userId'
+    | '/api/paystack/webhook'
+    | '/profile/id/$userId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/account'
+    | '/account-status'
     | '/ai'
     | '/auth'
+    | '/business-suite'
     | '/calls'
     | '/channels'
-    | '/channels/$channelId'
+    | '/chrono'
     | '/clubs'
     | '/create'
+    | '/creator-marketplace'
     | '/dashboard'
     | '/explore'
     | '/help'
+    | '/highlights'
     | '/hub'
     | '/learn'
     | '/live'
@@ -361,31 +578,53 @@ export interface FileRouteTypes {
     | '/messages'
     | '/notifications'
     | '/platform'
+    | '/privacy'
     | '/profile'
-    | '/profile/id/$userId'
-    | '/u/$userId'
     | '/profile-settings'
-    | '/profile/$handle'
+    | '/promote-content'
+    | '/reels'
     | '/saved'
     | '/settings'
+    | '/sponsored-pins'
     | '/subscriptions'
+    | '/videos'
     | '/wallet'
     | '/watch'
+    | '/admin/finance'
+    | '/api/call-push'
+    | '/api/channel-push'
+    | '/api/message-push'
     | '/auth/callback'
+    | '/certificate/$code'
+    | '/channels/$channelId'
+    | '/creator-marketplace/campaigns'
+    | '/creator-marketplace/inbox'
     | '/creator/academy'
+    | '/hub/$module'
+    | '/profile/$handle'
+    | '/sponsored-pin/$token'
+    | '/stories/create'
+    | '/u/$userId'
+    | '/api/paystack/webhook'
+    | '/profile/id/$userId'
   id:
     | '__root__'
     | '/'
+    | '/account'
+    | '/account-status'
     | '/ai'
     | '/auth'
+    | '/business-suite'
     | '/calls'
     | '/channels'
-    | '/channels/$channelId'
+    | '/chrono'
     | '/clubs'
     | '/create'
+    | '/creator-marketplace'
     | '/dashboard'
     | '/explore'
     | '/help'
+    | '/highlights'
     | '/hub'
     | '/learn'
     | '/live'
@@ -394,33 +633,55 @@ export interface FileRouteTypes {
     | '/messages'
     | '/notifications'
     | '/platform'
+    | '/privacy'
     | '/profile'
-    | '/profile/id/$userId'
-    | '/u/$userId'
     | '/profile-settings'
-    | '/profile/$handle'
+    | '/promote-content'
+    | '/reels'
     | '/saved'
     | '/settings'
+    | '/sponsored-pins'
     | '/subscriptions'
+    | '/videos'
     | '/wallet'
     | '/watch'
+    | '/admin/finance'
+    | '/api/call-push'
+    | '/api/channel-push'
+    | '/api/message-push'
     | '/auth/callback'
+    | '/certificate/$code'
+    | '/channels/$channelId'
+    | '/creator-marketplace/campaigns'
+    | '/creator-marketplace/inbox'
     | '/creator/academy'
+    | '/hub/$module'
+    | '/profile/$handle'
+    | '/sponsored-pin/$token'
+    | '/stories/create'
+    | '/u/$userId'
+    | '/api/paystack/webhook'
+    | '/profile/id/$userId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
+  AccountStatusRoute: typeof AccountStatusRoute
   AiRoute: typeof AiRoute
   AuthRoute: typeof AuthRouteWithChildren
+  BusinessSuiteRoute: typeof BusinessSuiteRoute
   CallsRoute: typeof CallsRoute
-  ChannelsRoute: typeof ChannelsRoute
-  ChannelDetailRoute: typeof ChannelDetailRoute
+  ChannelsRoute: typeof ChannelsRouteWithChildren
+  ChronoRoute: typeof ChronoRoute
   ClubsRoute: typeof ClubsRoute
   CreateRoute: typeof CreateRoute
+  CreatorMarketplaceRoute: typeof CreatorMarketplaceRouteWithChildren
   DashboardRoute: typeof DashboardRoute
   ExploreRoute: typeof ExploreRoute
   HelpRoute: typeof HelpRoute
-  HubRoute: typeof HubRoute
+  HighlightsRoute: typeof HighlightsRoute
+  HubRoute: typeof HubRouteWithChildren
   LearnRoute: typeof LearnRoute
   LiveRoute: typeof LiveRoute
   MapsRoute: typeof MapsRoute
@@ -428,17 +689,28 @@ export interface RootRouteChildren {
   MessagesRoute: typeof MessagesRoute
   NotificationsRoute: typeof NotificationsRoute
   PlatformRoute: typeof PlatformRoute
-  ProfileIdRoute: typeof ProfileIdRoute
-  UUserIdRoute: typeof UUserIdRoute
-  ProfileRoute: typeof ProfileRoute,
-  ProfileSettingsRoute: typeof ProfileSettingsRoute,
-  PublicProfileRoute: typeof PublicProfileRoute
+  PrivacyRoute: typeof PrivacyRoute
+  ProfileRoute: typeof ProfileRouteWithChildren
+  ProfileSettingsRoute: typeof ProfileSettingsRoute
+  PromoteContentRoute: typeof PromoteContentRoute
+  ReelsRoute: typeof ReelsRoute
   SavedRoute: typeof SavedRoute
   SettingsRoute: typeof SettingsRoute
+  SponsoredPinsRoute: typeof SponsoredPinsRoute
   SubscriptionsRoute: typeof SubscriptionsRoute
+  VideosRoute: typeof VideosRoute
   WalletRoute: typeof WalletRoute
   WatchRoute: typeof WatchRoute
+  AdminFinanceRoute: typeof AdminFinanceRoute
+  ApiCallPushRoute: typeof ApiCallPushRoute
+  ApiChannelPushRoute: typeof ApiChannelPushRoute
+  ApiMessagePushRoute: typeof ApiMessagePushRoute
+  CertificateCodeRoute: typeof CertificateCodeRoute
   CreatorAcademyRoute: typeof CreatorAcademyRoute
+  SponsoredPinTokenRoute: typeof SponsoredPinTokenRoute
+  StoriesCreateRoute: typeof StoriesCreateRoute
+  UUserIdRoute: typeof UUserIdRoute
+  ApiPaystackWebhookRoute: typeof ApiPaystackWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -448,6 +720,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account-status': {
+      id: '/account-status'
+      path: '/account-status'
+      fullPath: '/account-status'
+      preLoaderRoute: typeof AccountStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ai': {
@@ -464,6 +750,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/business-suite': {
+      id: '/business-suite'
+      path: '/business-suite'
+      fullPath: '/business-suite'
+      preLoaderRoute: typeof BusinessSuiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/calls': {
       id: '/calls'
       path: '/calls'
@@ -478,11 +771,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChannelsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/channels/$channelId': {
-      id: '/channels/$channelId'
-      path: '/channels/$channelId'
-      fullPath: '/channels/$channelId'
-      preLoaderRoute: typeof ChannelDetailRouteImport
+    '/chrono': {
+      id: '/chrono'
+      path: '/chrono'
+      fullPath: '/chrono'
+      preLoaderRoute: typeof ChronoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clubs': {
@@ -497,6 +790,13 @@ declare module '@tanstack/react-router' {
       path: '/create'
       fullPath: '/create'
       preLoaderRoute: typeof CreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/creator-marketplace': {
+      id: '/creator-marketplace'
+      path: '/creator-marketplace'
+      fullPath: '/creator-marketplace'
+      preLoaderRoute: typeof CreatorMarketplaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -518,6 +818,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/highlights': {
+      id: '/highlights'
+      path: '/highlights'
+      fullPath: '/highlights'
+      preLoaderRoute: typeof HighlightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hub': {
@@ -576,6 +883,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -583,34 +897,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
-'/profile-settings': {
+    '/profile-settings': {
       id: '/profile-settings'
       path: '/profile-settings'
       fullPath: '/profile-settings'
       preLoaderRoute: typeof ProfileSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/profile/id/$userId': {
-      id: '/profile/id/$userId'
-      path: '/profile/id/$userId'
-      fullPath: '/profile/id/$userId'
-      preLoaderRoute: typeof ProfileIdRouteImport
+    '/promote-content': {
+      id: '/promote-content'
+      path: '/promote-content'
+      fullPath: '/promote-content'
+      preLoaderRoute: typeof PromoteContentRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/u/$userId': {
-      id: '/u/$userId'
-      path: '/u/$userId'
-      fullPath: '/u/$userId'
-      preLoaderRoute: typeof UUserIdRouteImport
+    '/reels': {
+      id: '/reels'
+      path: '/reels'
+      fullPath: '/reels'
+      preLoaderRoute: typeof ReelsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/profile/$handle': {
-  id: '/profile/$handle'
-  path: '/profile/$handle'
-  fullPath: '/profile/$handle'
-  preLoaderRoute: typeof PublicProfileRouteImport
-  parentRoute: typeof rootRouteImport
-}
     '/saved': {
       id: '/saved'
       path: '/saved'
@@ -625,11 +932,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sponsored-pins': {
+      id: '/sponsored-pins'
+      path: '/sponsored-pins'
+      fullPath: '/sponsored-pins'
+      preLoaderRoute: typeof SponsoredPinsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/subscriptions': {
       id: '/subscriptions'
       path: '/subscriptions'
       fullPath: '/subscriptions'
       preLoaderRoute: typeof SubscriptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/videos': {
+      id: '/videos'
+      path: '/videos'
+      fullPath: '/videos'
+      preLoaderRoute: typeof VideosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/wallet': {
@@ -646,6 +967,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WatchRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/finance': {
+      id: '/admin/finance'
+      path: '/admin/finance'
+      fullPath: '/admin/finance'
+      preLoaderRoute: typeof AdminFinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/call-push': {
+      id: '/api/call-push'
+      path: '/api/call-push'
+      fullPath: '/api/call-push'
+      preLoaderRoute: typeof ApiCallPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/channel-push': {
+      id: '/api/channel-push'
+      path: '/api/channel-push'
+      fullPath: '/api/channel-push'
+      preLoaderRoute: typeof ApiChannelPushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/message-push': {
+      id: '/api/message-push'
+      path: '/api/message-push'
+      fullPath: '/api/message-push'
+      preLoaderRoute: typeof ApiMessagePushRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/callback'
@@ -653,12 +1002,89 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof AuthRoute
     }
+    '/certificate/$code': {
+      id: '/certificate/$code'
+      path: '/certificate/$code'
+      fullPath: '/certificate/$code'
+      preLoaderRoute: typeof CertificateCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/channels/$channelId': {
+      id: '/channels/$channelId'
+      path: '/$channelId'
+      fullPath: '/channels/$channelId'
+      preLoaderRoute: typeof ChannelsChannelIdRouteImport
+      parentRoute: typeof ChannelsRoute
+    }
+    '/creator-marketplace/campaigns': {
+      id: '/creator-marketplace/campaigns'
+      path: '/campaigns'
+      fullPath: '/creator-marketplace/campaigns'
+      preLoaderRoute: typeof CreatorMarketplaceCampaignsRouteImport
+      parentRoute: typeof CreatorMarketplaceRoute
+    }
+    '/creator-marketplace/inbox': {
+      id: '/creator-marketplace/inbox'
+      path: '/inbox'
+      fullPath: '/creator-marketplace/inbox'
+      preLoaderRoute: typeof CreatorMarketplaceInboxRouteImport
+      parentRoute: typeof CreatorMarketplaceRoute
+    }
     '/creator/academy': {
       id: '/creator/academy'
       path: '/creator/academy'
       fullPath: '/creator/academy'
       preLoaderRoute: typeof CreatorAcademyRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/hub/$module': {
+      id: '/hub/$module'
+      path: '/$module'
+      fullPath: '/hub/$module'
+      preLoaderRoute: typeof HubModuleRouteImport
+      parentRoute: typeof HubRoute
+    }
+    '/profile/$handle': {
+      id: '/profile/$handle'
+      path: '/$handle'
+      fullPath: '/profile/$handle'
+      preLoaderRoute: typeof ProfileHandleRouteImport
+      parentRoute: typeof ProfileRoute
+    }
+    '/sponsored-pin/$token': {
+      id: '/sponsored-pin/$token'
+      path: '/sponsored-pin/$token'
+      fullPath: '/sponsored-pin/$token'
+      preLoaderRoute: typeof SponsoredPinTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stories/create': {
+      id: '/stories/create'
+      path: '/stories/create'
+      fullPath: '/stories/create'
+      preLoaderRoute: typeof StoriesCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/u/$userId': {
+      id: '/u/$userId'
+      path: '/u/$userId'
+      fullPath: '/u/$userId'
+      preLoaderRoute: typeof UUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/paystack/webhook': {
+      id: '/api/paystack/webhook'
+      path: '/api/paystack/webhook'
+      fullPath: '/api/paystack/webhook'
+      preLoaderRoute: typeof ApiPaystackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile/id/$userId': {
+      id: '/profile/id/$userId'
+      path: '/id/$userId'
+      fullPath: '/profile/id/$userId'
+      preLoaderRoute: typeof ProfileIdUserIdRouteImport
+      parentRoute: typeof ProfileRoute
     }
   }
 }
@@ -673,20 +1099,72 @@ const AuthRouteChildren: AuthRouteChildren = {
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 
+interface ChannelsRouteChildren {
+  ChannelsChannelIdRoute: typeof ChannelsChannelIdRoute
+}
+
+const ChannelsRouteChildren: ChannelsRouteChildren = {
+  ChannelsChannelIdRoute: ChannelsChannelIdRoute,
+}
+
+const ChannelsRouteWithChildren = ChannelsRoute._addFileChildren(
+  ChannelsRouteChildren,
+)
+
+interface CreatorMarketplaceRouteChildren {
+  CreatorMarketplaceCampaignsRoute: typeof CreatorMarketplaceCampaignsRoute
+  CreatorMarketplaceInboxRoute: typeof CreatorMarketplaceInboxRoute
+}
+
+const CreatorMarketplaceRouteChildren: CreatorMarketplaceRouteChildren = {
+  CreatorMarketplaceCampaignsRoute: CreatorMarketplaceCampaignsRoute,
+  CreatorMarketplaceInboxRoute: CreatorMarketplaceInboxRoute,
+}
+
+const CreatorMarketplaceRouteWithChildren =
+  CreatorMarketplaceRoute._addFileChildren(CreatorMarketplaceRouteChildren)
+
+interface HubRouteChildren {
+  HubModuleRoute: typeof HubModuleRoute
+}
+
+const HubRouteChildren: HubRouteChildren = {
+  HubModuleRoute: HubModuleRoute,
+}
+
+const HubRouteWithChildren = HubRoute._addFileChildren(HubRouteChildren)
+
+interface ProfileRouteChildren {
+  ProfileHandleRoute: typeof ProfileHandleRoute
+  ProfileIdUserIdRoute: typeof ProfileIdUserIdRoute
+}
+
+const ProfileRouteChildren: ProfileRouteChildren = {
+  ProfileHandleRoute: ProfileHandleRoute,
+  ProfileIdUserIdRoute: ProfileIdUserIdRoute,
+}
+
+const ProfileRouteWithChildren =
+  ProfileRoute._addFileChildren(ProfileRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
+  AccountStatusRoute: AccountStatusRoute,
   AiRoute: AiRoute,
   AuthRoute: AuthRouteWithChildren,
+  BusinessSuiteRoute: BusinessSuiteRoute,
   CallsRoute: CallsRoute,
-  ChannelsRoute: ChannelsRoute,
-  ChannelDetailRoute: ChannelDetailRoute,
+  ChannelsRoute: ChannelsRouteWithChildren,
+  ChronoRoute: ChronoRoute,
   ClubsRoute: ClubsRoute,
   CreateRoute: CreateRoute,
+  CreatorMarketplaceRoute: CreatorMarketplaceRouteWithChildren,
   DashboardRoute: DashboardRoute,
-  BusinessSuiteRoute: BusinessSuiteRoute,
   ExploreRoute: ExploreRoute,
   HelpRoute: HelpRoute,
-  HubRoute: HubRoute,
+  HighlightsRoute: HighlightsRoute,
+  HubRoute: HubRouteWithChildren,
   LearnRoute: LearnRoute,
   LiveRoute: LiveRoute,
   MapsRoute: MapsRoute,
@@ -694,17 +1172,28 @@ const rootRouteChildren: RootRouteChildren = {
   MessagesRoute: MessagesRoute,
   NotificationsRoute: NotificationsRoute,
   PlatformRoute: PlatformRoute,
-  ProfileRoute: ProfileRoute,
-  ProfileIdRoute: ProfileIdRoute,
-  UUserIdRoute: UUserIdRoute,
+  PrivacyRoute: PrivacyRoute,
+  ProfileRoute: ProfileRouteWithChildren,
   ProfileSettingsRoute: ProfileSettingsRoute,
-PublicProfileRoute: PublicProfileRoute,
+  PromoteContentRoute: PromoteContentRoute,
+  ReelsRoute: ReelsRoute,
   SavedRoute: SavedRoute,
   SettingsRoute: SettingsRoute,
+  SponsoredPinsRoute: SponsoredPinsRoute,
   SubscriptionsRoute: SubscriptionsRoute,
+  VideosRoute: VideosRoute,
   WalletRoute: WalletRoute,
   WatchRoute: WatchRoute,
+  AdminFinanceRoute: AdminFinanceRoute,
+  ApiCallPushRoute: ApiCallPushRoute,
+  ApiChannelPushRoute: ApiChannelPushRoute,
+  ApiMessagePushRoute: ApiMessagePushRoute,
+  CertificateCodeRoute: CertificateCodeRoute,
   CreatorAcademyRoute: CreatorAcademyRoute,
+  SponsoredPinTokenRoute: SponsoredPinTokenRoute,
+  StoriesCreateRoute: StoriesCreateRoute,
+  UUserIdRoute: UUserIdRoute,
+  ApiPaystackWebhookRoute: ApiPaystackWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

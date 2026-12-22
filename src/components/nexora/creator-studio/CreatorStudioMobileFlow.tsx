@@ -9,17 +9,19 @@ import type { ContentType } from "@/lib/post-types";
 import { CaptionField } from "@/components/nexora/CaptionExperience";
 import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
+import { saveChronoHandoff, consumeChronoReturn } from "@/components/nexora/chrono/ChronoCreatorBridge";
+import { saveChronoAsset, loadChronoAsset } from "@/lib/chrono-project-store";
 
 type Step = "launch" | "lens" | "publish";
 type DraftItem = { id: string; caption: string };
 type Props = {
   userPlan: "free" | "pro" | "studio";
-  media?: string; mediaType?: string; mediaFiles?: File[]; selectedMediaCount: number;
+  media?: string; mediaType?: string; mediaFiles?: Blob[]; selectedMediaCount: number;
   frameRatio: MediaFrameRatio; onFrameRatioChange: (value: MediaFrameRatio) => void;
   filter: string; onFilterChange: (value: string) => void;
   filterIntensity: number; onFilterIntensityChange: (value: number) => void;
   previewFilter: string; contentType: ContentType; onContentTypeChange: (value: ContentType) => void;
-  userId?: string; selectedCollaboratorIds: string[]; onCollaboratorsChange: (ids: string[]) => void;
+  userId?: string; draftId?: string; cover?: Blob | null; onCoverChange: (cover: Blob | null) => void; activeMediaIndex?: number; onReplaceMediaFile?: (index: number, file: File) => void; selectedCollaboratorIds: string[]; onCollaboratorsChange: (ids: string[]) => void;
   drafts: DraftItem[]; onRestoreDraft: (id: string) => void;
   onCapture: (url: string, type: string) => void; onCaptureError: (message: string) => void;
   onUploadFiles: (files: File[]) => void; onAppendFiles: (files: File[]) => void; accept: string;
@@ -84,6 +86,62 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const previewSettings = useCreatorPreviewSettings();
   const isPro = props.userPlan === "pro" || props.userPlan === "studio";
   const isStudio = props.userPlan === "studio";
+  useEffect(() => {
+    if (!props.userId) return;
+    const returned = consumeChronoReturn();
+    if (!returned) return;
+    const mediaBlob = returned.clip.assetId
+      ? loadChronoAsset(props.userId, returned.clip.assetId)
+      : fetch(returned.clip.src).then((response) => {
+          if (!response.ok) throw new Error("The edited Chrono media could not be downloaded.");
+          return response.blob();
+        });
+    void mediaBlob
+      .then((blob) => {
+        if (!blob) throw new Error("The edited Chrono media is no longer available on this device.");
+        const extension = blob.type.startsWith("video/") ? ".webm" : blob.type.startsWith("audio/") ? ".mp3" : ".jpg";
+        if (returned.slot === "cover") props.onCoverChange(blob);
+        else {
+          const file = new File([blob], "nexora-chrono-edited" + extension, { type: blob.type || "application/octet-stream" });
+          if (typeof returned.mediaIndex === "number" && props.onReplaceMediaFile) {
+            props.onReplaceMediaFile(returned.mediaIndex, file);
+          } else props.onAppendFiles([file]);
+        }
+      })
+      .catch((error) => props.onCaptureError(error instanceof Error ? error.message : "Could not return edited media."));
+  }, [props.userId, props.onAppendFiles, props.onCaptureError, props.onCoverChange, props.onReplaceMediaFile]);
+
+  const openChrono = async (slot: "cover" | "track" = "track") => {
+    if (!props.userId || (slot === "cover" ? !props.cover : !props.media)) {
+      setIntakeNotice("Select media and sign in before opening Chrono Editor.");
+      return;
+    }
+    try {
+      const mediaIndex = props.activeMediaIndex ?? 0;
+      const file = slot === "cover" ? props.cover : props.mediaFiles?.[mediaIndex];
+      const assetId = file ? crypto.randomUUID() : undefined;
+      if (file && assetId) await saveChronoAsset(props.userId, assetId, file);
+      saveChronoHandoff(
+        props.draftId || props.drafts[0]?.id || crypto.randomUUID(),
+        slot,
+        {
+          id: crypto.randomUUID(),
+          assetId,
+          type: slot === "cover" || props.mediaType?.startsWith("image/") ? "image" : "video",
+          src: assetId ? "asset://" + assetId : props.media ?? "",
+          aspectRatio: slot === "cover" ? "9:16" : props.frameRatio,
+          trim: { start: 0, end: 5 },
+          filter: props.filter,
+          duration: 5,
+          start: 0,
+        },
+        slot === "track" ? mediaIndex : undefined,
+      );
+      void navigate({ to: "/chrono" });
+    } catch (error) {
+      setIntakeNotice(error instanceof Error ? error.message : "Could not open Chrono Editor.");
+    }
+  };
   const hotspotLimit = isStudio ? Number.POSITIVE_INFINITY : isPro ? 5 : 1;
   const collaboratorLimit = PLAN_CAPABILITIES[props.userPlan].collaborators;
   const planCaps = PLAN_CAPABILITIES[props.userPlan];
@@ -110,7 +168,8 @@ export default function CreatorStudioMobileFlow(props: Props) {
     return () => window.clearTimeout(timeout);
   }, [props.note, isDraftSavedNote]);
 
-  const distance = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  const distance = (touches: ArrayLike<{ clientX: number; clientY: number }>) =>
+    Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     if (event.touches.length === 2) pinchStart.current = { distance: distance(event.touches), zoom: previewZoom };
   };
@@ -298,11 +357,12 @@ export default function CreatorStudioMobileFlow(props: Props) {
               <span className="absolute right-2 top-2 rounded-full border border-cyan-300/25 bg-slate-950/75 px-2 py-1 text-[8px] font-bold text-cyan-100">SAFE HUD</span>
               <span className="pointer-events-none absolute inset-2 rounded-lg border border-cyan-300/20"/>
             </div>
-            <div className="mt-1.5 grid shrink-0 grid-cols-4 gap-1">
+            <div className="mt-1.5 grid shrink-0 grid-cols-5 gap-1">
               <button type="button" aria-label="Cam" className="nx-stage-one-action" onClick={()=>setCameraRequest(n=>n+1)}><Camera className="h-3.5 w-3.5"/>Cam</button>
               <button type="button" aria-label="Vault · Select content for Lens" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Upload className="h-3.5 w-3.5"/>Vault</button>
               <button type="button" aria-label="Multi" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Layers className="h-3.5 w-3.5"/>Multi</button>
               <button type="button" aria-label="+ Draft" className="nx-stage-one-action" onClick={props.onNewComposition}><Plus className="h-3.5 w-3.5"/>+ Draft</button>
+              <button type="button" aria-label="Ext Edit · Chrono Editor" className="nx-stage-one-action" onClick={()=>void openChrono("track")}><Film className="h-3.5 w-3.5"/>Ext Edit ↗</button>
             </div>
             <StudioCapture onCapture={props.onCapture} onError={props.onCaptureError} openRequest={cameraRequest} hiddenWhenIdle/>
             {props.drafts.length>0&&<div className="mt-1.5 flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Recent drafts">{props.drafts.slice(0,4).map(draft=><button key={draft.id} type="button" onClick={()=>props.onRestoreDraft(draft.id)} title={draft.caption||"Untitled draft"} className="nx-chip nx-stage-one-draft-chip">{draft.caption||"Untitled draft"}</button>)}</div>}
@@ -311,7 +371,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         </section>}
 
         {step === "lens" && <section className="flex min-h-0 flex-1 flex-col gap-2 pb-1">
-          <div className="flex shrink-0 items-center justify-between"><div><p className="text-sm font-bold">Media editor</p><p className="text-[10px] text-slate-400">Frame · focus · inspect</p></div><span className="text-[9px] text-cyan-300">SAFE-ZONE HUD</span></div>
+          <div className="flex shrink-0 items-center justify-between"><div><p className="text-sm font-bold">Media editor</p><p className="text-[10px] text-slate-400">Frame · focus · inspect</p></div><div className="flex items-center gap-2"><span className="text-[9px] text-cyan-300">SAFE-ZONE HUD</span><button type="button" aria-label="Open Chrono Editor" className="nx-chip flex items-center gap-1 border-cyan-300/40 text-cyan-100" onClick={()=>void openChrono("track")}><Film className="h-3 w-3"/>Chrono</button>{props.cover && <button type="button" aria-label="Edit cover in Chrono" className="nx-chip flex items-center gap-1 border-white/15 text-slate-200" onClick={()=>void openChrono("cover")}>Edit cover</button>}</div></div>
           <div ref={canvasRef} onClick={pinHotspot} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={e=>{if(e.touches.length<2)pinchStart.current=null}} onTouchCancel={()=>{pinchStart.current=null}} className="nx-stage nx-lens-stage nx-aurora flex items-center justify-center touch-none p-2">
             <div className="nx-canvas-frame" style={{aspectRatio:props.frameRatio==="original"?"4 / 5":props.frameRatio.replace(":"," / ")}}>
               {props.media?(props.mediaType?.startsWith("video/")?<video src={props.media} controls playsInline preload={previewSettings.videoPreload} style={{filter:ghostPreviewFilter,transform:"scale("+previewZoom+")",objectFit:props.frameRatio==="original"?"contain":"cover",objectPosition:"center"}}/>:<img src={props.media} alt="Lens canvas preview" style={{filter:ghostPreviewFilter,transform:"scale("+previewZoom+")",objectFit:props.frameRatio==="original"?"contain":"cover",objectPosition:"center"}}/>):<div className="flex h-full items-center justify-center text-center text-slate-400"><ImagePlus className="mx-auto mb-2 h-8 w-8"/><p className="text-xs">Your media preview appears here</p></div>}
