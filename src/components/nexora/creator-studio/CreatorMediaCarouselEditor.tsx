@@ -89,7 +89,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
     const frames = [...p.frameRatios];
     const points = [...p.focalPoints];
     const zooms = [...p.zooms];
-    if (p.files.length >= maxSlides) return;\n    files.splice(active + 1, 0, files[active]);
+    if (p.files.length >= maxSlides) return;
+    files.splice(active + 1, 0, files[active]);
     frames.splice(active + 1, 0, frames[active] ?? "original");
     points.splice(active + 1, 0, points[active] ?? { x: 50, y: 50 });
     zooms.splice(active + 1, 0, zooms[active] ?? 1);
@@ -116,8 +117,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
   return (
     <section aria-label="Mixed media carousel editor" className="rounded-xl border border-cyan-300/20 bg-slate-950/60 p-2.5 text-white">
       <header className="mb-2 flex items-center justify-between gap-2">
-        <b className="text-xs">Carousel editor · {p.files.length} slides</b>
-        <span className="text-xs tabular-nums text-cyan-200">{active + 1}/{p.files.length}</span>
+        <div className="min-w-0"><b className="text-xs">Hybrid Deck · {p.files.length} slides</b><p className="text-[8px] text-slate-400">{tier.toUpperCase()} · {p.files.length}/{maxSlides} slots · cover lock</p></div>
+        <div className="flex items-center gap-1"><button type="button" onClick={() => p.onExtractReel?.()} disabled={!p.onExtractReel || motionSlides.length === 0} className="rounded-full border border-pink-300/30 bg-pink-300/10 px-2 py-1 text-[8px] font-bold text-pink-100 disabled:opacity-40">Extract Reel</button><span className="text-xs tabular-nums text-cyan-200">{active + 1}/{p.files.length}</span></div>
       </header>
 
       <div
@@ -136,26 +137,32 @@ export function CreatorMediaCarouselEditor(p: Props) {
         {p.files.map((item, index) => (
           <article key={index} data-testid="spatial-slide" aria-label={`Slide ${index + 1}${p.coverIndex === index ? ", post cover" : ""}`} className="relative flex h-28 min-w-full snap-start items-center justify-center overflow-hidden rounded-lg bg-slate-950" style={{ scrollSnapAlign: "start" }}>
             {item.type.startsWith("video/") ? <video src={urls[index]} muted playsInline preload="metadata" onLoadedMetadata={(event) => setDurations((current) => ({ ...current, [index]: event.currentTarget.duration }))} className="h-full w-full object-contain" /> : <img src={urls[index]} alt={`Spatial slide ${index + 1}`} className="h-full w-full object-contain" /> }
-            <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/65 px-2 py-1 text-[9px] font-semibold text-white">{String(index + 1).padStart(2, "0")} / {String(p.files.length).padStart(2, "0")} · {labelFor(item)}</span>\n            <span className="absolute right-2 top-2 rounded-full bg-black/70 px-1.5 py-1 text-[8px] font-bold text-cyan-100">{durationLabel(index)}</span>
+            <span className="absolute left-2 top-2 rounded-full border border-white/20 bg-black/65 px-2 py-1 text-[9px] font-semibold text-white">{String(index + 1).padStart(2, "0")} / {String(p.files.length).padStart(2, "0")} · {labelFor(item)}</span>
+            <span className="absolute right-2 top-2 rounded-full bg-black/70 px-1.5 py-1 text-[8px] font-bold text-cyan-100">{durationLabel(index)}</span>
             {p.coverIndex === index && <span className="absolute bottom-2 left-2 rounded-full bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950">COVER LOCK</span>}
             <span className="absolute bottom-2 right-2 rounded-full bg-black/65 px-2 py-1 text-[8px] text-cyan-100">SAFE-ZONE FRAME</span>
           </article>
         ))}
       </div>
-      <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+      <div className="mb-2 flex items-center gap-1 overflow-x-auto pb-1" aria-label="Deck strip with seam continuity">
         {p.files.map((item, index) => (
-          <button key={index} type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
-            {item.type.startsWith("video/") ? <video src={urls[index]} muted className="h-full w-full object-cover" /> : <img src={urls[index]} alt={`Slide ${index + 1}`} className="h-full w-full object-cover" />}
-            <small className="absolute left-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-black text-cyan-100">{p.contentType === "reel" && item.type.startsWith("video/") ? "RL" : labelFor(item)}</small>\n            <small className="absolute right-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-bold text-white">{durationLabel(index)}</small>
-            {p.coverIndex === index && <small className="absolute inset-x-0 bottom-0 bg-cyan-300 py-0.5 text-[7px] font-bold text-slate-950">COVER</small>}
-          </button>
+          <div key={index} className="flex shrink-0 items-center gap-1">
+            <button type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
+              {item.type.startsWith("video/") ? <video src={urls[index]} muted className="h-full w-full object-cover" /> : <img src={urls[index]} alt={`Slide ${index + 1}`} className="h-full w-full object-cover" />}
+              <small className="absolute left-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-black text-cyan-100">{p.contentType === "reel" && item.type.startsWith("video/") ? "RL" : labelFor(item)}</small>
+              <small className="absolute right-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-bold text-white">{durationLabel(index)}</small>
+              {p.coverIndex === index && <small className="absolute inset-x-0 bottom-0 bg-cyan-300 py-0.5 text-[7px] font-bold text-slate-950">COVER</small>}
+            </button>
+            {index < p.files.length - 1 && <span aria-hidden="true" className="px-0.5 text-[10px] font-black text-cyan-300 drop-shadow-[0_0_5px_rgba(34,211,238,.7)]">{item.type.startsWith("video/") && p.files[index + 1].type.startsWith("video/") ? "⇄" : item.type.startsWith("image/") && p.files[index + 1].type.startsWith("image/") ? "◫" : "·"}</span>}
+          </div>
         ))}
       </div>
       {motionSlides.length > 1 && <section data-testid="chrono-suite-timeline" aria-label="Chrono Suite multi-video timeline" className="mb-2 rounded-lg border border-violet-300/25 bg-violet-950/20 p-2">
         <div className="mb-1 flex items-center justify-between gap-2">
-          <b className="text-[9px] font-black tracking-wider text-violet-100">CHRONO SUITE · {motionSlides.length} MOTION TRACKS</b>
-          <span className="text-[8px] text-cyan-200">SELECT A TRACK TO EDIT</span>
+          <button type="button" aria-expanded={chronoOpen} onClick={() => setChronoOpen((value) => !value)} className="text-left text-[9px] font-black tracking-wider text-violet-100">CHRONO SUITE · {motionSlides.length} MOTION TRACKS {chronoOpen ? "▾" : "▸"}</button>
+          <span className="text-[8px] text-cyan-200">MULTI-VIDEO WORKSPACE</span>
         </div>
+        {chronoOpen && <>
         <div className="flex gap-1.5 overflow-x-auto pb-1">
           {motionSlides.map(({ item, index }, trackIndex) => <button key={index} type="button" aria-label={"Select Chrono track " + (trackIndex + 1)} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={"min-w-[112px] flex-1 rounded-md border p-1.5 text-left " + (active === index ? "border-cyan-300 bg-cyan-300/10" : "border-white/10 bg-black/20")}>
             <span className="block text-[8px] font-bold text-violet-100">TRACK {trackIndex + 1} · SLIDE {index + 1}</span>
@@ -163,7 +170,14 @@ export function CreatorMediaCarouselEditor(p: Props) {
             <span className="mt-1 block text-[7px] text-slate-400">{item.type || "Video clip"}</span>
           </button>)}
         </div>
-        <p className="text-[8px] text-slate-400">Choose a track to open its trim, speed, filter, audio and export controls below. Existing clips remain in deck order.</p>
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+          <label className="flex items-center gap-1.5 rounded-md border border-white/10 p-1.5 text-[8px] text-slate-200"><input type="checkbox" checked={beatSnap} onChange={(event) => setBeatSnap(event.target.checked)} /> Beat-grid snap {tier === "free" ? "· Pro" : "· On"}</label>
+          <label className="flex items-center gap-1.5 rounded-md border border-white/10 p-1.5 text-[8px] text-slate-200"><input type="checkbox" checked={duckMusic} onChange={(event) => setDuckMusic(event.target.checked)} /> Voice/music ducking {tier === "studio" ? "· Studio" : "· Preview"}</label>
+          <label className="col-span-2 block text-[8px] text-slate-300">Scene bridge <select aria-label="Scene bridge transition" value={transition} onChange={(event) => setTransition(event.target.value as typeof transition)} className="ml-2 rounded border border-white/10 bg-slate-900 px-2 py-1"><option>Cut</option><option>Crossfade</option><option>Seam bridge</option></select></label>
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-2"><span className="text-[8px] text-slate-400">Safe-zone ghost rail · title top / action dock bottom</span><span className="text-[8px] text-cyan-200">{beatSnap && tier !== "free" ? "BEAT LOCK" : "FRAME LOCK"}</span></div>
+        </>}
+        <p className="text-[8px] text-slate-400">Choose a track to open its trim, speed, filter, audio and export controls below. Existing clips remain in deck order. Timeline toggles are session controls; export settings remain governed by the active video editor.</p>
       </section>}
 
       <div className="grid grid-cols-[minmax(76px,.62fr)_minmax(0,1.38fr)] items-start gap-2">
