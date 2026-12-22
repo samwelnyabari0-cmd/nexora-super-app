@@ -98,7 +98,7 @@ describe("CreatorMediaCarouselEditor", () => {
       new Blob(["video one"], { type: "video/mp4" }),
       new Blob(["video two"], { type: "video/webm" }),
     ];
-    const p = props(files) as ReturnType<typeof props> & { onExtractReel?: () => void; contentType?: string };
+    const p: any = props(files);
     p.onExtractReel = vi.fn();
     p.contentType = "post";
     render(<CreatorMediaCarouselEditor {...p} tier="pro" />);
