@@ -78,6 +78,12 @@ export default function CreatorStudioMobileFlow(props: Props) {
   const hotspotLimit = isStudio ? Number.POSITIVE_INFINITY : isPro ? 5 : 1;
   const collaboratorLimit = PLAN_CAPABILITIES[props.userPlan].collaborators;
   const planCaps = PLAN_CAPABILITIES[props.userPlan];
+  const intakeFiles = props.mediaFiles ?? [];
+  const intakeImageCount = intakeFiles.filter((file) => file.type.startsWith("image/")).length;
+  const intakeVideoCount = intakeFiles.filter((file) => file.type.startsWith("video/")).length;
+  const deckLimit = props.userPlan === "studio" ? 30 : props.userPlan === "pro" ? 15 : 6;
+  const hasHybridDeck = props.selectedMediaCount > 1;
+  const hasChronoSuite = intakeVideoCount > 1;
 
   useEffect(() => { setPreviewZoom(1); pinchStart.current = null; }, [props.media]);
   useEffect(() => {
@@ -223,6 +229,16 @@ export default function CreatorStudioMobileFlow(props: Props) {
             <div className="min-w-0 flex-1"><p className="text-[11px] font-semibold">Storage & upload limits</p><p className="text-[9px] text-slate-400">Your active plan limits · tap to review</p></div><span className="rounded-full bg-cyan-300/10 px-2 py-1 text-[9px] text-cyan-200">LIVE</span>
           </div>
           <div className="nx-card min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+            {hasHybridDeck && <div data-testid="aurora-deck-resolver" className="nx-aurora mb-2 flex flex-wrap items-center gap-1.5 rounded-xl p-2">
+              <span className="text-[9px] font-black tracking-[.12em] text-cyan-100">AURORA DECK</span>
+              {intakeImageCount > 0 && <span className="rounded-full border border-cyan-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-cyan-100">{intakeImageCount} IMG</span>}
+              {intakeVideoCount > 0 && <span className="rounded-full border border-violet-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-violet-100">{intakeVideoCount} VID</span>}
+              {props.contentType === "reel" && <span className="rounded-full border border-pink-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-pink-100">REEL MODE</span>}
+              <span className="ml-auto text-[9px] font-semibold tabular-nums text-slate-300">{props.selectedMediaCount}/{deckLimit} {planCaps.label}</span>
+              <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[9px] font-black tracking-wide text-cyan-200">DECK READY</span>
+              {hasChronoSuite && <button type="button" className="nx-chip border-violet-300/40 text-violet-100" onClick={()=>{setStep("lens");setTab("studio");}}>Chrono Suite · {intakeVideoCount} tracks</button>}
+              <button type="button" className="nx-chip border-cyan-300/40 text-cyan-100" onClick={()=>{setStep("lens");setTab("studio");}}>Send to Forge →</button>
+            </div>}
             <div className="flex items-center justify-between"><p className="text-xs font-semibold">Media intake</p><span className="text-[9px] text-slate-400">{props.media?"MEDIA READY":"AWAITING MEDIA"}</span></div>
             <div className={`mt-2 flex h-[min(22dvh,150px)] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/30 bg-cyan-300/[.035] ${props.media?"nx-aurora":""}`}>
               {props.media ? (props.mediaType?.startsWith("video/")?<video src={props.media} muted playsInline preload={previewSettings.videoPreload} className="h-full max-w-full object-contain"/>:<img src={props.media} alt="Selected upload" className="h-full max-w-full object-contain"/>) : <><ImagePlus className="h-7 w-7 text-cyan-300"/><span className="text-[10px] text-slate-400">Capture or select media</span></>}

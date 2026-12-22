@@ -97,6 +97,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const frameRatio = p.frameRatios[active] ?? "original";
   const zoom = p.zooms[active] ?? 1;
   const isVideo = file.type.startsWith("video/");
+  const motionSlides = p.files.map((item, index) => ({ item, index })).filter(({ item }) => item.type.startsWith("video/"));
 
   return (
     <section aria-label="Mixed media carousel editor" className="rounded-xl border border-cyan-300/20 bg-slate-950/60 p-2.5 text-white">
@@ -131,10 +132,25 @@ export function CreatorMediaCarouselEditor(p: Props) {
         {p.files.map((item, index) => (
           <button key={index} type="button" aria-label={`Select slide ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={`relative h-12 w-11 shrink-0 overflow-hidden rounded-lg border ${active === index ? "border-cyan-300 ring-1 ring-cyan-300/40" : "border-white/20"}`}>
             {item.type.startsWith("video/") ? <video src={urls[index]} muted className="h-full w-full object-cover" /> : <img src={urls[index]} alt={`Slide ${index + 1}`} className="h-full w-full object-cover" />}
+            <small className="absolute left-0.5 top-0.5 rounded bg-black/75 px-1 py-0.5 text-[6px] font-black text-cyan-100">{item.type.startsWith("video/") ? "VID" : "IMG"}</small>
             {p.coverIndex === index && <small className="absolute inset-x-0 bottom-0 bg-cyan-300 py-0.5 text-[7px] font-bold text-slate-950">COVER</small>}
           </button>
         ))}
       </div>
+      {motionSlides.length > 1 && <section data-testid="chrono-suite-timeline" aria-label="Chrono Suite multi-video timeline" className="mb-2 rounded-lg border border-violet-300/25 bg-violet-950/20 p-2">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <b className="text-[9px] font-black tracking-wider text-violet-100">CHRONO SUITE · {motionSlides.length} MOTION TRACKS</b>
+          <span className="text-[8px] text-cyan-200">SELECT A TRACK TO EDIT</span>
+        </div>
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {motionSlides.map(({ item, index }, trackIndex) => <button key={index} type="button" aria-label={"Select Chrono track " + (trackIndex + 1)} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={"min-w-[112px] flex-1 rounded-md border p-1.5 text-left " + (active === index ? "border-cyan-300 bg-cyan-300/10" : "border-white/10 bg-black/20")}>
+            <span className="block text-[8px] font-bold text-violet-100">TRACK {trackIndex + 1} · SLIDE {index + 1}</span>
+            <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/10"><span className="block h-full w-2/3 rounded-full bg-gradient-to-r from-violet-400 to-cyan-300" /></span>
+            <span className="mt-1 block text-[7px] text-slate-400">{item.type || "Video clip"}</span>
+          </button>)}
+        </div>
+        <p className="text-[8px] text-slate-400">Choose a track to open its trim, speed, filter, audio and export controls below. Existing clips remain in deck order.</p>
+      </section>}
 
       <div className="grid grid-cols-[minmax(76px,.62fr)_minmax(0,1.38fr)] items-start gap-2">
         <div data-testid="slide-preview-frame" className="w-full overflow-hidden rounded-lg border border-white/10 bg-black" style={{ aspectRatio: ratioValue(frameRatio), maxHeight: 138 }}>
