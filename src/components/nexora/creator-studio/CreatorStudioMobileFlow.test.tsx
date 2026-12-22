@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import CreatorStudioMobileFlow from "./CreatorStudioMobileFlow";
@@ -345,6 +345,33 @@ describe("NEXORA Spatial Forge", () => {
     expect(styles).toContain(".nx-publish-preview-fixed{flex:none");
     expect(styles).toContain(".nx-publish-details-scroll{min-height:0;flex:1;overflow-y:auto");
     expect(styles).toContain("max-height:26dvh");
+  });
+
+
+  it("shows a successful draft-save confirmation only as a temporary toast", () => {
+    vi.useFakeTimers();
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} note="Draft saved securely to your account and cached on this device." />);
+    expect(screen.getByRole("status").textContent).toContain("Draft saved securely");
+    act(() => { vi.advanceTimersByTime(4000); });
+    expect(screen.queryByRole("status")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("updates the review frame to each slide's edited aspect ratio without changing its crop", () => {
+    const mediaFiles = [
+      new File(["cover"], "cover.jpg", { type: "image/jpeg" }),
+      new File(["slide"], "slide.jpg", { type: "image/jpeg" }),
+    ];
+    render(<CreatorStudioMobileFlow {...(baseProps as any)} mediaFiles={mediaFiles} selectedMediaCount={2} slideFrameRatios={["4:5", "16:9"]} slideFocalPoints={[{ x: 50, y: 50 }, { x: 42, y: 63 }]} slideZooms={[1.2, 1.5]} />);
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
+    const viewport = screen.getByTestId("review-deck-viewport");
+    expect(viewport.style.aspectRatio).toBe("4 / 5");
+    fireEvent.click(screen.getByRole("button", { name: "Select review slide 2" }));
+    expect(viewport.style.aspectRatio).toBe("16 / 9");
+    const slide = screen.getAllByTestId("review-deck-slide")[1].querySelector("img") as HTMLImageElement;
+    expect(slide.style.objectPosition).toBe("42% 63%");
+    expect(slide.style.transform).toBe("scale(1.5)");
   });
 
 });
