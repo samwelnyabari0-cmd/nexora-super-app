@@ -1,10 +1,19 @@
 # NEXORA Spatial Carousel — Stage 02 Lens Canvas
 
 Date: 2026-12-22
-Status: Proposed implementation design
+Status: Approved implementation constraints
 
 ## Goal
 Upgrade the existing Creator Forge Stage 02 carousel editor into a spatial deck of real uploaded media, without replacing the existing 100dvh Creator Forge shell, stage navigation, fixed action dock, or publishing pipeline.
+
+## Non-negotiable bottom dock contract
+The existing bottom fixed action dock in `CreatorStudioMobileFlow.tsx` is already working and must be preserved exactly. Do not redesign, move, resize, restyle, replace, or add a second fixed dock.
+- Preserve the existing `<footer data-testid="creator-forge-action-dock">` and its `.nx-dock-meta` / `.nx-dock-actions` structure.
+- Preserve the existing stage-dependent actions and labels: Launch = **Continue to edit**; Lens = **Review post**; Publish = **Save draft** and **Publish post**.
+- Preserve the existing `goNext`, `goBack`, `props.onSaveDraft`, and `props.onPublish` handlers and disabled conditions. In particular, the Launch button remains disabled until at least one media item is selected.
+- Preserve its fixed placement, safe-area behavior, z-index, dimensions, and current CSS. Do not add a new flow bar, footer, or navigation row.
+- Carousel controls belong inside the Lens content region only. The Lens content must scroll within its existing available area and must reserve enough bottom padding so the existing dock never overlaps interactive content.
+- Add a regression test that asserts the existing dock remains present, the Continue to edit label and click transition remain functional, and carousel controls do not render inside the footer.
 
 ## Current architecture
 - `src/routes/create.tsx` owns selected media blobs, cover index, per-slide framing, focal points, zoom, draft persistence, and upload/publish handlers.
@@ -13,8 +22,8 @@ Upgrade the existing Creator Forge Stage 02 carousel editor into a spatial deck 
 - Draft persistence currently serializes cover index, frame ratios, focal points, and zooms through `media_composition` plus local draft cache.
 
 ## Design
-1. Keep the existing shell and real media blobs. The Lens stage remains bounded by the current mobile viewport and its scroll container; the editor must not add a second fixed dock or global navigation.
-2. Make the carousel a spatial deck: swipe/scroll-snap between full-size slide frames, synchronize active slide and thumbnail selection, and keep the cover indicator attached to slide zero/selected cover.
+1. Keep the existing shell and real media blobs. The Lens stage remains bounded by the current mobile viewport and its scroll container; the existing footer dock is immutable.
+2. Make the carousel a spatial deck: swipe/scroll-snap between full-size slide frames, synchronize active slide and thumbnail selection, and keep the cover indicator attached to the selected cover.
 3. Add per-slide hotspot authoring with normalized 0–100 coordinates and a compact reticle overlay. Free permits one hotspot per deck; Pro permits five; Studio has no configured cap. Hotspots remain editor metadata until a viewer-side renderer and persistence contract are explicitly available.
 4. Add tier-gated advanced controls. Free: up to six slides, cover lock, framing and one hotspot. Pro: up to 15 slides, reorder/swap, per-slide filters/hotspots and swipe analytics entry points. Studio: seam-bridge and A/B branch authoring, collaborator slide locks, provenance-signing entry points.
 5. Do not fake analytics, provenance signatures, collaborator locks, or remote branching. Where backend/viewer support is absent, show a clearly labelled preview/locked state and keep metadata local to the draft until a versioned persistence shape is implemented.
@@ -33,6 +42,7 @@ Selected File/Blob[] remains the source of truth in `create.tsx`. The editor rec
 
 ## Verification
 - Unit tests for swipe/thumbnail synchronization, cover index preservation on reorder/remove, plan caps, hotspot caps/coordinates, and draft metadata round-trip.
+- Regression tests prove the existing bottom dock and Continue to edit behavior are unchanged.
 - Existing Creator Forge tests remain green.
 - Run targeted tests, lint on changed files, and production build before opening a PR.
 - After merge, verify GitHub CI and Vercel production deployment state. Do not claim end-to-end publish or viewer analytics without an authenticated publish/viewer test.
