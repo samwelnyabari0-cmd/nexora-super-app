@@ -198,6 +198,15 @@ export default function CreatorStudioMobileFlow(props: Props) {
         .nx-bracket.tl{top:13px;left:13px;border-width:1px 0 0 1px}.nx-bracket.tr{top:13px;right:13px;border-width:1px 1px 0 0}.nx-bracket.bl{bottom:13px;left:13px;border-width:0 0 1px 1px}.nx-bracket.br{bottom:13px;right:13px;border-width:0 1px 1px 0}
         .nx-forge input[type=range]{width:100%;accent-color:var(--nx-cyan)}.nx-forge textarea,.nx-forge input[type=text]{background:rgba(255,255,255,.045);border:1px solid var(--nx-line);border-radius:11px;padding:9px;color:#eef2ff;width:100%;outline:none}
         .nx-aurora{border:1px solid transparent;background:linear-gradient(var(--nx-panel),var(--nx-panel)) padding-box,conic-gradient(from var(--nx-angle,0deg),#22d3ee,#8b5cf6,#ec4899,#22d3ee) border-box}.nx-deck-resolver{height:42px;min-height:42px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;box-shadow:0 0 18px rgba(34,211,238,.08)}.nx-deck-resolver::-webkit-scrollbar{display:none}
+        .nx-stage-one-rail{display:flex;gap:5px;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 1px 5px;scrollbar-width:none;flex:none}.nx-stage-one-rail::-webkit-scrollbar{display:none}
+        .nx-stage-one-format{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;gap:5px;white-space:nowrap;border:1px solid var(--nx-line);border-radius:999px;background:rgba(13,18,38,.82);padding:7px 10px;color:#aeb9d2;font-size:10px;font-weight:750}
+        .nx-stage-one-format.active{border:1px solid transparent;background:linear-gradient(rgba(13,18,38,.96),rgba(13,18,38,.96)) padding-box,conic-gradient(from var(--nx-angle,0deg),#22d3ee,#8b5cf6,#ec4899,#22d3ee) border-box;color:#ecfeff;box-shadow:0 0 13px rgba(34,211,238,.16)}
+        .nx-stage-one-format .nx-format-lock{border-radius:99px;background:rgba(34,211,238,.12);padding:1px 4px;color:#67e8f9;font-size:7px}
+        .nx-stage-one-preview{position:relative;min-height:0;flex:1;width:100%;overflow:hidden;border-radius:12px;background:#080b18}
+        .nx-stage-one-preview img,.nx-stage-one-preview video{display:block;width:100%;height:100%;object-fit:cover}
+        .nx-stage-one-action{display:flex;min-width:0;align-items:center;justify-content:center;gap:4px;overflow:hidden;border:1px solid var(--nx-line);border-radius:10px;background:rgba(255,255,255,.05);padding:7px 3px;color:#dbeafe;font-size:9px;font-weight:800;white-space:nowrap}
+        .nx-stage-one-draft-chip{display:block;flex:0 0 auto;max-width:132px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
         .nx-forge .nx-scroll{min-height:0;overflow:hidden;scrollbar-width:none}.nx-forge main{overscroll-behavior:none}.nx-forge main>section{min-height:0;overflow:hidden}.nx-forge .nx-step-rail:after{content:"";position:absolute;left:8%;right:8%;bottom:-3px;height:2px;border-radius:99px;background:linear-gradient(90deg,#8b5cf6,#22d3ee,#ec4899);opacity:.7;filter:drop-shadow(0 0 5px rgba(34,211,238,.65));pointer-events:none}.nx-forge .nx-publish-layout{min-height:0;overflow:hidden}.nx-forge .nx-publish-options{flex:1 1 auto}
         .nx-forge .nx-lens-tools{max-height:35dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(34,211,238,.35) transparent}
         .nx-forge .nx-lens-tools::-webkit-scrollbar{width:4px}.nx-forge .nx-lens-tools::-webkit-scrollbar-thumb{background:rgba(34,211,238,.35);border-radius:8px}
@@ -243,7 +252,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
       <header className="nx-glass flex h-12 shrink-0 items-center gap-2 px-3">
         <button type="button" aria-label="Back" onClick={goBack} className="rounded-full px-2 py-1 text-lg">{step === "launch" ? "×" : "←"}</button>
         <div className="min-w-0"><p className="text-xs font-bold tracking-wide">NEXORA · CREATOR FORGE</p><p className="text-[10px] text-slate-400">{stageTitle} · Stage {step === "launch" ? "01" : step === "lens" ? "02" : "03"}</p></div>
-        <span className="ml-auto rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-cyan-300">{props.userPlan} tier</span>
+        {step === "launch" && <span data-testid="stage-one-storage-telemetry" className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-cyan-300/30 bg-cyan-300/[.08] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-cyan-200"><svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 -rotate-90"><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="3"/><circle cx="12" cy="12" r="9" fill="none" stroke="#22d3ee" strokeWidth="3" strokeDasharray="56.5" strokeDashoffset="42" strokeLinecap="round"/></svg>{props.userPlan} · Storage</span>}{step !== "launch" && <span className="ml-auto rounded-full border border-cyan-300/30 bg-cyan-300/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-cyan-300">{props.userPlan} tier</span>}
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col gap-2 p-2 sm:p-3 overflow-hidden">
@@ -254,44 +263,38 @@ export default function CreatorStudioMobileFlow(props: Props) {
         </div>
         <input ref={fileInput} type="file" accept="image/*,video/*" multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(!files.length)return;const remaining=Math.max(0,deckLimit-props.selectedMediaCount);if(files.length>remaining)setIntakeNotice(`${props.userPlan.toUpperCase()} decks allow ${deckLimit} items. Added the first ${remaining} available item(s).`);else setIntakeNotice("");const accepted=files.slice(0,remaining);if(!accepted.length)return;if(step==="lens"||props.selectedMediaCount>0)props.onAppendFiles(accepted);else props.onUploadFiles(accepted);}}/>
 
-        {step === "launch" && <section className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
-          <div className="flex items-center justify-between"><div><p className="text-sm font-bold">Select your media</p><p className="text-[10px] text-slate-400">Post formats · More formats</p></div><span className="text-[9px] text-cyan-300">CREATE</span></div>
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-1.5">
-            <div className="nx-zone min-w-0"><div className="nx-zone-title"><span>Post formats</span><span className="text-cyan-300">01</span></div><div className="grid grid-cols-4 gap-1">{TILE_META.slice(0,4).map((item,index)=>{const Icon=item.icon;return <button key={item.label} type="button" onClick={()=>chooseFormat(item.type)} className={`nx-tile ${props.contentType===item.type?"active":""}`}><Icon className="text-cyan-300"/><span className="nx-mini font-semibold">{item.label}</span><small className="nx-small">{item.hint}</small></button>})}</div></div>
-            <div className="nx-zone min-w-0"><div className="nx-zone-title"><span>More formats</span><span className="text-violet-300">02</span></div><div className="grid grid-cols-4 gap-1">{TILE_META.slice(4).map(item=>{const locked=(item.tier==="pro"&&!isPro)||(item.tier==="studio"&&!isStudio);const Icon=item.icon;return <button key={item.label} type="button" onClick={()=>locked?void navigate({to:"/subscriptions"}):chooseFormat(item.type)} className="nx-tile"><Icon className="text-violet-300"/><span className="nx-mini font-semibold">{item.label}</span><small className="nx-small">{locked?"Upgrade":item.hint}</small></button>})}</div></div>
+        {step === "launch" && <section className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between"><div><p className="text-sm font-bold">Select your media</p><p className="text-[10px] text-slate-400">Choose a format · add to your deck</p></div><span className="text-[9px] text-cyan-300">CREATE</span></div>
+          <div data-testid="stage-one-format-rail" className="nx-stage-one-rail">
+            {TILE_META.map(item=>{const locked=(item.tier==="pro"&&!isPro)||(item.tier==="studio"&&!isStudio);const Icon=item.icon;return <button key={item.label} type="button" aria-label={item.label} aria-pressed={props.contentType===item.type} onClick={()=>locked?void navigate({to:"/subscriptions"}):chooseFormat(item.type)} className={"nx-stage-one-format "+(props.contentType===item.type?"active":"")+(locked?" opacity-75":"")}><Icon className="h-3.5 w-3.5"/>{item.label}{locked&&<span className="nx-format-lock">PRO</span>}{!locked&&<span className="text-[8px] text-slate-500">{item.hint}</span>}</button>})}
           </div>
-          <div className="nx-card flex items-center gap-3 p-2">
-            <svg viewBox="0 0 44 44" className="h-10 w-10 shrink-0 -rotate-90"><circle cx="22" cy="22" r="17" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4"/><circle cx="22" cy="22" r="17" fill="none" stroke="#22d3ee" strokeWidth="4" strokeDasharray="107" strokeDashoffset="80" strokeLinecap="round"/></svg>
-            <div className="min-w-0 flex-1"><p className="text-[11px] font-semibold">Storage & upload limits</p><p className="text-[9px] text-slate-400">Your active plan limits · tap to review</p></div><span className="rounded-full bg-cyan-300/10 px-2 py-1 text-[9px] text-cyan-200">LIVE</span>
-          </div>
-          <div className="nx-card min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
-            {hasHybridDeck && <div data-testid="aurora-deck-resolver" className="nx-aurora nx-deck-resolver mb-2 flex items-center gap-1.5 rounded-xl px-2">
-              <span className="text-[9px] font-black tracking-[.12em] text-cyan-100">AURORA DECK</span>
-              {intakeImageCount > 0 && <span className="rounded-full border border-cyan-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-cyan-100">{intakeImageCount} IMG</span>}
-              {intakeVideoCount > 0 && <span className="rounded-full border border-violet-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-violet-100">{intakeVideoCount} VID</span>}
-              {intakeVideoCount > 0 && props.contentType === "reel" && <span className="rounded-full border border-pink-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-pink-100">RL</span>}
-              <span className="ml-auto text-[9px] font-semibold tabular-nums text-slate-300">{props.selectedMediaCount}/{deckLimit} {planCaps.label}</span>
-              <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[9px] font-black tracking-wide text-cyan-200">◉ DECK READY</span>
-              {hasChronoSuite && <button type="button" className="nx-chip border-violet-300/40 text-violet-100" onClick={()=>{setStep("lens");setTab("studio");}}>Chrono Suite · {intakeVideoCount} tracks</button>}
-              <button type="button" className="nx-chip border-cyan-300/40 text-cyan-100" onClick={()=>{setStep("lens");setTab("studio");}}>Send to Forge →</button>
+          <div className="nx-card flex min-h-0 flex-1 flex-col overflow-hidden p-1.5">
+            {hasHybridDeck && <div data-testid="aurora-deck-resolver" className="nx-aurora nx-deck-resolver mb-1.5 flex shrink-0 items-center gap-1.5 rounded-xl px-2">
+              <span className="text-[9px] font-black tracking-[.12em] text-cyan-100">HYBRID</span>
+              {intakeImageCount>0&&<span className="rounded-full border border-cyan-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-cyan-100">{intakeImageCount} IMG</span>}
+              {intakeVideoCount>0&&<span className="rounded-full border border-violet-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-violet-100">{intakeVideoCount} VID</span>}
+              {intakeVideoCount>0&&props.contentType==="reel"&&<span className="rounded-full border border-pink-300/25 bg-black/30 px-2 py-1 text-[9px] font-bold text-pink-100">RL</span>}
+              <span className="ml-auto shrink-0 text-[9px] font-semibold tabular-nums text-slate-300">{props.selectedMediaCount}/{deckLimit}</span>
+              <span className="rounded-full bg-cyan-300/15 px-2 py-1 text-[9px] font-black text-cyan-200">COVER LOCK</span>
             </div>}
-            {hasHybridDeck && <div className="mb-2 flex flex-wrap items-center gap-1.5" data-testid="deck-mode-split">
-              <button type="button" aria-pressed="true" className="nx-chip active">Keep as Deck</button>
-              {intakeVideoCount > 0 && <button type="button" onClick={props.onExtractReel} className="nx-chip border-pink-300/30 text-pink-100">Extract Reel · {intakeVideoCount} motion</button>}
-            </div>}
-            {intakeNotice && <p role="status" className="mb-1 text-[9px] text-amber-200">{intakeNotice}</p>}
-            <div className="flex items-center justify-between"><p className="text-xs font-semibold">Media intake</p><span className="text-[9px] text-slate-400">{props.media?"MEDIA READY":"AWAITING MEDIA"}</span></div>
-            <div className={`mt-2 flex h-[min(22dvh,150px)] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-300/30 bg-cyan-300/[.035] ${props.media?"nx-aurora":""}`}>
-              {props.media ? (props.mediaType?.startsWith("video/")?<video src={props.media} muted playsInline preload={previewSettings.videoPreload} className="h-full max-w-full object-contain"/>:<img src={props.media} alt="Selected upload" className="h-full max-w-full object-contain"/>) : <><ImagePlus className="h-7 w-7 text-cyan-300"/><span className="text-[10px] text-slate-400">Capture or select media</span></>}
+            {hasHybridDeck && <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1.5" data-testid="deck-mode-split"><button type="button" aria-pressed="true" className="nx-chip active">Keep as Deck</button>{intakeVideoCount>0&&<button type="button" onClick={props.onExtractReel} className="nx-chip border-pink-300/30 text-pink-100">Extract Reel · {intakeVideoCount} motion</button>}</div>}
+            {intakeNotice && <p role="status" className="mb-1 shrink-0 text-[9px] text-amber-200">{intakeNotice}</p>}
+            <div className="mb-1 flex shrink-0 items-center justify-between"><p className="text-xs font-semibold">Media intake</p><span className="text-[9px] text-slate-400">{props.selectedMediaCount} · {props.media?"MEDIA READY":"AWAITING MEDIA"}</span></div>
+            <div data-testid="stage-one-media-preview" className="nx-stage-one-preview">
+              {props.media?(props.mediaType?.startsWith("video/")?<video src={props.media} muted playsInline preload={previewSettings.videoPreload} className="object-cover"/>:<img src={props.media} alt="Selected upload" className="object-cover"/>):<div className="flex h-full flex-col items-center justify-center gap-2 text-center"><ImagePlus className="h-8 w-8 text-cyan-300"/><span className="text-[10px] text-slate-400">Capture or select media</span></div>}
+              <span className="absolute left-2 top-2 rounded-full border border-cyan-300/25 bg-slate-950/75 px-2 py-1 text-[9px] font-extrabold text-cyan-200">{props.selectedMediaCount===1?"1 · SINGLE":props.selectedMediaCount>1?props.selectedMediaCount+" · MIXED DECK":"0 · EMPTY"}</span>
+              <span className="absolute right-2 top-2 rounded-full border border-cyan-300/25 bg-slate-950/75 px-2 py-1 text-[8px] font-bold text-cyan-100">SAFE HUD</span>
+              <span className="pointer-events-none absolute inset-2 rounded-lg border border-cyan-300/20"/>
             </div>
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
-              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={()=>setCameraRequest(n=>n+1)}><Camera className="mr-1 h-3 w-3"/>Camera</Button>
-              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={()=>fileInput.current?.click()}><Upload className="mr-1 h-3 w-3"/>Select content for Lens</Button>
-              <Button type="button" variant="outline" size="sm" className="h-8 text-[10px]" onClick={props.onNewComposition}><Plus className="mr-1 h-3 w-3"/>New</Button>
+            <div className="mt-1.5 grid shrink-0 grid-cols-4 gap-1">
+              <button type="button" aria-label="Cam" className="nx-stage-one-action" onClick={()=>setCameraRequest(n=>n+1)}><Camera className="h-3.5 w-3.5"/>Cam</button>
+              <button type="button" aria-label="Vault" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Upload className="h-3.5 w-3.5"/>Vault</button>
+              <button type="button" aria-label="Multi" className="nx-stage-one-action" onClick={()=>fileInput.current?.click()}><Layers className="h-3.5 w-3.5"/>Multi</button>
+              <button type="button" aria-label="+ Draft" className="nx-stage-one-action" onClick={props.onNewComposition}><Plus className="h-3.5 w-3.5"/>+ Draft</button>
             </div>
             <StudioCapture onCapture={props.onCapture} onError={props.onCaptureError} openRequest={cameraRequest} hiddenWhenIdle/>
-            <div className="mt-2 flex gap-2 overflow-x-auto">{props.drafts.slice(0,4).map(draft=><button key={draft.id} type="button" onClick={()=>props.onRestoreDraft(draft.id)} className="nx-chip shrink-0">{draft.caption||"Untitled draft"}</button>)}</div>
-            {props.selectedMediaCount > 1 && props.advancedEditor && <div data-testid="native-mixed-media-carousel" className="mt-3 space-y-2"><div className="flex items-center justify-between"><b className="text-[10px] text-cyan-100">NEXORA mixed-media carousel</b><span className="text-[9px] text-cyan-300">{props.selectedMediaCount} slides · swipe to edit</span></div>{props.advancedEditor}</div>}
+            {props.drafts.length>0&&<div className="mt-1.5 flex shrink-0 items-center gap-1.5 overflow-x-auto pb-0.5" aria-label="Recent drafts">{props.drafts.slice(0,4).map(draft=><button key={draft.id} type="button" onClick={()=>props.onRestoreDraft(draft.id)} title={draft.caption||"Untitled draft"} className="nx-chip nx-stage-one-draft-chip">{draft.caption||"Untitled draft"}</button>)}</div>}
+            {props.selectedMediaCount>1&&props.advancedEditor&&<div data-testid="native-mixed-media-carousel" className="mt-1.5 min-h-0 shrink-0 space-y-1 overflow-x-auto"><div className="flex items-center justify-between"><b className="text-[10px] text-cyan-100">NEXORA mixed-media carousel</b><span className="text-[9px] text-cyan-300">{props.selectedMediaCount} slides</span></div>{props.advancedEditor}</div>}
           </div>
         </section>}
 
