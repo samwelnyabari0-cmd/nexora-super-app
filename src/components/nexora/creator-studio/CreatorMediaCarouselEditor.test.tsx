@@ -15,6 +15,14 @@ describe("CreatorMediaCarouselEditor", () => {
     vi.stubGlobal("URL", { ...URL, createObjectURL: vi.fn((blob: Blob) => "blob-" + blob.size), revokeObjectURL: vi.fn() });
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  it("renders a swipeable spatial deck with one snap-aligned frame per selected media item", () => {
+    const files = makeFiles();
+    render(<CreatorMediaCarouselEditor {...props(files)} />);
+    const deck = screen.getByTestId("spatial-slide-deck");
+    expect(deck).toHaveStyle({ scrollSnapType: "x mandatory" });
+    expect(screen.getAllByTestId("spatial-slide")).toHaveLength(2);
+    expect(screen.getAllByTestId("spatial-slide")[0]).toHaveStyle({ scrollSnapAlign: "start" });
+  });
   it("applies the selected output ratio and zoom to the slide preview", () => {
     const files = makeFiles(), p = props(files);
     const view = render(<CreatorMediaCarouselEditor {...p} />);
