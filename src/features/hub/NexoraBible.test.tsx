@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { PropsWithChildren } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NexoraBible } from "./NexoraBible";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => <a {...props}>{children}</a>,
+  Link: ({ children, ...props }: PropsWithChildren<Record<string, unknown>>) => <a {...props}>{children}</a>,
 }));
 
 describe("NexoraBible Sanctuary", () => {
@@ -25,7 +26,7 @@ describe("NexoraBible Sanctuary", () => {
 
   it("toggles KJV and WEB parallel reading", () => {
     render(<NexoraBible />);
-    expect(screen.getByText("WEB", { exact: true })).toBeInTheDocument();
+    expect(screen.getAllByText("WEB", { exact: true })).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: /show kjv only/i }));
     expect(screen.queryByText("WEB", { exact: true })).not.toBeInTheDocument();
     expect(screen.getByText(/In the beginning was the Word/)).toBeInTheDocument();
@@ -39,6 +40,7 @@ describe("NexoraBible Sanctuary", () => {
 
   it("exposes playback speed and a sleep timer without leaving the audio dock", () => {
     render(<NexoraBible />);
+    fireEvent.click(screen.getByRole("button", { name: /playback speed/i }));
     fireEvent.click(screen.getByRole("button", { name: /playback speed/i }));
     expect(screen.getByRole("button", { name: "2x" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /15 minute sleep timer/i }));
