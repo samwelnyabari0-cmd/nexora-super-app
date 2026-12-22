@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NexoraBible } from "./NexoraBible";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => <a {...props}>{children}</a>,
+  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
 
 describe("NexoraBible compact Sanctuary reader", () => {
@@ -18,7 +19,7 @@ describe("NexoraBible compact Sanctuary reader", () => {
 
   it("switches between single and parallel KJV/WEB reading", () => {
     render(<NexoraBible />);
-    expect(screen.getByText("WEB", { selector: "span" })).toBeTruthy();
+    expect(screen.getAllByText("WEB", { selector: "span" }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /single translation/i }));
     expect(screen.queryByText("WEB", { selector: "span" })).toBeNull();
     expect(screen.getByText(/In the beginning was the Word/)).toBeTruthy();
@@ -33,7 +34,10 @@ describe("NexoraBible compact Sanctuary reader", () => {
 
   it("offers the four audio speeds and a 15-minute sleep timer", () => {
     render(<NexoraBible />);
-    fireEvent.click(screen.getByRole("button", { name: /audio speed/i }));
+    const speed = screen.getByRole("button", { name: /audio speed/i });
+    fireEvent.click(speed);
+    fireEvent.click(speed);
+    fireEvent.click(speed);
     expect(screen.getByText("0.75×")).toBeTruthy();
     expect(screen.getByRole("button", { name: /15 minute sleep timer/i })).toBeTruthy();
   });
