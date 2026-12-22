@@ -99,7 +99,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyNexoraAppearance(readNexoraAppearance());
     const syncAppearance = (event: StorageEvent) => {
-      if (event.key === "nexora_appearance") applyNexoraAppearance(readNexoraAppearance());
+      if (event.key === "nexora_appearance") applyNexoraAppearance(readNexoraAppearance(), false);
     };
     window.addEventListener("storage", syncAppearance);
     return () => window.removeEventListener("storage", syncAppearance);
