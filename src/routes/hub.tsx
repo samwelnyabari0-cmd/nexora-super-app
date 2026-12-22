@@ -12,7 +12,7 @@ import {
   Pencil,
   X,
   Sparkles,
-  BrainCircuit, BarChart3, Bookmark, CheckSquare, CircleHelp,
+  BrainCircuit, BarChart3, Bookmark, BookOpen, CheckSquare, CircleHelp,
   Clapperboard, Compass, GraduationCap, Handshake, MessageCircle, Phone,
   PlayCircle, Radio, Server, Settings, StickyNote, Users, Video, Wallet, Bell, LayoutGrid,
   type LucideIcon,
@@ -39,6 +39,7 @@ import {
 } from "@/features/hub/logic";
 import { useHub, newId, type HubData, type TrustListing } from "@/features/hub/useHub";
 import { Tasks } from "@/features/hub/Tasks";
+import { NexoraBible } from "@/features/hub/NexoraBible";
 
 export const Route = createFileRoute("/hub")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -75,7 +76,7 @@ function HubPage() {
   const selectedModule = Route.useSearch().module;
   const [serviceQuery, setServiceQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
-  const validModules: ModuleId[] = ["tasks", "notes", "budget", "deals", "tools", "focus", "workflow"];
+  const validModules: ModuleId[] = ["tasks", "notes", "budget", "deals", "tools", "focus", "workflow", "bible"];
   if (selectedModule && validModules.includes(selectedModule as ModuleId)) {
     return <HubModulePage moduleId={selectedModule as ModuleId} />;
   }
@@ -110,7 +111,7 @@ function HubPage() {
   ];
   const moduleIcons: Record<ModuleId, LucideIcon> = {
     tasks: CheckSquare, notes: StickyNote, budget: Wallet, deals: Handshake,
-    tools: LayoutGrid, focus: Timer, workflow: Sparkles,
+    tools: LayoutGrid, focus: Timer, workflow: Sparkles, bible: BookOpen,
   };
   const allServices = serviceGroups.flatMap((group) => group.items);
   const filteredServices = allServices.filter((item) =>
@@ -122,13 +123,13 @@ function HubPage() {
   );
   const filteredModules = visible.filter((id) => !query || `${moduleBranding[id].name} ${moduleBranding[id].feature} ${moduleBranding[id].description}`.toLowerCase().includes(query));
   const showSandbox = activeCategory === "All" || activeCategory === "Sandbox";
-  const showModules = (activeCategory === "All" || activeCategory === "Mini-Apps (7)") && filteredModules.length > 0;
+  const showModules = (activeCategory === "All" || activeCategory === "Mini-Apps (8)") && filteredModules.length > 0;
   const categories = [
     { label: "All", count: allServices.length + visible.length },
     { label: "Create & Discover", count: 6 },
     { label: "Connect", count: 4 },
     { label: "Workspace", count: 9 },
-    { label: "Mini-Apps (7)", count: visible.length },
+    { label: "Mini-Apps (8)", count: visible.length },
     { label: "Sandbox", count: 1 },
   ];
   const syncText = hubSyncLabel(hub.cloud);
@@ -219,6 +220,7 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
     tools: <QuickTools />,
     focus: <Focus data={data} update={update} />,
     workflow: <Workflow update={update} />,
+    bible: <NexoraBible />,
   };
   return (
     <div className="mx-auto max-w-3xl">

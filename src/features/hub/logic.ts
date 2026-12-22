@@ -1,6 +1,6 @@
 // Pure helpers for the Hub mini-apps. No network, no AI.
 export type ModuleId =
-  "tasks" | "notes" | "budget" | "deals" | "tools" | "focus" | "workflow";
+  "tasks" | "notes" | "budget" | "deals" | "tools" | "focus" | "workflow" | "bible";
 export type ModuleAccent = "emerald" | "cyan" | "violet" | "indigo" | "slate" | "amber";
 
 export const moduleBranding: Record<
@@ -49,6 +49,12 @@ export const moduleBranding: Record<
     accent: "amber",
     description: "Browse local services and clearly labelled listings.",
   },
+  bible: {
+    name: "Nexora Bible",
+    feature: "Scripture & Sanctuary",
+    accent: "violet",
+    description: "Read, highlight and save scripture passages.",
+  },
 };
 
 export const allModules: { id: ModuleId; label: string }[] = [
@@ -59,6 +65,7 @@ export const allModules: { id: ModuleId; label: string }[] = [
   { id: "tools", label: "ShareTab" },
   { id: "focus", label: "DeepPulse" },
   { id: "workflow", label: "TaskForge" },
+  { id: "bible", label: "Nexora Bible" },
 ];
 
 /** Split an amount in KES cents fairly; leftover cents go to the first people. */
