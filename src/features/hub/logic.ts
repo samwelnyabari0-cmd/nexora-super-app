@@ -1,6 +1,6 @@
 // Pure helpers for the Hub mini-apps. No network, no AI.
 export type ModuleId =
-  "tasks" | "notes" | "budget" | "deals" | "tools" | "focus" | "workflow";
+  "tasks" | "notes" | "budget" | "deals" | "tools" | "focus" | "workflow" | "bible";
 export type ModuleAccent = "emerald" | "cyan" | "violet" | "indigo" | "slate" | "amber";
 
 export const moduleBranding: Record<
@@ -58,7 +58,7 @@ export const allModules: { id: ModuleId; label: string }[] = [
   { id: "deals", label: "TrustSpot" },
   { id: "tools", label: "ShareTab" },
   { id: "focus", label: "DeepPulse" },
-  { id: "workflow", label: "TaskForge" },
+  { id: "workflow", label: "TaskForge" },\n  { id: "bible", label: "Nexora Bible" },
 ];
 
 /** Split an amount in KES cents fairly; leftover cents go to the first people. */
