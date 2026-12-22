@@ -1,6 +1,7 @@
 import TierGatedCreatorStudio from "@/components/nexora/src/components/nexora/src/components/nexora/TierGatedCreatorStudio";
 import CreatorStudioMobileFlow from "@/components/nexora/creator-studio/CreatorStudioMobileFlow";
 import { CREATOR_STUDIO_ACTION_HOST_CLASS } from "@/components/nexora/creator-studio/creatorStudioActionHost";
+import { triggerCreatorPublish } from "@/components/nexora/creator-studio/triggerCreatorPublish";
 import { CreatorPublishProgress } from "@/components/nexora/creator-studio/CreatorPublishProgress";
 import { CreatorMediaCarouselEditor } from "@/components/nexora/creator-studio/CreatorMediaCarouselEditor";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
@@ -111,6 +112,7 @@ function Create() {
   const accept = CONTENT_TYPES.find((c) => c.id === contentType)?.accept || "image/*,video/*";
   const input = useRef<HTMLInputElement>(null);
   const publishFormRef = useRef<HTMLFormElement>(null);
+  const publishSubmitButtonRef = useRef<HTMLButtonElement>(null);
   const saveDraftButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const reactionCaption = window.sessionStorage.getItem("nexora:match-reaction-caption");
@@ -443,7 +445,7 @@ const previewFilter =
         error={error} note={note} uploadProgress={uploadProgress} uploadStatus={uploadStatus}
         publishDisabled={!caption.trim() || !isCaptionWithinLimit(caption) || !isCaptionWithinHashtagLimit(caption) || queued || uploadProgress !== null}
         saveDraftDisabled={(!caption.trim() && !media) || queued || savingDraft}
-        onPublish={() => publishFormRef.current?.requestSubmit()}
+        onPublish={() => triggerCreatorPublish(publishSubmitButtonRef.current, publishFormRef.current)}
         onSaveDraft={() => saveDraftButtonRef.current?.click()}
         onCancel={() => void nav({ to: "/" })}
         advancedEditor={mediaFiles.length > 0 || (media && mediaType?.startsWith("video/") && userPlan === "studio") ? (
@@ -1105,7 +1107,7 @@ const previewFilter =
             </select>
           </label>
           {uploadProgress !== null && <CreatorPublishProgress progress={uploadProgress} status={uploadStatus || "Publishing content..."} />}
-          <Button className="w-full bg-brand" disabled={!caption.trim() || queued || uploadProgress !== null}>
+          <Button ref={publishSubmitButtonRef} type="submit" className="w-full bg-brand" disabled={!caption.trim() || queued || uploadProgress !== null}>
             {queued ? "Already queued" : user ? "Publish" : "Sign in to publish"}
           </Button>
           <Button
