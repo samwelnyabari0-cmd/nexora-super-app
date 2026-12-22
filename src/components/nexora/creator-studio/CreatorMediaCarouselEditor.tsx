@@ -37,6 +37,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const [transition, setTransition] = useState<"Cut" | "Crossfade" | "Seam bridge">("Crossfade");
   const [duckMusic, setDuckMusic] = useState(tier !== "free");
   const [durations, setDurations] = useState<Record<string, number>>({});
+  const [adjustments, setAdjustments] = useState<Record<number, { brightness: number; contrast: number; saturation: number; warmth: number }>>({});
+  const [reviewGridOpen, setReviewGridOpen] = useState(true);
   const replaceInput = useRef<HTMLInputElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
   const scrollDeckTo = (index: number) => {
@@ -111,6 +113,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const point = p.focalPoints[active] ?? { x: 50, y: 50 };
   const frameRatio = p.frameRatios[active] ?? "original";
   const zoom = p.zooms[active] ?? 1;
+  const adjustment = adjustments[active] ?? { brightness: 100, contrast: 100, saturation: 100, warmth: 0 };
+  const previewFilter = `brightness(${adjustment.brightness}%) contrast(${adjustment.contrast}%) saturate(${adjustment.saturation}%) sepia(${adjustment.warmth / 200})`;
   const isVideo = file.type.startsWith("video/");
   const motionSlides = p.files.map((item, index) => ({ item, index })).filter(({ item }) => item.type.startsWith("video/"));
   const labelFor = (item: Blob) => item.type.startsWith("video/") ? "VID" : "IMG";
@@ -159,6 +163,18 @@ export function CreatorMediaCarouselEditor(p: Props) {
           </div>
         ))}
       </div>
+      <section data-testid="creator-forge-review-grid" aria-label="Selected content review grid" className="mb-2 rounded-xl border border-white/10 bg-black/25 p-2">
+        <div className="mb-2 flex items-center justify-between gap-2"><div><b className="text-[10px] text-white">Selected content · review & edit</b><p className="text-[8px] text-slate-400">Tap any tile to open it in the editor</p></div><button type="button" aria-expanded={reviewGridOpen} onClick={() => setReviewGridOpen((value) => !value)} className="rounded-lg border border-cyan-300/25 px-2 py-1 text-[8px] text-cyan-100">{reviewGridOpen ? "Hide grid" : "Show grid"}</button></div>
+        {reviewGridOpen && <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+          {p.files.map((item, index) => <button key={index} type="button" aria-label={`Review and edit selected content ${index + 1}`} aria-pressed={active === index} onClick={() => { setActive(index); scrollDeckTo(index); }} className={`relative aspect-square min-w-0 overflow-hidden rounded-lg border bg-slate-900 ${active === index ? "border-cyan-300 ring-2 ring-cyan-300/40" : "border-white/15"}`}>
+            {item.type.startsWith("video/") ? <video src={urls[index]} muted playsInline preload="metadata" className="h-full w-full object-cover" /> : <img src={urls[index]} alt={`Review item ${index + 1}`} className="h-full w-full object-cover" />}
+            <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-0.5 text-[7px] font-bold text-white">{index + 1}</span>
+            <span className="absolute right-1 top-1 rounded bg-black/75 px-1.5 py-0.5 text-[7px] font-bold text-cyan-100">{labelFor(item)}</span>
+            {p.coverIndex === index && <span className="absolute inset-x-0 bottom-0 bg-cyan-300 py-1 text-[7px] font-black text-slate-950">POST COVER</span>}
+            {active === index && <span className="absolute bottom-1 right-1 rounded-full bg-cyan-300 px-1.5 py-0.5 text-[7px] font-black text-slate-950">EDITING</span>}
+          </button>)}
+        </div>}
+      </section>
       <CreatorForgeTimeline files={p.files} activeIndex={active} onSelect={(index) => { setActive(index); scrollDeckTo(index); }} onMove={(index, delta) => { if (index === active) move(delta); }} />
       {motionSlides.length > 1 && <section data-testid="chrono-suite-timeline" aria-label="Chrono Suite multi-video timeline" className="mb-2 rounded-lg border border-violet-300/25 bg-violet-950/20 p-2">
         <div className="mb-1 flex items-center justify-between gap-2">
@@ -186,8 +202,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
       <div className="grid grid-cols-[minmax(76px,.62fr)_minmax(0,1.38fr)] items-start gap-2">
         <div data-testid="slide-preview-frame" className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-black" style={{ aspectRatio: ratioValue(frameRatio), maxHeight: 138 }}>
           {isVideo
-            ? <video src={url} controls muted playsInline className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")" }} />
-            : <img src={url} alt="Slide preview" className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")" }} />}
+            ? <video src={url} controls muted playsInline className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")", filter: previewFilter }} />
+            : <img src={url} alt="Slide preview" className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")", filter: previewFilter }} />}
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 top-1 flex justify-between"><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">TITLE SAFE</span><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">HUD RAIL</span></div>
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-1 bottom-1 flex justify-between"><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">AUDIO STEM CLEAR</span><span className="rounded bg-black/65 px-1.5 py-1 text-[7px] font-bold text-cyan-100">DOCK CLEARANCE</span></div>
         </div>
@@ -206,6 +222,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
           <label className="block text-[8px] text-slate-300">Vertical · {point.y}%
             <input aria-label="Vertical position" type="range" min="0" max="100" value={point.y} onChange={(event) => { const next = [...p.focalPoints]; next[active] = { ...point, y: Number(event.target.value) }; p.onFocalPointsChange(next); }} className="w-full" />
           </label>
+          <div className="rounded-lg border border-cyan-300/20 bg-cyan-300/[.04] p-2"><div className="mb-1 flex items-center justify-between"><b className="text-[9px] text-cyan-100">Crop & adjust</b><button type="button" onClick={() => { const nextFrames = [...p.frameRatios]; nextFrames[active] = "original"; p.onFrameRatiosChange(nextFrames); const nextPoints = [...p.focalPoints]; nextPoints[active] = { x: 50, y: 50 }; p.onFocalPointsChange(nextPoints); const nextZooms = [...p.zooms]; nextZooms[active] = 1; p.onZoomsChange(nextZooms); setAdjustments((current) => ({ ...current, [active]: { brightness: 100, contrast: 100, saturation: 100, warmth: 0 } })); }} className="text-[8px] text-cyan-200 underline">Reset</button></div><p className="text-[7px] text-slate-400">Crop ratio, position and zoom above; live image adjustments below.</p></div>
+          {([["Brightness","brightness",50,150,1],["Contrast","contrast",50,150,1],["Saturation","saturation",0,200,1],["Warmth","warmth",-100,100,1]] as const).map(([label, key, min, max, step]) => <label key={key} className="block text-[8px] text-slate-300">{label} · {adjustment[key]}{key === "warmth" ? "" : "%"}<input aria-label={label} type="range" min={min} max={max} step={step} value={adjustment[key]} onChange={(event) => setAdjustments((current) => ({ ...current, [active]: { ...adjustment, [key]: Number(event.target.value) } }))} className="w-full accent-cyan-300" /></label>)}
           <label className="block text-[8px] text-slate-300">Zoom · {zoom.toFixed(2)}×
             <input aria-label="Slide zoom" type="range" min="1" max="3" step="0.05" value={zoom} onChange={(event) => { const next = [...p.zooms]; next[active] = Number(event.target.value); p.onZoomsChange(next); }} className="w-full" />
           </label>
