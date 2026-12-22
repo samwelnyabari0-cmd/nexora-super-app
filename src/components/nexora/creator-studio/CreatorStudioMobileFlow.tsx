@@ -171,7 +171,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
       <main className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain p-3">
         <div className="flex shrink-0 items-center gap-1.5">
           <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-            {(["launch","lens","publish"] as Step[]).map((item,index)=><button key={item} type="button" onClick={()=>setStep(item)} className={"rounded-xl border px-1.5 py-1.5 text-[10px] font-semibold "+(step===item?"border-cyan-300/60 bg-cyan-300/10 text-cyan-200":"border-white/10 bg-white/[.03] text-slate-500")}>{String(index+1).padStart(2,"0")} · {item==="launch"?"Launch":item==="lens"?"Lens":"Publish"}{item!=="publish"&&<ArrowRight className="ml-1 inline h-3 w-3 opacity-70"/>}</button>)}
+            {(["launch","lens","publish"] as Step[]).map((item,index)=><button key={item} type="button" onClick={()=>setStep(item)} className={"rounded-xl border px-1.5 py-1.5 text-[10px] font-semibold "+(step===item?"border-cyan-300/60 bg-cyan-300/10 text-cyan-200":"border-white/10 bg-white/[.03] text-slate-500")}>{String(index+1).padStart(2,"0")} · {item==="launch"?"Launch":item==="lens"?"Lens":"Publish"}</button>)}
           </div>
         </div>
         <input ref={fileInput} type="file" accept={props.accept} multiple className="sr-only" aria-label="Add carousel slides" onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value="";if(files.length){if(step==="lens")props.onAppendFiles(files);else props.onUploadFiles(files);}}}/>
