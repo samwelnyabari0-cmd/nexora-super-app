@@ -95,7 +95,7 @@ export function sanitizeHub(value: unknown): HubData | null {
     ];
   });
   return {
-    modules: [...new Set([...arr(v.modules).filter(known), "bible" as ModuleId])],
+    modules: [...new Set(arr(v.modules).filter(known))],
     hidden: arr(v.hidden).filter(known),
     tasks,
     notes,
