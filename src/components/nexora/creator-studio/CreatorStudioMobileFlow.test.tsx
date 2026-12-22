@@ -331,4 +331,20 @@ describe("NEXORA Spatial Forge", () => {
     expect(container.querySelector("style")?.textContent).toContain("max-width:132px");
   });
 
+
+  it("keeps a compact review preview pinned above independently scrollable publish options", () => {
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
+    fireEvent.click(screen.getByRole("button", { name: /Continue to edit/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Review post/ }));
+    const pinned = screen.getByTestId("review-preview-fixed-header");
+    const scrollArea = screen.getByTestId("review-details-scroll");
+    expect(pinned.contains(screen.getByTestId("review-deck-viewport"))).toBe(true);
+    expect(scrollArea.contains(screen.getByText("Caption", { selector: "label" }))).toBe(true);
+    expect(scrollArea.contains(screen.getByText("Destination sync matrix"))).toBe(true);
+    const styles = container.querySelector("style")?.textContent ?? "";
+    expect(styles).toContain(".nx-publish-preview-fixed{flex:none");
+    expect(styles).toContain(".nx-publish-details-scroll{min-height:0;flex:1;overflow-y:auto");
+    expect(styles).toContain("max-height:26dvh");
+  });
+
 });
