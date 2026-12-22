@@ -116,7 +116,7 @@ describe("NEXORA Spatial Forge", () => {
 
 
   it("shows production-backed destinations and explicit unavailable delivery controls", () => {
-    render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
+    const { container } = render(<CreatorStudioMobileFlow {...(baseProps as any)} caption="A useful creator caption" />);
     fireEvent.click(screen.getByRole("button", { name: /Move selected content from Matrix to Lens/ }));
     fireEvent.click(screen.getByRole("button", { name: /Move to Publish Deck/ }));
     expect(screen.getByText(/Feed · profile post/)).toBeTruthy();
