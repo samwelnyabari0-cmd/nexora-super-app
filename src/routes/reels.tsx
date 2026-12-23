@@ -437,6 +437,7 @@ function Reels() {
 
         <section className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
           <div ref={feedRef} className="h-full min-h-0 snap-y snap-mandatory overflow-y-auto overscroll-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {feedMode === "following" && ordered.length === 0 && <div className="absolute inset-0 z-20 grid place-items-center bg-black/70 px-8 text-center text-sm text-white/75">Follow creators to see their Reels here.</div>}
             {ordered.map((item, index) => (
               <Fragment key={item.id}>
               <article data-reel-id={item.id} className="relative flex h-full min-h-full snap-start snap-always items-center justify-center overflow-hidden bg-[#05060c] lg:mx-auto lg:my-0 lg:aspect-[9/16] lg:h-full lg:min-h-0 lg:max-w-[min(100%,430px)] lg:rounded-[24px] lg:border lg:border-white/15 lg:shadow-[0_22px_60px_rgba(0,0,0,.72)]">
@@ -454,7 +455,7 @@ function Reels() {
                     autoPlay={activeReelId === item.id}
                     muted={isMuted}
                     showMuteButton={false}
-                    controls
+                    controls={false}
                     loop
                     preload={activeReelId === item.id ? "auto" : "none"}
                     onPlaybackError={(failedUrl) => {
@@ -526,7 +527,7 @@ function Reels() {
               {index === 4 && <SponsoredBoostReel />}
               </Fragment>
             ))}
-            {comedyVideos.map((video) => {
+            {feedMode !== "following" && comedyVideos.map((video) => {
               const reelId = "comedy:" + video.provider_id;
               const id = getYoutubeId(video.video_url);
               return (
@@ -537,7 +538,7 @@ function Reels() {
                 </article>
               );
             })}
-            {educationVideos.map((video) => {
+            {feedMode !== "following" && educationVideos.map((video) => {
               const reelId = "education:" + video.provider_id;
               const id = getYoutubeId(video.video_url);
               return (

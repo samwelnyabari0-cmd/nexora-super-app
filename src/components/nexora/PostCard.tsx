@@ -469,6 +469,11 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           {mediaSources.length > 1 && <div className="absolute bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white"><button type="button" aria-label="Previous carousel slide" disabled={activeSlide===0} onClick={()=>setActiveSlide((value)=>Math.max(0,value-1))}>‹</button><span>{activeSlide+1} / {mediaSources.length}</span><button type="button" aria-label="Next carousel slide" disabled={activeSlide>=mediaSources.length-1} onClick={()=>setActiveSlide((value)=>Math.min(mediaSources.length-1,value+1))}>›</button></div>}
           <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-20 h-[18px] w-[18px] rounded-tl-md border-l-2 border-t-2 border-cyan-300/80" />
           <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-20 h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/80" />
+          {post.kind === "short" ? (
+            <Link to="/reels" search={{ post: post.mediaPostId || post.id }} aria-label="Open Reel full screen" title="Open full-screen Reel" className="absolute right-3 top-3 z-40 grid h-9 w-9 place-items-center rounded-full border border-white/35 bg-black/45 text-white shadow-lg backdrop-blur-md"><Maximize2 className="h-4 w-4" /></Link>
+          ) : (
+            <Link to="/videos" search={{ post: post.mediaPostId || post.id, libraryFilter: "All" }} aria-label="Open video full screen" title="Open full-screen video" className="absolute right-3 top-3 z-40 grid h-9 w-9 place-items-center rounded-full border border-white/35 bg-black/45 text-white shadow-lg backdrop-blur-md"><Maximize2 className="h-4 w-4" /></Link>
+          )}
           {videoVisible ? (
             <NexoraVideoPlayer
               ref={videoRef}
