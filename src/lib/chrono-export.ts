@@ -46,15 +46,22 @@ function drawChronoMediaFrame(
   if (mask && mask.shape !== "rectangle") {
     context.beginPath();
     if (mask.inverted) context.rect(x, y, width, height);
-    if (mask.shape === "circle")
+    if (mask.shape === "circle") {
       context.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
-    else if (mask.shape === "rounded")
+    } else if (mask.shape === "rounded") {
       context.roundRect(x, y, width, height, Math.min(width, height) * 0.12);
-    else if (mask.shape === "diamond") {
-      context.moveTo(x + width / 2, y);
-      context.lineTo(x + width, y + height / 2);
-      context.lineTo(x + width / 2, y + height);
-      context.lineTo(x, y + height / 2);
+    } else {
+      const points: Record<string, Array<[number, number]>> = {
+        diamond: [[.5,0],[1,.5],[.5,1],[0,.5]],
+        triangle: [[.5,0],[1,1],[0,1]],
+        hexagon: [[.25,0],[.75,0],[1,.5],[.75,1],[.25,1],[0,.5]],
+        pentagon: [[.5,0],[1,.38],[.8,1],[.2,1],[0,.38]],
+        star: [[.5,0],[.61,.35],[1,.35],[.68,.57],[.79,1],[.5,.73],[.21,1],[.32,.57],[0,.35],[.39,.35]],
+        heart: [[.5,.96],[.08,.55],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.55]],
+      };
+      const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
+      context.moveTo(x + vertices[0][0] * width, y + vertices[0][1] * height);
+      vertices.slice(1).forEach(([px, py]) => context.lineTo(x + px * width, y + py * height));
       context.closePath();
     }
     context.clip(mask.inverted ? "evenodd" : "nonzero");
