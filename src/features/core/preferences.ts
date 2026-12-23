@@ -7,6 +7,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   reduceMotion: false,
   largeText: false,
   highContrast: false,
+  themeMode: "obsidian",
 };
 
 export function normalizePreferences(value: unknown): Preferences {
@@ -20,5 +21,6 @@ export function normalizePreferences(value: unknown): Preferences {
     reduceMotion: typeof settings.reduceMotion === "boolean" ? settings.reduceMotion : DEFAULT_PREFERENCES.reduceMotion,
     largeText: typeof settings.largeText === "boolean" ? settings.largeText : DEFAULT_PREFERENCES.largeText,
     highContrast: typeof settings.highContrast === "boolean" ? settings.highContrast : DEFAULT_PREFERENCES.highContrast,
+    themeMode: settings.themeMode === "light" || settings.themeMode === "highContrast" || settings.themeMode === "obsidian" ? settings.themeMode : DEFAULT_PREFERENCES.themeMode,
   };
 }
