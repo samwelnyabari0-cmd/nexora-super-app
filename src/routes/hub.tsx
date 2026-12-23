@@ -71,6 +71,7 @@ const input = "w-full rounded-xl border bg-background px-3 py-2 text-sm";
 type Update = (fn: (d: HubData) => HubData) => void;
 
 function HubPage() {
+  const confirm = useNexoraConfirm();
   const hub = useHub();
   const { data } = hub;
   const visible = data.modules.filter((m) => !data.hidden.includes(m));
