@@ -354,17 +354,6 @@ export default function ChronoWorkspace() {
   );
 
   useEffect(() => {
-    const compareVideo = compareVideoRef.current;
-    if (!compareVideo || selectedClip?.type !== "video" || !splitCompare) return;
-    if (Number.isFinite(compareVideo.duration) && Math.abs(compareVideo.currentTime - compareTime) > 0.18) {
-      try { compareVideo.currentTime = compareTime; } catch { /* metadata may still be loading */ }
-    }
-    compareVideo.playbackRate = selectedClip.speed ?? 1;
-    if (playing) void compareVideo.play().catch(() => undefined);
-    else compareVideo.pause();
-  }, [compareTime, playing, splitCompare, selectedClip?.id, selectedClip?.type, selectedClip?.speed]);
-
-  useEffect(() => {
     const video = previewVideoRef.current;
     if (!video || selectedClip?.type !== "video") return;
     const offset = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
@@ -382,7 +371,16 @@ export default function ChronoWorkspace() {
     } else {
       video.pause();
     }
-  }, [playing, playhead, selectedClip?.id, selectedClip?.start, selectedClip?.duration, selectedClip?.trim.start, selectedClip?.speed, selectedClip?.type]);
+    const compareVideo = compareVideoRef.current;
+    if (compareVideo && splitCompare && selectedClip.type === "video") {
+      if (Number.isFinite(compareVideo.duration) && Math.abs(compareVideo.currentTime - target) > 0.2) {
+        try { compareVideo.currentTime = target; } catch { /* metadata may still be loading */ }
+      }
+      compareVideo.playbackRate = selectedClip.speed ?? 1;
+      if (playing) void compareVideo.play().catch(() => undefined);
+      else compareVideo.pause();
+    }
+  }, [playing, playhead, splitCompare, selectedClip?.id, selectedClip?.start, selectedClip?.duration, selectedClip?.trim.start, selectedClip?.speed, selectedClip?.type]);
 
   useEffect(() => {
     if (!playing || !project) return;
