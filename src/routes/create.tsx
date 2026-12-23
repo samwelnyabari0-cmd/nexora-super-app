@@ -855,7 +855,7 @@ const previewFilter =
                 const posterSource = cover
                   ? new File([cover], "selected-cover", { type: cover.type || "image/jpeg" })
                   : ((mediaFiles[coverSlideIndex] ?? mediaFiles[0]) as File);
-                generatedPoster = await createMediaPoster(posterSource, 960);
+                generatedPoster = await createMediaPoster(posterSource, 480);
                 if (generatedPoster) setDominantColor(generatedPoster.dominantColor);
               } catch (posterError) {
                 console.warn("Automatic poster generation skipped:", posterError);

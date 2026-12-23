@@ -100,9 +100,9 @@ export function NexoraMediaThumbnail({
   if (!src || failed) {
     return (
       <div aria-label={alt} role="img" className={className}
-        style={{ ...style, background: `linear-gradient(145deg, ${fallbackColor || "#171827"}, #090b14)` }}
+        style={{ ...style, display: "flex", alignItems: "center", justifyContent: "center", padding: "10px", textAlign: "center", background: `linear-gradient(145deg, ${fallbackColor || "#141222"}, #090b14)` }}
       >
-        <span className="sr-only">{fallbackLabel}</span>
+        <span className="line-clamp-3 text-xs font-semibold leading-snug text-white/75">{fallbackLabel}</span>
       </div>
     );
   }
@@ -121,7 +121,10 @@ export function NexoraMediaThumbnail({
 }
 
 /** Warm visible-neighbour posters and at most two upcoming video metadata streams. */
-export function preloadNexoraMedia(items: Array<{ id: string; thumbnailSrc?: string; mediaSrc?: string; media_type?: string | null }>) {
+export function preloadNexoraMedia(
+  items: Array<{ id: string; thumbnailSrc?: string; mediaSrc?: string; media_type?: string | null }>,
+  options: { allowVideoPrefetch?: boolean } = {},
+) {
   if (typeof window === "undefined" || document.visibilityState === "hidden") return;
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
@@ -139,6 +142,8 @@ export function preloadNexoraMedia(items: Array<{ id: string; thumbnailSrc?: str
     image.decoding = "async";
     image.src = url;
   });
+
+  if (options.allowVideoPrefetch === false) return;
 
   items.filter((item) => item.mediaSrc && item.media_type?.startsWith("video/")).slice(0, MAX_WARM_VIDEOS).forEach((item) => {
     const url = item.mediaSrc!;

@@ -42,7 +42,12 @@ export type StrictMediaItem = {
   thumbnail_storage_key?: string | null;
   mediaSrc?: string;
   thumbnailSrc?: string;
+  poster_status?: "pending" | "ready" | "missing";
 };
+
+function isVideoAssetUrl(value: string | null | undefined): boolean {
+  return Boolean(value && /\\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(value));
+}
 
 async function resolveStorageUrl(
   value: string | null,
@@ -54,7 +59,14 @@ async function resolveStorageUrl(
   return resolvePostMediaAsset({ postId, asset, value, provider, storageKey, expiresIn: 3600 });
 }
 
-export function useStrictMediaItems(contentType: StrictFeedType, userId?: string, enabled = true) {
+export function useStrictMediaItems(
+  contentType: StrictFeedType,
+  userId?: string,
+  enabled = true,
+  options: { allowVideoPrefetch?: boolean; resolveMediaUrls?: boolean } = {},
+) {
+  const allowVideoPrefetch = options.allowVideoPrefetch ?? true;
+  const resolveMediaUrls = options.resolveMediaUrls ?? true;
   const [items, setItems] = useState<StrictMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -78,11 +90,6 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
       provider,
       asset === "media" ? item.media_storage_key : item.thumbnail_storage_key,
     );
-    // If a thumbnail was removed or its object is unavailable, use the
-    // canonical media asset rather than leaving a blank tile.
-    if (!freshUrl && asset === "thumbnail") {
-      freshUrl = await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key);
-    }
     if (!freshUrl || freshUrl === failedUrl) return;
     setItems((current) => current.map((entry) => entry.id !== item.id
       ? entry
@@ -164,6 +171,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
           ? row.media_url ?? undefined : undefined,
         thumbnailSrc: row.thumbnail_storage_provider !== "r2" && /^https?:\/\//i.test(row.thumbnail_url ?? "")
           ? row.thumbnail_url ?? undefined : undefined,
+        poster_status: (row.thumbnail_url && !isVideoAssetUrl(row.thumbnail_url)) || row.thumbnail_storage_key ? "pending" : "missing",
       }));
       if (!active) return;
       setItems(initialItems);
@@ -176,7 +184,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
             ? await resolveStorageUrl(item.thumbnail_url, item.id, "thumbnail", item.thumbnail_storage_provider, item.thumbnail_storage_key)
             : undefined);
           const needsMediaFallback = !thumbnailSrc && (item.media_url || item.media_storage_key);
-          const mediaSrc = item.mediaSrc || (needsMediaFallback
+          const mediaSrc = item.mediaSrc || (resolveMediaUrls && needsMediaFallback
             ? await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key)
             : undefined);
           return { id: item.id, thumbnailSrc, mediaSrc };
@@ -185,7 +193,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
         const byId = new Map(resolved.map((entry) => [entry.id, entry]));
         setItems((current) => current.map((item) => {
           const urls = byId.get(item.id);
-          return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc } : item;
+          return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc, poster_status: urls.thumbnailSrc ? "ready" : "missing" } : item;
         }));
       }
     })().catch(() => {
@@ -252,11 +260,11 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
   }, []);
 
   useEffect(() => {
-    if (enabled && items.length) preloadNexoraMedia(items);
-  }, [enabled, items]);
+    if (enabled && items.length) preloadNexoraMedia(items, { allowVideoPrefetch });
+  }, [enabled, items, allowVideoPrefetch]);
 
   useEffect(() => {
-    if (!enabled || userId || !items.length) return;
+    if (!enabled || !allowVideoPrefetch || userId || !items.length) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
     let active = true;
@@ -268,7 +276,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
       if (active) preloadNexoraMedia(warmed);
     });
     return () => { active = false; };
-  }, [enabled, userId, items, loadMediaUrl]);
+  }, [enabled, allowVideoPrefetch, userId, items, loadMediaUrl]);
 
   return { items, loading, error, refreshItemUrl, loadMediaUrl };
 }

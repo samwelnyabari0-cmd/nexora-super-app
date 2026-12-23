@@ -4,7 +4,7 @@ import { ArrowUpRight, Film, Search, Video, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useStrictMediaItems, type StrictMediaItem } from "@/components/nexora/StrictMediaFeed";
 import { Avatar } from "@/components/nexora/ui";
-import { NexoraMediaThumbnail, preloadNexoraMedia } from "@/components/nexora/NexoraMediaThumbnail";
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 
 export const Route = createFileRoute("/search")({
   head: () => ({ meta: [{ title: "Search — NEXORA" }, { name: "description", content: "Discover videos, Reels and creators on NEXORA." }] }),
@@ -17,8 +17,11 @@ function SearchPage() {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
   const [tab, setTab] = useState<"all" | "reels" | "videos">("all");
-  const { items: reels, loading: reelsLoading, error: reelsError, loadMediaUrl: loadReelUrl } = useStrictMediaItems("reel");
-  const { items: videos, loading: videosLoading, error: videosError, loadMediaUrl: loadVideoUrl } = useStrictMediaItems("video");
+  // Search is a poster-only surface: do not sign or prefetch MP4s until the
+  // destination player mounts after the user opens a tile.
+  const searchMediaOptions = { allowVideoPrefetch: false, resolveMediaUrls: false };
+  const { items: reels, loading: reelsLoading, error: reelsError } = useStrictMediaItems("reel", undefined, true, searchMediaOptions);
+  const { items: videos, loading: videosLoading, error: videosError } = useStrictMediaItems("video", undefined, true, searchMediaOptions);
   const [creators, setCreators] = useState<Creator[]>([]);
   const [creatorsLoading, setCreatorsLoading] = useState(false);
 
@@ -87,12 +90,14 @@ function SearchPage() {
           : <div className="grid grid-cols-3 auto-rows-[116px] gap-1 sm:auto-rows-[160px] sm:gap-1.5">
             {media.map((item, index) => {
               const isReel = item.content_type === "reel";
-              const preview = item.thumbnailSrc || (item.media_type?.startsWith("video/") ? "" : item.mediaSrc);
+              const thumbnail = item.thumbnailSrc && !/\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(item.thumbnailSrc)
+                ? item.thumbnailSrc : undefined;
+              const preview = thumbnail || (!item.media_type?.startsWith("video/") && item.mediaSrc ? item.mediaSrc : "");
               const tall = index % 7 === 1 || isReel;
-              return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`} onPointerDown={() => { const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection; if (connection?.saveData || connection?.effectiveType === "2g" || connection?.effectiveType === "slow-2g") return; const loader = isReel ? loadReelUrl : loadVideoUrl; if (item.mediaSrc) preloadNexoraMedia([item]); else void loader(item).then((mediaSrc) => { if (mediaSrc) preloadNexoraMedia([{ ...item, mediaSrc }]); }); }}>
-                {preview ? <NexoraMediaThumbnail src={preview} cacheKey={`media-poster:${(preview || "").split("?")[0]}`} alt={item.caption || "NEXORA video"} fallbackLabel={item.caption || "NEXORA video"} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center p-2 text-center text-[10px] text-white/60">{item.caption || "NEXORA video"}</div>}
+              return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`}>
+                {preview ? <NexoraMediaThumbnail src={preview} cacheKey={`media-poster:${preview.split("?")[0]}`} alt={item.caption || "NEXORA video"} fallbackLabel={item.caption || "Poster unavailable"} fallbackColor={item.dominant_color} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full flex-col items-center justify-center gap-2 bg-[#141222] p-3 text-center text-white/75"><span className="grid h-9 w-9 place-items-center rounded-full bg-white/10"><Film className="h-4 w-4" /></span><span className="line-clamp-3 text-[11px] font-semibold">{item.caption || "Video preview unavailable"}</span></div>}
                 <span className="absolute right-1.5 top-1.5 rounded-md bg-black/60 p-1 text-white">{isReel ? <Film className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}</span>
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-5 text-[9px] font-semibold text-white">{Number(item.view_count ?? 0).toLocaleString()} views</span>
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2 pb-1.5 pt-7 text-[9px] font-semibold text-white"><span className="mb-0.5 block line-clamp-2 text-[10px]">{item.caption || "NEXORA video"}</span>{Number(item.view_count ?? 0).toLocaleString()} views</span>
               </Link>;
             })}
           </div>}
