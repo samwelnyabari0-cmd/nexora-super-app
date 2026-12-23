@@ -163,11 +163,11 @@ function Home() {
 
   return (
     <div className="relative isolate mx-auto w-full max-w-[1600px] overflow-hidden">
-      <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-[8%] h-72 w-72 rounded-full bg-violet-500/15 blur-[110px]" />
-      <div aria-hidden="true" className="pointer-events-none absolute right-[12%] top-8 h-64 w-64 rounded-full bg-cyan-400/10 blur-[110px]" />
-      <div aria-hidden="true" className="pointer-events-none absolute bottom-0 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-rose-500/[0.07] blur-[120px]" />
+      <div aria-hidden="true" data-theme-decorative className="pointer-events-none absolute -top-24 left-[8%] h-72 w-72 rounded-full bg-violet-500/15 blur-[110px]" />
+      <div aria-hidden="true" data-theme-decorative className="pointer-events-none absolute right-[12%] top-8 h-64 w-64 rounded-full bg-cyan-400/10 blur-[110px]" />
+      <div aria-hidden="true" data-theme-decorative className="pointer-events-none absolute bottom-0 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-rose-500/[0.07] blur-[120px]" />
 
-      <header className="relative z-[1] mb-4 overflow-hidden rounded-[22px] border border-white/[0.09] bg-[linear-gradient(110deg,rgba(139,92,246,0.16),rgba(13,16,32,0.92)_48%,rgba(34,211,238,0.10))] px-4 py-4 shadow-[0_16px_50px_rgba(0,0,0,0.18)] backdrop-blur-2xl sm:px-5">
+      <header data-theme-surface className="relative z-[1] mb-4 overflow-hidden rounded-[22px] border px-4 py-4 shadow-sm backdrop-blur-2xl sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">NEXORA / HOME</p>
@@ -178,7 +178,7 @@ function Home() {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-bold text-emerald-300">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> Live feed
             </span>
-            <Button asChild size="sm" className="h-9 rounded-full bg-gradient-to-r from-violet-600 via-fuchsia-500 to-cyan-500 px-4 text-xs font-bold text-white shadow-[0_0_18px_rgba(139,92,246,0.28)]">
+            <Button asChild size="sm" className="h-9 rounded-full bg-primary px-4 text-xs font-bold text-primary-foreground shadow-sm">
               <Link to="/create">＋ Create</Link>
             </Button>
           </div>
@@ -187,7 +187,7 @@ function Home() {
 
       <div className="relative z-[1] grid min-w-0 gap-4 lg:grid-cols-[250px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_310px]">
         <aside className="hidden min-w-0 space-y-3 lg:block">
-          <section className="rounded-[18px] border border-white/[0.09] bg-[rgba(15,18,34,0.78)] p-3 shadow-lg backdrop-blur-xl">
+          <section data-theme-surface className="rounded-[18px] border p-3 shadow-lg backdrop-blur-xl">
             <div className="mb-3 flex items-center justify-between">
               <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Discover people</p>
               <Link to="/explore" className="text-[11px] font-bold text-cyan-300">View all</Link>
@@ -203,14 +203,14 @@ function Home() {
             <div className="space-y-1">
               {feedFilters.map((item) => (
                 <button key={item} type="button" onClick={() => setFilter(item)} aria-pressed={filter === item}
-                  className={"flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition " + (filter === item ? "border-cyan-300/35 bg-gradient-to-r from-violet-500/20 to-cyan-400/10 text-white" : "border-transparent text-slate-400 hover:border-white/10 hover:bg-white/[0.04] hover:text-white")}>
+                  className={"flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition " + (filter === item ? "border-primary bg-primary/10 text-foreground" : "border-transparent text-muted-foreground hover:border-border hover:bg-muted")}>
                   <span>{item}</span>{filter === item && <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />}
                 </button>
               ))}
             </div>
           </section>
 
-          <section className="rounded-[18px] border border-cyan-300/20 bg-[linear-gradient(145deg,rgba(139,92,246,0.20),rgba(15,18,34,0.92)_58%,rgba(34,211,238,0.12))] p-4">
+          <section data-theme-surface className="rounded-[18px] border p-4">
             <div className="mb-2 flex items-center gap-2 text-cyan-200"><Compass className="h-4 w-4" /><p className="text-[10px] font-extrabold uppercase tracking-[0.16em]">Explore Nexora</p></div>
             <p className="text-sm font-bold text-white">One place. Every signal.</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-400">Find creators, communities and conversations worth following.</p>
@@ -218,9 +218,9 @@ function Home() {
           </section>
         </aside>
 
-        <section className="min-w-0 overflow-hidden rounded-[20px] border border-white/[0.09] bg-[rgba(10,12,24,0.58)] shadow-[0_18px_55px_rgba(0,0,0,0.18)] backdrop-blur-xl">
+        <section data-theme-surface className="min-w-0 overflow-hidden rounded-[20px] border shadow-sm backdrop-blur-xl">
           <CreatorDiscoveryRail people={people} loading={peopleLoading} currentUserId={user?.id} />
-          <div className="border-b border-white/[0.08] bg-[rgba(13,16,32,0.72)] p-3 backdrop-blur-xl sm:p-4">
+          <div className="border-b border-border bg-card p-3 backdrop-blur-xl sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-extrabold tracking-tight text-white">Your feed</h2>
@@ -233,10 +233,10 @@ function Home() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 rounded-xl border border-white/[0.10] bg-[#070811]/75 px-3 py-2.5 transition focus-within:border-cyan-300/60">
+            <label data-theme-surface className="flex items-center gap-2 rounded-xl border px-3 py-2.5 transition focus-within:border-primary">
               <Search className="h-4 w-4 shrink-0 text-slate-500" />
               <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search posts, people, places or tags…" aria-label="Search Home feed"
-                className="min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-slate-500" />
+                className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground" />
               {searchQuery && <button type="button" onClick={() => setSearchQuery("")} className="text-[11px] font-semibold text-cyan-300">Clear</button>}
             </label>
 
@@ -246,7 +246,7 @@ function Home() {
                   <Chip key={item} active={filter === item} onClick={() => setFilter(item)}>{item}</Chip>
                 ))}
               </div>
-              <label className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#0d1020] px-2 py-1.5 text-[11px] text-slate-300">
+              <label data-theme-surface className="flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] text-foreground">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-cyan-300" />
                 <span className="sr-only">Sort feed</span>
                 <select aria-label="Sort feed" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "recommended" | "latest")} className="max-w-[92px] bg-transparent text-[11px] font-semibold outline-none">
