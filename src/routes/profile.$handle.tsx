@@ -25,6 +25,7 @@ import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader
 import { ProfileHighlightsRow } from "@/components/nexora/ProfileHighlightsRow";
 import { ProfileChannelPill } from "@/components/nexora/ProfileChannelPill";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { useSession } from "@/lib/session";
@@ -134,6 +135,7 @@ function PublicProfile({
   profileId?: string;
   requestedPostId: string;
 }) {
+  const confirm = useNexoraConfirm();
   const navigate = useNavigate();
   const { user } = useSession();
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
@@ -797,7 +799,7 @@ if (loading) {
   }
 
   async function deleteProfilePost(postId: string) {
-    if (!user?.id || !window.confirm("Delete this post permanently? This cannot be undone.")) return;
+    if (!user?.id || !(await confirm({ title: "Delete this post permanently?", description: "This permanently removes the post from this profile. This action cannot be undone.", confirmLabel: "Delete post" }))) return;
     const { error: deleteError } = await (supabase as any)
       .from("user_media_posts")
       .delete()
