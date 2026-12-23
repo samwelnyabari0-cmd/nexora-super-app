@@ -110,7 +110,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         }
       })
       .catch((error) => props.onCaptureError(error instanceof Error ? error.message : "Could not return edited media."));
-  }, [props.userId, props.onAppendFiles, props.onCaptureError, props.onCoverChange, props.onReplaceMediaFile]);
+  }, [props.userId, props.onAppendFiles, props.onCaptureError, props.onCoverChange, props.onReplaceMediaFile, props.onRemoveDraft]);
 
   const openChrono = async (slot: "cover" | "track" = "track") => {
     if (!props.userId || (slot === "cover" ? !props.cover : !props.media)) {
