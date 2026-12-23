@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Archive, ArrowDown, ArrowUp, Copy, FileArchive, Pencil, Save, Trash2, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { getContentDeletionEligibility, type PublicationStatus } from "./creatorContent";
@@ -12,6 +13,7 @@ type Resource = { id: string; course_id: string; resource_name: string; file_typ
 type Props = { lessons: Lesson[]; resources: Resource[]; filter: "all" | PublicationStatus; activeTab: "lessons" | "resources"; courseNames: Map<string, string>; onChanged: () => Promise<void> };
 
 export function CreatorChildContentManager({ lessons, resources, filter, activeTab, courseNames, onChanged }: Props) {
+  const confirm = useNexoraConfirm();
   const visibleLessons = lessons.filter((item) => filter === "all" || item.publication_status === filter);
   const visibleResources = resources.filter((item) => filter === "all" || item.publication_status === filter);
   const [busy, setBusy] = useState<string | null>(null);
@@ -138,7 +140,7 @@ export function CreatorChildContentManager({ lessons, resources, filter, activeT
       return;
     }
     const title = kind === "lesson" ? (item as Lesson).title : (item as Resource).resource_name;
-    if (!window.confirm(`Permanently delete "${title}"? This cannot be undone.`)) return;
+    if (!(await confirm({ title: `Permanently delete “${title}”?`, description: "This permanently removes this lesson or resource. This action cannot be undone.", confirmLabel: "Delete permanently" }))) return;
     setBusy(item.id);
     try {
       const table = kind === "lesson" ? "edu_lessons" : "edu_resources";
