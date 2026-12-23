@@ -32,7 +32,7 @@ async function loadChapter(version: "kjv" | "web", book: Book, chapter: number) 
 }
 async function loadPopular(version: "kjv" | "web", ref: string) {
   const key = `${BIBLE_CACHE_PREFIX}${version}_ref_${ref}`;
-  const data = await cachedJson<{ text?: string }>(key, `https://bible-api.com/${encodeURIComponent(ref.replace(/^Psalms\\s/, "Psalm "))}?translation=${version}`);
+  const data = await cachedJson<{ text?: string }>(key, `https://bible-api.com/${encodeURIComponent(ref.replace(/^Psalms\s/, "Psalm "))}?translation=${version}`);
   return (data.text ?? "").trim();
 }
 type Highlight = "cyan" | "amber" | "violet";
@@ -100,7 +100,8 @@ export function NexoraBible() {
 
   useEffect(() => {
     let active = true;
-    setBibStatus("Loading KJV" + (parallel ? " + WEB" : "") + "…");\n    setLoadedRows([]);
+    setBibStatus("Loading KJV" + (parallel ? " + WEB" : "") + "…");
+    setLoadedRows([]);
     const run = async () => {
       try {
         let next: VerseRow[];
@@ -108,7 +109,7 @@ export function NexoraBible() {
           const refs = CATALOG.Popular.refs;
           const pairs = await Promise.all(refs.map(async (ref) => {
             const [kjv, web] = await Promise.all([loadPopular("kjv", ref), parallel ? loadPopular("web", ref) : Promise.resolve("")]);
-            const match = /^(John|Psalms|Proverbs|Revelation)\\s+(\\d+):(\\d+)/.exec(ref);
+            const match = /^(John|Psalms|Proverbs|Revelation)\s+(\d+):(\d+)/.exec(ref);
             return { book: (match?.[1] ?? "John") as Book, chapter: Number(match?.[2] ?? 1), n: Number(match?.[3] ?? 1), kjv, web };
           }));
           next = pairs;
@@ -182,14 +183,16 @@ export function NexoraBible() {
 
       <div className="relative z-10 flex shrink-0 items-center gap-1.5 border-b border-white/10 bg-slate-950/50 p-2">
         <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5"><Search className="h-3.5 w-3.5 shrink-0 text-[var(--bible-cyan)]" /><input aria-label="Search verses" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search verses..." className="w-full min-w-0 bg-transparent py-1.5 text-[10px] outline-none placeholder:text-slate-500" /></label>
-        <span aria-live="polite" className="sr-only">{bibStatus}</span>\n        <button type="button" aria-label={parallel ? "Single translation" : "Parallel translations"} aria-pressed={parallel} onClick={() => setParallel((value) => !value)} className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">KJV|WEB</button>
+        <span aria-live="polite" className="sr-only">{bibStatus}</span>
+        <button type="button" aria-label={parallel ? "Single translation" : "Parallel translations"} aria-pressed={parallel} onClick={() => setParallel((value) => !value)} className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">KJV|WEB</button>
         <button type="button" aria-label={focus ? "Study mode" : "Clean reading mode"} aria-pressed={focus} onClick={() => { setFocus((value) => !value); markRead(); }} className="shrink-0 rounded-full border border-[var(--bible-cyan)]/40 bg-[var(--bible-cyan)]/10 px-2 py-1.5 text-[9px] font-bold text-[var(--bible-cyan)]"><span className="mr-1">◌</span>{focus ? "Clean" : "Focus"} <span className="ml-1 text-emerald-300">{state.streak}/7</span></button>
         <button type="button" aria-pressed={onlyVault} onClick={() => setOnlyVault((value) => !value)} className={`shrink-0 rounded-full border px-2 py-1.5 text-[9px] font-bold ${onlyVault ? "border-amber-300/50 bg-amber-300/10 text-amber-200" : "border-white/10 bg-white/5 text-slate-300"}`}><Bookmark className="inline h-3 w-3" /></button>
         <button type="button" onClick={cycleTheme} aria-label="Change reading theme" className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">◐</button>
       </div>
 
       <main data-testid="bible-verse-list" className="relative z-0 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:thin]">
-        <div className="sticky top-0 z-10 -mx-0.5 rounded-lg border border-white/10 bg-slate-950/90 px-2 py-1 text-[9px] text-slate-400">{bibStatus}</div>\n        {rows.length ? rows.map((verse) => {
+        <div className="sticky top-0 z-10 -mx-0.5 rounded-lg border border-white/10 bg-slate-950/90 px-2 py-1 text-[9px] text-slate-400">{bibStatus}</div>
+        {rows.length ? rows.map((verse) => {
           const key = `${verse.book}:${verse.chapter}:${verse.n}`, highlight = state.highlights[key], saved = state.vault.includes(key), isExpanded = expanded === key;
           return <article key={key} className={`rounded-xl border border-white/10 bg-[#0d1226]/90 p-2.5 shadow-lg ${highlight === "cyan" ? "border-l-[3px] border-l-[var(--bible-cyan)] bg-cyan-400/[0.07]" : highlight === "amber" ? "border-l-[3px] border-l-[var(--bible-amber)] bg-amber-400/[0.07]" : highlight === "violet" ? "border-l-[3px] border-l-[var(--bible-violet)] bg-violet-400/[0.09]" : ""}`}>
             <div className="flex items-center justify-between gap-2 text-[10px] font-black text-[var(--bible-cyan)]"><button type="button" aria-label={`Show cross references for ${verse.book} ${verse.chapter}:${verse.n}`} aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : key)}>{verse.book} {verse.chapter}:{verse.n} <span className="ml-1 text-slate-500">⌄</span></button>{saved && <span className="text-amber-300">★ VAULT</span>}</div>
