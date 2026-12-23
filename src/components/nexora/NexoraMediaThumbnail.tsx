@@ -117,7 +117,7 @@ export function NexoraMediaThumbnail({
   if (!src || failed) {
     return (
       <div aria-label={alt} role="img" className={className}
-        style={{ ...style, background: `linear-gradient(145deg, ${fallbackColor || "#141222"}, #090b14)` }}
+        style={{ ...style, display: "grid", placeItems: "center", background: `linear-gradient(145deg, ${fallbackColor || "#141222"}, #090b14)` }}
       >
         <span className="line-clamp-3 max-w-[90%] px-2 text-center text-[10px] font-semibold leading-snug text-white/75">{fallbackLabel}</span>
       </div>
