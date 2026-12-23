@@ -411,17 +411,17 @@ function Videos() {
   if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={handleBackFromVideo} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
 
   if (active) return (
-    <main className={`mx-auto w-full space-y-4 rounded-[24px] border border-white/[0.08] bg-[radial-gradient(ellipse_at_10%_0%,rgba(124,58,237,0.16),transparent_42%),radial-gradient(ellipse_at_90%_5%,rgba(6,182,212,0.12),transparent_38%),#080a12] p-3 text-slate-100 shadow-[0_20px_70px_rgba(0,0,0,0.28)] sm:p-4 ${theaterMode ? "max-w-[1120px]" : "max-w-[1600px]"}`}>
+    <main className="fixed inset-0 z-[60] h-[100dvh] w-full overflow-y-auto bg-[#080a12] p-0 text-slate-100 shadow-none">
       <AutoCommuteDownloader userId={user?.id} likedIds={liked} items={items} triggerId={playingVideoId} contentType="video" loadMediaUrl={loadMediaUrl} />
-      <header className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.09] bg-[rgba(12,14,27,0.86)] px-3 py-2.5 backdrop-blur-xl">
+      <header className="absolute inset-x-0 top-0 z-50 flex h-14 items-center justify-between gap-3 bg-gradient-to-b from-black/80 to-black/25 px-3 py-2.5 backdrop-blur-sm">
         <button onClick={handleBackFromVideo} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-sm font-semibold text-slate-200 hover:border-cyan-400/50"><ArrowLeft className="h-4 w-4" /> Videos</button>
         <Link to="/videos" className="text-xs font-black tracking-[0.18em] text-white sm:text-sm">NEXORA <span className="bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent">VIDEOS</span></Link>
         <span className="hidden items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1.5 text-[10px] font-bold text-emerald-300 sm:inline-flex"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" /> NOW PLAYING</span>
       </header>
-      <div className={`grid gap-4 ${theaterMode ? "grid-cols-1" : "xl:grid-cols-[minmax(0,1fr)_336px]"}`}>
+      <div className={`grid gap-4 px-0 pb-6 pt-14 sm:px-3 ${theaterMode ? "grid-cols-1" : "xl:grid-cols-[minmax(0,1fr)_336px]"}`}>
         <section className="min-w-0 space-y-4">
-          <div className="overflow-hidden rounded-[20px] border border-white/10 bg-[#05060c] shadow-[0_18px_55px_rgba(0,0,0,0.48)]">
-            <div className="relative aspect-video max-h-[52dvh] min-h-[190px] bg-black" tabIndex={0} onKeyDown={handlePlayerKeyDown} aria-label="Video player. Keyboard shortcuts: Space or K play and pause, J and L seek, M mute, F fullscreen.">
+          <div className="overflow-hidden rounded-none border-0 bg-[#05060c] shadow-none sm:rounded-[18px] sm:border sm:border-white/10 sm:shadow-[0_18px_55px_rgba(0,0,0,0.48)]">
+            <div className="relative h-[min(68dvh,760px)] min-h-[300px] bg-black sm:h-[min(74dvh,820px)]" tabIndex={0} onKeyDown={handlePlayerKeyDown} aria-label="Video player. Keyboard shortcuts: Space or K play and pause, J and L seek, M mute, F fullscreen.">
               <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-10 h-4 w-4 border-l-2 border-t-2 border-cyan-300/70" />
               <span aria-hidden="true" className="pointer-events-none absolute right-2 top-2 z-10 h-4 w-4 border-r-2 border-t-2 border-cyan-300/70" />
               <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-2 z-10 h-4 w-4 border-b-2 border-l-2 border-cyan-300/70" />
