@@ -673,7 +673,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={cn(
           "nx-app-page min-w-0 w-full max-w-none overflow-x-clip",
           (isCreatorForge || isChronoStudio)
-            ? "h-[calc(100dvh-var(--app-dock-h))] overflow-hidden p-0"
+            ? "h-[100dvh] overflow-hidden p-0"
             : isAuthRoute
               ? "overflow-visible p-0"
               : activeConversation
@@ -685,7 +685,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     : (path === "/wallet" || path === "/explore" || path === "/search")
                       ? "h-[calc(100dvh-3.5rem)] overflow-hidden p-0"
                       : isProfileHub
-                        ? "h-[100dvh] overflow-hidden p-0"
+                        ? "h-[calc(100dvh-var(--app-dock-h))] overflow-hidden p-0"
                         : isPublicProfile
                           ? "px-0 pb-28 pt-0 md:pb-12"
                           : "px-3 pb-28 pt-3 md:px-5 md:pb-12",
