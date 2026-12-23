@@ -150,7 +150,9 @@ export async function createMediaPoster(
     const sampleCanvas = document.createElement("canvas");
     sampleCanvas.width = 24;
     sampleCanvas.height = 24;
-    const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
+    const sampleContext = sampleCanvas.getContext("2d", {
+      willReadFrequently: true,
+    });
     if (!sampleContext) return null;
     sampleContext.drawImage(source, 0, 0, 24, 24);
     const pixels = sampleContext.getImageData(0, 0, 24, 24).data;
@@ -164,7 +166,10 @@ export async function createMediaPoster(
         : await new Promise<Blob | null>((resolve) =>
             canvas.toBlob(resolve, "image/jpeg", 0.78),
           );
-    if (!outputBlob || !["image/webp", "image/jpeg"].includes(outputBlob.type)) {
+    if (
+      !outputBlob ||
+      !["image/webp", "image/jpeg"].includes(outputBlob.type)
+    ) {
       return null;
     }
     return {
