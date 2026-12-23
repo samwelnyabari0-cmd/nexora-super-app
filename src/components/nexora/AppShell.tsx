@@ -549,6 +549,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom nav */}
       {!isAuthRoute && !activeConversation && !isProfileHub && !isCreatorForge && !isChronoStudio && <nav
+        ref={mobileDockRef}
         aria-label="Main"
         className={cn(isMessagesInbox ? "fixed inset-x-0 bottom-0 z-40 grid h-[70px] grid-cols-7 items-center border-t border-violet-400/20 bg-[#0d0a1a]/[0.97] px-1 pb-[calc(env(safe-area-inset-bottom)+6px)] pt-0 backdrop-blur-2xl md:hidden" : "glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
       >
