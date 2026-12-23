@@ -132,7 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("orientationchange", measureDock);
       root.style.setProperty("--app-dock-h", "0px");
     };
-  }, [isAuthRoute, activeConversation, isProfileHub, isCreatorForge, isChronoStudio, keyboardOpen, isMessagesInbox]);
+  }, [isAuthRoute, activeConversation, isProfileHub, isCreatorForge, isChronoStudio, isMessagesInbox]);
 
   // App-wide media lifecycle: pause videos when they scroll out of view,
   // the route changes, or the app is backgrounded/closed.
