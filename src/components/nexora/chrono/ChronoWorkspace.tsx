@@ -49,6 +49,7 @@ import {
   getChronoClipRenderState,
   getChronoAudioEqValues,
   getChronoMaskClipPath,
+  getChronoMaskImage,
 } from "@/lib/chrono-render";
 import {
   decodeChronoAudio,
@@ -1446,6 +1447,8 @@ export default function ChronoWorkspace() {
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
+                  maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
+                  WebkitMaskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -1473,6 +1476,8 @@ export default function ChronoWorkspace() {
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
+                  maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
+                  WebkitMaskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -1508,6 +1513,8 @@ export default function ChronoWorkspace() {
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
+                  maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
+                  WebkitMaskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -1540,6 +1547,8 @@ export default function ChronoWorkspace() {
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
+                  maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
+                  WebkitMaskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -2911,6 +2920,22 @@ export default function ChronoWorkspace() {
                       })
                     }
                   />
+                </label>
+                <label className="chrono-dock-check">
+                  <input
+                    type="checkbox"
+                    checked={selectedClip.mask?.inverted ?? false}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        mask: {
+                          shape: selectedClip.mask?.shape ?? "rectangle",
+                          feather: selectedClip.mask?.feather ?? 0,
+                          inverted: event.target.checked,
+                        },
+                      })
+                    }
+                  />
+                  Invert mask
                 </label>
                 <label>
                   Feather

@@ -133,5 +133,9 @@ describe("advanced Chrono effects", () => {
     const { getChronoMaskClipPath } = await import("./chrono-render");
     expect(getChronoMaskClipPath({ shape: "circle" })).toContain("ellipse");
     expect(getChronoMaskClipPath({ shape: "rectangle" })).toBeUndefined();
+    expect(getChronoMaskClipPath({ shape: "circle", inverted: true })).toBeUndefined();
+    const { getChronoMaskImage } = await import("./chrono-render");
+    expect(getChronoMaskImage({ shape: "circle", inverted: true, feather: 20 })).toContain("data:image/svg+xml");
+    expect(getChronoMaskImage({ shape: "diamond", inverted: false, feather: 0 })).toContain("polygon");
   });
 });

@@ -147,11 +147,29 @@ export function getChronoMaskClipPath(mask?: {
   shape: string;
   inverted?: boolean;
 }): string | undefined {
-  if (!mask || mask.shape === "rectangle") return undefined;
+  if (!mask || mask.shape === "rectangle" || mask.inverted) return undefined;
   const paths: Record<string, string> = {
     rounded: "inset(0 round 12%)",
     circle: "ellipse(48% 48% at 50% 50%)",
     diamond: "polygon(50% 0%,100% 50%,50% 100%,0% 50%)",
   };
   return paths[mask.shape];
+}
+
+export function getChronoMaskImage(mask?: {
+  shape: string;
+  inverted?: boolean;
+  feather?: number;
+}): string | undefined {
+  if (!mask || mask.shape === "rectangle") return undefined;
+  const shape = mask.shape === "circle"
+    ? '<ellipse cx="50" cy="50" rx="48" ry="48"/>'
+    : mask.shape === "diamond"
+      ? '<polygon points="50,2 98,50 50,98 2,50"/>'
+      : '<rect x="1" y="1" width="98" height="98" rx="12"/>';
+  const blur = Math.max(0, Math.min(50, mask.feather ?? 0)) / 5;
+  const outer = mask.inverted ? "#fff" : "#000";
+  const inner = mask.inverted ? "#000" : "#fff";
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><filter id="f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + blur + '"/></filter></defs><rect width="100" height="100" fill="' + outer + '"/><g fill="' + inner + '"' + (blur ? ' filter="url(#f)"' : '') + '>' + shape + '</g></svg>';
+  return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 }
