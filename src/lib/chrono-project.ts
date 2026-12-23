@@ -339,7 +339,7 @@ export function decodeChronoProject(serialized: string): ChronoProject {
       }
       if (clip.mask) {
         if (
-          !["rectangle", "rounded", "circle", "diamond"].includes(clip.mask.shape) ||
+          !["rectangle", "rounded", "circle", "diamond", "triangle", "hexagon", "pentagon", "star", "heart"].includes(clip.mask.shape) ||
           !Number.isFinite(clip.mask.feather) ||
           clip.mask.feather < 0 ||
           clip.mask.feather > 50
@@ -387,6 +387,29 @@ export function decodeChronoProject(serialized: string): ChronoProject {
     }
   }
   return value as ChronoProject;
+}
+
+export function chooseChronoProjectForResume(
+  ownerId: string,
+  localProjects: ChronoProject[],
+  cloudProjects: ChronoProject[],
+  activeProjectId?: string | null,
+): ChronoProject | null {
+  const newestById = new Map<string, ChronoProject>();
+  for (const candidate of [...localProjects, ...cloudProjects]) {
+    if (candidate.ownerId !== ownerId) continue;
+    const previous = newestById.get(candidate.id);
+    if (!previous || candidate.updatedAt >= previous.updatedAt) {
+      newestById.set(candidate.id, candidate);
+    }
+  }
+  if (activeProjectId) {
+    const active = newestById.get(activeProjectId);
+    if (active) return active;
+  }
+  return [...newestById.values()].sort(
+    (a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt,
+  )[0] ?? null;
 }
 
 export function encodeChronoProject(project: ChronoProject): string {
