@@ -434,8 +434,7 @@ function Reels() {
           <section className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-2xl border border-white/10 bg-slate-950/65 p-3 backdrop-blur-xl">
             <div className="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-[.12em] text-slate-400"><span>Up next</span><span className="text-cyan-300">Live feed</span></div>
             <div className="min-h-0 space-y-1.5 overflow-y-auto pr-1">
-              {feedMode === "following" && ordered.length === 0 && <div className="absolute inset-0 z-20 grid place-items-center bg-black/70 px-8 text-center text-sm text-white/75">Follow creators to see their Reels here.</div>}
-            {ordered.map((item, index) => (
+              {ordered.map((item, index) => (
                 <button key={item.id} type="button" onClick={() => scrollToReel(item.id)} className={`flex w-full items-center gap-2 rounded-xl border p-2 text-left transition ${activeReelId === item.id ? "border-violet-400/70 bg-violet-500/15" : "border-white/5 bg-white/[.025] hover:border-cyan-400/40"}`}>
                   <span className="grid h-10 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-violet-600/50 to-cyan-500/30 text-[10px] font-black">{String(index + 1).padStart(2, "0")}</span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold">{item.caption || "NEXORA Reel"}</span><span className="block text-[10px] text-slate-500">{formatRelativeTime(item.created_at)}</span></span>
@@ -449,6 +448,7 @@ function Reels() {
 
         <section className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
           <div ref={feedRef} className="h-full min-h-0 snap-y snap-mandatory overflow-y-auto overscroll-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {feedMode === "following" && ordered.length === 0 && <div className="absolute inset-0 z-20 grid place-items-center bg-black/70 px-8 text-center text-sm text-white/75">Follow creators to see their Reels here.</div>}
             {ordered.map((item, index) => (
               <Fragment key={item.id}>
               <article data-reel-id={item.id} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-[#05060c]">
