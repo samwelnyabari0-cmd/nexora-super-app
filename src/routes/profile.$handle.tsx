@@ -8,7 +8,6 @@ import {
   LockKeyhole,
   MessageCircle,
   MoreHorizontal,
-  Search,
   Share2,
   Video,
   Pin,
@@ -851,9 +850,6 @@ if (loading) {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-        <Link to="/search" aria-label="Search videos and creators" className="grid h-9 w-9 place-items-center rounded-full hover:bg-slate-800">
-          <Search className="h-5 w-5" />
-        </Link>
         <details className="group relative">
           <summary
             aria-label="Profile menu"
