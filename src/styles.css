@@ -593,7 +593,7 @@ html[data-nx-theme] :is(
 
 
 /* Edge-to-edge mini-app workspace: remove nested Hub chrome on every mini-app. */
-.nexora-miniapp-page { width:100%; max-width:none; min-width:0; margin:0; padding:0; }
+.nexora-miniapp-page { width:100%; height:100%; max-width:none; min-width:0; min-height:0; margin:0; padding:0; overflow-y:auto; overscroll-behavior:contain; }
 .nexora-miniapp-topbar { background:rgba(7,11,24,.97); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
 .nx-bible-reader { border-radius:0 !important; border-width:0 !important; box-shadow:none !important; }
 .nx-bible-reader [data-testid="bible-compact-header"] { background:rgba(7,11,24,.98); }
