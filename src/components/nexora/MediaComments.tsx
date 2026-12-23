@@ -113,13 +113,13 @@ export function MediaComments({
 
   const content = (
     <section aria-label="Comments" className={variant === "sheet"
-      ? "flex max-h-[78svh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-zinc-950 text-white shadow-2xl"
+      ? "flex h-[min(88dvh,760px)] max-h-[calc(100dvh-env(safe-area-inset-top)-12px)] min-h-[360px] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-[#090a12] text-white shadow-2xl"
       : "flex max-h-[min(70vh,560px)] min-h-64 flex-col overflow-hidden rounded-xl border bg-card"}>
       <header className="flex items-center justify-between border-b p-4">
         <div className="flex items-center gap-2 font-semibold"><MessageCircle className="h-5 w-5" /> Comments <span className="text-xs font-normal text-muted-foreground">{comments.length}</span></div>
         <button type="button" onClick={onClose} aria-label="Close comments" className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted/20"><X className="h-5 w-5" /></button>
       </header>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         {loading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading comments…</p>
           : comments.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">No comments yet. Start the conversation.</p>
           : comments.map((comment) => {
@@ -138,12 +138,12 @@ export function MediaComments({
           })}
       </div>
       {timestamp !== null && <div className="flex items-center justify-between border-t border-white/10 px-3 pt-2 text-[10px] text-cyan-200"><span>Chapter anchor · {Math.floor(timestamp / 60)}:{String(Math.floor(timestamp % 60)).padStart(2, "0")}</span><button type="button" onClick={() => setTimestamp(null)} className="text-slate-400">Remove</button></div>}
-      <form onSubmit={submitComment} className="flex items-center gap-2 border-t p-3">
+      <form onSubmit={submitComment} className="sticky bottom-0 z-10 flex shrink-0 items-center gap-2 border-t border-white/10 bg-[#090a12] p-3 pb-[max(env(safe-area-inset-bottom),12px)] shadow-[0_-10px_24px_rgba(0,0,0,0.24)]">
         <label className="sr-only" htmlFor={`media-comment-${postId}`}>Write a comment</label>
         <input id={`media-comment-${postId}`} value={draft} onChange={(event) => setDraft(event.target.value)}
           placeholder={user ? "Add a comment…" : "Sign in to comment…"}
-          className="min-w-0 flex-1 rounded-full border bg-background px-4 py-2.5 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary" maxLength={2000} />
-        <button type="submit" disabled={!draft.trim() || sending} aria-label="Post comment" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground disabled:opacity-50">
+          className="min-h-11 min-w-0 flex-1 rounded-full border border-white/15 bg-white/[0.07] px-4 py-2.5 text-sm text-white outline-none placeholder:text-white/45 focus:border-cyan-300/60 focus:ring-2 focus:ring-cyan-300/20" maxLength={2000} />
+        <button type="submit" disabled={!draft.trim() || sending} aria-label="Post comment" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 text-white shadow-[0_0_16px_rgba(168,85,247,.25)] disabled:opacity-40">
           <Send className="h-4 w-4" />
         </button>
       </form>
