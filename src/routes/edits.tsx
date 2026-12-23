@@ -22,13 +22,36 @@ type Clip = {
   id: string; track: Track; title: string; start: number; duration: number;
   assetUrl?: string; assetKind?: "video" | "image" | "audio";
   brightness?: number; contrast?: number; saturation?: number; volume?: number;
-  text?: string; scale?: number; rotation?: number;
+  text?: string; scale?: number; rotation?: number; assetKey?: string;
 };
 type Slide = { id: string; title: string; note: string };
 
 const DURATION = 30;
 const STORE = "nexora-edits-mini-v1";
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+const MEDIA_DB = "nexora-edits-media-v1";
+function mediaDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(MEDIA_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("assets");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function storeMedia(key: string, blob: Blob) {
+  const db = await mediaDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("assets", "readwrite"); tx.objectStore("assets").put(blob, key);
+    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+  }); db.close();
+}
+async function readMedia(key: string): Promise<Blob | undefined> {
+  const db = await mediaDb();
+  const blob = await new Promise<Blob | undefined>((resolve, reject) => {
+    const request = db.transaction("assets", "readonly").objectStore("assets").get(key);
+    request.onsuccess = () => resolve(request.result as Blob | undefined); request.onerror = () => reject(request.error);
+  }); db.close(); return blob;
+}
 const initialClips: Clip[] = [
   { id: "clip-intro", track: "video", title: "Your first clip", start: 0, duration: 8, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0 },
   { id: "clip-caption", track: "caption", title: "Opening caption", start: 0.5, duration: 4, text: "Your story starts here" },
@@ -55,6 +78,8 @@ function EditsMiniApp() {
   const [cameraStatus, setCameraStatus] = useState("Camera is off");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "caption" | "audio">("transform");
+  const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const previewRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -67,16 +92,41 @@ function EditsMiniApp() {
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead <= clip.start + clip.duration);
 
   useEffect(() => {
+    void (async () => {
     try {
       const raw = localStorage.getItem(STORE);
       if (raw) {
         const parsed = JSON.parse(raw) as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas };
-        if (parsed.clips?.length) setClips(parsed.clips.map((clip) => ({ ...clip, assetUrl: undefined })));
+        if (parsed.clips?.length) {
+          const restored = await Promise.all(parsed.clips.map(async (clip) => {
+            if (!clip.assetKey) return { ...clip, assetUrl: undefined };
+            try { const blob = await readMedia(clip.assetKey); if (!blob) return { ...clip, assetUrl: undefined };
+              const url = URL.createObjectURL(blob); assets.current[clip.id] = url; return { ...clip, assetUrl: url };
+            } catch { return { ...clip, assetUrl: undefined }; }
+          }));
+          setClips(restored);
+        }
         if (parsed.ratio) setRatio(parsed.ratio);
         if (parsed.slides) setSlides(parsed.slides);
         if (parsed.ideas) setIdeas(parsed.ideas);
       }
     } catch { /* keep a clean starter project */ }
+    })();
+  }, []);
+
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      const drag = trimDrag.current; if (!drag) return;
+      const delta = (event.clientX - drag.x) / 560 * DURATION;
+      setClips((current) => current.map((clip) => {
+        if (clip.id !== drag.id) return clip;
+        if (drag.edge === "start") { const start = Math.max(0, Math.min(drag.start + drag.duration - 0.25, drag.start + delta)); return { ...clip, start, duration: drag.start + drag.duration - start }; }
+        return { ...clip, duration: Math.max(0.25, Math.min(DURATION - drag.start, drag.duration + delta)) };
+      }));
+    };
+    const stop = () => { trimDrag.current = null; };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
   }, []);
 
   useEffect(() => {
@@ -122,8 +172,9 @@ function EditsMiniApp() {
       assets.current[id] = url;
       const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : null;
       if (!kind) { URL.revokeObjectURL(url); delete assets.current[id]; continue; }
+      void storeMedia(id, file).catch(() => toast.error("Media is available this session, but browser storage could not save it."));
       additions.push({
-        id, track: kind === "audio" ? "audio" : "video", title: file.name,
+        id, assetKey: id, track: kind === "audio" ? "audio" : "video", title: file.name,
         start: playhead, duration: kind === "image" ? 5 : 8,
         assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
       });
@@ -169,6 +220,58 @@ function EditsMiniApp() {
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-edits-project.json"; anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const renderVideo = async () => {
+    if (exporting) return;
+    const videoClips = clips.filter((clip) => clip.track === "video" && clip.assetUrl);
+    if (!videoClips.length) return toast.error("Import at least one video or image before rendering.");
+    if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder) return toast.error("This browser does not support rendered video export.");
+    setExporting(true);
+    try {
+      const canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
+      const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Canvas rendering is unavailable.");
+      const stream = canvas.captureStream(30);
+      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
+      const chunks: Blob[] = []; recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      const done = new Promise<Blob>((resolve, reject) => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); recorder.onerror = () => reject(new Error("The browser stopped the render unexpectedly.")); });
+      const sources = new Map<string, HTMLImageElement | HTMLVideoElement>();
+      for (const clip of videoClips) {
+        if (!clip.assetUrl) continue;
+        if (clip.assetKind === "image") { const image = new Image(); image.src = clip.assetUrl; await new Promise<void>((resolve) => { image.onload = () => resolve(); image.onerror = () => resolve(); }); sources.set(clip.id, image); }
+        else { const video = document.createElement("video"); video.src = clip.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto"; await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); video.onerror = () => resolve(); }); sources.set(clip.id, video); }
+      }
+      recorder.start(); const started = performance.now();
+      await new Promise<void>((resolve) => {
+        const draw = () => {
+          const time = Math.min(DURATION, (performance.now() - started) / 1000);
+          const clip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
+          const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
+          const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
+          ctx.save(); ctx.fillStyle = "#05040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.filter = "brightness(" + (fx?.brightness ?? 1) + ") contrast(" + (fx?.contrast ?? 1) + ") saturate(" + (fx?.saturation ?? 1) + ")";
+          const source = clip ? sources.get(clip.id) : undefined;
+          if (source) {
+            const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
+            const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
+            if (sw > 0 && sh > 0) {
+              if (source instanceof HTMLVideoElement) { const local = Math.max(0, time - clip!.start); if (Math.abs(source.currentTime - local) > 0.3 && local < (source.duration || local + 1)) source.currentTime = local; if (source.paused) void source.play().catch(() => undefined); }
+              const fit = Math.min(canvas.width / sw, canvas.height / sh) * (clip?.scale ?? 1);
+              ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate((clip?.rotation ?? 0) * Math.PI / 180);
+              ctx.drawImage(source, -sw * fit / 2, -sh * fit / 2, sw * fit, sh * fit);
+            }
+          }
+          ctx.restore();
+          if (caption?.text) { ctx.fillStyle = "rgba(0,0,0,.72)"; ctx.fillRect(35, 1050, 650, 120); ctx.fillStyle = "#fff"; ctx.font = "bold 42px system-ui"; ctx.textAlign = "center"; ctx.fillText(caption.text.slice(0, 48), 360, 1120, 620); }
+          if (time >= DURATION) resolve(); else requestAnimationFrame(draw);
+        }; requestAnimationFrame(draw);
+      });
+      recorder.stop(); const blob = await done; const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-edits-render.webm"; anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000); stream.getTracks().forEach((track) => track.stop());
+      toast.success("Rendered video exported as WebM.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Video render failed."); }
+    finally { setExporting(false); }
+  };
   const enableCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
@@ -212,7 +315,7 @@ function EditsMiniApp() {
             <input ref={fileRef} type="file" accept="video/*,image/*,audio/*" multiple className="hidden" onChange={importFiles} />
             <button className={button} onClick={() => fileRef.current?.click()}><Plus className="h-3.5 w-3.5" /> Import</button>
             <button className={button} onClick={() => persist()}><FolderOpen className="h-3.5 w-3.5" /> Save draft</button>
-            <button className={primary} onClick={exportProject}><Download className="h-3.5 w-3.5" /> Export project</button>
+            <button className={button} onClick={exportProject}><Download className="h-3.5 w-3.5" /> Project JSON</button><button className={primary} disabled={exporting} onClick={() => void renderVideo()}><Film className="h-3.5 w-3.5" /> {exporting ? "Rendering…" : "Render video"}</button>
           </div>
         </header>
 
@@ -250,7 +353,7 @@ function EditsMiniApp() {
               <div className="mb-2 flex min-w-[560px] justify-between border-b border-white/10 pb-1 pl-12 pr-1 font-mono text-[9px] text-slate-500">{[0, 5, 10, 15, 20, 25, 30].map((n) => <button key={n} onClick={() => setPlayhead(n)}>{n}s</button>)}</div>
               <div className="space-y-1.5 overflow-x-auto">
                 {tracks.map((track) => <div key={track.key} className="flex min-w-[560px] items-center gap-2"><span className="w-10 shrink-0 text-[8px] font-black tracking-wide text-slate-500">{track.label}</span><div className="relative h-10 min-w-0 flex-1 rounded-lg border border-white/[0.05] bg-white/[0.025]">
-                  {clips.filter((clip) => clip.track === track.key).map((clip) => <button key={clip.id} onClick={() => setSelectedId(clip.id)} title={clip.title} className={`absolute inset-y-1 overflow-hidden rounded-md border px-2 text-left text-[9px] font-bold ${track.color} ${selectedId === clip.id ? "ring-2 ring-white" : ""}`} style={{ left: `${clip.start / DURATION * 100}%`, width: `${Math.max(3, clip.duration / DURATION * 100)}%` }}><span className="block truncate">{clip.title}</span></button>)}
+                  {clips.filter((clip) => clip.track === track.key).map((clip) => <div key={clip.id} className={`absolute inset-y-1 flex overflow-hidden rounded-md border ${track.color} ${selectedId === clip.id ? "ring-2 ring-white" : ""}`} style={{ left: `${clip.start / DURATION * 100}%`, width: `${Math.max(3, clip.duration / DURATION * 100)}%` }}><button aria-label={`Trim start of ${clip.title}`} title="Drag to trim start" className="z-10 w-3 shrink-0 touch-none cursor-ew-resize border-r border-white/40 bg-white/20" onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); trimDrag.current = { id: clip.id, edge: "start", x: event.clientX, start: clip.start, duration: clip.duration }; setSelectedId(clip.id); }} /><button onClick={() => setSelectedId(clip.id)} title={clip.title} className="min-w-0 flex-1 overflow-hidden px-1 text-left text-[9px] font-bold"><span className="block truncate">{clip.title}</span></button><button aria-label={`Trim end of ${clip.title}`} title="Drag to trim end" className="z-10 w-3 shrink-0 touch-none cursor-ew-resize border-l border-white/40 bg-white/20" onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); trimDrag.current = { id: clip.id, edge: "end", x: event.clientX, start: clip.start, duration: clip.duration }; setSelectedId(clip.id); }} /></div>)}
                   <div className="pointer-events-none absolute inset-y-0 z-10 w-px bg-cyan-300 shadow-[0_0_8px_#67e8f9]" style={{ left: `${playhead / DURATION * 100}%` }} />
                 </div></div>)}
               </div>
@@ -268,7 +371,7 @@ function EditsMiniApp() {
             {adjustTab === "color" && <div className="space-y-4">{([{ key: "brightness", label: "Brightness" }, { key: "contrast", label: "Contrast" }, { key: "saturation", label: "Saturation" }] as const).map(({ key, label }) => <label key={key} className="block text-[10px] text-slate-400"><span className="mb-1 flex justify-between font-bold"><span>{label}</span><span>{Math.round((selected?.[key] ?? 1) * 100)}%</span></span><input disabled={!selected || selected.track !== "adjustment"} type="range" min="0" max="2" step="0.01" value={selected?.[key] ?? 1} onChange={(event) => selected && updateClip(selected.id, { [key]: Number(event.target.value) })} className="w-full accent-cyan-400" /></label>)}<button className={button} onClick={() => { const clip: Clip = { id: uid(), track: "adjustment", title: "Color adjustment", start: playhead, duration: 8, brightness: 1, contrast: 1, saturation: 1 }; setClips((current) => [...current, clip]); setSelectedId(clip.id); }}>Add adjustment layer</button></div>}
             {adjustTab === "caption" && <div className="space-y-2"><label className="block text-[10px] font-bold text-slate-400">Caption text</label><textarea value={captionText} onChange={(event) => setCaptionText(event.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs outline-none focus:border-cyan-300/40" /><button className={primary} onClick={addCaption}><Captions className="h-3.5 w-3.5" /> Add caption to timeline</button></div>}
             {adjustTab === "audio" && <div className="space-y-3"><p className="text-[10px] text-slate-400">Import an audio file to create an audio track. Select an audio clip to adjust its volume.</p><label className="block text-[10px] text-slate-400">Volume · {Math.round((selected?.volume ?? 0.85) * 100)}%<input disabled={!selected || selected.track !== "audio"} type="range" min="0" max="1" step="0.01" value={selected?.volume ?? 0.85} onChange={(event) => selected && updateClip(selected.id, { volume: Number(event.target.value) })} className="mt-2 w-full accent-cyan-400" /></label><button className={button} onClick={() => fileRef.current?.click()}><AudioLines className="h-3.5 w-3.5" /> Import audio</button></div>}
-            <div className="mt-5 border-t border-white/[0.08] pt-3"><p className="text-[9px] text-slate-500">{savedAt ? `Saved locally at ${savedAt}` : "Draft changes are held in this editor until saved."}</p><p className="mt-2 text-[9px] leading-relaxed text-slate-600">This first standalone build exports an editable project description. Source media is not embedded in the JSON file.</p></div>
+            <div className="mt-5 border-t border-white/[0.08] pt-3"><p className="text-[9px] text-slate-500">{savedAt ? `Saved locally at ${savedAt}` : "Draft changes are held in this editor until saved."}</p><p className="mt-2 text-[9px] leading-relaxed text-slate-600">Imported media is stored in this browser using IndexedDB. Rendered video exports as WebM; project JSON is a separate metadata backup.</p></div>
           </aside>
         </div>}
 
