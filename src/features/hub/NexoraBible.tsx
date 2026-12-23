@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, ChevronDown, Download, Pause, Play, Search, Send, Sparkles, Store } from "lucide-react";
+import { Bookmark, ChevronDown, Download, Pause, Play, Search, Send, Store } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
@@ -86,7 +86,9 @@ export function NexoraBible() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [sleepTimer, setSleepTimer] = useState(false);
-  const [progress, setProgress] = useState(0);\n  const [offlineProgress, setOfflineProgress] = useState(0);\n  const [downloadingOffline, setDownloadingOffline] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [offlineProgress, setOfflineProgress] = useState(0);
+  const [downloadingOffline, setDownloadingOffline] = useState(false);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }, [state]);
   useEffect(() => {
@@ -196,7 +198,7 @@ export function NexoraBible() {
       <div aria-hidden="true" className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r border-t border-[var(--bible-cyan)]/60" />
       <header data-testid="bible-compact-header" className="relative z-10 flex min-w-0 shrink-0 items-center gap-2 border-b border-white/10 bg-black/30 px-2.5 py-2">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[var(--bible-violet)] to-[var(--bible-cyan)] text-xs font-black text-slate-950">N</span>
-        <div className="min-w-0 flex-1"><p className="truncate whitespace-nowrap text-[12px] font-black">NEXORA · Sanctuary</p><p className="truncate whitespace-nowrap text-[9px] text-slate-400">{book} · KJV{parallel ? " + WEB" : ""} · {state.streak}/7 day streak</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate whitespace-nowrap text-[12px] font-black">NEXORA · Sanctuary</p><p className="truncate whitespace-nowrap text-[9px] text-slate-400">{popular ? "Most Liked" : book} · KJV{parallel ? " + WEB" : ""} · {state.streak}/7 day streak</p></div>
         <label className="relative shrink-0"><span className="sr-only">Choose Bible book</span><select value={popular ? "Popular" : book} onChange={(event) => { const value = event.target.value; if (value === "Popular") { setPopular(true); } else { setPopular(false); setBook(value as Book); setChapter(1); } }} className="max-w-[88px] appearance-none rounded-full border border-[var(--bible-cyan)]/40 bg-slate-950/80 py-1.5 pl-2 pr-5 text-[10px] font-bold text-[var(--bible-cyan)]"><option value="John">John</option><option value="Psalms">Psalms</option><option value="Proverbs">Proverbs</option><option value="Revelation">Revelation</option><option value="Popular">Most Liked</option></select><ChevronDown className="pointer-events-none absolute right-1 top-2 h-3 w-3 text-[var(--bible-cyan)]" /></label>
         {!popular && <label className="relative shrink-0"><span className="sr-only">Choose chapter</span><select aria-label="Choose chapter" value={chapter} onChange={(event) => setChapter(Number(event.target.value))} className="max-w-[58px] appearance-none rounded-full border border-white/10 bg-slate-950/80 py-1.5 pl-2 pr-5 text-[10px] font-bold text-slate-200">{Array.from({ length: CATALOG[book].chapters }, (_, index) => <option key={index + 1} value={index + 1}>Ch {index + 1}</option>)}</select><ChevronDown className="pointer-events-none absolute right-1 top-2 h-3 w-3 text-slate-400" /></label>}
         <Link to="/hub" search={{}} aria-label="Mini-Apps" className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-bold text-slate-300"><Store className="inline h-3 w-3" /></Link>
