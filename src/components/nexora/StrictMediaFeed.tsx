@@ -54,7 +54,14 @@ async function resolveStorageUrl(
   return resolvePostMediaAsset({ postId, asset, value, provider, storageKey, expiresIn: 3600 });
 }
 
-export function useStrictMediaItems(contentType: StrictFeedType, userId?: string, enabled = true) {
+export function useStrictMediaItems(
+  contentType: StrictFeedType,
+  userId?: string,
+  enabled = true,
+  options: { allowVideoPrefetch?: boolean; resolveMediaUrls?: boolean } = {},
+) {
+  const allowVideoPrefetch = options.allowVideoPrefetch ?? true;
+  const resolveMediaUrls = options.resolveMediaUrls ?? true;
   const [items, setItems] = useState<StrictMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -78,11 +85,6 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
       provider,
       asset === "media" ? item.media_storage_key : item.thumbnail_storage_key,
     );
-    // If a thumbnail was removed or its object is unavailable, use the
-    // canonical media asset rather than leaving a blank tile.
-    if (!freshUrl && asset === "thumbnail") {
-      freshUrl = await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key);
-    }
     if (!freshUrl || freshUrl === failedUrl) return;
     setItems((current) => current.map((entry) => entry.id !== item.id
       ? entry
@@ -176,7 +178,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
             ? await resolveStorageUrl(item.thumbnail_url, item.id, "thumbnail", item.thumbnail_storage_provider, item.thumbnail_storage_key)
             : undefined);
           const needsMediaFallback = !thumbnailSrc && (item.media_url || item.media_storage_key);
-          const mediaSrc = item.mediaSrc || (needsMediaFallback
+          const mediaSrc = item.mediaSrc || (resolveMediaUrls && needsMediaFallback
             ? await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key)
             : undefined);
           return { id: item.id, thumbnailSrc, mediaSrc };
@@ -252,11 +254,11 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
   }, []);
 
   useEffect(() => {
-    if (enabled && items.length) preloadNexoraMedia(items);
-  }, [enabled, items]);
+    if (enabled && items.length) preloadNexoraMedia(items, { allowVideoPrefetch });
+  }, [enabled, items, allowVideoPrefetch]);
 
   useEffect(() => {
-    if (!enabled || userId || !items.length) return;
+    if (!enabled || !allowVideoPrefetch || userId || !items.length) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
     let active = true;
@@ -268,7 +270,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
       if (active) preloadNexoraMedia(warmed);
     });
     return () => { active = false; };
-  }, [enabled, userId, items, loadMediaUrl]);
+  }, [enabled, allowVideoPrefetch, userId, items, loadMediaUrl]);
 
   return { items, loading, error, refreshItemUrl, loadMediaUrl };
 }

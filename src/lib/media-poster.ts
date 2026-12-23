@@ -79,7 +79,7 @@ function loadVideoFrame(
 
 export async function createMediaPoster(
   file: File,
-  maxWidth = 960,
+  maxWidth = 480,
 ): Promise<GeneratedMediaPoster | null> {
   let source: CanvasImageSource;
   let width: number;
@@ -123,7 +123,7 @@ export async function createMediaPoster(
     const pixels = sampleContext.getImageData(0, 0, 24, 24).data;
     const dominantColor = getDominantColorFromPixels(pixels);
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", 0.78),
+      canvas.toBlob(resolve, "image/webp", 0.68),
     );
     if (!blob || blob.type !== "image/webp") return null;
     return {
