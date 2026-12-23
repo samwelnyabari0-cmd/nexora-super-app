@@ -1239,7 +1239,7 @@ export default function ChronoWorkspace() {
   const removeSelectedClips = () => {
     if (!project || !selectedClipIds.length) return;
     const removed = new Set(selectedClipIds);
-    updateProject((current) => ({ ...current, tracks: removeChronoClips(current.tracks, selectedClipIds) }));
+    updateProject((current) => ({ ...current, tracks: removeChronoClips(current.tracks, selectedClipIds), duration: Math.max(0, ...removeChronoClips(current.tracks, selectedClipIds).flatMap((track) => track.clips.map((clip) => clip.start + clip.duration))) }));
     setMediaItems((items) => items.filter((item) => !removed.has(item.id)));
     setSelectedClipId(null);
     setSelectedClipIds([]);
@@ -2997,6 +2997,11 @@ export default function ChronoWorkspace() {
                     <option value="rounded">Rounded</option>
                     <option value="circle">Circle</option>
                     <option value="diamond">Diamond</option>
+                    <option value="triangle">Triangle</option>
+                    <option value="hexagon">Hexagon</option>
+                    <option value="pentagon">Pentagon</option>
+                    <option value="star">Star</option>
+                    <option value="heart">Heart</option>
                   </select>
                 </label>
                 <label className="chrono-dock-check">
