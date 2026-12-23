@@ -27,6 +27,48 @@ describe("Chrono render metadata", () => {
     expect(result).toContain("hue-rotate(8deg)");
   });
 
+
+  it("keeps neutral color adjustments visually neutral and clamps extreme values", () => {
+    const neutral = getChronoClipFilter({
+      ...clip(),
+      filter: "original",
+      adjustments: { brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 },
+    });
+    expect(neutral).toContain("brightness(1)");
+    expect(neutral).toContain("contrast(1)");
+    expect(neutral).toContain("saturate(1)");
+    expect(neutral).not.toContain("brightness(0)");
+    const extreme = getChronoClipFilter({
+      ...clip(),
+      filter: "original",
+      adjustments: { brightness: -100, contrast: 100, saturation: 100, temperature: -100, tint: 200 },
+    });
+    expect(extreme).toContain("brightness(0.05)");
+    expect(extreme).toContain("contrast(2)");
+    expect(extreme).not.toContain("sepia(-");
+    expect(extreme).not.toContain("NaN");
+  });
+
+  it("treats legacy zero-valued color controls as neutral instead of black", () => {
+    const legacy = getChronoClipFilter({
+      ...clip(),
+      filter: "original",
+      adjustments: { brightness: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0 },
+    });
+    expect(legacy).toContain("brightness(1)");
+    expect(legacy).toContain("contrast(1)");
+    expect(legacy).toContain("saturate(1)");
+    expect(legacy).not.toContain("brightness(0)");
+  });
+
+  it("supports every filter offered by the Chrono FX selector", () => {
+    for (const filter of ["original", "vivid", "cinematic", "mono", "warm", "cool"]) {
+      const result = getChronoClipFilter({ ...clip(), filter });
+      if (filter === "original") expect(result).toBe("none");
+      else expect(result).not.toBe("none");
+    }
+  });
+
   it("interpolates opacity and scale keyframes and applies a transition", () => {
     const result = getChronoClipRenderState(
       {

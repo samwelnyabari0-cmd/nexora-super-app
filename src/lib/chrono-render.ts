@@ -11,26 +11,45 @@ export type ChronoRenderState = {
 };
 
 export function getChronoClipFilter(clip: ChronoClip): string {
-  const intensity = Math.max(0, Math.min(1, clip.filterIntensity ?? 1));
+  const clamp = (value: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
+  const intensity = clamp(clip.filterIntensity ?? 1, 0, 1);
   const base =
     clip.filter === "vivid"
       ? "saturate(" + (1 + 0.6 * intensity) + ") contrast(" + (1 + 0.2 * intensity) + ")"
-      : clip.filter === "cinema"
-        ? "contrast(" + (1 + 0.2 * intensity) + ") sepia(" + 0.2 * intensity + ")"
+      : clip.filter === "cinema" || clip.filter === "cinematic"
+        ? "contrast(" + (1 + 0.18 * intensity) + ") saturate(1.08) sepia(" + 0.12 * intensity + ")"
         : clip.filter === "mono"
           ? "grayscale(" + intensity + ") contrast(" + (1 + 0.15 * intensity) + ")"
           : clip.filter === "soft"
             ? "brightness(" + (1 + 0.08 * intensity) + ") contrast(" + (1 - 0.1 * intensity) + ")"
-            : "";
+            : clip.filter === "warm"
+              ? "sepia(" + 0.28 * intensity + ") saturate(" + (1 + 0.12 * intensity) + ")"
+              : clip.filter === "cool"
+                ? "saturate(" + (1 - 0.12 * intensity) + ") contrast(" + (1 + 0.06 * intensity) + ") brightness(1.03)"
+                : "";
   const adjustments = clip.adjustments;
+  // Older Chrono builds stored these three controls on a -100..100 scale
+  // with 0 as neutral. Convert those values before building CSS filters.
+  const factor = (value: number | undefined) => {
+    if (value === undefined || value === 0) return 1;
+    const normalized = value < 0 || value > 2 ? (value + 100) / 100 : value;
+    return clamp(normalized, 0.05, 2);
+  };
+  const brightness = factor(adjustments?.brightness);
+  const contrast = factor(adjustments?.contrast);
+  const saturation = factor(adjustments?.saturation);
+  const temperature = clamp(adjustments?.temperature ?? 0, -1, 1);
+  const tint = clamp(adjustments?.tint ?? 0, -60, 60);
   const extra = adjustments
     ? [
-        "brightness(" + (adjustments.brightness ?? 1) + ")",
-        "contrast(" + (adjustments.contrast ?? 1) + ")",
-        "saturate(" + (adjustments.saturation ?? 1) + ")",
-        "sepia(" + (adjustments.temperature ?? 0) * 0.2 + ")",
-        "hue-rotate(" + (adjustments.tint ?? 0) + "deg)",
-      ].join(" ")
+        "brightness(" + brightness + ")",
+        "contrast(" + contrast + ")",
+        "saturate(" + saturation + ")",
+        temperature > 0 ? "sepia(" + temperature * 0.28 + ")" : "",
+        temperature < 0 ? "hue-rotate(" + temperature * 8 + "deg) saturate(1.04)" : "",
+        tint ? "hue-rotate(" + tint + "deg)" : "",
+      ].filter(Boolean).join(" ")
     : "";
   const effects = [
     clip.effects?.includes("blur") ? "blur(2px)" : "",
