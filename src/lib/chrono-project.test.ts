@@ -180,3 +180,10 @@ describe("Chrono mask persistence", () => {
     }
   });
 });
+
+it("keeps the local recovery snapshot when cloud and local timestamps are equal", async () => {
+  const { chooseChronoProjectForResume } = await import("./chrono-project");
+  const local = createChronoProject({ id: "same-time", ownerId: "owner-1", title: "Local recovery", now: 400, tracks: [] });
+  const cloud = createChronoProject({ id: "same-time", ownerId: "owner-1", title: "Stale cloud", now: 400, tracks: [] });
+  expect(chooseChronoProjectForResume("owner-1", [local], [cloud], "same-time")?.title).toBe("Local recovery");
+});
