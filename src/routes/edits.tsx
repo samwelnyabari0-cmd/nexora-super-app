@@ -248,10 +248,8 @@ function EditsMiniApp() {
           source.buffer = buffer;
           gain.gain.value = Math.max(0, Math.min(1, audioClip.volume ?? 0.85));
           source.connect(gain).connect(audioDestination);
-          const offset = Math.max(0, audioClip.start);
           const available = Math.max(0, Math.min(audioClip.duration, buffer.duration));
-          if (available > 0) { source.start(audioContext.currentTime + 0.12, 0, available); audioSources.push(source); }
-          void offset;
+          if (available > 0 && audioClip.start < DURATION) { source.start(audioContext.currentTime + 0.12 + Math.max(0, audioClip.start), 0, Math.min(available, DURATION - audioClip.start)); audioSources.push(source); }
         }
       } catch (audioError) {
         await audioContext.close();
@@ -309,7 +307,7 @@ function EditsMiniApp() {
       const extension = mime.startsWith("video/mp4") ? "mp4" : "webm";
       const anchor = document.createElement("a"); anchor.href = url; anchor.download = `nexora-edits-render.${extension}`; anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 5000); stream.getTracks().forEach((track) => track.stop());
-      await Promise.all(audioSources.map((source) => new Promise<void>((resolve) => { source.onended = () => resolve(); source.stop(); } )).map((task) => task.catch(() => undefined)));
+      audioSources.forEach((source) => { try { source.stop(); } catch { /* already ended */ } });
       await audioContext.close();
       toast.success(`Rendered video exported as ${extension.toUpperCase()} with timeline audio.`);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Video render failed."); }
