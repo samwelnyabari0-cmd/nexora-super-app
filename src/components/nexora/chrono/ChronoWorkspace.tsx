@@ -1444,6 +1444,8 @@ export default function ChronoWorkspace() {
                   fontSize: (selectedClip.textStyle?.fontSize ?? 28) + "px",
                   textAlign: selectedClip.textStyle?.align ?? "center",
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  filter: compareOriginal ? "none" : selectedRenderState?.filter,
+                  clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -1469,6 +1471,8 @@ export default function ChronoWorkspace() {
                       ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"
                       : undefined,
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  filter: compareOriginal ? "none" : selectedRenderState?.filter,
+                  clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
@@ -2800,23 +2804,23 @@ export default function ChronoWorkspace() {
           {dockTab === "color" &&
             (selectedClip ? (
               <div className="chrono-dock-grid">
-                {(["brightness", "contrast", "saturation", "temperature"] as const).map((key) => (
+                {(["brightness", "contrast", "saturation"] as const).map((key) => (
                   <label key={key}>
-                    {key}
+                    {key} · {Math.round((selectedClip.adjustments?.[key] ?? 1) * 100)}%
                     <input
                       type="range"
-                      min={-100}
-                      max={100}
-                      value={selectedClip.adjustments?.[key] ?? 0}
+                      min={0}
+                      max={2}
+                      step={0.01}
+                      value={selectedClip.adjustments?.[key] ?? 1}
                       onChange={(event) =>
                         updateClip(selectedClip.id, {
                           adjustments: {
-                            brightness: 0,
-                            contrast: 0,
-                            saturation: 0,
-                            temperature: 0,
-                            tint: 0,
-                            ...selectedClip.adjustments,
+                            brightness: selectedClip.adjustments?.brightness ?? 1,
+                            contrast: selectedClip.adjustments?.contrast ?? 1,
+                            saturation: selectedClip.adjustments?.saturation ?? 1,
+                            temperature: selectedClip.adjustments?.temperature ?? 0,
+                            tint: selectedClip.adjustments?.tint ?? 0,
                             [key]: Number(event.target.value),
                           },
                         })
@@ -2824,6 +2828,27 @@ export default function ChronoWorkspace() {
                     />
                   </label>
                 ))}
+                <label>
+                  Temperature · {Math.round((selectedClip.adjustments?.temperature ?? 0) * 100)}
+                  <input
+                    type="range"
+                    min={-1}
+                    max={1}
+                    step={0.01}
+                    value={selectedClip.adjustments?.temperature ?? 0}
+                    onChange={(event) =>
+                      updateClip(selectedClip.id, {
+                        adjustments: {
+                          brightness: selectedClip.adjustments?.brightness ?? 1,
+                          contrast: selectedClip.adjustments?.contrast ?? 1,
+                          saturation: selectedClip.adjustments?.saturation ?? 1,
+                          temperature: Number(event.target.value),
+                          tint: selectedClip.adjustments?.tint ?? 0,
+                        },
+                      })
+                    }
+                  />
+                </label>
               </div>
             ) : (
               <span className="chrono-dock-hint">Select a clip to adjust color.</span>
