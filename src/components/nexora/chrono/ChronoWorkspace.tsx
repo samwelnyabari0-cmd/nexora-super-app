@@ -163,10 +163,12 @@ export default function ChronoWorkspace() {
     "media" | "clip" | "transform" | "color" | "mask" | "fx" | "save"
   >("media");
   const [showAllTracks, setShowAllTracks] = useState(false);
+  const [overlaySheetOpen, setOverlaySheetOpen] = useState(false);
   const { user, ready } = useSession();
   const navigate = useNavigate();
   const fileInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
+  const replaceSelectedClipRef = useRef(false);
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -476,6 +478,15 @@ export default function ChronoWorkspace() {
     ? getChronoClipRenderState(selectedClip, Math.max(0, playhead - selectedClip.start))
     : null;
 
+  useEffect(() => {
+    if (selectedClip && (selectedClip.type === "image" || selectedClip.type === "video")) {
+      setDockTab("clip");
+      setOverlaySheetOpen(false);
+    } else if (selectedClip?.type === "audio") {
+      setOverlaySheetOpen(false);
+    }
+  }, [selectedClip?.id, selectedClip?.type]);
+
   const updateProject = useCallback((updater: (current: ChronoProject) => ChronoProject) => {
     setProject((current) => {
       if (!current) return current;
@@ -596,6 +607,30 @@ export default function ChronoWorkspace() {
       }));
       const clips = prepared.map((item) => item.clip);
       const items = prepared.map((item) => item.item);
+      if (replaceSelectedClipRef.current && selectedClip && clips[0]) {
+        const incoming = clips[0];
+        const replaced: ChronoClip = {
+          ...incoming, id: selectedClip.id, start: selectedClip.start,
+          duration: incoming.duration, trim: { start: 0, end: incoming.duration },
+          speed: selectedClip.speed ?? 1, filter: selectedClip.filter,
+          adjustments: selectedClip.adjustments, transform: selectedClip.transform,
+          mask: selectedClip.mask, chromaKey: selectedClip.chromaKey,
+        };
+        updateProject((current) => ({
+          ...current,
+          tracks: current.tracks.map((track) => ({
+            ...track,
+            clips: track.clips.map((clip) => clip.id === selectedClip.id ? replaced : clip),
+          })),
+          duration: Math.max(current.duration, selectedClip.start + incoming.duration),
+        }));
+        setMediaItems((current) => [...current.filter((item) => item.id !== selectedClip.id), { ...items[0], id: selectedClip.id }]);
+        setSelectedClipId(selectedClip.id);
+        replaceSelectedClipRef.current = false;
+        setNotice("Selected clip replaced · edits retained where compatible");
+        return;
+      }
+      replaceSelectedClipRef.current = false;
       const targetType: ChronoTrackType = audioOnly ? "audio" : "video";
       updateProject((current) => {
         let tracks = [...current.tracks]; let target = tracks.find((track) => track.type === targetType);
@@ -1084,41 +1119,33 @@ export default function ChronoWorkspace() {
     }));
   };
 
-  const splitSelectedClip = () => {
-    if (!selectedClip) return;
-    const leftDuration = playhead - selectedClip.start;
-    if (leftDuration < 0.1 || leftDuration > selectedClip.duration - 0.1) {
+  const splitClipAt = (clipId: string) => {
+    const clip = project?.tracks.flatMap((track) => track.clips).find((item) => item.id === clipId);
+    if (!clip) return;
+    const splitAt = playhead;
+    const leftDuration = splitAt - clip.start;
+    if (leftDuration < 0.1 || leftDuration > clip.duration - 0.1) {
       setNotice("Move the playhead inside the selected clip to split it.");
       return;
     }
     const rightId = uid();
-    const splitTrim = Math.min(
-      selectedClip.trim.end,
-      selectedClip.trim.start + leftDuration * (selectedClip.speed ?? 1),
-    );
+    const splitTrim = Math.min(clip.trim.end, clip.trim.start + leftDuration * (clip.speed ?? 1));
     updateProject((current) => ({
       ...current,
       tracks: current.tracks.map((track) => ({
         ...track,
-        clips: track.clips.flatMap((clip) =>
-          clip.id !== selectedClip.id
-            ? [clip]
-            : [
-                { ...clip, duration: leftDuration, trim: { ...clip.trim, end: splitTrim } },
-                {
-                  ...clip,
-                  id: rightId,
-                  name: (clip.name || "Clip") + " · 2",
-                  start: playhead,
-                  duration: clip.duration - leftDuration,
-                  trim: { start: splitTrim, end: clip.trim.end },
-                },
-              ],
-        ),
+        clips: track.clips.flatMap((item) => item.id !== clipId ? [item] : [
+          { ...item, duration: leftDuration, trim: { ...item.trim, end: splitTrim } },
+          { ...item, id: rightId, name: (item.name || "Clip") + " · 2", start: splitAt, duration: item.duration - leftDuration, trim: { start: splitTrim, end: item.trim.end } },
+        ]),
       })),
     }));
     setSelectedClipId(rightId);
     setNotice("Clip split at the playhead");
+  };
+
+  const splitSelectedClip = () => {
+    if (selectedClip) splitClipAt(selectedClip.id);
   };
 
   const duplicateSelectedClip = () => {
@@ -1201,12 +1228,12 @@ export default function ChronoWorkspace() {
             />
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-1.5">
           <span className="hidden text-[10px] text-slate-500 sm:inline">{syncStatus}</span>
           <Button
             variant="outline"
             size="sm"
-            className="h-8 border-white/15 bg-white/5 text-xs"
+            className="h-8 shrink-0 whitespace-nowrap border-white/15 bg-white/5 px-2 text-[10px] sm:px-3 sm:text-xs"
             disabled={busy}
             onClick={() => void saveAndClear()}
           >
@@ -1214,10 +1241,10 @@ export default function ChronoWorkspace() {
             Save & New
           </Button>
  
-          <Button variant="ghost" size="sm" className="h-8 border border-white/10 px-2 text-xs" disabled={busy} onClick={() => void openSavedProjects()}><FolderOpen className="mr-1 h-3.5 w-3.5" />Drafts</Button>
+          <Button variant="ghost" size="sm" className="h-8 shrink-0 whitespace-nowrap border border-white/10 px-2 text-[10px] sm:text-xs" disabled={busy} onClick={() => void openSavedProjects()}><FolderOpen className="mr-1 h-3.5 w-3.5" />Drafts</Button>
          <Button
             size="sm"
-            className="h-8 bg-cyan-300 text-slate-950 hover:bg-cyan-200"
+            className="h-8 min-w-0 shrink-0 whitespace-nowrap bg-cyan-300 px-2 text-[10px] text-slate-950 hover:bg-cyan-200 sm:px-3 sm:text-xs"
             disabled={
               busy ||
               !selectedClip ||
@@ -1260,7 +1287,8 @@ export default function ChronoWorkspace() {
             multiple
             hidden
             onChange={(event) => {
-              if (event.target.files) void importFiles(event.target.files);
+              if (event.target.files?.length) void importFiles(event.target.files);
+              else replaceSelectedClipRef.current = false;
               event.target.value = "";
             }}
           />
@@ -1617,109 +1645,41 @@ export default function ChronoWorkspace() {
               </div>
             )}
           </div>
-          <div className="chrono-quick-rail flex items-center gap-1 rounded-lg border border-white/10 bg-[#0c111b] p-1.5">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-white/10 text-[10px]"
-              onClick={() => addTrack("video")}
-            >
-              <Video className="mr-1 h-3.5 w-3.5" />
-              Video track
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-white/10 text-[10px]"
-              onClick={() => addTrack("overlay")}
-            >
-              <Layers className="mr-1 h-3.5 w-3.5" />
-              Overlay
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-white/10 text-[10px]"
-              onClick={() => addTrack("audio")}
-            >
-              <Music2 className="mr-1 h-3.5 w-3.5" />
-              Audio
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-white/10 text-[10px]"
-              onClick={addTitle}
-            >
-              <span className="mr-1">T</span>Add title
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-cyan-400/30 text-[10px] text-cyan-200"
-              onClick={transcribeSelectedClip}
-              disabled={
-                transcribing ||
-                !selectedClip ||
-                (selectedClip.type !== "video" && selectedClip.type !== "audio")
-              }
-            >
-              <Captions className="mr-1 h-3.5 w-3.5" />
-              {transcribing ? `Transcribing ${transcriptionProgress}%` : "Auto captions"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-white/10 text-[10px]"
-              onClick={addCaption}
-            >
-              <span className="mr-1 font-bold">CC</span>Caption
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-white/10 text-[10px]"
-              onClick={addShape}
-            >
-              <Shapes className="mr-1 h-3.5 w-3.5" />
-              Shape
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 border-white/10 text-[10px]"
-              onClick={addSticker}
-            >
-              Sticker
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 text-[10px]"
-              aria-label="Undo"
-              onClick={undoProject}
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 text-[10px]"
-              aria-label="Redo"
-              onClick={redoProject}
-            >
-              <Redo2 className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto h-8 text-[10px] lg:hidden"
-              onClick={() => setInspectorOpen((value) => !value)}
-            >
-              <Settings2 className="mr-1 h-3.5 w-3.5" />
-              Inspector
-            </Button>
+          <div className="chrono-quick-rail relative flex items-center gap-1 rounded-lg border border-white/10 bg-[#0c111b] p-1.5">
+            {(selectedClip?.type === "image" || selectedClip?.type === "video") ? (
+              <>
+                <Button size="sm" variant="outline" className="h-8 border-cyan-300/30 text-[10px]" onClick={() => setDockTab("clip")}>Edit / Trim</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={splitSelectedClip}><Scissors className="mr-1 h-3.5 w-3.5" />Split</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => { replaceSelectedClipRef.current = true; fileInput.current?.click(); }}><Upload className="mr-1 h-3.5 w-3.5" />Replace</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("clip")}>Speed</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("transform")}>Transform</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("color")}>Color</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("mask")}>Mask</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("fx")}>FX</Button>
+              </>
+            ) : selectedClip?.type === "text" || selectedClip?.type === "overlay" ? (
+              <Button size="sm" variant="outline" className="h-8 border-violet-300/30 text-[10px]" onClick={() => setOverlaySheetOpen((value) => !value)}><Layers className="mr-1 h-3.5 w-3.5" />Overlay / Text <span className="ml-1">⌃</span></Button>
+            ) : (
+              <>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => audioInput.current?.click()}><Music2 className="mr-1 h-3.5 w-3.5" />Audio</Button>
+                <Button size="sm" variant="outline" className="h-8 border-cyan-400/30 text-[10px] text-cyan-200" onClick={transcribeSelectedClip} disabled={transcribing || !selectedClip || (selectedClip.type !== "video" && selectedClip.type !== "audio")}><Captions className="mr-1 h-3.5 w-3.5" />{transcribing ? "Transcribing " + transcriptionProgress + "%" : "Auto captions"}</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => audioInput.current?.click()}><AudioLines className="mr-1 h-3.5 w-3.5" />Voiceover</Button>
+                <Button size="sm" variant="outline" className="h-8 border-violet-300/30 text-[10px]" onClick={() => setOverlaySheetOpen((value) => !value)}><Layers className="mr-1 h-3.5 w-3.5" />Overlay / Text <span className="ml-1">⌃</span></Button>
+              </>
+            )}
+            <Button size="sm" variant="ghost" className="h-8 text-[10px]" aria-label="Undo" onClick={undoProject}><Undo2 className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" variant="ghost" className="h-8 text-[10px]" aria-label="Redo" onClick={redoProject}><Redo2 className="h-3.5 w-3.5" /></Button>
+            <Button size="sm" variant="ghost" className="ml-auto h-8 text-[10px] lg:hidden" onClick={() => setInspectorOpen((value) => !value)}><Settings2 className="mr-1 h-3.5 w-3.5" />Inspector</Button>
           </div>
+          {overlaySheetOpen && (
+            <div className="chrono-overlay-sheet absolute bottom-[calc(100%+6px)] left-2 right-2 z-40 flex flex-wrap items-center gap-1.5 rounded-xl border border-violet-300/25 bg-[#0b1020]/95 p-2 shadow-2xl backdrop-blur" role="group" aria-label="Overlay and text insert tools">
+              <span className="mr-1 text-[9px] font-bold uppercase tracking-wider text-violet-200">Insert</span>
+              <Button size="sm" variant="outline" className="h-8 text-[10px]" onClick={() => { addTitle(); setOverlaySheetOpen(false); }}>T Add title</Button>
+              <Button size="sm" variant="outline" className="h-8 text-[10px]" onClick={() => { addCaption(); setOverlaySheetOpen(false); }}>CC Caption</Button>
+              <Button size="sm" variant="outline" className="h-8 text-[10px]" onClick={() => { addShape(); setOverlaySheetOpen(false); }}><Shapes className="mr-1 h-3.5 w-3.5" />Shape</Button>
+              <Button size="sm" variant="outline" className="h-8 text-[10px]" onClick={() => { addSticker(); setOverlaySheetOpen(false); }}>✦ Sticker</Button>
+            </div>
+          )}
           <div className="chrono-timeline-card overflow-hidden rounded-lg border border-white/10 bg-[#0c111b]">
             <div className="flex h-9 items-center justify-between border-b border-white/10 px-3">
               <span className="flex items-center gap-2 text-xs font-semibold tracking-wide">
@@ -1820,10 +1780,9 @@ export default function ChronoWorkspace() {
                       {track.clips.map((clip) => (
                         <button
                           key={clip.id}
-                          onClick={() => {
-                            setSelectedClipId(clip.id);
-                            setPlayhead(clip.start);
-                          }}
+                          onClick={() => setSelectedClipId(clip.id)}
+                          onDoubleClick={() => splitClipAt(clip.id)}
+                          title="Tap to select · double-tap to split at playhead"
                           className={
                             "absolute top-2 h-10 overflow-hidden rounded border px-2 text-left text-[9px] " +
                             (selectedClipId === clip.id
@@ -1879,7 +1838,9 @@ export default function ChronoWorkspace() {
                 step="0.05"
                 value={Math.min(playhead, maxTime)}
                 onChange={(event) => {
-                  const nextTime = Number(event.target.value);
+                  const rawTime = Number(event.target.value);
+                  const snapPoint = Math.round(rawTime / 5) * 5;
+                  const nextTime = Math.abs(rawTime - snapPoint) <= 0.12 ? snapPoint : rawTime;
                   setPlayhead(nextTime);
                   const active = project.tracks
                     .flatMap((track) => track.clips)
@@ -3094,7 +3055,7 @@ export default function ChronoWorkspace() {
         .chrono-topbar>div:first-child{flex:1;min-width:0;overflow:hidden}.chrono-topbar>div:last-child{flex-shrink:0}.chrono-project-title{width:clamp(72px,34vw,230px)!important;max-width:100%;min-width:0}
         .chrono-workspace-grid{width:100%;height:100%;min-height:0;overflow:hidden;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);gap:6px;padding:0!important}
         .chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:none!important}
-        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;overflow:hidden}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{min-width:0;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
+        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;overflow:hidden}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{position:relative;min-width:0;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-overlay-sheet{max-width:calc(100% - 16px)}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
         .chrono-preview-pane{width:auto;height:100%;max-height:100%;max-width:100%;min-width:0;min-height:0;flex:0 1 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background:#03050a;border:1px solid rgba(148,175,255,.14);border-radius:8px;padding:5px}.chrono-preview-pane>img,.chrono-preview-pane>video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-monitor-split{gap:6px}.chrono-monitor-split .chrono-preview-pane{width:calc(50% - 3px);height:auto;max-height:100%;flex:0 1 calc(50% - 3px)}.chrono-compare-pane{width:calc(50% - 3px);height:auto;max-height:100%;max-width:calc(50% - 3px);min-width:0;flex:0 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px solid rgba(34,211,238,.35);border-radius:8px;background:#03050a;padding:5px}.chrono-compare-pane img,.chrono-compare-pane video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-compare-pane>span:not(.chrono-compare-label){color:#fff;font-size:12px;text-align:center}.chrono-compare-label{position:absolute;top:5px;left:5px;z-index:2;border-radius:4px;background:rgba(0,0,0,.75);padding:3px 5px;color:#a5f3fc;font-size:8px;font-weight:800;letter-spacing:.08em}.chrono-compare-shape{width:48%;aspect-ratio:1}.chrono-preview-pane:has(video),.chrono-preview-pane:has(img){overflow:hidden}
         .chrono-workspace-grid>section>div:first-child{height:32px;min-height:32px;overflow:hidden}
         .chrono-workspace-grid>section>div:nth-child(2){min-height:0;overflow:hidden;display:flex;flex-direction:column}
