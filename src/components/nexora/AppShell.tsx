@@ -78,7 +78,7 @@ const nav = [
   { to: "/help", label: "Help", icon: HelpCircle },
 ] as const;
 
-export const mobileNav = ["/", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
+export const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -692,10 +692,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       {/* Mobile bottom nav */}
-      {!isAuthRoute && !activeConversation && !isProfileHub && !isCreatorForge && !isChronoStudio && <nav
+      {!isAuthRoute && !isProfileHub && <nav
         ref={mobileDockRef}
         aria-label="Main"
-        className={cn(isMessagesInbox ? "fixed inset-x-0 bottom-0 z-40 grid h-[70px] grid-cols-7 items-center border-t border-violet-400/20 bg-[#0d0a1a]/[0.97] px-1 pb-[calc(env(safe-area-inset-bottom)+6px)] pt-0 backdrop-blur-2xl md:hidden" : "glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
+        className="glass fixed inset-x-0 bottom-0 z-40 grid h-[calc(64px+env(safe-area-inset-bottom))] grid-cols-7 items-center gap-0 border-t px-1 pb-[env(safe-area-inset-bottom)] pt-0 backdrop-blur-2xl md:hidden"
       >
         {navItems
           .filter((n) => mobileNav.includes(n.to))
@@ -708,7 +708,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   aria-label="Create"
                   onClick={() => setCreateSheetOpen(true)}
-                  className={cn(isMessagesInbox ? "mx-auto grid h-12 w-12 -translate-y-2.5 place-items-center rounded-full border-2 border-white/25 bg-gradient-to-br from-violet-500 via-pink-500 to-indigo-500 text-[26px] text-white shadow-[0_0_24px_rgba(168,85,247,0.72)] transition-transform active:scale-95" : "grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-[0_4px_18px_rgba(168,85,247,0.35)] ring-1 ring-white/20 transition-transform active:scale-95")}
+                  className="mx-auto grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-[0_4px_18px_rgba(168,85,247,0.35)] ring-1 ring-white/20 transition-transform active:scale-95"
                 >
                   {isMessagesInbox ? "+" : <PlusSquare className="h-5 w-5" />}
                 </button>
@@ -720,14 +720,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   isMessagesInbox
-                    ? "relative flex min-w-0 flex-col items-center justify-center gap-[3px] py-1 text-[10px] font-semibold leading-none"
-                    : "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] leading-none transition-all duration-200",
+                    ? "relative flex min-w-0 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] leading-none transition-all duration-200",
                   active
-                    ? isMessagesInbox ? "text-sky-400" : "bg-gradient-to-t from-violet-500/15 via-fuchsia-500/[0.06] to-transparent font-semibold text-foreground"
-                    : isMessagesInbox ? "text-[#a6a3c2]" : "text-muted-foreground hover:text-foreground",
+                    ? "bg-gradient-to-t from-violet-500/15 via-fuchsia-500/[0.06] to-transparent font-semibold text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <Icon className={cn(isMessagesInbox ? "h-[19px] w-[19px]" : "h-5 w-5 transition-all duration-200", active && !isMessagesInbox && "scale-110 text-primary drop-shadow-[0_0_8px_hsl(var(--primary)/0.45)]")} aria-hidden />
+                <Icon className={cn("h-5 w-5 transition-all duration-200", active && "scale-110 text-primary drop-shadow-[0_0_8px_hsl(var(--primary)/0.45)]")} aria-hidden />
                 {label}
                 {to === "/messages" && unread > 0 && (
                   <span className="absolute right-2 top-0 h-2 w-2 rounded-full bg-primary" />
