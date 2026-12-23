@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NexoraBible } from "./NexoraBible";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, ...props }: { children: ReactNode; "aria-label"?: string }) => <a aria-label={props["aria-label"]}>{children}</a>,
+  Link: ({ children, ...props }: { children: ReactNode; "aria-label"?: string; to?: string }) => <a href={props.to ?? "#"} aria-label={props["aria-label"]}>{children}</a>,
 }));
 
 describe("NexoraBible compact Sanctuary reader", () => {
