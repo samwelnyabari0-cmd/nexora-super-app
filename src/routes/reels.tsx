@@ -195,7 +195,7 @@ function Reels() {
       const visible = entries
         .filter((entry) => entry.isIntersecting)
         .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!visible || visible.intersectionRatio < 0.5) {
+      if (!visible || visible.intersectionRatio < 0.65) {
         videoRefs.current.forEach((video) => video.pause());
         setActiveReelId(null);
         setRequestedComedyPlaybackId(null);
@@ -452,6 +452,7 @@ function Reels() {
             {ordered.map((item, index) => (
               <Fragment key={item.id}>
               <article data-reel-id={item.id} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-[#05060c]">
+                <div className="pointer-events-none absolute right-3 top-[68px] z-20 rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[9px] font-extrabold tracking-[.14em] text-white/90 backdrop-blur-sm">SCENE {String(index + 1).padStart(2, "0")}</div>
                 <div className="pointer-events-none absolute inset-3 z-10 rounded-2xl border border-cyan-300/10 before:absolute before:-left-px before:-top-px before:h-4 before:w-4 before:border-l-2 before:border-t-2 before:border-cyan-300/70 after:absolute after:-bottom-px after:-right-px after:h-4 after:w-4 after:border-b-2 after:border-r-2 after:border-cyan-300/70" />
                 {item.mediaSrc ? (
                   <NexoraVideoPlayer
@@ -542,7 +543,7 @@ function Reels() {
               const reelId = "comedy:" + video.provider_id;
               const id = getYoutubeId(video.video_url);
               return (
-                <article key={reelId} data-reel-id={reelId} className="relative flex h-full min-h-full snap-start snap-always items-center justify-center overflow-hidden bg-black lg:mx-auto lg:aspect-[9/16] lg:h-full lg:min-h-0 lg:max-w-[min(100%,430px)] lg:rounded-[24px] lg:border lg:border-white/15">
+                <article key={reelId} data-reel-id={reelId} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
                   {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play " + video.match_label}><img src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} alt="" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-black/70 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
                   <div className="pointer-events-none absolute bottom-8 left-4 right-20 z-20 space-y-2 bg-gradient-to-t from-black/75 to-transparent pb-3 pt-10"><p className="text-xs font-bold text-fuchsia-200">COMEDY · {video.source_name}</p><p className="text-sm font-semibold">{video.match_label}</p><p className="text-[11px] text-white/70">{formatRelativeTime(video.published_at)}</p></div>
                   <a href={video.video_url} target="_blank" rel="noopener noreferrer" className="absolute bottom-8 right-4 z-30 rounded-full bg-black/70 px-3 py-2 text-[11px] font-semibold">YouTube</a>
@@ -553,7 +554,7 @@ function Reels() {
               const reelId = "education:" + video.provider_id;
               const id = getYoutubeId(video.video_url);
               return (
-                <article key={reelId} data-reel-id={reelId} className="relative flex h-full min-h-full snap-start snap-always items-center justify-center overflow-hidden bg-black lg:mx-auto lg:aspect-[9/16] lg:h-full lg:min-h-0 lg:max-w-[min(100%,430px)] lg:rounded-[24px] lg:border lg:border-white/15">
+                <article key={reelId} data-reel-id={reelId} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
                   {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play lesson " + video.match_label}><img src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} alt="" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-cyan-600/90 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
                   <div className="pointer-events-none absolute bottom-8 left-4 right-20 z-20 space-y-2 bg-gradient-to-t from-black/75 to-transparent pb-3 pt-10"><p className="text-xs font-bold text-cyan-200">EDUCATION · {video.source_name}</p><p className="text-sm font-semibold">{video.match_label}</p><p className="text-[11px] text-white/70">{formatRelativeTime(video.published_at)}</p></div>
                 </article>
