@@ -10,6 +10,7 @@ import { enablePushNotifications } from "@/lib/push";
 import { createR2ChannelMediaPlaybackUrls, createPublicR2ChannelMediaPlaybackUrls } from "@/lib/r2-media.functions";
 import { releaseChannelMediaObject, uploadR2ChannelMediaFile, type ChannelMediaType } from "@/lib/media-upload";
 import { VoiceNotePlayer } from "@/components/nexora/VoiceNotePlayer";
+import { MessageAttachment } from "@/components/nexora/MessageAttachment";
 
 type Channel = { id: string; owner_id: string; name: string; description: string; avatar_url: string | null; avatar_icon: string | null; is_public: boolean; allow_member_replies: boolean; created_at: string };
 type Message = { id: string; channel_id: string; sender_id: string; body: string; media_url: string | null; media_storage_provider?: string | null; media_storage_key?: string | null; media_content_type?: string | null; media_type?: ChannelMediaType | null; media_playback_url?: string | null; message_type: "update" | "poll"; poll_options: string[] | null; created_at: string };
@@ -520,8 +521,8 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
           return <article key={message.id} className={"max-w-[96%] rounded-2xl border px-3 py-2.5 " + (message.sender_id === user?.id ? "ml-auto rounded-tr-sm border-violet-500/20 bg-violet-600/10" : "rounded-tl-sm bg-muted/50")}>
             <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold text-violet-400">{message.message_type === "poll" ? <><BarChart3 className="h-3 w-3" />Poll</> : <><Megaphone className="h-3 w-3" />Channel update</>}</p>
             {message.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>}
-            {message.media_type === "image" && (message.media_playback_url ? <img src={message.media_playback_url} alt="Channel attachment" loading="lazy" className="mt-2 max-h-80 w-full rounded-xl object-contain" /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Image unavailable</p>)}
-            {message.media_type === "video" && (message.media_playback_url ? <video src={message.media_playback_url} controls playsInline preload="metadata" className="mt-2 max-h-80 w-full rounded-xl bg-black" /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Video unavailable</p>)}
+            {message.media_type === "image" && (message.media_playback_url ? <MessageAttachment url={message.media_playback_url} fileName="Channel image" mimeType={message.media_content_type ?? "image/jpeg"} /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Image unavailable</p>)}
+            {message.media_type === "video" && (message.media_playback_url ? <MessageAttachment url={message.media_playback_url} fileName="Channel video.mp4" mimeType={message.media_content_type ?? "video/mp4"} /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Video unavailable</p>)}
             {message.media_type === "audio" && (message.media_playback_url ? <div className="mt-2"><VoiceNotePlayer src={message.media_playback_url} mine={message.sender_id === user?.id} /></div> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Voice message unavailable</p>)}
             {message.message_type === "poll" && <div className="mt-2 space-y-1">{(message.poll_options ?? []).map((option, index) => {
               const count = messageVotes.filter((vote) => vote.option_index === index).length;

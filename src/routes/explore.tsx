@@ -1,5 +1,5 @@
 import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, SearchX, Play, Layers, Sparkles, TrendingUp, Flame, Hash, X, Plus, Trophy, ChevronRight, Heart, MessageCircle, Repeat2, Share2, Eye, Bookmark } from "lucide-react";
@@ -12,6 +12,7 @@ import { Avatar, DemoBadge, EmptyState } from "@/components/nexora/ui";
 import { StrictMediaGrid } from "@/components/nexora/StrictMediaFeed";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { normalizeMediaFraming } from "@/lib/media-framing";
+import { getMediaPlaybackRoute } from "@/lib/media-classification";
 import { TechnologyVideoShelf } from "@/components/nexora/TechnologyVideoFeed";
 import { NewsStream } from "@/components/nexora/NewsStream";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
@@ -42,6 +43,7 @@ const gradients = [
 
 export function Explore() {
   const { post: requestedPostId } = Route.useSearch();
+  const navigate = useNavigate();
   const { posts, passport } = useApp();
   const { muted } = useWorkspace();
   const [q, setQ] = useState("");
@@ -54,6 +56,17 @@ export function Explore() {
   const handleSearchChange = (value: string) => { requestRef.current += 1; setPeople([]); setPeopleLoading(true); setQ(value); };
   const query = deferredQ.trim().toLowerCase();
   const searchQuery = q.trim().toLowerCase();
+  const openExplorePost = (post: (typeof posts)[number]) => {
+    const postId = post.mediaPostId || post.id;
+    const playbackRoute = getMediaPlaybackRoute(post.kind === "short" ? "reel" : post.kind === "video" ? "video" : "post");
+    if (playbackRoute === "/reels") {
+      void navigate({ to: "/reels", search: { post: postId } });
+    } else if (playbackRoute === "/videos") {
+      void navigate({ to: "/videos", search: { post: postId, libraryFilter: "All" } });
+    } else {
+      setSelectedPost(post);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -192,7 +205,7 @@ export function Explore() {
                 let preview = p.thumbnailUrl || (isVideo ? "" : p.image) || "";
                 if (preview.startsWith("[")) { try { const sources = JSON.parse(preview); preview = Array.isArray(sources) ? String(sources[0] || "") : preview; } catch { /* Keep original source. */ } }
                 const framing = normalizeMediaFraming({ focalX: p.focalX, focalY: p.focalY, zoom: p.zoom });
-                return <button key={p.id} type="button" onClick={() => setSelectedPost(p)} aria-label="Open post" data-testid="explore-uploaded-post-card" className="group relative flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-[22px] border border-[rgba(148,175,255,0.20)] bg-[#0c1020] p-2.5 text-left shadow-[0_16px_40px_rgba(0,0,0,0.42)] transition hover:border-cyan-300/50" style={{ backgroundColor: p.dominantColor || "#0c1020" }}>
+                return <button key={p.id} type="button" onClick={() => openExplorePost(p)} aria-label="Open post" data-testid="explore-uploaded-post-card" className="group relative flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-[22px] border border-[rgba(148,175,255,0.20)] bg-[#0c1020] p-2.5 text-left shadow-[0_16px_40px_rgba(0,0,0,0.42)] transition hover:border-cyan-300/50" style={{ backgroundColor: p.dominantColor || "#0c1020" }}>
   <span className="flex min-w-0 items-center gap-2">
     <span className="grid h-[34px] w-[34px] shrink-0 place-items-center overflow-hidden rounded-full border border-[rgba(148,175,255,0.20)] bg-gradient-to-br from-slate-700 to-slate-950 text-[11px] font-extrabold text-white">{p.creatorAvatarUrl ? <img src={p.creatorAvatarUrl} alt="" className="h-full w-full object-cover" /> : (p.creatorName || p.creatorHandle || "N").slice(0,1).toUpperCase()}</span>
     <span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold text-slate-100">{p.creatorName || "NEXORA Creator"}</span><span className="block truncate text-[9px] text-slate-400">@{p.creatorHandle || "creator"}</span></span>

@@ -56,6 +56,7 @@ function Reels() {
   const [reposted, setReposted] = useState<string[]>([]);
   const [creatorProfiles, setCreatorProfiles] = useState<Record<string, { display_name: string | null; handle: string; avatar_url: string | null; private_profile: boolean }>>({});
   const [activeReelId, setActiveReelId] = useState<string | null>(null);
+  const requestedPlaybackHandledRef = useRef<string | null>(null);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [playBlockedId, setPlayBlockedId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(true);
@@ -428,6 +429,17 @@ function Reels() {
   const scrollToReel = (id: string) => {
     feedRef.current?.querySelector<HTMLElement>(`[data-reel-id="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  useEffect(() => {
+    if (!requestedId) {
+      requestedPlaybackHandledRef.current = null;
+      return;
+    }
+    if (requestedPlaybackHandledRef.current === requestedId || !ordered.some((item) => item.id === requestedId)) return;
+    requestedPlaybackHandledRef.current = requestedId;
+    setActiveReelId(requestedId);
+    feedRef.current?.querySelector<HTMLElement>(`[data-reel-id="${CSS.escape(requestedId)}"]`)?.scrollIntoView({ behavior: "auto", block: "start" });
+  }, [requestedId, ordered]);
 
   return (
     <main className="fixed inset-0 z-[60] h-[100dvh] overflow-hidden bg-black text-white">

@@ -79,11 +79,17 @@ const nav = [
 ] as const;
 
 export const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
+const mobileNavSet = new Set<string>(mobileNav);
+
+export function shouldRenderMobileDock(isAuthRoute: boolean, keyboardOpen: boolean) {
+  return !isAuthRoute && !keyboardOpen;
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const mobileDockRef = useRef<HTMLElement | null>(null);
   const isAuthRoute = path === "/auth" || path.startsWith("/auth/");
   const isCreatorForge = path === "/create";
@@ -253,7 +259,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("orientationchange", measureDock);
       root.style.setProperty("--app-dock-h", "0px");
     };
-  }, [isAuthRoute, activeConversation, isProfileHub, isCreatorForge, isChronoStudio, isMessagesInbox]);
+  }, [isAuthRoute, activeConversation, isProfileHub, isCreatorForge, isChronoStudio, isMessagesInbox, keyboardOpen]);
 
   // App-wide media lifecycle: pause videos when they scroll out of view,
   // the route changes, or the app is backgrounded/closed.
@@ -391,7 +397,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [user?.id]);
 
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
     let active = true;
     if (!user?.id) {
@@ -668,7 +673,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={cn(
           "nx-app-page min-w-0 w-full max-w-none overflow-x-clip",
           (isCreatorForge || isChronoStudio)
-            ? "h-[100dvh] overflow-hidden p-0"
+            ? "h-[calc(100dvh-var(--app-dock-h))] overflow-hidden p-0"
             : isAuthRoute
               ? "overflow-visible p-0"
               : activeConversation
@@ -692,13 +697,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </main>
 
       {/* Mobile bottom nav */}
-      {!isAuthRoute && !isProfileHub && <nav
+      {shouldRenderMobileDock(isAuthRoute, keyboardOpen) && <nav
         ref={mobileDockRef}
         aria-label="Main"
         className="glass fixed inset-x-0 bottom-0 z-40 grid h-[calc(64px+env(safe-area-inset-bottom))] grid-cols-7 items-center gap-0 border-t px-1 pb-[env(safe-area-inset-bottom)] pt-0 backdrop-blur-2xl md:hidden"
       >
         {navItems
-          .filter((n) => mobileNav.includes(n.to))
+          .filter((n) => mobileNavSet.has(n.to))
           .map(({ to, label, icon: Icon }) => {
             const active = to === "/" ? path === "/" : path.startsWith(to);
             if (to === "/create")
@@ -777,4 +782,4 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-export const moreLinks = nav.filter((n) => !mobileNav.includes(n.to));
+export const moreLinks = nav.filter((n) => !mobileNavSet.has(n.to));
