@@ -1657,6 +1657,8 @@ export default function ChronoWorkspace() {
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("mask")}>Mask</Button>
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("fx")}>FX</Button>
               </>
+            ) : selectedClip?.type === "text" || selectedClip?.type === "overlay" ? (
+              <Button size="sm" variant="outline" className="h-8 border-violet-300/30 text-[10px]" onClick={() => setOverlaySheetOpen((value) => !value)}><Layers className="mr-1 h-3.5 w-3.5" />Overlay / Text <span className="ml-1">⌃</span></Button>
             ) : (
               <>
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => audioInput.current?.click()}><Music2 className="mr-1 h-3.5 w-3.5" />Audio</Button>
