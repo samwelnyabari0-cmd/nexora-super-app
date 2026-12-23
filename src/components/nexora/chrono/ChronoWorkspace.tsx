@@ -692,58 +692,36 @@ export default function ChronoWorkspace() {
     if (!project || !selectedClip) return;
     setBusy(true);
     try {
-      const result =
-        format === "webm"
-          ? await exportChronoTimeline(project, { quality: exportQuality })
-          : await exportChronoImage(selectedClip, {
-              width: project.width,
-              height: project.height,
-              format: format === "png" ? "image/png" : "image/jpeg",
-              quality: 0.92,
-            });
-      const saved = await saveChronoExportToDevice(
-        result,
-        selectedClip.name?.replace(/\.[^.]+$/, "") || "nexora-chrono",
-      );
-      setNotice(saved === "saved" ? "Export saved to your device" : "Export download started");
+      await saveLocalChronoProject(persistedProject(project));
+      const result = format === "webm"
+        ? await exportChronoTimeline(project, { quality: exportQuality })
+        : await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: format === "png" ? "image/png" : "image/jpeg", quality: 0.92 });
+      if (!result.blob.size) throw new Error("The export is empty. Your project has been kept.");
+      const saved = await saveChronoExportToDevice(result, selectedClip.name?.replace(/\.[^.]+$/, "") || "nexora-chrono");
+      startFreshProject();
+      setNotice(saved === "saved" ? "Export saved · workspace cleared for a new edit" : "Export download started · workspace cleared for a new edit");
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") setNotice("Save cancelled");
+      if (error instanceof DOMException && error.name === "AbortError") setNotice("Save cancelled · your project is unchanged");
       else setNotice(error instanceof Error ? error.message : "Export failed.");
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
   const returnToCreator = async () => {
-    if (!project || !selectedClip || !handoff) {
-      setNotice("Open Chrono from Creator Studio to return an edited clip.");
-      return;
-    }
-    await saveProject();
-    saveChronoReturn(
-      handoff,
-      {
-        id: selectedClip.id,
-        assetId: selectedClip.assetId,
-        type: selectedClip.type,
-        src: selectedClip.src,
-        aspectRatio: selectedClip.aspectRatio,
-        trim: selectedClip.trim,
-        filter: selectedClip.filter,
-        duration: selectedClip.duration,
-        start: selectedClip.start,
-      },
-      handoff.draftId +
-        ":" +
-        selectedClip.id +
-        ":" +
-        selectedClip.filter +
-        ":" +
-        selectedClip.trim.start +
-        ":" +
-        selectedClip.trim.end,
-    );
-    await navigate({ to: "/create" });
+    if (!project || !selectedClip || !handoff || !user) { setNotice("Open Chrono from Creator Studio to return an edited clip."); return; }
+    if (selectedClip.type !== "image" && selectedClip.type !== "video") { setNotice("Select a photo or video to return to Creator Studio."); return; }
+    setBusy(true);
+    try {
+      await saveLocalChronoProject(persistedProject(project));
+      const output = selectedClip.type === "image"
+        ? await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: "image/png", quality: 0.96 })
+        : await exportChronoTimeline(project, { quality: exportQuality });
+      if (!output.blob.size) throw new Error("The edited export is empty.");
+      const assetId = uid();
+      await saveChronoAsset(user.id, assetId, output.blob);
+      saveChronoReturn(handoff, { id: selectedClip.id, assetId, type: selectedClip.type, src: "asset://" + assetId, aspectRatio: selectedClip.aspectRatio, trim: { start: 0, end: selectedClip.duration }, filter: "original", duration: selectedClip.duration, start: selectedClip.start }, handoff.draftId + ":" + selectedClip.id + ":" + assetId);
+      await navigate({ to: "/create" });
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not return the edited export to Creator Studio."); }
+    finally { setBusy(false); }
   };
 
   if (!ready)
