@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, ChevronDown, Download, Pause, Play, Search, Send, Store } from "lucide-react";
+import { ArrowLeft, Bookmark, ChevronDown, Download, Pause, Play, Search, Send } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
@@ -71,7 +71,7 @@ const crossRefs: Record<string, string[]> = {
 const themes: Theme[] = ["cyan", "emerald", "solar", "obsidian"];
 const speeds = [0.75, 1, 1.5, 2];
 
-export function NexoraBible() {
+export function NexoraBible({ syncState = "device" }: { syncState?: string }) {
   const [book, setBook] = useState<Book>("John");
   const [chapter, setChapter] = useState(1);
   const [popular, setPopular] = useState(false);
@@ -193,18 +193,19 @@ export function NexoraBible() {
   };
 
   return (
-    <section data-testid="nexora-bible" data-theme={state.theme} className="relative flex h-[min(78dvh,820px)] min-h-[420px] flex-col overflow-hidden rounded-[22px] border border-white/10 bg-[#060711] text-slate-100 shadow-2xl" style={{ backgroundImage: "radial-gradient(circle at 12% 4%, color-mix(in srgb, var(--bible-violet, #8b5cf6) 20%, transparent), transparent 42%), radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--bible-cyan, #22d3ee) 16%, transparent), transparent 40%)" }}>
+    <section data-testid="nexora-bible" data-theme={state.theme} className="nx-bible-reader relative flex h-[calc(100dvh-var(--app-header-h,0px))] min-h-[360px] w-full min-w-0 flex-col overflow-hidden rounded-none border-0 bg-[#060711] text-slate-100 shadow-none" style={{ backgroundImage: "radial-gradient(circle at 12% 4%, color-mix(in srgb, var(--bible-violet, #8b5cf6) 20%, transparent), transparent 42%), radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--bible-cyan, #22d3ee) 16%, transparent), transparent 40%)" }}>
       <div aria-hidden="true" className="pointer-events-none absolute left-2 top-2 h-4 w-4 border-l border-t border-[var(--bible-cyan)]/60" />
       <div aria-hidden="true" className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r border-t border-[var(--bible-cyan)]/60" />
-      <header data-testid="bible-compact-header" className="relative z-10 flex min-w-0 shrink-0 items-center gap-2 border-b border-white/10 bg-black/30 px-2.5 py-2">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[var(--bible-violet)] to-[var(--bible-cyan)] text-xs font-black text-slate-950">N</span>
+      <header data-testid="bible-compact-header" className="relative z-30 flex min-w-0 shrink-0 items-center gap-2 border-b border-white/10 bg-[rgba(7,11,24,0.98)] px-2 py-1.5">
+        <Link to="/hub" search={{}} aria-label="Back to Mini-App Store" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.045] text-slate-300"><ArrowLeft className="h-4 w-4" /></Link>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[var(--bible-violet)] to-[var(--bible-cyan)] text-xs font-black text-slate-950">N</span>
         <div className="min-w-0 flex-1"><p className="truncate whitespace-nowrap text-[12px] font-black">NEXORA · Sanctuary</p><p className="truncate whitespace-nowrap text-[9px] text-slate-400">{popular ? "Most Liked" : book} · KJV{parallel ? " + WEB" : ""} · {state.streak}/7 day streak</p></div>
+        <span aria-label={syncState === "synced" ? "Cloud synced" : syncState === "error" ? "Cloud sync issue" : syncState === "syncing" ? "Cloud syncing" : "Device storage"} title={syncState} className={`h-2 w-2 shrink-0 rounded-full ${syncState === "synced" ? "bg-emerald-400" : syncState === "error" ? "bg-rose-400" : syncState === "syncing" ? "animate-pulse bg-amber-300" : "bg-slate-500"}`} />
         <label className="relative shrink-0"><span className="sr-only">Choose Bible book</span><select value={popular ? "Popular" : book} onChange={(event) => { const value = event.target.value; if (value === "Popular") { setPopular(true); } else { setPopular(false); setBook(value as Book); setChapter(1); } }} className="max-w-[88px] appearance-none rounded-full border border-[var(--bible-cyan)]/40 bg-slate-950/80 py-1.5 pl-2 pr-5 text-[10px] font-bold text-[var(--bible-cyan)]"><option value="John">John</option><option value="Psalms">Psalms</option><option value="Proverbs">Proverbs</option><option value="Revelation">Revelation</option><option value="Popular">Most Liked</option></select><ChevronDown className="pointer-events-none absolute right-1 top-2 h-3 w-3 text-[var(--bible-cyan)]" /></label>
         {!popular && <label className="relative shrink-0"><span className="sr-only">Choose chapter</span><select aria-label="Choose chapter" value={chapter} onChange={(event) => setChapter(Number(event.target.value))} className="max-w-[58px] appearance-none rounded-full border border-white/10 bg-slate-950/80 py-1.5 pl-2 pr-5 text-[10px] font-bold text-slate-200">{Array.from({ length: CATALOG[book].chapters }, (_, index) => <option key={index + 1} value={index + 1}>Ch {index + 1}</option>)}</select><ChevronDown className="pointer-events-none absolute right-1 top-2 h-3 w-3 text-slate-400" /></label>}
-        <Link to="/hub" search={{}} aria-label="Mini-Apps" className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] font-bold text-slate-300"><Store className="inline h-3 w-3" /></Link>
       </header>
 
-      <div className="relative z-10 flex shrink-0 items-center gap-1.5 border-b border-white/10 bg-slate-950/50 p-2">
+      <div data-testid="bible-filter-toolbar" className="relative z-20 flex shrink-0 items-center gap-1.5 border-b border-white/10 bg-[rgba(7,11,24,0.96)] px-2 pt-1.5 pb-2">
         <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5"><Search className="h-3.5 w-3.5 shrink-0 text-[var(--bible-cyan)]" /><input aria-label="Search verses" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search verses..." className="w-full min-w-0 bg-transparent py-1.5 text-[10px] outline-none placeholder:text-slate-500" /></label>
         <span aria-live="polite" className="sr-only">{bibStatus}</span>
         <button type="button" aria-label={parallel ? "Single translation" : "Parallel translations"} aria-pressed={parallel} onClick={() => setParallel((value) => !value)} className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">KJV|WEB</button>
@@ -213,7 +214,7 @@ export function NexoraBible() {
         <button type="button" onClick={cycleTheme} aria-label="Change reading theme" className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">◐</button>
       </div>
 
-      <main data-testid="bible-verse-list" className="relative z-0 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2.5 pb-[calc(var(--app-dock-h)+var(--safe-b)+18px)] [scroll-padding-bottom:calc(var(--app-dock-h)+var(--safe-b)+18px)] [scrollbar-width:thin]">
+      <main data-testid="bible-verse-list" className="relative z-0 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-2 py-2 pb-[calc(var(--app-dock-h,72px)+env(safe-area-inset-bottom,0px)+16px)] [scroll-padding-bottom:calc(var(--app-dock-h,72px)+env(safe-area-inset-bottom,0px)+16px)] [scrollbar-width:thin]">
         <div className="sticky top-0 z-10 -mx-0.5 rounded-lg border border-white/10 bg-slate-950/90 px-2 py-1 text-[9px] text-slate-400">{bibStatus}</div>
         {rows.length ? rows.map((verse) => {
           const key = `${verse.book}:${verse.chapter}:${verse.n}`, highlight = state.highlights[key], saved = state.vault.includes(key), isExpanded = expanded === key;
