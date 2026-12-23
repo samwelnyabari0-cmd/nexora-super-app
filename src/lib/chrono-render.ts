@@ -152,6 +152,11 @@ export function getChronoMaskClipPath(mask?: {
     rounded: "inset(0 round 12%)",
     circle: "ellipse(48% 48% at 50% 50%)",
     diamond: "polygon(50% 0%,100% 50%,50% 100%,0% 50%)",
+    triangle: "polygon(50% 2%,98% 96%,2% 96%)",
+    hexagon: "polygon(25% 2%,75% 2%,100% 50%,75% 98%,25% 98%,0% 50%)",
+    pentagon: "polygon(50% 2%,98% 38%,80% 98%,20% 98%,2% 38%)",
+    star: "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 95%,50% 72%,21% 95%,32% 57%,2% 35%,39% 35%)",
+    heart: "polygon(50% 96%,8% 54%,2% 38%,6% 18%,22% 8%,38% 14%,50% 31%,62% 14%,78% 8%,94% 18%,98% 38%,92% 54%)",
   };
   return paths[mask.shape];
 }
@@ -162,11 +167,16 @@ export function getChronoMaskImage(mask?: {
   feather?: number;
 }): string | undefined {
   if (!mask || mask.shape === "rectangle") return undefined;
-  const shape = mask.shape === "circle"
-    ? '<ellipse cx="50" cy="50" rx="48" ry="48"/>'
-    : mask.shape === "diamond"
-      ? '<polygon points="50,2 98,50 50,98 2,50"/>'
-      : '<rect x="1" y="1" width="98" height="98" rx="12"/>';
+  const shape = ({
+    circle: '<ellipse cx="50" cy="50" rx="48" ry="48"/>',
+    diamond: '<polygon points="50,2 98,50 50,98 2,50"/>',
+    triangle: '<polygon points="50,2 98,98 2,98"/>',
+    hexagon: '<polygon points="25,2 75,2 98,50 75,98 25,98 2,50"/>',
+    pentagon: '<polygon points="50,2 98,38 80,98 20,98 2,38"/>',
+    star: '<polygon points="50,2 61,35 98,35 68,57 79,98 50,73 21,98 32,57 2,35 39,35"/>',
+    heart: '<path d="M50 94 8 54C-2 42 2 19 19 11c13-6 25 0 31 13 6-13 18-19 31-13 17 8 21 31 11 43Z"/>',
+    rounded: '<rect x="1" y="1" width="98" height="98" rx="12"/>',
+  } as Record<string, string>)[mask.shape] ?? '<rect x="1" y="1" width="98" height="98"/>';
   const blur = Math.max(0, Math.min(50, mask.feather ?? 0)) / 5;
   const outer = mask.inverted ? "#fff" : "#000";
   const inner = mask.inverted ? "#000" : "#fff";
