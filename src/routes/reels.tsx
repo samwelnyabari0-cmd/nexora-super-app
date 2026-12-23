@@ -411,6 +411,14 @@ function Reels() {
     const prioritized = requestedId ? [...items].sort((a, b) => Number(b.id === requestedId) - Number(a.id === requestedId)) : items;
     return feedMode === "following" ? prioritized.filter((item) => Boolean(item.user_id && followingIds.includes(item.user_id))) : prioritized;
   }, [items, requestedId, feedMode, followingIds]);
+
+  useEffect(() => {
+    const currentIndex = ordered.findIndex((item) => item.id === activeReelId);
+    const start = Math.max(0, currentIndex);
+    ordered.slice(start + 1, start + 3).forEach((item) => {
+      if (!item.mediaSrc) void loadMediaUrl(item);
+    });
+  }, [ordered, activeReelId, loadMediaUrl]);
   if ((loading || comedyLoading || educationLoading) && !items.length && !comedyVideos.length && !educationVideos.length) return <div className="py-16 text-center text-sm text-muted-foreground">Loading Reels…</div>;
   if (error && !items.length && !comedyVideos.length && !educationVideos.length) return <div role="alert" className="py-16 text-center text-sm text-muted-foreground">{error}</div>;
   if (!items.length && !comedyVideos.length && !educationVideos.length) return <div className="mx-auto max-w-md py-16 text-center"><Film className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Reels yet</h1><p className="mt-1 text-sm text-muted-foreground">Vertical videos and comedy Shorts will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create a Reel</Link></div>;
