@@ -174,6 +174,17 @@ export async function deleteLocalChronoProject(ownerId: string, projectId: strin
   await withStore("readwrite", (store) => store.delete(projectKey(ownerId, projectId)));
 }
 
+export async function deleteChronoProject(ownerId: string, projectId: string): Promise<void> {
+  if (!ownerId || !projectId) throw new Error("A saved project must be selected.");
+  const { error } = await supabase
+    .from("chrono_projects")
+    .delete()
+    .eq("owner_id", ownerId)
+    .eq("id", projectId);
+  if (error) throw error;
+  await deleteLocalChronoProject(ownerId, projectId);
+}
+
 export function resolveChronoProjectConflict(
   local: ChronoProject,
   remote: ChronoProject,
