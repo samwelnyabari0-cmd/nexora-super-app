@@ -162,3 +162,21 @@ describe("Chrono project resume selection", () => {
     expect(chooseChronoProjectForResume([local], [cloud], "same-project")?.updatedAt).toBe(300);
   });
 });
+
+
+describe("Chrono mask persistence", () => {
+  it("round-trips every mask shape exposed by the editor", () => {
+    const project = mixedProject();
+    const shapes = ["rectangle", "rounded", "circle", "diamond", "triangle", "hexagon", "pentagon", "star", "heart"] as const;
+    for (const shape of shapes) {
+      const masked = {
+        ...project,
+        tracks: project.tracks.map((track) => ({
+          ...track,
+          clips: track.clips.map((clip) => ({ ...clip, mask: { shape, feather: 8, inverted: false } })),
+        })),
+      };
+      expect(decodeChronoProject(encodeChronoProject(masked)).tracks[0].clips[0].mask?.shape).toBe(shape);
+    }
+  });
+});
