@@ -501,6 +501,16 @@ const previewFilter =
         onCollaboratorsChange={setSelectedCollaboratorIds}
         drafts={drafts.map((item) => ({ id: item.id, caption: item.caption }))}
         onRestoreDraft={(draftId) => void restoreDraft(draftId)}
+        onRemoveDraft={(draftId) => {
+          const saved = drafts.find((item) => item.id === draftId);
+          removeDraft(draftId);
+          void deleteLocalCreatorDraft(draftId).catch(() => undefined);
+          if (user?.id) {
+            void supabase.from("creator_drafts").delete().eq("id", draftId).eq("user_id", user.id);
+            const paths = [...(saved?.mediaPaths ?? []), saved?.mediaComposition?.coverPath].filter((path): path is string => typeof path === "string" && path.length > 0);
+            if (paths.length) void supabase.storage.from("creator-drafts").remove(paths);
+          }
+        }}
         onCapture={handleCapture} onCaptureError={setError} onUploadFiles={uploadSelectedFiles}
         accept={accept} onAppendFiles={appendSelectedFiles} onExtractReel={extractMotionAsReel} onNewComposition={reset}
         onRemoveMedia={() => {
