@@ -638,6 +638,9 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
         ) : (
           <div className="grid grid-cols-3 gap-1.5 pb-5">
             {activeItems.map((post, index) => {
+              const strictItem = strictItems.find((item) => item.id === post.id);
+              const previewSrc = strictItem?.thumbnailSrc || post.image;
+              const mediaSrc = strictItem?.mediaSrc || post.image;
               const isVideo =
                 post.kind === "short" ||
                 post.kind === "video" ||
@@ -653,23 +656,22 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   className="group relative aspect-[4/5] overflow-hidden rounded-xl border border-white/[0.08] bg-[#181129] text-left shadow-sm transition hover:border-teal-300/60"
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
-                  {post.image ? (
-                    isVideo ? (
-                      <video
-                        src={post.image}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
-                    ) : (
-                      <img
-                        src={post.image}
-                        alt={post.caption || "NEXORA post"}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
-                    )
+                  {isVideo && mediaSrc ? (
+                    <video
+                      src={mediaSrc}
+                      poster={strictItem?.thumbnailSrc}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover transition group-hover:scale-105"
+                    />
+                  ) : previewSrc ? (
+                    <img
+                      src={previewSrc}
+                      alt={post.caption || "NEXORA post"}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition group-hover:scale-105"
+                    />
                   ) : (
                     <div className="relative flex h-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#24143e] via-[#161329] to-[#073b3a]">
                       <svg viewBox="0 0 120 150" aria-hidden="true" className="h-full w-full opacity-80">
