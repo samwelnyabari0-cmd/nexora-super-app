@@ -92,6 +92,7 @@ function EditsMiniApp() {
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead <= clip.start + clip.duration);
 
   useEffect(() => {
+    void (async () => {
     try {
       const raw = localStorage.getItem(STORE);
       if (raw) {
@@ -110,6 +111,7 @@ function EditsMiniApp() {
         if (parsed.ideas) setIdeas(parsed.ideas);
       }
     } catch { /* keep a clean starter project */ }
+    })();
   }, []);
 
   useEffect(() => {
