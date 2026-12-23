@@ -109,6 +109,7 @@ function loadVideoFrame(
     video.load();
   });
 }
+
 export async function createMediaPoster(
   file: File,
   maxWidth = 960,
@@ -149,7 +150,9 @@ export async function createMediaPoster(
     const sampleCanvas = document.createElement("canvas");
     sampleCanvas.width = 24;
     sampleCanvas.height = 24;
-    const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
+    const sampleContext = sampleCanvas.getContext("2d", {
+      willReadFrequently: true,
+    });
     if (!sampleContext) return null;
     sampleContext.drawImage(source, 0, 0, 24, 24);
     const pixels = sampleContext.getImageData(0, 0, 24, 24).data;
