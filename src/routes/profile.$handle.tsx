@@ -18,6 +18,7 @@ import { CreatorPaymentActions } from "@/components/nexora/CreatorPaymentActions
 import { MediaComments } from "@/components/nexora/MediaComments";
 import { ProfilePostDetail } from "@/components/nexora/ProfilePostDetail";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 import { PublicProfileTabs } from "@/components/nexora/PublicProfileTabs";
 import { SuggestedAccounts } from "@/components/nexora/SuggestedAccounts";
 import { ProfileIdentityHeader } from "@/components/nexora/ProfileIdentityHeader";
@@ -1209,12 +1210,11 @@ if (loading) {
                         className="max-h-96 w-full rounded-xl bg-black object-contain"
                       />
                     ) : (
-                      <img
+                      <NexoraMediaThumbnail
                         src={post.mediaSrc}
+                        cacheKey={`profile:${post.id}:media`}
                         alt="Profile post"
-                        onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc)
-                        }
+                        onError={() => void refreshProfileMedia(post, post.mediaSrc || "", "media")}
                         loading="lazy"
                         className="max-h-96 w-full rounded-xl object-contain"
                       />
@@ -1254,12 +1254,11 @@ if (loading) {
                 >
                   {post.media_type?.startsWith("video/") ? (
                     post.thumbnailSrc ? (
-                      <img
+                      <NexoraMediaThumbnail
                         src={post.thumbnailSrc}
-                        alt=""
-                        onError={(event) =>
-                          void refreshProfileMedia(post, event.currentTarget.currentSrc, "thumbnail")
-                        }
+                        cacheKey={`profile:${post.id}:poster`}
+                        alt={post.caption || "Profile video"}
+                        onError={() => void refreshProfileMedia(post, post.thumbnailSrc || "", "thumbnail")}
                         loading="lazy"
                         className="h-full w-full object-cover transition-transform group-hover:scale-105"
                       />
@@ -1270,12 +1269,11 @@ if (loading) {
                       </div>
                     )
                   ) : post.mediaSrc ? (
-                    <img
+                    <NexoraMediaThumbnail
                       src={post.mediaSrc}
-                      alt=""
-                      onError={(event) =>
-                        void refreshProfileMedia(post, event.currentTarget.currentSrc, "media")
-                      }
+                      cacheKey={`profile:${post.id}:media`}
+                      alt={post.caption || "Profile media"}
+                      onError={() => void refreshProfileMedia(post, post.mediaSrc || "", "media")}
                       loading="lazy"
                       className="h-full w-full object-cover transition-transform group-hover:scale-105"
                     />
