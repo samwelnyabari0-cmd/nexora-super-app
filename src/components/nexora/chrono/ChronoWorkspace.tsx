@@ -1786,7 +1786,7 @@ export default function ChronoWorkspace() {
                 TIMELINE
               </span>
               <div className="flex min-w-0 items-center gap-1.5">
-                {selectedClipIds.length > 1 && <Button size="sm" variant="outline" className="h-6 border-rose-400/30 px-2 text-[9px] text-rose-200" onClick={removeSelectedClips}><X className="mr-1 h-3 w-3" />Remove {selectedClipIds.length}</Button>}
+                {selectedClipIds.length > 0 && <Button size="sm" variant="outline" className="h-6 border-rose-400/30 px-2 text-[9px] text-rose-200" onClick={removeSelectedClips}><X className="mr-1 h-3 w-3" />Remove {selectedClipIds.length > 1 ? selectedClipIds.length : "selected"}</Button>}
                 <Button size="sm" variant={selectionMode ? "default" : "outline"} className="h-6 px-2 text-[9px]" onClick={() => { setSelectionMode((value) => !value); setSelectedClipIds(selectedClipId ? [selectedClipId] : []); }}>{selectionMode ? "Done" : "Select"}</Button>
                 <Button size="sm" variant="outline" className="h-6 border-cyan-400/30 px-2 text-[9px]" onClick={startFreshProject}><Plus className="mr-1 h-3 w-3" />New</Button>
                 <span className="text-[10px] text-slate-500">
