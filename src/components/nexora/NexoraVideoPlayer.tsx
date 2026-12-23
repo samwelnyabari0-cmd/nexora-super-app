@@ -2,7 +2,7 @@ import {
   forwardRef, useCallback, useEffect, useRef, useState, type VideoHTMLAttributes,
 } from "react";
 import { Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
+import { NexoraMediaThumbnail, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";
 
 type NativeVideoProps = Omit<VideoHTMLAttributes<HTMLVideoElement>, "src" | "poster" | "autoPlay" | "muted" | "playsInline" | "preload" | "onEnded" | "onError">;
 export type NexoraVideoPlayerProps = NativeVideoProps & {
@@ -33,6 +33,17 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
     );
     const currentMuted = controlledMuted ?? localMuted;
+    const [lowDataConnection, setLowDataConnection] = useState(() => shouldSkipBackgroundMediaPrefetch());
+
+    useEffect(() => {
+      const connection = typeof navigator !== "undefined"
+        ? (navigator as Navigator & { connection?: EventTarget }).connection
+        : undefined;
+      const update = () => setLowDataConnection(shouldSkipBackgroundMediaPrefetch());
+      update();
+      connection?.addEventListener?.("change", update);
+      return () => connection?.removeEventListener?.("change", update);
+    }, []);
 
     const attachRef = (element: HTMLVideoElement | null) => {
       localRef.current = element;
@@ -84,8 +95,11 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       if (!isActive || document.visibilityState === "hidden" || prefersReducedMotion) {
         attemptRef.current++;
         video.pause();
-      } else if (autoPlay && !prefersReducedMotion) attemptPlay();
-    }, [isActive, autoPlay, attemptPlay, videoUrl, prefersReducedMotion]);
+      } else if (autoPlay && !prefersReducedMotion) {
+        if (lowDataConnection) setPlayBlocked(true);
+        else attemptPlay();
+      }
+    }, [isActive, autoPlay, attemptPlay, videoUrl, prefersReducedMotion, lowDataConnection]);
 
     useEffect(() => {
       if (localRef.current) localRef.current.muted = currentMuted;
@@ -102,11 +116,14 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
         const video = localRef.current;
         if (!video) return;
         if (document.visibilityState !== "visible") { attemptRef.current++; video.pause(); }
-        else if (isActive && autoPlay && !prefersReducedMotion && video.paused) attemptPlay();
+        else if (isActive && autoPlay && !prefersReducedMotion && video.paused) {
+          if (lowDataConnection) setPlayBlocked(true);
+          else attemptPlay();
+        }
       };
       document.addEventListener("visibilitychange", syncVisibility);
       return () => document.removeEventListener("visibilitychange", syncVisibility);
-    }, [isActive, autoPlay, attemptPlay, prefersReducedMotion]);
+    }, [isActive, autoPlay, attemptPlay, prefersReducedMotion, lowDataConnection]);
 
     useEffect(() => () => {
       attemptRef.current++;
@@ -122,7 +139,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       <div className="relative h-full w-full overflow-hidden bg-black">
         <video {...rest} ref={attachRef} src={videoUrl} poster={posterUrl || undefined}
           crossOrigin="anonymous" autoPlay={false} muted={currentMuted} playsInline
-          preload={preload ?? (isActive ? "metadata" : "none")} controls={controls} loop={loop}
+          preload={lowDataConnection ? "none" : preload ?? (isActive ? "metadata" : "none")} controls={controls} loop={loop}
           controlsList={controlsList}
           onPlay={(event) => { if (sourceRef.current !== videoUrl) { event.currentTarget.pause(); return; } setFailed(false); onPlay?.(event); }}
           onTimeUpdate={(event) => { if (sourceRef.current === videoUrl) onTimeUpdate?.(event); }}

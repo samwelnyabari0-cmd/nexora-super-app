@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { shouldSkipBackgroundMediaPrefetch as shouldSkipForConnection } from "@/lib/media-network-policy";
 
 const IMAGE_CACHE = "nexora-media-posters-v1";
 const memory = new Map<string, string>();
@@ -11,7 +12,7 @@ const MAX_DISK_POSTERS = 200;
 export function shouldSkipBackgroundMediaPrefetch() {
   if (typeof navigator === "undefined") return false;
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; type?: string } }).connection;
-  return Boolean(connection?.saveData || connection?.type === "cellular" || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g");
+  return shouldSkipForConnection(connection);
 }
 
 export function stableMediaCacheKey(value: string) {
@@ -107,7 +108,7 @@ export function NexoraMediaThumbnail({
     let active = true;
     setFailed(false);
     setResolvedSrc(null);
-    if (!src) return () => { active = false; };
+    if (!src || shouldSkipBackgroundMediaPrefetch()) return () => { active = false; };
     void loadCachedPoster(src, cacheKey).then((cached) => {
       if (active && cached) { setFailed(false); setResolvedSrc(cached); }
     });
@@ -125,7 +126,7 @@ export function NexoraMediaThumbnail({
   }
 
   return (
-    <img src={resolvedSrc || src} alt={alt} loading={loading} className={className} style={style}
+    <img src={resolvedSrc || src} alt={alt} loading={loading} decoding="async" className={className} style={style}
       onLoad={onLoad} onError={() => {
         if (resolvedSrc && resolvedSrc !== src) {
           setResolvedSrc(null);
