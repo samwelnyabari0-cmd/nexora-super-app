@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NexoraConfirmProvider } from "@/components/nexora/NexoraConfirmProvider";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { CreatorContentManager } from "./CreatorContentManager";
@@ -14,6 +15,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
+
+function renderWithConfirm(ui: React.ReactElement) {
+  return render(ui, { wrapper: ({ children }) => <NexoraConfirmProvider>{children}</NexoraConfirmProvider> });
+}
 
 function queryResult(data: unknown) {
   const query: any = {
@@ -61,7 +66,7 @@ describe("CreatorContentManager", () => {
   });
 
   it("loads only the signed-in creator's courses and displays real content counts", async () => {
-    render(<CreatorContentManager />);
+    renderWithConfirm(<CreatorContentManager />);
 
     expect(await screen.findByText("React Bootcamp")).toBeInTheDocument();
     expect(screen.getByText("2 lessons")).toBeInTheDocument();
