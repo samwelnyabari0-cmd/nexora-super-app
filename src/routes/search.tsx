@@ -4,6 +4,7 @@ import { ArrowUpRight, Film, Search, Video, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useStrictMediaItems, type StrictMediaItem } from "@/components/nexora/StrictMediaFeed";
 import { Avatar } from "@/components/nexora/ui";
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 
 export const Route = createFileRoute("/search")({
   head: () => ({ meta: [{ title: "Search — NEXORA" }, { name: "description", content: "Discover videos, Reels and creators on NEXORA." }] }),
@@ -89,7 +90,7 @@ function SearchPage() {
               const preview = item.thumbnailSrc || item.mediaSrc;
               const tall = index % 7 === 1 || isReel;
               return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`}>
-                {preview ? <img src={preview} alt={item.caption || "NEXORA video"} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center p-2 text-center text-[10px] text-white/60">{item.caption || "NEXORA video"}</div>}
+                {preview ? <NexoraMediaThumbnail src={preview} cacheKey={`search:${item.id}:poster`} alt={item.caption || "NEXORA video"} fallbackLabel={item.caption || "NEXORA video"} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center p-2 text-center text-[10px] text-white/60">{item.caption || "NEXORA video"}</div>}
                 <span className="absolute right-1.5 top-1.5 rounded-md bg-black/60 p-1 text-white">{isReel ? <Film className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}</span>
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-5 text-[9px] font-semibold text-white">{Number(item.view_count ?? 0).toLocaleString()} views</span>
               </Link>;
