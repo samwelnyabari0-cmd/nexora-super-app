@@ -4,6 +4,7 @@ import {
   getChronoClipRenderState,
   getChronoChromaKeyAlpha,
   getChronoAudioEqValues,
+  getChronoClipFilter,
 } from "./chrono-render";
 
 export type ChronoExportResult = {
@@ -108,15 +109,7 @@ export async function exportChronoImage(
   canvas.height = options.height;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas export is not supported in this browser.");
-  const filters: Record<string, string> = {
-    original: "none",
-    vivid: "saturate(1.6) contrast(1.2)",
-    cinema: "contrast(1.25) sepia(0.25)",
-    mono: "grayscale(1) contrast(1.15)",
-    soft: "brightness(1.08) contrast(0.9)",
-  };
-  context.filter =
-    (filters[clip.filter] ?? "none") + (clip.effects?.includes("blur") ? " blur(2px)" : "");
+  context.filter = getChronoClipFilter(clip);
   if (clip.effects?.includes("glow")) {
     context.shadowColor = "rgba(34,211,238,.8)";
     context.shadowBlur = 24;
