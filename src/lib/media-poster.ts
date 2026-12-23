@@ -62,9 +62,21 @@ function loadVideoFrame(
       );
     };
     const finish = () => {
-      if (settled || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      if (
+        settled ||
+        video.readyState < 2 ||
+        !video.videoWidth ||
+        !video.videoHeight
+      ) {
+        return;
+      }
       settled = true;
-      resolve({ source: video, width: video.videoWidth, height: video.videoHeight, cleanup });
+      resolve({
+        source: video,
+        width: video.videoWidth,
+        height: video.videoHeight,
+        cleanup,
+      });
     };
     timeout = window.setTimeout(fail, 15000);
     video.preload = "auto";
@@ -151,7 +163,12 @@ export async function createMediaPoster(
         : await new Promise<Blob | null>((resolve) =>
             canvas.toBlob(resolve, "image/jpeg", 0.78),
           );
-    if (!outputBlob || !["image/webp", "image/jpeg"].includes(outputBlob.type)) return null;
+    if (
+      !outputBlob ||
+      !["image/webp", "image/jpeg"].includes(outputBlob.type)
+    ) {
+      return null;
+    }
     return {
       blob: outputBlob,
       width: outputWidth,
