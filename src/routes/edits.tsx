@@ -223,30 +223,77 @@ function EditsMiniApp() {
   const renderVideo = async () => {
     if (exporting) return;
     const videoClips = clips.filter((clip) => clip.track === "video" && clip.assetUrl);
+    const audioClips = clips.filter((clip) => clip.track === "audio" && clip.assetUrl);
     if (!videoClips.length) return toast.error("Import at least one video or image before rendering.");
     if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder) return toast.error("This browser does not support rendered video export.");
     setExporting(true);
+    let stream: MediaStream | undefined;
+    let audioContext: AudioContext | undefined;
+    const audioElements: HTMLAudioElement[] = [];
+    const sourceVideos: HTMLVideoElement[] = [];
     try {
       const canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
       const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Canvas rendering is unavailable.");
-      const stream = canvas.captureStream(30);
-      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      stream = canvas.captureStream(30);
+      const preferred = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+      const mime = preferred.find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mime) throw new Error("This browser has no supported MP4 or WebM recording format.");
+      if (audioClips.length) {
+        const AudioContextClass = window.AudioContext;
+        if (AudioContextClass) {
+          audioContext = new AudioContextClass();
+          await audioContext.resume();
+          const destination = audioContext.createMediaStreamDestination();
+          for (const clip of audioClips) {
+            if (!clip.assetUrl) continue;
+            const audio = document.createElement("audio");
+            audio.src = clip.assetUrl; audio.preload = "auto"; audio.crossOrigin = "anonymous";
+            const source = audioContext.createMediaElementSource(audio);
+            const gain = audioContext.createGain(); gain.gain.value = Math.max(0, Math.min(1, clip.volume ?? 0.85));
+            source.connect(gain); gain.connect(destination);
+            audioElements.push(audio);
+          }
+          destination.stream.getAudioTracks().forEach((track) => stream?.addTrack(track));
+        } else toast.warning("Audio mixing is unavailable in this browser; rendering video only.");
+      }
       const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
-      const chunks: Blob[] = []; recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-      const done = new Promise<Blob>((resolve, reject) => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); recorder.onerror = () => reject(new Error("The browser stopped the render unexpectedly.")); });
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      const done = new Promise<Blob>((resolve, reject) => {
+        recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
+        recorder.onerror = () => reject(new Error("The browser stopped the render unexpectedly."));
+      });
       const sources = new Map<string, HTMLImageElement | HTMLVideoElement>();
       for (const clip of videoClips) {
         if (!clip.assetUrl) continue;
-        if (clip.assetKind === "image") { const image = new Image(); image.src = clip.assetUrl; await new Promise<void>((resolve) => { image.onload = () => resolve(); image.onerror = () => resolve(); }); sources.set(clip.id, image); }
-        else { const video = document.createElement("video"); video.src = clip.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto"; await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); video.onerror = () => resolve(); }); sources.set(clip.id, video); }
+        if (clip.assetKind === "image") {
+          const image = new Image(); image.src = clip.assetUrl;
+          await new Promise<void>((resolve) => { image.onload = () => resolve(); image.onerror = () => resolve(); });
+          sources.set(clip.id, image);
+        } else {
+          const video = document.createElement("video"); video.src = clip.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto";
+          await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); video.onerror = () => resolve(); });
+          sources.set(clip.id, video); sourceVideos.push(video);
+        }
       }
-      recorder.start(); const started = performance.now();
+      recorder.start();
+      const started = performance.now();
       await new Promise<void>((resolve) => {
         const draw = () => {
           const time = Math.min(DURATION, (performance.now() - started) / 1000);
           const clip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
           const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
           const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
+          audioClips.forEach((item, index) => {
+            const audio = audioElements[index];
+            if (!audio) return;
+            const active = time >= item.start && time < item.start + item.duration;
+            if (active) {
+              const targetTime = time - item.start;
+              if (Math.abs(audio.currentTime - targetTime) > 0.35) { try { audio.currentTime = targetTime; } catch { /* wait for metadata */ } }
+              if (audio.paused) void audio.play().catch(() => undefined);
+            } else if (!audio.paused) audio.pause();
+          });
           ctx.save(); ctx.fillStyle = "#05040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.filter = "brightness(" + (fx?.brightness ?? 1) + ") contrast(" + (fx?.contrast ?? 1) + ") saturate(" + (fx?.saturation ?? 1) + ")";
           const source = clip ? sources.get(clip.id) : undefined;
@@ -254,23 +301,42 @@ function EditsMiniApp() {
             const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
             const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
             if (sw > 0 && sh > 0) {
-              if (source instanceof HTMLVideoElement) { const local = Math.max(0, time - clip!.start); if (Math.abs(source.currentTime - local) > 0.3 && local < (source.duration || local + 1)) source.currentTime = local; if (source.paused) void source.play().catch(() => undefined); }
+              if (source instanceof HTMLVideoElement) {
+                const local = Math.max(0, time - clip!.start);
+                if (Math.abs(source.currentTime - local) > 0.3 && local < (source.duration || local + 1)) source.currentTime = local;
+                if (source.paused) void source.play().catch(() => undefined);
+              }
               const fit = Math.min(canvas.width / sw, canvas.height / sh) * (clip?.scale ?? 1);
               ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate((clip?.rotation ?? 0) * Math.PI / 180);
               ctx.drawImage(source, -sw * fit / 2, -sh * fit / 2, sw * fit, sh * fit);
             }
           }
           ctx.restore();
-          if (caption?.text) { ctx.fillStyle = "rgba(0,0,0,.72)"; ctx.fillRect(35, 1050, 650, 120); ctx.fillStyle = "#fff"; ctx.font = "bold 42px system-ui"; ctx.textAlign = "center"; ctx.fillText(caption.text.slice(0, 48), 360, 1120, 620); }
+          if (caption?.text) {
+            ctx.fillStyle = "rgba(0,0,0,.72)"; ctx.fillRect(35, 1050, 650, 120);
+            ctx.fillStyle = "#fff"; ctx.font = "bold 42px system-ui"; ctx.textAlign = "center";
+            ctx.fillText(caption.text.slice(0, 48), 360, 1120, 620);
+          }
           if (time >= DURATION) resolve(); else requestAnimationFrame(draw);
-        }; requestAnimationFrame(draw);
+        };
+        requestAnimationFrame(draw);
       });
-      recorder.stop(); const blob = await done; const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-edits-render.webm"; anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000); stream.getTracks().forEach((track) => track.stop());
-      toast.success("Rendered video exported as WebM.");
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Video render failed."); }
-    finally { setExporting(false); }
+      recorder.stop();
+      const blob = await done;
+      const url = URL.createObjectURL(blob);
+      const extension = mime.startsWith("video/mp4") ? "mp4" : "webm";
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-edits-render." + extension; anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      toast.success("Rendered video exported as " + extension.toUpperCase() + (audioClips.length ? " with timeline audio." : "."));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Video render failed.");
+    } finally {
+      audioElements.forEach((audio) => { audio.pause(); audio.removeAttribute("src"); audio.load(); });
+      sourceVideos.forEach((video) => { video.pause(); video.removeAttribute("src"); video.load(); });
+      stream?.getTracks().forEach((track) => track.stop());
+      if (audioContext) void audioContext.close();
+      setExporting(false);
+    }
   };
   const enableCamera = async () => {
     try {
