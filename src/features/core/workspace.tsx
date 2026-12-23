@@ -56,8 +56,8 @@ function useWorkspaceState() {
   });
 
   useEffect(() => {
-    try { window.localStorage.setItem("nexora-theme-mode", preferences.themeMode); } catch { /* storage may be unavailable */ }
     const mode = preferences.highContrast ? "highContrast" : preferences.themeMode;
+    try { window.localStorage.setItem("nexora-theme-mode", mode); } catch { /* storage may be unavailable */ }
     document.documentElement.dataset.theme = mode;
     document.documentElement.classList.toggle("dark", mode !== "light");
     return () => { delete document.documentElement.dataset.theme; };
