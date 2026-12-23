@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { NexoraConfirmProvider } from "@/components/nexora/NexoraConfirmProvider";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { listSavedLearningItems, unsaveLearningItem } from "./savedLearning";
@@ -16,6 +18,10 @@ vi.mock("./savedLearning", () => ({
   listSavedLearningItems: vi.fn(),
   unsaveLearningItem: vi.fn(),
 }));
+
+function renderWithConfirm(ui: ReactElement) {
+  return render(ui, { wrapper: ({ children }) => <NexoraConfirmProvider>{children}</NexoraConfirmProvider> });
+}
 
 const savedCourse = {
   id: "saved-row-1",
@@ -55,7 +61,7 @@ describe("SavedLearningPanel", () => {
   });
 
   it("renders saved courses returned for the signed-in owner", async () => {
-    render(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
+    renderWithConfirm(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
 
     expect(await screen.findByText("React Bootcamp")).toBeInTheDocument();
     expect(screen.getByText("Courses")).toBeInTheDocument();
@@ -63,7 +69,7 @@ describe("SavedLearningPanel", () => {
 
   it("opens a saved course through the existing Academy course flow", async () => {
     const onOpenCourse = vi.fn();
-    render(<SavedLearningPanel onOpenCourse={onOpenCourse} onOpenEducator={vi.fn()} />);
+    renderWithConfirm(<SavedLearningPanel onOpenCourse={onOpenCourse} onOpenEducator={vi.fn()} />);
 
     await screen.findByText("React Bootcamp");
     fireEvent.click(screen.getByRole("button", { name: "Open course" }));
@@ -72,7 +78,7 @@ describe("SavedLearningPanel", () => {
   });
 
   it("removes a saved item without granting course access", async () => {
-    render(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
+    renderWithConfirm(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
 
     await screen.findByText("React Bootcamp");
     fireEvent.click(screen.getByRole("button", { name: "Remove saved course" }));

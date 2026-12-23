@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { NexoraConfirmProvider } from "@/components/nexora/NexoraConfirmProvider";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { CreatorContentManager } from "./CreatorContentManager";
@@ -14,6 +16,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
+
+function renderWithConfirm(ui: ReactElement) {
+  return render(ui, { wrapper: ({ children }) => <NexoraConfirmProvider>{children}</NexoraConfirmProvider> });
+}
 
 function queryResult(data: unknown) {
   const query: any = {
@@ -61,7 +67,7 @@ describe("CreatorContentManager", () => {
   });
 
   it("loads only the signed-in creator's courses and displays real content counts", async () => {
-    render(<CreatorContentManager />);
+    renderWithConfirm(<CreatorContentManager />);
 
     expect(await screen.findByText("React Bootcamp")).toBeInTheDocument();
     expect(screen.getByText("2 lessons")).toBeInTheDocument();
@@ -71,7 +77,7 @@ describe("CreatorContentManager", () => {
   });
 
   it("shows the independent lesson and resource lists", async () => {
-    render(<CreatorContentManager />);
+    renderWithConfirm(<CreatorContentManager />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Lessons/ }));
     expect(await screen.findByText("Components")).toBeInTheDocument();
@@ -82,7 +88,7 @@ describe("CreatorContentManager", () => {
   });
 
   it("filters content by publication status", async () => {
-    render(<CreatorContentManager />);
+    renderWithConfirm(<CreatorContentManager />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Lessons/ }));
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "draft" } });
