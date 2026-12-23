@@ -6,6 +6,8 @@ import {
   Sparkles, Trash2, WandSparkles, X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -34,6 +36,7 @@ const DURATION = 30;
 const STORE = "nexora-edits-mini-v1";
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
 const MEDIA_DB = "nexora-edits-media-v1";
+const CLOUD_PROJECT_KEY = "nexora-edits-cloud-project-id";
 function mediaDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(MEDIA_DB, 1);
@@ -84,6 +87,8 @@ function EditsMiniApp() {
   const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "caption" | "audio">("transform");
   const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState<string | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -164,6 +169,71 @@ function EditsMiniApp() {
       localStorage.setItem(STORE, JSON.stringify({ clips: nextClips.map(({ assetUrl: _url, ...clip }) => clip), ratio, slides, ideas, savedAt: new Date().toISOString() }));
       setSavedAt(new Date().toLocaleTimeString());
     } catch { toast.error("Could not save this draft on the device."); }
+  };
+  const syncCloudProject = async () => {
+    if (cloudBusy) return;
+    setCloudBusy(true);
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) throw new Error("Sign in to NEXORA to sync this project privately.");
+      const projectId = localStorage.getItem(CLOUD_PROJECT_KEY) || uid();
+      localStorage.setItem(CLOUD_PROJECT_KEY, projectId);
+      const assetPaths: Record<string, string> = {};
+      for (const clip of clips) {
+        if (!clip.assetKey) continue;
+        const blob = await readMedia(clip.assetKey);
+        if (!blob) continue;
+        const extension = blob.type.includes("webm") ? "webm" : blob.type.includes("png") ? "png" : blob.type.includes("jpeg") ? "jpg" : blob.type.includes("mp4") ? "mp4" : blob.type.includes("wav") ? "wav" : "bin";
+        const path = `${authData.user.id}/edits/${projectId}/${clip.assetKey}.${extension}`;
+        await uploadAccountStorageFile("creator-drafts", path, blob, { contentType: blob.type || "application/octet-stream", upsert: true });
+        assetPaths[clip.assetKey] = path;
+      }
+      const cleanClips = clips.map(({ assetUrl: _assetUrl, ...clip }) => clip);
+      const projectData = { version: 1, ratio, clips: cleanClips, slides, ideas, assetPaths, savedAt: new Date().toISOString() };
+      const { error } = await (supabase as any).from("edits_projects").upsert({
+        id: projectId, user_id: authData.user.id, project_data: projectData, media_paths: Object.values(assetPaths), updated_at: new Date().toISOString(),
+      }, { onConflict: "id" });
+      if (error) throw new Error(error.message || "Cloud project save failed.");
+      setCloudStatus("Synced privately");
+      toast.success("Project and source media synced to your NEXORA account.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Cloud sync failed.";
+      setCloudStatus("Sync needs attention");
+      toast.error(message);
+    } finally { setCloudBusy(false); }
+  };
+  const restoreCloudProject = async () => {
+    if (cloudBusy) return;
+    setCloudBusy(true);
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) throw new Error("Sign in to NEXORA to restore a cloud project.");
+      const { data, error } = await (supabase as any).from("edits_projects")
+        .select("id,project_data,updated_at").eq("user_id", authData.user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      if (error) throw new Error(error.message || "Could not load cloud projects.");
+      if (!data?.project_data) throw new Error("No cloud-saved Edits project was found for this account.");
+      const project = data.project_data as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; assetPaths?: Record<string, string> };
+      const restored = await Promise.all((project.clips ?? []).map(async (clip) => {
+        const path = clip.assetKey ? project.assetPaths?.[clip.assetKey] : undefined;
+        if (!clip.assetKey || !path) return { ...clip, assetUrl: undefined };
+        const { data: blob, error: downloadError } = await (supabase as any).storage.from("creator-drafts").download(path);
+        if (downloadError || !blob) return { ...clip, assetUrl: undefined };
+        await storeMedia(clip.assetKey, blob);
+        const assetUrl = URL.createObjectURL(blob);
+        assets.current[clip.id] = assetUrl;
+        return { ...clip, assetUrl };
+      }));
+      setClips(restored);
+      if (project.ratio) setRatio(project.ratio);
+      if (project.slides) setSlides(project.slides);
+      if (project.ideas) setIdeas(project.ideas);
+      localStorage.setItem(CLOUD_PROJECT_KEY, data.id);
+      localStorage.setItem(STORE, JSON.stringify({ clips: restored.map(({ assetUrl: _url, ...clip }) => clip), ratio: project.ratio ?? ratio, slides: project.slides ?? slides, ideas: project.ideas ?? ideas, savedAt: data.updated_at }));
+      setCloudStatus("Restored from cloud");
+      toast.success("Cloud project restored with its available source media.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Cloud restore failed.");
+    } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
   const importFiles = (event: ChangeEvent<HTMLInputElement>) => {
@@ -356,6 +426,8 @@ function EditsMiniApp() {
             <input ref={fileRef} type="file" accept="video/*,image/*,audio/*" multiple className="hidden" onChange={importFiles} />
             <button className={button} onClick={() => fileRef.current?.click()}><Plus className="h-3.5 w-3.5" /> Import</button>
             <button className={button} onClick={() => persist()}><FolderOpen className="h-3.5 w-3.5" /> Save draft</button>
+            <button className={button} disabled={cloudBusy} onClick={() => void syncCloudProject()}>{cloudBusy ? "Syncing…" : "Sync cloud"}</button>
+            <button className={button} disabled={cloudBusy} onClick={() => void restoreCloudProject()}>Restore cloud</button>
             <button className={button} onClick={exportProject}><Download className="h-3.5 w-3.5" /> Project JSON</button><button className={primary} disabled={exporting} onClick={() => void renderVideo()}><Film className="h-3.5 w-3.5" /> {exporting ? "Rendering…" : "Render video"}</button>
           </div>
         </header>
@@ -412,7 +484,7 @@ function EditsMiniApp() {
             {adjustTab === "color" && <div className="space-y-4">{([{ key: "brightness", label: "Brightness" }, { key: "contrast", label: "Contrast" }, { key: "saturation", label: "Saturation" }] as const).map(({ key, label }) => <label key={key} className="block text-[10px] text-slate-400"><span className="mb-1 flex justify-between font-bold"><span>{label}</span><span>{Math.round((selected?.[key] ?? 1) * 100)}%</span></span><input disabled={!selected || selected.track !== "adjustment"} type="range" min="0" max="2" step="0.01" value={selected?.[key] ?? 1} onChange={(event) => selected && updateClip(selected.id, { [key]: Number(event.target.value) })} className="w-full accent-cyan-400" /></label>)}<button className={button} onClick={() => { const clip: Clip = { id: uid(), track: "adjustment", title: "Color adjustment", start: playhead, duration: 8, brightness: 1, contrast: 1, saturation: 1 }; setClips((current) => [...current, clip]); setSelectedId(clip.id); }}>Add adjustment layer</button></div>}
             {adjustTab === "caption" && <div className="space-y-2"><label className="block text-[10px] font-bold text-slate-400">Caption text</label><textarea value={captionText} onChange={(event) => setCaptionText(event.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs outline-none focus:border-cyan-300/40" /><button className={primary} onClick={addCaption}><Captions className="h-3.5 w-3.5" /> Add caption to timeline</button></div>}
             {adjustTab === "audio" && <div className="space-y-3"><p className="text-[10px] text-slate-400">Import an audio file to create an audio track. Select an audio clip to adjust its volume.</p><label className="block text-[10px] text-slate-400">Volume · {Math.round((selected?.volume ?? 0.85) * 100)}%<input disabled={!selected || selected.track !== "audio"} type="range" min="0" max="1" step="0.01" value={selected?.volume ?? 0.85} onChange={(event) => selected && updateClip(selected.id, { volume: Number(event.target.value) })} className="mt-2 w-full accent-cyan-400" /></label><button className={button} onClick={() => fileRef.current?.click()}><AudioLines className="h-3.5 w-3.5" /> Import audio</button></div>}
-            <div className="mt-5 border-t border-white/[0.08] pt-3"><p className="text-[9px] text-slate-500">{savedAt ? `Saved locally at ${savedAt}` : "Draft changes are held in this editor until saved."}</p><p className="mt-2 text-[9px] leading-relaxed text-slate-600">Imported media is stored in this browser using IndexedDB. Rendered video mixes timeline audio and chooses MP4 when the browser supports it, otherwise WebM. Effects, masks and motion presets are rendered into the video.</p></div>
+            <div className="mt-5 border-t border-white/[0.08] pt-3"><p className="text-[9px] text-slate-500">{savedAt ? `Saved locally at ${savedAt}` : "Draft changes are held in this editor until saved."} {cloudStatus ? ` · ${cloudStatus}` : ""}</p><p className="mt-2 text-[9px] leading-relaxed text-slate-600">Imported media is stored in this browser using IndexedDB. Rendered video mixes timeline audio and chooses MP4 when the browser supports it, otherwise WebM. Effects, masks and motion presets are rendered into the video.</p></div>
           </aside>
         </div>}
 
