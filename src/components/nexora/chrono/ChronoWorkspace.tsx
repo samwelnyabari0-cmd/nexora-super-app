@@ -261,6 +261,51 @@ export default function ChronoWorkspace() {
           setSelectedClipId(handoffData.clip.id);
         }
       }
+      // A Creator Studio handoff must be imported even when this account already
+      // has a saved cloud project. Previously the existing project won and the
+      // handed-off media was silently ignored.
+      if (handoffData && next) {
+        const alreadyImported = next.tracks.some((track) =>
+          track.clips.some((clip) => clip.id === handoffData.clip.id),
+        );
+        if (!alreadyImported) {
+          const target = next.tracks.find((track) => track.type === "video") ?? next.tracks[0];
+          if (target) {
+            const startAt = target.clips.reduce(
+              (end, clip) => Math.max(end, clip.start + clip.duration),
+              0,
+            );
+            const importedClip: ChronoClip = {
+              ...handoffData.clip,
+              type: handoffData.clip.type as ChronoClip["type"],
+              start: startAt,
+            };
+            next = {
+              ...next,
+              tracks: next.tracks.map((track) =>
+                track.id === target.id
+                  ? { ...track, clips: [...track.clips, importedClip] }
+                  : track,
+              ),
+              duration: Math.max(next.duration, startAt + importedClip.duration),
+              updatedAt: Date.now(),
+            };
+          }
+        }
+        const imported = next.tracks.flatMap((track) => track.clips)
+          .find((clip) => clip.id === handoffData.clip.id);
+        if (imported) {
+          setSelectedClipId(imported.id);
+          setMediaItems((current) => current.some((item) => item.id === imported.id)
+            ? current
+            : [...current, {
+                id: imported.id,
+                name: "Creator Studio media",
+                type: imported.type,
+                src: imported.src,
+              }]);
+        }
+      }
       if (handoffData?.clip.assetId && handoffData.clip.src.startsWith("asset://")) {
         const blob = await loadChronoAsset(user.id, handoffData.clip.assetId);
         if (blob) {
