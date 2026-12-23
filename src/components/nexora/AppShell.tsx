@@ -145,6 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         const list = document.createElement("div");
         list.id = "nxPickerList";
         list.className = "nx-picker-list";
+        list.setAttribute("role", "listbox");
         head.append(title, close);
         sheet.append(head, list);
         backdrop.append(sheet);
@@ -165,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "nx-picker-opt";
-        button.disabled = option.disabled;
+        button.disabled = option.disabled || Boolean(option.parentElement?.matches("optgroup:disabled"));
         button.setAttribute("role", "option");
         button.setAttribute("aria-selected", String(option.value === select.value));
         if (option.value === select.value) button.classList.add("is-selected");
@@ -180,7 +181,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         button.append(label, meta, radio);
         button.addEventListener("click", () => {
           if (!activeSelect) return;
-          activeSelect.value = option.value;
+          const valueSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+          if (valueSetter) valueSetter.call(activeSelect, option.value);
+          else activeSelect.value = option.value;
           activeSelect.dispatchEvent(new Event("input", { bubbles: true }));
           activeSelect.dispatchEvent(new Event("change", { bubbles: true }));
           closePicker();
