@@ -15,7 +15,6 @@ import {
   WifiOff,
   Bell,
   CloudUpload,
-  Search,
   BarChart3,
   Bookmark,
   Settings,
@@ -59,7 +58,6 @@ const nav = [
   { to: "/create", label: "Create", icon: PlusSquare },
   { to: "/videos", label: "Videos", icon: Video },
   { to: "/messages", label: "Messages", icon: MessageCircle },
-  { to: "/search", label: "Search", icon: Search },
   { to: "/profile", label: "Profile", icon: User },
   // NEXORA-native destinations remain available alongside the social experience.
   { to: "/match-center", label: "Arena", icon: Gamepad2 },
@@ -79,7 +77,7 @@ const nav = [
   { to: "/help", label: "Help", icon: HelpCircle },
 ] as const;
 
-export const mobileNav = ["/", "/reels", "/create", "/videos", "/messages", "/search", "/profile"] as const;
+export const mobileNav = ["/", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -641,13 +639,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Radio className="h-3.5 w-3.5" />
             LIVE
-          </Link>
-          <Link
-            to="/search"
-            className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted sm:hidden"
-            aria-label="Search videos and creators"
-          >
-            <Search className="h-5 w-5" />
           </Link>
           <Link
             to="/ai"
