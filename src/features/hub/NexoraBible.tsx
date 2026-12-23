@@ -13,7 +13,6 @@ const CATALOG = {
 type Book = Exclude<keyof typeof CATALOG, "Popular">;
 type VerseRow = { n: number; chapter: number; kjv: string; web: string; book: Book };
 const BIBLE_CACHE_PREFIX = "nx_bib_v3_";
-const apiBookName = (book: Book) => book === "Psalms" ? "Psalm" : book;
 async function cachedJson<T>(key: string, url: string): Promise<T> {
   const cached = localStorage.getItem(key);
   if (cached) {
