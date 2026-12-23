@@ -57,7 +57,6 @@ const profileCategories = [
 ] as const;
 
 function Profile() {
-  const confirm = useNexoraConfirm();
   const navigate = useNavigate();
   const { handle: publicHandle } = Route.useSearch();
 
@@ -470,6 +469,7 @@ function Profile() {
 type ProfileMediaTab = "posts" | "reels" | "videos" | "collabs" | "saved";
 
 function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
+  const confirm = useNexoraConfirm();
   const navigate = useNavigate();
   const {
     posts,
