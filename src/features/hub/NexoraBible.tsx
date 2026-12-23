@@ -27,13 +27,13 @@ async function cachedJson<T>(key: string, url: string): Promise<T> {
 }
 async function loadChapter(version: "kjv" | "web", book: Book, chapter: number) {
   const key = `${BIBLE_CACHE_PREFIX}${version}_${book}_${chapter}`;
-  const url = `https://bible-api.com/${encodeURIComponent(`${apiBookName(book)} ${chapter}`)}?translation=${version}`;
+  const url = `https://bible-api.com/data/${version}/${CATALOG[book].code}/${chapter}`;
   const data = await cachedJson<{ verses?: Array<{ verse: number; text: string }> }>(key, url);
   return (data.verses ?? []).map((verse) => ({ n: verse.verse, text: verse.text.trim() }));
 }
 async function loadPopular(version: "kjv" | "web", ref: string) {
   const key = `${BIBLE_CACHE_PREFIX}${version}_ref_${ref}`;
-  const data = await cachedJson<{ text?: string }>(key, `https://bible-api.com/${encodeURIComponent(ref)}?translation=${version}`);
+  const data = await cachedJson<{ text?: string }>(key, `https://bible-api.com/${encodeURIComponent(ref.replace(/^Psalms\\s/, "Psalm "))}?translation=${version}`);
   return (data.text ?? "").trim();
 }
 type Highlight = "cyan" | "amber" | "violet";
