@@ -8,6 +8,7 @@ import { ArrowLeft, Info, MessageCircle, MapPin, Send, Trophy, Users, CalendarDa
 import { toast } from "sonner";
 import { Avatar, PageHeader, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { useApp } from "@/features/core/store";
 import { useClubData, type ClubRsvpStatus } from "@/features/clubs/useClubData";
 import { getInitialClubId, type ChatMsg } from "@/features/clubs/logic";
@@ -402,6 +403,7 @@ function Channel({
 }
 
 function Bubble({ m, name, canManage, onPin, onDelete }: { m: ChatMsg; name: string; canManage: boolean; onPin: (messageId: string, pinned: boolean) => Promise<boolean>; onDelete: (messageId: string) => Promise<boolean> }) {
+  const confirm = useNexoraConfirm();
   const mine = m.from === "me";
   const canDelete = mine || canManage;
   return (
@@ -427,7 +429,7 @@ function Bubble({ m, name, canManage, onPin, onDelete }: { m: ChatMsg; name: str
         )}
         <p className="break-words">{m.text}</p>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2">{canManage && <button type="button" className="text-[10px] underline" onClick={() => void onPin(m.id, !m.pinnedAt)}>{m.pinnedAt ? "Unpin" : "Pin"}</button>}{canDelete && <button type="button" aria-label="Delete message" className="inline-flex items-center gap-1 text-[10px] text-destructive underline" onClick={() => { if (window.confirm("Delete this message for everyone in the squad?")) void onDelete(m.id).then((ok) => ok ? toast.success("Message deleted.") : toast.error("Could not delete the message.")); }}><Trash2 className="h-3 w-3" />Delete</button>}</span>
+          <span className="flex items-center gap-2">{canManage && <button type="button" className="text-[10px] underline" onClick={() => void onPin(m.id, !m.pinnedAt)}>{m.pinnedAt ? "Unpin" : "Pin"}</button>}{canDelete && <button type="button" aria-label="Delete message" className="inline-flex items-center gap-1 text-[10px] text-destructive underline" onClick={async () => { if (await confirm({ title: "Delete this Squad message?", description: "This removes the message for everyone in the Squad.", confirmLabel: "Delete message" })) void onDelete(m.id).then((ok) => ok ? toast.success("Message deleted.") : toast.error("Could not delete the message.")); }}><Trash2 className="h-3 w-3" />Delete</button>}</span>
           <p className={`ml-auto text-right text-[11px] ${mine ? "opacity-75" : "text-muted-foreground"}`}>
             {m.pinnedAt ? "Pinned · " : ""}{m.at}
           </p>
