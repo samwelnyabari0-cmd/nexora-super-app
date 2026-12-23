@@ -11,6 +11,8 @@ import {
   Layers,
   LoaderCircle,
   Music2,
+  Mic,
+  Square,
   Pause,
   Play,
   Plus,
@@ -169,6 +171,12 @@ export default function ChronoWorkspace() {
   const fileInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
   const replaceSelectedClipRef = useRef(false);
+  const timelineTrackRef = useRef<HTMLDivElement | null>(null);
+  const trimDragRef = useRef<{ clipId: string; edge: "start" | "end"; startX: number; start: number; end: number; duration: number; clipStart: number; speed: number } | null>(null);
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const [voiceoverRecording, setVoiceoverRecording] = useState(false);
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -644,6 +652,85 @@ export default function ChronoWorkspace() {
       setNotice(String(clips.length) + " media item(s) imported");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Import failed. Your existing project is unchanged."); }
     finally { setBusy(false); }
+  };
+
+
+  const startVoiceover = async () => {
+    if (voiceoverRecording) {
+      voiceRecorderRef.current?.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setNotice("Microphone recording is not supported by this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      voiceStreamRef.current = stream;
+      voiceChunksRef.current = [];
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      voiceRecorderRef.current = recorder;
+      recorder.ondataavailable = (event) => { if (event.data.size) voiceChunksRef.current.push(event.data); };
+      recorder.onerror = () => setNotice("Microphone recording failed. Check microphone permission and try again.");
+      recorder.onstop = () => {
+        const type = recorder.mimeType || "audio/webm";
+        const blob = new Blob(voiceChunksRef.current, { type });
+        const extension = type.includes("mp4") ? "m4a" : "webm";
+        voiceChunksRef.current = [];
+        stream.getTracks().forEach((track) => track.stop());
+        voiceStreamRef.current = null;
+        voiceRecorderRef.current = null;
+        setVoiceoverRecording(false);
+        if (blob.size) {
+          const file = new File([blob], "NEXORA_Voiceover_" + new Date().toISOString().replace(/[:.]/g, "-") + "." + extension, { type });
+          void importFiles([file], true);
+          setNotice("Voiceover recorded · adding it to the audio track");
+        } else {
+          setNotice("No voiceover audio was captured.");
+        }
+      };
+      recorder.start(250);
+      setVoiceoverRecording(true);
+      setNotice("Recording voiceover · tap Stop when finished");
+    } catch (error) {
+      voiceStreamRef.current?.getTracks().forEach((track) => track.stop());
+      voiceStreamRef.current = null;
+      setNotice(error instanceof Error && error.name === "NotAllowedError" ? "Microphone permission denied. Allow microphone access to record." : "Could not start microphone recording.");
+    }
+  };
+
+  useEffect(() => () => {
+    if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop();
+    voiceStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  const handleTrimPointerDown = (event: React.PointerEvent<HTMLSpanElement>, clip: ChronoClip, edge: "start" | "end") => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    trimDragRef.current = { clipId: clip.id, edge, startX: event.clientX, start: clip.trim.start, end: clip.trim.end, duration: clip.duration, clipStart: clip.start, speed: clip.speed ?? 1 };
+  };
+
+  const handleTrimPointerMove = (event: React.PointerEvent<HTMLSpanElement>) => {
+    const drag = trimDragRef.current;
+    const width = timelineTrackRef.current?.getBoundingClientRect().width ?? 0;
+    if (!drag || width <= 0) return;
+    const delta = ((event.clientX - drag.startX) / width) * maxTime;
+    if (drag.edge === "start") {
+      const nextStart = Math.max(0, Math.min(drag.end - 0.1, drag.start + delta * drag.speed));
+      const applied = (nextStart - drag.start) / drag.speed;
+      updateClip(drag.clipId, { trim: { start: nextStart, end: drag.end }, start: drag.clipStart + applied, duration: Math.max(0.1, drag.duration - applied) });
+    } else {
+      const nextEnd = Math.max(drag.start + 0.1, Math.min(drag.end + drag.duration * drag.speed, drag.end + delta * drag.speed));
+      const applied = (nextEnd - drag.end) / drag.speed;
+      updateClip(drag.clipId, { trim: { start: drag.start, end: nextEnd }, duration: Math.max(0.1, drag.duration + applied) });
+    }
+  };
+
+  const handleTrimPointerUp = (event: React.PointerEvent<HTMLSpanElement>) => {
+    event.stopPropagation();
+    trimDragRef.current = null;
   };
 
   const saveProject = async (): Promise<boolean> => {
@@ -1663,7 +1750,7 @@ export default function ChronoWorkspace() {
               <>
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => audioInput.current?.click()}><Music2 className="mr-1 h-3.5 w-3.5" />Audio</Button>
                 <Button size="sm" variant="outline" className="h-8 border-cyan-400/30 text-[10px] text-cyan-200" onClick={transcribeSelectedClip} disabled={transcribing || !selectedClip || (selectedClip.type !== "video" && selectedClip.type !== "audio")}><Captions className="mr-1 h-3.5 w-3.5" />{transcribing ? "Transcribing " + transcriptionProgress + "%" : "Auto captions"}</Button>
-                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => audioInput.current?.click()}><AudioLines className="mr-1 h-3.5 w-3.5" />Voiceover</Button>
+                <Button size="sm" variant="outline" className={"h-8 text-[10px] " + (voiceoverRecording ? "border-rose-400/40 text-rose-200" : "border-white/10")} onClick={() => void startVoiceover()}>{voiceoverRecording ? <Square className="mr-1 h-3.5 w-3.5 fill-current" /> : <Mic className="mr-1 h-3.5 w-3.5" />}{voiceoverRecording ? "Stop recording" : "Voiceover"}</Button>
                 <Button size="sm" variant="outline" className="h-8 border-violet-300/30 text-[10px]" onClick={() => setOverlaySheetOpen((value) => !value)}><Layers className="mr-1 h-3.5 w-3.5" />Overlay / Text <span className="ml-1">⌃</span></Button>
               </>
             )}
@@ -1776,7 +1863,7 @@ export default function ChronoWorkspace() {
                         <Volume2 className={"h-3 w-3 " + (track.muted ? "text-rose-400" : "")} />
                       </button>
                     </div>
-                    <div className="relative min-w-0 flex-1" style={{ minWidth: 440 }}>
+                    <div ref={timelineTrackRef} className="relative min-w-0 flex-1" style={{ minWidth: 440 }}>
                       {track.clips.map((clip) => (
                         <button
                           key={clip.id}
@@ -1798,6 +1885,8 @@ export default function ChronoWorkspace() {
                             {clip.caption ? "CC · " : ""}
                             {clip.name || clip.type.toUpperCase()}
                           </span>
+                          <span role="slider" aria-label="Trim clip start" aria-valuenow={clip.trim.start} onPointerDown={(event) => handleTrimPointerDown(event, clip, "start")} onPointerMove={handleTrimPointerMove} onPointerUp={handleTrimPointerUp} onPointerCancel={handleTrimPointerUp} onClick={(event) => event.stopPropagation()} className={"absolute inset-y-0 left-0 z-10 w-3 cursor-ew-resize rounded-l border-r-2 border-amber-300 bg-amber-300/25 " + (selectedClipId === clip.id ? "opacity-100" : "opacity-0")} style={{ touchAction: "none" }} />
+                          <span role="slider" aria-label="Trim clip end" aria-valuenow={clip.trim.end} onPointerDown={(event) => handleTrimPointerDown(event, clip, "end")} onPointerMove={handleTrimPointerMove} onPointerUp={handleTrimPointerUp} onPointerCancel={handleTrimPointerUp} onClick={(event) => event.stopPropagation()} className={"absolute inset-y-0 right-0 z-10 w-3 cursor-ew-resize rounded-r border-l-2 border-amber-300 bg-amber-300/25 " + (selectedClipId === clip.id ? "opacity-100" : "opacity-0")} style={{ touchAction: "none" }} />
                           {clip.type === "audio" && clip.waveform?.length ? (
                             <span
                               className="absolute inset-x-1 bottom-1 flex h-3 items-center gap-px overflow-hidden opacity-80"
@@ -3055,7 +3144,7 @@ export default function ChronoWorkspace() {
         .chrono-topbar>div:first-child{flex:1;min-width:0;overflow:hidden}.chrono-topbar>div:last-child{flex-shrink:0}.chrono-project-title{width:clamp(72px,34vw,230px)!important;max-width:100%;min-width:0}
         .chrono-workspace-grid{width:100%;height:100%;min-height:0;overflow:hidden;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);gap:6px;padding:0!important}
         .chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:none!important}
-        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;overflow:hidden}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{position:relative;min-width:0;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-overlay-sheet{max-width:calc(100% - 16px)}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
+        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;overflow:hidden}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{position:relative;min-width:0;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-overlay-sheet{max-width:calc(100% - 16px)}.chrono-timeline-card [role=slider]{transition:opacity .12s ease}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
         .chrono-preview-pane{width:auto;height:100%;max-height:100%;max-width:100%;min-width:0;min-height:0;flex:0 1 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background:#03050a;border:1px solid rgba(148,175,255,.14);border-radius:8px;padding:5px}.chrono-preview-pane>img,.chrono-preview-pane>video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-monitor-split{gap:6px}.chrono-monitor-split .chrono-preview-pane{width:calc(50% - 3px);height:auto;max-height:100%;flex:0 1 calc(50% - 3px)}.chrono-compare-pane{width:calc(50% - 3px);height:auto;max-height:100%;max-width:calc(50% - 3px);min-width:0;flex:0 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px solid rgba(34,211,238,.35);border-radius:8px;background:#03050a;padding:5px}.chrono-compare-pane img,.chrono-compare-pane video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-compare-pane>span:not(.chrono-compare-label){color:#fff;font-size:12px;text-align:center}.chrono-compare-label{position:absolute;top:5px;left:5px;z-index:2;border-radius:4px;background:rgba(0,0,0,.75);padding:3px 5px;color:#a5f3fc;font-size:8px;font-weight:800;letter-spacing:.08em}.chrono-compare-shape{width:48%;aspect-ratio:1}.chrono-preview-pane:has(video),.chrono-preview-pane:has(img){overflow:hidden}
         .chrono-workspace-grid>section>div:first-child{height:32px;min-height:32px;overflow:hidden}
         .chrono-workspace-grid>section>div:nth-child(2){min-height:0;overflow:hidden;display:flex;flex-direction:column}
