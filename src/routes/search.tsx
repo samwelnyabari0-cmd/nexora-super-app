@@ -4,7 +4,7 @@ import { ArrowUpRight, Film, Search, Video, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useStrictMediaItems, type StrictMediaItem } from "@/components/nexora/StrictMediaFeed";
 import { Avatar } from "@/components/nexora/ui";
-import { NexoraMediaThumbnail, preloadNexoraMedia } from "@/components/nexora/NexoraMediaThumbnail";
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 
 export const Route = createFileRoute("/search")({
   head: () => ({ meta: [{ title: "Search — NEXORA" }, { name: "description", content: "Discover videos, Reels and creators on NEXORA." }] }),
