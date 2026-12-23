@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { toast } from "sonner";
 import { ImagePlus, MoreVertical, Plus, Users, ArrowLeft, Trash2, Save } from "lucide-react";
 
@@ -24,6 +25,7 @@ type SubgroupProfile = {
 const input = "w-full rounded-xl border bg-background px-3 py-2 text-sm";
 
 export function ClubSubgroupsPanel({ clubId, canManage, isMember }: { clubId: string; canManage: boolean; isMember: boolean }) {
+  const confirm = useNexoraConfirm();
   const { user } = useSession();
   const [groups, setGroups] = useState<Subgroup[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -102,7 +104,7 @@ export function ClubSubgroupsPanel({ clubId, canManage, isMember }: { clubId: st
   };
 
   const deleteGroup = async (group: Subgroup) => {
-    if (!canManage || !window.confirm(`Delete "${group.name}" and its subgroup members?`)) return;
+    if (!canManage || !(await confirm({ title: `Delete “${group.name}”?`, description: "This deletes the subgroup and its subgroup membership records.", confirmLabel: "Delete subgroup" }))) return;
     const { error } = await (supabase.from("club_subgroups" as never) as any).delete().eq("id", group.id).eq("club_id", clubId);
     if (error) toast.error(error.message || "Could not delete subgroup.");
     else { toast.success("Subgroup deleted."); if (selected?.id === group.id) setSelected(null); await refresh(); }

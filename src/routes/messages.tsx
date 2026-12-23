@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@t
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, X, Mic, Square, Radio, Phone, Video, Star, Sun, Moon, Archive, Pin, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NexoraConfirmDialog } from "@/components/nexora/NexoraConfirmDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { CreateGroupDialog } from "@/components/nexora/CreateGroupDialog";
@@ -172,6 +173,7 @@ function Messages() {
   const chatLock = useChatLock(user?.id ?? "", "direct", recipient);
 
   const [messages, setMessages] = useState<DirectMessage[]>([]);
+  const [pendingDeleteMessage, setPendingDeleteMessage] = useState<DirectMessage | null>(null);
   const [reactions, setReactions] = useState<MessageReaction[]>([]);
   const [replyTarget, setReplyTarget] = useState<DirectMessage | null>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -1078,7 +1080,6 @@ if (recipient === user.id) {
   }
 
   async function deleteMessage(message: DirectMessage) {
-    if (!window.confirm("Delete this message for everyone in the conversation?")) return;
     const { data, error: deleteError } = await (supabase as any).rpc("delete_direct_message", { p_message_id: message.id });
     if (deleteError) { setError(deleteError.message || "Your message could not be deleted."); return; }
     if (message.media_path) {
@@ -2047,7 +2048,7 @@ if (recipient === user.id) {
                     {mine && message.body && !message.media_path && message.location_latitude == null && !message.location_session_id && !message.shared_content_id && (
                       <button type="button" onClick={() => void editMessage(message)} className="underline-offset-2 hover:underline" aria-label="Edit message">Edit</button>
                     )}
-                    {mine && <button type="button" onClick={() => void deleteMessage(message)} className="underline-offset-2 hover:underline" aria-label="Delete message">Delete</button>}
+                    {mine && <><button type="button" onClick={() => setPendingDeleteMessage(message)} className="underline-offset-2 hover:underline" aria-label="Delete message">Delete</button><NexoraConfirmDialog open={pendingDeleteMessage?.id === message.id} onOpenChange={(open) => { if (!open) setPendingDeleteMessage(null); }} title="Delete this message?" description="This removes the message for everyone in this conversation. This action cannot be undone." onConfirm={() => { setPendingDeleteMessage(null); void deleteMessage(message); }} /></>}
                     {message.edited_at && <span>Edited</span>}
                     <span className="flex items-center gap-1">
                     <span>{formatMessageTime(message.created_at)}</span>

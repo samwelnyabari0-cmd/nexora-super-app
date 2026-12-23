@@ -8,6 +8,7 @@ import { ArrowLeft, Info, MessageCircle, MapPin, Send, Trophy, Users, CalendarDa
 import { toast } from "sonner";
 import { Avatar, PageHeader, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { useApp } from "@/features/core/store";
 import { useClubData, type ClubRsvpStatus } from "@/features/clubs/useClubData";
 import { getInitialClubId, type ChatMsg } from "@/features/clubs/logic";
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/clubs")({
 const input = "w-full rounded-xl border bg-background px-3 py-2 text-sm";
 
 function ClubsPage() {
+  const confirm = useNexoraConfirm();
   const [sel, setSel] = useState("");
   const [activeSection, setActiveSection] = useState<"home" | "overview" | "members" | "events" | "venue" | "channel" | "settings">("home");
   const data = useClubData(sel);
@@ -259,8 +261,8 @@ function ClubsPage() {
                 <div className="min-w-0 flex-1"><h3 className="font-semibold">Squad visibility</h3><p className="mt-1 text-xs text-muted-foreground">Public squads can be discovered. Private squads are hidden from the public directory and are joined by invitation.</p>
                   <p className="mt-3 text-sm">Current setting: <strong className="capitalize">{guild.visibility}</strong></p>
                   {data.membership?.role === "creator" && active ? <div className="mt-3 flex flex-wrap gap-2">
-                    <Button size="sm" variant={guild.visibility === "public" ? "default" : "outline"} disabled={guild.visibility === "public"} onClick={() => { if (window.confirm("Make this squad public? It will appear in the public directory and people can request to join.")) void data.setVisibility("public").then((r) => r.error ? toast.error(r.error) : toast.success("Squad is now public.")); }}><Globe className="mr-1.5 h-4 w-4" />Make public</Button>
-                    <Button size="sm" variant={guild.visibility === "private" ? "default" : "outline"} disabled={guild.visibility === "private"} onClick={() => { if (window.confirm("Make this squad private? It will disappear from public discovery. New members will need an invitation.")) void data.setVisibility("private").then((r) => r.error ? toast.error(r.error) : toast.success("Squad is now private.")); }}><Lock className="mr-1.5 h-4 w-4" />Make private</Button>
+                    <Button size="sm" variant={guild.visibility === "public" ? "default" : "outline"} disabled={guild.visibility === "public"} onClick={async () => { if (await confirm({ title: "Make this Squad public?", description: "It will appear in the public directory and people can request to join.", confirmLabel: "Make public" })) void data.setVisibility("public").then((r) => r.error ? toast.error(r.error) : toast.success("Squad is now public.")); }}><Globe className="mr-1.5 h-4 w-4" />Make public</Button>
+                    <Button size="sm" variant={guild.visibility === "private" ? "default" : "outline"} disabled={guild.visibility === "private"} onClick={async () => { if (await confirm({ title: "Make this Squad private?", description: "It will disappear from public discovery. New members will need an invitation.", confirmLabel: "Make private" })) void data.setVisibility("private").then((r) => r.error ? toast.error(r.error) : toast.success("Squad is now private.")); }}><Lock className="mr-1.5 h-4 w-4" />Make private</Button>
                   </div> : <p className="mt-2 text-xs text-muted-foreground">Only the squad creator can change this setting.</p>}
                 </div>
               </div>
@@ -402,6 +404,7 @@ function Channel({
 }
 
 function Bubble({ m, name, canManage, onPin, onDelete }: { m: ChatMsg; name: string; canManage: boolean; onPin: (messageId: string, pinned: boolean) => Promise<boolean>; onDelete: (messageId: string) => Promise<boolean> }) {
+  const confirm = useNexoraConfirm();
   const mine = m.from === "me";
   const canDelete = mine || canManage;
   return (
@@ -427,7 +430,7 @@ function Bubble({ m, name, canManage, onPin, onDelete }: { m: ChatMsg; name: str
         )}
         <p className="break-words">{m.text}</p>
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2">{canManage && <button type="button" className="text-[10px] underline" onClick={() => void onPin(m.id, !m.pinnedAt)}>{m.pinnedAt ? "Unpin" : "Pin"}</button>}{canDelete && <button type="button" aria-label="Delete message" className="inline-flex items-center gap-1 text-[10px] text-destructive underline" onClick={() => { if (window.confirm("Delete this message for everyone in the squad?")) void onDelete(m.id).then((ok) => ok ? toast.success("Message deleted.") : toast.error("Could not delete the message.")); }}><Trash2 className="h-3 w-3" />Delete</button>}</span>
+          <span className="flex items-center gap-2">{canManage && <button type="button" className="text-[10px] underline" onClick={() => void onPin(m.id, !m.pinnedAt)}>{m.pinnedAt ? "Unpin" : "Pin"}</button>}{canDelete && <button type="button" aria-label="Delete message" className="inline-flex items-center gap-1 text-[10px] text-destructive underline" onClick={async () => { if (await confirm({ title: "Delete this Squad message?", description: "This removes the message for everyone in the Squad.", confirmLabel: "Delete message" })) void onDelete(m.id).then((ok) => ok ? toast.success("Message deleted.") : toast.error("Could not delete the message.")); }}><Trash2 className="h-3 w-3" />Delete</button>}</span>
           <p className={`ml-auto text-right text-[11px] ${mine ? "opacity-75" : "text-muted-foreground"}`}>
             {m.pinnedAt ? "Pinned · " : ""}{m.at}
           </p>

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { PageHeader, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
+import { NexoraConfirmDialog } from "@/components/nexora/NexoraConfirmDialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -97,6 +98,7 @@ function SecurityTab() {
   const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
   const [code, setCode] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deleteAccountDialogOpen, setDeleteAccountDialogOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
   async function loadFactors() {
@@ -202,13 +204,23 @@ function SecurityTab() {
           <p className="mt-1 text-sm text-muted-foreground">This permanently deletes your NEXORA sign-in and profile, posts and account-owned uploads. You will be signed out on your devices. Deleted data cannot be restored.</p>
           <p className="mt-2 text-xs text-muted-foreground">If you own a Squad, ownership will be transferred to an active member. Squads without another active member will be removed with their content.</p>
         </div>
-        <label className="block space-y-1 text-sm font-medium">
-          Type DELETE MY ACCOUNT to continue
-          <Input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" spellCheck={false} placeholder="DELETE MY ACCOUNT" />
-        </label>
-        <Button type="button" variant="destructive" className="w-full" disabled={deletingAccount || deleteConfirmation !== "DELETE MY ACCOUNT"} onClick={() => void deleteAccount()}>
-          {deletingAccount ? "Deleting account…" : "Permanently delete my account"}
+        <Button type="button" variant="destructive" className="w-full" disabled={deletingAccount} onClick={() => { setDeleteConfirmation(""); setDeleteAccountDialogOpen(true); }}>
+          Permanently delete my account
         </Button>
+        <NexoraConfirmDialog
+          open={deleteAccountDialogOpen}
+          onOpenChange={setDeleteAccountDialogOpen}
+          title="Permanently delete your NEXORA account?"
+          description="This is irreversible. Your sign-in, profile, posts and account-owned uploads will be permanently deleted, and your sessions will be revoked. Squad ownership may transfer to an active member; an empty Squad and its content will be removed."
+          confirmLabel={deletingAccount ? "Deleting account…" : "Permanently delete account"}
+          confirmDisabled={deletingAccount || deleteConfirmation !== "DELETE MY ACCOUNT"}
+          onConfirm={() => void deleteAccount()}
+        >
+          <label className="relative block space-y-2 text-sm font-medium text-slate-100">
+            Type DELETE MY ACCOUNT exactly to confirm
+            <Input value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} autoComplete="off" spellCheck={false} placeholder="DELETE MY ACCOUNT" className="border-white/15 bg-white/[0.06] text-white placeholder:text-slate-500" />
+          </label>
+        </NexoraConfirmDialog>
       </Panel>
     </div>
   );

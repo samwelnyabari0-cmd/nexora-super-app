@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Heart, ImagePlus, Pencil, Sparkles, Trash2, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { NexoraConfirmDialog } from "@/components/nexora/NexoraConfirmDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { resolvePostMediaAsset, firstPostMediaValue } from "@/lib/post-media-resolver";
@@ -40,6 +41,7 @@ function HighlightsPage() {
   const [saving, setSaving] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [pendingHighlightDelete, setPendingHighlightDelete] = useState<Highlight | null>(null);
 
   const refresh = async () => {
     if (!user?.id) { setLoading(false); return; }
@@ -145,8 +147,8 @@ function HighlightsPage() {
     if (error) { toast.error("Could not rename Highlight: " + error.message); return; }
     setRenamingId(null); await refresh(); toast.success("Highlight renamed.");
   };
-  const remove = async (item: Highlight) => {
-    if (!window.confirm('Delete the "' + item.title + '" Highlight? This removes its collection from your profile.')) return;
+  const remove = (item: Highlight) => setPendingHighlightDelete(item);
+  const performRemove = async (item: Highlight) => {
     const { data: mediaRows, error: mediaError } = await (supabase as any).from("highlight_items")
       .select("post_id,story_id,media_storage_provider,media_storage_key").eq("highlight_id", item.id);
     if (mediaError) { toast.error("Could not inspect Highlight media: " + mediaError.message); return; }
@@ -166,6 +168,7 @@ function HighlightsPage() {
 
   return (
     <main className="mx-auto min-h-[80vh] max-w-3xl space-y-5 p-4 pb-24 text-foreground">
+      <NexoraConfirmDialog open={pendingHighlightDelete !== null} onOpenChange={(open) => { if (!open) setPendingHighlightDelete(null); }} title={pendingHighlightDelete ? `Delete “${pendingHighlightDelete.title}”?` : "Delete Highlight?"} description="This removes the Highlight collection from your profile. Media that is also used by posts or Stories is not deleted." onConfirm={() => { const item = pendingHighlightDelete; setPendingHighlightDelete(null); if (item) void performRemove(item); }} />
       <header className="flex items-center gap-3">
         <Link to="/profile" className="grid h-9 w-9 place-items-center rounded-full border" aria-label="Back to profile"><ArrowLeft className="h-4 w-4" /></Link>
         <div className="min-w-0 flex-1"><h1 className="text-lg font-bold">Profile Highlights</h1><p className="text-xs text-muted-foreground">Save lasting collections on your profile. Add published media, archived Stories, or upload directly.</p></div>

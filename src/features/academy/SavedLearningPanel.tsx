@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bookmark, BookOpen, FileArchive, GraduationCap, Trash2, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import {
@@ -46,6 +47,7 @@ export function SavedLearningPanel({
   onOpenEducator: (educatorId: string) => void;
   refreshKey?: number;
 }) {
+  const confirm = useNexoraConfirm();
   const { user } = useSession();
   const [items, setItems] = useState<SavedDisplayItem[]>([]);
   const [filter, setFilter] = useState<SavedItemFilter>("all");
@@ -179,7 +181,7 @@ export function SavedLearningPanel({
 
   async function removeSelected() {
     if (!user || !selectedKeys.length) return;
-    if (!window.confirm(`Remove ${selectedKeys.length} saved learning item(s) from your list?`)) return;
+    if (!(await confirm({ title: "Remove saved learning items?", description: `This removes ${selectedKeys.length} selected item(s) from your saved learning list.`, confirmLabel: "Remove items" }))) return;
     setRemoving("bulk");
     setError(null);
     const { error: removeError } = await (supabase as any)

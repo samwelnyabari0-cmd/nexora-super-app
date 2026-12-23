@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, Trash2, X, WifiOff, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import {
   COMMUTE_CACHE,
   clearCommutePack,
@@ -13,6 +14,7 @@ import {
 type PreviewItem = CommuteMediaItem & { previewUrl?: string; thumbnailPreviewUrl?: string };
 
 export function OfflinePackManager() {
+  const confirm = useNexoraConfirm();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<PreviewItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -86,7 +88,7 @@ export function OfflinePackManager() {
   }
 
   async function clearAll() {
-    if (!window.confirm("Remove every downloaded item from this device?")) return;
+    if (!(await confirm({ title: "Remove all downloaded items?", description: "This removes every downloaded item from this device. Your online content and account data remain intact.", confirmLabel: "Remove downloads" }))) return;
     setBusyId("all");
     try {
       await clearCommutePack();

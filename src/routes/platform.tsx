@@ -8,6 +8,7 @@ import {
 import { toast } from "sonner";
 import { PageHeader, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { Switch } from "@/components/ui/switch";
 import { fmtKES } from "@/features/core/data";
 import {
@@ -91,6 +92,7 @@ function StreamCard({ title, description, icon: Icon, children, footer }: {
 }
 
 function PlatformPage() {
+  const confirm = useNexoraConfirm();
   const [low, setLow] = useLocal("nx.lowBandwidth", false);
   const [onboarded, setOnboarded] = useLocal("nx.onboarded", false);
   const [fee, setFee] = useState(10);
@@ -150,7 +152,7 @@ function PlatformPage() {
     }
   }
 
-  function clearCache() {
+  async function clearCache() {
     const cacheKeys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -160,7 +162,7 @@ function PlatformPage() {
       toast.info("No Nexora cache entries are available to clear.");
       return;
     }
-    if (!window.confirm(`Clear ${cacheKeys.length} temporary cache entr${cacheKeys.length === 1 ? "y" : "ies"}? Offline packs, drafts and MindGrid notes will be kept.`)) return;
+    if (!(await confirm({ title: `Clear ${cacheKeys.length} temporary cache entr${cacheKeys.length === 1 ? "y" : "ies"}?`, description: "Offline packs, drafts and MindGrid notes will be kept.", confirmLabel: "Clear cache" }))) return;
     cacheKeys.forEach((key) => localStorage.removeItem(key));
     setStorage(getLocalStorageStats());
     toast.success("Temporary cache cleared. Offline packs and drafts were kept.");

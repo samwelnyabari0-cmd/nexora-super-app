@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Share2, Trash2, Users, Settings2, BarChart3, X, Pencil, Info, ImagePlus, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { enablePushNotifications } from "@/lib/push";
@@ -20,6 +21,7 @@ type PendingMedia = { key: string; contentType: string; mediaType: ChannelMediaT
 const REACTIONS = ["❤️", "👏", "😂", "🔥", "💯"];
 
 export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: string; invite?: string; onBack: () => void }) {
+  const confirm = useNexoraConfirm();
   const { user } = useSession();
   const getChannelMediaPlaybackUrls = useServerFn(createR2ChannelMediaPlaybackUrls);
   const getPublicChannelMediaPlaybackUrls = useServerFn(createPublicR2ChannelMediaPlaybackUrls);
@@ -337,7 +339,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const deleteMessage = async (message: Message) => {
     if (!user?.id || deletingMessageId) return;
     if (message.sender_id !== user.id && !owner) return;
-    if (!window.confirm("Delete this channel update? This also removes its poll votes and reactions.")) return;
+    if (!(await confirm({ title: "Delete this channel update?", description: "This also removes its poll votes and reactions. This action cannot be undone.", confirmLabel: "Delete update" }))) return;
     setDeletingMessageId(message.id);
     const { error } = await (supabase as any).from("channel_messages").delete().eq("id", message.id).eq("channel_id", channelId);
     setDeletingMessageId(null);
@@ -351,7 +353,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const toggleVisibility = async () => {
     if (!owner || !channel || savingSettings) return;
     const nextValue = !channel.is_public;
-    if (!nextValue && !window.confirm("Make this channel private? New visitors will need an invitation. Existing members keep their access.")) return;
+    if (!nextValue && !(await confirm({ title: "Make this channel private?", description: "New visitors will need an invitation. Existing members keep their access.", confirmLabel: "Make private" }))) return;
     setSavingSettings(true);
     const { error } = await (supabase as any).from("channels").update({ is_public: nextValue }).eq("id", channel.id).eq("owner_id", user?.id);
     setSavingSettings(false);
@@ -405,7 +407,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
 
   const deleteChannel = async () => {
     if (!owner || !channel || deleting) return;
-    const confirmed = window.confirm(`Delete “${channel.name}”? This permanently removes all members, messages and channel data. This cannot be undone.`);
+    const confirmed = await confirm({ title: `Delete “${channel.name}”?`, description: "This permanently removes all members, messages and channel data. This action cannot be undone.", confirmLabel: "Delete channel" });
     if (!confirmed) return;
     setDeleting(true);
     const { error } = await (supabase as any).from("channels").delete().eq("id", channel.id).eq("owner_id", user?.id);

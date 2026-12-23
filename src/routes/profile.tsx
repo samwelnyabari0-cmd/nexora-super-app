@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useApp } from "@/features/core/store";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 
 import { Avatar } from "@/components/nexora/ui";
 import { ProfileBadges } from "@/components/nexora/ProfileBadges";
@@ -468,6 +469,7 @@ function Profile() {
 type ProfileMediaTab = "posts" | "reels" | "videos" | "collabs" | "saved";
 
 function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
+  const confirm = useNexoraConfirm();
   const navigate = useNavigate();
   const {
     posts,
@@ -759,7 +761,7 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
             }}
             onDelete={async (postId) => {
               if (selectedStrictPost.user_id !== user.id) throw new Error("Only the owner can delete this post.");
-              if (!window.confirm("Delete this post permanently? This cannot be undone.")) return;
+              if (!(await confirm({ title: "Delete this post permanently?", description: "This permanently removes the post from your profile. This action cannot be undone.", confirmLabel: "Delete post" }))) return;
               const { error } = await (supabase as any).from("user_media_posts")
                 .delete().eq("id", postId).eq("user_id", user.id);
               if (error) throw error;

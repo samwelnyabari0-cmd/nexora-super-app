@@ -16,6 +16,7 @@ import { WorkspaceProvider } from "@/features/core/workspace";
 import { AppProvider } from "@/features/core/store";
 import { AppShell } from "@/components/nexora/AppShell";
 import { CallProvider } from "@/components/nexora/CallProvider";
+import { NexoraConfirmProvider } from "@/components/nexora/NexoraConfirmProvider";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -145,9 +146,11 @@ function RootComponent() {
       <WorkspaceProvider>
         <AppProvider>
           <AppShell>
-            <CallProvider>
-              <Outlet />
-            </CallProvider>
+            <NexoraConfirmProvider>
+              <CallProvider>
+                <Outlet />
+              </CallProvider>
+            </NexoraConfirmProvider>
           </AppShell>
           <Toaster position="top-center" theme="dark" />
         </AppProvider>
