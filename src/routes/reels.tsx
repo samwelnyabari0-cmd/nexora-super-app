@@ -217,7 +217,7 @@ function Reels() {
       observer.disconnect();
       videoRefs.current.forEach((video) => video.pause());
     };
-  }, [itemIdsKey]);
+  }, [itemIdsKey, feedMode]);
 
   useEffect(() => {
     if (!activeReelId || activeReelId.startsWith("comedy:") || activeReelId.startsWith("education:")) return;
