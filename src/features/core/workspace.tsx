@@ -50,7 +50,7 @@ function useWorkspaceState() {
     try {
       const saved = window.localStorage.getItem("nexora-theme-mode");
       return saved === "obsidian" || saved === "highContrast" || saved === "light"
-        ? { ...DEFAULT_PREFERENCES, themeMode: saved }
+        ? { ...DEFAULT_PREFERENCES, themeMode: saved, highContrast: saved === "highContrast" }
         : DEFAULT_PREFERENCES;
     } catch { return DEFAULT_PREFERENCES; }
   });
