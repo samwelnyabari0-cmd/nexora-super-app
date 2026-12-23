@@ -100,14 +100,15 @@ export default function CreatorStudioMobileFlow(props: Props) {
       .then((blob) => {
         if (!blob) throw new Error("The edited Chrono media is no longer available on this device.");
         const extension = blob.type.startsWith("video/") ? ".webm" : blob.type.startsWith("audio/") ? ".mp3" : ".jpg";
-        if (returned.slot === "cover") props.onCoverChange(blob);
-        props.onRemoveDraft?.(returned.draftId);
-        else {
+        if (returned.slot === "cover") {
+          props.onCoverChange(blob);
+        } else {
           const file = new File([blob], "nexora-chrono-edited" + extension, { type: blob.type || "application/octet-stream" });
           if (typeof returned.mediaIndex === "number" && props.onReplaceMediaFile) {
             props.onReplaceMediaFile(returned.mediaIndex, file);
           } else props.onAppendFiles([file]);
         }
+        props.onRemoveDraft?.(returned.draftId);
       })
       .catch((error) => props.onCaptureError(error instanceof Error ? error.message : "Could not return edited media."));
   }, [props.userId, props.onAppendFiles, props.onCaptureError, props.onCoverChange, props.onReplaceMediaFile, props.onRemoveDraft]);
