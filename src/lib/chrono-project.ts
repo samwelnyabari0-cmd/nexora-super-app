@@ -399,7 +399,7 @@ export function chooseChronoProjectForResume(
   for (const candidate of [...localProjects, ...cloudProjects]) {
     if (candidate.ownerId !== ownerId) continue;
     const previous = newestById.get(candidate.id);
-    if (!previous || candidate.updatedAt >= previous.updatedAt) {
+    if (!previous || candidate.updatedAt > previous.updatedAt) {
       newestById.set(candidate.id, candidate);
     }
   }
