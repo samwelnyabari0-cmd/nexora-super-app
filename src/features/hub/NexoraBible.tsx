@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bookmark, ChevronDown, Pause, Play, Search, Send, Sparkles, Store } from "lucide-react";
+import { Bookmark, ChevronDown, Download, Pause, Play, Search, Send, Sparkles, Store } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 
@@ -86,7 +86,7 @@ export function NexoraBible() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [sleepTimer, setSleepTimer] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(0);\n  const [offlineProgress, setOfflineProgress] = useState(0);\n  const [downloadingOffline, setDownloadingOffline] = useState(false);
 
   useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }, [state]);
   useEffect(() => {
@@ -153,6 +153,27 @@ export function NexoraBible() {
     setProgress(0); setPlaying(true); markRead(); window.speechSynthesis.speak(utterance);
   };
   const cycleSpeed = () => setSpeed((current) => speeds[(speeds.indexOf(current) + 1) % speeds.length]);
+  const downloadBookOffline = async () => {
+    if (popular || downloadingOffline) return;
+    setDownloadingOffline(true);
+    setOfflineProgress(0);
+    const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    try {
+      const total = CATALOG[book].chapters;
+      for (let index = 1; index <= total; index += 1) {
+        await loadChapter("kjv", book, index);
+        await pause(2200);
+        await loadChapter("web", book, index);
+        setOfflineProgress(Math.round((index / total) * 100));
+        if (index < total) await pause(2200);
+      }
+      toast.success(`${book} saved for offline reading.`);
+    } catch {
+      toast.error("Offline download paused. Check your connection and try again.");
+    } finally {
+      setDownloadingOffline(false);
+    }
+  };
   const toggleSleepTimer = () => {
     if (sleepTimer) { setSleepTimer(false); toast.info("Sleep timer cancelled."); return; }
     setSleepTimer(true);
@@ -220,7 +241,7 @@ export function NexoraBible() {
         <div className="min-w-0 flex-1"><p className="truncate text-[9px] font-bold">Audio · {playing ? `Reading ${book}` : "Ready"}</p><div className="mt-1 flex h-2 items-center gap-[2px] overflow-hidden">{Array.from({ length: 32 }, (_, i) => <span key={i} className="w-[2px] shrink-0 rounded-full bg-[var(--bible-cyan)]/70" style={{ height: `${3 + ((i * 7) % 8)}px`, opacity: playing ? 1 : 0.45 }} />)}</div><div className="mt-1 h-0.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-gradient-to-r from-[var(--bible-violet)] to-[var(--bible-cyan)]" style={{ width: `${progress}%` }} /></div></div>
         <button type="button" aria-label="Audio speed" onClick={cycleSpeed} className="shrink-0 rounded-full border border-white/10 px-2 py-1 text-[9px] font-bold text-slate-300">{speed}×</button>
         <button type="button" aria-label="15 minute sleep timer" aria-pressed={sleepTimer} onClick={toggleSleepTimer} className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold ${sleepTimer ? "border-amber-300/50 text-amber-200" : "border-white/10 text-slate-400"}`}>15m</button>
-        <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--bible-cyan)]" />
+        <button type="button" onClick={() => void downloadBookOffline()} disabled={popular || downloadingOffline} aria-label={downloadingOffline ? `Downloading ${book} for offline reading` : `Download ${book} for offline reading`} title={downloadingOffline ? `Offline download ${offlineProgress}%` : `Download ${book} offline`} className="flex shrink-0 items-center gap-1 rounded-full border border-[var(--bible-cyan)]/30 bg-[var(--bible-cyan)]/10 px-2 py-1 text-[9px] font-bold text-[var(--bible-cyan)] disabled:opacity-40"><Download className="h-3 w-3" />{downloadingOffline ? `${offlineProgress}%` : "Offline"}</button>
       </footer>
     </section>
   );
