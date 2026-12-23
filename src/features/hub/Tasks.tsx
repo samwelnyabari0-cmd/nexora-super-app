@@ -126,7 +126,7 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
         </div>
       </div>
       {selected ? (
-        <article className="max-h-[50vh] space-y-3 overflow-y-auto overscroll-contain rounded-xl border bg-[#16161e] p-3">
+        <article data-theme-surface className="max-h-[50vh] space-y-3 overflow-y-auto overscroll-contain rounded-xl border p-3">
           <Button size="sm" variant="outline" onClick={() => setSelectedId(null)}>← All tasks</Button>
           <div className="flex items-start gap-2">
             <input type="checkbox" aria-label="Mark task complete" checked={selected.done} onChange={() => toggleDone(selected.id)} className="mt-1 accent-violet-500" />
@@ -143,7 +143,7 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
             <Button size="sm" variant="outline" onClick={() => pinTask(selected)}>{selected.pinned ? "Unpin" : "Pin to Focus Today"}</Button>
           </div>
           {selected.sourceNoteId && <Link to="/hub" search={{ module: "notes", note: selected.sourceNoteId } as never} className="inline-flex rounded-full bg-violet-500/10 px-2 py-1 text-xs text-violet-300">📝 From Note · Open source note</Link>}
-          <div className="border-t border-white/10 pt-3">
+          <div className="border-t border-border pt-3">
             <div className="mb-2 flex items-center justify-between"><p className="text-sm font-semibold">Subtasks</p><span className="text-xs text-muted-foreground">{(selected.subtasks ?? []).filter((item) => item.done).length}/{(selected.subtasks ?? []).length}</span></div>
             <div className="space-y-1.5">{(selected.subtasks ?? []).map((subtask) => <label key={subtask.id} className="flex items-center gap-2 rounded-lg bg-white/[0.03] p-2 text-sm"><input type="checkbox" checked={subtask.done} onChange={() => updateTask(selected.id, { subtasks: (selected.subtasks ?? []).map((item) => item.id === subtask.id ? { ...item, done: !item.done } : item) })} className="accent-violet-500" /><span className={subtask.done ? "text-muted-foreground line-through" : ""}>{subtask.text}</span></label>)}</div>
             <form className="mt-2 flex gap-2" onSubmit={(event) => { event.preventDefault(); addSubtask(); }}><input aria-label="New subtask" value={subtaskDraft} onChange={(event) => setSubtaskDraft(event.target.value)} placeholder="Add a small step…" className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-xs" /><Button size="sm" type="submit" disabled={!subtaskDraft.trim()}>Add step</Button></form>
@@ -157,7 +157,7 @@ export function Tasks({ data, update }: { data: HubData; update: Update }) {
             const border = priority === "high" ? "border-l-rose-400" : priority === "low" ? "border-l-slate-500" : "border-l-purple-500";
             const due = dueLabel(task.dueDate);
             const subDone = (task.subtasks ?? []).filter((item) => item.done).length;
-            return <div key={task.id} onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const start = touchStartX.current; touchStartX.current = null; if (start === null) return; const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (delta < -65) deleteTask(task); else if (delta > 65) pinTask(task); }} className={`flex items-center gap-2 rounded-lg border border-white/[0.06] border-l-[3px] ${border} bg-[#16161e] px-2.5 py-2 transition-opacity ${task.done ? "opacity-55" : ""}`}>
+            return <div key={task.id} onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null; }} onTouchEnd={(event) => { const start = touchStartX.current; touchStartX.current = null; if (start === null) return; const delta = (event.changedTouches[0]?.clientX ?? start) - start; if (delta < -65) deleteTask(task); else if (delta > 65) pinTask(task); }} data-theme-surface className={`flex items-center gap-2 rounded-lg border border-l-[3px] ${border} px-2.5 py-2 transition-opacity ${task.done ? "opacity-55" : ""}`}>
               <input type="checkbox" aria-label={`Complete ${task.text}`} checked={task.done} onChange={() => toggleDone(task.id)} className="accent-violet-500" />
               <button type="button" onClick={() => setSelectedId(task.id)} className="min-w-0 flex-1 text-left">
                 <span className={`block truncate text-sm font-medium ${task.done ? "text-muted-foreground line-through" : ""}`}>{index + 1}. {task.text}</span>
