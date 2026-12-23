@@ -168,6 +168,7 @@ export default function ChronoWorkspace() {
   const navigate = useNavigate();
   const fileInput = useRef<HTMLInputElement>(null);
   const audioInput = useRef<HTMLInputElement>(null);
+  const replaceSelectedClipRef = useRef(false);
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -606,6 +607,30 @@ export default function ChronoWorkspace() {
       }));
       const clips = prepared.map((item) => item.clip);
       const items = prepared.map((item) => item.item);
+      if (replaceSelectedClipRef.current && selectedClip && clips[0]) {
+        const incoming = clips[0];
+        const replaced: ChronoClip = {
+          ...incoming, id: selectedClip.id, start: selectedClip.start,
+          duration: incoming.duration, trim: { start: 0, end: incoming.duration },
+          speed: selectedClip.speed ?? 1, filter: selectedClip.filter,
+          adjustments: selectedClip.adjustments, transform: selectedClip.transform,
+          mask: selectedClip.mask, chromaKey: selectedClip.chromaKey,
+        };
+        updateProject((current) => ({
+          ...current,
+          tracks: current.tracks.map((track) => ({
+            ...track,
+            clips: track.clips.map((clip) => clip.id === selectedClip.id ? replaced : clip),
+          })),
+          duration: Math.max(current.duration, selectedClip.start + incoming.duration),
+        }));
+        setMediaItems((current) => [...current.filter((item) => item.id !== selectedClip.id), { ...items[0], id: selectedClip.id }]);
+        setSelectedClipId(selectedClip.id);
+        replaceSelectedClipRef.current = false;
+        setNotice("Selected clip replaced · edits retained where compatible");
+        return;
+      }
+      replaceSelectedClipRef.current = false;
       const targetType: ChronoTrackType = audioOnly ? "audio" : "video";
       updateProject((current) => {
         let tracks = [...current.tracks]; let target = tracks.find((track) => track.type === targetType);
@@ -1094,41 +1119,33 @@ export default function ChronoWorkspace() {
     }));
   };
 
-  const splitSelectedClip = () => {
-    if (!selectedClip) return;
-    const leftDuration = playhead - selectedClip.start;
-    if (leftDuration < 0.1 || leftDuration > selectedClip.duration - 0.1) {
+  const splitClipAt = (clipId: string) => {
+    const clip = project?.tracks.flatMap((track) => track.clips).find((item) => item.id === clipId);
+    if (!clip) return;
+    const splitAt = playhead;
+    const leftDuration = splitAt - clip.start;
+    if (leftDuration < 0.1 || leftDuration > clip.duration - 0.1) {
       setNotice("Move the playhead inside the selected clip to split it.");
       return;
     }
     const rightId = uid();
-    const splitTrim = Math.min(
-      selectedClip.trim.end,
-      selectedClip.trim.start + leftDuration * (selectedClip.speed ?? 1),
-    );
+    const splitTrim = Math.min(clip.trim.end, clip.trim.start + leftDuration * (clip.speed ?? 1));
     updateProject((current) => ({
       ...current,
       tracks: current.tracks.map((track) => ({
         ...track,
-        clips: track.clips.flatMap((clip) =>
-          clip.id !== selectedClip.id
-            ? [clip]
-            : [
-                { ...clip, duration: leftDuration, trim: { ...clip.trim, end: splitTrim } },
-                {
-                  ...clip,
-                  id: rightId,
-                  name: (clip.name || "Clip") + " · 2",
-                  start: playhead,
-                  duration: clip.duration - leftDuration,
-                  trim: { start: splitTrim, end: clip.trim.end },
-                },
-              ],
-        ),
+        clips: track.clips.flatMap((item) => item.id !== clipId ? [item] : [
+          { ...item, duration: leftDuration, trim: { ...item.trim, end: splitTrim } },
+          { ...item, id: rightId, name: (item.name || "Clip") + " · 2", start: splitAt, duration: item.duration - leftDuration, trim: { start: splitTrim, end: item.trim.end } },
+        ]),
       })),
     }));
     setSelectedClipId(rightId);
     setNotice("Clip split at the playhead");
+  };
+
+  const splitSelectedClip = () => {
+    if (selectedClip) splitClipAt(selectedClip.id);
   };
 
   const duplicateSelectedClip = () => {
@@ -1632,7 +1649,7 @@ export default function ChronoWorkspace() {
               <>
                 <Button size="sm" variant="outline" className="h-8 border-cyan-300/30 text-[10px]" onClick={() => setDockTab("clip")}>Edit / Trim</Button>
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={splitSelectedClip}><Scissors className="mr-1 h-3.5 w-3.5" />Split</Button>
-                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => fileInput.current?.click()}><Upload className="mr-1 h-3.5 w-3.5" />Replace</Button>
+                <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => { replaceSelectedClipRef.current = true; fileInput.current?.click(); }}><Upload className="mr-1 h-3.5 w-3.5" />Replace</Button>
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("clip")}>Speed</Button>
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("transform")}>Transform</Button>
                 <Button size="sm" variant="outline" className="h-8 border-white/10 text-[10px]" onClick={() => setDockTab("color")}>Color</Button>
@@ -1764,6 +1781,8 @@ export default function ChronoWorkspace() {
                             setSelectedClipId(clip.id);
                             setPlayhead(clip.start);
                           }}
+                          onDoubleClick={() => splitClipAt(clip.id)}
+                          title="Tap to select · double-tap to split at playhead"
                           className={
                             "absolute top-2 h-10 overflow-hidden rounded border px-2 text-left text-[9px] " +
                             (selectedClipId === clip.id
