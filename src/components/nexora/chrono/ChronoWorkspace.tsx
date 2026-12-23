@@ -1233,7 +1233,9 @@ export default function ChronoWorkspace() {
             <Save className="mr-1.5 h-3.5 w-3.5" />
             Save
           </Button>
-          <Button
+ 
+          <Button variant="ghost" size="sm" className="h-8 border border-white/10 px-2 text-xs" disabled={busy} onClick={() => void openSavedProjects()}><FolderOpen className="mr-1 h-3.5 w-3.5" />Drafts</Button>
+         <Button
             size="sm"
             className="h-8 bg-cyan-300 text-slate-950 hover:bg-cyan-200"
             disabled={
