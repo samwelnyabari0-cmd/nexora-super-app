@@ -590,3 +590,25 @@ html[data-nx-theme] :is(
   background-color: rgb(255 255 255 / 4%);
   border-color: var(--nx-line);
 }
+
+
+/* Edge-to-edge mini-app workspace: remove nested Hub chrome on every mini-app. */
+.nexora-miniapp-page { width:100%; max-width:none; min-width:0; margin:0; padding:0; }
+.nexora-miniapp-topbar { background:rgba(7,11,24,.97); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+.nx-bible-reader { border-radius:0 !important; border-width:0 !important; box-shadow:none !important; }
+.nx-bible-reader [data-testid="bible-compact-header"] { background:rgba(7,11,24,.98); }
+.nx-bible-reader [data-testid="bible-filter-toolbar"] {
+  position:relative; z-index:20; background:rgba(7,11,24,.96); padding-bottom:8px;
+  -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+}
+.nx-bible-reader [data-testid="bible-verse-list"] {
+  padding-bottom:calc(var(--app-dock-h,72px) + env(safe-area-inset-bottom,0px) + 16px);
+  scroll-padding-bottom:calc(var(--app-dock-h,72px) + env(safe-area-inset-bottom,0px) + 16px);
+}
+.nx-bible-reader [data-bible-verse] {
+  padding:9px 10px;
+  scroll-margin-bottom:calc(var(--app-dock-h,72px) + env(safe-area-inset-bottom,0px) + 16px);
+}
+@media (max-width:767px) {
+  .nexora-miniapp-page { margin-inline:0 !important; padding-inline:0 !important; }
+}
