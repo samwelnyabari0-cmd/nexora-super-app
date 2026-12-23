@@ -616,7 +616,7 @@ export default function ChronoWorkspace() {
   };
 
   const saveProject = async (): Promise<boolean> => {
-    if (!project) return;
+    if (!project) return false;
     setBusy(true);
     setSyncStatus("SYNCING");
     try {
