@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NexoraConfirmProvider } from "@/components/nexora/NexoraConfirmProvider";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { listSavedLearningItems, unsaveLearningItem } from "./savedLearning";
@@ -16,6 +17,10 @@ vi.mock("./savedLearning", () => ({
   listSavedLearningItems: vi.fn(),
   unsaveLearningItem: vi.fn(),
 }));
+
+function renderWithConfirm(ui: React.ReactElement) {
+  return render(ui, { wrapper: ({ children }) => <NexoraConfirmProvider>{children}</NexoraConfirmProvider> });
+}
 
 const savedCourse = {
   id: "saved-row-1",
@@ -55,7 +60,7 @@ describe("SavedLearningPanel", () => {
   });
 
   it("renders saved courses returned for the signed-in owner", async () => {
-    render(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
+    renderWithConfirm(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
 
     expect(await screen.findByText("React Bootcamp")).toBeInTheDocument();
     expect(screen.getByText("Courses")).toBeInTheDocument();
