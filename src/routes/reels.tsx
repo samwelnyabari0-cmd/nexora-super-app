@@ -59,7 +59,7 @@ function Reels() {
   const [playBlockedId, setPlayBlockedId] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [feedMode, setFeedMode] = useState<"forYou" | "following" | "reels">("reels");
-  const [followingIds, setFollowingIds] = useState<string[]>();
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
   const [requestedComedyPlaybackId, setRequestedComedyPlaybackId] = useState<string | null>(null);
   const [commentsReelId, setCommentsReelId] = useState<string | null>(null);
   const [commentTimestamp, setCommentTimestamp] = useState<number | null>(null);
@@ -393,10 +393,10 @@ function Reels() {
     );
   }
 
-  const ordered = useMemo(
-    () => { const prioritized = requestedId ? [...items].sort((a, b) => Number(b.id === requestedId) - Number(a.id === requestedId)) : items; return feedMode === "following" ? prioritized.filter((item) => Boolean(item.user_id && followingIds.includes(item.user_id))) : prioritized; },
-    [items, requestedId, feedMode, followingIds],
-  );
+  const ordered = useMemo(() => {
+    const prioritized = requestedId ? [...items].sort((a, b) => Number(b.id === requestedId) - Number(a.id === requestedId)) : items;
+    return feedMode === "following" ? prioritized.filter((item) => Boolean(item.user_id && followingIds.includes(item.user_id))) : prioritized;
+  }, [items, requestedId, feedMode, followingIds]);
   if ((loading || comedyLoading || educationLoading) && !items.length && !comedyVideos.length && !educationVideos.length) return <div className="py-16 text-center text-sm text-muted-foreground">Loading Reels…</div>;
   if (error && !items.length && !comedyVideos.length && !educationVideos.length) return <div role="alert" className="py-16 text-center text-sm text-muted-foreground">{error}</div>;
   if (!items.length && !comedyVideos.length && !educationVideos.length) return <div className="mx-auto max-w-md py-16 text-center"><Film className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Reels yet</h1><p className="mt-1 text-sm text-muted-foreground">Vertical videos and comedy Shorts will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create a Reel</Link></div>;
@@ -452,7 +452,6 @@ function Reels() {
             {ordered.map((item, index) => (
               <Fragment key={item.id}>
               <article data-reel-id={item.id} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-[#05060c]">
-                <div className="pointer-events-none absolute right-3 top-[68px] z-20 rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[9px] font-extrabold tracking-[.14em] text-white/90 backdrop-blur-sm">SCENE {String(index + 1).padStart(2, "0")}</div>
                 <div className="pointer-events-none absolute inset-3 z-10 rounded-2xl border border-cyan-300/10 before:absolute before:-left-px before:-top-px before:h-4 before:w-4 before:border-l-2 before:border-t-2 before:border-cyan-300/70 after:absolute after:-bottom-px after:-right-px after:h-4 after:w-4 after:border-b-2 after:border-r-2 after:border-cyan-300/70" />
                 {item.mediaSrc ? (
                   <NexoraVideoPlayer
