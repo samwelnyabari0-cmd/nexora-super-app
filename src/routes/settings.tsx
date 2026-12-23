@@ -295,8 +295,8 @@ function Settings() {
         {hasMatch("theme", "appearance", "dark mode", "light mode", "high contrast") && <div className="space-y-3 px-2 py-3" data-theme-surface>
           <div><p className="text-sm font-semibold">Theme appearance</p><p className="mt-0.5 text-xs text-muted-foreground">Choose how NEXORA looks across screens and cards.</p></div>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label="Theme appearance">
-            {([{ value: "obsidian", label: "Dark", detail: "Obsidian" }, { value: "highContrast", label: "High contrast", detail: "Black" }, { value: "light", label: "Light", detail: "Mist" }] as const).map((item) => <button key={item.value} type="button" aria-pressed={preferences.themeMode === item.value && !preferences.highContrast} onClick={() => {
-              const next = { ...preferences, themeMode: item.value as ThemeMode, highContrast: false };
+            {([{ value: "obsidian", label: "Dark", detail: "Obsidian" }, { value: "highContrast", label: "High contrast", detail: "Black" }, { value: "light", label: "Light", detail: "Mist" }] as const).map((item) => <button key={item.value} type="button" aria-pressed={item.value === "highContrast" ? preferences.highContrast : preferences.themeMode === item.value && !preferences.highContrast} onClick={() => {
+              const next = { ...preferences, themeMode: item.value as ThemeMode, highContrast: item.value === "highContrast" };
               setPreferences(next);
               try { window.localStorage.setItem("nexora-theme-mode", item.value); } catch { /* storage may be unavailable */ }
               if (user) void (async () => {
