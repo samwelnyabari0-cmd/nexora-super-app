@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { toast } from "sonner";
 import { ImagePlus, Save, Trash2 } from "lucide-react";
 
@@ -22,6 +23,7 @@ type Props = {
 const inputClass = "w-full rounded-xl border bg-background px-3 py-2.5 text-sm";
 
 export function ClubProfileSettings({ clubId, name, kind, city, venue, blurb, avatarUrl, coverUrl, canEdit, onSaved, onDeleted }: Props) {
+  const confirm = useNexoraConfirm();
   const { user } = useSession();
   const fileRef = useRef<HTMLInputElement>(null);
   const coverFileRef = useRef<HTMLInputElement>(null);
@@ -96,7 +98,7 @@ export function ClubProfileSettings({ clubId, name, kind, city, venue, blurb, av
 
   const deleteClub = async () => {
     if (!canEdit || deleting) return;
-    const confirmed = window.confirm(`Delete "${name}" permanently? This removes the squad, its members, channel messages, events and invitations. This cannot be undone.`);
+    const confirmed = await confirm({ title: `Delete “${name}” permanently?`, description: "This removes the Squad, its members, channel messages, events and invitations. This action cannot be undone.", confirmLabel: "Delete Squad" });
     if (!confirmed) return;
     setDeleting(true);
     // Remove the image while the creator still has permission to manage this squad's storage path.
