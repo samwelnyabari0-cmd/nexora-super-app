@@ -353,7 +353,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const toggleVisibility = async () => {
     if (!owner || !channel || savingSettings) return;
     const nextValue = !channel.is_public;
-    if (!nextValue && !window.confirm("Make this channel private? New visitors will need an invitation. Existing members keep their access.")) return;
+    if (!nextValue && !(await confirm({ title: "Make this channel private?", description: "New visitors will need an invitation. Existing members keep their access.", confirmLabel: "Make private" }))) return;
     setSavingSettings(true);
     const { error } = await (supabase as any).from("channels").update({ is_public: nextValue }).eq("id", channel.id).eq("owner_id", user?.id);
     setSavingSettings(false);
