@@ -10,7 +10,7 @@ describe("shouldSkipBackgroundMediaPrefetch", () => {
     expect(shouldSkipBackgroundMediaPrefetch({ type: "cellular", effectiveType: "4g" })).toBe(true);
   });
 
-  it.each(["slow-2g", "2g"])(
+  it.each(["slow-2g", "2g", "3g"])(
     "skips background downloads on %s",
     (effectiveType) => {
       expect(shouldSkipBackgroundMediaPrefetch({ effectiveType })).toBe(true);
