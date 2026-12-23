@@ -430,7 +430,7 @@ function Reels() {
           <button type="button" onClick={() => setFeedMode("reels")} className={feedMode === "reels" ? "relative pb-1 text-white after:absolute after:inset-x-1 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-white" : "pb-1 text-white/70"}>Reels</button>
           <button type="button" onClick={() => setFeedMode("forYou")} className={feedMode === "forYou" ? "relative pb-1 text-white after:absolute after:inset-x-1 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-white" : "pb-1 text-white/70"}>For You</button>
         </nav>
-        <Link to="/create" className="pointer-events-auto rounded-full bg-violet-600/85 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-lg shadow-black/30 backdrop-blur-md">＋ Create</Link>
+        <Link to="/search" aria-label="Search videos and creators" title="Search" className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/55 text-white shadow-lg backdrop-blur-md"><Search className="h-5 w-5" /></Link>
       </header>
 
       <div className="absolute inset-x-0 top-0 bottom-[56px] z-10 grid min-h-0 grid-cols-1 gap-3 overflow-hidden p-0 lg:top-[54px] lg:bottom-0 lg:grid-cols-[270px_minmax(0,1fr)_300px] lg:p-3">
@@ -626,13 +626,12 @@ function Reels() {
           {educationVideos.map((video) => <div key={video.provider_id} className="mb-2 rounded-xl border border-white/10 bg-white/[.03] p-3"><p className="text-xs font-bold">{video.match_label}</p><p className="text-[10px] text-cyan-300">LEARN · {video.source_name}</p></div>)}
         </section>
       </div>}
-      <footer className="absolute inset-x-0 bottom-0 z-50 grid h-[56px] grid-cols-7 items-center border-t border-white/10 bg-black/[.96] lg:hidden">
+      <footer className="absolute inset-x-0 bottom-0 z-50 grid h-[56px] grid-cols-6 items-center border-t border-white/10 bg-black/[.96] lg:hidden">
         <Link to="/" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">⌂</span>Home</Link>
         <span className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-cyan-300"><span className="text-base">▶</span>Reels</span>
         <Link to="/create" aria-label="Create" className="-mt-3 mx-auto grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-violet-600 via-rose-500 to-cyan-400 text-xl font-black text-white shadow-lg">＋</Link>
         <Link to="/videos" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">▣</span>Videos</Link>
         <Link to="/messages" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">✉</span>Messages</Link>
-        <Link to="/search" aria-label="Search videos and creators" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><Search className="h-5 w-5" />Search</Link>
         <Link to="/profile" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">◉</span>Profile</Link>
       </footer>
     </main>
