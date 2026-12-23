@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   ArrowLeft, AudioLines, Camera, Captions, Clapperboard, Cloud, Copy, Download,
   Film, FolderOpen, Lightbulb, Menu, Pause, Play, Plus, Repeat, RotateCcw, Save,
@@ -471,9 +471,9 @@ function EditsMiniApp() {
         <section className="nx-card nx-timeline">
           <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 FPS</span></div><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:6};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>Track</button></div>
           <div className="nx-track-scroller"><div className="nx-track-grid"><div className="nx-ruler">{[0,5,10,15,20,25,30].map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
-            {tracks.map(track=><React.Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane">
+            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane">
               {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onClick={()=>setSelectedId(clip.id)} title={clip.title} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(3,clip.duration/DURATION*100)}%`}}>{clip.title}</button>)}
-            </div></React.Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
+            </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>
         <section className="nx-card nx-inspector">
           <div className="nx-tabrail">{([{id:"transform",label:"Transform"},{id:"color",label:"Color"},{id:"mask",label:"Mask"},{id:"caption",label:"Captions"},{id:"audio",label:"Audio"},{id:"fx",label:"FX"},{id:"presets",label:"Presets"}] as const).map(item=><button key={item.id} className={`nx-tab ${adjustTab===item.id?"active":""}`} onClick={()=>setAdjustTab(item.id)}>{item.label}</button>)}</div>
