@@ -531,88 +531,39 @@ export default function ChronoWorkspace() {
   );
 
   const importFiles = async (files: FileList | File[], audioOnly = false) => {
-    if (!project || !user) return;
-    const imported = Array.from(files).filter((file) =>
-      audioOnly
-        ? file.type.startsWith("audio/")
-        : file.type.startsWith("image/") || file.type.startsWith("video/"),
-    );
-    if (!imported.length) {
-      setNotice("Choose supported photo, video or audio files.");
-      return;
-    }
-    const clips: ChronoClip[] = [];
-    const items: Array<{ id: string; name: string; type: string; src: string }> = [];
-    for (const file of imported) {
-      const id = uid();
-      const assetId = uid();
-      const src = URL.createObjectURL(file);
-      await saveChronoAsset(user.id, assetId, file);
-      const type: ChronoClip["type"] = file.type.startsWith("image/")
-        ? "image"
-        : file.type.startsWith("audio/")
-          ? "audio"
-          : "video";
-      const duration =
-        type === "image"
-          ? 5
-          : await new Promise<number>((resolve) => {
-              const media = document.createElement(type === "audio" ? "audio" : "video");
-              media.preload = "metadata";
-              media.onloadedmetadata = () =>
-                resolve(Number.isFinite(media.duration) ? media.duration : 5);
-              media.onerror = () => resolve(5);
-              media.src = src;
-            });
-      const waveform = type === "audio" ? await buildAudioWaveform(file) : undefined;
-      const clip: ChronoClip = {
-        id,
-        assetId,
-        waveform,
-        type,
-        src,
-        name: file.name,
-        start: 0,
-        duration: Math.max(1, duration),
-        trim: { start: 0, end: Math.max(1, duration) },
-        aspectRatio: "9:16",
-        filter: "original",
-        volume: 1,
-        opacity: 1,
-        speed: 1,
-      };
-      clips.push(clip);
-      items.push({ id, name: file.name, type, src });
-    }
-    const targetType: ChronoTrackType = audioOnly ? "audio" : "video";
-    updateProject((current) => {
-      let tracks = [...current.tracks];
-      let target = tracks.find((track) => track.type === targetType);
-      if (!target) {
-        target = {
-          id: uid(),
-          type: targetType,
-          name: targetType.toUpperCase() + " " + (tracks.length + 1),
-          order: tracks.length,
-          muted: false,
-          clips: [],
-        };
-        tracks.push(target);
-      }
-      let start = target.clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0);
-      const additions = clips.map((clip) => {
-        const result = { ...clip, start };
-        start += clip.duration;
-        return result;
+    if (!project || !user || busy) return;
+    const imported = Array.from(files).filter((file) => audioOnly ? file.type.startsWith("audio/") : file.type.startsWith("image/") || file.type.startsWith("video/"));
+    if (!imported.length) { setNotice("Choose supported photo, video or audio files."); return; }
+    setBusy(true);
+    try {
+      const prepared = await Promise.all(imported.map(async (file) => {
+        const id = uid(); const assetId = uid(); const src = URL.createObjectURL(file);
+        const type: ChronoClip["type"] = file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : "video";
+        const metadataPromise = type === "image" ? Promise.resolve(5) : new Promise<number>((resolve) => {
+          const media = document.createElement(type === "audio" ? "audio" : "video"); media.preload = "metadata";
+          media.onloadedmetadata = () => resolve(Number.isFinite(media.duration) ? media.duration : 5);
+          media.onerror = () => resolve(5); media.src = src;
+        });
+        const [duration] = await Promise.all([metadataPromise, saveChronoAsset(user.id, assetId, file)]);
+        const waveform = type === "audio" ? await buildAudioWaveform(file) : undefined;
+        const clip: ChronoClip = { id, assetId, waveform, type, src, name: file.name, start: 0, duration: Math.max(1, duration), trim: { start: 0, end: Math.max(1, duration) }, aspectRatio: "9:16", filter: "original", volume: 1, opacity: 1, speed: 1 };
+        return { clip, item: { id, name: file.name, type, src } };
+      }));
+      const clips = prepared.map((item) => item.clip);
+      const items = prepared.map((item) => item.item);
+      const targetType: ChronoTrackType = audioOnly ? "audio" : "video";
+      updateProject((current) => {
+        let tracks = [...current.tracks]; let target = tracks.find((track) => track.type === targetType);
+        if (!target) { target = { id: uid(), type: targetType, name: targetType.toUpperCase() + " " + (tracks.length + 1), order: tracks.length, muted: false, clips: [] }; tracks.push(target); }
+        let start = target.clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0);
+        const additions = clips.map((clip) => { const result = { ...clip, start }; start += clip.duration; return result; });
+        tracks = tracks.map((track) => track.id === target?.id ? { ...track, clips: [...track.clips, ...additions] } : track);
+        return { ...current, tracks, duration: Math.max(current.duration, start) };
       });
-      tracks = tracks.map((track) =>
-        track.id === target?.id ? { ...track, clips: [...track.clips, ...additions] } : track,
-      );
-      return { ...current, tracks, duration: Math.max(current.duration, start) };
-    });
-    setMediaItems((current) => [...current, ...items]);
-    setSelectedClipId(clips[0]?.id ?? null);
-    setNotice(String(clips.length) + " media item(s) added");
+      setMediaItems((current) => [...current, ...items]); setSelectedClipId(clips[0]?.id ?? null);
+      setNotice(String(clips.length) + " media item(s) imported");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Import failed. Your existing project is unchanged."); }
+    finally { setBusy(false); }
   };
 
   const saveProject = async (): Promise<boolean> => {
