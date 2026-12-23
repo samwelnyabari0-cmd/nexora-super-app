@@ -710,7 +710,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => setCreateSheetOpen(true)}
                   className="mx-auto grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 via-fuchsia-500 to-cyan-400 text-white shadow-[0_4px_18px_rgba(168,85,247,0.35)] ring-1 ring-white/20 transition-transform active:scale-95"
                 >
-                  {isMessagesInbox ? "+" : <PlusSquare className="h-5 w-5" />}
+                  <PlusSquare className="h-5 w-5" />
                 </button>
               );
             return (
@@ -719,8 +719,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 to={to}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  isMessagesInbox
-                    ? "relative flex min-w-0 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] leading-none transition-all duration-200",
+                  "relative flex min-w-0 w-full flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[10px] leading-none transition-all duration-200",
                   active
                     ? "bg-gradient-to-t from-violet-500/15 via-fuchsia-500/[0.06] to-transparent font-semibold text-foreground"
                     : "text-muted-foreground hover:text-foreground",
