@@ -22,7 +22,7 @@ type Props = {
   filterIntensity: number; onFilterIntensityChange: (value: number) => void;
   previewFilter: string; contentType: ContentType; onContentTypeChange: (value: ContentType) => void;
   userId?: string; draftId?: string; cover?: Blob | null; onCoverChange: (cover: Blob | null) => void; activeMediaIndex?: number; onReplaceMediaFile?: (index: number, file: File) => void; selectedCollaboratorIds: string[]; onCollaboratorsChange: (ids: string[]) => void;
-  drafts: DraftItem[]; onRestoreDraft: (id: string) => void;
+  drafts: DraftItem[]; onRestoreDraft: (id: string) => void; onRemoveDraft?: (id: string) => void;
   onCapture: (url: string, type: string) => void; onCaptureError: (message: string) => void;
   onUploadFiles: (files: File[]) => void; onAppendFiles: (files: File[]) => void; accept: string;
   onNewComposition: () => void; onRemoveMedia: () => void;
@@ -100,16 +100,18 @@ export default function CreatorStudioMobileFlow(props: Props) {
       .then((blob) => {
         if (!blob) throw new Error("The edited Chrono media is no longer available on this device.");
         const extension = blob.type.startsWith("video/") ? ".webm" : blob.type.startsWith("audio/") ? ".mp3" : ".jpg";
-        if (returned.slot === "cover") props.onCoverChange(blob);
-        else {
+        if (returned.slot === "cover") {
+          props.onCoverChange(blob);
+        } else {
           const file = new File([blob], "nexora-chrono-edited" + extension, { type: blob.type || "application/octet-stream" });
           if (typeof returned.mediaIndex === "number" && props.onReplaceMediaFile) {
             props.onReplaceMediaFile(returned.mediaIndex, file);
           } else props.onAppendFiles([file]);
         }
+        props.onRemoveDraft?.(returned.draftId);
       })
       .catch((error) => props.onCaptureError(error instanceof Error ? error.message : "Could not return edited media."));
-  }, [props.userId, props.onAppendFiles, props.onCaptureError, props.onCoverChange, props.onReplaceMediaFile]);
+  }, [props.userId, props.onAppendFiles, props.onCaptureError, props.onCoverChange, props.onReplaceMediaFile, props.onRemoveDraft]);
 
   const openChrono = async (slot: "cover" | "track" = "track") => {
     if (!props.userId || (slot === "cover" ? !props.cover : !props.media)) {

@@ -60,6 +60,8 @@ import {
   loadChronoAsset,
   loadLocalChronoProject,
   loadCloudChronoProjects,
+  listLocalChronoProjects,
+  deleteChronoProject,
   saveChronoAsset,
   saveLocalChronoProject,
   syncChronoProject,
@@ -193,6 +195,8 @@ export default function ChronoWorkspace() {
   const [transcriptionProgress, setTranscriptionProgress] = useState(0);
   const [exportQuality, setExportQuality] = useState<"standard" | "high" | "maximum">("high");
   const [handoff, setHandoff] = useState<ChronoHandoff | null>(null);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [savedProjects, setSavedProjects] = useState<ChronoProject[]>([]);
   const [mediaItems, setMediaItems] = useState<
     Array<{ id: string; name: string; type: string; src: string }>
   >([]);
@@ -527,92 +531,43 @@ export default function ChronoWorkspace() {
   );
 
   const importFiles = async (files: FileList | File[], audioOnly = false) => {
-    if (!project || !user) return;
-    const imported = Array.from(files).filter((file) =>
-      audioOnly
-        ? file.type.startsWith("audio/")
-        : file.type.startsWith("image/") || file.type.startsWith("video/"),
-    );
-    if (!imported.length) {
-      setNotice("Choose supported photo, video or audio files.");
-      return;
-    }
-    const clips: ChronoClip[] = [];
-    const items: Array<{ id: string; name: string; type: string; src: string }> = [];
-    for (const file of imported) {
-      const id = uid();
-      const assetId = uid();
-      const src = URL.createObjectURL(file);
-      await saveChronoAsset(user.id, assetId, file);
-      const type: ChronoClip["type"] = file.type.startsWith("image/")
-        ? "image"
-        : file.type.startsWith("audio/")
-          ? "audio"
-          : "video";
-      const duration =
-        type === "image"
-          ? 5
-          : await new Promise<number>((resolve) => {
-              const media = document.createElement(type === "audio" ? "audio" : "video");
-              media.preload = "metadata";
-              media.onloadedmetadata = () =>
-                resolve(Number.isFinite(media.duration) ? media.duration : 5);
-              media.onerror = () => resolve(5);
-              media.src = src;
-            });
-      const waveform = type === "audio" ? await buildAudioWaveform(file) : undefined;
-      const clip: ChronoClip = {
-        id,
-        assetId,
-        waveform,
-        type,
-        src,
-        name: file.name,
-        start: 0,
-        duration: Math.max(1, duration),
-        trim: { start: 0, end: Math.max(1, duration) },
-        aspectRatio: "9:16",
-        filter: "original",
-        volume: 1,
-        opacity: 1,
-        speed: 1,
-      };
-      clips.push(clip);
-      items.push({ id, name: file.name, type, src });
-    }
-    const targetType: ChronoTrackType = audioOnly ? "audio" : "video";
-    updateProject((current) => {
-      let tracks = [...current.tracks];
-      let target = tracks.find((track) => track.type === targetType);
-      if (!target) {
-        target = {
-          id: uid(),
-          type: targetType,
-          name: targetType.toUpperCase() + " " + (tracks.length + 1),
-          order: tracks.length,
-          muted: false,
-          clips: [],
-        };
-        tracks.push(target);
-      }
-      let start = target.clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0);
-      const additions = clips.map((clip) => {
-        const result = { ...clip, start };
-        start += clip.duration;
-        return result;
+    if (!project || !user || busy) return;
+    const imported = Array.from(files).filter((file) => audioOnly ? file.type.startsWith("audio/") : file.type.startsWith("image/") || file.type.startsWith("video/"));
+    if (!imported.length) { setNotice("Choose supported photo, video or audio files."); return; }
+    setBusy(true);
+    try {
+      const prepared = await Promise.all(imported.map(async (file) => {
+        const id = uid(); const assetId = uid(); const src = URL.createObjectURL(file);
+        const type: ChronoClip["type"] = file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : "video";
+        const metadataPromise = type === "image" ? Promise.resolve(5) : new Promise<number>((resolve) => {
+          const media = document.createElement(type === "audio" ? "audio" : "video"); media.preload = "metadata";
+          media.onloadedmetadata = () => resolve(Number.isFinite(media.duration) ? media.duration : 5);
+          media.onerror = () => resolve(5); media.src = src;
+        });
+        const [duration] = await Promise.all([metadataPromise, saveChronoAsset(user.id, assetId, file)]);
+        const waveform = type === "audio" ? await buildAudioWaveform(file) : undefined;
+        const clip: ChronoClip = { id, assetId, waveform, type, src, name: file.name, start: 0, duration: Math.max(1, duration), trim: { start: 0, end: Math.max(1, duration) }, aspectRatio: "9:16", filter: "original", volume: 1, opacity: 1, speed: 1 };
+        return { clip, item: { id, name: file.name, type, src } };
+      }));
+      const clips = prepared.map((item) => item.clip);
+      const items = prepared.map((item) => item.item);
+      const targetType: ChronoTrackType = audioOnly ? "audio" : "video";
+      updateProject((current) => {
+        let tracks = [...current.tracks]; let target = tracks.find((track) => track.type === targetType);
+        if (!target) { target = { id: uid(), type: targetType, name: targetType.toUpperCase() + " " + (tracks.length + 1), order: tracks.length, muted: false, clips: [] }; tracks.push(target); }
+        let start = target.clips.reduce((max, clip) => Math.max(max, clip.start + clip.duration), 0);
+        const additions = clips.map((clip) => { const result = { ...clip, start }; start += clip.duration; return result; });
+        tracks = tracks.map((track) => track.id === target?.id ? { ...track, clips: [...track.clips, ...additions] } : track);
+        return { ...current, tracks, duration: Math.max(current.duration, start) };
       });
-      tracks = tracks.map((track) =>
-        track.id === target?.id ? { ...track, clips: [...track.clips, ...additions] } : track,
-      );
-      return { ...current, tracks, duration: Math.max(current.duration, start) };
-    });
-    setMediaItems((current) => [...current, ...items]);
-    setSelectedClipId(clips[0]?.id ?? null);
-    setNotice(String(clips.length) + " media item(s) added");
+      setMediaItems((current) => [...current, ...items]); setSelectedClipId(clips[0]?.id ?? null);
+      setNotice(String(clips.length) + " media item(s) imported");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Import failed. Your existing project is unchanged."); }
+    finally { setBusy(false); }
   };
 
-  const saveProject = async () => {
-    if (!project) return;
+  const saveProject = async (): Promise<boolean> => {
+    if (!project) return false;
     setBusy(true);
     setSyncStatus("SYNCING");
     try {
@@ -627,70 +582,91 @@ export default function ChronoWorkspace() {
             ? "Cloud conflict — both versions preserved"
             : "Saved locally · cloud sync pending",
       );
+      return result.status !== "conflict";
     } catch (error) {
       setSyncStatus("OFFLINE");
       setNotice(error instanceof Error ? error.message : "Could not save project.");
+      return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  const startFreshProject = () => {
+    if (!user) return;
+    const fresh = createChronoProject({ id: uid(), ownerId: user.id, title: "Untitled project", tracks: DEFAULT_TRACKS });
+    historyRef.current = createChronoHistory();
+    setProject(fresh); setSelectedClipId(null); setPlayhead(0); setPlaying(false); setMediaItems([]); setHandoff(null);
+    setNotice("Workspace cleared · ready for new content");
+  };
+
+  const openSavedProjects = async () => {
+    if (!user) return;
+    setDraftsOpen(true);
+    const [local, cloud] = await Promise.all([listLocalChronoProjects(user.id).catch(() => []), loadCloudChronoProjects(user.id).catch(() => [])]);
+    const merged = new Map<string, ChronoProject>();
+    [...local, ...cloud].filter((item) => item.tracks.some((track) => track.clips.length > 0)).forEach((item) => { const previous = merged.get(item.id); if (!previous || item.updatedAt > previous.updatedAt) merged.set(item.id, item); });
+    setSavedProjects([...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt));
+  };
+
+  const openSavedProject = async (saved: ChronoProject) => {
+    if (!user || saved.ownerId !== user.id) return;
+    setBusy(true);
+    try {
+      const local = await loadLocalChronoProject(user.id, saved.id);
+      const opened = await hydrateProject(local ?? saved);
+      setProject(opened); setSelectedClipId(opened.tracks.flatMap((track) => track.clips)[0]?.id ?? null);
+      setMediaItems(opened.tracks.flatMap((track) => track.clips).filter((clip) => clip.src).map((clip) => ({ id: clip.id, name: clip.name ?? clip.type, type: clip.type, src: clip.src })));
+      setPlayhead(0); setPlaying(false); historyRef.current = createChronoHistory(); setDraftsOpen(false);
+      setNotice("Draft opened · " + opened.title);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not open this draft."); }
+    finally { setBusy(false); }
+  };
+
+  const permanentlyDeleteDraft = async (saved: ChronoProject) => {
+    if (!user || saved.ownerId !== user.id) return;
+    try { await deleteChronoProject(user.id, saved.id); setSavedProjects((current) => current.filter((item) => item.id !== saved.id)); setNotice("Draft permanently deleted"); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "Could not delete this draft."); }
+  };
+
+  const saveAndClear = async () => {
+    if (await saveProject()) startFreshProject();
   };
 
   const exportSelected = async (format: "jpg" | "png" | "webm") => {
     if (!project || !selectedClip) return;
     setBusy(true);
     try {
-      const result =
-        format === "webm"
-          ? await exportChronoTimeline(project, { quality: exportQuality })
-          : await exportChronoImage(selectedClip, {
-              width: project.width,
-              height: project.height,
-              format: format === "png" ? "image/png" : "image/jpeg",
-              quality: 0.92,
-            });
-      const saved = await saveChronoExportToDevice(
-        result,
-        selectedClip.name?.replace(/\.[^.]+$/, "") || "nexora-chrono",
-      );
-      setNotice(saved === "saved" ? "Export saved to your device" : "Export download started");
+      await saveLocalChronoProject(persistedProject(project));
+      const result = format === "webm"
+        ? await exportChronoTimeline(project, { quality: exportQuality })
+        : await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: format === "png" ? "image/png" : "image/jpeg", quality: 0.92 });
+      if (!result.blob.size) throw new Error("The export is empty. Your project has been kept.");
+      const saved = await saveChronoExportToDevice(result, selectedClip.name?.replace(/\.[^.]+$/, "") || "nexora-chrono");
+      startFreshProject();
+      setNotice(saved === "saved" ? "Export saved · workspace cleared for a new edit" : "Export download started · workspace cleared for a new edit");
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") setNotice("Save cancelled");
+      if (error instanceof DOMException && error.name === "AbortError") setNotice("Save cancelled · your project is unchanged");
       else setNotice(error instanceof Error ? error.message : "Export failed.");
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   };
 
   const returnToCreator = async () => {
-    if (!project || !selectedClip || !handoff) {
-      setNotice("Open Chrono from Creator Studio to return an edited clip.");
-      return;
-    }
-    await saveProject();
-    saveChronoReturn(
-      handoff,
-      {
-        id: selectedClip.id,
-        assetId: selectedClip.assetId,
-        type: selectedClip.type,
-        src: selectedClip.src,
-        aspectRatio: selectedClip.aspectRatio,
-        trim: selectedClip.trim,
-        filter: selectedClip.filter,
-        duration: selectedClip.duration,
-        start: selectedClip.start,
-      },
-      handoff.draftId +
-        ":" +
-        selectedClip.id +
-        ":" +
-        selectedClip.filter +
-        ":" +
-        selectedClip.trim.start +
-        ":" +
-        selectedClip.trim.end,
-    );
-    await navigate({ to: "/create" });
+    if (!project || !selectedClip || !handoff || !user) { setNotice("Open Chrono from Creator Studio to return an edited clip."); return; }
+    if (selectedClip.type !== "image" && selectedClip.type !== "video") { setNotice("Select a photo or video to return to Creator Studio."); return; }
+    setBusy(true);
+    try {
+      await saveLocalChronoProject(persistedProject(project));
+      const output = selectedClip.type === "image"
+        ? await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: "image/png", quality: 0.96 })
+        : await exportChronoTimeline(project, { quality: exportQuality });
+      if (!output.blob.size) throw new Error("The edited export is empty.");
+      const assetId = uid();
+      await saveChronoAsset(user.id, assetId, output.blob);
+      saveChronoReturn(handoff, { id: selectedClip.id, assetId, type: selectedClip.type, src: "asset://" + assetId, aspectRatio: selectedClip.aspectRatio, trim: { start: 0, end: selectedClip.duration }, filter: "original", duration: selectedClip.duration, start: selectedClip.start }, handoff.draftId + ":" + selectedClip.id + ":" + assetId);
+      await navigate({ to: "/create" });
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not return the edited export to Creator Studio."); }
+    finally { setBusy(false); }
   };
 
   if (!ready)
@@ -1175,12 +1151,14 @@ export default function ChronoWorkspace() {
             size="sm"
             className="h-8 border-white/15 bg-white/5 text-xs"
             disabled={busy}
-            onClick={() => void saveProject()}
+            onClick={() => void saveAndClear()}
           >
             <Save className="mr-1.5 h-3.5 w-3.5" />
-            Save
+            Save & New
           </Button>
-          <Button
+ 
+          <Button variant="ghost" size="sm" className="h-8 border border-white/10 px-2 text-xs" disabled={busy} onClick={() => void openSavedProjects()}><FolderOpen className="mr-1 h-3.5 w-3.5" />Drafts</Button>
+         <Button
             size="sm"
             className="h-8 bg-cyan-300 text-slate-950 hover:bg-cyan-200"
             disabled={
@@ -1188,14 +1166,15 @@ export default function ChronoWorkspace() {
               !selectedClip ||
               (selectedClip.type !== "image" && selectedClip.type !== "video")
             }
-            onClick={() => void exportSelected("webm")}
+            onClick={() => void (handoff ? returnToCreator() : exportSelected("webm"))}
           >
             <Download className="mr-1.5 h-3.5 w-3.5" />
-            Export
+            {handoff ? "Export to Forge" : "Export"}
           </Button>
         </div>
       </header>
 
+      {draftsOpen && <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/75 p-3" role="dialog" aria-modal="true" aria-label="Saved Chrono drafts"><section className="max-h-[80dvh] w-full max-w-lg overflow-hidden rounded-2xl border border-cyan-300/20 bg-[#0b1020]"><header className="flex items-center justify-between border-b border-white/10 px-4 py-3"><div><h2 className="text-sm font-bold">Saved drafts</h2><p className="text-[10px] text-slate-400">Open or permanently delete a saved edit.</p></div><Button size="icon" variant="ghost" aria-label="Close drafts" onClick={() => setDraftsOpen(false)}><X className="h-4 w-4" /></Button></header><div className="max-h-[65dvh] space-y-2 overflow-y-auto p-3">{savedProjects.map((saved) => <div key={saved.id} className="flex items-center gap-2 rounded-xl border border-white/10 p-2"><button type="button" className="min-w-0 flex-1 text-left" onClick={() => void openSavedProject(saved)}><span className="block truncate text-xs font-semibold">{saved.title || "Untitled project"}</span><span className="text-[9px] text-slate-400">{saved.tracks.reduce((count, track) => count + track.clips.length, 0)} clips · {new Date(saved.updatedAt).toLocaleString()}</span></button><Button size="sm" variant="ghost" className="text-rose-300" onClick={() => void permanentlyDeleteDraft(saved)}>Delete</Button></div>)}{!savedProjects.length && <p className="py-8 text-center text-xs text-slate-400">No saved Chrono drafts yet.</p>}</div></section></div>}
       <div className="chrono-workspace-grid mx-auto grid max-w-[1800px] grid-cols-1 gap-2 p-2 lg:grid-cols-[240px_minmax(0,1fr)_270px]">
         <aside
           className={
@@ -1256,7 +1235,7 @@ export default function ChronoWorkspace() {
               onClick={() => audioInput.current?.click()}
             >
               <Music2 className="mr-1 h-3.5 w-3.5" />
-              Audio
+              Music / SFX
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2 p-2">
@@ -1906,7 +1885,7 @@ export default function ChronoWorkspace() {
                   onClick={splitSelectedClip}
                 >
                   <Scissors className="mr-1 h-3 w-3" />
-                  Split here
+                  Cut at playhead
                 </Button>
                 <Button
                   size="sm"
@@ -1915,7 +1894,7 @@ export default function ChronoWorkspace() {
                   onClick={duplicateSelectedClip}
                 >
                   <Copy className="mr-1 h-3 w-3" />
-                  Duplicate
+                  Remix copy
                 </Button>
               </div>
               <label className="block text-[10px] text-slate-400">
@@ -2645,7 +2624,7 @@ export default function ChronoWorkspace() {
               {handoff && (
                 <Button
                   size="sm"
-                  disabled={selectedClip.type === "text" || !selectedClip.assetId}
+                  disabled={(selectedClip.type !== "image" && selectedClip.type !== "video") || !selectedClip.assetId}
                   className="w-full bg-cyan-300 text-slate-950 hover:bg-cyan-200"
                   onClick={() => void returnToCreator()}
                 >
@@ -2766,7 +2745,7 @@ export default function ChronoWorkspace() {
                 </label>
                 <Button size="sm" variant="outline" onClick={splitSelectedClip}>
                   <Scissors className="mr-1 h-3.5 w-3.5" />
-                  Split
+                  Cut
                 </Button>
                 <Button size="sm" variant="outline" onClick={duplicateSelectedClip}>
                   <Copy className="mr-1 h-3.5 w-3.5" />
@@ -3031,7 +3010,7 @@ export default function ChronoWorkspace() {
                 onClick={() => void saveProject()}
               >
                 <Save className="mr-1 h-3.5 w-3.5" />
-                Save project
+                Save & New
               </Button>
               <Button
                 size="sm"
