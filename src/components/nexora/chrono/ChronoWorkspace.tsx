@@ -1397,8 +1397,8 @@ export default function ChronoWorkspace() {
               </Button>
             </div>
             {showSafeGuides && (
-              <div className="pointer-events-none absolute inset-[7%] z-10 border border-cyan-300/80" aria-hidden="true">
-                <div className="absolute inset-[8%] border border-white/45" />
+              <div className="pointer-events-none absolute inset-[5%] z-10 border border-cyan-300/80" aria-hidden="true">
+                <div className="absolute inset-[5.56%] border border-white/45" />
                 <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
                   {Array.from({ length: 9 }, (_, index) => <span key={index} className="border border-white/15" />)}
                 </div>
@@ -1487,7 +1487,7 @@ export default function ChronoWorkspace() {
                     ") rotate(" +
                     (selectedRenderState?.rotation ?? 0) +
                     "deg)",
-                  boxShadow: selectedClip.effects?.includes("glow")
+                  boxShadow: !compareOriginal && selectedClip.effects?.includes("glow")
                     ? "0 0 22px rgba(34,211,238,.55)"
                     : undefined,
                 }}
@@ -1518,7 +1518,7 @@ export default function ChronoWorkspace() {
                     ") rotate(" +
                     (selectedRenderState?.rotation ?? 0) +
                     "deg)",
-                  boxShadow: selectedClip.effects?.includes("glow")
+                  boxShadow: !compareOriginal && selectedClip.effects?.includes("glow")
                     ? "0 0 22px rgba(34,211,238,.55)"
                     : undefined,
                 }}
