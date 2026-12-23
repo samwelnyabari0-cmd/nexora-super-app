@@ -659,6 +659,14 @@ html[data-nx-theme] :is(
   --nx-text-secondary: #A8A2C4;
   --nx-accent: #8B5CF6;
   --nx-on-accent: #0B0A12;
+  --bg-canvas: var(--nx-bg-canvas);
+  --bg-surface: var(--nx-bg-surface);
+  --bg-surface-elevated: var(--nx-bg-elevated);
+  --border-subtle: var(--nx-border);
+  --text-primary: var(--nx-text-primary);
+  --text-secondary: var(--nx-text-secondary);
+  --accent: var(--nx-accent);
+  --on-accent: var(--nx-on-accent);
   --background: var(--nx-bg-canvas);
   --foreground: var(--nx-text-primary);
   --card: var(--nx-bg-surface);
@@ -711,6 +719,14 @@ html[data-nx-theme] :is(
   --nx-on-accent: #FFFFFF;
 }
 :root[data-theme] {
+  --bg-canvas: var(--nx-bg-canvas);
+  --bg-surface: var(--nx-bg-surface);
+  --bg-surface-elevated: var(--nx-bg-elevated);
+  --border-subtle: var(--nx-border);
+  --text-primary: var(--nx-text-primary);
+  --text-secondary: var(--nx-text-secondary);
+  --accent: var(--nx-accent);
+  --on-accent: var(--nx-on-accent);
   --background: var(--nx-bg-canvas);
   --foreground: var(--nx-text-primary);
   --card: var(--nx-bg-surface);
@@ -804,4 +820,15 @@ html[data-nx-theme] :is(
 :root[data-theme="light"] .messages-theme-root [class*="text-[#f8fafc]"],
 :root[data-theme="highContrast"] .messages-theme-root [class*="text-[#e9edef]"] {
   color: var(--nx-text-primary) !important;
+}
+
+.nx-theme-root .bg-white,
+.nx-theme-root [class~="bg-white"] { color: #0B0A12 !important; }
+:root[data-theme="light"] .nx-theme-root .text-slate-300,
+:root[data-theme="light"] .nx-theme-root .text-slate-400,
+:root[data-theme="light"] .nx-theme-root .text-slate-500,
+:root[data-theme="highContrast"] .nx-theme-root .text-slate-300,
+:root[data-theme="highContrast"] .nx-theme-root .text-slate-400,
+:root[data-theme="highContrast"] .nx-theme-root .text-slate-500 {
+  color: var(--nx-text-secondary) !important;
 }
