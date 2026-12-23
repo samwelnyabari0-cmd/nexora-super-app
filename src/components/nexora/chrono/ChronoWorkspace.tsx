@@ -166,6 +166,7 @@ export default function ChronoWorkspace() {
   const audioInput = useRef<HTMLInputElement>(null);
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewAudioContextRef = useRef<AudioContext | null>(null);
   const previewEqNodesRef = useRef<{
     low: BiquadFilterNode;
@@ -346,6 +347,34 @@ export default function ChronoWorkspace() {
     },
     [],
   );
+
+  useEffect(() => {
+    const video = previewVideoRef.current;
+    if (!video || selectedClip?.type !== "video") return;
+    const offset = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
+    const target = selectedClip.trim.start + offset * (selectedClip.speed ?? 1);
+    if (Number.isFinite(video.duration) && Math.abs(video.currentTime - target) > 0.2) {
+      try {
+        video.currentTime = target;
+      } catch {
+        /* metadata may still be loading */
+      }
+    }
+    video.playbackRate = selectedClip.speed ?? 1;
+    if (playing && playhead >= selectedClip.start && playhead < selectedClip.start + selectedClip.duration) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  }, [playing, playhead, selectedClip?.id, selectedClip?.start, selectedClip?.duration, selectedClip?.trim.start, selectedClip?.speed, selectedClip?.type]);
+
+  useEffect(() => {
+    if (!playing || !project) return;
+    const active = project.tracks
+      .flatMap((track) => track.clips)
+      .find((clip) => playhead >= clip.start && playhead < clip.start + clip.duration && (clip.type === "video" || clip.type === "image" || clip.type === "text" || clip.type === "overlay"));
+    if (active && active.id !== selectedClipId) setSelectedClipId(active.id);
+  }, [playing, playhead, project, selectedClipId]);
 
   useEffect(() => {
     if (!project || !user) return;
@@ -1444,10 +1473,13 @@ export default function ChronoWorkspace() {
             ) : selectedClip?.type === "video" ? (
               <video
                 key={selectedClip.id}
+                ref={previewVideoRef}
                 src={selectedClip.src}
                 controls
                 onLoadedMetadata={(event) => {
                   event.currentTarget.playbackRate = selectedClip.speed ?? 1;
+                  const offset = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
+                  event.currentTarget.currentTime = selectedClip.trim.start + offset * (selectedClip.speed ?? 1);
                 }}
                 className="max-h-full max-w-full"
                 style={{
@@ -1746,7 +1778,14 @@ export default function ChronoWorkspace() {
                 max={maxTime}
                 step="0.05"
                 value={Math.min(playhead, maxTime)}
-                onChange={(event) => setPlayhead(Number(event.target.value))}
+                onChange={(event) => {
+                  const nextTime = Number(event.target.value);
+                  setPlayhead(nextTime);
+                  const active = project.tracks
+                    .flatMap((track) => track.clips)
+                    .find((clip) => nextTime >= clip.start && nextTime < clip.start + clip.duration && (clip.type === "video" || clip.type === "image" || clip.type === "text" || clip.type === "overlay"));
+                  if (active) setSelectedClipId(active.id);
+                }}
                 className="w-full accent-cyan-300"
               />
               <span className="w-12 text-right text-[10px] tabular-nums text-slate-400">
