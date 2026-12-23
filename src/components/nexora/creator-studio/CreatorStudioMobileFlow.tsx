@@ -22,7 +22,7 @@ type Props = {
   filterIntensity: number; onFilterIntensityChange: (value: number) => void;
   previewFilter: string; contentType: ContentType; onContentTypeChange: (value: ContentType) => void;
   userId?: string; draftId?: string; cover?: Blob | null; onCoverChange: (cover: Blob | null) => void; activeMediaIndex?: number; onReplaceMediaFile?: (index: number, file: File) => void; selectedCollaboratorIds: string[]; onCollaboratorsChange: (ids: string[]) => void;
-  drafts: DraftItem[]; onRestoreDraft: (id: string) => void;
+  drafts: DraftItem[]; onRestoreDraft: (id: string) => void; onRemoveDraft?: (id: string) => void;
   onCapture: (url: string, type: string) => void; onCaptureError: (message: string) => void;
   onUploadFiles: (files: File[]) => void; onAppendFiles: (files: File[]) => void; accept: string;
   onNewComposition: () => void; onRemoveMedia: () => void;
@@ -101,6 +101,7 @@ export default function CreatorStudioMobileFlow(props: Props) {
         if (!blob) throw new Error("The edited Chrono media is no longer available on this device.");
         const extension = blob.type.startsWith("video/") ? ".webm" : blob.type.startsWith("audio/") ? ".mp3" : ".jpg";
         if (returned.slot === "cover") props.onCoverChange(blob);
+        props.onRemoveDraft?.(returned.draftId);
         else {
           const file = new File([blob], "nexora-chrono-edited" + extension, { type: blob.type || "application/octet-stream" });
           if (typeof returned.mediaIndex === "number" && props.onReplaceMediaFile) {
