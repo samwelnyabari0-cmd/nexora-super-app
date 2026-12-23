@@ -1287,7 +1287,8 @@ export default function ChronoWorkspace() {
             multiple
             hidden
             onChange={(event) => {
-              if (event.target.files) void importFiles(event.target.files);
+              if (event.target.files?.length) void importFiles(event.target.files);
+              else replaceSelectedClipRef.current = false;
               event.target.value = "";
             }}
           />
@@ -1777,10 +1778,7 @@ export default function ChronoWorkspace() {
                       {track.clips.map((clip) => (
                         <button
                           key={clip.id}
-                          onClick={() => {
-                            setSelectedClipId(clip.id);
-                            setPlayhead(clip.start);
-                          }}
+                          onClick={() => setSelectedClipId(clip.id)}
                           onDoubleClick={() => splitClipAt(clip.id)}
                           title="Tap to select · double-tap to split at playhead"
                           className={
@@ -1838,7 +1836,9 @@ export default function ChronoWorkspace() {
                 step="0.05"
                 value={Math.min(playhead, maxTime)}
                 onChange={(event) => {
-                  const nextTime = Number(event.target.value);
+                  const rawTime = Number(event.target.value);
+                  const snapPoint = Math.round(rawTime / 5) * 5;
+                  const nextTime = Math.abs(rawTime - snapPoint) <= 0.12 ? snapPoint : rawTime;
                   setPlayhead(nextTime);
                   const active = project.tracks
                     .flatMap((track) => track.clips)
