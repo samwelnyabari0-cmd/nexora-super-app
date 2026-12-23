@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { NexoraConfirmProvider } from "@/components/nexora/NexoraConfirmProvider";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +19,7 @@ vi.mock("./savedLearning", () => ({
   unsaveLearningItem: vi.fn(),
 }));
 
-function renderWithConfirm(ui: React.ReactElement) {
+function renderWithConfirm(ui: ReactElement) {
   return render(ui, { wrapper: ({ children }) => <NexoraConfirmProvider>{children}</NexoraConfirmProvider> });
 }
 
@@ -68,7 +69,7 @@ describe("SavedLearningPanel", () => {
 
   it("opens a saved course through the existing Academy course flow", async () => {
     const onOpenCourse = vi.fn();
-    render(<SavedLearningPanel onOpenCourse={onOpenCourse} onOpenEducator={vi.fn()} />);
+    renderWithConfirm(<SavedLearningPanel onOpenCourse={onOpenCourse} onOpenEducator={vi.fn()} />);
 
     await screen.findByText("React Bootcamp");
     fireEvent.click(screen.getByRole("button", { name: "Open course" }));
@@ -77,7 +78,7 @@ describe("SavedLearningPanel", () => {
   });
 
   it("removes a saved item without granting course access", async () => {
-    render(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
+    renderWithConfirm(<SavedLearningPanel onOpenCourse={vi.fn()} onOpenEducator={vi.fn()} />);
 
     await screen.findByText("React Bootcamp");
     fireEvent.click(screen.getByRole("button", { name: "Remove saved course" }));
