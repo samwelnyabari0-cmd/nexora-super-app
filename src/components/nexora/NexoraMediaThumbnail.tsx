@@ -63,6 +63,7 @@ export function NexoraMediaThumbnail({
   fallbackLabel = "NEXORA",
   loading = "lazy",
   onLoad,
+  onError,
 }: {
   src?: string | null;
   cacheKey: string;
