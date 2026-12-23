@@ -212,8 +212,21 @@ function Reels() {
       setActiveReelId(nextId);
     }, { root: feed, threshold: [0, 0.25, 0.5, 0.65, 0.8, 1] });
 
-    feed.querySelectorAll<HTMLElement>("[data-reel-id]").forEach((article) => observer.observe(article));
+    const observeReelNodes = (node: ParentNode) => {
+      if (node instanceof HTMLElement && node.matches("[data-reel-id]")) observer.observe(node);
+      node.querySelectorAll<HTMLElement>("[data-reel-id]").forEach((article) => observer.observe(article));
+    };
+    observeReelNodes(feed);
+    // Sponsored Reels are inserted asynchronously after the initial render.
+    // Observe inserted cards so snap position and active playback stay aligned.
+    const mutationObserver = new MutationObserver((records) => {
+      records.forEach((record) => record.addedNodes.forEach((node) => {
+        if (node instanceof HTMLElement) observeReelNodes(node);
+      }));
+    });
+    mutationObserver.observe(feed, { childList: true, subtree: true });
     return () => {
+      mutationObserver.disconnect();
       observer.disconnect();
       videoRefs.current.forEach((video) => video.pause());
     };
@@ -447,12 +460,11 @@ function Reels() {
         </aside>
 
         <section className="relative flex min-h-0 min-w-0 flex-col overflow-hidden">
-          <div ref={feedRef} className="h-full min-h-0 snap-y snap-mandatory overflow-y-auto overscroll-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div ref={feedRef} className="nexora-reels-scroll h-full min-h-0 snap-y snap-mandatory overflow-y-auto overscroll-contain scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {feedMode === "following" && ordered.length === 0 && <div className="absolute inset-0 z-20 grid place-items-center bg-black/70 px-8 text-center text-sm text-white/75">Follow creators to see their Reels here.</div>}
             {ordered.map((item, index) => (
               <Fragment key={item.id}>
-              <article data-reel-id={item.id} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-[#05060c]">
-                <div className="pointer-events-none absolute right-3 top-[68px] z-20 rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[9px] font-extrabold tracking-[.14em] text-white/90 backdrop-blur-sm">SCENE {String(index + 1).padStart(2, "0")}</div>
+              <article data-reel-id={item.id} className="nexora-reel-page relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-[#05060c]">
                 <div className="pointer-events-none absolute inset-3 z-10 rounded-2xl border border-cyan-300/10 before:absolute before:-left-px before:-top-px before:h-4 before:w-4 before:border-l-2 before:border-t-2 before:border-cyan-300/70 after:absolute after:-bottom-px after:-right-px after:h-4 after:w-4 after:border-b-2 after:border-r-2 after:border-cyan-300/70" />
                 {item.mediaSrc ? (
                   <NexoraVideoPlayer
@@ -516,13 +528,13 @@ function Reels() {
                   videoRefs.current.forEach((reelVideo) => { reelVideo.muted = false; });
                   void video.play().then(() => setPlayBlockedId(null)).catch(() => setPlayBlockedId(item.id));
                 }} className="absolute inset-0 z-20 grid place-items-center bg-black/25" aria-label="Play Reel with sound"><span className="rounded-full bg-black/75 px-5 py-3 text-sm font-semibold text-white ring-1 ring-white/30">Tap to play with sound</span></button>}
-                <div className="absolute bottom-[104px] left-3 right-[66px] z-20 space-y-2 bg-gradient-to-t from-black/85 via-black/35 to-transparent pb-2 pt-16 sm:left-4 sm:right-[72px]">
+                <div className="absolute bottom-3 left-3 right-[66px] z-20 space-y-1.5 bg-gradient-to-t from-black/90 via-black/45 to-transparent pb-1 pt-8 sm:left-4 sm:right-[72px]">
                   <CreatorFollow ownerId={item.user_id} profile={creatorProfiles[item.user_id ?? ""]} isSelf={user?.id === item.user_id} />
                   {user?.id && item.user_id === user.id && <Link to="/dashboard" search={{ postId: item.id }} className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-black/60 px-3 py-1 text-[10px] font-semibold"><BarChart3 className="h-3 w-3" /> Private insights</Link>}
                   <CaptionText caption={item.caption || ""} className="text-sm font-semibold" />
                   <p className="text-[10px] text-white/75" title={formatExactDateTime(item.created_at)}>{formatRelativeTime(item.created_at)} · <Eye className="inline h-3 w-3" /> {Number(item.view_count ?? 0).toLocaleString()} views · {item.duration_seconds ?? "—"} sec</p>
                 </div>
-                <div className="absolute bottom-[104px] right-2 z-30 flex flex-col items-center gap-3 bg-transparent px-0 py-0 drop-shadow-[0_2px_9px_rgba(0,0,0,.95)] sm:right-3 sm:gap-4">
+                <div className="absolute bottom-3 right-2 z-30 flex flex-col items-center gap-2 bg-transparent px-0 py-0 drop-shadow-[0_2px_9px_rgba(0,0,0,.95)] sm:right-3 sm:gap-3">
                   <button type="button" onClick={() => void toggleLike(item.id)} aria-label={liked.includes(item.id) ? "Unlike Reel" : "Like Reel"} className="flex flex-col items-center gap-0.5"><span className={`grid h-8 w-8 place-items-center rounded-full bg-transparent ${liked.includes(item.id) ? "text-rose-400" : "text-white"}`}><Heart className={`h-5 w-5 ${liked.includes(item.id) ? "fill-current" : ""}`} /></span><span className="text-[9px] font-bold">{Number(likeCounts[item.id] ?? item.like_count ?? 0)}</span></button>
                   <button type="button" onClick={() => setCommentsReelId(item.id)} aria-label="Open comments" aria-haspopup="dialog" className="flex flex-col items-center gap-0.5"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/5"><MessageCircle className="h-5 w-5" /></span><span className="text-[9px] font-bold">{Number(commentCounts[item.id] ?? item.comment_count ?? 0)}</span></button>
                   <button type="button" onClick={() => void shareReel(item.id, item.caption)} aria-label="Share Reel" className="flex flex-col items-center gap-0.5"><span className="grid h-8 w-8 place-items-center rounded-full bg-white/5"><Share2 className="h-5 w-5" /></span><span className="text-[9px] font-bold">{Number(shareCounts[item.id] ?? item.share_count ?? 0)}</span></button>
@@ -543,7 +555,7 @@ function Reels() {
               const reelId = "comedy:" + video.provider_id;
               const id = getYoutubeId(video.video_url);
               return (
-                <article key={reelId} data-reel-id={reelId} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
+                <article key={reelId} data-reel-id={reelId} className="nexora-reel-page relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
                   {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play " + video.match_label}><img src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} alt="" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-black/70 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
                   <div className="pointer-events-none absolute bottom-8 left-4 right-20 z-20 space-y-2 bg-gradient-to-t from-black/75 to-transparent pb-3 pt-10"><p className="text-xs font-bold text-fuchsia-200">COMEDY · {video.source_name}</p><p className="text-sm font-semibold">{video.match_label}</p><p className="text-[11px] text-white/70">{formatRelativeTime(video.published_at)}</p></div>
                   <a href={video.video_url} target="_blank" rel="noopener noreferrer" className="absolute bottom-8 right-4 z-30 rounded-full bg-black/70 px-3 py-2 text-[11px] font-semibold">YouTube</a>
@@ -554,7 +566,7 @@ function Reels() {
               const reelId = "education:" + video.provider_id;
               const id = getYoutubeId(video.video_url);
               return (
-                <article key={reelId} data-reel-id={reelId} className="relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
+                <article key={reelId} data-reel-id={reelId} className="nexora-reel-page relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
                   {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play lesson " + video.match_label}><img src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} alt="" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-cyan-600/90 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
                   <div className="pointer-events-none absolute bottom-8 left-4 right-20 z-20 space-y-2 bg-gradient-to-t from-black/75 to-transparent pb-3 pt-10"><p className="text-xs font-bold text-cyan-200">EDUCATION · {video.source_name}</p><p className="text-sm font-semibold">{video.match_label}</p><p className="text-[11px] text-white/70">{formatRelativeTime(video.published_at)}</p></div>
                 </article>
@@ -585,7 +597,7 @@ function Reels() {
         </aside>
       </div>
 
-      <nav aria-label="Reels tools" className="absolute bottom-[60px] left-2 right-2 z-40 flex items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden">
+      <nav aria-label="Reels tools" className="absolute left-2 right-[58px] top-[calc(64px+env(safe-area-inset-top))] z-40 flex items-center gap-1.5 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden">
         <button type="button" onClick={() => {
           const index = ordered.findIndex((item) => item.id === (activeReelId ?? activeItem?.id));
           if (index > 0) scrollToReel(ordered[index - 1].id);
