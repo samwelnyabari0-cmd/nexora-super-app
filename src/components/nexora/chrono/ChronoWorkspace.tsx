@@ -1228,7 +1228,7 @@ export default function ChronoWorkspace() {
             size="sm"
             className="h-8 border-white/15 bg-white/5 text-xs"
             disabled={busy}
-            onClick={() => void saveProject()}
+            onClick={() => void saveAndClear()}
           >
             <Save className="mr-1.5 h-3.5 w-3.5" />
             Save
