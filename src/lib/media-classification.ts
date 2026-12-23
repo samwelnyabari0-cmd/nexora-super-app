@@ -41,3 +41,22 @@ export function strictContentTypeFromLegacy(
   if (mediaType?.startsWith("video/")) return "video";
   return "post";
 }
+
+
+export type ProfileMediaTab = "posts" | "reels" | "videos" | "collabs";
+
+/** Content types shown by each profile tab; never mix short-form and long-form video. */
+export function profileContentTypesForTab(tab: ProfileMediaTab): StrictContentType[] {
+  switch (tab) {
+    case "posts": return ["post"];
+    case "reels": return ["reel"];
+    case "videos": return ["video"];
+    case "collabs": return ["collab"];
+  }
+}
+
+export function getMediaPlaybackRoute(type: StrictContentType): "/reels" | "/videos" | null {
+  if (type === "reel") return "/reels";
+  if (type === "video") return "/videos";
+  return null;
+}

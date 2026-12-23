@@ -32,6 +32,7 @@ import { useSession } from "@/lib/session";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { sortProfileGridPosts } from "@/lib/profile-grid-order";
+import { getMediaPlaybackRoute, profileContentTypesForTab } from "@/lib/media-classification";
 
 type ProfileRecord = {
   id: string;
@@ -119,7 +120,7 @@ function PublicProfileErrorComponent({ reset }: ErrorComponentProps) {
       <div className="flex flex-wrap justify-center gap-2">
         <Button type="button" onClick={reset}>Try again</Button>
         <Button asChild type="button" variant="outline">
-          <Link to="/profile">Back to profile</Link>
+          <Link to="/profile" search={{ handle: "", explore: false }}>Back to profile</Link>
         </Button>
       </div>
     </main>
@@ -147,7 +148,7 @@ function PublicProfile({
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("posts");
-  const [profileTab, setProfileTab] = useState<"grid" | "reels" | "videos" | "store" | "communities">("grid");
+  const [profileTab, setProfileTab] = useState<"grid" | "reels" | "videos" | "collabs" | "store" | "communities">("grid");
   const [bioExpanded, setBioExpanded] = useState(false);
   const [dmAccess, setDmAccess] = useState<"message" | "request" | "sent" | "off">("request");
   const [presentation, setPresentation] = useState<Presentation>("media");
@@ -370,14 +371,6 @@ function PublicProfile({
           setLoadingMorePosts(false);
           return;
         }
-        const strictType =
-          tab === "reels"
-            ? "reel"
-            : tab === "videos"
-              ? "video"
-              : tab === "collabs"
-                ? "collab"
-                : "post";
         let rows: any[] | null = null;
         let postsError: any = null;
         if (tab === "collabs") {
@@ -393,7 +386,7 @@ function PublicProfile({
             if (postIds.length) {
               const result = await (supabase as any).from("user_media_posts")
                 .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
-                .in("id", postIds).in("content_type", ["post", "reel"])
+                .in("id", postIds).in("content_type", profileContentTypesForTab("collabs"))
                 .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
               rows = result.data;
               postsError = result.error;
@@ -404,7 +397,7 @@ function PublicProfile({
             .from("user_media_posts")
             .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
             .eq("user_id", found.id)
-            .in("content_type", tab === "posts" ? ["post", "reel", "video", "collab"] : tab === "reels" ? ["reel", "video"] : [strictType]);
+            .in("content_type", profileContentTypesForTab(tab));
           const orderedResult = await (tab === "posts" ? result.order("is_pinned", { ascending: false }) : result)
             .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
           rows = orderedResult.data;
@@ -1248,7 +1241,16 @@ if (loading) {
                 <button
                   key={post.id}
                   type="button"
-                  onClick={() => setSelectedPost(post)}
+                  onClick={() => {
+                    const playbackRoute = getMediaPlaybackRoute(post.content_type);
+                    if (playbackRoute === "/reels") {
+                      void navigate({ to: "/reels", search: { post: post.id } });
+                    } else if (playbackRoute === "/videos") {
+                      void navigate({ to: "/videos", search: { post: post.id, libraryFilter: "All", returnTo: window.location.pathname + window.location.search } });
+                    } else {
+                      setSelectedPost(post);
+                    }
+                  }}
                   aria-label={`Open ${post.caption || "profile media"}`}
                   className={`group relative overflow-hidden bg-slate-900 text-left ${presentation === "media" ? "aspect-[3/4]" : "aspect-[3/4]"}`}
                 >

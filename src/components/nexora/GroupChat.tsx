@@ -797,11 +797,11 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
                         sizeBytes={message.attachment_size_bytes}
                       />
                     ) : message.media_type === "video" ? (
-                      <video src={mediaUrls[message.id]} controls playsInline className="mb-2 block aspect-video w-full max-w-[240px] rounded-lg bg-black object-contain" />
+                      <MessageAttachment url={mediaUrls[message.id]} fileName={message.attachment_name ?? "Video attachment.mp4"} mimeType={message.attachment_mime_type ?? "video/mp4"} sizeBytes={message.attachment_size_bytes} />
                     ) : message.media_type === "audio" ? (
                       <VoiceNotePlayer src={mediaUrls[message.id]} mine={mine} />
                     ) : (
-                      <img src={mediaUrls[message.id]} alt="Shared group attachment" className="mb-2 max-h-44 max-w-[240px] rounded-lg object-contain" />
+                      <MessageAttachment url={mediaUrls[message.id]} fileName={message.attachment_name ?? "Photo attachment.jpg"} mimeType={message.attachment_mime_type ?? "image/jpeg"} sizeBytes={message.attachment_size_bytes} />
                     )
                   )}
                   {message.location_session_id ? (

@@ -6,10 +6,12 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   posts: [] as Record<string, any>[],
   places: [] as Record<string, any>[],
+  navigate: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (_options: Record<string, unknown>) => ({ useSearch: () => ({ post: "" }) }),
+  useNavigate: () => mocks.navigate,
   Link: ({ children, to, params, ...props }: any) => (
     <a href={String(to).replace("$userId", params?.userId ?? "")} {...props}>{children}</a>
   ),

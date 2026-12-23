@@ -57,3 +57,24 @@ describe("strictContentTypeFromLegacy", () => {
     expect(strictContentTypeFromLegacy([], null)).toBe("post");
   });
 });
+
+
+describe("profileContentTypesForTab", () => {
+  it("keeps each profile media tab strictly separated", async () => {
+    const { profileContentTypesForTab } = await import("./media-classification");
+    expect(profileContentTypesForTab("posts")).toEqual(["post"]);
+    expect(profileContentTypesForTab("reels")).toEqual(["reel"]);
+    expect(profileContentTypesForTab("videos")).toEqual(["video"]);
+    expect(profileContentTypesForTab("collabs")).toEqual(["collab"]);
+  });
+});
+
+describe("getMediaPlaybackRoute", () => {
+  it("routes Reels and standard videos to separate playback experiences", async () => {
+    const { getMediaPlaybackRoute } = await import("./media-classification");
+    expect(getMediaPlaybackRoute("reel")).toBe("/reels");
+    expect(getMediaPlaybackRoute("video")).toBe("/videos");
+    expect(getMediaPlaybackRoute("post")).toBeNull();
+    expect(getMediaPlaybackRoute("collab")).toBeNull();
+  });
+});
