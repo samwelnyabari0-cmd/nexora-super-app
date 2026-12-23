@@ -5,7 +5,7 @@ const memory = new Map<string, string>();
 const MAX_MEMORY_POSTERS = 80;
 const warmedImages = new Set<string>();
 const warmedVideos = new Map<string, HTMLVideoElement>();
-const MAX_WARM_VIDEOS = 2;
+const MAX_WARM_VIDEOS = 1;
 const MAX_WARM_IMAGES = 160;
 const MAX_DISK_POSTERS = 200;
 
