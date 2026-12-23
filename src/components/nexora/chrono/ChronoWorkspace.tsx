@@ -1426,7 +1426,7 @@ export default function ChronoWorkspace() {
             {mediaItems.map((item) => (
               <button
                 key={item.id}
-                onClick={() => setSelectedClipId(item.id)}
+                onClick={() => { setSelectedClipId(item.id); setSelectedClipIds([item.id]); }}
                 className={
                   "overflow-hidden rounded-md border text-left " +
                   (selectedClipId === item.id ? "border-cyan-300" : "border-white/10")
