@@ -702,13 +702,25 @@ export default function ChronoWorkspace() {
     setBusy(true);
     try {
       await saveLocalChronoProject(persistedProject(project));
+      setNotice("Rendering the selected clip for Creator Studio…");
+      const outputProject: ChronoProject = {
+        ...project,
+        duration: selectedClip.duration,
+        tracks: project.tracks.map((track) => ({
+          ...track,
+          clips: track.clips
+            .filter((clip) => clip.id === selectedClip.id)
+            .map((clip) => ({ ...clip, start: 0 })),
+        })),
+      };
       const output = selectedClip.type === "image"
         ? await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: "image/png", quality: 0.96 })
-        : await exportChronoTimeline(project, { quality: exportQuality });
-      if (!output.blob.size) throw new Error("The edited export is empty.");
+        : await exportChronoTimeline(outputProject, { quality: exportQuality });
+      if (!output.blob.size) throw new Error("The edited export is empty. Your timeline has been kept.");
       const assetId = uid();
       await saveChronoAsset(user.id, assetId, output.blob);
-      saveChronoReturn(handoff, { id: selectedClip.id, assetId, type: selectedClip.type, src: "asset://" + assetId, aspectRatio: selectedClip.aspectRatio, trim: { start: 0, end: selectedClip.duration }, filter: "original", duration: selectedClip.duration, start: selectedClip.start }, handoff.draftId + ":" + selectedClip.id + ":" + assetId);
+      saveChronoReturn(handoff, { id: selectedClip.id, assetId, type: selectedClip.type, src: "asset://" + assetId, aspectRatio: selectedClip.aspectRatio, trim: { start: 0, end: selectedClip.duration }, filter: "original", duration: selectedClip.duration, start: 0 }, handoff.draftId + ":" + selectedClip.id + ":" + assetId);
+      startFreshProject();
       await navigate({ to: "/create" });
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not return the edited export to Creator Studio."); }
     finally { setBusy(false); }
