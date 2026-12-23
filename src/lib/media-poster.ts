@@ -27,9 +27,7 @@ export function getDominantColorFromPixels(data: Uint8ClampedArray): string {
   return `#${hex(red)}${hex(green)}${hex(blue)}`;
 }
 
-function loadVideoFrame(
-  file: File,
-): Promise<{
+function loadVideoFrame(file: File): Promise<{
   source: CanvasImageSource;
   width: number;
   height: number;
@@ -55,19 +53,10 @@ function loadVideoFrame(
       if (settled) return;
       settled = true;
       cleanup();
-      reject(
-        new Error(
-          "Could not decode a video frame for this thumbnail. Try another format.",
-        ),
-      );
+      reject(new Error("Could not decode a video frame for this thumbnail. Try another format."));
     };
     const finish = () => {
-      if (
-        settled ||
-        video.readyState < 2 ||
-        !video.videoWidth ||
-        !video.videoHeight
-      ) {
+      if (settled || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
         return;
       }
       settled = true;
@@ -163,13 +152,8 @@ export async function createMediaPoster(
     const outputBlob =
       blob?.type === "image/webp"
         ? blob
-        : await new Promise<Blob | null>((resolve) =>
-            canvas.toBlob(resolve, "image/jpeg", 0.78),
-          );
-    if (
-      !outputBlob ||
-      !["image/webp", "image/jpeg"].includes(outputBlob.type)
-    ) {
+        : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+    if (!outputBlob || !["image/webp", "image/jpeg"].includes(outputBlob.type)) {
       return null;
     }
     return {
