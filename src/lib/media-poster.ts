@@ -29,7 +29,12 @@ export function getDominantColorFromPixels(data: Uint8ClampedArray): string {
 
 function loadVideoFrame(
   file: File,
-): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> {
+): Promise<{
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}> {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
     const url = URL.createObjectURL(file);
@@ -50,7 +55,9 @@ function loadVideoFrame(
       if (settled) return;
       settled = true;
       cleanup();
-      reject(new Error("Could not decode a video frame for its thumbnail. Try another video format."));
+      reject(
+        new Error("Could not decode a video frame for its thumbnail. Try another video format."),
+      );
     };
     const finish = () => {
       if (settled || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
@@ -62,7 +69,10 @@ function loadVideoFrame(
     video.muted = true;
     video.playsInline = true;
     video.onloadedmetadata = () => {
-      if (!video.videoWidth || !video.videoHeight) { fail(); return; }
+      if (!video.videoWidth || !video.videoHeight) {
+        fail();
+        return;
+      }
       const duration = video.duration;
       const targetTime = Number.isFinite(duration) && duration > 0.25
         ? Math.min(0.75, Math.max(0.1, duration * 0.05)) : 0;
@@ -70,7 +80,9 @@ function loadVideoFrame(
       video.onseeked = finish;
       if (targetTime > 0) {
         try { video.currentTime = targetTime; } catch { fail(); }
-      } else { finish(); }
+      } else {
+        finish();
+      }
     };
     video.onerror = fail;
     video.src = url;
@@ -125,9 +137,12 @@ export async function createMediaPoster(
     const blob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/webp", 0.72),
     );
-    const outputBlob = blob?.type === "image/webp"
-      ? blob
-      : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+    const outputBlob =
+      blob?.type === "image/webp"
+        ? blob
+        : await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/jpeg", 0.78),
+          );
     if (!outputBlob || !["image/webp", "image/jpeg"].includes(outputBlob.type)) return null;
     return {
       blob: outputBlob,
