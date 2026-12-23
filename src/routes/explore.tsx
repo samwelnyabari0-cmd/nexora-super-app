@@ -1,3 +1,4 @@
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -185,7 +186,8 @@ export function Explore() {
               {show("Places") && locations.length > 0 && <section><h2 className="mb-3 flex items-center gap-2 text-base font-extrabold">Places <DemoBadge /></h2><div className="grid gap-3 sm:grid-cols-2">{locations.map((p) => <Link key={p.id} to="/maps" search={{ q: p.name }} className="rounded-xl border border-white/10 bg-white/[0.035] p-3 hover:border-cyan-300/30"><p className="font-bold">{p.name}</p><p className="text-xs text-slate-400">{p.category} · {p.distance} (sample)</p></Link>)}</div></section>}
 
               {show("Posts") && matchedPosts.length > 0 && <section><h2 className="mb-3 text-sm font-extrabold">Posts · matched to your interests</h2><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{matchedPosts.map((p) => {
-                let preview = p.thumbnailUrl || p.image || "";
+                const isVideo = Boolean(p.mediaType?.startsWith("video/") || p.kind === "short" || p.kind === "video");
+                let preview = p.thumbnailUrl || (isVideo ? "" : p.image) || "";
                 if (preview.startsWith("[")) { try { const sources = JSON.parse(preview); preview = Array.isArray(sources) ? String(sources[0] || "") : preview; } catch { /* Keep original source. */ } }
                 const framing = normalizeMediaFraming({ focalX: p.focalX, focalY: p.focalY, zoom: p.zoom });
                 return <button key={p.id} type="button" onClick={() => setSelectedPost(p)} aria-label="Open post" data-testid="explore-uploaded-post-card" className="group relative flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-[22px] border border-[rgba(148,175,255,0.20)] bg-[#0c1020] p-2.5 text-left shadow-[0_16px_40px_rgba(0,0,0,0.42)] transition hover:border-cyan-300/50" style={{ backgroundColor: p.dominantColor || "#0c1020" }}>
@@ -195,7 +197,7 @@ export function Explore() {
     <span className="shrink-0 rounded-full border border-cyan-300/50 bg-cyan-300/10 px-2 py-1 text-[8px] font-bold text-cyan-200">{p.kind === "short" ? "REEL" : p.mediaType?.startsWith("video/") || p.kind === "video" ? "VIDEO" : "POST"}</span>
   </span>
   <span className="relative block aspect-[4/5] w-full overflow-hidden rounded-[16px] border border-cyan-300/30 bg-[#17151F]">
-    {preview ? <img src={preview} alt={p.caption || "NEXORA post"} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]" style={{ objectPosition: framing.focalX + "% " + framing.focalY + "%", transform: "scale(" + framing.zoom + ")" }} /> : <span className="line-clamp-5 flex h-full items-center justify-center p-3 text-xs text-slate-200">{p.caption}</span>}
+    {preview ? <NexoraMediaThumbnail src={preview} cacheKey={`media-poster:${preview.split("?")[0]}`} alt={p.caption || "NEXORA post"} fallbackLabel={p.caption || "NEXORA post"} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]" style={{ objectPosition: framing.focalX + "% " + framing.focalY + "%", transform: "scale(" + framing.zoom + ")" }} /> : <span className="line-clamp-5 flex h-full items-center justify-center p-3 text-xs text-slate-200">{p.caption}</span>}
     <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 h-[18px] w-[18px] rounded-tl-md border-l-2 border-t-2 border-cyan-300/85" />
     <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/85" />
     {(p.kind === "short" || p.kind === "video" || p.mediaType?.startsWith("video/")) && <span className="absolute right-2 top-2 rounded-lg border border-white/20 bg-black/65 p-1.5 text-white backdrop-blur"><Play className="h-3.5 w-3.5 fill-current" /></span>}
