@@ -52,6 +52,7 @@ import { CaptionField, CaptionText, isCaptionWithinHashtagLimit, isCaptionWithin
 import { CollabCoauthorLine } from "@/components/nexora/CollabCoauthorLine";
 import { CollabManagerDialog } from "@/components/nexora/CollabManagerDialog";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 import {
   registerFeedVideo,
   requestFeedVideoPlayback,
