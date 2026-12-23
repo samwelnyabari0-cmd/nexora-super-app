@@ -83,7 +83,8 @@ export const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/mes
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
-  const [createSheetOpen, setCreateSheetOpen] = useState(false);\n  const mobileDockRef = useRef<HTMLElement | null>(null);
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const mobileDockRef = useRef<HTMLElement | null>(null);
   const isAuthRoute = path === "/auth" || path.startsWith("/auth/");
   const isCreatorForge = path === "/create";
   const isChronoStudio = path === "/chrono";
