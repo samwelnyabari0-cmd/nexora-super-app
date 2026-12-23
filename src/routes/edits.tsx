@@ -1,0 +1,282 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  ArrowLeft, AudioLines, Camera, Captions, Clapperboard, Copy, Download,
+  Film, FolderOpen, Lightbulb, Pause, Play, Plus, Scissors, Settings2,
+  Sparkles, Trash2, WandSparkles, X,
+} from "lucide-react";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/edits")({
+  head: () => ({
+    meta: [
+      { title: "NEXORA Edits — Creator Studio" },
+      { name: "description", content: "Create and edit Reels, videos and carousels in NEXORA Edits." },
+    ],
+  }),
+  component: EditsMiniApp,
+});
+
+type Track = "video" | "adjustment" | "caption" | "audio";
+type Clip = {
+  id: string; track: Track; title: string; start: number; duration: number;
+  assetUrl?: string; assetKind?: "video" | "image" | "audio";
+  brightness?: number; contrast?: number; saturation?: number; volume?: number;
+  text?: string; scale?: number; rotation?: number;
+};
+type Slide = { id: string; title: string; note: string };
+
+const DURATION = 30;
+const STORE = "nexora-edits-mini-v1";
+const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+const initialClips: Clip[] = [
+  { id: "clip-intro", track: "video", title: "Your first clip", start: 0, duration: 8, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0 },
+  { id: "clip-caption", track: "caption", title: "Opening caption", start: 0.5, duration: 4, text: "Your story starts here" },
+];
+const button = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[11px] font-bold text-slate-100 transition hover:border-cyan-300/40 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40";
+const primary = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 via-violet-500 to-fuchsia-500 px-3 text-[11px] font-extrabold text-white shadow-lg shadow-violet-950/30 transition hover:brightness-110 disabled:opacity-40";
+
+function EditsMiniApp() {
+  const [tab, setTab] = useState<"edit" | "ideas" | "inspiration" | "camera" | "insights">("edit");
+  const [clips, setClips] = useState<Clip[]>(initialClips);
+  const [selectedId, setSelectedId] = useState<string | null>("clip-intro");
+  const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [ratio, setRatio] = useState("9:16");
+  const [captionText, setCaptionText] = useState("Your story starts here");
+  const [slides, setSlides] = useState<Slide[]>([
+    { id: "s1", title: "Slide 1 · Hook", note: "Opening frame" },
+    { id: "s2", title: "Slide 2 · Story", note: "Show the details" },
+    { id: "s3", title: "Slide 3 · CTA", note: "Invite engagement" },
+  ]);
+  const [selectedSlide, setSelectedSlide] = useState("s1");
+  const [ideas, setIdeas] = useState([{ title: "3 things I wish I knew", note: "A fast hook, three cuts and a clear takeaway." }]);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [cameraStatus, setCameraStatus] = useState("Camera is off");
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "caption" | "audio">("transform");
+  const previewRef = useRef<HTMLVideoElement>(null);
+  const cameraRef = useRef<HTMLVideoElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRecorder = useRef<MediaRecorder | null>(null);
+  const cameraChunks = useRef<Blob[]>([]);
+  const assets = useRef<Record<string, string>>({});
+  const selected = clips.find((clip) => clip.id === selectedId) ?? null;
+  const activeVideo = useMemo(() => clips.find((clip) => clip.track === "video" && playhead >= clip.start && playhead <= clip.start + clip.duration && clip.assetUrl), [clips, playhead]);
+  const activeCaption = clips.find((clip) => clip.track === "caption" && playhead >= clip.start && playhead <= clip.start + clip.duration);
+  const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead <= clip.start + clip.duration);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORE);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas };
+        if (parsed.clips?.length) setClips(parsed.clips.map((clip) => ({ ...clip, assetUrl: undefined })));
+        if (parsed.ratio) setRatio(parsed.ratio);
+        if (parsed.slides) setSlides(parsed.slides);
+        if (parsed.ideas) setIdeas(parsed.ideas);
+      }
+    } catch { /* keep a clean starter project */ }
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => setPlayhead((time) => time >= DURATION ? 0 : Math.min(DURATION, time + 0.1)), 100);
+    return () => window.clearInterval(timer);
+  }, [playing]);
+
+  useEffect(() => {
+    const video = previewRef.current;
+    if (!video || !activeVideo?.assetUrl) return;
+    const localTime = Math.max(0, playhead - activeVideo.start);
+    if (Number.isFinite(video.duration) && Math.abs(video.currentTime - localTime) > 0.45) {
+      try { video.currentTime = Math.min(localTime, video.duration || localTime); } catch { /* metadata not ready */ }
+    }
+    if (playing) void video.play().catch(() => setPlaying(false));
+    else video.pause();
+  }, [activeVideo, playhead, playing]);
+
+  useEffect(() => {
+    if (cameraRef.current && cameraStream) cameraRef.current.srcObject = cameraStream;
+  }, [cameraStream, tab]);
+
+  useEffect(() => () => {
+    Object.values(assets.current).forEach((url) => URL.revokeObjectURL(url));
+    cameraStream?.getTracks().forEach((track) => track.stop());
+  }, [cameraStream]);
+
+  const persist = (nextClips = clips) => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ clips: nextClips.map(({ assetUrl: _url, ...clip }) => clip), ratio, slides, ideas, savedAt: new Date().toISOString() }));
+      setSavedAt(new Date().toLocaleTimeString());
+    } catch { toast.error("Could not save this draft on the device."); }
+  };
+  const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const importFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    if (!files.length) return;
+    const additions: Clip[] = [];
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      const id = uid();
+      assets.current[id] = url;
+      const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : null;
+      if (!kind) { URL.revokeObjectURL(url); delete assets.current[id]; continue; }
+      additions.push({
+        id, track: kind === "audio" ? "audio" : "video", title: file.name,
+        start: playhead, duration: kind === "image" ? 5 : 8,
+        assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
+      });
+    }
+    if (additions.length) {
+      setClips((current) => [...current, ...additions]);
+      setSelectedId(additions[0].id);
+      toast.success(`Imported ${additions.length} media item(s)`);
+    } else toast.error("Choose an image, video or audio file.");
+    event.target.value = "";
+  };
+  const deleteSelected = () => {
+    if (!selected) return;
+    const next = clips.filter((clip) => clip.id !== selected.id);
+    setClips(next); setSelectedId(next[0]?.id ?? null); persist(next);
+    toast.success("Clip removed from timeline");
+  };
+  const splitSelected = () => {
+    if (!selected || selected.track === "caption" || selected.track === "audio") return toast.error("Select a video or adjustment clip to split.");
+    const offset = playhead - selected.start;
+    if (offset < 0.25 || offset > selected.duration - 0.25) return toast.error("Move the playhead inside the selected clip.");
+    const right: Clip = { ...selected, id: uid(), title: selected.title + " · split", start: playhead, duration: selected.duration - offset };
+    const next = clips.map((clip) => clip.id === selected.id ? { ...clip, duration: offset } : clip).concat(right);
+    setClips(next); setSelectedId(right.id); persist(next); toast.success("Clip split at the playhead");
+  };
+  const duplicateSelected = () => {
+    if (!selected) return;
+    const copy = { ...selected, id: uid(), title: selected.title + " copy", start: Math.min(DURATION - 0.5, selected.start + selected.duration) };
+    const next = [...clips, copy]; setClips(next); setSelectedId(copy.id); persist(next); toast.success("Clip duplicated");
+  };
+  const newProject = () => {
+    setPlaying(false); setPlayhead(0); setClips([]); setSelectedId(null); setSlides([]);
+    localStorage.removeItem(STORE); setSavedAt(null); toast.success("New empty project created");
+  };
+  const addCaption = () => {
+    const text = captionText.trim() || "Your caption";
+    const next = [...clips, { id: uid(), track: "caption" as const, title: text, text, start: playhead, duration: 4 }];
+    setClips(next); setSelectedId(next[next.length - 1].id); persist(next);
+  };
+  const exportProject = () => {
+    const payload = { app: "NEXORA Edits", version: 1, ratio, duration: DURATION, clips: clips.map(({ assetUrl: _url, ...clip }) => clip), slides, exportedAt: new Date().toISOString(), note: "Project metadata export. Source media files are not embedded." };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-edits-project.json"; anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const enableCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      setCameraStream(stream); setCameraStatus("Camera ready");
+    } catch { setCameraStatus("Permission unavailable"); toast.error("Allow camera and microphone access to use the camera."); }
+  };
+  const recordCamera = () => {
+    if (!cameraStream) return toast.error("Enable the camera first.");
+    if (cameraRecorder.current?.state === "recording") { cameraRecorder.current.stop(); setCameraStatus("Saving recording…"); return; }
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+    const recorder = new MediaRecorder(cameraStream, { mimeType: mime });
+    cameraChunks.current = [];
+    recorder.ondataavailable = (event) => { if (event.data.size) cameraChunks.current.push(event.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(cameraChunks.current, { type: mime });
+      const url = URL.createObjectURL(blob); const id = uid(); assets.current[id] = url;
+      setClips((current) => [...current, { id, track: "video", title: "Camera recording.webm", start: playhead, duration: 8, assetUrl: url, assetKind: "video", scale: 1, rotation: 0 }]);
+      setSelectedId(id); setCameraStatus("Recording added to timeline"); toast.success("Camera recording added");
+    };
+    cameraRecorder.current = recorder; recorder.start(); setCameraStatus("Recording…");
+  };
+  const addSlide = () => setSlides((current) => [...current, { id: uid(), title: `Slide ${current.length + 1}`, note: "Tap to select" }]);
+
+  const tracks: { key: Track; label: string; color: string }[] = [
+    { key: "video", label: "VIDEO", color: "bg-cyan-500/20 border-cyan-300/40" },
+    { key: "adjustment", label: "FX", color: "bg-amber-500/20 border-amber-300/40" },
+    { key: "caption", label: "TEXT", color: "bg-violet-500/20 border-violet-300/40" },
+    { key: "audio", label: "AUDIO", color: "bg-emerald-500/20 border-emerald-300/40" },
+  ];
+
+  return (
+    <main className="min-h-[100dvh] bg-[#07050f] text-slate-100">
+      <div className="mx-auto max-w-[1440px]">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-2 border-b border-violet-300/15 bg-[#0b0815]/95 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link to="/hub" aria-label="Back to Tools and Services" className={button}><ArrowLeft className="h-4 w-4" /></Link>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-400 via-pink-500 to-violet-600"><Clapperboard className="h-5 w-5 text-white" /></span>
+            <div className="min-w-0"><h1 className="truncate text-sm font-black tracking-wide">NEXORA <span className="text-cyan-300">EDITS</span></h1><p className="text-[9px] text-slate-500">Creator editing studio · independent mini-app</p></div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <input ref={fileRef} type="file" accept="video/*,image/*,audio/*" multiple className="hidden" onChange={importFiles} />
+            <button className={button} onClick={() => fileRef.current?.click()}><Plus className="h-3.5 w-3.5" /> Import</button>
+            <button className={button} onClick={() => persist()}><FolderOpen className="h-3.5 w-3.5" /> Save draft</button>
+            <button className={primary} onClick={exportProject}><Download className="h-3.5 w-3.5" /> Export project</button>
+          </div>
+        </header>
+
+        <nav className="flex gap-1.5 overflow-x-auto border-b border-white/10 bg-[#100b1d] px-3 py-2 scrollbar-none">
+          {([{ id: "edit", label: "Editor", icon: Film }, { id: "ideas", label: "Ideas", icon: Lightbulb }, { id: "inspiration", label: "Inspiration", icon: Sparkles }, { id: "camera", label: "Camera", icon: Camera }, { id: "insights", label: "Insights", icon: Settings2 }] as const).map((item) => {
+            const Icon = item.icon; return <button key={item.id} onClick={() => setTab(item.id)} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-[11px] font-bold ${tab === item.id ? "border-cyan-300/40 bg-violet-400/20 text-white" : "border-white/10 bg-white/[0.03] text-slate-400"}`}><Icon className="h-3.5 w-3.5" />{item.label}</button>;
+          })}
+        </nav>
+
+        {tab === "edit" && <div className="grid gap-3 p-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,.75fr)] sm:p-5">
+          <section className="min-w-0 space-y-3">
+            <div className="rounded-2xl border border-violet-300/15 bg-[#110c21] p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Preview · {ratio}</span>
+                <div className="flex gap-1">{["9:16", "4:5", "1:1", "16:9"].map((value) => <button key={value} onClick={() => setRatio(value)} className={`rounded-lg border px-2 py-1 text-[10px] font-bold ${ratio === value ? "border-cyan-300/50 bg-cyan-400/15 text-white" : "border-white/10 text-slate-500"}`}>{value}</button>)}</div>
+              </div>
+              <div className="mx-auto grid max-h-[min(58vh,620px)] min-h-[260px] w-full max-w-[440px] place-items-center overflow-hidden rounded-xl border border-white/10 bg-black" style={{ aspectRatio: ratio.replace(":", " / "), filter: `brightness(${activeAdjustment?.brightness ?? 1}) contrast(${activeAdjustment?.contrast ?? 1}) saturate(${activeAdjustment?.saturation ?? 1})` }}>
+                {activeVideo?.assetKind === "video" && activeVideo.assetUrl ? <video ref={previewRef} src={activeVideo.assetUrl} playsInline muted className="h-full w-full object-contain" /> : activeVideo?.assetKind === "image" && activeVideo.assetUrl ? <img src={activeVideo.assetUrl} alt={activeVideo.title} className="h-full w-full object-contain" /> : <div className="px-6 text-center"><div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-violet-500/30 to-cyan-500/20"><Film className="h-8 w-8 text-cyan-200" /></div><p className="text-sm font-bold">{activeVideo?.title ?? "Your preview appears here"}</p><p className="mt-1 text-[10px] text-slate-500">Import a video or image to begin editing.</p></div>}
+                {activeCaption?.text && <div className="absolute bottom-8 left-4 right-4 rounded-lg bg-black/70 px-3 py-2 text-center text-sm font-black text-white">{activeCaption.text}</div>}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  <button className={primary} onClick={() => setPlaying((value) => !value)}>{playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}{playing ? "Pause" : "Play"}</button>
+                  <button className={button} onClick={splitSelected} disabled={!selected}><Scissors className="h-3.5 w-3.5" />Split</button>
+                  <button className={button} onClick={duplicateSelected} disabled={!selected}><Copy className="h-3.5 w-3.5" />Duplicate</button>
+                  <button className={button} onClick={deleteSelected} disabled={!selected}><Trash2 className="h-3.5 w-3.5" />Delete</button>
+                </div>
+                <span className="font-mono text-[10px] text-cyan-200">{playhead.toFixed(1)}s / {DURATION}s</span>
+              </div>
+              <input aria-label="Timeline playhead" type="range" min="0" max={DURATION} step="0.1" value={playhead} onChange={(event) => setPlayhead(Number(event.target.value))} className="mt-3 w-full accent-cyan-400" />
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-violet-300/15 bg-[#0d0919] p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-xs font-extrabold">Timeline</h2><p className="text-[9px] text-slate-500">Select a clip, then position the playhead to split.</p></div><button className={button} onClick={newProject}><Plus className="h-3 w-3" /> New project</button></div>
+              <div className="mb-2 flex min-w-[560px] justify-between border-b border-white/10 pb-1 pl-12 pr-1 font-mono text-[9px] text-slate-500">{[0, 5, 10, 15, 20, 25, 30].map((n) => <button key={n} onClick={() => setPlayhead(n)}>{n}s</button>)}</div>
+              <div className="space-y-1.5 overflow-x-auto">
+                {tracks.map((track) => <div key={track.key} className="flex min-w-[560px] items-center gap-2"><span className="w-10 shrink-0 text-[8px] font-black tracking-wide text-slate-500">{track.label}</span><div className="relative h-10 min-w-0 flex-1 rounded-lg border border-white/[0.05] bg-white/[0.025]">
+                  {clips.filter((clip) => clip.track === track.key).map((clip) => <button key={clip.id} onClick={() => setSelectedId(clip.id)} title={clip.title} className={`absolute inset-y-1 overflow-hidden rounded-md border px-2 text-left text-[9px] font-bold ${track.color} ${selectedId === clip.id ? "ring-2 ring-white" : ""}`} style={{ left: `${clip.start / DURATION * 100}%`, width: `${Math.max(3, clip.duration / DURATION * 100)}%` }}><span className="block truncate">{clip.title}</span></button>)}
+                  <div className="pointer-events-none absolute inset-y-0 z-10 w-px bg-cyan-300 shadow-[0_0_8px_#67e8f9]" style={{ left: `${playhead / DURATION * 100}%` }} />
+                </div></div>)}
+              </div>
+            </div>
+            <div className="rounded-2xl border border-violet-300/15 bg-[#110c21] p-3">
+              <div className="mb-2 flex items-center justify-between"><h2 className="text-xs font-extrabold">Carousel slides</h2><button className={button} onClick={addSlide}><Plus className="h-3 w-3" /> Slide</button></div>
+              <div className="flex gap-2 overflow-x-auto pb-1">{slides.map((slide) => <button key={slide.id} onClick={() => setSelectedSlide(slide.id)} className={`min-w-28 rounded-xl border p-2 text-left ${selectedSlide === slide.id ? "border-cyan-300/50 bg-cyan-400/10" : "border-white/10 bg-white/[0.03]"}`}><span className="block text-[10px] font-bold">{slide.title}</span><span className="mt-1 block text-[9px] text-slate-500">{slide.note}</span></button>)}</div>
+            </div>
+          </section>
+
+          <aside className="min-w-0 rounded-2xl border border-violet-300/15 bg-[#110c21] p-3">
+            <div className="mb-3 flex flex-wrap gap-1">{([{ id: "transform", label: "Transform" }, { id: "color", label: "Color" }, { id: "caption", label: "Captions" }, { id: "audio", label: "Audio" }] as const).map((item) => <button key={item.id} onClick={() => setAdjustTab(item.id)} className={`rounded-lg border px-2.5 py-2 text-[10px] font-bold ${adjustTab === item.id ? "border-cyan-300/40 bg-cyan-400/10 text-white" : "border-white/10 text-slate-500"}`}>{item.label}</button>)}</div>
+            <div className="mb-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Selected clip</p><p className="mt-1 truncate text-xs font-extrabold">{selected?.title ?? "Nothing selected"}</p><p className="mt-1 text-[9px] text-slate-500">{selected ? `${selected.track} · ${selected.start.toFixed(1)}s · ${selected.duration.toFixed(1)}s` : "Choose a clip in the timeline."}</p></div>
+            {adjustTab === "transform" && <div className="space-y-4">{(["scale", "rotation"] as const).map((key) => <label key={key} className="block text-[10px] text-slate-400"><span className="mb-1 flex justify-between font-bold"><span>{key === "scale" ? "Scale" : "Rotation"}</span><span>{key === "scale" ? (selected?.scale ?? 1).toFixed(2) + "×" : (selected?.rotation ?? 0) + "°"}</span></span><input disabled={!selected || selected.track !== "video"} type="range" min={key === "scale" ? 0.5 : -180} max={key === "scale" ? 2 : 180} step={key === "scale" ? 0.01 : 1} value={selected?.[key] ?? (key === "scale" ? 1 : 0)} onChange={(event) => selected && updateClip(selected.id, { [key]: Number(event.target.value) })} className="w-full accent-cyan-400" /></label>)}</div>}
+            {adjustTab === "color" && <div className="space-y-4">{([{ key: "brightness", label: "Brightness" }, { key: "contrast", label: "Contrast" }, { key: "saturation", label: "Saturation" }] as const).map(({ key, label }) => <label key={key} className="block text-[10px] text-slate-400"><span className="mb-1 flex justify-between font-bold"><span>{label}</span><span>{Math.round((selected?.[key] ?? 1) * 100)}%</span></span><input disabled={!selected || selected.track !== "adjustment"} type="range" min="0" max="2" step="0.01" value={selected?.[key] ?? 1} onChange={(event) => selected && updateClip(selected.id, { [key]: Number(event.target.value) })} className="w-full accent-cyan-400" /></label>)}<button className={button} onClick={() => { const clip: Clip = { id: uid(), track: "adjustment", title: "Color adjustment", start: playhead, duration: 8, brightness: 1, contrast: 1, saturation: 1 }; setClips((current) => [...current, clip]); setSelectedId(clip.id); }}>Add adjustment layer</button></div>}
+            {adjustTab === "caption" && <div className="space-y-2"><label className="block text-[10px] font-bold text-slate-400">Caption text</label><textarea value={captionText} onChange={(event) => setCaptionText(event.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs outline-none focus:border-cyan-300/40" /><button className={primary} onClick={addCaption}><Captions className="h-3.5 w-3.5" /> Add caption to timeline</button></div>}
+            {adjustTab === "audio" && <div className="space-y-3"><p className="text-[10px] text-slate-400">Import an audio file to create an audio track. Select an audio clip to adjust its volume.</p><label className="block text-[10px] text-slate-400">Volume · {Math.round((selected?.volume ?? 0.85) * 100)}%<input disabled={!selected || selected.track !== "audio"} type="range" min="0" max="1" step="0.01" value={selected?.volume ?? 0.85} onChange={(event) => selected && updateClip(selected.id, { volume: Number(event.target.value) })} className="mt-2 w-full accent-cyan-400" /></label><button className={button} onClick={() => fileRef.current?.click()}><AudioLines className="h-3.5 w-3.5" /> Import audio</button></div>}
+            <div className="mt-5 border-t border-white/[0.08] pt-3"><p className="text-[9px] text-slate-500">{savedAt ? `Saved locally at ${savedAt}` : "Draft changes are held in this editor until saved."}</p><p className="mt-2 text-[9px] leading-relaxed text-slate-600">This first standalone build exports an editable project description. Source media is not embedded in the JSON file.</p></div>
+          </aside>
+        </div>}
+
+        {tab === "ideas" && <section className="p-4 sm:p-6"><div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-black">Ideas & concepts</h2><p className="text-xs text-slate-500">Keep your next Reel idea close.</p></div><button className={primary} onClick={() => setIdeas((current) => [{ title: "New Reel concept", note: "Hook · story · payoff · call to action." }, ...current])}><Plus className="h-3.5 w-3.5" /> New idea</button></div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ideas.map((idea, index) => <article key={index} className="rounded-2xl border border-violet-300/15 bg-[#151027] p-4"><Lightbulb className="h-5 w-5 text-amber-300" /><h3 className="mt-3 text-sm font-extrabold">{idea.title}</h3><p className="mt-1 text-xs text-slate-400">{idea.note}</p></article>)}</div></section>}
+        {tab === "inspiration" && <section className="p-4 sm:p-6"><h2 className="text-lg font-black">Creative inspiration</h2><p className="mb-4 text-xs text-slate-500">Starter prompts for your next edit.</p><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{["Fast-cut story opener", "Split-screen comparison", "Beat-synced montage", "Minimal product showcase"].map((name) => <article key={name} className="rounded-2xl border border-violet-300/15 bg-[#151027] p-4"><WandSparkles className="h-5 w-5 text-cyan-300" /><h3 className="mt-3 text-sm font-extrabold">{name}</h3><button className={button + " mt-3"} onClick={() => { setTab("edit"); setCaptionText(name); setAdjustTab("caption"); }}>Use in editor</button></article>)}</div></section>}
+        {tab === "camera" && <section className="grid gap-3 p-4 lg:grid-cols-[1.4fr_.6fr] sm:p-6"><div className="rounded-2xl border border-violet-300/15 bg-[#110c21] p-3"><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-extrabold">Camera studio</h2><span className="text-[10px] text-cyan-200">{cameraStatus}</span></div><video ref={cameraRef} autoPlay muted playsInline className="max-h-[65vh] w-full rounded-xl bg-black object-contain" /><div className="mt-3 flex flex-wrap gap-2"><button className={primary} onClick={enableCamera}><Camera className="h-3.5 w-3.5" /> Enable camera</button><button className={button} disabled={!cameraStream} onClick={recordCamera}><span className="text-rose-400">●</span> Record / stop</button><button className={button} disabled={!cameraStream} onClick={() => { cameraStream?.getTracks().forEach((track) => track.stop()); setCameraStream(null); setCameraStatus("Camera is off"); }}>Turn off</button></div></div><aside className="rounded-2xl border border-violet-300/15 bg-[#110c21] p-4"><h3 className="text-sm font-extrabold">Capture tips</h3><p className="mt-2 text-xs leading-relaxed text-slate-400">Use a stable phone position, face a light source and record a short take. Your recording is added to the video timeline.</p></aside></section>}
+        {tab === "insights" && <section className="grid gap-3 p-4 sm:grid-cols-3 sm:p-6">{[{ label: "Timeline clips", value: clips.length }, { label: "Carousel slides", value: slides.length }, { label: "Project duration", value: DURATION + "s" }].map((item) => <article key={item.label} className="rounded-2xl border border-violet-300/15 bg-[#151027] p-4"><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">{item.label}</p><p className="mt-2 text-3xl font-black text-cyan-200">{item.value}</p></article>)}</section>}
+      </div>
+    </main>
+  );
+}
