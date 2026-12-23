@@ -534,7 +534,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
               className={cn("block w-full", activeFrameRatio && activeFrameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
             />
           ) : post.thumbnailUrl ? (
-            <img src={post.thumbnailUrl} alt={post.caption || "Video preview"} loading="lazy"
+            <NexoraMediaThumbnail src={post.thumbnailUrl} cacheKey={`media-poster:${(post.thumbnailUrl || "").split("?")[0]}`} alt={post.caption || "Video preview"} fallbackLabel={post.caption || "Video preview"} loading="lazy"
               className={cn("block w-full", post.frameRatio && post.frameRatio !== "original" ? "h-full" : "h-auto max-h-[78svh]")}
               style={{
                 objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
@@ -576,8 +576,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           <div className="pointer-events-none absolute inset-0 z-[1] opacity-40" aria-hidden="true" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,.16) .7px, transparent .7px)", backgroundSize: "18px 18px", maskImage: "linear-gradient(135deg, black, transparent 68%)" }} />
           <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-[2] h-[18px] w-[18px] rounded-tl-md border-l-2 border-t-2 border-cyan-300/80" />
           <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 z-[2] h-[18px] w-[18px] rounded-br-md border-b-2 border-r-2 border-cyan-300/80" />
-          <img src={displayedMediaSource} onError={(event) => void refreshMediaUrl(event.currentTarget.currentSrc)}
-            alt={post.caption} loading="lazy" decoding="async" fetchPriority="low"
+          <NexoraMediaThumbnail src={displayedMediaSource} cacheKey={`media-image:${(displayedMediaSource || "").split("?")[0]}`} onError={() => void refreshMediaUrl(displayedMediaSource)}
+            alt={post.caption} loading="lazy"
             className={cn("relative z-0 block w-full transition-[filter] duration-200", activeFrameRatio && activeFrameRatio !== "original" ? "h-full" : "h-auto max-h-[78dvh]", contrastLens && "contrast-[1.22] brightness-[0.94]")}
             style={{
               objectFit: post.frameRatio && post.frameRatio !== "original" ? "cover" : "contain",
