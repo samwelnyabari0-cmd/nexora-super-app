@@ -615,7 +615,7 @@ export default function ChronoWorkspace() {
     setNotice(String(clips.length) + " media item(s) added");
   };
 
-  const saveProject = async () => {
+  const saveProject = async (): Promise<boolean> => {
     if (!project) return;
     setBusy(true);
     setSyncStatus("SYNCING");
@@ -631,9 +631,11 @@ export default function ChronoWorkspace() {
             ? "Cloud conflict — both versions preserved"
             : "Saved locally · cloud sync pending",
       );
+      return result.status !== "conflict";
     } catch (error) {
       setSyncStatus("OFFLINE");
       setNotice(error instanceof Error ? error.message : "Could not save project.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -677,15 +679,7 @@ export default function ChronoWorkspace() {
   };
 
   const saveAndClear = async () => {
-    if (!project) return;
-    const stable = persistedProject(project);
-    try {
-      await saveLocalChronoProject(stable);
-      const result = await syncChronoProject(stable);
-      if (result.status === "conflict") { setNotice("Cloud conflict · both versions preserved. Open Drafts to resolve it."); return; }
-      setSyncStatus(result.status === "synced" ? "SYNCED" : "OFFLINE");
-      startFreshProject();
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Save failed · current edit kept on screen."); }
+    if (await saveProject()) startFreshProject();
   };
 
   const exportSelected = async (format: "jpg" | "png" | "webm") => {
