@@ -85,6 +85,7 @@ function HubPage() {
   const serviceGroups = [
     { title: "Create & discover", subtitle: "Your publishing and entertainment universe", items: [
       { label: "Create", description: "Make a post, story or upload", to: "/create", Icon: Clapperboard, tone: "from-fuchsia-500/25 to-violet-500/10" },
+      { label: "NEXORA Edits", description: "Edit Reels, videos and carousels with a multi-track timeline, captions, effects and export tools", to: "/chrono", Icon: Clapperboard, tone: "from-cyan-500/25 via-violet-500/15 to-fuchsia-500/20" },
       { label: "Reels", description: "Short-form vertical video", to: "/reels", Icon: Video, tone: "from-pink-500/25 to-rose-500/10" },
       { label: "Videos", description: "Your long-form video library", to: "/videos", Icon: PlayCircle, tone: "from-cyan-500/25 to-blue-500/10" },
       { label: "Watch", description: "Explore what is playing", to: "/watch", Icon: Radio, tone: "from-indigo-500/25 to-violet-500/10" },
@@ -117,7 +118,7 @@ function HubPage() {
   const filteredServices = allServices.filter((item) =>
     (!query || `${item.label} ${item.description}`.toLowerCase().includes(query)) &&
     (activeCategory === "All" ||
-      (activeCategory === "Create & Discover" && ["/create", "/reels", "/videos", "/watch", "/explore", "/live"].includes(item.to)) ||
+      (activeCategory === "Create & Discover" && ["/create", "/chrono", "/reels", "/videos", "/watch", "/explore", "/live"].includes(item.to)) ||
       (activeCategory === "Connect" && ["/messages", "/calls", "/clubs", "/maps"].includes(item.to)) ||
       (activeCategory === "Workspace" && ["/ai", "/wallet", "/learn", "/dashboard", "/saved", "/platform", "/settings", "/notifications", "/help"].includes(item.to)))
   );
@@ -126,7 +127,7 @@ function HubPage() {
   const showModules = (activeCategory === "All" || activeCategory === "Mini-Apps (8)") && filteredModules.length > 0;
   const categories = [
     { label: "All", count: allServices.length + visible.length },
-    { label: "Create & Discover", count: 6 },
+    { label: "Create & Discover", count: 7 },
     { label: "Connect", count: 4 },
     { label: "Workspace", count: 9 },
     { label: "Mini-Apps (8)", count: visible.length },
