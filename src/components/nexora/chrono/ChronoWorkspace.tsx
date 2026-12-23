@@ -645,7 +645,7 @@ export default function ChronoWorkspace() {
     if (!user) return;
     const fresh = createChronoProject({ id: uid(), ownerId: user.id, title: "Untitled project", tracks: DEFAULT_TRACKS });
     historyRef.current = createChronoHistory();
-    setProject(fresh); setSelectedClipId(null); setPlayhead(0); setPlaying(false); setMediaItems([]);
+    setProject(fresh); setSelectedClipId(null); setPlayhead(0); setPlaying(false); setMediaItems([]); setHandoff(null);
     setNotice("Workspace cleared · ready for new content");
   };
 
@@ -1215,10 +1215,10 @@ export default function ChronoWorkspace() {
               !selectedClip ||
               (selectedClip.type !== "image" && selectedClip.type !== "video")
             }
-            onClick={() => void exportSelected("webm")}
+            onClick={() => void (handoff ? returnToCreator() : exportSelected("webm"))}
           >
             <Download className="mr-1.5 h-3.5 w-3.5" />
-            Export
+            {handoff ? "Export to Forge" : "Export"}
           </Button>
         </div>
       </header>
@@ -2673,7 +2673,7 @@ export default function ChronoWorkspace() {
               {handoff && (
                 <Button
                   size="sm"
-                  disabled={selectedClip.type === "text" || !selectedClip.assetId}
+                  disabled={(selectedClip.type !== "image" && selectedClip.type !== "video") || !selectedClip.assetId}
                   className="w-full bg-cyan-300 text-slate-950 hover:bg-cyan-200"
                   onClick={() => void returnToCreator()}
                 >
