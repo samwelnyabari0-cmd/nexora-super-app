@@ -2,6 +2,7 @@ import {
   forwardRef, useCallback, useEffect, useRef, useState, type VideoHTMLAttributes,
 } from "react";
 import { Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 
 type NativeVideoProps = Omit<VideoHTMLAttributes<HTMLVideoElement>, "src" | "poster" | "autoPlay" | "muted" | "playsInline" | "preload" | "onEnded" | "onError">;
 export type NexoraVideoPlayerProps = NativeVideoProps & {
@@ -26,6 +27,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     const [localMuted, setLocalMuted] = useState(defaultMuted);
     const [ended, setEnded] = useState(false);
     const [failed, setFailed] = useState(false);
+    const [firstFrameReady, setFirstFrameReady] = useState(false);
     const [playBlocked, setPlayBlocked] = useState(false);
     const [prefersReducedMotion, setPrefersReducedMotion] = useState(() =>
       typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true,
@@ -62,7 +64,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
     useEffect(() => {
       sourceRef.current = videoUrl;
       attemptRef.current++;
-      setEnded(false); setFailed(false); setPlayBlocked(false);
+      setEnded(false); setFailed(false); setPlayBlocked(false); setFirstFrameReady(false);
       const video = localRef.current;
       if (video) { video.pause(); video.load(); }
     }, [videoUrl]);
@@ -125,7 +127,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
           onPlay={(event) => { if (sourceRef.current !== videoUrl) { event.currentTarget.pause(); return; } setFailed(false); onPlay?.(event); }}
           onTimeUpdate={(event) => { if (sourceRef.current === videoUrl) onTimeUpdate?.(event); }}
           onClick={(event) => { if (sourceRef.current === videoUrl) onClick?.(event); }}
-          onLoadedData={() => { if (sourceRef.current === videoUrl) { setFailed(false); setPlayBlocked(false); } }}
+          onLoadedData={() => { if (sourceRef.current === videoUrl) { setFailed(false); setPlayBlocked(false); setFirstFrameReady(true); } }}
           onError={(event) => {
             if (sourceRef.current !== videoUrl) return;
             attemptRef.current++; event.currentTarget.pause(); setFailed(true);
@@ -133,6 +135,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
           }}
           onEnded={() => { if (sourceRef.current === videoUrl) { setEnded(true); onEnded?.(); } }}
           className={className} />
+        {posterUrl && <NexoraMediaThumbnail src={posterUrl} cacheKey={`media-poster:${posterUrl.split("?")[0]}`} alt="" fallbackLabel="Video poster" className={`pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover transition-opacity duration-150 ${firstFrameReady ? "opacity-0" : "opacity-100"}`} />}
 
         {failed && <div role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 p-4 text-center text-white">
           <p className="text-sm font-semibold">This video couldn't be loaded.</p>
