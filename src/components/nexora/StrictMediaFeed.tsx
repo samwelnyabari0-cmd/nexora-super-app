@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Film, Play, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
+import { NexoraMediaThumbnail, preloadNexoraMedia } from "@/components/nexora/NexoraMediaThumbnail";
 
 export type StrictFeedType = "post" | "reel" | "video" | "collab";
 export type StrictMediaItem = {
@@ -250,6 +251,10 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
     return mediaSrc;
   }, []);
 
+  useEffect(() => {
+    if (enabled && items.length) preloadNexoraMedia(items);
+  }, [enabled, items]);
+
   return { items, loading, error, refreshItemUrl, loadMediaUrl };
 }
 
@@ -280,12 +285,15 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
         const tile = (
           <div className={`group relative ${tall ? "row-span-2" : wide ? "col-span-2" : ""} h-full min-h-0 overflow-hidden rounded-xl border border-white/10`}
             style={{ backgroundColor: item.dominant_color || "#14141f" }}>
-            {preview ? (
-              <img src={preview} alt={item.caption || `NEXORA ${label}`} onError={(event) => void refreshItemUrl(item, isVideo ? "thumbnail" : item.thumbnailSrc ? "thumbnail" : "media", event.currentTarget.currentSrc)} loading="lazy" className="h-full w-full"
-                style={{ objectFit: isVideo || contentType === "reel" || fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }} />
-            ) : (
-              <div className="flex h-full items-center justify-center p-3 text-center text-xs text-zinc-300">{item.caption || label}</div>
-            )}
+            <NexoraMediaThumbnail
+              src={preview}
+              cacheKey={`post:${item.id}:poster`}
+              alt={item.caption || `NEXORA ${label}`}
+              fallbackColor={item.dominant_color}
+              fallbackLabel={item.caption || label}
+              className="h-full w-full"
+              style={{ objectFit: isVideo || contentType === "reel" || fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }}
+            />
             {contentType === "reel" && <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white"><Film className="h-3.5 w-3.5" /></span>}
             {contentType === "video" && <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white"><Video className="h-3.5 w-3.5" /></span>}
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 text-[10px] text-white">
