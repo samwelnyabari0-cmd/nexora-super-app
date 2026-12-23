@@ -2186,7 +2186,7 @@ export default function ChronoWorkspace() {
                         updateClip(selectedClip.id, {
                           mask: {
                             shape: event.target.value as
-                              "rectangle" | "rounded" | "circle" | "diamond",
+                              "rectangle" | "rounded" | "circle" | "diamond" | "triangle" | "hexagon" | "pentagon" | "star" | "heart",
                             feather: selectedClip.mask?.feather ?? 0,
                             inverted: selectedClip.mask?.inverted ?? false,
                           },
@@ -2198,6 +2198,11 @@ export default function ChronoWorkspace() {
                       <option value="rounded">Rounded</option>
                       <option value="circle">Circle / ellipse</option>
                       <option value="diamond">Diamond</option>
+                      <option value="triangle">Triangle</option>
+                      <option value="hexagon">Hexagon</option>
+                      <option value="pentagon">Pentagon</option>
+                      <option value="star">Star</option>
+                      <option value="heart">Heart</option>
                     </select>
                   </label>
                   <label className="flex items-center justify-between text-[10px] text-slate-300">
