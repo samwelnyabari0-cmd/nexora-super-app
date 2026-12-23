@@ -45,6 +45,10 @@ export type StrictMediaItem = {
   poster_status?: "pending" | "ready" | "missing";
 };
 
+function isVideoAssetUrl(value: string | null | undefined): boolean {
+  return Boolean(value && /\\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(value));
+}
+
 async function resolveStorageUrl(
   value: string | null,
   postId: string,
@@ -167,7 +171,7 @@ export function useStrictMediaItems(
           ? row.media_url ?? undefined : undefined,
         thumbnailSrc: row.thumbnail_storage_provider !== "r2" && /^https?:\/\//i.test(row.thumbnail_url ?? "")
           ? row.thumbnail_url ?? undefined : undefined,
-        poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "pending" : "missing",
+        poster_status: (row.thumbnail_url && !isVideoAssetUrl(row.thumbnail_url)) || row.thumbnail_storage_key ? "pending" : "missing",
       }));
       if (!active) return;
       setItems(initialItems);

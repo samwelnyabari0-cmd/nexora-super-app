@@ -127,7 +127,7 @@ export async function createMediaPoster(
     let posterWidth = outputWidth;
     let posterHeight = outputHeight;
     let blob: Blob | null = null;
-    const qualities = [0.68, 0.58, 0.48, 0.4];
+    const qualities = [0.68, 0.58, 0.48, 0.4, 0.34, 0.28];
     for (let attempt = 0; attempt < qualities.length; attempt += 1) {
       canvas.width = posterWidth;
       canvas.height = posterHeight;
@@ -136,8 +136,8 @@ export async function createMediaPoster(
       posterContext.drawImage(source, 0, 0, posterWidth, posterHeight);
       blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", qualities[attempt]));
       if (blob && blob.type === "image/webp" && blob.size <= 40 * 1024) break;
-      if (attempt >= 1 && posterWidth > 320) {
-        posterWidth = Math.max(320, Math.round(posterWidth * 0.82));
+      if (attempt >= 1 && posterWidth > 240) {
+        posterWidth = Math.max(240, Math.round(posterWidth * 0.82));
         posterHeight = Math.max(1, Math.round((height / width) * posterWidth));
       }
     }
