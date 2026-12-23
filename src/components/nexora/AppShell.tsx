@@ -114,6 +114,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     let backdrop: HTMLDivElement | null = null;
     let activeSelect: HTMLSelectElement | null = null;
     let previousFocus: HTMLElement | null = null;
+    // A touch that opens the picker can deliver its synthesized click to the
+    // newly-created backdrop. Ignore backdrop dismissal during that carry-over.
+    let pickerOpenedAt = 0;
     const closePicker = () => {
       if (!backdrop) return;
       backdrop.classList.remove("open");
@@ -151,7 +154,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         backdrop.append(sheet);
         document.body.append(backdrop);
         close.addEventListener("click", closePicker);
-        backdrop.addEventListener("click", (event) => { if (event.target === backdrop) closePicker(); });
+        // Keep interactions inside the sheet from reaching the backdrop.
+        sheet.addEventListener("click", (event) => event.stopPropagation());
+        backdrop.addEventListener("click", (event) => {
+          if (event.target !== backdrop) return;
+          if (performance.now() - pickerOpenedAt < 180) return;
+          closePicker();
+        });
       }
       activeSelect = select;
       previousFocus = select;
@@ -191,6 +200,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         list.append(button);
       });
       document.body.style.overflow = "hidden";
+      pickerOpenedAt = performance.now();
       backdrop.classList.add("open");
       window.requestAnimationFrame(() => backdrop?.querySelector<HTMLButtonElement>(".nx-picker-opt:not(:disabled)")?.focus());
     };
