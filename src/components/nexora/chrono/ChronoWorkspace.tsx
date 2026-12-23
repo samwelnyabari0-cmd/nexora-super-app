@@ -452,8 +452,8 @@ export default function ChronoWorkspace() {
     const active = project.tracks
       .flatMap((track) => track.clips)
       .find((clip) => playhead >= clip.start && playhead < clip.start + clip.duration && (clip.type === "video" || clip.type === "image" || clip.type === "text" || clip.type === "overlay"));
-    if (active && active.id !== selectedClipId) setSelectedClipId(active.id);
-  }, [playing, playhead, project, selectedClipId]);
+    if (active && active.id !== selectedClipId) { setSelectedClipId(active.id); if (!selectionMode) setSelectedClipIds([active.id]); }
+  }, [playing, playhead, project, selectedClipId, selectionMode]);
 
   useEffect(() => {
     if (!project || !user) return;
@@ -812,7 +812,7 @@ export default function ChronoWorkspace() {
       await saveLocalChronoProject(persistedProject(project));
       const result = format === "webm"
         ? await exportChronoTimeline(project, { quality: exportQuality })
-        : await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: format === "png" ? "image/png" : "image/jpeg", quality: 0.92 });
+        : await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: format === "png" ? "image/png" : "image/jpeg", quality: exportQuality === "standard" ? 0.72 : exportQuality === "high" ? 0.9 : 1 });
       if (!result.blob.size) throw new Error("The export is empty. Your project has been kept.");
       const saved = await saveChronoExportToDevice(result, selectedClip.name?.replace(/\.[^.]+$/, "") || "nexora-chrono");
       startFreshProject();
