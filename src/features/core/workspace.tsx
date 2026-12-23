@@ -66,7 +66,7 @@ function useWorkspaceState() {
   useEffect(() => {
     let active = true;
     if (!user) {
-      setPreferences(DEFAULT_PREFERENCES);
+      setPreferences((current) => ({ ...DEFAULT_PREFERENCES, themeMode: current.themeMode }));
       return () => { active = false; };
     }
     void (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle()
