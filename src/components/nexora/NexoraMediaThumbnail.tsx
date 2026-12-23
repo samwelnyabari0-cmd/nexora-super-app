@@ -1,0 +1,147 @@
+import { useEffect, useState } from "react";
+
+const IMAGE_CACHE = "nexora-media-posters-v1";
+const memory = new Map<string, string>();
+const MAX_MEMORY_POSTERS = 80;
+const warmedImages = new Set<string>();
+const warmedVideos = new Map<string, HTMLVideoElement>();
+const MAX_WARM_VIDEOS = 2;
+
+function cacheRequest(key: string): Request {
+  const safe = encodeURIComponent(key).replace(/%/g, "_");
+  return new Request(new URL(`/__nexora_media_cache__/${safe}`, window.location.origin));
+}
+
+async function loadCachedPoster(src: string, key: string): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const inMemory = memory.get(key);
+  if (inMemory) {
+    memory.delete(key);
+    memory.set(key, inMemory);
+    return inMemory;
+  }
+  if (!("caches" in window)) return null;
+  try {
+    const cache = await caches.open(IMAGE_CACHE);
+    const request = cacheRequest(key);
+    const cached = await cache.match(request);
+    if (cached) {
+      const objectUrl = URL.createObjectURL(await cached.blob());
+      remember(key, objectUrl);
+      return objectUrl;
+    }
+    const response = await fetch(src, { mode: "cors", credentials: "omit" });
+    if (!response.ok || !response.type.match(/cors|basic|default/)) return null;
+    await cache.put(request, response.clone());
+    const objectUrl = URL.createObjectURL(await response.blob());
+    remember(key, objectUrl);
+    return objectUrl;
+  } catch {
+    // Cross-origin media without CORS can still render through a normal img URL.
+    return null;
+  }
+}
+
+function remember(key: string, objectUrl: string) {
+  memory.set(key, objectUrl);
+  while (memory.size > MAX_MEMORY_POSTERS) {
+    const oldest = memory.keys().next().value;
+    if (!oldest) break;
+    const stale = memory.get(oldest);
+    if (stale?.startsWith("blob:")) URL.revokeObjectURL(stale);
+    memory.delete(oldest);
+  }
+}
+
+export function NexoraMediaThumbnail({
+  src,
+  cacheKey,
+  alt,
+  className,
+  style,
+  fallbackColor = "#171827",
+  fallbackLabel = "NEXORA",
+  loading = "lazy",
+  onLoad,
+}: {
+  src?: string | null;
+  cacheKey: string;
+  alt: string;
+  className?: string;
+  style?: React.CSSProperties;
+  fallbackColor?: string | null;
+  fallbackLabel?: string;
+  loading?: "eager" | "lazy";
+  onLoad?: () => void;
+}) {
+  const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    setResolvedSrc(null);
+    if (!src) return () => { active = false; };
+    void loadCachedPoster(src, cacheKey).then((cached) => {
+      if (active && cached) setResolvedSrc(cached);
+    });
+    return () => { active = false; };
+  }, [src, cacheKey]);
+
+  if (!src || failed) {
+    return (
+      <div aria-label={alt} role="img" className={className}
+        style={{ ...style, background: `linear-gradient(145deg, ${fallbackColor || "#171827"}, #090b14)` }}
+      >
+        <span className="sr-only">{fallbackLabel}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img src={resolvedSrc || src} alt={alt} loading={loading} className={className} style={style}
+      onLoad={onLoad} onError={() => {
+        if (resolvedSrc && resolvedSrc !== src) {
+          setResolvedSrc(null);
+          return;
+        }
+        setFailed(true);
+      }} />
+  );
+}
+
+/** Warm visible-neighbour posters and at most two upcoming video metadata streams. */
+export function preloadNexoraMedia(items: Array<{ id: string; thumbnailSrc?: string; mediaSrc?: string; media_type?: string | null }>) {
+  if (typeof window === "undefined" || document.visibilityState === "hidden") return;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
+
+  items.slice(0, 8).forEach((item) => {
+    const url = item.thumbnailSrc;
+    if (!url || warmedImages.has(url)) return;
+    warmedImages.add(url);
+    const image = new Image();
+    image.decoding = "async";
+    image.src = url;
+  });
+
+  items.filter((item) => item.mediaSrc && item.media_type?.startsWith("video/")).slice(0, MAX_WARM_VIDEOS).forEach((item) => {
+    const url = item.mediaSrc!;
+    if (warmedVideos.has(url)) return;
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.muted = true;
+    video.playsInline = true;
+    video.src = url;
+    video.load();
+    warmedVideos.set(url, video);
+  });
+
+  while (warmedVideos.size > MAX_WARM_VIDEOS) {
+    const oldest = warmedVideos.keys().next().value;
+    if (!oldest) break;
+    const video = warmedVideos.get(oldest);
+    if (video) { video.pause(); video.removeAttribute("src"); video.load(); }
+    warmedVideos.delete(oldest);
+  }
+}
