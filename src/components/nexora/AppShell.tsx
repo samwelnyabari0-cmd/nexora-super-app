@@ -59,6 +59,7 @@ const nav = [
   { to: "/create", label: "Create", icon: PlusSquare },
   { to: "/videos", label: "Videos", icon: Video },
   { to: "/messages", label: "Messages", icon: MessageCircle },
+  { to: "/search", label: "Search", icon: Search },
   { to: "/profile", label: "Profile", icon: User },
   // NEXORA-native destinations remain available alongside the social experience.
   { to: "/match-center", label: "Arena", icon: Gamepad2 },
@@ -78,7 +79,7 @@ const nav = [
   { to: "/help", label: "Help", icon: HelpCircle },
 ] as const;
 
-export const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
+export const mobileNav = ["/", "/reels", "/create", "/videos", "/messages", "/search", "/profile"] as const;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -642,6 +643,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             LIVE
           </Link>
           <Link
+            to="/search"
+            className="grid h-9 w-9 place-items-center rounded-full hover:bg-muted sm:hidden"
+            aria-label="Search videos and creators"
+          >
+            <Search className="h-5 w-5" />
+          </Link>
+          <Link
             to="/ai"
             className="hidden h-9 w-9 place-items-center rounded-full hover:bg-muted sm:grid"
             aria-label="AI assistant"
@@ -677,7 +685,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ? "h-[calc(100dvh-70px)] overflow-hidden p-0"
                   : isHubMiniApp
                     ? "h-[calc(100dvh-56px-52px-env(safe-area-inset-bottom,0px))] overflow-hidden p-0 md:h-[calc(100dvh-56px)]"
-                    : (path === "/wallet" || path === "/explore")
+                    : (path === "/wallet" || path === "/explore" || path === "/search")
                       ? "h-[calc(100dvh-3.5rem)] overflow-hidden p-0"
                       : isProfileHub
                         ? "h-[100dvh] overflow-hidden p-0"
