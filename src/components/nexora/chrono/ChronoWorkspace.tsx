@@ -158,7 +158,7 @@ function supportsChrono4k(): boolean {
 export default function ChronoWorkspace() {
   const [dockTab, setDockTab] = useState<
     "media" | "clip" | "transform" | "color" | "mask" | "fx" | "save"
-  >("clip");
+  >("media");
   const [showAllTracks, setShowAllTracks] = useState(false);
   const { user, ready } = useSession();
   const navigate = useNavigate();
@@ -2582,19 +2582,46 @@ export default function ChronoWorkspace() {
         </div>
         <div className="chrono-dock-pane">
           {dockTab === "media" && (
-            <div className="chrono-dock-actions">
-              <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
-                <Upload className="mr-1 h-3.5 w-3.5" />
-                Import media
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => audioInput.current?.click()}>
-                <Music2 className="mr-1 h-3.5 w-3.5" />
-                Import audio
-              </Button>
-              <span className="chrono-dock-hint">
-                {project?.tracks.reduce((n, track) => n + track.clips.length, 0) ?? 0} clips in
-                project
-              </span>
+            <div className="chrono-media-library">
+              <div className="chrono-dock-actions">
+                <Button size="sm" variant="outline" onClick={() => fileInput.current?.click()}>
+                  <Upload className="mr-1 h-3.5 w-3.5" />
+                  Import media
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => audioInput.current?.click()}>
+                  <Music2 className="mr-1 h-3.5 w-3.5" />
+                  Import audio
+                </Button>
+                <span className="chrono-dock-hint">
+                  {mediaItems.length} items
+                </span>
+              </div>
+              <div className="chrono-media-strip" aria-label="Imported media">
+                {mediaItems.length ? mediaItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={selectedClipId === item.id ? "chrono-media-item is-selected" : "chrono-media-item"}
+                    onClick={() => setSelectedClipId(item.id)}
+                    title={item.name}
+                    aria-label={"Select " + item.name}
+                  >
+                    <span className="chrono-media-thumb">
+                      {item.type === "image" ? (
+                        <img src={item.src} alt="" />
+                      ) : item.type === "video" ? (
+                        <video src={item.src} muted playsInline preload="metadata" />
+                      ) : (
+                        <Music2 className="h-5 w-5 text-cyan-300" />
+                      )}
+                    </span>
+                    <span className="chrono-media-name">{item.name}</span>
+                    <span className="chrono-media-type">{item.type}</span>
+                  </button>
+                )) : (
+                  <span className="chrono-dock-hint">Your imported photos, videos and audio will appear here.</span>
+                )}
+              </div>
             </div>
           )}
           {dockTab === "clip" &&
@@ -2896,12 +2923,12 @@ export default function ChronoWorkspace() {
         .chrono-workspace-grid>section>div:nth-child(2){min-height:0;overflow:hidden;display:flex;flex-direction:column}
         .chrono-workspace-grid>section>div:nth-child(2)>div:last-child{min-height:0;flex:1}
         .chrono-workspace-grid>section>div:nth-child(3){height:116px;min-height:0;overflow:hidden}
-        .chrono-mobile-dock{min-height:104px;max-height:116px;border:1px solid rgba(148,175,255,.2);border-radius:14px;background:rgba(13,18,38,.96);padding:6px;display:grid;grid-template-rows:30px minmax(0,1fr);gap:5px;overflow:hidden}
+        .chrono-mobile-dock{min-height:148px;max-height:160px;border:1px solid rgba(148,175,255,.2);border-radius:14px;background:rgba(13,18,38,.96);padding:6px;display:grid;grid-template-rows:28px minmax(0,1fr);gap:5px;overflow:hidden}
         .chrono-dock-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.chrono-dock-tabs::-webkit-scrollbar{display:none}
         .chrono-dock-tab{flex:0 0 auto;padding:4px 10px;border:1px solid rgba(148,175,255,.18);border-radius:999px;color:#94a3b8;font-size:10px;font-weight:800}.chrono-dock-tab.is-active{color:#06121b;background:linear-gradient(90deg,#8b5cf6,#22d3ee);border-color:transparent}
-        .chrono-dock-pane{min-height:0;overflow:auto;display:flex;align-items:center}.chrono-dock-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;align-items:stretch}.chrono-dock-grid label{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:3px;padding:5px 7px;border:1px solid rgba(148,175,255,.14);border-radius:8px;background:rgba(7,12,26,.62);color:#a8b4c8;font-size:10px;line-height:1.15;text-transform:capitalize}.chrono-dock-grid input[type=range]{grid-column:1/-1;width:100%;min-width:0;height:16px;margin:0;accent-color:#22d3ee;touch-action:pan-y}.chrono-dock-grid input[type=number],.chrono-dock-grid select{min-width:0;width:100%;border:1px solid rgba(148,175,255,.2);border-radius:6px;background:#080d19;padding:4px;color:#eef2ff;font-size:10px}.chrono-dock-grid input[type=number],.chrono-dock-grid select{min-width:0;width:100%;border:1px solid rgba(148,175,255,.2);border-radius:6px;background:#080d19;padding:4px;color:#eef2ff;font-size:10px}.chrono-dock-check{display:flex!important;align-items:center}.chrono-dock-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.chrono-dock-hint{color:#94a3b8;font-size:10px}
+        .chrono-dock-pane{min-height:0;overflow:auto;display:block}.chrono-media-library{height:100%;min-height:0;display:grid;grid-template-rows:30px minmax(0,1fr);gap:5px}.chrono-media-strip{display:flex;align-items:stretch;gap:7px;min-height:0;overflow-x:auto;overflow-y:hidden;padding:1px 1px 4px;scrollbar-width:thin;overscroll-behavior-x:contain}.chrono-media-item{flex:0 0 76px;min-width:0;display:grid;grid-template-rows:44px 16px 12px;gap:2px;padding:4px;border:1px solid rgba(148,175,255,.16);border-radius:8px;background:rgba(7,12,26,.72);text-align:left;overflow:hidden}.chrono-media-item.is-selected{border-color:#22d3ee;background:rgba(34,211,238,.1)}.chrono-media-thumb{display:grid;place-items:center;min-width:0;overflow:hidden;border-radius:5px;background:#080d19}.chrono-media-thumb img,.chrono-media-thumb video{width:100%;height:100%;object-fit:cover}.chrono-media-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0;font-size:9px}.chrono-media-type{color:#7dd3fc;font-size:8px;text-transform:uppercase}.chrono-dock-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;align-items:stretch}.chrono-dock-grid label{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:3px;padding:5px 7px;border:1px solid rgba(148,175,255,.14);border-radius:8px;background:rgba(7,12,26,.62);color:#a8b4c8;font-size:10px;line-height:1.15;text-transform:capitalize}.chrono-dock-grid input[type=range]{grid-column:1/-1;width:100%;min-width:0;height:16px;margin:0;accent-color:#22d3ee;touch-action:pan-y}.chrono-dock-grid input[type=number],.chrono-dock-grid select{min-width:0;width:100%;border:1px solid rgba(148,175,255,.2);border-radius:6px;background:#080d19;padding:4px;color:#eef2ff;font-size:10px}.chrono-dock-grid input[type=number],.chrono-dock-grid select{min-width:0;width:100%;border:1px solid rgba(148,175,255,.2);border-radius:6px;background:#080d19;padding:4px;color:#eef2ff;font-size:10px}.chrono-dock-check{display:flex!important;align-items:center}.chrono-dock-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.chrono-dock-hint{color:#94a3b8;font-size:10px}
         @media(min-width:900px){.chrono-locked-studio{grid-template-rows:48px minmax(0,1fr);grid-template-columns:minmax(0,1fr)}.chrono-workspace-grid{grid-template-columns:220px minmax(0,1fr) 260px!important}.chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:block!important;min-height:0;overflow:auto}.chrono-workspace-grid>section{grid-template-rows:32px minmax(0,1fr) 132px}.chrono-mobile-dock{display:none}}
-        @media(max-height:700px){.chrono-locked-studio{gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}.chrono-workspace-grid>section{grid-template-rows:28px minmax(0,1fr) 102px}.chrono-editor-stage{grid-template-rows:30px minmax(150px,1fr) 40px minmax(104px,22dvh)!important}.chrono-timeline-card{max-height:22dvh}.chrono-timeline-scroll{max-height:calc(22dvh - 38px)}.chrono-workspace-grid>section>div:nth-child(3){height:102px}.chrono-mobile-dock{min-height:100px;max-height:108px;grid-template-rows:27px minmax(0,1fr)}}
+        @media(max-height:700px){.chrono-locked-studio{gap:4px;padding:4px 6px calc(4px + env(safe-area-inset-bottom))}.chrono-workspace-grid>section{grid-template-rows:28px minmax(0,1fr) 102px}.chrono-editor-stage{grid-template-rows:30px minmax(150px,1fr) 40px minmax(104px,22dvh)!important}.chrono-timeline-card{max-height:22dvh}.chrono-timeline-scroll{max-height:calc(22dvh - 38px)}.chrono-workspace-grid>section>div:nth-child(3){height:102px}.chrono-mobile-dock{min-height:138px;max-height:148px;grid-template-rows:27px minmax(0,1fr)}.chrono-media-library{grid-template-rows:27px minmax(0,1fr)}.chrono-media-item{grid-template-rows:38px 14px 10px}}
       `}</style>
     </main>
   );
