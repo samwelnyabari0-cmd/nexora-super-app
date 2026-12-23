@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { DemoBadge, Panel } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { fmtKES } from "@/features/core/data";
 import {
   allModules,
@@ -868,13 +869,13 @@ function Focus({ data, update }: { data: HubData; update: Update }) {
     if ("vibrate" in navigator) navigator.vibrate([120, 70, 120]);
   };
   const switchMode = (next: Mode) => { setRunning(false); setDeadline(null); setMode(next); setLeft((next === "custom" ? customMinutes : next === "break" && longBreak ? 15 : durations[next]) * 60); };
-  const finish = () => {
+  const finish = async () => {
     setRunning(false); setDeadline(null); setLeft(0); chime();
     if (mode !== "break") {
       const record = { id: newId(), completedAt: new Date().toISOString(), minutes: duration, mode: mode === "deep" ? "deep" as const : "focus" as const, taskId: task?.id, taskText: task?.text };
       update((d) => ({ ...d, focusMinutes: d.focusMinutes + duration, focusSessions: [record, ...d.focusSessions].slice(0, 500) }));
       toast.success(duration + " focus minutes saved to your Nexora account.");
-      if (task && window.confirm("Focus session complete. Mark " + task.text + " as done?")) update((d) => ({ ...d, tasks: d.tasks.map((item) => item.id === task.id ? { ...item, done: true } : item) }));
+      if (task && await confirm({ title: "Focus session complete", description: `Mark “${task.text}” as done?`, confirmLabel: "Mark as done" })) update((d) => ({ ...d, tasks: d.tasks.map((item) => item.id === task.id ? { ...item, done: true } : item) }));
       const isLongBreak = round >= 4; const nextRound = isLongBreak ? 1 : round + 1; setRound(nextRound); setLongBreak(isLongBreak); switchMode("break"); if (isLongBreak) setLeft(15 * 60);
     } else { setLongBreak(false); switchMode("focus"); }
   };
