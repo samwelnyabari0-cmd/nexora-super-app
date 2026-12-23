@@ -87,7 +87,7 @@ function SearchPage() {
           : <div className="grid grid-cols-3 auto-rows-[116px] gap-1 sm:auto-rows-[160px] sm:gap-1.5">
             {media.map((item, index) => {
               const isReel = item.content_type === "reel";
-              const preview = item.thumbnailSrc || item.mediaSrc;
+              const preview = item.thumbnailSrc || (item.media_type?.startsWith("video/") ? "" : item.mediaSrc);
               const tall = index % 7 === 1 || isReel;
               return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`} onPointerDown={() => { const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection; if (connection?.saveData || connection?.effectiveType === "2g" || connection?.effectiveType === "slow-2g") return; const loader = isReel ? loadReelUrl : loadVideoUrl; if (item.mediaSrc) preloadNexoraMedia([item]); else void loader(item).then((mediaSrc) => { if (mediaSrc) preloadNexoraMedia([{ ...item, mediaSrc }]); }); }}>
                 {preview ? <NexoraMediaThumbnail src={preview} cacheKey={`media-poster:${(preview || "").split("?")[0]}`} alt={item.caption || "NEXORA video"} fallbackLabel={item.caption || "NEXORA video"} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center p-2 text-center text-[10px] text-white/60">{item.caption || "NEXORA video"}</div>}
