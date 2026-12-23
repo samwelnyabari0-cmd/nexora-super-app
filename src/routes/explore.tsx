@@ -155,11 +155,13 @@ export function Explore() {
                 {recommendedPosts.length ? <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{recommendedPosts.slice(0, 6).map((post, index) => {
                   const image = post.thumbnailUrl || post.image || "";
                   const hook = (post.caption || "Discover what’s happening on Nexora").trim();
-                  const background = image ? "linear-gradient(0deg,rgba(2,6,23,.88),rgba(2,6,23,.10)),url(" + JSON.stringify(image) + ") center/cover" : gradients[index % gradients.length];
-                  return <Link key={post.id} to={post.kind === "short" ? "/reels" : "/videos"} search={{ post: post.id }} className="group relative flex h-[166px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/15 p-3 shadow-lg shadow-black/20 transition duration-200 hover:-translate-y-1 hover:border-cyan-200/50 sm:h-[190px]" style={{ background: background }}>
-                    <div className="flex items-start justify-between"><span className="rounded-md border border-white/20 bg-black/25 px-2 py-1 text-[8px] font-extrabold tracking-[.16em] text-white/90">{post.kind === "short" ? "REEL" : "VIDEO"}</span><span className="rounded-full bg-black/25 p-1.5 text-white/90"><Play className="h-3 w-3 fill-current" /></span></div>
-                    <p className="line-clamp-4 text-[13px] font-extrabold leading-snug text-white drop-shadow sm:text-sm">{hook}</p>
-                    <div className="flex items-center justify-between text-[10px] font-semibold text-white/90"><span className="flex items-center gap-1"><Heart className="h-3 w-3 fill-current text-rose-300" />{post.likes ?? 0}</span><span className="flex items-center gap-1">Watch <Play className="h-3 w-3 fill-current" /></span></div>
+                  const background = image ? "url(" + JSON.stringify(image) + ") center/cover" : gradients[index % gradients.length];
+                  return <Link key={post.id} to={post.kind === "short" ? "/reels" : "/videos"} search={{ post: post.id }} className="group relative isolate block h-[166px] min-w-0 overflow-hidden rounded-2xl border border-white/15 shadow-lg shadow-black/20 transition duration-200 hover:-translate-y-1 hover:border-cyan-200/50 sm:h-[190px]" style={{ background }}>
+                    <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between"><span className="rounded-md border border-white/20 bg-black/55 px-2 py-1 text-[8px] font-extrabold tracking-[.16em] text-white/95 backdrop-blur-sm">{post.kind === "short" ? "REEL" : "VIDEO"}</span><span className="rounded-full border border-white/15 bg-black/55 p-1.5 text-white/95 backdrop-blur-sm"><Play className="h-3 w-3 fill-current" /></span></div>
+                    <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 bg-gradient-to-t from-[rgba(11,10,18,0.92)] via-[rgba(11,10,18,0.72)] to-transparent px-3 pb-3 pt-10">
+                      <p className="line-clamp-2 text-[12px] font-extrabold leading-snug text-white drop-shadow sm:text-[13px]">{hook}</p>
+                      <div className="flex items-center justify-between text-[10px] font-semibold text-white/95"><span className="flex items-center gap-1"><Heart className="h-3 w-3 fill-current text-rose-300" />{post.likes ?? 0}</span><span className="flex items-center gap-1">Watch <Play className="h-3 w-3 fill-current" /></span></div>
+                    </div>
                   </Link>;
                 })}</div> : <p className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-4 text-xs text-slate-400">Your recommendations will improve as you watch and interact with content.</p>}
               </section>}
