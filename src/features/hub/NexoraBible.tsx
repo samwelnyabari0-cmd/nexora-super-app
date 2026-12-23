@@ -193,7 +193,7 @@ export function NexoraBible({ syncState = "device" }: { syncState?: string }) {
   };
 
   return (
-    <section data-testid="nexora-bible" data-theme={state.theme} className="nx-bible-reader relative flex h-[calc(100dvh-var(--app-header-h,0px))] min-h-[360px] w-full min-w-0 flex-col overflow-hidden rounded-none border-0 bg-[#060711] text-slate-100 shadow-none" style={{ backgroundImage: "radial-gradient(circle at 12% 4%, color-mix(in srgb, var(--bible-violet, #8b5cf6) 20%, transparent), transparent 42%), radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--bible-cyan, #22d3ee) 16%, transparent), transparent 40%)" }}>
+    <section data-testid="nexora-bible" data-theme={state.theme} className="nx-bible-reader relative flex h-full min-h-[360px] w-full min-w-0 flex-col overflow-hidden rounded-none border-0 bg-[#060711] text-slate-100 shadow-none" style={{ backgroundImage: "radial-gradient(circle at 12% 4%, color-mix(in srgb, var(--bible-violet, #8b5cf6) 20%, transparent), transparent 42%), radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--bible-cyan, #22d3ee) 16%, transparent), transparent 40%)" }}>
       <div aria-hidden="true" className="pointer-events-none absolute left-2 top-2 h-4 w-4 border-l border-t border-[var(--bible-cyan)]/60" />
       <div aria-hidden="true" className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r border-t border-[var(--bible-cyan)]/60" />
       <header data-testid="bible-compact-header" className="relative z-30 flex min-w-0 shrink-0 items-center gap-2 border-b border-white/10 bg-[rgba(7,11,24,0.98)] px-2 py-1.5">
