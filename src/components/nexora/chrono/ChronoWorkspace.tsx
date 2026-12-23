@@ -179,6 +179,9 @@ export default function ChronoWorkspace() {
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
+  const [splitCompare, setSplitCompare] = useState(false);
+  const [compareTime, setCompareTime] = useState(0);
+  const compareVideoRef = useRef<HTMLVideoElement | null>(null);
   const [showSafeGuides, setShowSafeGuides] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -349,6 +352,17 @@ export default function ChronoWorkspace() {
     },
     [],
   );
+
+  useEffect(() => {
+    const compareVideo = compareVideoRef.current;
+    if (!compareVideo || selectedClip?.type !== "video" || !splitCompare) return;
+    if (Number.isFinite(compareVideo.duration) && Math.abs(compareVideo.currentTime - compareTime) > 0.18) {
+      try { compareVideo.currentTime = compareTime; } catch { /* metadata may still be loading */ }
+    }
+    compareVideo.playbackRate = selectedClip.speed ?? 1;
+    if (playing) void compareVideo.play().catch(() => undefined);
+    else compareVideo.pause();
+  }, [compareTime, playing, splitCompare, selectedClip?.id, selectedClip?.type, selectedClip?.speed]);
 
   useEffect(() => {
     const video = previewVideoRef.current;
@@ -1387,7 +1401,22 @@ export default function ChronoWorkspace() {
               </Button>
             </div>
           </div>
-          <div className="chrono-monitor relative flex min-h-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#03050a] p-2">
+          <div className={"chrono-monitor relative flex min-h-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#03050a] p-2 " + (splitCompare ? "chrono-monitor-split" : "")}>
+            <div className="absolute left-2 top-2 z-20 flex items-center gap-1">
+              <label className="rounded border border-white/15 bg-black/75 px-1.5 py-1 text-[9px] text-slate-200">Ratio
+                <select aria-label="Preview aspect ratio" value={selectedClip?.aspectRatio ?? "9:16"} disabled={!selectedClip} onChange={(event) => selectedClip && updateClip(selectedClip.id, { aspectRatio: event.target.value })} className="ml-1 max-w-[76px] bg-transparent text-cyan-100 outline-none">
+                  <option value="9:16">9:16</option><option value="4:5">4:5</option><option value="1:1">1:1</option><option value="16:9">16:9</option>
+                </select>
+              </label>
+              <Button type="button" size="sm" variant={splitCompare ? "default" : "outline"} className="h-7 border-cyan-300/30 bg-black/70 px-2 text-[9px] text-cyan-100" aria-pressed={splitCompare} onClick={() => { setSplitCompare((value) => !value); setCompareOriginal(false); }}> {splitCompare ? "Split A/B on" : "Split A/B"} </Button>
+            </div>
+            {splitCompare && selectedClip && (
+              <div className="chrono-compare-pane chrono-compare-original" style={{ aspectRatio: (selectedClip.aspectRatio ?? "9:16").replace(":", " / ") }}>
+                <span className="chrono-compare-label">A · ORIGINAL</span>
+                {selectedClip.type === "image" || (selectedClip.type === "overlay" && selectedClip.src) ? <img src={selectedClip.src} alt="Original preview" /> : selectedClip.type === "video" ? <video ref={compareVideoRef} src={selectedClip.src} muted playsInline preload="metadata" onLoadedMetadata={(event) => { const offset = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start)); event.currentTarget.currentTime = selectedClip.trim.start + offset * (selectedClip.speed ?? 1); setCompareTime(event.currentTarget.currentTime); }} /> : selectedClip.type === "text" ? <span>{selectedClip.text}</span> : selectedClip.type === "overlay" && selectedClip.shape ? <span className="chrono-compare-shape" style={{ background: selectedClip.color ?? "#22d3ee", borderRadius: selectedClip.shape === "circle" ? "50%" : 0 }} /> : <span className="text-[10px] text-slate-400">{selectedClip.name}</span>}
+              </div>
+            )}
+            <div className="chrono-preview-pane" style={{ aspectRatio: (selectedClip?.aspectRatio ?? "9:16").replace(":", " / ") }}>
             <div className="absolute right-2 top-2 z-20 flex items-center gap-1">
               <Button type="button" size="sm" variant={compareOriginal ? "default" : "outline"} className="h-7 border-cyan-300/30 bg-black/70 px-2 text-[9px] text-cyan-100 hover:bg-cyan-950" aria-pressed={compareOriginal} onClick={() => setCompareOriginal((value) => !value)}>
                 {compareOriginal ? "A · Original" : "B · Edited"}
@@ -1498,6 +1527,7 @@ export default function ChronoWorkspace() {
                 ref={previewVideoRef}
                 src={selectedClip.src}
                 controls
+                onTimeUpdate={(event) => setCompareTime(event.currentTarget.currentTime)}
                 onLoadedMetadata={(event) => {
                   event.currentTarget.playbackRate = selectedClip.speed ?? 1;
                   const offset = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
@@ -1533,6 +1563,7 @@ export default function ChronoWorkspace() {
                 </p>
               </div>
             )}
+            </div>
             {selectedClip && (
               <div className="absolute bottom-3 left-3 rounded bg-black/60 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100">
                 {selectedClip.type} · {selectedClip.filter}
@@ -2980,6 +3011,7 @@ export default function ChronoWorkspace() {
         .chrono-workspace-grid{width:100%;height:100%;min-height:0;overflow:hidden;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);gap:6px;padding:0!important}
         .chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:none!important}
         .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;overflow:hidden}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{min-width:0;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
+        .chrono-preview-pane{height:100%;max-height:100%;max-width:100%;min-width:0;min-height:0;flex:1 1 0;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background:#03050a;border:1px solid rgba(148,175,255,.14);border-radius:8px;padding:5px}.chrono-preview-pane>img,.chrono-preview-pane>video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-monitor-split{gap:6px}.chrono-monitor-split .chrono-preview-pane{flex:1 1 50%;width:50%;height:auto}.chrono-compare-pane{height:100%;max-height:100%;max-width:50%;min-width:0;flex:1 1 50%;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px solid rgba(34,211,238,.35);border-radius:8px;background:#03050a;padding:5px}.chrono-compare-pane img,.chrono-compare-pane video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-compare-pane>span:not(.chrono-compare-label){color:#fff;font-size:12px;text-align:center}.chrono-compare-label{position:absolute;top:5px;left:5px;z-index:2;border-radius:4px;background:rgba(0,0,0,.75);padding:3px 5px;color:#a5f3fc;font-size:8px;font-weight:800;letter-spacing:.08em}.chrono-compare-shape{width:48%;aspect-ratio:1}.chrono-preview-pane:has(video),.chrono-preview-pane:has(img){overflow:hidden}
         .chrono-workspace-grid>section>div:first-child{height:32px;min-height:32px;overflow:hidden}
         .chrono-workspace-grid>section>div:nth-child(2){min-height:0;overflow:hidden;display:flex;flex-direction:column}
         .chrono-workspace-grid>section>div:nth-child(2)>div:last-child{min-height:0;flex:1}
