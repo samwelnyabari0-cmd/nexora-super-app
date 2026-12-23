@@ -51,7 +51,7 @@ export function SponsoredBoostReel() {
 
   if (!ad || !media || failed) return null;
   return (
-    <article ref={cardRef} data-reel-id={`sponsored:${ad.campaign_id}`} className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-[#09090d]">
+    <article ref={cardRef} data-reel-id={`sponsored:${ad.campaign_id}`} className="nexora-reel-page relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-[#09090d]">
       <video src={media} poster={poster || undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" onError={() => setFailed(true)} />
       <div className="pointer-events-none absolute left-4 top-20 flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-black/75 px-3 py-1.5 text-xs font-bold text-amber-200"><Megaphone className="h-3.5 w-3.5" /> Sponsored</div>
       <div className="absolute bottom-8 left-4 right-5 space-y-2 bg-gradient-to-t from-black/80 to-transparent pb-4 pt-10">
