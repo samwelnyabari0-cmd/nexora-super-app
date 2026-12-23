@@ -1291,7 +1291,15 @@ export default function ChronoWorkspace() {
       const stable = persistedProject(nextProject);
       window.localStorage.setItem("nexora-chrono-active:" + user.id, stable.id);
       await saveLocalChronoProject(stable);
-      const result = await syncChronoProject(stable);
+      let result = await syncChronoProject(stable);
+      if (result.status === "conflict") {
+        const retryProject = {
+          ...stable,
+          updatedAt: Math.max(Date.now(), result.conflict.remote.updatedAt + 1),
+        };
+        await saveLocalChronoProject(retryProject);
+        result = await syncChronoProject(retryProject);
+      }
       setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
       setNotice(
         result.status === "synced"
