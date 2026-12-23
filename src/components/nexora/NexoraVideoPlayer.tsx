@@ -135,7 +135,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
           }}
           onEnded={() => { if (sourceRef.current === videoUrl) { setEnded(true); onEnded?.(); } }}
           className={className} />
-        {posterUrl && <NexoraMediaThumbnail src={posterUrl} cacheKey={`video:${videoUrl}:poster`} alt="" fallbackLabel="Video poster" className={`pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover transition-opacity duration-150 ${firstFrameReady ? "opacity-0" : "opacity-100"}`} />}
+        {posterUrl && <NexoraMediaThumbnail src={posterUrl} cacheKey={`media-poster:${posterUrl.split("?")[0]}`} alt="" fallbackLabel="Video poster" className={`pointer-events-none absolute inset-0 z-[1] h-full w-full object-cover transition-opacity duration-150 ${firstFrameReady ? "opacity-0" : "opacity-100"}`} />}
 
         {failed && <div role="alert" className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/85 p-4 text-center text-white">
           <p className="text-sm font-semibold">This video couldn't be loaded.</p>
