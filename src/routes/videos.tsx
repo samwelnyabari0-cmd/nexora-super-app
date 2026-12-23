@@ -421,7 +421,7 @@ function Videos() {
   if (activeId && !active) return <div className="mx-auto max-w-5xl py-12"><button onClick={handleBackFromVideo} className="mb-5 inline-flex items-center gap-2 text-sm font-medium"><ArrowLeft className="h-4 w-4" /> Back to Videos</button><p className="text-sm text-muted-foreground">This video is unavailable or you do not have permission to view it.</p></div>;
 
   if (active) return (
-    <main className="fixed inset-0 z-[60] h-[100dvh] w-full overflow-y-auto bg-[#080a12] p-0 text-slate-100 shadow-none">
+    <main className="fixed inset-0 z-[60] h-[100dvh] w-full overflow-y-auto bg-background p-0 text-foreground shadow-none">
       <AutoCommuteDownloader userId={user?.id} likedIds={liked} items={items} triggerId={playingVideoId} contentType="video" loadMediaUrl={loadMediaUrl} />
       <header className="absolute inset-x-0 top-0 z-50 flex h-14 items-center justify-between gap-3 bg-gradient-to-b from-black/80 to-black/25 px-3 py-2.5 backdrop-blur-sm">
         <button onClick={handleBackFromVideo} className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-sm font-semibold text-slate-200 hover:border-cyan-400/50"><ArrowLeft className="h-4 w-4" /> Videos</button>
@@ -581,7 +581,7 @@ function Videos() {
     <main className="mx-auto max-w-[1600px] space-y-5">
       <div className={`grid gap-5 ${sidebarCollapsed ? "lg:grid-cols-[76px_minmax(0,1fr)]" : "lg:grid-cols-[220px_minmax(0,1fr)]"}`}>
         <aside aria-label="Video library navigation" className={`hidden lg:block ${sidebarCollapsed ? "w-16" : "w-full"}`}>
-          <div className="sticky top-20 space-y-2 rounded-2xl border bg-card p-2">
+          <div data-theme-surface className="sticky top-20 space-y-2 rounded-2xl border p-2">
             <button type="button" onClick={() => setSidebarCollapsed((value) => !value)} className="flex h-10 w-full items-center justify-center rounded-xl hover:bg-muted" aria-label={sidebarCollapsed ? "Expand video sidebar" : "Collapse video sidebar"}>{sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}</button>
             {([
               ["home", "Home", House], ["subscriptions", "Subscriptions", UsersRound],
@@ -605,7 +605,7 @@ function Videos() {
         {categories.map(({ label, icon: Icon }) => <button key={label} type="button" onClick={() => { void updateCategory(label); }} aria-pressed={category === label} className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${category === label ? "bg-foreground text-background" : "bg-muted hover:bg-muted/80"}`}><Icon className="h-4 w-4" />{label}</button>)}
         <Link to="/live" className="inline-flex shrink-0 items-center gap-2 rounded-full bg-muted px-4 py-2.5 text-sm font-semibold hover:bg-muted/80"><Radio className="h-4 w-4 text-red-500" /> Live</Link>
       </nav>}
-      {videoSection === "playlists" && <section className="space-y-3 rounded-2xl border bg-card p-4">
+      {videoSection === "playlists" && <section data-theme-surface className="space-y-3 rounded-2xl border p-4">
         <div><h2 className="font-bold">Your playlists</h2><p className="text-xs text-muted-foreground">Create collections of videos on this device.</p></div>
         <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); setVideoPlaylists((current) => createVideoPlaylist(current, playlistName)); setPlaylistName(""); }}>
           <input value={playlistName} onChange={(event) => setPlaylistName(event.target.value)} maxLength={60} placeholder="Playlist name" aria-label="New playlist name" className="min-w-0 flex-1 rounded-xl border bg-background px-3 py-2 text-sm" />
