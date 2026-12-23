@@ -6,6 +6,8 @@ const MAX_MEMORY_POSTERS = 80;
 const warmedImages = new Set<string>();
 const warmedVideos = new Map<string, HTMLVideoElement>();
 const MAX_WARM_VIDEOS = 2;
+const MAX_WARM_IMAGES = 160;
+const MAX_DISK_POSTERS = 200;
 
 function cacheRequest(key: string): Request {
   const safe = encodeURIComponent(key).replace(/%/g, "_");
@@ -33,6 +35,11 @@ async function loadCachedPoster(src: string, key: string): Promise<string | null
     const response = await fetch(src, { mode: "cors", credentials: "omit" });
     if (!response.ok || !response.type.match(/cors|basic|default/)) return null;
     await cache.put(request, response.clone());
+    const diskEntries = await cache.keys();
+    while (diskEntries.length > MAX_DISK_POSTERS) {
+      const oldest = diskEntries.shift();
+      if (oldest) await cache.delete(oldest);
+    }
     const objectUrl = URL.createObjectURL(await response.blob());
     remember(key, objectUrl);
     return objectUrl;
@@ -123,6 +130,11 @@ export function preloadNexoraMedia(items: Array<{ id: string; thumbnailSrc?: str
     const url = item.thumbnailSrc;
     if (!url || warmedImages.has(url)) return;
     warmedImages.add(url);
+    while (warmedImages.size > MAX_WARM_IMAGES) {
+      const oldest = warmedImages.values().next().value;
+      if (!oldest) break;
+      warmedImages.delete(oldest);
+    }
     const image = new Image();
     image.decoding = "async";
     image.src = url;
