@@ -10,6 +10,7 @@ export function shouldSkipBackgroundMediaPrefetch(connection?: MediaNetworkInfor
     connection?.saveData ||
     connection?.type === "cellular" ||
     connection?.effectiveType === "slow-2g" ||
-    connection?.effectiveType === "2g",
+    connection?.effectiveType === "2g" ||
+    connection?.effectiveType === "3g",
   );
 }
