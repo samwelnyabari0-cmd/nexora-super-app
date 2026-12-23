@@ -658,7 +658,7 @@ html[data-nx-theme] :is(
   --nx-text-primary: #F3F0FF;
   --nx-text-secondary: #A8A2C4;
   --nx-accent: #8B5CF6;
-  --nx-on-accent: #FFFFFF;
+  --nx-on-accent: #0B0A12;
   --background: var(--nx-bg-canvas);
   --foreground: var(--nx-text-primary);
   --card: var(--nx-bg-surface);
@@ -686,7 +686,7 @@ html[data-nx-theme] :is(
   --nx-text-primary: #F3F0FF;
   --nx-text-secondary: #A8A2C4;
   --nx-accent: #8B5CF6;
-  --nx-on-accent: #FFFFFF;
+  --nx-on-accent: #0B0A12;
 }
 :root[data-theme="highContrast"] {
   color-scheme: dark;
@@ -762,12 +762,6 @@ html[data-nx-theme] :is(
   border-color: var(--nx-border) !important;
 }
 .nx-theme-root [data-theme-surface] { border: 1px solid var(--nx-border); border-radius: 1rem; }
-:root[data-theme="light"] .nx-theme-root .bg-gradient-to-br,
-:root[data-theme="light"] .nx-theme-root .bg-gradient-to-r,
-:root[data-theme="highContrast"] .nx-theme-root .bg-gradient-to-br,
-:root[data-theme="highContrast"] .nx-theme-root .bg-gradient-to-r {
-  background-image: none !important;
-}
 :root[data-theme="light"] .nx-theme-root .text-white,
 :root[data-theme="light"] .nx-theme-root .text-slate-50,
 :root[data-theme="light"] .nx-theme-root .text-violet-100,
@@ -785,4 +779,29 @@ html[data-nx-theme] :is(
 :root[data-theme="light"] .nx-theme-root input::placeholder,
 :root[data-theme="light"] .nx-theme-root textarea::placeholder {
   color: var(--nx-text-secondary);
+}
+
+/* Keep text and controls paired with the semantic accent, including gradient CTAs. */
+.nx-theme-root button[class*="bg-gradient"],
+.nx-theme-root a[class*="bg-gradient"] { color: var(--nx-on-accent) !important; }
+.nx-theme-root [data-theme-surface] { background-image: none !important; }
+:root[data-theme="light"] .messages-theme-root,
+:root[data-theme="highContrast"] .messages-theme-root {
+  background: var(--nx-bg-canvas) !important;
+  color: var(--nx-text-primary) !important;
+}
+:root[data-theme="light"] .messages-theme-root [class*="bg-[#111b21]"],
+:root[data-theme="light"] .messages-theme-root [class*="bg-[#202c33]"],
+:root[data-theme="light"] .messages-theme-root [class*="bg-[#0b141a]"],
+:root[data-theme="highContrast"] .messages-theme-root [class*="bg-[#111b21]"],
+:root[data-theme="highContrast"] .messages-theme-root [class*="bg-[#202c33]"],
+:root[data-theme="highContrast"] .messages-theme-root [class*="bg-[#0b141a]"] {
+  background: var(--nx-bg-surface) !important;
+  color: var(--nx-text-primary) !important;
+  border-color: var(--nx-border) !important;
+}
+:root[data-theme="light"] .messages-theme-root [class*="text-[#e9edef]"],
+:root[data-theme="light"] .messages-theme-root [class*="text-[#f8fafc]"],
+:root[data-theme="highContrast"] .messages-theme-root [class*="text-[#e9edef]"] {
+  color: var(--nx-text-primary) !important;
 }
