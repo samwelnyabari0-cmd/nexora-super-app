@@ -29,6 +29,7 @@ export const Route = createFileRoute("/settings")({
   component: Settings,
 });
 
+type BooleanPreference = Exclude<keyof Preferences, "themeMode">;
 type Report = { target_id: string; reason: string; status: string; created_at?: string };
 type SettingGroupProps = { title: string; subtitle: string; icon: LucideIcon; tint: string; children: ReactNode; defaultOpen?: boolean };
 
@@ -162,9 +163,9 @@ function Settings() {
     if (error) { setter(previous); toast.error("Could not save your online status setting."); }
   }
 
-  function updatePreference(key: keyof Preferences, value: boolean) {
+  function updatePreference(key: BooleanPreference, value: boolean) {
     setPreferences((current) => {
-      const next = { ...current, [key]: value };
+      const next = { ...current, [key]: value, ...(key === "highContrast" ? { themeMode: value ? "highContrast" as ThemeMode : current.themeMode === "highContrast" ? "obsidian" as ThemeMode : current.themeMode } : {}) };
       if (user) void (async () => {
         const { data } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
         await (supabase as any).from("profiles").update({ settings: { ...(data?.settings ?? {}), ...next, dm_privacy: dmPrivacy } }).eq("id", user.id);
@@ -210,7 +211,7 @@ function Settings() {
   const reportDate = (value?: string) => value ? new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "Date unavailable";
   const openReports = savedReports.filter((report) => !["resolved", "closed", "reviewed", "actioned"].includes(report.status.toLowerCase())).length;
 
-  const preferenceGroups: { title: string; fields: { key: keyof Preferences; label: string; icon: LucideIcon; terms: string[] }[] }[] = [
+  const preferenceGroups: { title: string; fields: { key: BooleanPreference; label: string; icon: LucideIcon; terms: string[] }[] }[] = [
     { title: "Profile & visibility", fields: [{ key: "privateProfile", label: "Private profile", icon: LockKeyhole, terms: ["private", "profile", "visibility"] }] },
     { title: "Notifications", fields: [{ key: "activityNotices", label: "Activity notifications", icon: Bell, terms: ["notifications", "activity", "alerts"] }] },
     { title: "Accessibility & display", fields: [{ key: "largeText", label: "Larger text", icon: Accessibility, terms: ["accessibility", "text", "display"] }, { key: "reduceMotion", label: "Reduce motion", icon: Eye, terms: ["motion", "animation", "accessibility"] }, { key: "highContrast", label: "Higher contrast", icon: Settings2, terms: ["contrast", "accessibility", "display"] }] },
