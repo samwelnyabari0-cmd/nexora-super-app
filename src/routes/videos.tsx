@@ -186,6 +186,15 @@ function Videos() {
   }, [activeId, itemsById, loadMediaUrl]);
 
   useEffect(() => {
+    if (!activeId) return;
+    const index = items.findIndex((item) => item.id === activeId);
+    if (index < 0) return;
+    items.slice(index + 1, index + 3).forEach((item) => {
+      if (!item.mediaSrc) void loadMediaUrl(item);
+    });
+  }, [activeId, items, loadMediaUrl]);
+
+  useEffect(() => {
     let mounted = true;
     if (!user?.id) return;
     void Promise.all([
