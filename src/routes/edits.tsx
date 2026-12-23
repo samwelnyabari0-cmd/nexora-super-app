@@ -23,6 +23,10 @@ type Clip = {
   assetUrl?: string; assetKind?: "video" | "image" | "audio";
   brightness?: number; contrast?: number; saturation?: number; volume?: number;
   text?: string; scale?: number; rotation?: number; assetKey?: string;
+  effect?: "none" | "mono" | "sepia" | "blur" | "vivid";
+  mask?: "none" | "circle" | "diamond" | "rounded";
+  motion?: "none" | "zoom-in" | "zoom-out" | "rotate";
+  transition?: "none" | "fade" | "flash";
 };
 type Slide = { id: string; title: string; note: string };
 
@@ -230,7 +234,33 @@ function EditsMiniApp() {
       const canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
       const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Canvas rendering is unavailable.");
       const stream = canvas.captureStream(30);
-      const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      const audioContext = new AudioContext();
+      const audioDestination = audioContext.createMediaStreamDestination();
+      stream.addTrack(audioDestination.stream.getAudioTracks()[0]);
+      const audioSources: AudioBufferSourceNode[] = [];
+      try {
+        const audioClips = clips.filter((item) => item.track === "audio" && item.assetUrl);
+        for (const audioClip of audioClips) {
+          const response = await fetch(audioClip.assetUrl!);
+          const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
+          const source = audioContext.createBufferSource();
+          const gain = audioContext.createGain();
+          source.buffer = buffer;
+          gain.gain.value = Math.max(0, Math.min(1, audioClip.volume ?? 0.85));
+          source.connect(gain).connect(audioDestination);
+          const offset = Math.max(0, audioClip.start);
+          const available = Math.max(0, Math.min(audioClip.duration, buffer.duration));
+          if (available > 0) { source.start(audioContext.currentTime + 0.12, 0, available); audioSources.push(source); }
+          void offset;
+        }
+      } catch (audioError) {
+        await audioContext.close();
+        stream.getTracks().forEach((track) => track.stop());
+        throw new Error("Could not decode one of the timeline audio clips. Try WAV, MP3 or AAC.");
+      }
+      const mimeCandidates = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp9", "video/webm"];
+      const mime = mimeCandidates.find((candidate) => MediaRecorder.isTypeSupported(candidate));
+      if (!mime) { await audioContext.close(); stream.getTracks().forEach((track) => track.stop()); throw new Error("This browser has no supported MP4 or WebM recording format."); }
       const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
       const chunks: Blob[] = []; recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
       const done = new Promise<Blob>((resolve, reject) => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); recorder.onerror = () => reject(new Error("The browser stopped the render unexpectedly.")); });
@@ -248,15 +278,25 @@ function EditsMiniApp() {
           const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
           const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
           ctx.save(); ctx.fillStyle = "#05040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.filter = "brightness(" + (fx?.brightness ?? 1) + ") contrast(" + (fx?.contrast ?? 1) + ") saturate(" + (fx?.saturation ?? 1) + ")";
+          const effect = clip?.effect ?? "none";
+          const effectFilter = effect === "mono" ? " grayscale(1)" : effect === "sepia" ? " sepia(1)" : effect === "blur" ? " blur(5px)" : effect === "vivid" ? " saturate(1.7)" : "";
+          ctx.filter = "brightness(" + (fx?.brightness ?? 1) + ") contrast(" + (fx?.contrast ?? 1) + ") saturate(" + (fx?.saturation ?? 1) + ")" + effectFilter;
           const source = clip ? sources.get(clip.id) : undefined;
           if (source) {
             const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
             const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
             if (sw > 0 && sh > 0) {
               if (source instanceof HTMLVideoElement) { const local = Math.max(0, time - clip!.start); if (Math.abs(source.currentTime - local) > 0.3 && local < (source.duration || local + 1)) source.currentTime = local; if (source.paused) void source.play().catch(() => undefined); }
-              const fit = Math.min(canvas.width / sw, canvas.height / sh) * (clip?.scale ?? 1);
-              ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate((clip?.rotation ?? 0) * Math.PI / 180);
+              const progress = clip ? Math.max(0, Math.min(1, (time - clip.start) / Math.max(0.25, clip.duration))) : 0;
+              const motionScale = clip?.motion === "zoom-in" ? 1 + progress * 0.35 : clip?.motion === "zoom-out" ? 1.35 - progress * 0.35 : 1;
+              const motionRotation = clip?.motion === "rotate" ? progress * 360 : 0;
+              const fit = Math.min(canvas.width / sw, canvas.height / sh) * (clip?.scale ?? 1) * motionScale;
+              const fade = clip?.transition === "fade" ? Math.min(1, progress / 0.6) : clip?.transition === "flash" && progress < 0.12 ? 0.35 : 1;
+              ctx.globalAlpha = fade;
+              ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(((clip?.rotation ?? 0) + motionRotation) * Math.PI / 180);
+              if (clip?.mask === "circle") { ctx.beginPath(); ctx.arc(0, 0, Math.min(canvas.width, canvas.height) * 0.48, 0, Math.PI * 2); ctx.clip(); }
+              else if (clip?.mask === "diamond") { ctx.beginPath(); ctx.moveTo(0, -canvas.height * 0.48); ctx.lineTo(canvas.width * 0.48, 0); ctx.lineTo(0, canvas.height * 0.48); ctx.lineTo(-canvas.width * 0.48, 0); ctx.closePath(); ctx.clip(); }
+              else if (clip?.mask === "rounded") { const w = canvas.width * 0.92, h = canvas.height * 0.92; ctx.beginPath(); ctx.roundRect(-w/2, -h/2, w, h, 70); ctx.clip(); }
               ctx.drawImage(source, -sw * fit / 2, -sh * fit / 2, sw * fit, sh * fit);
             }
           }
@@ -266,9 +306,12 @@ function EditsMiniApp() {
         }; requestAnimationFrame(draw);
       });
       recorder.stop(); const blob = await done; const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a"); anchor.href = url; anchor.download = "nexora-edits-render.webm"; anchor.click();
+      const extension = mime.startsWith("video/mp4") ? "mp4" : "webm";
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = `nexora-edits-render.${extension}`; anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 5000); stream.getTracks().forEach((track) => track.stop());
-      toast.success("Rendered video exported as WebM.");
+      await Promise.all(audioSources.map((source) => new Promise<void>((resolve) => { source.onended = () => resolve(); source.stop(); } )).map((task) => task.catch(() => undefined)));
+      await audioContext.close();
+      toast.success(`Rendered video exported as ${extension.toUpperCase()} with timeline audio.`);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Video render failed."); }
     finally { setExporting(false); }
   };
@@ -367,11 +410,11 @@ function EditsMiniApp() {
           <aside className="min-w-0 rounded-2xl border border-violet-300/15 bg-[#110c21] p-3">
             <div className="mb-3 flex flex-wrap gap-1">{([{ id: "transform", label: "Transform" }, { id: "color", label: "Color" }, { id: "caption", label: "Captions" }, { id: "audio", label: "Audio" }] as const).map((item) => <button key={item.id} onClick={() => setAdjustTab(item.id)} className={`rounded-lg border px-2.5 py-2 text-[10px] font-bold ${adjustTab === item.id ? "border-cyan-300/40 bg-cyan-400/10 text-white" : "border-white/10 text-slate-500"}`}>{item.label}</button>)}</div>
             <div className="mb-3 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><p className="text-[9px] font-bold uppercase tracking-widest text-slate-500">Selected clip</p><p className="mt-1 truncate text-xs font-extrabold">{selected?.title ?? "Nothing selected"}</p><p className="mt-1 text-[9px] text-slate-500">{selected ? `${selected.track} · ${selected.start.toFixed(1)}s · ${selected.duration.toFixed(1)}s` : "Choose a clip in the timeline."}</p></div>
-            {adjustTab === "transform" && <div className="space-y-4">{(["scale", "rotation"] as const).map((key) => <label key={key} className="block text-[10px] text-slate-400"><span className="mb-1 flex justify-between font-bold"><span>{key === "scale" ? "Scale" : "Rotation"}</span><span>{key === "scale" ? (selected?.scale ?? 1).toFixed(2) + "×" : (selected?.rotation ?? 0) + "°"}</span></span><input disabled={!selected || selected.track !== "video"} type="range" min={key === "scale" ? 0.5 : -180} max={key === "scale" ? 2 : 180} step={key === "scale" ? 0.01 : 1} value={selected?.[key] ?? (key === "scale" ? 1 : 0)} onChange={(event) => selected && updateClip(selected.id, { [key]: Number(event.target.value) })} className="w-full accent-cyan-400" /></label>)}</div>}
+            {adjustTab === "transform" && <div className="space-y-4">{(["scale", "rotation"] as const).map((key) => <label key={key} className="block text-[10px] text-slate-400"><span className="mb-1 flex justify-between font-bold"><span>{key === "scale" ? "Scale" : "Rotation"}</span><span>{key === "scale" ? (selected?.scale ?? 1).toFixed(2) + "×" : (selected?.rotation ?? 0) + "°"}</span></span><input disabled={!selected || selected.track !== "video"} type="range" min={key === "scale" ? 0.5 : -180} max={key === "scale" ? 2 : 180} step={key === "scale" ? 0.01 : 1} value={selected?.[key] ?? (key === "scale" ? 1 : 0)} onChange={(event) => selected && updateClip(selected.id, { [key]: Number(event.target.value) })} className="w-full accent-cyan-400" /></label>)}<label className="block text-[10px] text-slate-400">Motion keyframe<select disabled={!selected || selected.track !== "video"} value={selected?.motion ?? "none"} onChange={(event) => selected && updateClip(selected.id, { motion: event.target.value as Clip["motion"] })} className="mt-1 w-full rounded-lg border border-white/10 bg-[#090611] p-2"><option value="none">None</option><option value="zoom-in">Animated zoom in</option><option value="zoom-out">Animated zoom out</option><option value="rotate">Animated rotation</option></select></label><label className="block text-[10px] text-slate-400">Clip transition<select disabled={!selected || selected.track !== "video"} value={selected?.transition ?? "none"} onChange={(event) => selected && updateClip(selected.id, { transition: event.target.value as Clip["transition"] })} className="mt-1 w-full rounded-lg border border-white/10 bg-[#090611] p-2"><option value="none">None</option><option value="fade">Fade in</option><option value="flash">Flash in</option></select></label><label className="block text-[10px] text-slate-400">Mask shape<select disabled={!selected || selected.track !== "video"} value={selected?.mask ?? "none"} onChange={(event) => selected && updateClip(selected.id, { mask: event.target.value as Clip["mask"] })} className="mt-1 w-full rounded-lg border border-white/10 bg-[#090611] p-2"><option value="none">None</option><option value="circle">Circle</option><option value="diamond">Diamond</option><option value="rounded">Rounded rectangle</option></select></label><label className="block text-[10px] text-slate-400">Visual effect<select disabled={!selected || selected.track !== "video"} value={selected?.effect ?? "none"} onChange={(event) => selected && updateClip(selected.id, { effect: event.target.value as Clip["effect"] })} className="mt-1 w-full rounded-lg border border-white/10 bg-[#090611] p-2"><option value="none">Original</option><option value="mono">Black & white</option><option value="sepia">Sepia</option><option value="blur">Soft blur</option><option value="vivid">Vivid</option></select></label></div>}
             {adjustTab === "color" && <div className="space-y-4">{([{ key: "brightness", label: "Brightness" }, { key: "contrast", label: "Contrast" }, { key: "saturation", label: "Saturation" }] as const).map(({ key, label }) => <label key={key} className="block text-[10px] text-slate-400"><span className="mb-1 flex justify-between font-bold"><span>{label}</span><span>{Math.round((selected?.[key] ?? 1) * 100)}%</span></span><input disabled={!selected || selected.track !== "adjustment"} type="range" min="0" max="2" step="0.01" value={selected?.[key] ?? 1} onChange={(event) => selected && updateClip(selected.id, { [key]: Number(event.target.value) })} className="w-full accent-cyan-400" /></label>)}<button className={button} onClick={() => { const clip: Clip = { id: uid(), track: "adjustment", title: "Color adjustment", start: playhead, duration: 8, brightness: 1, contrast: 1, saturation: 1 }; setClips((current) => [...current, clip]); setSelectedId(clip.id); }}>Add adjustment layer</button></div>}
             {adjustTab === "caption" && <div className="space-y-2"><label className="block text-[10px] font-bold text-slate-400">Caption text</label><textarea value={captionText} onChange={(event) => setCaptionText(event.target.value)} rows={3} className="w-full rounded-xl border border-white/10 bg-black/20 p-3 text-xs outline-none focus:border-cyan-300/40" /><button className={primary} onClick={addCaption}><Captions className="h-3.5 w-3.5" /> Add caption to timeline</button></div>}
             {adjustTab === "audio" && <div className="space-y-3"><p className="text-[10px] text-slate-400">Import an audio file to create an audio track. Select an audio clip to adjust its volume.</p><label className="block text-[10px] text-slate-400">Volume · {Math.round((selected?.volume ?? 0.85) * 100)}%<input disabled={!selected || selected.track !== "audio"} type="range" min="0" max="1" step="0.01" value={selected?.volume ?? 0.85} onChange={(event) => selected && updateClip(selected.id, { volume: Number(event.target.value) })} className="mt-2 w-full accent-cyan-400" /></label><button className={button} onClick={() => fileRef.current?.click()}><AudioLines className="h-3.5 w-3.5" /> Import audio</button></div>}
-            <div className="mt-5 border-t border-white/[0.08] pt-3"><p className="text-[9px] text-slate-500">{savedAt ? `Saved locally at ${savedAt}` : "Draft changes are held in this editor until saved."}</p><p className="mt-2 text-[9px] leading-relaxed text-slate-600">Imported media is stored in this browser using IndexedDB. Rendered video exports as WebM; project JSON is a separate metadata backup.</p></div>
+            <div className="mt-5 border-t border-white/[0.08] pt-3"><p className="text-[9px] text-slate-500">{savedAt ? `Saved locally at ${savedAt}` : "Draft changes are held in this editor until saved."}</p><p className="mt-2 text-[9px] leading-relaxed text-slate-600">Imported media is stored in this browser using IndexedDB. Rendered video mixes timeline audio and chooses MP4 when the browser supports it, otherwise WebM. Effects, masks and motion presets are rendered into the video.</p></div>
           </aside>
         </div>}
 
