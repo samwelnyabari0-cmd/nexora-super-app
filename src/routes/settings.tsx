@@ -34,7 +34,7 @@ type SettingGroupProps = { title: string; subtitle: string; icon: LucideIcon; ti
 
 function SettingGroup({ title, subtitle, icon: Icon, tint, children, defaultOpen = false }: SettingGroupProps) {
   return (
-    <details open={defaultOpen} className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#14141D]/90 shadow-sm">
+    <details open={defaultOpen} data-theme-surface className="group overflow-hidden rounded-2xl border shadow-sm">
       <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
         <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tint}`}><Icon className="h-5 w-5" /></span>
         <span className="min-w-0 flex-1">
@@ -232,7 +232,7 @@ function Settings() {
           <PageHeader title="Accounts Center & Settings" subtitle={user ? "Your profile, account controls and app experience" : "Sign in to sync your settings"} />
           {user && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300"><Check className="h-3 w-3" /> Synced</span>}
         </div>
-        <label className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-white/[0.08] bg-[#14141D] px-3 focus-within:border-violet-400/60">
+        <label data-theme-surface className="mt-2 flex h-11 items-center gap-2 rounded-xl border px-3 focus-within:border-violet-400/60">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search settings, privacy, wallet, or tools…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" aria-label="Search settings" />
           {searchQuery && <button type="button" onClick={() => setSearchQuery("")} className="text-xs text-violet-300">Clear</button>}
@@ -240,7 +240,7 @@ function Settings() {
       </div>
 
       {!normalizedQuery && (user ? (
-        <div className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-[#14141D] p-4">
+        <div data-theme-surface className="flex items-center gap-3 rounded-2xl border p-4">
           <Avatar name={shownName} src={profileAvatarUrl} size={48} storyUserId={user?.id} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{shownName}</p>
@@ -250,7 +250,7 @@ function Settings() {
           <Button type="button" size="icon" variant="ghost" className="h-9 w-9 rounded-full" aria-label="Share profile" onClick={() => void shareProfile()}><Share2 className="h-4 w-4" /></Button>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-[#14141D] p-4">
+        <div data-theme-surface className="flex items-center justify-between gap-3 rounded-2xl border p-4">
           <div><p className="text-sm font-semibold">Sign in to sync settings</p><p className="text-xs text-muted-foreground">Wallet, preferences and profile</p></div>
           <Button asChild size="sm"><Link to="/auth">Sign in</Link></Button>
         </div>
@@ -276,7 +276,7 @@ function Settings() {
           <p className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Profile & visibility</p>
           <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Eye className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Show online status</span><span className="text-xs text-muted-foreground">Let connections see when you're online</span></span><span className="text-xs text-muted-foreground">{showOnlineStatus ? "On" : "Off"}</span><Switch aria-label="Show Online Status" checked={showOnlineStatus} onCheckedChange={(value) => void updatePresenceSetting("show_online", value)} /></div>
           <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Clock3 className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Show last seen</span><span className="text-xs text-muted-foreground">Control your last active time visibility</span></span><span className="text-xs text-muted-foreground">{showLastSeen ? "On" : "Off"}</span><Switch aria-label="Show Last Seen" checked={showLastSeen} onCheckedChange={(value) => void updatePresenceSetting("show_last_seen", value)} /></div>
-          <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><MessageCircle className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Who can message you</span><span className="text-xs text-muted-foreground">Others outside this group go to Requests</span></span><select aria-label="Who can message you" value={dmPrivacy} onChange={(event) => void updateDmPrivacy(event.target.value as "mutuals" | "followers" | "off")} className="max-w-[145px] rounded-lg border border-white/10 bg-[#0D0D14] px-2 py-2 text-xs"><option value="mutuals">Mutual followers</option><option value="followers">Followers</option><option value="off">No one</option></select></div>
+          <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><MessageCircle className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Who can message you</span><span className="text-xs text-muted-foreground">Others outside this group go to Requests</span></span><select aria-label="Who can message you" value={dmPrivacy} onChange={(event) => void updateDmPrivacy(event.target.value as "mutuals" | "followers" | "off")} className="max-w-[145px] rounded-lg border bg-background px-2 py-2 text-xs"><option value="mutuals">Mutual followers</option><option value="followers">Followers</option><option value="off">No one</option></select></div>
         </div>}
         {preferenceGroups[0].fields.filter((field) => hasMatch(field.label, ...field.terms)).map(({ key, label, icon: Icon }) => <div key={key} className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><Icon className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1 text-sm font-medium">{label}</span><span className="text-xs text-muted-foreground">{preferences[key] ? "On" : "Off"}</span><Switch aria-label={label} checked={preferences[key]} onCheckedChange={(value) => updatePreference(key, value)} /></div>)}
         <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300"><VolumeX className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Muted creators</span><span className="text-xs text-muted-foreground">Manage accounts you've muted</span></span><span className="text-xs text-muted-foreground">{muted.length} <ChevronRight className="ml-1 inline h-3 w-3" /></span></div>
@@ -318,7 +318,7 @@ function Settings() {
         {user && hasMatch("logout", "sign out", "session") && <Button variant="outline" className="my-2 w-full border-red-500/20 text-red-300 hover:bg-red-500/10" onClick={() => void logOut()}><LogOut className="mr-2 h-4 w-4" /> Log out</Button>}
       </SettingGroup>}
 
-      {normalizedQuery && !Object.values(visibleGroups).some(Boolean) && <div className="rounded-2xl border border-white/[0.07] bg-[#14141D] p-6 text-center"><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-2 text-sm font-medium">No matching settings</p><p className="mt-1 text-xs text-muted-foreground">Try a different keyword, such as privacy, wallet or contrast.</p></div>}
+      {normalizedQuery && !Object.values(visibleGroups).some(Boolean) && <div data-theme-surface className="rounded-2xl border p-6 text-center"><Search className="mx-auto h-6 w-6 text-muted-foreground" /><p className="mt-2 text-sm font-medium">No matching settings</p><p className="mt-1 text-xs text-muted-foreground">Try a different keyword, such as privacy, wallet or contrast.</p></div>}
       {copiedProfile && <p className="text-center text-xs text-emerald-300">Profile link copied</p>}
     </div>
   );
