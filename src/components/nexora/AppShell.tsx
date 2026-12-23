@@ -108,6 +108,113 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage", syncAppearance);
   }, []);
 
+  // Route all single-value HTML selects through one NEXORA picker surface.
+  // The original select remains authoritative; bubbling native events preserve React form state.
+  useEffect(() => {
+    let backdrop: HTMLDivElement | null = null;
+    let activeSelect: HTMLSelectElement | null = null;
+    let previousFocus: HTMLElement | null = null;
+    const closePicker = () => {
+      if (!backdrop) return;
+      backdrop.classList.remove("open");
+      activeSelect?.removeAttribute("data-nx-picker");
+      activeSelect = null;
+      document.body.style.overflow = "";
+      previousFocus?.focus();
+      previousFocus = null;
+    };
+    const openNexoraPicker = (select: HTMLSelectElement) => {
+      if (select.disabled || select.multiple || select.size > 1) return;
+      if (!backdrop) {
+        backdrop = document.createElement("div");
+        backdrop.id = "nxPickerBackdrop";
+        backdrop.className = "nx-picker-backdrop nx-theme";
+        const sheet = document.createElement("section");
+        sheet.className = "nx-picker-sheet nx-sheet";
+        sheet.setAttribute("role", "dialog");
+        sheet.setAttribute("aria-modal", "true");
+        const head = document.createElement("div");
+        head.className = "nx-picker-head";
+        const title = document.createElement("span");
+        title.id = "nxPickerTitle";
+        const close = document.createElement("button");
+        close.type = "button";
+        close.className = "nx-picker-close";
+        close.setAttribute("aria-label", "Close picker");
+        close.textContent = "✕";
+        const list = document.createElement("div");
+        list.id = "nxPickerList";
+        list.className = "nx-picker-list";
+        head.append(title, close);
+        sheet.append(head, list);
+        backdrop.append(sheet);
+        document.body.append(backdrop);
+        close.addEventListener("click", closePicker);
+        backdrop.addEventListener("click", (event) => { if (event.target === backdrop) closePicker(); });
+      }
+      activeSelect = select;
+      previousFocus = select;
+      select.setAttribute("data-nx-picker", "open");
+      const title = backdrop.querySelector<HTMLElement>("#nxPickerTitle");
+      const list = backdrop.querySelector<HTMLElement>("#nxPickerList");
+      if (!title || !list) return;
+      title.textContent = select.getAttribute("aria-label") || select.labels?.[0]?.textContent?.trim() || "Select an option";
+      list.replaceChildren();
+      Array.from(select.options).forEach((option) => {
+        if (option.hidden) return;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "nx-picker-opt";
+        button.disabled = option.disabled;
+        button.setAttribute("role", "option");
+        button.setAttribute("aria-selected", String(option.value === select.value));
+        if (option.value === select.value) button.classList.add("is-selected");
+        const label = document.createElement("span");
+        label.textContent = option.label || option.textContent || option.value;
+        const meta = document.createElement("span");
+        meta.className = "nx-picker-meta";
+        if (option.dataset.badge) meta.textContent = option.dataset.badge;
+        const radio = document.createElement("span");
+        radio.className = "nx-radio";
+        radio.setAttribute("aria-hidden", "true");
+        button.append(label, meta, radio);
+        button.addEventListener("click", () => {
+          if (!activeSelect) return;
+          activeSelect.value = option.value;
+          activeSelect.dispatchEvent(new Event("input", { bubbles: true }));
+          activeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          closePicker();
+        });
+        list.append(button);
+      });
+      document.body.style.overflow = "hidden";
+      backdrop.classList.add("open");
+      window.requestAnimationFrame(() => backdrop?.querySelector<HTMLButtonElement>(".nx-picker-opt:not(:disabled)")?.focus());
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const select = target.closest("select");
+      if (!(select instanceof HTMLSelectElement) || select.disabled || select.multiple || select.size > 1) return;
+      event.preventDefault();
+      openNexoraPicker(select);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && backdrop?.classList.contains("open")) { event.preventDefault(); closePicker(); return; }
+      const target = event.target;
+      if (!(target instanceof HTMLSelectElement) || target.disabled || target.multiple || target.size > 1) return;
+      if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") { event.preventDefault(); openNexoraPicker(target); }
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      backdrop?.remove();
+      document.body.style.overflow = "";
+    };
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     const dock = mobileDockRef.current;
@@ -404,7 +511,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const unread = conversations.reduce((a, c) => a + c.unread, 0);
 
   return (
-    <div className="min-h-screen md:pl-20 lg:pl-60">
+    <div className="nx-theme min-h-screen md:pl-20 lg:pl-60">
       {/* Desktop rail */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-20 flex-col border-r bg-sidebar px-3 py-5 md:flex lg:w-60">
         <Link to="/" className="mb-8 flex items-center gap-2 px-2" aria-label="NEXORA home">
