@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Film, Play, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
-import { NexoraMediaThumbnail, preloadNexoraMedia } from "@/components/nexora/NexoraMediaThumbnail";
+import { NexoraMediaThumbnail, preloadNexoraMedia, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";
 
 export type StrictFeedType = "post" | "reel" | "video" | "collab";
 export type StrictMediaItem = {
@@ -40,6 +40,7 @@ export type StrictMediaItem = {
   media_storage_key?: string | null;
   thumbnail_storage_provider?: "supabase" | "r2" | null;
   thumbnail_storage_key?: string | null;
+  poster_status?: "ready" | "missing";
   mediaSrc?: string;
   thumbnailSrc?: string;
 };
@@ -54,7 +55,14 @@ async function resolveStorageUrl(
   return resolvePostMediaAsset({ postId, asset, value, provider, storageKey, expiresIn: 3600 });
 }
 
-export function useStrictMediaItems(contentType: StrictFeedType, userId?: string, enabled = true) {
+export function useStrictMediaItems(
+  contentType: StrictFeedType,
+  userId?: string,
+  enabled = true,
+  options: { prefetchVideos?: boolean; preloadImages?: boolean } = {},
+) {
+  const prefetchVideos = options.prefetchVideos !== false;
+  const preloadImages = options.preloadImages !== false;
   const [items, setItems] = useState<StrictMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -160,6 +168,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
       const rows = (data ?? []) as StrictMediaItem[];
       const initialItems = rows.map((row) => ({
         ...row,
+        poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" as const : "missing" as const,
         mediaSrc: row.media_storage_provider !== "r2" && /^https?:\/\//i.test(row.media_url ?? "")
           ? row.media_url ?? undefined : undefined,
         thumbnailSrc: row.thumbnail_storage_provider !== "r2" && /^https?:\/\//i.test(row.thumbnail_url ?? "")
@@ -175,17 +184,17 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
           const thumbnailSrc = item.thumbnailSrc || (item.thumbnail_url || item.thumbnail_storage_key
             ? await resolveStorageUrl(item.thumbnail_url, item.id, "thumbnail", item.thumbnail_storage_provider, item.thumbnail_storage_key)
             : undefined);
-          const needsMediaFallback = !thumbnailSrc && (item.media_url || item.media_storage_key);
+          const needsMediaFallback = !thumbnailSrc && !item.media_type?.startsWith("video/") && (item.media_url || item.media_storage_key);
           const mediaSrc = item.mediaSrc || (needsMediaFallback
             ? await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key)
             : undefined);
-          return { id: item.id, thumbnailSrc, mediaSrc };
+          return { id: item.id, thumbnailSrc, mediaSrc, poster_status: thumbnailSrc ? "ready" as const : "missing" as const };
         }));
         if (!active) return;
         const byId = new Map(resolved.map((entry) => [entry.id, entry]));
         setItems((current) => current.map((item) => {
           const urls = byId.get(item.id);
-          return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc } : item;
+          return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc, poster_status: urls.poster_status } : item;
         }));
       }
     })().catch(() => {
@@ -252,13 +261,13 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
   }, []);
 
   useEffect(() => {
-    if (enabled && items.length) preloadNexoraMedia(items);
-  }, [enabled, items]);
+    if (enabled && preloadImages && items.length) {
+      preloadNexoraMedia(prefetchVideos ? items : items.map((item) => ({ ...item, mediaSrc: undefined })));
+    }
+  }, [enabled, items, prefetchVideos, preloadImages]);
 
   useEffect(() => {
-    if (!enabled || userId || !items.length) return;
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
+    if (!enabled || !prefetchVideos || userId || !items.length || shouldSkipBackgroundMediaPrefetch()) return;
     let active = true;
     const upcoming = items.filter((item) => item.media_type?.startsWith("video/")).slice(0, 2);
     void Promise.all(upcoming.map(async (item) => ({
@@ -268,7 +277,7 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
       if (active) preloadNexoraMedia(warmed);
     });
     return () => { active = false; };
-  }, [enabled, userId, items, loadMediaUrl]);
+  }, [enabled, prefetchVideos, userId, items, loadMediaUrl]);
 
   return { items, loading, error, refreshItemUrl, loadMediaUrl };
 }

@@ -850,18 +850,25 @@ const previewFilter =
             const pendingR2Keys: string[] = [];
             const uploadedStorageKeys: string[] = [];
             let generatedPoster: Awaited<ReturnType<typeof createMediaPoster>> | null = null;
-            if (cover || mediaFiles.length === 1 || mediaFiles[coverSlideIndex]?.type.startsWith("image/")) {
+            if (cover || mediaFiles.length === 1 || mediaFiles[coverSlideIndex]) {
               try {
                 const posterSource = cover
                   ? new File([cover], "selected-cover", { type: cover.type || "image/jpeg" })
                   : ((mediaFiles[coverSlideIndex] ?? mediaFiles[0]) as File);
-                generatedPoster = await createMediaPoster(posterSource, 960);
+                generatedPoster = await createMediaPoster(posterSource, 480);
                 if (generatedPoster) setDominantColor(generatedPoster.dominantColor);
               } catch (posterError) {
                 console.warn("Automatic poster generation skipped:", posterError);
               }
             }
             const posterBlob = generatedPoster?.blob ?? cover ?? null;
+            const selectedCoverFile = mediaFiles[coverSlideIndex] ?? mediaFiles[0];
+            if (selectedCoverFile?.type.startsWith("video/") && !posterBlob) {
+              setUploadProgress(null);
+              setUploadStatus("");
+              setError("NEXORA couldn't create a thumbnail from this video. Try a different video or choose a cover image, then publish again.");
+              return;
+            }
             if (mediaFiles.length) {
               // Keep single-file photos and videos together with their generated poster in R2.
               // Multi-file posts and unsupported image formats retain the existing Supabase Storage path.

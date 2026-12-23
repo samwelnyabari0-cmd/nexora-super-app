@@ -27,14 +27,23 @@ export function getDominantColorFromPixels(data: Uint8ClampedArray): string {
   return `#${hex(red)}${hex(green)}${hex(blue)}`;
 }
 
-function loadVideoFrame(
-  file: File,
-): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> {
+function loadVideoFrame(file: File): Promise<{
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  cleanup: () => void;
+}> {
   return new Promise((resolve, reject) => {
     const video = document.createElement("video");
     const url = URL.createObjectURL(file);
     let settled = false;
+    let timeout = 0;
     const cleanup = () => {
+      window.clearTimeout(timeout);
+      video.onloadedmetadata = null;
+      video.onloadeddata = null;
+      video.onseeked = null;
+      video.onerror = null;
       video.pause();
       video.removeAttribute("src");
       video.load();
@@ -44,36 +53,49 @@ function loadVideoFrame(
       if (settled) return;
       settled = true;
       cleanup();
-      reject(new Error("Could not read a frame from this video."));
+      reject(new Error("Could not decode a video frame for this thumbnail. Try another format."));
     };
-    video.preload = "metadata";
+    const finish = () => {
+      if (settled || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        return;
+      }
+      settled = true;
+      resolve({
+        source: video,
+        width: video.videoWidth,
+        height: video.videoHeight,
+        cleanup,
+      });
+    };
+    timeout = window.setTimeout(fail, 15000);
+    video.preload = "auto";
     video.muted = true;
     video.playsInline = true;
     video.onloadedmetadata = () => {
-      if (
-        !Number.isFinite(video.videoWidth) ||
-        !Number.isFinite(video.videoHeight) ||
-        !video.videoWidth ||
-        !video.videoHeight
-      ) {
+      if (!video.videoWidth || !video.videoHeight) {
         fail();
         return;
       }
-      const targetTime = Math.min(0.5, Math.max(0, (video.duration || 0) * 0.05));
-      if (targetTime === 0) {
-        settled = true;
-        resolve({ source: video, width: video.videoWidth, height: video.videoHeight, cleanup });
+      const duration = video.duration;
+      const targetTime =
+        Number.isFinite(duration) && duration > 0.25
+          ? Math.min(0.75, Math.max(0.1, duration * 0.05))
+          : 0;
+      video.onloadeddata = finish;
+      video.onseeked = finish;
+      if (targetTime > 0) {
+        try {
+          video.currentTime = targetTime;
+        } catch {
+          fail();
+        }
       } else {
-        video.onseeked = () => {
-          if (settled) return;
-          settled = true;
-          resolve({ source: video, width: video.videoWidth, height: video.videoHeight, cleanup });
-        };
-        video.currentTime = targetTime;
+        finish();
       }
     };
     video.onerror = fail;
     video.src = url;
+    video.load();
   });
 }
 
@@ -117,17 +139,25 @@ export async function createMediaPoster(
     const sampleCanvas = document.createElement("canvas");
     sampleCanvas.width = 24;
     sampleCanvas.height = 24;
-    const sampleContext = sampleCanvas.getContext("2d", { willReadFrequently: true });
+    const sampleContext = sampleCanvas.getContext("2d", {
+      willReadFrequently: true,
+    });
     if (!sampleContext) return null;
     sampleContext.drawImage(source, 0, 0, 24, 24);
     const pixels = sampleContext.getImageData(0, 0, 24, 24).data;
     const dominantColor = getDominantColorFromPixels(pixels);
     const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", 0.78),
+      canvas.toBlob(resolve, "image/webp", 0.72),
     );
-    if (!blob || blob.type !== "image/webp") return null;
+    const outputBlob =
+      blob?.type === "image/webp"
+        ? blob
+        : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.78));
+    if (!outputBlob || !["image/webp", "image/jpeg"].includes(outputBlob.type)) {
+      return null;
+    }
     return {
-      blob,
+      blob: outputBlob,
       width: outputWidth,
       height: outputHeight,
       aspectRatio: outputWidth / outputHeight,
