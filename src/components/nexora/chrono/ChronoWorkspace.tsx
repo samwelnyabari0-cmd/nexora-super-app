@@ -1258,10 +1258,19 @@ export default function ChronoWorkspace() {
     if (selectedClip) splitClipAt(selectedClip.id);
   };
 
-  const removeSelectedClips = async () => {
-    if (!project || !selectedClipIds.length || busy) return;
-    const removed = new Set(selectedClipIds);
-    const nextTracks = removeChronoClips(project.tracks, selectedClipIds);
+  const removeTimelineClips = async (clipIds: string[]) => {
+    if (!project || !clipIds.length || busy) return;
+    const existingIds = new Set(project.tracks.flatMap((track) => track.clips.map((clip) => clip.id)));
+    const idsToRemove = clipIds.filter((id) => existingIds.has(id));
+    if (!idsToRemove.length) {
+      setSelectedClipId(null);
+      setSelectedClipIds([]);
+      setSelectionMode(false);
+      setNotice("Those clips are already removed from this timeline");
+      return;
+    }
+    const removed = new Set(idsToRemove);
+    const nextTracks = removeChronoClips(project.tracks, idsToRemove);
     const remainingClips = nextTracks.flatMap((track) => track.clips);
     const nextProject: ChronoProject = {
       ...project,
@@ -1277,7 +1286,7 @@ export default function ChronoWorkspace() {
     setSelectionMode(false);
     setBusy(true);
     setSyncStatus("SYNCING");
-    setNotice("Removing selected clips · saving timeline");
+    setNotice("Deleting " + idsToRemove.length + " clip(s) · saving timeline");
     try {
       const stable = persistedProject(nextProject);
       window.localStorage.setItem("nexora-chrono-active:" + user.id, stable.id);
@@ -1286,15 +1295,19 @@ export default function ChronoWorkspace() {
       setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
       setNotice(
         result.status === "synced"
-          ? "Removed " + removed.size + " clip(s) · changes saved"
-          : "Removed " + removed.size + " clip(s) · saved locally, cloud sync pending",
+          ? "Deleted " + idsToRemove.length + " clip(s) · timeline saved"
+          : "Deleted " + idsToRemove.length + " clip(s) · saved on this device, cloud sync pending",
       );
     } catch (error) {
       setSyncStatus("OFFLINE");
-      setNotice(error instanceof Error ? error.message : "Clip removal could not be saved.");
+      setNotice(error instanceof Error ? error.message : "Clip deletion could not be saved.");
     } finally {
       setBusy(false);
     }
+  };
+
+  const removeSelectedClips = () => {
+    void removeTimelineClips(selectedClipIds);
   };
 
   const duplicateSelectedClip = () => {
@@ -1836,7 +1849,7 @@ export default function ChronoWorkspace() {
                 TIMELINE
               </span>
               <div className="flex min-w-0 items-center gap-1.5">
-                {selectedClipIds.length > 0 && <Button size="sm" variant="outline" className="h-6 border-rose-400/30 px-2 text-[9px] text-rose-200" onClick={removeSelectedClips}><X className="mr-1 h-3 w-3" />Remove {selectedClipIds.length > 1 ? selectedClipIds.length : "selected"}</Button>}
+                {selectedClipIds.length > 0 && <Button size="sm" variant="outline" disabled={busy} className="h-7 shrink-0 border-rose-400/40 px-2 text-[10px] font-semibold text-rose-200" onClick={removeSelectedClips}><X className="mr-1 h-3 w-3" />Delete ({selectedClipIds.length})</Button>}
                 <Button size="sm" variant={selectionMode ? "default" : "outline"} className="h-6 px-2 text-[9px]" onClick={() => { setSelectionMode((value) => !value); setSelectedClipIds(selectedClipId ? [selectedClipId] : []); }}>{selectionMode ? "Done" : "Select"}</Button>
                 <Button size="sm" variant="outline" className="h-6 border-cyan-400/30 px-2 text-[9px]" onClick={startFreshProject}><Plus className="mr-1 h-3 w-3" />New</Button>
                 <span className="text-[10px] text-slate-500">
@@ -1945,9 +1958,11 @@ export default function ChronoWorkspace() {
                           title={selectionMode ? "Tap to add or remove from selection" : "Tap to select · double-tap to split at playhead"}
                           className={
                             "absolute top-2 h-10 overflow-hidden rounded border px-2 text-left text-[9px] " +
-                            (selectedClipId === clip.id
-                              ? "border-cyan-200 bg-cyan-300/20 text-cyan-50"
-                              : "border-slate-600 bg-slate-700/70 text-slate-200")
+                            (selectedClipIds.includes(clip.id)
+                              ? "border-rose-300 bg-rose-300/20 text-rose-50 ring-1 ring-rose-300/40"
+                              : selectedClipId === clip.id
+                                ? "border-cyan-200 bg-cyan-300/20 text-cyan-50"
+                                : "border-slate-600 bg-slate-700/70 text-slate-200")
                           }
                           style={{
                             left: (clip.start / maxTime) * 100 + "%",
@@ -2763,16 +2778,8 @@ export default function ChronoWorkspace() {
                 size="sm"
                 variant="destructive"
                 className="w-full text-xs"
-                onClick={() => {
-                  updateProject((current) => ({
-                    ...current,
-                    tracks: current.tracks.map((track) => ({
-                      ...track,
-                      clips: track.clips.filter((clip) => clip.id !== selectedClip.id),
-                    })),
-                  }));
-                  setSelectedClipId(null);
-                }}
+                disabled={busy}
+                onClick={() => void removeTimelineClips([selectedClip.id])}
               >
                 Remove clip
               </Button>
