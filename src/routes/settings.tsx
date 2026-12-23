@@ -9,7 +9,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
-import { useWorkspace, type Preferences } from "@/features/core/workspace";
+import { useWorkspace, type Preferences, type ThemeMode } from "@/features/core/workspace";
 import { Avatar, PageHeader } from "@/components/nexora/ui";
 import { OfflinePackManager } from "@/components/nexora/OfflinePackManager";
 import { Switch } from "@/components/ui/switch";
@@ -221,7 +221,7 @@ function Settings() {
     media: hasMatch("offline", "commute", "download", "data saver", "video quality", "saved", "archive", "activity", "feed", "recommendations", "media"),
     privacy: hasMatch("privacy", "visibility", "online", "last seen", "messages", "mentions", "muted", "restricted", "blocked"),
     safety: hasMatch("safety", "reports", "moderation", "spam", "harassment"),
-    experience: hasMatch("accessibility", "display", "larger text", "reduce motion", "contrast", "language", "region", "notifications"),
+    experience: hasMatch("accessibility", "display", "larger text", "reduce motion", "contrast", "language", "region", "notifications", "theme", "appearance", "dark mode", "light mode"),
     support: hasMatch("help", "support", "about", "terms", "privacy policy", "logout", "sign out", "session"),
   });
 
@@ -292,6 +292,22 @@ function Settings() {
       </SettingGroup>}
 
       {visibleGroups.experience && <SettingGroup title="App experience & accessibility" subtitle="Notifications, display and regional preferences" icon={Accessibility} tint="bg-purple-500/15 text-purple-300" defaultOpen={!normalizedQuery}>
+        {hasMatch("theme", "appearance", "dark mode", "light mode", "high contrast") && <div className="space-y-3 px-2 py-3" data-theme-surface>
+          <div><p className="text-sm font-semibold">Theme appearance</p><p className="mt-0.5 text-xs text-muted-foreground">Choose how NEXORA looks across screens and cards.</p></div>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Theme appearance">
+            {([{ value: "obsidian", label: "Dark", detail: "Obsidian" }, { value: "highContrast", label: "High contrast", detail: "Black" }, { value: "light", label: "Light", detail: "Mist" }] as const).map((item) => <button key={item.value} type="button" aria-pressed={preferences.themeMode === item.value && !preferences.highContrast} onClick={() => {
+              const next = { ...preferences, themeMode: item.value as ThemeMode, highContrast: false };
+              setPreferences(next);
+              try { window.localStorage.setItem("nexora-theme-mode", item.value); } catch { /* storage may be unavailable */ }
+              if (user) void (async () => {
+                const { data } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
+                const { error } = await (supabase as any).from("profiles").update({ settings: { ...(data?.settings ?? {}), ...next, dm_privacy: dmPrivacy } }).eq("id", user.id);
+                if (error) toast.error("Theme saved on this device, but could not sync to your account.");
+              })();
+            }} className="rounded-xl border px-2 py-3 text-left transition-colors" style={{ background: preferences.themeMode === item.value && !preferences.highContrast ? "var(--nx-bg-elevated)" : "var(--nx-bg-surface)", borderColor: preferences.themeMode === item.value && !preferences.highContrast ? "var(--nx-accent)" : "var(--nx-border)", color: "var(--nx-text-primary)" }}><span className="block text-xs font-semibold">{item.label}</span><span className="mt-1 block text-[10px]" style={{ color: "var(--nx-text-secondary)" }}>{item.detail}</span></button>)}
+          </div>
+          <div className="flex items-center gap-2 rounded-xl border p-3" style={{ borderColor: "var(--nx-border)", background: "var(--nx-bg-elevated)" }}><span className="h-3 w-3 rounded-full" style={{ background: "var(--nx-accent)" }} /><p className="text-xs" style={{ color: "var(--nx-text-secondary)" }}>Dark mode keeps NEXORA’s obsidian identity. High contrast uses black surfaces and stronger outlines. Light mode uses clean, bright surfaces.</p></div>
+        </div>}
         {preferenceGroups.slice(1).flatMap((group) => group.fields).filter((field) => hasMatch(field.label, ...field.terms)).map(({ key, label, icon: Icon }) => <div key={key} className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-300"><Icon className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1 text-sm font-medium">{label}</span><span className="text-xs text-muted-foreground">{preferences[key] ? "On" : "Off"}</span><Switch aria-label={label} checked={preferences[key]} onCheckedChange={(value) => updatePreference(key, value)} /></div>)}
         {hasMatch("language", "region", "kiswahili", "currency") && <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-300"><Globe2 className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">Language & region</span><span className="text-xs text-muted-foreground">Language and currency preferences</span></span><span className="text-xs text-muted-foreground">English · KES</span></div>}
       </SettingGroup>}
