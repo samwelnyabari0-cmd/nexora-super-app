@@ -152,14 +152,14 @@ describe("Chrono project resume selection", () => {
     const { chooseChronoProjectForResume } = await import("./chrono-project");
     const active = createChronoProject({ id: "active-empty", ownerId: "owner-1", now: 100, tracks: [] });
     const staleCloud = createChronoProject({ id: "old-cloud", ownerId: "owner-1", now: 900, tracks: [] });
-    expect(chooseChronoProjectForResume([active], [staleCloud], "active-empty")?.id).toBe("active-empty");
+    expect(chooseChronoProjectForResume("owner-1", [active], [staleCloud], "active-empty")?.id).toBe("active-empty");
   });
 
   it("prefers the latest local snapshot over an older cloud copy of the same project", async () => {
     const { chooseChronoProjectForResume } = await import("./chrono-project");
     const local = createChronoProject({ id: "same-project", ownerId: "owner-1", now: 300, tracks: [] });
     const cloud = createChronoProject({ id: "same-project", ownerId: "owner-1", now: 200, tracks: [] });
-    expect(chooseChronoProjectForResume([local], [cloud], "same-project")?.updatedAt).toBe(300);
+    expect(chooseChronoProjectForResume("owner-1", [local], [cloud], "same-project")?.updatedAt).toBe(300);
   });
 });
 
