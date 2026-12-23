@@ -28,7 +28,7 @@ import { toast } from "sonner";
 import { compact, creatorById, type Post } from "@/features/core/data";
 import { useWorkspace } from "@/features/core/workspace";
 import { Button } from "@/components/ui/button";
-import { NexoraConfirmDialog } from "@/components/nexora/NexoraConfirmDialog";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -74,7 +74,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const { user } = useSession();
   const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId, { includeCounts: false });
   const [safety, setSafety] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const confirm = useNexoraConfirm();
   const [collabManagerOpen, setCollabManagerOpen] = useState(false);
   const [collabRefreshKey, setCollabRefreshKey] = useState(0);
   const [collabMembershipId, setCollabMembershipId] = useState<string | null>(null);
@@ -385,8 +385,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             <DropdownMenuItem onSelect={() => { window.location.href = `/dashboard?postId=${encodeURIComponent(post.id)}`; }}><BarChart3 className="mr-2 h-4 w-4" />View insights</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setEditing(true)}>Edit post</DropdownMenuItem>
             {canManageCollabs && <DropdownMenuItem onSelect={() => setCollabManagerOpen(true)}><Users className="mr-2 h-4 w-4" />Manage collaborators</DropdownMenuItem>}
-            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleteConfirmOpen(true)}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
-            <NexoraConfirmDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen} title="Delete this post?" description="This permanently removes the post and its interactions from NEXORA. This action cannot be undone." onConfirm={() => { setDeleteConfirmOpen(false); void deletePost(post.id); }} />
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => { void confirm({ title: "Delete this post?", description: "This permanently removes the post and its interactions from NEXORA. This action cannot be undone.", confirmLabel: "Delete post" }).then((accepted) => { if (accepted) void deletePost(post.id); }); }}><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
           </> : <>
             {collabMembershipId && <DropdownMenuItem onSelect={async () => {
               const { error } = await (supabase as any).from("user_media_post_collaborators").delete().eq("id", collabMembershipId).eq("collaborator_id", user?.id);
