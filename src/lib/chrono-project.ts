@@ -25,7 +25,7 @@ export type ChronoKeyframe = {
 };
 
 export type ChronoMask = {
-  shape: "rectangle" | "rounded" | "circle" | "diamond";
+  shape: "rectangle" | "rounded" | "circle" | "diamond" | "triangle" | "hexagon" | "pentagon" | "star" | "heart";
   feather: number;
   inverted: boolean;
 };
