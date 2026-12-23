@@ -23,9 +23,13 @@ describe("NexoraBible compact Sanctuary reader", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("keeps the compact header, action controls and audio dock in the reader shell", () => {
-    render(<NexoraBible />);
+  it("keeps the compact edge-to-edge header, opaque filter bar and audio dock", () => {
+    render(<NexoraBible syncState="synced" />);
+    expect(screen.getByTestId("nexora-bible").className).toContain("rounded-none");
     expect(screen.getByTestId("bible-compact-header")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /back to mini-app store/i })).toBeTruthy();
+    expect(screen.getByLabelText("Cloud synced")).toBeTruthy();
+    expect(screen.getByTestId("bible-filter-toolbar").className).toContain("bg-[rgba(7,11,24,0.96)]");
     expect(screen.getByTestId("bible-audio-dock")).toBeTruthy();
     expect(screen.getByRole("button", { name: /clean reading mode/i })).toBeTruthy();
   });
