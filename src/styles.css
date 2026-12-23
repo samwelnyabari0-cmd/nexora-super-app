@@ -62,6 +62,8 @@
 }
 
 :root {
+  --app-dock-h: 52px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
   --nexora-bg: #0b0b10;
   --nexora-surface: #14151d;
   --nexora-elevated: #1e202b;
@@ -482,4 +484,26 @@ html[data-nx-icons="pill"] svg.lucide {
 .nx-appearance-preview-pill { box-shadow: 0 4px 16px var(--nx-glow-a); }
 @media (prefers-reduced-motion: no-preference) {
   html[data-nx-theme] body { transition: background-color 280ms ease, color 220ms ease; }
+}
+
+
+/* Shared clearance for the fixed mobile dock across all NEXORA modules. */
+:where(
+  .nx-scroll-area,
+  .bible-verses,
+  .miniapp-frame-body,
+  .forge-scroll,
+  .inspector-scroll,
+  [data-testid="bible-verse-list"],
+  [class*="overflow-y-auto"],
+  [class*="overflow-y-scroll"]
+) {
+  padding-bottom: calc(var(--app-dock-h) + var(--safe-b) + 18px);
+  scroll-padding-bottom: calc(var(--app-dock-h) + var(--safe-b) + 18px);
+}
+:where(.verse-card, .deck-item, .sheet-row, [data-bible-verse]) {
+  scroll-margin-bottom: calc(var(--app-dock-h) + var(--safe-b) + 14px);
+}
+@media (min-width: 768px) {
+  :root { --app-dock-h: 0px; --safe-b: 0px; }
 }

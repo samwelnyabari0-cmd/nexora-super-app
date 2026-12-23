@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Home,
   ArrowLeft,
@@ -84,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const mobileDockRef = useRef<HTMLElement | null>(null);
   const isAuthRoute = path === "/auth" || path.startsWith("/auth/");
   const isCreatorForge = path === "/create";
   const isChronoStudio = path === "/chrono";
@@ -106,6 +107,32 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("storage", syncAppearance);
     return () => window.removeEventListener("storage", syncAppearance);
   }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const dock = mobileDockRef.current;
+    if (!dock) {
+      root.style.setProperty("--app-dock-h", "0px");
+      return;
+    }
+    const measureDock = () => {
+      const rect = dock.getBoundingClientRect();
+      const computed = window.getComputedStyle(dock);
+      const safeInset = Number.parseFloat(computed.paddingBottom) || 0;
+      root.style.setProperty("--app-dock-h", `${Math.max(0, rect.height - safeInset)}px`);
+    };
+    measureDock();
+    const observer = new ResizeObserver(measureDock);
+    observer.observe(dock);
+    window.addEventListener("resize", measureDock);
+    window.addEventListener("orientationchange", measureDock);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measureDock);
+      window.removeEventListener("orientationchange", measureDock);
+      root.style.setProperty("--app-dock-h", "0px");
+    };
+  }, [isAuthRoute, activeConversation, isProfileHub, isCreatorForge, isChronoStudio, isMessagesInbox]);
 
   // App-wide media lifecycle: pause videos when they scroll out of view,
   // the route changes, or the app is backgrounded/closed.
@@ -522,6 +549,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile bottom nav */}
       {!isAuthRoute && !activeConversation && !isProfileHub && !isCreatorForge && !isChronoStudio && <nav
+        ref={mobileDockRef}
         aria-label="Main"
         className={cn(isMessagesInbox ? "fixed inset-x-0 bottom-0 z-40 grid h-[70px] grid-cols-7 items-center border-t border-violet-400/20 bg-[#0d0a1a]/[0.97] px-1 pb-[calc(env(safe-area-inset-bottom)+6px)] pt-0 backdrop-blur-2xl md:hidden" : "glass fixed inset-x-0 bottom-0 z-40 flex h-13 items-center justify-around border-t px-2 pb-[env(safe-area-inset-bottom)] pt-0 md:hidden", keyboardOpen && "hidden")}
       >

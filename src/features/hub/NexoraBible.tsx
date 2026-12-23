@@ -213,11 +213,11 @@ export function NexoraBible() {
         <button type="button" onClick={cycleTheme} aria-label="Change reading theme" className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-1.5 text-[9px] font-bold text-slate-300">◐</button>
       </div>
 
-      <main data-testid="bible-verse-list" className="relative z-0 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:thin]">
+      <main data-testid="bible-verse-list" className="relative z-0 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2.5 pb-[calc(var(--app-dock-h)+var(--safe-b)+18px)] [scroll-padding-bottom:calc(var(--app-dock-h)+var(--safe-b)+18px)] [scrollbar-width:thin]">
         <div className="sticky top-0 z-10 -mx-0.5 rounded-lg border border-white/10 bg-slate-950/90 px-2 py-1 text-[9px] text-slate-400">{bibStatus}</div>
         {rows.length ? rows.map((verse) => {
           const key = `${verse.book}:${verse.chapter}:${verse.n}`, highlight = state.highlights[key], saved = state.vault.includes(key), isExpanded = expanded === key;
-          return <article key={key} className={`rounded-xl border border-white/10 bg-[#0d1226]/90 p-2.5 shadow-lg ${highlight === "cyan" ? "border-l-[3px] border-l-[var(--bible-cyan)] bg-cyan-400/[0.07]" : highlight === "amber" ? "border-l-[3px] border-l-[var(--bible-amber)] bg-amber-400/[0.07]" : highlight === "violet" ? "border-l-[3px] border-l-[var(--bible-violet)] bg-violet-400/[0.09]" : ""}`}>
+          return <article key={key} data-bible-verse className={`rounded-xl border border-white/10 bg-[#0d1226]/90 p-2.5 shadow-lg ${highlight === "cyan" ? "border-l-[3px] border-l-[var(--bible-cyan)] bg-cyan-400/[0.07]" : highlight === "amber" ? "border-l-[3px] border-l-[var(--bible-amber)] bg-amber-400/[0.07]" : highlight === "violet" ? "border-l-[3px] border-l-[var(--bible-violet)] bg-violet-400/[0.09]" : ""}`}>
             <div className="flex items-center justify-between gap-2 text-[10px] font-black text-[var(--bible-cyan)]"><button type="button" aria-label={`Show cross references for ${verse.book} ${verse.chapter}:${verse.n}`} aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : key)}>{verse.book} {verse.chapter}:{verse.n} <span className="ml-1 text-slate-500">⌄</span></button>{saved && <span className="text-amber-300">★ VAULT</span>}</div>
             <div className={`mt-2 grid gap-2 ${parallel ? "grid-cols-1 min-[430px]:grid-cols-2" : "grid-cols-1"}`}>
               <div className="min-w-0 text-[12px] leading-relaxed text-slate-100"><span className="mb-0.5 block text-[8px] font-black tracking-widest text-slate-500">KJV</span>{verse.kjv}</div>
