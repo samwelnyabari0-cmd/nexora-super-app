@@ -29,7 +29,8 @@ describe("CreatorDiscoveryRail orbit geometry", () => {
       expect(ring).toHaveStyle({ width: "64px", height: "64px", flexShrink: "0" });
     }
     for (const face of faces) {
-      expect(face).toHaveStyle({ width: "53px", height: "53px", overflow: "hidden" });
+      expect(face).toHaveStyle({ width: "53px", height: "53px" });
+      expect(face.className).toContain("overflow-hidden");
     }
     for (const column of columns) {
       expect(column).toHaveStyle({ width: "76px", flexShrink: "0" });
