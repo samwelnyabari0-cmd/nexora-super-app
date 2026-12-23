@@ -1,3 +1,4 @@
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -654,22 +655,14 @@ function ProfileMediaExperience({ tab }: { tab: ProfileMediaTab }) {
                   aria-label={`Open ${post.caption || "profile content"}`}
                 >
                   {post.image ? (
-                    isVideo ? (
-                      <video
-                        src={post.image}
-                        muted
-                        playsInline
-                        preload="metadata"
-                        className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
-                    ) : (
-                      <img
-                        src={post.image}
-                        alt={post.caption || "NEXORA post"}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
-                    )
+                    <NexoraMediaThumbnail
+                      src={isVideo ? post.thumbnailUrl : post.image}
+                      cacheKey={`media-poster:${((isVideo ? post.thumbnailUrl : post.image) || "").split("?")[0]}`}
+                      alt={post.caption || "NEXORA post"}
+                      fallbackLabel={post.caption || "NEXORA post"}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition group-hover:scale-105"
+                    />
                   ) : (
                     <div className="relative flex h-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#24143e] via-[#161329] to-[#073b3a]">
                       <svg viewBox="0 0 120 150" aria-hidden="true" className="h-full w-full opacity-80">
