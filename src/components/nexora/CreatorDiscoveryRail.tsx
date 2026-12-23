@@ -103,7 +103,7 @@ export function CreatorDiscoveryRail({ people, loading, currentUserId }: {
           <>
             <Link to="/create" className="flex w-[76px] shrink-0 flex-col items-center gap-2" aria-label="Create a post"
               data-testid="creator-orbit-column" style={{ width: ORBIT_COLUMN_WIDTH, flexShrink: 0 }}>
-              <span data-testid="creator-orbit-ring" className="flex shrink-0 items-center justify-center rounded-full border border-[#51466f] bg-[#3a325c] text-cyan-200"
+              <span data-testid="creator-orbit-ring" className="flex shrink-0 items-center justify-center rounded-full bg-[#3a325c] text-cyan-200"
                 style={{ width: ORBIT_SIZE, height: ORBIT_SIZE, flex: `0 0 ${ORBIT_SIZE}px`, padding: RING_WIDTH, boxSizing: "border-box" }}>
                 <span className="flex h-full w-full items-center justify-center rounded-full bg-[#25203b]" style={{ padding: ORBIT_GAP, boxSizing: "border-box" }}>
                   <OrbitAvatarFace name="Your post" isAdd />
