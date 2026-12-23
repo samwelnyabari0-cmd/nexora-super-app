@@ -29,9 +29,16 @@ export function getChronoClipFilter(clip: ChronoClip): string {
                 ? "saturate(" + (1 - 0.12 * intensity) + ") contrast(" + (1 + 0.06 * intensity) + ") brightness(1.03)"
                 : "";
   const adjustments = clip.adjustments;
-  const brightness = clamp(adjustments?.brightness ?? 1, 0, 2);
-  const contrast = clamp(adjustments?.contrast ?? 1, 0, 2);
-  const saturation = clamp(adjustments?.saturation ?? 1, 0, 2);
+  // Older Chrono builds stored these three controls on a -100..100 scale
+  // with 0 as neutral. Convert those values before building CSS filters.
+  const factor = (value: number | undefined) => {
+    if (value === undefined || value === 0) return 1;
+    const normalized = value < 0 || value > 2 ? (value + 100) / 100 : value;
+    return clamp(normalized, 0.05, 2);
+  };
+  const brightness = factor(adjustments?.brightness);
+  const contrast = factor(adjustments?.contrast);
+  const saturation = factor(adjustments?.saturation);
   const temperature = clamp(adjustments?.temperature ?? 0, -1, 1);
   const tint = clamp(adjustments?.tint ?? 0, -60, 60);
   const extra = adjustments
