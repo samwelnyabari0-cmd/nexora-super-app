@@ -13,7 +13,7 @@ const CATALOG = {
 type Book = Exclude<keyof typeof CATALOG, "Popular">;
 type VerseRow = { n: number; chapter: number; kjv: string; web: string; book: Book };
 const BIBLE_CACHE_PREFIX = "nx_bib_v3_";
-const POPULAR_BOOKS: Record<string, Book> = { John: "John", Psalms: "Psalms", Proverbs: "Proverbs", Revelation: "Revelation" };
+const apiBookName = (book: Book) => book === "Psalms" ? "Psalm" : book;
 async function cachedJson<T>(key: string, url: string): Promise<T> {
   const cached = localStorage.getItem(key);
   if (cached) {
@@ -27,7 +27,7 @@ async function cachedJson<T>(key: string, url: string): Promise<T> {
 }
 async function loadChapter(version: "kjv" | "web", book: Book, chapter: number) {
   const key = `${BIBLE_CACHE_PREFIX}${version}_${book}_${chapter}`;
-  const url = `https://bible-api.com/${encodeURIComponent(`${book} ${chapter}`)}?translation=${version}`;
+  const url = `https://bible-api.com/${encodeURIComponent(`${apiBookName(book)} ${chapter}`)}?translation=${version}`;
   const data = await cachedJson<{ verses?: Array<{ verse: number; text: string }> }>(key, url);
   return (data.verses ?? []).map((verse) => ({ n: verse.verse, text: verse.text.trim() }));
 }
@@ -63,7 +63,7 @@ function recordReading(current: BibleState): BibleState {
   return { ...current, lastRead: today, streak: current.lastRead === prior ? current.streak + 1 : 1 };
 }
 const crossRefs: Record<string, string[]> = {
-  "John:1": ["Genesis 1:1", "John 1:14", "1 John 1:1"],
+  "John:1:1": ["Genesis 1:1", "John 1:14", "1 John 1:1"],
   "John:1:4": ["John 5:26", "John 6:63", "1 John 5:11"],
   "John:1:5": ["John 3:19", "John 8:12", "1 John 2:8"],
   "Psalms:23:1": ["Isaiah 40:11", "John 10:11", "1 Peter 2:25"],
@@ -101,7 +101,7 @@ export function NexoraBible() {
 
   useEffect(() => {
     let active = true;
-    setBibStatus("Loading KJV" + (parallel ? " + WEB" : "") + "…");
+    setBibStatus("Loading KJV" + (parallel ? " + WEB" : "") + "…");\n    setLoadedRows([]);
     const run = async () => {
       try {
         let next: VerseRow[];
