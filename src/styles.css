@@ -61,7 +61,9 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-:root {\n  --app-dock-h: 52px;\n  --safe-b: env(safe-area-inset-bottom, 0px);
+:root {
+  --app-dock-h: 52px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
   --nexora-bg: #0b0b10;
   --nexora-surface: #14151d;
   --nexora-elevated: #1e202b;
