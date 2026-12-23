@@ -287,7 +287,7 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
             style={{ backgroundColor: item.dominant_color || "#14141f" }}>
             <NexoraMediaThumbnail
               src={preview}
-              cacheKey={`post:${item.id}:poster`}
+              cacheKey={`media-poster:${(preview || "").split("?")[0]}`}
               alt={item.caption || `NEXORA ${label}`}
               fallbackColor={item.dominant_color}
               fallbackLabel={item.caption || label}
