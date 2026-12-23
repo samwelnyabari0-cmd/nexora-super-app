@@ -832,3 +832,6 @@ html[data-nx-theme] :is(
 :root[data-theme="highContrast"] .nx-theme-root .text-slate-500 {
   color: var(--nx-text-secondary) !important;
 }
+
+:root[data-theme="light"] .nx-theme-root [data-theme-decorative],
+:root[data-theme="highContrast"] .nx-theme-root [data-theme-decorative] { display: none !important; }
