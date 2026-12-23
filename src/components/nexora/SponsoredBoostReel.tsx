@@ -51,10 +51,10 @@ export function SponsoredBoostReel() {
 
   if (!ad || !media || failed) return null;
   return (
-    <article ref={cardRef} data-reel-id={`sponsored:${ad.campaign_id}`} className="relative flex h-[100svh] min-h-[100svh] snap-start snap-always items-center justify-center bg-[#09090d]">
+    <article ref={cardRef} data-reel-id={`sponsored:${ad.campaign_id}`} className="nexora-reel-page relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-[#09090d]">
       <video src={media} poster={poster || undefined} controls playsInline preload="metadata" className="h-full w-full object-contain" onError={() => setFailed(true)} />
       <div className="pointer-events-none absolute left-4 top-20 flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-black/75 px-3 py-1.5 text-xs font-bold text-amber-200"><Megaphone className="h-3.5 w-3.5" /> Sponsored</div>
-      <div className="absolute bottom-8 left-4 right-5 space-y-2 bg-gradient-to-t from-black/80 to-transparent pb-4 pt-10">
+      <div className="absolute bottom-3 left-4 right-5 space-y-1.5 bg-gradient-to-t from-black/85 to-transparent pb-1 pt-8">
         <p className="text-sm font-semibold">{ad.caption || "Discover this creator on NEXORA"}</p>
         <Link to="/u/$userId" params={{ userId: ad.owner_id }} onClick={() => { void (supabase as any).rpc("record_boost_action", { p_campaign_id: ad.campaign_id, p_action: "profile_visit" }); }} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-bold text-black"><Play className="h-3.5 w-3.5" /> View creator</Link>
       </div>

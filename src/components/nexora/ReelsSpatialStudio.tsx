@@ -289,7 +289,7 @@ export function ReelsSpatialStudio({
 
   return (
     <>
-      <div className="absolute right-3 top-4 z-30 flex flex-col items-end gap-2">
+      <div className="absolute right-3 top-[calc(64px+env(safe-area-inset-top))] z-30 flex flex-col items-end gap-2">
         <button type="button" onClick={() => setOpen((value) => !value)} aria-label="Open spatial reel inspector"
           className={`grid h-10 w-10 place-items-center rounded-full border bg-black/65 text-cyan-200 shadow-lg backdrop-blur-xl transition ${open ? "border-cyan-300/80" : "border-white/20"}`}>
           <span className="relative grid h-5 w-5 place-items-center"><span className="absolute inset-0 border border-current/70" /><span className="h-1.5 w-1.5 rounded-full bg-current" /></span>
