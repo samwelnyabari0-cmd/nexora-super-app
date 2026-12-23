@@ -178,6 +178,8 @@ export default function ChronoWorkspace() {
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [compareOriginal, setCompareOriginal] = useState(false);
+  const [showSafeGuides, setShowSafeGuides] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(true);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -1386,6 +1388,26 @@ export default function ChronoWorkspace() {
             </div>
           </div>
           <div className="chrono-monitor relative flex min-h-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-[#03050a] p-2">
+            <div className="absolute right-2 top-2 z-20 flex items-center gap-1">
+              <Button type="button" size="sm" variant={compareOriginal ? "default" : "outline"} className="h-7 border-cyan-300/30 bg-black/70 px-2 text-[9px] text-cyan-100 hover:bg-cyan-950" aria-pressed={compareOriginal} onClick={() => setCompareOriginal((value) => !value)}>
+                {compareOriginal ? "A · Original" : "B · Edited"}
+              </Button>
+              <Button type="button" size="sm" variant={showSafeGuides ? "default" : "outline"} className="h-7 border-violet-300/30 bg-black/70 px-2 text-[9px] text-violet-100 hover:bg-violet-950" aria-pressed={showSafeGuides} onClick={() => setShowSafeGuides((value) => !value)}>
+                {showSafeGuides ? "Guides on" : "Guides"}
+              </Button>
+            </div>
+            {showSafeGuides && (
+              <div className="pointer-events-none absolute inset-[7%] z-10 border border-cyan-300/80" aria-hidden="true">
+                <div className="absolute inset-[8%] border border-white/45" />
+                <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
+                  {Array.from({ length: 9 }, (_, index) => <span key={index} className="border border-white/15" />)}
+                </div>
+                <span className="absolute left-1/2 top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-200/90" />
+                <span className="absolute left-1/2 top-0 h-full border-l border-dashed border-cyan-200/40" />
+                <span className="absolute left-0 top-1/2 w-full border-t border-dashed border-cyan-200/40" />
+                <span className="absolute -bottom-4 left-0 rounded bg-black/70 px-1 text-[8px] uppercase tracking-wider text-cyan-100">Action safe · 90% / Title safe · 80%</span>
+              </div>
+            )}
             {selectedClip?.type === "text" ? (
               <div
                 className="max-w-full rounded px-5 py-3 font-black text-white"
@@ -1394,8 +1416,8 @@ export default function ChronoWorkspace() {
                   background: selectedClip.textStyle?.background ?? "rgba(0,0,0,0.2)",
                   fontSize: (selectedClip.textStyle?.fontSize ?? 28) + "px",
                   textAlign: selectedClip.textStyle?.align ?? "center",
-                  opacity: selectedRenderState?.opacity,
-                  transform:
+                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
                     "%," +
@@ -1419,8 +1441,8 @@ export default function ChronoWorkspace() {
                     selectedClip.shape === "star"
                       ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"
                       : undefined,
-                  opacity: selectedRenderState?.opacity,
-                  transform:
+                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
                     "%," +
@@ -1452,10 +1474,10 @@ export default function ChronoWorkspace() {
                 alt="Selected media preview"
                 className="max-h-full max-w-full rounded object-contain"
                 style={{
-                  opacity: selectedRenderState?.opacity,
-                  filter: selectedRenderState?.filter,
-                  clipPath: getChronoMaskClipPath(selectedClip.mask),
-                  transform:
+                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  filter: compareOriginal ? "none" : selectedRenderState?.filter,
+                  clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
+                  transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
                     "%," +
@@ -1483,10 +1505,10 @@ export default function ChronoWorkspace() {
                 }}
                 className="max-h-full max-w-full"
                 style={{
-                  opacity: selectedRenderState?.opacity,
-                  filter: selectedRenderState?.filter,
-                  clipPath: getChronoMaskClipPath(selectedClip.mask),
-                  transform:
+                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  filter: compareOriginal ? "none" : selectedRenderState?.filter,
+                  clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
+                  transform: compareOriginal ? "none" :
                     "translate(" +
                     (selectedRenderState?.x ?? 0) +
                     "%," +
