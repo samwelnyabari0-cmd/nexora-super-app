@@ -8,6 +8,23 @@ const warmedVideos = new Map<string, HTMLVideoElement>();
 const MAX_WARM_VIDEOS = 1;
 const MAX_WARM_IMAGES = 160;
 const MAX_DISK_POSTERS = 200;
+export function shouldSkipBackgroundMediaPrefetch() {
+  if (typeof navigator === "undefined") return false;
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; type?: string } }).connection;
+  return Boolean(connection?.saveData || connection?.type === "cellular" || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g");
+}
+
+export function stableMediaCacheKey(value: string) {
+  try {
+    const url = new URL(value, typeof window === "undefined" ? "https://nexora.invalid" : window.location.origin);
+    url.search = "";
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return value.split(/[?#]/, 1)[0];
+  }
+}
+
 
 function cacheRequest(key: string): Request {
   const safe = encodeURIComponent(key).replace(/%/g, "_");
@@ -100,9 +117,9 @@ export function NexoraMediaThumbnail({
   if (!src || failed) {
     return (
       <div aria-label={alt} role="img" className={className}
-        style={{ ...style, background: `linear-gradient(145deg, ${fallbackColor || "#171827"}, #090b14)` }}
+        style={{ ...style, background: `linear-gradient(145deg, ${fallbackColor || "#141222"}, #090b14)` }}
       >
-        <span className="sr-only">{fallbackLabel}</span>
+        <span className="line-clamp-3 max-w-[90%] px-2 text-center text-[10px] font-semibold leading-snug text-white/75">{fallbackLabel}</span>
       </div>
     );
   }
@@ -123,8 +140,7 @@ export function NexoraMediaThumbnail({
 /** Warm visible-neighbour posters and at most two upcoming video metadata streams. */
 export function preloadNexoraMedia(items: Array<{ id: string; thumbnailSrc?: string; mediaSrc?: string; media_type?: string | null }>) {
   if (typeof window === "undefined" || document.visibilityState === "hidden") return;
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
+  if (shouldSkipBackgroundMediaPrefetch()) return;
 
   items.slice(0, 8).forEach((item) => {
     const url = item.thumbnailSrc;
