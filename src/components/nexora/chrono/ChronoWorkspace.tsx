@@ -1284,7 +1284,7 @@ export default function ChronoWorkspace() {
               onClick={() => audioInput.current?.click()}
             >
               <Music2 className="mr-1 h-3.5 w-3.5" />
-              Audio
+              Music / SFX
             </Button>
           </div>
           <div className="grid grid-cols-2 gap-2 p-2">
@@ -1934,7 +1934,7 @@ export default function ChronoWorkspace() {
                   onClick={splitSelectedClip}
                 >
                   <Scissors className="mr-1 h-3 w-3" />
-                  Split here
+                  Cut at playhead
                 </Button>
                 <Button
                   size="sm"
@@ -1943,7 +1943,7 @@ export default function ChronoWorkspace() {
                   onClick={duplicateSelectedClip}
                 >
                   <Copy className="mr-1 h-3 w-3" />
-                  Duplicate
+                  Remix copy
                 </Button>
               </div>
               <label className="block text-[10px] text-slate-400">
@@ -2794,7 +2794,7 @@ export default function ChronoWorkspace() {
                 </label>
                 <Button size="sm" variant="outline" onClick={splitSelectedClip}>
                   <Scissors className="mr-1 h-3.5 w-3.5" />
-                  Split
+                  Cut
                 </Button>
                 <Button size="sm" variant="outline" onClick={duplicateSelectedClip}>
                   <Copy className="mr-1 h-3.5 w-3.5" />
