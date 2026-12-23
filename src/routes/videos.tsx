@@ -1,3 +1,4 @@
+import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
@@ -634,7 +635,7 @@ function Videos() {
         {sectionItems.map((item) => <article key={item.id} className="group min-w-0">
           <button type="button" onClick={() => void openVideo(item.id)} className="block w-full min-w-0 text-left">
           <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
-            {item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center gap-2 text-white/70"><Play className="h-8 w-8" /><span className="text-[10px]">Video</span></div>}
+            {item.thumbnailSrc ? <NexoraMediaThumbnail src={item.thumbnailSrc} cacheKey={`media-poster:${item.thumbnailSrc.split("?")[0]}`} alt="Video poster" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <div className="grid h-full place-items-center gap-2 text-white/70"><Play className="h-8 w-8" /><span className="text-[10px]">Video</span></div>}
             <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">{item.duration_seconds ? `${Math.floor(item.duration_seconds / 60)}:${String(item.duration_seconds % 60).padStart(2, "0")}` : "VIDEO"}</span>
             <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition group-hover:bg-black/20 group-hover:opacity-100"><Play className="h-12 w-12 fill-white text-white drop-shadow" /></span>
           </div>
@@ -674,7 +675,7 @@ function CreatorAvatar({ profile, userId }: { profile?: { display_name: string |
 
 function VideoRecommendation({ item, onOpen, profile, compact = false }: { item: { id: string; caption: string | null; thumbnailSrc?: string; mediaSrc?: string; duration_seconds: number | null; view_count: number | null; created_at: string }; onOpen: () => void; profile?: { display_name: string | null; handle: string; avatar_url: string | null }; compact?: boolean }) {
   return <button type="button" onClick={onOpen} className={`flex w-full min-w-0 gap-3 rounded-xl text-left transition hover:bg-muted/50 ${compact ? "p-1" : "p-2"}`}>
-    <div className={`relative shrink-0 overflow-hidden rounded-lg bg-black ${compact ? "w-40" : "w-[42%] max-w-64"} aspect-video`}>{item.thumbnailSrc ? <img src={item.thumbnailSrc} alt="" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/60"><Play className="h-6 w-6" /></div>}<span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[10px] text-white">{item.duration_seconds ? `${Math.floor(item.duration_seconds / 60)}:${String(item.duration_seconds % 60).padStart(2, "0")}` : "VIDEO"}</span></div>
+    <div className={`relative shrink-0 overflow-hidden rounded-lg bg-black ${compact ? "w-40" : "w-[42%] max-w-64"} aspect-video`}>{item.thumbnailSrc ? <NexoraMediaThumbnail src={item.thumbnailSrc} cacheKey={`media-poster:${item.thumbnailSrc.split("?")[0]}`} alt="Video poster" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-white/60"><Play className="h-6 w-6" /></div>}<span className="absolute bottom-1 right-1 rounded bg-black/80 px-1 text-[10px] text-white">{item.duration_seconds ? `${Math.floor(item.duration_seconds / 60)}:${String(item.duration_seconds % 60).padStart(2, "0")}` : "VIDEO"}</span></div>
     <span className="min-w-0 flex-1"><span className="line-clamp-2 block text-sm font-semibold">{item.caption || "NEXORA Video"}</span><span className="mt-1 block truncate text-xs text-muted-foreground">{profile?.display_name || profile?.handle || "NEXORA Creator"}</span><span className="mt-1 block text-xs text-muted-foreground">{Number(item.view_count ?? 0).toLocaleString()} views · {formatRelativeTime(item.created_at)}</span></span>
   </button>;
 }
@@ -802,7 +803,7 @@ function TechnologyHub() {
             {videos.map((video) => <article key={video.id} className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm">
               <div className="relative aspect-video bg-black">
                 {playingVideoId === video.provider_id ? <iframe title={video.match_label} src={"https://www.youtube-nocookie.com/embed/" + encodeURIComponent(video.provider_id) + "?autoplay=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen className="h-full w-full" /> : <button type="button" onClick={() => setPlayingVideoId(video.provider_id)} aria-label={"Play " + video.match_label} className="group relative h-full w-full">
-                  <img src={video.thumbnail_url || "https://i.ytimg.com/vi/" + encodeURIComponent(video.provider_id) + "/hqdefault.jpg"} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                  <NexoraMediaThumbnail src={video.thumbnail_url || "https://i.ytimg.com/vi/" + encodeURIComponent(video.provider_id) + "/hqdefault.jpg"} cacheKey={`media-poster:${video.provider_id}`} alt="Video poster" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                   <span className="absolute inset-0 grid place-items-center bg-black/20 transition group-hover:bg-black/35"><span className="grid h-14 w-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg"><Play className="h-6 w-6 fill-current" /></span></span>
                 </button>}
               </div>
@@ -830,7 +831,7 @@ function TechnologyStoryCard({ story }: { story: TechStory }) {
   return (
     <a href={story.source_url} target="_blank" rel="noopener noreferrer" className="group min-w-0 overflow-hidden rounded-2xl border bg-card shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
       <div className={`relative aspect-[16/9] overflow-hidden bg-gradient-to-br ${accent}`}>
-        {story.thumbnail_url && !imageFailed ? <img src={story.thumbnail_url} alt="" loading="lazy" onError={() => setImageFailed(true)} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : (
+        {story.thumbnail_url && !imageFailed ? <NexoraMediaThumbnail src={story.thumbnail_url} cacheKey={`media-poster:${story.thumbnail_url.split("?")[0]}`} alt="Video story poster" loading="lazy" onError={() => setImageFailed(true)} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : (
           <div className="absolute inset-0 flex flex-col justify-between overflow-hidden p-4">
             <div className="flex items-center justify-between"><span className="rounded-full border border-white/20 bg-black/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-foreground/80">{story.source_name}</span><VisualIcon className="h-5 w-5 text-foreground/60" /></div>
             <div className="relative z-10 max-w-[90%]"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">NEXORA TECH BRIEF</p><p className="mt-1 line-clamp-2 text-base font-black leading-tight text-foreground sm:text-lg">{story.headline}</p></div>
