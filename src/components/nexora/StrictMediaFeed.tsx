@@ -42,6 +42,7 @@ export type StrictMediaItem = {
   thumbnail_storage_key?: string | null;
   mediaSrc?: string;
   thumbnailSrc?: string;
+  poster_status?: "pending" | "ready" | "missing";
 };
 
 async function resolveStorageUrl(
@@ -166,6 +167,7 @@ export function useStrictMediaItems(
           ? row.media_url ?? undefined : undefined,
         thumbnailSrc: row.thumbnail_storage_provider !== "r2" && /^https?:\/\//i.test(row.thumbnail_url ?? "")
           ? row.thumbnail_url ?? undefined : undefined,
+        poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "pending" : "missing",
       }));
       if (!active) return;
       setItems(initialItems);
@@ -187,7 +189,7 @@ export function useStrictMediaItems(
         const byId = new Map(resolved.map((entry) => [entry.id, entry]));
         setItems((current) => current.map((item) => {
           const urls = byId.get(item.id);
-          return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc } : item;
+          return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc, poster_status: urls.thumbnailSrc ? "ready" : "missing" } : item;
         }));
       }
     })().catch(() => {

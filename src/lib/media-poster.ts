@@ -122,17 +122,27 @@ export async function createMediaPoster(
     sampleContext.drawImage(source, 0, 0, 24, 24);
     const pixels = sampleContext.getImageData(0, 0, 24, 24).data;
     const dominantColor = getDominantColorFromPixels(pixels);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", 0.68),
-    );
-    if (!blob || blob.type !== "image/webp") return null;
-    return {
-      blob,
-      width: outputWidth,
-      height: outputHeight,
-      aspectRatio: outputWidth / outputHeight,
-      dominantColor,
-    };
+    // Keep Search/feed posters small enough for metered mobile connections.
+    // Reduce quality first, then dimensions, until the poster is <= 40 KB.
+    let posterWidth = outputWidth;
+    let posterHeight = outputHeight;
+    let blob: Blob | null = null;
+    const qualities = [0.68, 0.58, 0.48, 0.4];
+    for (let attempt = 0; attempt < qualities.length; attempt += 1) {
+      canvas.width = posterWidth;
+      canvas.height = posterHeight;
+      const posterContext = canvas.getContext("2d");
+      if (!posterContext) return null;
+      posterContext.drawImage(source, 0, 0, posterWidth, posterHeight);
+      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", qualities[attempt]));
+      if (blob && blob.type === "image/webp" && blob.size <= 40 * 1024) break;
+      if (attempt >= 1 && posterWidth > 320) {
+        posterWidth = Math.max(320, Math.round(posterWidth * 0.82));
+        posterHeight = Math.max(1, Math.round((height / width) * posterWidth));
+      }
+    }
+    if (!blob || blob.type !== "image/webp" || blob.size > 40 * 1024) return null;
+    return { blob, width: posterWidth, height: posterHeight, aspectRatio: posterWidth / posterHeight, dominantColor };
   } finally {
     cleanup();
   }
