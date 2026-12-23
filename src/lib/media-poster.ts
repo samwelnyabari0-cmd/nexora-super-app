@@ -57,7 +57,7 @@ function loadVideoFrame(
       cleanup();
       reject(
         new Error(
-          "Could not decode a video frame for its thumbnail. Try another video format.",
+          "Could not decode a video frame for this thumbnail. Try another format.",
         ),
       );
     };
