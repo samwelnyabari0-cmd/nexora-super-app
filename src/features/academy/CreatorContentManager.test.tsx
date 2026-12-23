@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { NexoraConfirmProvider } from "@/components/nexora/NexoraConfirmProvider";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,7 +17,7 @@ vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-function renderWithConfirm(ui: React.ReactElement) {
+function renderWithConfirm(ui: ReactElement) {
   return render(ui, { wrapper: ({ children }) => <NexoraConfirmProvider>{children}</NexoraConfirmProvider> });
 }
 
@@ -76,7 +77,7 @@ describe("CreatorContentManager", () => {
   });
 
   it("shows the independent lesson and resource lists", async () => {
-    render(<CreatorContentManager />);
+    renderWithConfirm(<CreatorContentManager />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Lessons/ }));
     expect(await screen.findByText("Components")).toBeInTheDocument();
@@ -87,7 +88,7 @@ describe("CreatorContentManager", () => {
   });
 
   it("filters content by publication status", async () => {
-    render(<CreatorContentManager />);
+    renderWithConfirm(<CreatorContentManager />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Lessons/ }));
     fireEvent.change(screen.getByLabelText("Status"), { target: { value: "draft" } });
