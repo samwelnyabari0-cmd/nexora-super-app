@@ -145,3 +145,45 @@ describe("Chrono project serialization", () => {
     expect(() => decodeChronoProject(JSON.stringify(duplicated))).toThrow(/duplicate/i);
   });
 });
+
+
+describe("Chrono project resume selection", () => {
+  it("resumes the explicitly active project instead of restoring an older cloud draft", async () => {
+    const { chooseChronoProjectForResume } = await import("./chrono-project");
+    const active = createChronoProject({ id: "active-empty", ownerId: "owner-1", now: 100, tracks: [] });
+    const staleCloud = createChronoProject({ id: "old-cloud", ownerId: "owner-1", now: 900, tracks: [] });
+    expect(chooseChronoProjectForResume("owner-1", [active], [staleCloud], "active-empty")?.id).toBe("active-empty");
+  });
+
+  it("prefers the latest local snapshot over an older cloud copy of the same project", async () => {
+    const { chooseChronoProjectForResume } = await import("./chrono-project");
+    const local = createChronoProject({ id: "same-project", ownerId: "owner-1", now: 300, tracks: [] });
+    const cloud = createChronoProject({ id: "same-project", ownerId: "owner-1", now: 200, tracks: [] });
+    expect(chooseChronoProjectForResume("owner-1", [local], [cloud], "same-project")?.updatedAt).toBe(300);
+  });
+});
+
+
+describe("Chrono mask persistence", () => {
+  it("round-trips every mask shape exposed by the editor", () => {
+    const project = mixedProject();
+    const shapes = ["rectangle", "rounded", "circle", "diamond", "triangle", "hexagon", "pentagon", "star", "heart"] as const;
+    for (const shape of shapes) {
+      const masked = {
+        ...project,
+        tracks: project.tracks.map((track) => ({
+          ...track,
+          clips: track.clips.map((clip) => ({ ...clip, mask: { shape, feather: 8, inverted: false } })),
+        })),
+      };
+      expect(decodeChronoProject(encodeChronoProject(masked)).tracks[0].clips[0].mask?.shape).toBe(shape);
+    }
+  });
+});
+
+it("keeps the local recovery snapshot when cloud and local timestamps are equal", async () => {
+  const { chooseChronoProjectForResume } = await import("./chrono-project");
+  const local = createChronoProject({ id: "same-time", ownerId: "owner-1", title: "Local recovery", now: 400, tracks: [] });
+  const cloud = createChronoProject({ id: "same-time", ownerId: "owner-1", title: "Stale cloud", now: 400, tracks: [] });
+  expect(chooseChronoProjectForResume("owner-1", [local], [cloud], "same-time")?.title).toBe("Local recovery");
+});

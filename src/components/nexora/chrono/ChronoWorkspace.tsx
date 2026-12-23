@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/session";
 import {
   createChronoProject,
+  chooseChronoProjectForResume,
   type ChronoClip,
   type ChronoProject,
   type ChronoTrack,
@@ -221,11 +222,16 @@ export default function ChronoWorkspace() {
       const handoffData = readChronoHandoff();
       setHandoff(handoffData);
       const projectId = new URLSearchParams(window.location.search).get("project");
-      let next = projectId ? await loadLocalChronoProject(user.id, projectId) : null;
-      if (!next && !projectId) {
-        const cloudProjects = await loadCloudChronoProjects(user.id).catch(() => []);
-        next = cloudProjects[0] ?? null;
-        if (next) await saveLocalChronoProject(next).catch(() => undefined);
+      const activeStorageKey = "nexora-chrono-active:" + user.id;
+      const activeProjectId = projectId ?? window.localStorage.getItem(activeStorageKey);
+      const [localProjects, cloudProjects] = await Promise.all([
+        listLocalChronoProjects(user.id).catch(() => []),
+        loadCloudChronoProjects(user.id).catch(() => []),
+      ]);
+      let next = chooseChronoProjectForResume(user.id, localProjects, cloudProjects, activeProjectId);
+      if (next) {
+        window.localStorage.setItem(activeStorageKey, next.id);
+        await saveLocalChronoProject(next).catch(() => undefined);
       }
       if (next) {
         next = await hydrateProject(next);
@@ -345,6 +351,7 @@ export default function ChronoWorkspace() {
         }
       }
       if (active) {
+        window.localStorage.setItem("nexora-chrono-active:" + user.id, next.id);
         historyRef.current = createChronoHistory();
         setProject(next);
       }
@@ -744,6 +751,7 @@ export default function ChronoWorkspace() {
     setSyncStatus("SYNCING");
     try {
       const stable = persistedProject(project);
+      window.localStorage.setItem("nexora-chrono-active:" + user.id, stable.id);
       await saveLocalChronoProject(stable);
       const result = await syncChronoProject(stable);
       setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
@@ -767,9 +775,22 @@ export default function ChronoWorkspace() {
   const startFreshProject = () => {
     if (!user) return;
     const fresh = createChronoProject({ id: uid(), ownerId: user.id, title: "Untitled project", tracks: DEFAULT_TRACKS });
+    window.localStorage.setItem("nexora-chrono-active:" + user.id, fresh.id);
     historyRef.current = createChronoHistory();
     setProject(fresh); setSelectedClipId(null); setSelectedClipIds([]); setSelectionMode(false); setPlayhead(0); setPlaying(false); setMediaItems([]); setHandoff(null);
-    setNotice("Workspace cleared · ready for new content");
+    setSyncStatus("SYNCING");
+    setNotice("New timeline created · saving empty project");
+    void saveLocalChronoProject(fresh)
+      .then(() => syncChronoProject(fresh))
+      .then((result) => {
+        if (window.localStorage.getItem("nexora-chrono-active:" + user.id) !== fresh.id) return;
+        setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
+        setNotice(result.status === "synced" ? "New empty timeline saved · ready for media" : "New timeline saved on this device · cloud sync pending");
+      })
+      .catch((error) => {
+        setSyncStatus("OFFLINE");
+        setNotice(error instanceof Error ? error.message : "New timeline could not be saved locally.");
+      });
   };
 
   const openSavedProjects = async () => {
@@ -787,6 +808,7 @@ export default function ChronoWorkspace() {
     try {
       const local = await loadLocalChronoProject(user.id, saved.id);
       const opened = await hydrateProject(local ?? saved);
+      window.localStorage.setItem("nexora-chrono-active:" + user.id, opened.id);
       setProject(opened); setSelectedClipId(opened.tracks.flatMap((track) => track.clips)[0]?.id ?? null); setSelectedClipIds(opened.tracks.flatMap((track) => track.clips).slice(0, 1).map((clip) => clip.id));
       setMediaItems(opened.tracks.flatMap((track) => track.clips).filter((clip) => clip.src).map((clip) => ({ id: clip.id, name: clip.name ?? clip.type, type: clip.type, src: clip.src })));
       setPlayhead(0); setPlaying(false); historyRef.current = createChronoHistory(); setDraftsOpen(false);
@@ -1236,15 +1258,64 @@ export default function ChronoWorkspace() {
     if (selectedClip) splitClipAt(selectedClip.id);
   };
 
-  const removeSelectedClips = () => {
-    if (!project || !selectedClipIds.length) return;
-    const removed = new Set(selectedClipIds);
-    updateProject((current) => ({ ...current, tracks: removeChronoClips(current.tracks, selectedClipIds), duration: Math.max(0, ...removeChronoClips(current.tracks, selectedClipIds).flatMap((track) => track.clips.map((clip) => clip.start + clip.duration))) }));
+  const removeTimelineClips = async (clipIds: string[]) => {
+    if (!project || !clipIds.length || busy) return;
+    const existingIds = new Set(project.tracks.flatMap((track) => track.clips.map((clip) => clip.id)));
+    const idsToRemove = clipIds.filter((id) => existingIds.has(id));
+    if (!idsToRemove.length) {
+      setSelectedClipId(null);
+      setSelectedClipIds([]);
+      setSelectionMode(false);
+      setNotice("Those clips are already removed from this timeline");
+      return;
+    }
+    const removed = new Set(idsToRemove);
+    const nextTracks = removeChronoClips(project.tracks, idsToRemove);
+    const remainingClips = nextTracks.flatMap((track) => track.clips);
+    const nextProject: ChronoProject = {
+      ...project,
+      tracks: nextTracks,
+      duration: Math.max(0, ...remainingClips.map((clip) => clip.start + clip.duration)),
+      updatedAt: Date.now(),
+    };
+    historyRef.current = pushChronoHistory(historyRef.current, project);
+    setProject(nextProject);
     setMediaItems((items) => items.filter((item) => !removed.has(item.id)));
     setSelectedClipId(null);
     setSelectedClipIds([]);
     setSelectionMode(false);
-    setNotice(selectedClipIds.length + " selected clip(s) removed from the timeline");
+    setBusy(true);
+    setSyncStatus("SYNCING");
+    setNotice("Deleting " + idsToRemove.length + " clip(s) · saving timeline");
+    try {
+      const stable = persistedProject(nextProject);
+      window.localStorage.setItem("nexora-chrono-active:" + user.id, stable.id);
+      await saveLocalChronoProject(stable);
+      let result = await syncChronoProject(stable);
+      if (result.status === "conflict") {
+        const retryProject = {
+          ...stable,
+          updatedAt: Math.max(Date.now(), result.conflict.remote.updatedAt + 1),
+        };
+        await saveLocalChronoProject(retryProject);
+        result = await syncChronoProject(retryProject);
+      }
+      setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
+      setNotice(
+        result.status === "synced"
+          ? "Deleted " + idsToRemove.length + " clip(s) · timeline saved"
+          : "Deleted " + idsToRemove.length + " clip(s) · saved on this device, cloud sync pending",
+      );
+    } catch (error) {
+      setSyncStatus("OFFLINE");
+      setNotice(error instanceof Error ? error.message : "Clip deletion could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeSelectedClips = () => {
+    void removeTimelineClips(selectedClipIds);
   };
 
   const duplicateSelectedClip = () => {
@@ -1786,7 +1857,7 @@ export default function ChronoWorkspace() {
                 TIMELINE
               </span>
               <div className="flex min-w-0 items-center gap-1.5">
-                {selectedClipIds.length > 0 && <Button size="sm" variant="outline" className="h-6 border-rose-400/30 px-2 text-[9px] text-rose-200" onClick={removeSelectedClips}><X className="mr-1 h-3 w-3" />Remove {selectedClipIds.length > 1 ? selectedClipIds.length : "selected"}</Button>}
+                {selectedClipIds.length > 0 && <Button size="sm" variant="outline" disabled={busy} className="h-7 shrink-0 border-rose-400/40 px-2 text-[10px] font-semibold text-rose-200" onClick={removeSelectedClips}><X className="mr-1 h-3 w-3" />Delete ({selectedClipIds.length})</Button>}
                 <Button size="sm" variant={selectionMode ? "default" : "outline"} className="h-6 px-2 text-[9px]" onClick={() => { setSelectionMode((value) => !value); setSelectedClipIds(selectedClipId ? [selectedClipId] : []); }}>{selectionMode ? "Done" : "Select"}</Button>
                 <Button size="sm" variant="outline" className="h-6 border-cyan-400/30 px-2 text-[9px]" onClick={startFreshProject}><Plus className="mr-1 h-3 w-3" />New</Button>
                 <span className="text-[10px] text-slate-500">
@@ -1895,9 +1966,11 @@ export default function ChronoWorkspace() {
                           title={selectionMode ? "Tap to add or remove from selection" : "Tap to select · double-tap to split at playhead"}
                           className={
                             "absolute top-2 h-10 overflow-hidden rounded border px-2 text-left text-[9px] " +
-                            (selectedClipId === clip.id
-                              ? "border-cyan-200 bg-cyan-300/20 text-cyan-50"
-                              : "border-slate-600 bg-slate-700/70 text-slate-200")
+                            (selectedClipIds.includes(clip.id)
+                              ? "border-rose-300 bg-rose-300/20 text-rose-50 ring-1 ring-rose-300/40"
+                              : selectedClipId === clip.id
+                                ? "border-cyan-200 bg-cyan-300/20 text-cyan-50"
+                                : "border-slate-600 bg-slate-700/70 text-slate-200")
                           }
                           style={{
                             left: (clip.start / maxTime) * 100 + "%",
@@ -2713,16 +2786,8 @@ export default function ChronoWorkspace() {
                 size="sm"
                 variant="destructive"
                 className="w-full text-xs"
-                onClick={() => {
-                  updateProject((current) => ({
-                    ...current,
-                    tracks: current.tracks.map((track) => ({
-                      ...track,
-                      clips: track.clips.filter((clip) => clip.id !== selectedClip.id),
-                    })),
-                  }));
-                  setSelectedClipId(null);
-                }}
+                disabled={busy}
+                onClick={() => void removeTimelineClips([selectedClip.id])}
               >
                 Remove clip
               </Button>
@@ -3177,7 +3242,7 @@ export default function ChronoWorkspace() {
         .chrono-topbar>div:first-child{flex:1;min-width:0;overflow:hidden}.chrono-topbar>div:last-child{flex-shrink:0}.chrono-project-title{width:clamp(72px,34vw,230px)!important;max-width:100%;min-width:0}
         .chrono-workspace-grid{width:100%;height:100%;min-height:0;overflow:hidden;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);gap:6px;padding:0!important}
         .chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:none!important}
-        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;min-width:0;overflow:visible}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{position:relative;display:flex;flex:1 1 auto;min-width:0;width:100%;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;pointer-events:auto}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-overlay-sheet{max-width:calc(100% - 16px)}.chrono-timeline-card [role=slider]{transition:opacity .12s ease}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap;pointer-events:auto}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
+        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;min-width:0;overflow:visible}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{position:relative;display:flex;flex:1 1 auto;min-width:0;width:100%;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;pointer-events:auto}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-overlay-sheet{max-width:calc(100% - 16px)}.chrono-timeline-card [role=slider]{transition:opacity .12s ease}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap;pointer-events:auto}.chrono-timeline-actions{flex:1;min-width:0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x}.chrono-timeline-actions>*{flex-shrink:0}.chrono-timeline-actions::-webkit-scrollbar{display:none}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
         .chrono-preview-pane{width:auto;height:100%;max-height:100%;max-width:100%;min-width:0;min-height:0;flex:0 1 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background:#03050a;border:1px solid rgba(148,175,255,.14);border-radius:8px;padding:5px}.chrono-preview-pane>img,.chrono-preview-pane>video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-monitor-split{gap:6px}.chrono-monitor-split .chrono-preview-pane{width:calc(50% - 3px);height:auto;max-height:100%;flex:0 1 calc(50% - 3px)}.chrono-compare-pane{width:calc(50% - 3px);height:auto;max-height:100%;max-width:calc(50% - 3px);min-width:0;flex:0 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px solid rgba(34,211,238,.35);border-radius:8px;background:#03050a;padding:5px}.chrono-compare-pane img,.chrono-compare-pane video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-compare-pane>span:not(.chrono-compare-label){color:#fff;font-size:12px;text-align:center}.chrono-compare-label{position:absolute;top:5px;left:5px;z-index:2;border-radius:4px;background:rgba(0,0,0,.75);padding:3px 5px;color:#a5f3fc;font-size:8px;font-weight:800;letter-spacing:.08em}.chrono-compare-shape{width:48%;aspect-ratio:1}.chrono-preview-pane:has(video),.chrono-preview-pane:has(img){overflow:hidden}
         .chrono-workspace-grid>section>div:first-child{height:32px;min-height:32px;overflow:hidden}
         .chrono-workspace-grid>section>div:nth-child(2){min-height:0;overflow:hidden;display:flex;flex-direction:column}
