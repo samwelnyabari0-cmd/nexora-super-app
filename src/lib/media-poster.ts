@@ -56,7 +56,9 @@ function loadVideoFrame(
       settled = true;
       cleanup();
       reject(
-        new Error("Could not decode a video frame for its thumbnail. Try another video format."),
+        new Error(
+          "Could not decode a video frame for its thumbnail. Try another video format.",
+        ),
       );
     };
     const finish = () => {
@@ -74,12 +76,18 @@ function loadVideoFrame(
         return;
       }
       const duration = video.duration;
-      const targetTime = Number.isFinite(duration) && duration > 0.25
-        ? Math.min(0.75, Math.max(0.1, duration * 0.05)) : 0;
+      const targetTime =
+        Number.isFinite(duration) && duration > 0.25
+          ? Math.min(0.75, Math.max(0.1, duration * 0.05))
+          : 0;
       video.onloadeddata = finish;
       video.onseeked = finish;
       if (targetTime > 0) {
-        try { video.currentTime = targetTime; } catch { fail(); }
+        try {
+          video.currentTime = targetTime;
+        } catch {
+          fail();
+        }
       } else {
         finish();
       }
