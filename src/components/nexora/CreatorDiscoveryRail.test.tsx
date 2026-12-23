@@ -1,9 +1,10 @@
+import type { PropsWithChildren } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CreatorDiscoveryRail } from "./CreatorDiscoveryRail";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => <a {...props}>{children}</a>,
+  Link: ({ children, ...props }: PropsWithChildren<Record<string, unknown>>) => <a {...props}>{children}</a>,
 }));
 
 describe("CreatorDiscoveryRail orbit geometry", () => {
