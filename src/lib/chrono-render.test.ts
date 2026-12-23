@@ -43,10 +43,22 @@ describe("Chrono render metadata", () => {
       filter: "original",
       adjustments: { brightness: -100, contrast: 100, saturation: 100, temperature: -100, tint: 200 },
     });
-    expect(extreme).toContain("brightness(0)");
+    expect(extreme).toContain("brightness(0.05)");
     expect(extreme).toContain("contrast(2)");
     expect(extreme).not.toContain("sepia(-");
     expect(extreme).not.toContain("NaN");
+  });
+
+  it("treats legacy zero-valued color controls as neutral instead of black", () => {
+    const legacy = getChronoClipFilter({
+      ...clip(),
+      filter: "original",
+      adjustments: { brightness: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0 },
+    });
+    expect(legacy).toContain("brightness(1)");
+    expect(legacy).toContain("contrast(1)");
+    expect(legacy).toContain("saturate(1)");
+    expect(legacy).not.toContain("brightness(0)");
   });
 
   it("supports every filter offered by the Chrono FX selector", () => {
