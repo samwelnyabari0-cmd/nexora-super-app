@@ -605,7 +605,7 @@ export default function ChronoWorkspace() {
     setDraftsOpen(true);
     const [local, cloud] = await Promise.all([listLocalChronoProjects(user.id).catch(() => []), loadCloudChronoProjects(user.id).catch(() => [])]);
     const merged = new Map<string, ChronoProject>();
-    [...local, ...cloud].forEach((item) => { const previous = merged.get(item.id); if (!previous || item.updatedAt > previous.updatedAt) merged.set(item.id, item); });
+    [...local, ...cloud].filter((item) => item.tracks.some((track) => track.clips.length > 0)).forEach((item) => { const previous = merged.get(item.id); if (!previous || item.updatedAt > previous.updatedAt) merged.set(item.id, item); });
     setSavedProjects([...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt));
   };
 
@@ -1154,7 +1154,7 @@ export default function ChronoWorkspace() {
             onClick={() => void saveAndClear()}
           >
             <Save className="mr-1.5 h-3.5 w-3.5" />
-            Save
+            Save & New
           </Button>
  
           <Button variant="ghost" size="sm" className="h-8 border border-white/10 px-2 text-xs" disabled={busy} onClick={() => void openSavedProjects()}><FolderOpen className="mr-1 h-3.5 w-3.5" />Drafts</Button>
@@ -3010,7 +3010,7 @@ export default function ChronoWorkspace() {
                 onClick={() => void saveProject()}
               >
                 <Save className="mr-1 h-3.5 w-3.5" />
-                Save project
+                Save & New
               </Button>
               <Button
                 size="sm"
