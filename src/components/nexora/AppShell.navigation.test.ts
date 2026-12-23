@@ -4,7 +4,7 @@ import { mobileNav } from "@/components/nexora/AppShell";
 describe("NEXORA primary navigation", () => {
   it("keeps the requested social destinations in a predictable mobile order", () => {
     expect(mobileNav).toEqual([
-      "/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile",
+      "/", "/reels", "/create", "/videos", "/messages", "/search", "/profile",
     ]);
   });
 });

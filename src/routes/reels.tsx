@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Heart, MessageCircle, Share2, Film, BarChart3, Bookmark, Repeat2, Eye, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Heart, MessageCircle, Share2, Film, BarChart3, Bookmark, Repeat2, Eye, Volume2, VolumeX, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
@@ -628,11 +628,11 @@ function Reels() {
       </div>}
       <footer className="absolute inset-x-0 bottom-0 z-50 grid h-[56px] grid-cols-7 items-center border-t border-white/10 bg-black/[.96] lg:hidden">
         <Link to="/" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">⌂</span>Home</Link>
-        <Link to="/explore" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">◎</span>Explore</Link>
         <span className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-cyan-300"><span className="text-base">▶</span>Reels</span>
         <Link to="/create" aria-label="Create" className="-mt-3 mx-auto grid h-10 w-10 place-items-center rounded-full bg-gradient-to-br from-violet-600 via-rose-500 to-cyan-400 text-xl font-black text-white shadow-lg">＋</Link>
         <Link to="/videos" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">▣</span>Videos</Link>
         <Link to="/messages" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">✉</span>Messages</Link>
+        <Link to="/search" aria-label="Search videos and creators" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><Search className="h-5 w-5" />Search</Link>
         <Link to="/profile" className="flex flex-col items-center gap-0.5 text-[9px] font-bold text-slate-400"><span className="text-base">◉</span>Profile</Link>
       </footer>
     </main>
