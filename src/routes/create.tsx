@@ -504,6 +504,7 @@ const previewFilter =
         onRemoveDraft={(draftId) => {
           const saved = drafts.find((item) => item.id === draftId);
           removeDraft(draftId);
+          setId("");
           void deleteLocalCreatorDraft(draftId).catch(() => undefined);
           if (user?.id) {
             void supabase.from("creator_drafts").delete().eq("id", draftId).eq("user_id", user.id);
