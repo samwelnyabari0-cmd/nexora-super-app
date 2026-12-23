@@ -1212,7 +1212,7 @@ if (loading) {
                     ) : (
                       <NexoraMediaThumbnail
                         src={post.mediaSrc}
-                        cacheKey={`profile:${post.id}:media`}
+                        cacheKey={`media-image:${(post.mediaSrc || "").split("?")[0]}`}
                         alt="Profile post"
                         onError={() => void refreshProfileMedia(post, post.mediaSrc || "", "media")}
                         loading="lazy"
@@ -1256,7 +1256,7 @@ if (loading) {
                     post.thumbnailSrc ? (
                       <NexoraMediaThumbnail
                         src={post.thumbnailSrc}
-                        cacheKey={`profile:${post.id}:poster`}
+                        cacheKey={`media-poster:${(post.thumbnailSrc || "").split("?")[0]}`}
                         alt={post.caption || "Profile video"}
                         onError={() => void refreshProfileMedia(post, post.thumbnailSrc || "", "thumbnail")}
                         loading="lazy"
