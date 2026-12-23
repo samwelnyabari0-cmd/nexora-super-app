@@ -22,13 +22,36 @@ type Clip = {
   id: string; track: Track; title: string; start: number; duration: number;
   assetUrl?: string; assetKind?: "video" | "image" | "audio";
   brightness?: number; contrast?: number; saturation?: number; volume?: number;
-  text?: string; scale?: number; rotation?: number;
+  text?: string; scale?: number; rotation?: number; assetKey?: string;
 };
 type Slide = { id: string; title: string; note: string };
 
 const DURATION = 30;
 const STORE = "nexora-edits-mini-v1";
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+const MEDIA_DB = "nexora-edits-media-v1";
+function mediaDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(MEDIA_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("assets");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function storeMedia(key: string, blob: Blob) {
+  const db = await mediaDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("assets", "readwrite"); tx.objectStore("assets").put(blob, key);
+    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+  }); db.close();
+}
+async function readMedia(key: string): Promise<Blob | undefined> {
+  const db = await mediaDb();
+  const blob = await new Promise<Blob | undefined>((resolve, reject) => {
+    const request = db.transaction("assets", "readonly").objectStore("assets").get(key);
+    request.onsuccess = () => resolve(request.result as Blob | undefined); request.onerror = () => reject(request.error);
+  }); db.close(); return blob;
+}
 const initialClips: Clip[] = [
   { id: "clip-intro", track: "video", title: "Your first clip", start: 0, duration: 8, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0 },
   { id: "clip-caption", track: "caption", title: "Opening caption", start: 0.5, duration: 4, text: "Your story starts here" },
@@ -55,6 +78,8 @@ function EditsMiniApp() {
   const [cameraStatus, setCameraStatus] = useState("Camera is off");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "caption" | "audio">("transform");
+  const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const previewRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -71,12 +96,35 @@ function EditsMiniApp() {
       const raw = localStorage.getItem(STORE);
       if (raw) {
         const parsed = JSON.parse(raw) as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas };
-        if (parsed.clips?.length) setClips(parsed.clips.map((clip) => ({ ...clip, assetUrl: undefined })));
+        if (parsed.clips?.length) {
+          const restored = await Promise.all(parsed.clips.map(async (clip) => {
+            if (!clip.assetKey) return { ...clip, assetUrl: undefined };
+            try { const blob = await readMedia(clip.assetKey); if (!blob) return { ...clip, assetUrl: undefined };
+              const url = URL.createObjectURL(blob); assets.current[clip.id] = url; return { ...clip, assetUrl: url };
+            } catch { return { ...clip, assetUrl: undefined }; }
+          }));
+          setClips(restored);
+        }
         if (parsed.ratio) setRatio(parsed.ratio);
         if (parsed.slides) setSlides(parsed.slides);
         if (parsed.ideas) setIdeas(parsed.ideas);
       }
     } catch { /* keep a clean starter project */ }
+  }, []);
+
+  useEffect(() => {
+    const move = (event: PointerEvent) => {
+      const drag = trimDrag.current; if (!drag) return;
+      const delta = (event.clientX - drag.x) / 560 * DURATION;
+      setClips((current) => current.map((clip) => {
+        if (clip.id !== drag.id) return clip;
+        if (drag.edge === "start") { const start = Math.max(0, Math.min(drag.start + drag.duration - 0.25, drag.start + delta)); return { ...clip, start, duration: drag.start + drag.duration - start }; }
+        return { ...clip, duration: Math.max(0.25, Math.min(DURATION - drag.start, drag.duration + delta)) };
+      }));
+    };
+    const stop = () => { trimDrag.current = null; };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
   }, []);
 
   useEffect(() => {
@@ -122,8 +170,9 @@ function EditsMiniApp() {
       assets.current[id] = url;
       const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : null;
       if (!kind) { URL.revokeObjectURL(url); delete assets.current[id]; continue; }
+      void storeMedia(id, file).catch(() => toast.error("Media is available this session, but browser storage could not save it."));
       additions.push({
-        id, track: kind === "audio" ? "audio" : "video", title: file.name,
+        id, assetKey: id, track: kind === "audio" ? "audio" : "video", title: file.name,
         start: playhead, duration: kind === "image" ? 5 : 8,
         assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
       });
@@ -250,7 +299,7 @@ function EditsMiniApp() {
               <div className="mb-2 flex min-w-[560px] justify-between border-b border-white/10 pb-1 pl-12 pr-1 font-mono text-[9px] text-slate-500">{[0, 5, 10, 15, 20, 25, 30].map((n) => <button key={n} onClick={() => setPlayhead(n)}>{n}s</button>)}</div>
               <div className="space-y-1.5 overflow-x-auto">
                 {tracks.map((track) => <div key={track.key} className="flex min-w-[560px] items-center gap-2"><span className="w-10 shrink-0 text-[8px] font-black tracking-wide text-slate-500">{track.label}</span><div className="relative h-10 min-w-0 flex-1 rounded-lg border border-white/[0.05] bg-white/[0.025]">
-                  {clips.filter((clip) => clip.track === track.key).map((clip) => <button key={clip.id} onClick={() => setSelectedId(clip.id)} title={clip.title} className={`absolute inset-y-1 overflow-hidden rounded-md border px-2 text-left text-[9px] font-bold ${track.color} ${selectedId === clip.id ? "ring-2 ring-white" : ""}`} style={{ left: `${clip.start / DURATION * 100}%`, width: `${Math.max(3, clip.duration / DURATION * 100)}%` }}><span className="block truncate">{clip.title}</span></button>)}
+                  {clips.filter((clip) => clip.track === track.key).map((clip) => <div key={clip.id} className={`absolute inset-y-1 flex overflow-hidden rounded-md border ${track.color} ${selectedId === clip.id ? "ring-2 ring-white" : ""}`} style={{ left: `${clip.start / DURATION * 100}%`, width: `${Math.max(3, clip.duration / DURATION * 100)}%` }}><button aria-label={`Trim start of ${clip.title}`} title="Drag to trim start" className="z-10 w-3 shrink-0 touch-none cursor-ew-resize border-r border-white/40 bg-white/20" onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); trimDrag.current = { id: clip.id, edge: "start", x: event.clientX, start: clip.start, duration: clip.duration }; setSelectedId(clip.id); }} /><button onClick={() => setSelectedId(clip.id)} title={clip.title} className="min-w-0 flex-1 overflow-hidden px-1 text-left text-[9px] font-bold"><span className="block truncate">{clip.title}</span></button><button aria-label={`Trim end of ${clip.title}`} title="Drag to trim end" className="z-10 w-3 shrink-0 touch-none cursor-ew-resize border-l border-white/40 bg-white/20" onPointerDown={(event) => { event.preventDefault(); event.stopPropagation(); trimDrag.current = { id: clip.id, edge: "end", x: event.clientX, start: clip.start, duration: clip.duration }; setSelectedId(clip.id); }} /></div>)}
                   <div className="pointer-events-none absolute inset-y-0 z-10 w-px bg-cyan-300 shadow-[0_0_8px_#67e8f9]" style={{ left: `${playhead / DURATION * 100}%` }} />
                 </div></div>)}
               </div>
