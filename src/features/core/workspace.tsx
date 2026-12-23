@@ -31,7 +31,9 @@ export type Preferences = {
   reduceMotion: boolean;
   largeText: boolean;
   highContrast: boolean;
+  themeMode: ThemeMode;
 };
+export type ThemeMode = "obsidian" | "highContrast" | "light";
 function useWorkspaceState() {
   const { user } = useSession();
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -43,7 +45,19 @@ function useWorkspaceState() {
   const [muted, setMuted] = useState<string[]>([]);
   const [reports, setReports] = useState<{ target: string; reason: string }[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
-  const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
+  const [preferences, setPreferences] = useState<Preferences>(() => {
+    if (typeof window === "undefined") return DEFAULT_PREFERENCES;
+    try {
+      const saved = window.localStorage.getItem("nexora-theme-mode");
+      return saved === "obsidian" || saved === "highContrast" || saved === "light"
+        ? { ...DEFAULT_PREFERENCES, themeMode: saved }
+        : DEFAULT_PREFERENCES;
+    } catch { return DEFAULT_PREFERENCES; }
+  });
+
+  useEffect(() => {
+    try { window.localStorage.setItem("nexora-theme-mode", preferences.themeMode); } catch { /* storage may be unavailable */ }
+  }, [preferences.themeMode]);
 
   useEffect(() => {
     let active = true;
@@ -185,10 +199,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={state}>
       <div
+        data-theme={state.preferences.highContrast ? "highContrast" : state.preferences.themeMode}
         className={[
           state.preferences.reduceMotion ? "reduce-motion" : "",
           state.preferences.largeText ? "large-text" : "",
           state.preferences.highContrast ? "high-contrast" : "",
+          "nx-theme-root",
         ].join(" ")}
       >
         {children}
