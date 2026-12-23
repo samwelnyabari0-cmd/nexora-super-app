@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { Button } from "@/components/ui/button";
+import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { toast } from "sonner";
 
 type Membership = {
@@ -41,6 +42,7 @@ const formatDate = (value: string) =>
   });
 
 export function ClubAdminPanel({ clubId }: Props) {
+  const confirm = useNexoraConfirm();
   const { user, ready } = useSession();
 
   const [members, setMembers] = useState<Membership[]>([]);
@@ -235,7 +237,7 @@ export function ClubAdminPanel({ clubId }: Props) {
       toast.error("Choose an active member to receive ownership.");
       return;
     }
-    if (!window.confirm("Transfer squad ownership to this member? You will become an administrator and can leave afterward.")) return;
+    if (!(await confirm({ title: "Transfer Squad ownership?", description: "This member becomes the Squad owner. You will become an administrator and can leave afterward.", confirmLabel: "Transfer ownership" }))) return;
     setSaving(true);
     const { error: transferError } = await (supabase.rpc("transfer_club_ownership" as never, {
       p_club_id: clubId, p_new_owner_id: selectedOwnerId,
@@ -257,7 +259,7 @@ export function ClubAdminPanel({ clubId }: Props) {
       return;
     }
     const label = getMemberName(member.user_id);
-    if (!window.confirm(`Remove ${label} from this squad? They will need to request or be invited to join again.`)) return;
+    if (!(await confirm({ title: `Remove ${label} from this Squad?`, description: "They will need to request or be invited to join again.", confirmLabel: "Remove member" }))) return;
     setSaving(true);
     const { error: removeError } = await (supabase.from("club_memberships" as never) as any)
       .delete().eq("id", member.id).eq("club_id", clubId);
