@@ -380,7 +380,7 @@ export default function ChronoWorkspace() {
       if (playing) void compareVideo.play().catch(() => undefined);
       else compareVideo.pause();
     }
-  }, [playing, playhead, splitCompare, selectedClip?.id, selectedClip?.start, selectedClip?.duration, selectedClip?.trim.start, selectedClip?.speed, selectedClip?.type]);
+  }, [playing, playhead, splitCompare, project, selectedClipId]);
 
   useEffect(() => {
     if (!playing || !project) return;
