@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/session";
 import {
   createChronoProject,
+  chooseChronoProjectForResume,
   type ChronoClip,
   type ChronoProject,
   type ChronoTrack,
@@ -221,11 +222,16 @@ export default function ChronoWorkspace() {
       const handoffData = readChronoHandoff();
       setHandoff(handoffData);
       const projectId = new URLSearchParams(window.location.search).get("project");
-      let next = projectId ? await loadLocalChronoProject(user.id, projectId) : null;
-      if (!next && !projectId) {
-        const cloudProjects = await loadCloudChronoProjects(user.id).catch(() => []);
-        next = cloudProjects[0] ?? null;
-        if (next) await saveLocalChronoProject(next).catch(() => undefined);
+      const activeStorageKey = "nexora-chrono-active:" + user.id;
+      const activeProjectId = projectId ?? window.localStorage.getItem(activeStorageKey);
+      const [localProjects, cloudProjects] = await Promise.all([
+        listLocalChronoProjects(user.id).catch(() => []),
+        loadCloudChronoProjects(user.id).catch(() => []),
+      ]);
+      let next = chooseChronoProjectForResume(user.id, localProjects, cloudProjects, activeProjectId);
+      if (next) {
+        window.localStorage.setItem(activeStorageKey, next.id);
+        await saveLocalChronoProject(next).catch(() => undefined);
       }
       if (next) {
         next = await hydrateProject(next);
@@ -345,6 +351,7 @@ export default function ChronoWorkspace() {
         }
       }
       if (active) {
+        window.localStorage.setItem("nexora-chrono-active:" + user.id, next.id);
         historyRef.current = createChronoHistory();
         setProject(next);
       }
@@ -744,6 +751,7 @@ export default function ChronoWorkspace() {
     setSyncStatus("SYNCING");
     try {
       const stable = persistedProject(project);
+      window.localStorage.setItem("nexora-chrono-active:" + user.id, stable.id);
       await saveLocalChronoProject(stable);
       const result = await syncChronoProject(stable);
       setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
@@ -767,9 +775,22 @@ export default function ChronoWorkspace() {
   const startFreshProject = () => {
     if (!user) return;
     const fresh = createChronoProject({ id: uid(), ownerId: user.id, title: "Untitled project", tracks: DEFAULT_TRACKS });
+    window.localStorage.setItem("nexora-chrono-active:" + user.id, fresh.id);
     historyRef.current = createChronoHistory();
     setProject(fresh); setSelectedClipId(null); setSelectedClipIds([]); setSelectionMode(false); setPlayhead(0); setPlaying(false); setMediaItems([]); setHandoff(null);
-    setNotice("Workspace cleared · ready for new content");
+    setSyncStatus("SYNCING");
+    setNotice("New timeline created · saving empty project");
+    void saveLocalChronoProject(fresh)
+      .then(() => syncChronoProject(fresh))
+      .then((result) => {
+        if (window.localStorage.getItem("nexora-chrono-active:" + user.id) !== fresh.id) return;
+        setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
+        setNotice(result.status === "synced" ? "New empty timeline saved · ready for media" : "New timeline saved on this device · cloud sync pending");
+      })
+      .catch((error) => {
+        setSyncStatus("OFFLINE");
+        setNotice(error instanceof Error ? error.message : "New timeline could not be saved locally.");
+      });
   };
 
   const openSavedProjects = async () => {
@@ -787,6 +808,7 @@ export default function ChronoWorkspace() {
     try {
       const local = await loadLocalChronoProject(user.id, saved.id);
       const opened = await hydrateProject(local ?? saved);
+      window.localStorage.setItem("nexora-chrono-active:" + user.id, opened.id);
       setProject(opened); setSelectedClipId(opened.tracks.flatMap((track) => track.clips)[0]?.id ?? null); setSelectedClipIds(opened.tracks.flatMap((track) => track.clips).slice(0, 1).map((clip) => clip.id));
       setMediaItems(opened.tracks.flatMap((track) => track.clips).filter((clip) => clip.src).map((clip) => ({ id: clip.id, name: clip.name ?? clip.type, type: clip.type, src: clip.src })));
       setPlayhead(0); setPlaying(false); historyRef.current = createChronoHistory(); setDraftsOpen(false);
@@ -1236,15 +1258,43 @@ export default function ChronoWorkspace() {
     if (selectedClip) splitClipAt(selectedClip.id);
   };
 
-  const removeSelectedClips = () => {
-    if (!project || !selectedClipIds.length) return;
+  const removeSelectedClips = async () => {
+    if (!project || !selectedClipIds.length || busy) return;
     const removed = new Set(selectedClipIds);
-    updateProject((current) => ({ ...current, tracks: removeChronoClips(current.tracks, selectedClipIds), duration: Math.max(0, ...removeChronoClips(current.tracks, selectedClipIds).flatMap((track) => track.clips.map((clip) => clip.start + clip.duration))) }));
+    const nextTracks = removeChronoClips(project.tracks, selectedClipIds);
+    const remainingClips = nextTracks.flatMap((track) => track.clips);
+    const nextProject: ChronoProject = {
+      ...project,
+      tracks: nextTracks,
+      duration: Math.max(0, ...remainingClips.map((clip) => clip.start + clip.duration)),
+      updatedAt: Date.now(),
+    };
+    historyRef.current = pushChronoHistory(historyRef.current, project);
+    setProject(nextProject);
     setMediaItems((items) => items.filter((item) => !removed.has(item.id)));
     setSelectedClipId(null);
     setSelectedClipIds([]);
     setSelectionMode(false);
-    setNotice(selectedClipIds.length + " selected clip(s) removed from the timeline");
+    setBusy(true);
+    setSyncStatus("SYNCING");
+    setNotice("Removing selected clips · saving timeline");
+    try {
+      const stable = persistedProject(nextProject);
+      window.localStorage.setItem("nexora-chrono-active:" + user.id, stable.id);
+      await saveLocalChronoProject(stable);
+      const result = await syncChronoProject(stable);
+      setSyncStatus(result.status === "synced" ? "SYNCED" : result.status.toUpperCase());
+      setNotice(
+        result.status === "synced"
+          ? "Removed " + removed.size + " clip(s) · changes saved"
+          : "Removed " + removed.size + " clip(s) · saved locally, cloud sync pending",
+      );
+    } catch (error) {
+      setSyncStatus("OFFLINE");
+      setNotice(error instanceof Error ? error.message : "Clip removal could not be saved.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const duplicateSelectedClip = () => {
