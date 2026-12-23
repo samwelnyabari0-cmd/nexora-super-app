@@ -73,6 +73,7 @@ export function NexoraMediaThumbnail({
   fallbackLabel?: string;
   loading?: "eager" | "lazy";
   onLoad?: () => void;
+  onError?: () => void;
 }) {
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -106,6 +107,7 @@ export function NexoraMediaThumbnail({
           return;
         }
         setFailed(true);
+        onError?.();
       }} />
   );
 }
