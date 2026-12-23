@@ -74,6 +74,7 @@ import {
   saveChronoExportToDevice,
 } from "@/lib/chrono-export";
 import { readChronoHandoff, saveChronoReturn, type ChronoHandoff } from "./ChronoCreatorBridge";
+import { removeChronoClips, splitChronoClipAt } from "@/lib/chrono-editing";
 
 const DEFAULT_TRACKS: ChronoTrack[] = [
   { id: "track-video", type: "video", name: "VIDEO 1", order: 0, muted: false, clips: [] },
@@ -189,6 +190,8 @@ export default function ChronoWorkspace() {
   const historyRef = useRef<ChronoHistory>(createChronoHistory());
   const [project, setProject] = useState<ChronoProject | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
+  const [selectionMode, setSelectionMode] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
@@ -227,6 +230,7 @@ export default function ChronoWorkspace() {
       if (next) {
         next = await hydrateProject(next);
         setSelectedClipId(next.tracks.flatMap((track) => track.clips)[0]?.id ?? null);
+        setSelectedClipIds(next.tracks.flatMap((track) => track.clips).slice(0, 1).map((clip) => clip.id));
         setMediaItems(
           next.tracks
             .flatMap((track) => track.clips)
@@ -269,6 +273,7 @@ export default function ChronoWorkspace() {
             },
           ]);
           setSelectedClipId(handoffData.clip.id);
+          setSelectedClipIds([handoffData.clip.id]);
         }
       }
       // A Creator Studio handoff must be imported even when this account already
@@ -305,7 +310,7 @@ export default function ChronoWorkspace() {
         const imported = next.tracks.flatMap((track) => track.clips)
           .find((clip) => clip.id === handoffData.clip.id);
         if (imported) {
-          setSelectedClipId(imported.id);
+          setSelectedClipId(imported.id); setSelectedClipIds([imported.id]);
           setMediaItems((current) => current.some((item) => item.id === imported.id)
             ? current
             : [...current, {
@@ -447,8 +452,8 @@ export default function ChronoWorkspace() {
     const active = project.tracks
       .flatMap((track) => track.clips)
       .find((clip) => playhead >= clip.start && playhead < clip.start + clip.duration && (clip.type === "video" || clip.type === "image" || clip.type === "text" || clip.type === "overlay"));
-    if (active && active.id !== selectedClipId) setSelectedClipId(active.id);
-  }, [playing, playhead, project, selectedClipId]);
+    if (active && active.id !== selectedClipId) { setSelectedClipId(active.id); if (!selectionMode) setSelectedClipIds([active.id]); }
+  }, [playing, playhead, project, selectedClipId, selectionMode]);
 
   useEffect(() => {
     if (!project || !user) return;
@@ -633,7 +638,7 @@ export default function ChronoWorkspace() {
           duration: Math.max(current.duration, selectedClip.start + incoming.duration),
         }));
         setMediaItems((current) => [...current.filter((item) => item.id !== selectedClip.id), { ...items[0], id: selectedClip.id }]);
-        setSelectedClipId(selectedClip.id);
+        setSelectedClipId(selectedClip.id); setSelectedClipIds([selectedClip.id]);
         replaceSelectedClipRef.current = false;
         setNotice("Selected clip replaced · edits retained where compatible");
         return;
@@ -648,7 +653,7 @@ export default function ChronoWorkspace() {
         tracks = tracks.map((track) => track.id === target?.id ? { ...track, clips: [...track.clips, ...additions] } : track);
         return { ...current, tracks, duration: Math.max(current.duration, start) };
       });
-      setMediaItems((current) => [...current, ...items]); setSelectedClipId(clips[0]?.id ?? null);
+      setMediaItems((current) => [...current, ...items]); setSelectedClipId(clips[0]?.id ?? null); setSelectedClipIds(clips[0] ? [clips[0].id] : []);
       setNotice(String(clips.length) + " media item(s) imported");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Import failed. Your existing project is unchanged."); }
     finally { setBusy(false); }
@@ -763,7 +768,7 @@ export default function ChronoWorkspace() {
     if (!user) return;
     const fresh = createChronoProject({ id: uid(), ownerId: user.id, title: "Untitled project", tracks: DEFAULT_TRACKS });
     historyRef.current = createChronoHistory();
-    setProject(fresh); setSelectedClipId(null); setPlayhead(0); setPlaying(false); setMediaItems([]); setHandoff(null);
+    setProject(fresh); setSelectedClipId(null); setSelectedClipIds([]); setSelectionMode(false); setPlayhead(0); setPlaying(false); setMediaItems([]); setHandoff(null);
     setNotice("Workspace cleared · ready for new content");
   };
 
@@ -782,7 +787,7 @@ export default function ChronoWorkspace() {
     try {
       const local = await loadLocalChronoProject(user.id, saved.id);
       const opened = await hydrateProject(local ?? saved);
-      setProject(opened); setSelectedClipId(opened.tracks.flatMap((track) => track.clips)[0]?.id ?? null);
+      setProject(opened); setSelectedClipId(opened.tracks.flatMap((track) => track.clips)[0]?.id ?? null); setSelectedClipIds(opened.tracks.flatMap((track) => track.clips).slice(0, 1).map((clip) => clip.id));
       setMediaItems(opened.tracks.flatMap((track) => track.clips).filter((clip) => clip.src).map((clip) => ({ id: clip.id, name: clip.name ?? clip.type, type: clip.type, src: clip.src })));
       setPlayhead(0); setPlaying(false); historyRef.current = createChronoHistory(); setDraftsOpen(false);
       setNotice("Draft opened · " + opened.title);
@@ -807,7 +812,7 @@ export default function ChronoWorkspace() {
       await saveLocalChronoProject(persistedProject(project));
       const result = format === "webm"
         ? await exportChronoTimeline(project, { quality: exportQuality })
-        : await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: format === "png" ? "image/png" : "image/jpeg", quality: 0.92 });
+        : await exportChronoImage(selectedClip, { width: project.width, height: project.height, format: format === "png" ? "image/png" : "image/jpeg", quality: exportQuality === "standard" ? 0.72 : exportQuality === "high" ? 0.9 : 1 });
       if (!result.blob.size) throw new Error("The export is empty. Your project has been kept.");
       const saved = await saveChronoExportToDevice(result, selectedClip.name?.replace(/\.[^.]+$/, "") || "nexora-chrono");
       startFreshProject();
@@ -1209,30 +1214,37 @@ export default function ChronoWorkspace() {
   const splitClipAt = (clipId: string) => {
     const clip = project?.tracks.flatMap((track) => track.clips).find((item) => item.id === clipId);
     if (!clip) return;
-    const splitAt = playhead;
-    const leftDuration = splitAt - clip.start;
-    if (leftDuration < 0.1 || leftDuration > clip.duration - 0.1) {
-      setNotice("Move the playhead inside the selected clip to split it.");
-      return;
-    }
+    const playheadInside = playhead >= clip.start + 0.1 && playhead <= clip.start + clip.duration - 0.1;
+    const splitAt = playheadInside ? playhead : clip.start + clip.duration / 2;
     const rightId = uid();
-    const splitTrim = Math.min(clip.trim.end, clip.trim.start + leftDuration * (clip.speed ?? 1));
+    const pieces = splitChronoClipAt(clip, splitAt, rightId);
+    if (!pieces) { setNotice("This clip is too short to split."); return; }
     updateProject((current) => ({
       ...current,
       tracks: current.tracks.map((track) => ({
         ...track,
-        clips: track.clips.flatMap((item) => item.id !== clipId ? [item] : [
-          { ...item, duration: leftDuration, trim: { ...item.trim, end: splitTrim } },
-          { ...item, id: rightId, name: (item.name || "Clip") + " · 2", start: splitAt, duration: item.duration - leftDuration, trim: { start: splitTrim, end: item.trim.end } },
-        ]),
+        clips: track.clips.flatMap((item) => item.id === clipId ? pieces : [item]),
       })),
     }));
+    setPlayhead(splitAt);
     setSelectedClipId(rightId);
-    setNotice("Clip split at the playhead");
+    setSelectedClipIds([rightId]);
+    setNotice(playheadInside ? "Clip split at the playhead" : "Playhead was outside the clip · split at its midpoint");
   };
 
   const splitSelectedClip = () => {
     if (selectedClip) splitClipAt(selectedClip.id);
+  };
+
+  const removeSelectedClips = () => {
+    if (!project || !selectedClipIds.length) return;
+    const removed = new Set(selectedClipIds);
+    updateProject((current) => ({ ...current, tracks: removeChronoClips(current.tracks, selectedClipIds), duration: Math.max(0, ...removeChronoClips(current.tracks, selectedClipIds).flatMap((track) => track.clips.map((clip) => clip.start + clip.duration))) }));
+    setMediaItems((items) => items.filter((item) => !removed.has(item.id)));
+    setSelectedClipId(null);
+    setSelectedClipIds([]);
+    setSelectionMode(false);
+    setNotice(selectedClipIds.length + " selected clip(s) removed from the timeline");
   };
 
   const duplicateSelectedClip = () => {
@@ -1414,7 +1426,7 @@ export default function ChronoWorkspace() {
             {mediaItems.map((item) => (
               <button
                 key={item.id}
-                onClick={() => setSelectedClipId(item.id)}
+                onClick={() => { setSelectedClipId(item.id); setSelectedClipIds([item.id]); }}
                 className={
                   "overflow-hidden rounded-md border text-left " +
                   (selectedClipId === item.id ? "border-cyan-300" : "border-white/10")
@@ -1773,7 +1785,10 @@ export default function ChronoWorkspace() {
                 <Scissors className="h-4 w-4 text-cyan-300" />
                 TIMELINE
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                {selectedClipIds.length > 0 && <Button size="sm" variant="outline" className="h-6 border-rose-400/30 px-2 text-[9px] text-rose-200" onClick={removeSelectedClips}><X className="mr-1 h-3 w-3" />Remove {selectedClipIds.length > 1 ? selectedClipIds.length : "selected"}</Button>}
+                <Button size="sm" variant={selectionMode ? "default" : "outline"} className="h-6 px-2 text-[9px]" onClick={() => { setSelectionMode((value) => !value); setSelectedClipIds(selectedClipId ? [selectedClipId] : []); }}>{selectionMode ? "Done" : "Select"}</Button>
+                <Button size="sm" variant="outline" className="h-6 border-cyan-400/30 px-2 text-[9px]" onClick={startFreshProject}><Plus className="mr-1 h-3 w-3" />New</Button>
                 <span className="text-[10px] text-slate-500">
                   {tracks.length} tracks · {project.frameRate} FPS
                 </span>
@@ -1867,9 +1882,17 @@ export default function ChronoWorkspace() {
                       {track.clips.map((clip) => (
                         <button
                           key={clip.id}
-                          onClick={() => setSelectedClipId(clip.id)}
-                          onDoubleClick={() => splitClipAt(clip.id)}
-                          title="Tap to select · double-tap to split at playhead"
+                          onClick={() => {
+                            if (selectionMode) {
+                              setSelectedClipIds((current) => current.includes(clip.id) ? current.filter((id) => id !== clip.id) : [...current, clip.id]);
+                              setSelectedClipId(clip.id);
+                            } else {
+                              setSelectedClipId(clip.id);
+                              setSelectedClipIds([clip.id]);
+                            }
+                          }}
+                          onDoubleClick={() => { if (!selectionMode) splitClipAt(clip.id); }}
+                          title={selectionMode ? "Tap to add or remove from selection" : "Tap to select · double-tap to split at playhead"}
                           className={
                             "absolute top-2 h-10 overflow-hidden rounded border px-2 text-left text-[9px] " +
                             (selectedClipId === clip.id
@@ -2163,7 +2186,7 @@ export default function ChronoWorkspace() {
                         updateClip(selectedClip.id, {
                           mask: {
                             shape: event.target.value as
-                              "rectangle" | "rounded" | "circle" | "diamond",
+                              "rectangle" | "rounded" | "circle" | "diamond" | "triangle" | "hexagon" | "pentagon" | "star" | "heart",
                             feather: selectedClip.mask?.feather ?? 0,
                             inverted: selectedClip.mask?.inverted ?? false,
                           },
@@ -2175,6 +2198,11 @@ export default function ChronoWorkspace() {
                       <option value="rounded">Rounded</option>
                       <option value="circle">Circle / ellipse</option>
                       <option value="diamond">Diamond</option>
+                      <option value="triangle">Triangle</option>
+                      <option value="hexagon">Hexagon</option>
+                      <option value="pentagon">Pentagon</option>
+                      <option value="star">Star</option>
+                      <option value="heart">Heart</option>
                     </select>
                   </label>
                   <label className="flex items-center justify-between text-[10px] text-slate-300">
@@ -2969,6 +2997,11 @@ export default function ChronoWorkspace() {
                     <option value="rounded">Rounded</option>
                     <option value="circle">Circle</option>
                     <option value="diamond">Diamond</option>
+                    <option value="triangle">Triangle</option>
+                    <option value="hexagon">Hexagon</option>
+                    <option value="pentagon">Pentagon</option>
+                    <option value="star">Star</option>
+                    <option value="heart">Heart</option>
                   </select>
                 </label>
                 <label className="chrono-dock-check">
@@ -3144,7 +3177,7 @@ export default function ChronoWorkspace() {
         .chrono-topbar>div:first-child{flex:1;min-width:0;overflow:hidden}.chrono-topbar>div:last-child{flex-shrink:0}.chrono-project-title{width:clamp(72px,34vw,230px)!important;max-width:100%;min-width:0}
         .chrono-workspace-grid{width:100%;height:100%;min-height:0;overflow:hidden;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);gap:6px;padding:0!important}
         .chrono-workspace-grid>aside:first-child,.chrono-workspace-grid>aside:last-child{display:none!important}
-        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;overflow:hidden}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{position:relative;min-width:0;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-overlay-sheet{max-width:calc(100% - 16px)}.chrono-timeline-card [role=slider]{transition:opacity .12s ease}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
+        .chrono-workspace-grid>section{min-width:0;min-height:0;height:100%;overflow:hidden;display:grid;grid-template-rows:32px minmax(0,1fr) 116px;gap:6px}.chrono-editor-stage{grid-template-rows:34px minmax(150px,1fr) 42px minmax(112px,24dvh)!important;gap:6px!important}.chrono-editor-stage> :not([hidden])~ :not([hidden]){margin-top:0!important}.chrono-editor-stage>div:first-child{height:34px!important;min-height:34px!important}.chrono-editor-stage>div:nth-child(3){height:42px!important;min-height:42px!important;min-width:0;overflow:visible}.chrono-monitor{min-width:0;min-height:0!important;overflow:hidden;display:grid!important;place-items:center;padding:6px!important}.chrono-monitor img,.chrono-monitor video,.chrono-monitor canvas{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.chrono-quick-rail{position:relative;display:flex;flex:1 1 auto;min-width:0;width:100%;max-width:100%;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;pointer-events:auto}.chrono-quick-rail::-webkit-scrollbar{display:none}.chrono-overlay-sheet{max-width:calc(100% - 16px)}.chrono-timeline-card [role=slider]{transition:opacity .12s ease}.chrono-quick-rail>*{flex:0 0 auto;white-space:nowrap;pointer-events:auto}.chrono-timeline-card{min-height:0;max-height:24dvh;display:flex;flex-direction:column}.chrono-timeline-scroll{min-height:0;max-height:calc(24dvh - 38px);overflow:auto;overscroll-behavior:contain}.chrono-timeline-scroll>div>div:not(:first-child){min-height:40px!important}
         .chrono-preview-pane{width:auto;height:100%;max-height:100%;max-width:100%;min-width:0;min-height:0;flex:0 1 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative;background:#03050a;border:1px solid rgba(148,175,255,.14);border-radius:8px;padding:5px}.chrono-preview-pane>img,.chrono-preview-pane>video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-monitor-split{gap:6px}.chrono-monitor-split .chrono-preview-pane{width:calc(50% - 3px);height:auto;max-height:100%;flex:0 1 calc(50% - 3px)}.chrono-compare-pane{width:calc(50% - 3px);height:auto;max-height:100%;max-width:calc(50% - 3px);min-width:0;flex:0 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;border:1px solid rgba(34,211,238,.35);border-radius:8px;background:#03050a;padding:5px}.chrono-compare-pane img,.chrono-compare-pane video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}.chrono-compare-pane>span:not(.chrono-compare-label){color:#fff;font-size:12px;text-align:center}.chrono-compare-label{position:absolute;top:5px;left:5px;z-index:2;border-radius:4px;background:rgba(0,0,0,.75);padding:3px 5px;color:#a5f3fc;font-size:8px;font-weight:800;letter-spacing:.08em}.chrono-compare-shape{width:48%;aspect-ratio:1}.chrono-preview-pane:has(video),.chrono-preview-pane:has(img){overflow:hidden}
         .chrono-workspace-grid>section>div:first-child{height:32px;min-height:32px;overflow:hidden}
         .chrono-workspace-grid>section>div:nth-child(2){min-height:0;overflow:hidden;display:flex;flex-direction:column}
