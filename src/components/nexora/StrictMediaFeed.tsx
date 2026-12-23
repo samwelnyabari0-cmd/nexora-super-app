@@ -255,6 +255,21 @@ export function useStrictMediaItems(contentType: StrictFeedType, userId?: string
     if (enabled && items.length) preloadNexoraMedia(items);
   }, [enabled, items]);
 
+  useEffect(() => {
+    if (!enabled || userId || !items.length) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (connection?.saveData || connection?.effectiveType === "slow-2g" || connection?.effectiveType === "2g") return;
+    let active = true;
+    const upcoming = items.filter((item) => item.media_type?.startsWith("video/")).slice(0, 2);
+    void Promise.all(upcoming.map(async (item) => ({
+      ...item,
+      mediaSrc: item.mediaSrc || await loadMediaUrl(item),
+    }))).then((warmed) => {
+      if (active) preloadNexoraMedia(warmed);
+    });
+    return () => { active = false; };
+  }, [enabled, userId, items, loadMediaUrl]);
+
   return { items, loading, error, refreshItemUrl, loadMediaUrl };
 }
 
