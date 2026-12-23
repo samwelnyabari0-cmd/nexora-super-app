@@ -2,7 +2,7 @@ import {
   forwardRef, useCallback, useEffect, useRef, useState, type VideoHTMLAttributes,
 } from "react";
 import { Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import { NexoraMediaThumbnail } from "@/components/nexora/NexoraMediaThumbnail";
+import { NexoraMediaThumbnail, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";
 
 type NativeVideoProps = Omit<VideoHTMLAttributes<HTMLVideoElement>, "src" | "poster" | "autoPlay" | "muted" | "playsInline" | "preload" | "onEnded" | "onError">;
 export type NexoraVideoPlayerProps = NativeVideoProps & {
@@ -84,7 +84,10 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       if (!isActive || document.visibilityState === "hidden" || prefersReducedMotion) {
         attemptRef.current++;
         video.pause();
-      } else if (autoPlay && !prefersReducedMotion) attemptPlay();
+      } else if (autoPlay && !prefersReducedMotion) {
+        if (shouldSkipBackgroundMediaPrefetch()) setPlayBlocked(true);
+        else attemptPlay();
+      }
     }, [isActive, autoPlay, attemptPlay, videoUrl, prefersReducedMotion]);
 
     useEffect(() => {
@@ -102,7 +105,10 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
         const video = localRef.current;
         if (!video) return;
         if (document.visibilityState !== "visible") { attemptRef.current++; video.pause(); }
-        else if (isActive && autoPlay && !prefersReducedMotion && video.paused) attemptPlay();
+        else if (isActive && autoPlay && !prefersReducedMotion && video.paused) {
+          if (shouldSkipBackgroundMediaPrefetch()) setPlayBlocked(true);
+          else attemptPlay();
+        }
       };
       document.addEventListener("visibilitychange", syncVisibility);
       return () => document.removeEventListener("visibilitychange", syncVisibility);
@@ -122,7 +128,7 @@ export const NexoraVideoPlayer = forwardRef<HTMLVideoElement, NexoraVideoPlayerP
       <div className="relative h-full w-full overflow-hidden bg-black">
         <video {...rest} ref={attachRef} src={videoUrl} poster={posterUrl || undefined}
           crossOrigin="anonymous" autoPlay={false} muted={currentMuted} playsInline
-          preload={preload ?? (isActive ? "metadata" : "none")} controls={controls} loop={loop}
+          preload={shouldSkipBackgroundMediaPrefetch() ? "none" : preload ?? (isActive ? "metadata" : "none")} controls={controls} loop={loop}
           controlsList={controlsList}
           onPlay={(event) => { if (sourceRef.current !== videoUrl) { event.currentTarget.pause(); return; } setFailed(false); onPlay?.(event); }}
           onTimeUpdate={(event) => { if (sourceRef.current === videoUrl) onTimeUpdate?.(event); }}
