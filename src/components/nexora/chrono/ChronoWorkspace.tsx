@@ -639,6 +639,55 @@ export default function ChronoWorkspace() {
     }
   };
 
+  const startFreshProject = () => {
+    if (!user) return;
+    const fresh = createChronoProject({ id: uid(), ownerId: user.id, title: "Untitled project", tracks: DEFAULT_TRACKS });
+    historyRef.current = createChronoHistory();
+    setProject(fresh); setSelectedClipId(null); setPlayhead(0); setPlaying(false); setMediaItems([]);
+    setNotice("Workspace cleared · ready for new content");
+  };
+
+  const openSavedProjects = async () => {
+    if (!user) return;
+    setDraftsOpen(true);
+    const [local, cloud] = await Promise.all([listLocalChronoProjects(user.id).catch(() => []), loadCloudChronoProjects(user.id).catch(() => [])]);
+    const merged = new Map<string, ChronoProject>();
+    [...local, ...cloud].forEach((item) => { const previous = merged.get(item.id); if (!previous || item.updatedAt > previous.updatedAt) merged.set(item.id, item); });
+    setSavedProjects([...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt));
+  };
+
+  const openSavedProject = async (saved: ChronoProject) => {
+    if (!user || saved.ownerId !== user.id) return;
+    setBusy(true);
+    try {
+      const local = await loadLocalChronoProject(user.id, saved.id);
+      const opened = await hydrateProject(local ?? saved);
+      setProject(opened); setSelectedClipId(opened.tracks.flatMap((track) => track.clips)[0]?.id ?? null);
+      setMediaItems(opened.tracks.flatMap((track) => track.clips).filter((clip) => clip.src).map((clip) => ({ id: clip.id, name: clip.name ?? clip.type, type: clip.type, src: clip.src })));
+      setPlayhead(0); setPlaying(false); historyRef.current = createChronoHistory(); setDraftsOpen(false);
+      setNotice("Draft opened · " + opened.title);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not open this draft."); }
+    finally { setBusy(false); }
+  };
+
+  const permanentlyDeleteDraft = async (saved: ChronoProject) => {
+    if (!user || saved.ownerId !== user.id) return;
+    try { await deleteChronoProject(user.id, saved.id); setSavedProjects((current) => current.filter((item) => item.id !== saved.id)); setNotice("Draft permanently deleted"); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "Could not delete this draft."); }
+  };
+
+  const saveAndClear = async () => {
+    if (!project) return;
+    const stable = persistedProject(project);
+    try {
+      await saveLocalChronoProject(stable);
+      const result = await syncChronoProject(stable);
+      if (result.status === "conflict") { setNotice("Cloud conflict · both versions preserved. Open Drafts to resolve it."); return; }
+      setSyncStatus(result.status === "synced" ? "SYNCED" : "OFFLINE");
+      startFreshProject();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Save failed · current edit kept on screen."); }
+  };
+
   const exportSelected = async (format: "jpg" | "png" | "webm") => {
     if (!project || !selectedClip) return;
     setBusy(true);
