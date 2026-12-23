@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 const IMAGE_CACHE = "nexora-media-posters-v1";
 const memory = new Map<string, string>();
@@ -68,7 +68,7 @@ export function NexoraMediaThumbnail({
   cacheKey: string;
   alt: string;
   className?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
   fallbackColor?: string | null;
   fallbackLabel?: string;
   loading?: "eager" | "lazy";
@@ -84,7 +84,7 @@ export function NexoraMediaThumbnail({
     setResolvedSrc(null);
     if (!src) return () => { active = false; };
     void loadCachedPoster(src, cacheKey).then((cached) => {
-      if (active && cached) setResolvedSrc(cached);
+      if (active && cached) { setFailed(false); setResolvedSrc(cached); }
     });
     return () => { active = false; };
   }, [src, cacheKey]);
