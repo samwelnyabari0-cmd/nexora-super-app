@@ -487,10 +487,12 @@ export const createR2MediaPlaybackUrl = createServerFn({ method: "POST" })
       await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
     } catch (error) {
       const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
-      if (status === 404 || (error as { name?: string })?.name === "NotFound") {
-        throw new Error("The media file is missing from R2. Re-upload this video to restore playback.");
+      const errorName = (error as { name?: string })?.name || "UnknownError";
+      console.warn("NEXORA R2 playback HEAD check failed", { postId: data.postId, asset: data.asset, status: status ?? null, errorName });
+      if (status === 404 || errorName === "NotFound") {
+        throw new Error("The media file is missing from R2 (HTTP 404). Re-upload this video to restore playback.");
       }
-      throw new Error("R2 could not verify this media file. Check storage access and try again.");
+      throw new Error(`R2 could not verify this media file${status ? ` (HTTP ${status})` : ""}. Check storage access and try again.`);
     }
     const url = await getSignedUrl(
       client,
@@ -612,10 +614,12 @@ export const createPublicR2MediaPlaybackUrl = createServerFn({ method: "POST" })
       await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
     } catch (error) {
       const status = (error as { $metadata?: { httpStatusCode?: number } })?.$metadata?.httpStatusCode;
-      if (status === 404 || (error as { name?: string })?.name === "NotFound") {
-        throw new Error("The media file is missing from R2. Re-upload this video to restore playback.");
+      const errorName = (error as { name?: string })?.name || "UnknownError";
+      console.warn("NEXORA R2 playback HEAD check failed", { postId: data.postId, asset: data.asset, status: status ?? null, errorName });
+      if (status === 404 || errorName === "NotFound") {
+        throw new Error("The media file is missing from R2 (HTTP 404). Re-upload this video to restore playback.");
       }
-      throw new Error("R2 could not verify this media file. Check storage access and try again.");
+      throw new Error(`R2 could not verify this media file${status ? ` (HTTP ${status})` : ""}. Check storage access and try again.`);
     }
     const url = await getSignedUrl(
       client,
