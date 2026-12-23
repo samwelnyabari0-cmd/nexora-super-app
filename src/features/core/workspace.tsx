@@ -57,7 +57,11 @@ function useWorkspaceState() {
 
   useEffect(() => {
     try { window.localStorage.setItem("nexora-theme-mode", preferences.themeMode); } catch { /* storage may be unavailable */ }
-  }, [preferences.themeMode]);
+    const mode = preferences.highContrast ? "highContrast" : preferences.themeMode;
+    document.documentElement.dataset.theme = mode;
+    document.documentElement.classList.toggle("dark", mode !== "light");
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [preferences.themeMode, preferences.highContrast]);
 
   useEffect(() => {
     let active = true;
