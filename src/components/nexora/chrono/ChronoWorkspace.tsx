@@ -60,6 +60,8 @@ import {
   loadChronoAsset,
   loadLocalChronoProject,
   loadCloudChronoProjects,
+  listLocalChronoProjects,
+  deleteChronoProject,
   saveChronoAsset,
   saveLocalChronoProject,
   syncChronoProject,
@@ -193,6 +195,8 @@ export default function ChronoWorkspace() {
   const [transcriptionProgress, setTranscriptionProgress] = useState(0);
   const [exportQuality, setExportQuality] = useState<"standard" | "high" | "maximum">("high");
   const [handoff, setHandoff] = useState<ChronoHandoff | null>(null);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [savedProjects, setSavedProjects] = useState<ChronoProject[]>([]);
   const [mediaItems, setMediaItems] = useState<
     Array<{ id: string; name: string; type: string; src: string }>
   >([]);
