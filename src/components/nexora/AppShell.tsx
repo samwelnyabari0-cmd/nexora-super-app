@@ -663,7 +663,30 @@ export function AppShell({ children }: { children: ReactNode }) {
       </>
       )}
 
-      <main className={cn("min-w-0 max-w-full", (isCreatorForge || isChronoStudio) ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isAuthRoute ? "w-full max-w-none overflow-visible p-0" : activeConversation ? "w-full max-w-none overflow-x-hidden p-0" : isMessagesInbox ? "h-[calc(100dvh-70px)] w-full max-w-none overflow-hidden p-0" : isHubMiniApp ? "h-[calc(100dvh-56px-52px-env(safe-area-inset-bottom,0px))] w-full max-w-none overflow-hidden p-0 md:h-[calc(100dvh-56px)]" : (path === "/wallet" || path === "/explore") ? "h-[calc(100dvh-3.5rem)] w-full max-w-none overflow-hidden p-0" : isProfileHub ? "h-[100dvh] w-full max-w-none overflow-hidden p-0" : isPublicProfile ? "mx-auto w-full max-w-3xl overflow-x-clip px-0 pb-28 pt-0 md:px-0 md:pb-12" : "mx-auto w-full max-w-6xl overflow-x-clip px-4 pb-28 pt-5 md:px-8 md:pb-12", !activeConversation && keyboardOpen && !isHubMiniApp && "pb-5")}>
+      <main
+        data-testid="nexora-app-page"
+        className={cn(
+          "nx-app-page min-w-0 w-full max-w-none overflow-x-clip",
+          (isCreatorForge || isChronoStudio)
+            ? "h-[100dvh] overflow-hidden p-0"
+            : isAuthRoute
+              ? "overflow-visible p-0"
+              : activeConversation
+                ? "overflow-x-hidden p-0"
+                : isMessagesInbox
+                  ? "h-[calc(100dvh-70px)] overflow-hidden p-0"
+                  : isHubMiniApp
+                    ? "h-[calc(100dvh-56px-52px-env(safe-area-inset-bottom,0px))] overflow-hidden p-0 md:h-[calc(100dvh-56px)]"
+                    : (path === "/wallet" || path === "/explore")
+                      ? "h-[calc(100dvh-3.5rem)] overflow-hidden p-0"
+                      : isProfileHub
+                        ? "h-[100dvh] overflow-hidden p-0"
+                        : isPublicProfile
+                          ? "px-0 pb-28 pt-0 md:pb-12"
+                          : "px-3 pb-28 pt-3 md:px-5 md:pb-12",
+          !activeConversation && keyboardOpen && !isHubMiniApp && "pb-5",
+        )}
+      >
         {!isAuthRoute && !isCreatorForge && !isChronoStudio && !isHubMiniApp && <NexoraStories showTray={path === "/"} />}
         {children}
       </main>
