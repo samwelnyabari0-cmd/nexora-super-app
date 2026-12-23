@@ -11,7 +11,7 @@ const CATALOG = {
   Revelation: { chapters: 22, code: "REV" },
 } as const;
 type Book = Exclude<keyof typeof CATALOG, "Popular">;
-type VerseRow = { n: number; kjv: string; web: string; book: Book };
+type VerseRow = { n: number; chapter: number; kjv: string; web: string; book: Book };
 const BIBLE_CACHE_PREFIX = "nx_bib_v3_";
 const POPULAR_BOOKS: Record<string, Book> = { John: "John", Psalms: "Psalms", Proverbs: "Proverbs", Revelation: "Revelation" };
 async function cachedJson<T>(key: string, url: string): Promise<T> {
@@ -64,10 +64,10 @@ function recordReading(current: BibleState): BibleState {
 }
 const crossRefs: Record<string, string[]> = {
   "John:1": ["Genesis 1:1", "John 1:14", "1 John 1:1"],
-  "John:4": ["John 5:26", "John 6:63", "1 John 5:11"],
-  "John:5": ["John 3:19", "John 8:12", "1 John 2:8"],
-  "Psalms:1": ["Isaiah 40:11", "John 10:11", "1 Peter 2:25"],
-  "Proverbs:5": ["Psalm 37:5", "Jeremiah 17:7", "Matthew 6:25"],
+  "John:1:4": ["John 5:26", "John 6:63", "1 John 5:11"],
+  "John:1:5": ["John 3:19", "John 8:12", "1 John 2:8"],
+  "Psalms:23:1": ["Isaiah 40:11", "John 10:11", "1 Peter 2:25"],
+  "Proverbs:3:5": ["Psalm 37:5", "Jeremiah 17:7", "Matthew 6:25"],
 };
 const themes: Theme[] = ["cyan", "emerald", "solar", "obsidian"];
 const speeds = [0.75, 1, 1.5, 2];
@@ -110,13 +110,13 @@ export function NexoraBible() {
           const pairs = await Promise.all(refs.map(async (ref) => {
             const [kjv, web] = await Promise.all([loadPopular("kjv", ref), parallel ? loadPopular("web", ref) : Promise.resolve("")]);
             const match = /^(John|Psalms|Proverbs|Revelation)\\s+(\\d+):(\\d+)/.exec(ref);
-            return { book: (match?.[1] ?? "John") as Book, n: Number(match?.[3] ?? 1), kjv, web };
+            return { book: (match?.[1] ?? "John") as Book, chapter: Number(match?.[2] ?? 1), n: Number(match?.[3] ?? 1), kjv, web };
           }));
           next = pairs;
         } else {
           const [kjv, web] = await Promise.all([loadChapter("kjv", book, chapter), parallel ? loadChapter("web", book, chapter) : Promise.resolve([])]);
           const webByVerse = new Map(web.map((verse) => [verse.n, verse.text]));
-          next = kjv.map((verse) => ({ book, n: verse.n, kjv: verse.text, web: webByVerse.get(verse.n) ?? "" }));
+          next = kjv.map((verse) => ({ book, chapter, n: verse.n, kjv: verse.text, web: webByVerse.get(verse.n) ?? "" }));
         }
         if (active) { setLoadedRows(next); setBibStatus(`${popular ? "Most Liked" : `${book} ${chapter}`} · ${parallel ? "KJV + WEB" : "KJV"}`); }
       } catch {
@@ -128,7 +128,7 @@ export function NexoraBible() {
   }, [book, chapter, parallel, popular]);
 
   const rows = useMemo(() => loadedRows.filter((verse) => {
-    const key = `${verse.book}:${verse.n}`;
+    const key = `${verse.book}:${verse.chapter}:${verse.n}`;
     return (!onlyVault || state.vault.includes(key)) && (!query.trim() || `${key} ${verse.kjv} ${verse.web}`.toLowerCase().includes(query.trim().toLowerCase()));
   }), [loadedRows, onlyVault, query, state.vault]);
 
@@ -145,7 +145,7 @@ export function NexoraBible() {
     if (!("speechSynthesis" in window)) { toast.error("Audio reading is not supported on this device."); return; }
     if (playing) { window.speechSynthesis.cancel(); setPlaying(false); return; }
     if (!rows.length) return;
-    const utterance = new SpeechSynthesisUtterance(rows.map((verse) => `${verse.book} chapter ${popular ? "reference" : chapter} verse ${verse.n}. ${verse.kjv}`).join(" "));
+    const utterance = new SpeechSynthesisUtterance(rows.map((verse) => `${verse.book} chapter ${verse.chapter} verse ${verse.n}. ${verse.kjv}`).join(" "));
     utterance.rate = speed;
     utterance.onend = () => { setPlaying(false); setProgress(100); };
     utterance.onerror = () => setPlaying(false);
@@ -191,9 +191,9 @@ export function NexoraBible() {
 
       <main data-testid="bible-verse-list" className="relative z-0 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-2.5 [scrollbar-width:thin]">
         <div className="sticky top-0 z-10 -mx-0.5 rounded-lg border border-white/10 bg-slate-950/90 px-2 py-1 text-[9px] text-slate-400">{bibStatus}</div>\n        {rows.length ? rows.map((verse) => {
-          const key = `${verse.book}:${verse.n}`, highlight = state.highlights[key], saved = state.vault.includes(key), isExpanded = expanded === key;
+          const key = `${verse.book}:${verse.chapter}:${verse.n}`, highlight = state.highlights[key], saved = state.vault.includes(key), isExpanded = expanded === key;
           return <article key={key} className={`rounded-xl border border-white/10 bg-[#0d1226]/90 p-2.5 shadow-lg ${highlight === "cyan" ? "border-l-[3px] border-l-[var(--bible-cyan)] bg-cyan-400/[0.07]" : highlight === "amber" ? "border-l-[3px] border-l-[var(--bible-amber)] bg-amber-400/[0.07]" : highlight === "violet" ? "border-l-[3px] border-l-[var(--bible-violet)] bg-violet-400/[0.09]" : ""}`}>
-            <div className="flex items-center justify-between gap-2 text-[10px] font-black text-[var(--bible-cyan)]"><button type="button" aria-label={`Show cross references for ${verse.book} ${popular ? "" : chapter + ":"}${verse.n}`} aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : key)}>{verse.book} {popular ? "" : `${chapter}:`}{verse.n} <span className="ml-1 text-slate-500">⌄</span></button>{saved && <span className="text-amber-300">★ VAULT</span>}</div>
+            <div className="flex items-center justify-between gap-2 text-[10px] font-black text-[var(--bible-cyan)]"><button type="button" aria-label={`Show cross references for ${verse.book} ${verse.chapter}:${verse.n}`} aria-expanded={isExpanded} onClick={() => setExpanded(isExpanded ? null : key)}>{verse.book} {verse.chapter}:{verse.n} <span className="ml-1 text-slate-500">⌄</span></button>{saved && <span className="text-amber-300">★ VAULT</span>}</div>
             <div className={`mt-2 grid gap-2 ${parallel ? "grid-cols-1 min-[430px]:grid-cols-2" : "grid-cols-1"}`}>
               <div className="min-w-0 text-[12px] leading-relaxed text-slate-100"><span className="mb-0.5 block text-[8px] font-black tracking-widest text-slate-500">KJV</span>{verse.kjv}</div>
               {parallel && <div className="min-w-0 border-t border-white/10 pt-2 text-[12px] leading-relaxed text-slate-300 min-[430px]:border-l min-[430px]:border-t-0 min-[430px]:border-white/10 min-[430px]:pl-2 min-[430px]:pt-0"><span className="mb-0.5 block text-[8px] font-black tracking-widest text-slate-500">WEB</span>{verse.web}</div>}
@@ -201,13 +201,13 @@ export function NexoraBible() {
             {isExpanded && <div className="mt-2 space-y-2 rounded-lg border border-[var(--bible-cyan)]/20 bg-slate-950/70 p-2">
               <p className="text-[9px] font-black uppercase tracking-wider text-[var(--bible-cyan)]">Parallel references</p>
               <div className="flex flex-wrap gap-1">{(crossRefs[key] ?? ["Open a study Bible for additional references"]).map((ref) => <span key={ref} className="rounded-full border border-white/10 px-2 py-1 text-[9px] text-slate-300">{ref}</span>)}</div>
-              <label className="block text-[9px] font-bold text-slate-400">Personal margin note<textarea aria-label={`Margin note for ${verse.book} ${popular ? "" : chapter + ":"}${verse.n}`} value={state.notes[key] ?? ""} onChange={(event) => updateNote(key, event.target.value)} placeholder="Write a note for this verse..." rows={2} className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-white/[0.04] p-2 text-[11px] font-normal text-slate-100 outline-none focus:border-[var(--bible-cyan)]/50" /></label>
+              <label className="block text-[9px] font-bold text-slate-400">Personal margin note<textarea aria-label={`Margin note for ${verse.book} ${verse.chapter}:${verse.n}`} value={state.notes[key] ?? ""} onChange={(event) => updateNote(key, event.target.value)} placeholder="Write a note for this verse..." rows={2} className="mt-1 w-full resize-y rounded-lg border border-white/10 bg-white/[0.04] p-2 text-[11px] font-normal text-slate-100 outline-none focus:border-[var(--bible-cyan)]/50" /></label>
             </div>}
             {!focus && <div className="mt-2 flex min-w-0 items-center gap-1.5">
               {(["cyan", "amber", "violet"] as const).map((color) => <button key={color} type="button" aria-label={`Highlight ${verse.book} ${verse.n} ${color}`} aria-pressed={highlight === color} onClick={() => setHighlight(key, color)} className={`h-3.5 w-3.5 shrink-0 rounded-full border border-white/30 ${color === "cyan" ? "bg-[var(--bible-cyan)]" : color === "amber" ? "bg-[var(--bible-amber)]" : "bg-[var(--bible-violet)]"}`} />)}
               <span className="flex-1" />
               <button type="button" onClick={() => toggleVault(key)} aria-label={saved ? `Remove ${verse.book} ${verse.n} from Vault` : `Save ${verse.book} ${verse.n} to Vault`} className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-2 py-1 text-[9px] font-bold text-slate-300">{saved ? "★ Vault" : "☆ Vault"}</button>
-              <button type="button" onClick={() => void sendToForge(`${verse.book} ${popular ? "" : chapter + ":"}${verse.n}`, verse.kjv)} className="shrink-0 rounded-full border border-[var(--bible-cyan)]/30 bg-[var(--bible-cyan)]/10 px-2 py-1 text-[9px] font-bold text-[var(--bible-cyan)]"><Send className="mr-0.5 inline h-2.5 w-2.5" />Forge ↗</button>
+              <button type="button" onClick={() => void sendToForge(`${verse.book} ${verse.chapter}:${verse.n}`, verse.kjv)} className="shrink-0 rounded-full border border-[var(--bible-cyan)]/30 bg-[var(--bible-cyan)]/10 px-2 py-1 text-[9px] font-bold text-[var(--bible-cyan)]"><Send className="mr-0.5 inline h-2.5 w-2.5" />Forge ↗</button>
             </div>}
           </article>;
         }) : <div className="rounded-xl border border-dashed border-white/15 p-7 text-center text-xs text-slate-400">No verses matched your search.</div>}
