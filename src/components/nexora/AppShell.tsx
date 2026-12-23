@@ -15,6 +15,7 @@ import {
   WifiOff,
   Bell,
   CloudUpload,
+  Search,
   BarChart3,
   Bookmark,
   Settings,
