@@ -226,40 +226,17 @@ export function HubModulePage({ moduleId }: { moduleId: ModuleId }) {
     bible: <NexoraBible />,
   };
   return (
-    <div className="mx-auto max-w-3xl">
-      {moduleId === "notes" || moduleId === "tasks" || moduleId === "budget" || moduleId === "deals" || moduleId === "tools" || moduleId === "focus" || moduleId === "workflow" ? (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card/70 px-2 py-2">
-          <Link to="/hub" search={{}} className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-violet-300/40 bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-violet-950/20 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"><ArrowLeft className="h-4 w-4 stroke-[2.75]" aria-hidden="true" /><span>Store</span></Link>
-          <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1">
-            {moduleId === "budget" ? <span className="px-3 py-1 text-xs font-semibold">PesaVault</span> : moduleId === "deals" ? <span className="px-3 py-1 text-xs font-semibold text-amber-400">TrustSpot</span> : moduleId === "tools" ? <span className="px-3 py-1 text-xs font-semibold text-cyan-300">ShareTab</span> : moduleId === "focus" ? <span className="px-3 py-1 text-xs font-semibold text-violet-300">DeepPulse</span> : moduleId === "workflow" ? <span className="px-3 py-1 text-xs font-semibold text-indigo-300">TaskForge</span> : <><Link to="/hub" search={{ module: "notes" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "notes" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Notes</Link><Link to="/hub" search={{ module: "tasks" }} className={`rounded-full px-3 py-1 text-xs font-medium ${moduleId === "tasks" ? "bg-violet-600 text-white shadow" : "text-muted-foreground"}`}>Tasks</Link></>}
-          </div>
-          <div className="flex items-center gap-1">
-            <button type="button" onClick={async () => {
-              const result = await hub.syncNow();
-              if (result.ok) toast.success(result.message);
-              else toast.error(result.message);
-            }} title={hub.syncMessage || ("Sync " + brand.name + " with your Nexora account")} aria-label={`Sync ${brand.name} now`} className="rounded-full border px-2.5 py-1.5 text-[11px] hover:bg-muted">
-              <span className={hub.cloud === "error" ? "mr-1 text-rose-400" : hub.cloud === "synced" ? "mr-1 text-emerald-400" : "mr-1 text-amber-400"}>●</span>
-              {hub.cloud === "synced" ? "Synced" : hub.cloud === "syncing" ? "Syncing" : hub.cloud === "error" ? "Issue" : "Device"}
-            </button>
-            {moduleId === "notes" && <Button size="icon" variant="ghost" aria-label="Search notes" onClick={() => setSearchOpen((v) => !v)}>{searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}</Button>}
-          </div>
-          {hub.syncMessage && <p role="status" className={`w-full text-right text-[10px] ${hub.cloud === "error" ? "text-rose-400" : "text-muted-foreground"}`}>{hub.syncMessage}</p>}
-        </div>
-      ) : (
-        <>
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <Link to="/hub" search={{}} className="inline-flex items-center gap-2 rounded-xl border border-violet-300/40 bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-2.5 text-sm font-bold text-white shadow-md shadow-violet-950/20 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 focus-visible:ring-offset-2"><ArrowLeft className="h-4 w-4 stroke-[2.75]" aria-hidden="true" /><span>Mini-App Store</span></Link>
-            <DemoBadge className="normal-case tracking-normal">{hubSyncLabel(hub.cloud)}</DemoBadge>
-          </div>
-          <div className="mb-4 rounded-2xl border bg-card p-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{brand.feature}</p>
-            <h1 className="mt-1 text-2xl font-bold">{brand.name}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{brand.description}</p>
-          </div>
-        </>
+    <div data-testid="nexora-miniapp-page" className="nexora-miniapp-page mx-0 w-full min-w-0 max-w-none">
+      {moduleId !== "bible" && (
+        <header className="nexora-miniapp-topbar sticky top-0 z-30 flex min-h-12 items-center gap-2 border-b border-white/10 px-2 py-1.5">
+          <Link to="/hub" search={{}} aria-label="Back to Mini-App Store" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.045] text-slate-300"><ArrowLeft className="h-4 w-4" /></Link>
+          <div className="min-w-0 flex-1"><p className="truncate text-xs font-black text-white">{brand.name}</p><p className="truncate text-[9px] text-slate-400">{brand.feature}</p></div>
+          <span aria-label={hub.cloud === "synced" ? "Cloud synced" : hub.cloud === "error" ? "Cloud sync issue" : hub.cloud === "syncing" ? "Cloud syncing" : "Device storage"} title={hubSyncLabel(hub.cloud)} className={`h-2 w-2 shrink-0 rounded-full ${hub.cloud === "synced" ? "bg-emerald-400" : hub.cloud === "error" ? "bg-rose-400" : hub.cloud === "syncing" ? "animate-pulse bg-amber-300" : "bg-slate-500"}`} />
+          {moduleId === "notes" && <button type="button" onClick={() => setSearchOpen((v) => !v)} aria-label="Search notes" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.045] text-slate-300">{searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}</button>}
+        </header>
       )}
-      <Panel>{blocks[moduleId]}</Panel>
+      {moduleId === "bible" ? <NexoraBible syncState={hub.cloud} /> : blocks[moduleId]}
+      {moduleId !== "bible" && hub.syncMessage && <p role="status" className={`px-3 py-1 text-right text-[10px] ${hub.cloud === "error" ? "text-rose-400" : "text-muted-foreground"}`}>{hub.syncMessage}</p>}
     </div>
   );
 }
