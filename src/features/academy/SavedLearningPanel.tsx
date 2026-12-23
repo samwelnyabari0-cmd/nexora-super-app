@@ -39,7 +39,6 @@ const itemIcons = {
 };
 
 export function SavedLearningPanel({
-  const confirm = useNexoraConfirm();
   onOpenCourse,
   onOpenEducator,
   refreshKey = 0,
@@ -48,6 +47,7 @@ export function SavedLearningPanel({
   onOpenEducator: (educatorId: string) => void;
   refreshKey?: number;
 }) {
+  const confirm = useNexoraConfirm();
   const { user } = useSession();
   const [items, setItems] = useState<SavedDisplayItem[]>([]);
   const [filter, setFilter] = useState<SavedItemFilter>("all");
