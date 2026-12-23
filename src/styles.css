@@ -646,3 +646,143 @@ html[data-nx-theme] :is(
   scroll-snap-stop: always;
   overflow: hidden;
 }
+
+
+/* NEXORA semantic appearance system — one token contract for every screen. */
+:root {
+  color-scheme: dark;
+  --nx-bg-canvas: #0B0A12;
+  --nx-bg-surface: #141222;
+  --nx-bg-elevated: #1E1A33;
+  --nx-border: #2A2542;
+  --nx-text-primary: #F3F0FF;
+  --nx-text-secondary: #A8A2C4;
+  --nx-accent: #8B5CF6;
+  --nx-on-accent: #FFFFFF;
+  --background: var(--nx-bg-canvas);
+  --foreground: var(--nx-text-primary);
+  --card: var(--nx-bg-surface);
+  --card-foreground: var(--nx-text-primary);
+  --popover: var(--nx-bg-elevated);
+  --popover-foreground: var(--nx-text-primary);
+  --primary: var(--nx-accent);
+  --primary-foreground: var(--nx-on-accent);
+  --secondary: var(--nx-bg-elevated);
+  --secondary-foreground: var(--nx-text-primary);
+  --muted: var(--nx-bg-surface);
+  --muted-foreground: var(--nx-text-secondary);
+  --accent: var(--nx-accent);
+  --accent-foreground: var(--nx-on-accent);
+  --border: var(--nx-border);
+  --input: var(--nx-border);
+  --ring: var(--nx-accent);
+}
+:root[data-theme="obsidian"] {
+  color-scheme: dark;
+  --nx-bg-canvas: #0B0A12;
+  --nx-bg-surface: #141222;
+  --nx-bg-elevated: #1E1A33;
+  --nx-border: #2A2542;
+  --nx-text-primary: #F3F0FF;
+  --nx-text-secondary: #A8A2C4;
+  --nx-accent: #8B5CF6;
+  --nx-on-accent: #FFFFFF;
+}
+:root[data-theme="highContrast"] {
+  color-scheme: dark;
+  --nx-bg-canvas: #000000;
+  --nx-bg-surface: #0D0D14;
+  --nx-bg-elevated: #171724;
+  --nx-border: #FFFFFF;
+  --nx-text-primary: #FFFFFF;
+  --nx-text-secondary: #E4E4F0;
+  --nx-accent: #A78BFA;
+  --nx-on-accent: #000000;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --nx-bg-canvas: #F7F6FB;
+  --nx-bg-surface: #FFFFFF;
+  --nx-bg-elevated: #EFEAFD;
+  --nx-border: #CFC7E8;
+  --nx-text-primary: #12101C;
+  --nx-text-secondary: #4B4563;
+  --nx-accent: #6D28D9;
+  --nx-on-accent: #FFFFFF;
+}
+:root[data-theme] {
+  --background: var(--nx-bg-canvas);
+  --foreground: var(--nx-text-primary);
+  --card: var(--nx-bg-surface);
+  --card-foreground: var(--nx-text-primary);
+  --popover: var(--nx-bg-elevated);
+  --popover-foreground: var(--nx-text-primary);
+  --primary: var(--nx-accent);
+  --primary-foreground: var(--nx-on-accent);
+  --secondary: var(--nx-bg-elevated);
+  --secondary-foreground: var(--nx-text-primary);
+  --muted: var(--nx-bg-surface);
+  --muted-foreground: var(--nx-text-secondary);
+  --accent: var(--nx-accent);
+  --accent-foreground: var(--nx-on-accent);
+  --border: var(--nx-border);
+  --input: var(--nx-border);
+  --ring: var(--nx-accent);
+}
+:root[data-theme] body {
+  background-color: var(--nx-bg-canvas);
+  background-image: none;
+  color: var(--nx-text-primary);
+}
+.nx-theme-root { color: var(--nx-text-primary); }
+.nx-theme-root .bg-background { background-color: var(--nx-bg-canvas) !important; }
+.nx-theme-root .bg-card,
+.nx-theme-root .bg-popover,
+.nx-theme-root [data-theme-surface] {
+  background-color: var(--nx-bg-surface) !important;
+  color: var(--nx-text-primary);
+  border-color: var(--nx-border);
+}
+.nx-theme-root .bg-muted,
+.nx-theme-root .bg-secondary { background-color: var(--nx-bg-elevated) !important; }
+.nx-theme-root .text-foreground,
+.nx-theme-root .text-card-foreground { color: var(--nx-text-primary) !important; }
+.nx-theme-root .text-muted-foreground { color: var(--nx-text-secondary) !important; }
+.nx-theme-root .border-border,
+.nx-theme-root .border-input { border-color: var(--nx-border) !important; }
+.nx-theme-root .bg-primary,
+.nx-theme-root button.bg-primary,
+.nx-theme-root .nx-primary-action {
+  background: var(--nx-accent) !important;
+  color: var(--nx-on-accent) !important;
+}
+.nx-theme-root .text-primary-foreground { color: var(--nx-on-accent) !important; }
+.nx-theme-root .glass {
+  background: color-mix(in srgb, var(--nx-bg-elevated) 94%, transparent) !important;
+  border-color: var(--nx-border) !important;
+}
+.nx-theme-root [data-theme-surface] { border: 1px solid var(--nx-border); border-radius: 1rem; }
+:root[data-theme="light"] .nx-theme-root .bg-gradient-to-br,
+:root[data-theme="light"] .nx-theme-root .bg-gradient-to-r,
+:root[data-theme="highContrast"] .nx-theme-root .bg-gradient-to-br,
+:root[data-theme="highContrast"] .nx-theme-root .bg-gradient-to-r {
+  background-image: none !important;
+}
+:root[data-theme="light"] .nx-theme-root .text-white,
+:root[data-theme="light"] .nx-theme-root .text-slate-50,
+:root[data-theme="light"] .nx-theme-root .text-violet-100,
+:root[data-theme="light"] .nx-theme-root .text-violet-200,
+:root[data-theme="highContrast"] .nx-theme-root .text-white {
+  color: var(--nx-text-primary) !important;
+}
+:root[data-theme="light"] .nx-theme-root input,
+:root[data-theme="light"] .nx-theme-root textarea,
+:root[data-theme="light"] .nx-theme-root select {
+  color: var(--nx-text-primary);
+  background-color: var(--nx-bg-surface);
+  border-color: var(--nx-border);
+}
+:root[data-theme="light"] .nx-theme-root input::placeholder,
+:root[data-theme="light"] .nx-theme-root textarea::placeholder {
+  color: var(--nx-text-secondary);
+}
