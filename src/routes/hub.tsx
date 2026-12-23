@@ -19,7 +19,7 @@ import {
   Cloud, ArrowLeft, ArrowUpRight,
 } from "lucide-react";
 import { toast } from "sonner";
-import { DemoBadge, Panel } from "@/components/nexora/ui";
+import { DemoBadge } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import { fmtKES } from "@/features/core/data";
