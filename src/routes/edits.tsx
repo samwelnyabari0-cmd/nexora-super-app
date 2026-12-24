@@ -185,7 +185,7 @@ function EditsMiniApp() {
     for (const clip of audioClips) {
       let audio = audioPreview.current[clip.id];
       if (!audio) {
-        audio = new Audio(clip.assetUrl);
+        audio = new Audio(clip.assetUrl!);
         audio.preload = "auto";
         audioPreview.current[clip.id] = audio;
       } else if (audio.src !== clip.assetUrl) {
@@ -203,7 +203,7 @@ function EditsMiniApp() {
         const fadeInGain = fadeIn > 0 ? Math.min(1, localTime / fadeIn) : 1;
         const fadeOutGain = fadeOut > 0 ? Math.min(1, Math.max(0, (clip.duration - localTime) / fadeOut)) : 1;
         audio.volume = baseVolume * fadeInGain * fadeOutGain;
-        void audio.play().then(() => { delete audio.dataset.playBlocked; }).catch(() => {
+        if (audio.paused) void audio.play().then(() => { delete audio.dataset.playBlocked; }).catch(() => {
           if (audio.dataset.playBlocked !== "1") {
             audio.dataset.playBlocked = "1";
             toast.info("Tap Play once more to enable audio preview.");
