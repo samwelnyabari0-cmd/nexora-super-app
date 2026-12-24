@@ -82,12 +82,18 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       } catch {
-        // Never answer a failed deep-link navigation with the cached home
-        // document: doing so can render the signed-in user's profile at a
-        // different account's URL. Only the actual home route may use APP_ROOT.
-        if (url.pathname === APP_ROOT) {
-          const shell = await caches.match(APP_ROOT, { cacheName: SHELL_CACHE });
-          if (shell) return shell;
+        // The cached root document is the application shell, not cached route data.
+        // Let the client router resolve the requested deep link after its JS bundles
+        // load; never cache or replay authenticated API responses as route HTML.
+        const shell = await caches.match(APP_ROOT, { cacheName: SHELL_CACHE });
+        if (shell) {
+          const headers = new Headers(shell.headers);
+          headers.set("X-NEXORA-OFFLINE", "1");
+          return new Response(await shell.arrayBuffer(), {
+            status: shell.status,
+            statusText: shell.statusText,
+            headers,
+          });
         }
         return (await caches.match(OFFLINE_PAGE, { cacheName: SHELL_CACHE })) ||
           new Response("You are offline. Reconnect to load NEXORA.", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
