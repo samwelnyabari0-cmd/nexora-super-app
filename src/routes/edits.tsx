@@ -163,6 +163,7 @@ function EditsMiniApp() {
   }, [playing, DURATION]);
 
   useEffect(() => {
+    if (playhead > DURATION) { setPlayhead(DURATION); return; }
     if (playing && playhead >= DURATION) setPlaying(false);
   }, [playing, playhead, DURATION]);
 
