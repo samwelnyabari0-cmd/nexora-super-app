@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Copy, Globe, Lock, Megaphone, Send, Share2, Trash2, Users, Settings2, BarChart3, X, Pencil, Info, ImagePlus, Mic, Square } from "lucide-react";
+import { ArrowLeft, Copy, FileText, Globe, Lock, Megaphone, Send, Share2, Trash2, Users, Settings2, BarChart3, X, Pencil, Info, ImagePlus, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
@@ -40,6 +40,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [recording, setRecording] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const documentInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
@@ -545,8 +546,10 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
         </div>
         {composerMode === "poll" && <div className="grid grid-cols-2 gap-1.5">{pollOptions.map((option, index) => <div key={index} className="flex min-w-0 gap-1"><input value={option} onChange={(e) => setPollOptions((current) => current.map((value, i) => i === index ? e.target.value : value))} maxLength={100} placeholder={"Option " + (index + 1)} className="min-w-0 w-full rounded-lg border bg-card px-2 py-1.5 text-[11px]" />{pollOptions.length > 2 && <button type="button" aria-label={"Remove option " + (index + 1)} onClick={() => setPollOptions((current) => current.filter((_, i) => i !== index))} className="px-1 text-xs text-muted-foreground">×</button>}</div>)}{pollOptions.length < 6 && <button type="button" onClick={() => setPollOptions((current) => [...current, ""])} className="col-span-2 text-left text-[10px] text-violet-400">+ Add poll option</button>}</div>}
         {composerMode === "update" && <div className="flex items-center gap-2">
-          <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleAttachmentChange} />
-          <Button type="button" size="sm" variant="outline" className="h-8 text-[10px]" disabled={uploadProgress !== null || recording} onClick={() => fileInputRef.current?.click()}><ImagePlus className="mr-1 h-3.5 w-3.5" />Photo / video</Button>
+          <input ref={fileInputRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleAttachmentChange} />
+          <input ref={documentInputRef} type="file" className="hidden" aria-label="Choose a channel file" onChange={handleAttachmentChange} />
+          <Button type="button" size="sm" variant="outline" className="h-8 text-[10px]" disabled={uploadProgress !== null || recording} onClick={() => fileInputRef.current?.click()}><ImagePlus className="mr-1 h-3.5 w-3.5" />Gallery / Photos</Button>
+          <Button type="button" size="sm" variant="outline" className="h-8 text-[10px]" disabled={uploadProgress !== null || recording} onClick={() => documentInputRef.current?.click()}><FileText className="mr-1 h-3.5 w-3.5" />Files</Button>
           {!recording ? <Button type="button" size="sm" variant="outline" className="h-8 text-[10px]" disabled={uploadProgress !== null} onClick={() => void startVoiceRecording()}><Mic className="mr-1 h-3.5 w-3.5" />Record voice</Button> : <Button type="button" size="sm" variant="destructive" className="h-8 text-[10px]" onClick={stopVoiceRecording}><Square className="mr-1 h-3 w-3" />Stop recording</Button>}
           {recording && <span className="flex items-center gap-1 text-[10px] text-rose-500"><span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />Recording</span>}
         </div>}
