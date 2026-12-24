@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   ArrowLeft, AudioLines, Camera, Captions, Clapperboard, Cloud, Copy, Download,
-  Film, FolderOpen, Lightbulb, Menu, Pause, Play, Plus, Repeat, RotateCcw, Save,
+  Film, FolderOpen, ImagePlus, Lightbulb, Menu, Pause, Play, Plus, Repeat, RotateCcw, Save,
   Scissors, Settings2, SkipBack, SkipForward, Sparkles, Trash2, WandSparkles, X,
 } from "lucide-react";
 import { toast } from "sonner";
