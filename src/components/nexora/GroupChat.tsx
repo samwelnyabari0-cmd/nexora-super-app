@@ -161,6 +161,7 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const galleryInput = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const groupActivityTopic = `group:${groupId}`;
   const { remoteActivity, publishActivity } = useChatActivity({
@@ -888,14 +889,27 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
       )}
       <form onSubmit={sendMessage} className="shrink-0 space-y-3 border-t pt-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
         <input
-          ref={fileInput}
+          ref={galleryInput}
           type="file"
-          accept="image/*,video/*,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          accept="image/*,video/*"
           className="hidden"
-          aria-label="Choose a group photo, video, audio, or document"
+          aria-label="Choose group photos or videos from gallery"
           onChange={(event) => {
             chatLock.endAttachmentPicker();
             setAttachment(event.target.files?.[0] ?? null);
+            event.target.value = "";
+          }}
+        />
+        <input
+          ref={fileInput}
+          type="file"
+          accept="audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          className="hidden"
+          aria-label="Choose a group document or audio file"
+          onChange={(event) => {
+            chatLock.endAttachmentPicker();
+            setAttachment(event.target.files?.[0] ?? null);
+            event.target.value = "";
           }}
         />
         <NexoraChatComposer
@@ -909,7 +923,7 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
             <ChatAttachmentTray
               disabled={sending || recording}
               actions={{
-                gallery: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
+                gallery: () => { chatLock.beginAttachmentPicker(); galleryInput.current?.click(); },
                 document: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
                 location: () => { locationSharing.clearError(); void locationSharing.shareOnce(); },
                 goLive: () => { locationSharing.clearError(); void locationSharing.startLiveSharing(15); },
