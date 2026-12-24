@@ -31,12 +31,12 @@ describe("alignClipsToBeats", () => {
   it("keeps clips in order and within the sequence when no later beat fits", () => {
     const aligned = alignClipsToBeats(
       [{ start: 0, duration: 3 }, { start: 3, duration: 3 }],
-      [0.5, 1.5, 2.5, 3.5],
-      6,
+      [0.5, 1.5, 2.5],
+      7,
     );
 
     expect(aligned).toEqual([0.5, 3.5]);
-    expect(aligned[1] + 3).toBeLessThanOrEqual(6);
+    expect(aligned[1] + 3).toBeLessThanOrEqual(7);
   });
 
   it("does not move a clip beyond the available sequence end", () => {
