@@ -2146,7 +2146,6 @@ if (recipient === user.id) {
         <input
           ref={fileInput}
           type="file"
-          accept="audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
           className="hidden"
           aria-label="Choose an audio file or document"
           onChange={(event) => {
