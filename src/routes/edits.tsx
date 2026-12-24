@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
-import { alignClipsToBeats, getTimelineDuration } from "@/lib/edits-timeline";
+import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -109,7 +109,7 @@ function EditsMiniApp() {
   const cameraChunks = useRef<Blob[]>([]);
   const assets = useRef<Record<string, string>>({});
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
-  const DURATION = getTimelineDuration(clips, 1);
+  const DURATION = getEditorTimelineDuration(clips, 1);
   const activeVideo = useMemo(() => clips.find((clip) => clip.track === "video" && playhead >= clip.start && playhead < clip.start + clip.duration && clip.assetUrl), [clips, playhead]);
   const activeCaption = clips.find((clip) => clip.track === "caption" && playhead >= clip.start && playhead <= clip.start + clip.duration);
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
