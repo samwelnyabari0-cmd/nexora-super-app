@@ -417,7 +417,7 @@ function EditsMiniApp() {
       const beatInterval = beatTimes.slice(1).map((t,i)=>t-beatTimes[i]).filter((v)=>v>.22&&v<1.5);
       const grid = beatInterval.length ? beatInterval.sort((a,b)=>a-b)[Math.floor(beatInterval.length/2)] : 0.5;
       const alignedStarts = alignClipsToBeats(videoClips, beatTimes, DURATION);
-      const alignedById = new Map(videoClips.map((clip,index)=>[clip.id,alignedStarts[index]]));
+      const alignedById = new Map(videoClips.map((clip,index)=>[clip.id,alignedStarts[index]] as const));
       const next = clips.map((clip)=>clip.track==="video"
         ? {...clip,start:alignedById.get(clip.id) ?? clip.start}
         : clip);
