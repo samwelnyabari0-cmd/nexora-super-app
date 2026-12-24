@@ -102,6 +102,8 @@ function EditsMiniApp() {
   const stageFrameRef = useRef<HTMLDivElement>(null);
   const cropDrag = useRef<{ id: string; edge: string; x: number; y: number; width: number; height: number; cropX: number; cropY: number; cropW: number; cropH: number } | null>(null);
   const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
+  const timelineDrag = useRef<{ id: string; x: number; start: number; duration: number; width: number; timelineDuration: number } | null>(null);
+  const timelineSeek = useRef<{ left: number; width: number; duration: number } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [analysisNote, setAnalysisNote] = useState<string | null>(null);
@@ -120,6 +122,7 @@ function EditsMiniApp() {
   const assets = useRef<Record<string, string>>({});
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
   const DURATION = getEditorTimelineDuration(clips, 1);
+  const photoOnly = clips.some((clip) => clip.track === "video" && clip.assetKind === "image" && clip.assetUrl) && !clips.some((clip) => clip.track === "video" && clip.assetKind === "video" && clip.assetUrl);
   const activeVideo = useMemo(() => clips.find((clip) => clip.track === "video" && playhead >= clip.start && playhead < clip.start + clip.duration && clip.assetUrl), [clips, playhead]);
   const activeCaption = clips.find((clip) => clip.track === "caption" && playhead >= clip.start && playhead <= clip.start + clip.duration);
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
@@ -176,6 +179,14 @@ function EditsMiniApp() {
         setClips((current) => current.map((clip) => clip.id === crop.id ? { ...clip, cropX: x, cropY: y, cropW: w, cropH: h } : clip));
         return;
       }
+      const movingClip = timelineDrag.current;
+      if (movingClip) {
+        const delta = (event.clientX - movingClip.x) / Math.max(1, movingClip.width) * movingClip.timelineDuration;
+        setClips((current) => current.map((clip) => clip.id === movingClip.id ? { ...clip, start: Math.max(0, Math.min(movingClip.timelineDuration - clip.duration, movingClip.start + delta)) } : clip));
+        return;
+      }
+      const seeking = timelineSeek.current;
+      if (seeking) { const fraction = Math.max(0, Math.min(1, (event.clientX - seeking.left) / Math.max(1, seeking.width))); setPlayhead(fraction * seeking.duration); return; }
       const drag = trimDrag.current; if (!drag) return;
       const delta = (event.clientX - drag.x) / 560 * DURATION;
       setClips((current) => current.map((clip) => {
@@ -184,7 +195,7 @@ function EditsMiniApp() {
         return { ...clip, duration: Math.max(0.25, Math.min(DURATION - drag.start, drag.duration + delta)) };
       }));
     };
-    const stop = () => { trimDrag.current = null; cropDrag.current = null; };
+    const stop = () => { trimDrag.current = null; cropDrag.current = null; timelineDrag.current = null; timelineSeek.current = null; };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
     return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
   }, []);
@@ -347,6 +358,13 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const beginTimelineDrag = (event: ReactPointerEvent<HTMLButtonElement>, clip: Clip) => {
+    event.preventDefault(); event.stopPropagation();
+    const lane = event.currentTarget.parentElement;
+    const width = lane?.getBoundingClientRect().width ?? 0;
+    timelineDrag.current = { id: clip.id, x: event.clientX, start: clip.start, duration: clip.duration, width, timelineDuration: DURATION };
+    setSelectedId(clip.id);
+  };
   const beginCropDrag = (event: ReactPointerEvent<HTMLButtonElement>, edge: string) => {
     if (!activeVideo) return;
     event.preventDefault(); event.stopPropagation();
@@ -744,9 +762,9 @@ function EditsMiniApp() {
   ];
 
   return (
-    <main className="nx-edits-shell text-slate-100">
+    <main className={`nx-edits-shell text-slate-100 ${photoOnly ? "nx-photo-workspace" : ""}`}>
       <style>{`
-        .nx-edits-shell{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom,0px)) 0;z-index:30;min-height:0;overflow:hidden;background:#090909;display:grid;grid-template-rows:42px minmax(0,1fr) minmax(112px,.45fr) 54px;gap:5px;padding:3px 7px 0;font-size:12px;color:#f5f5f5}
+        .nx-photo-workspace{grid-template-rows:42px minmax(0,1fr) 54px!important}.nx-photo-workspace .nx-monitor{grid-row:2}.nx-edits-shell{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom,0px)) 0;z-index:30;min-height:0;overflow:hidden;background:#090909;display:grid;grid-template-rows:42px minmax(0,1fr) minmax(112px,.45fr) 54px;gap:5px;padding:3px 7px 0;font-size:12px;color:#f5f5f5}
         .nx-edits-header{position:relative;z-index:40;display:flex;align-items:center;gap:8px;min-width:0;border-bottom:1px solid #292929;padding:0 2px 4px}.nx-brand{display:none}.nx-brand-meta{min-width:0;flex:1 1 auto}.nx-header-actions{display:flex;flex:0 1 auto;align-items:center;gap:4px;min-width:0;max-width:calc(100vw - 112px);overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior-x:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;padding:2px 1px}.nx-header-actions button{flex:0 0 auto}.nx-header-actions::-webkit-scrollbar{height:3px}.nx-header-actions::-webkit-scrollbar-thumb{background:#555;border-radius:8px}.nx-brand-meta h1{font-size:13px;line-height:1.1;font-weight:850;white-space:nowrap}.nx-brand-meta p{display:none}
         .nx-hbtn{height:30px;min-width:30px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid #343434;border-radius:7px;background:#1a1a1a;font-size:10px;font-weight:700;white-space:nowrap}.nx-hprimary{background:#f5f5f5;color:#111;border:0;box-shadow:none}
         .nx-card{min-height:0;overflow:hidden;border:0;border-radius:0;background:#101010}.nx-monitor{display:grid;grid-template-rows:25px minmax(0,1fr) 35px;padding:3px;gap:4px}.nx-monitor-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.nx-ratios{display:flex;gap:2px;padding:2px;border:1px solid #333;border-radius:6px;background:#171717}.nx-ratio{padding:3px 5px;border-radius:4px;font-size:9px;color:#aaa}.nx-ratio.active{background:#292929;color:#fff;border:1px solid #666}
@@ -754,7 +772,7 @@ function EditsMiniApp() {
         .nx-transport{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}.nx-transport-group{display:flex;align-items:center;gap:3px}.nx-transport button{height:28px;min-width:28px;padding:0 7px;border-radius:6px;border:1px solid #333;background:#1a1a1a;color:#eee;font-size:10px;display:flex;align-items:center;justify-content:center;gap:3px}.nx-transport button:disabled{opacity:.35}
         .nx-timeline{display:grid;grid-template-rows:23px minmax(0,1fr);padding:4px;gap:3px;background:#141414;border-top:1px solid #292929;border-bottom:1px solid #292929}.nx-timeline-head{display:flex;align-items:center;justify-content:space-between}.nx-track-scroller{min-height:0;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#555 transparent}.nx-track-grid{position:relative;min-width:500px;display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:15px repeat(4,22px);gap:2px 4px}.nx-ruler{grid-column:2;display:flex;justify-content:space-between;align-items:center;color:#999;font:8px ui-monospace,monospace;border-bottom:1px solid #333}.nx-track-label{display:flex;align-items:center;color:#aaa;font-size:8px;font-weight:800}.nx-track-lane{position:relative;min-width:0;border-radius:3px;background:#202020;overflow:hidden;cursor:crosshair}.nx-track-clip{position:absolute;top:2px;bottom:2px;display:flex;align-items:center;overflow:hidden;border:1px solid;border-radius:3px;padding:0 4px;font-size:8px;white-space:nowrap}.nx-playhead{position:absolute;top:14px;bottom:0;width:1.5px;background:#f7f7f7;box-shadow:0 0 5px #fff;pointer-events:none;z-index:4}
         .nx-inspector{position:absolute;left:7px;right:7px;bottom:58px;z-index:50;height:min(42%,320px);max-height:min(46dvh,320px);min-height:164px;display:grid;grid-template-rows:27px minmax(0,1fr);gap:5px;padding:7px;background:rgba(16,16,16,.99);border:1px solid #666;border-radius:10px;box-shadow:0 14px 38px #000b;pointer-events:auto}.nx-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;border-bottom:1px solid #303030;color:#f1f5f9;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.nx-inspector-head button{min-height:24px;padding:2px 8px;border:1px solid #454545;border-radius:5px;background:#202020;color:#ddd;font-size:9px}.nx-panel{position:relative;z-index:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:grid;align-content:start;gap:7px;padding:1px 3px 8px;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}.nx-controls-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nx-control-label{display:flex;justify-content:space-between;gap:5px;color:#ccc;font-size:9px;margin-bottom:3px}.nx-panel input[type=range]{width:100%;height:4px;accent-color:#eee}.nx-panel select,.nx-panel textarea{width:100%;min-height:27px;padding:4px 7px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;color:#eee;font-size:9px}.nx-panel-foot{display:flex;justify-content:flex-end;gap:5px}.nx-panel-foot button{padding:4px 8px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;font-size:9px}
-        .nx-edit-tools{position:relative;z-index:40;display:flex;align-items:center;gap:3px;min-width:0;width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior-x:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;padding:3px 2px;border-top:1px solid #333;background:#111;pointer-events:auto}.nx-edit-tools::-webkit-scrollbar{height:3px}.nx-edit-tools::-webkit-scrollbar-thumb{background:#555;border-radius:8px}.nx-edit-tools::-webkit-scrollbar{display:none}.nx-edit-tools button{flex:0 0 58px;width:58px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:6px;color:#ddd;font-size:9px;font-weight:650;white-space:nowrap}.nx-edit-tools button:active,.nx-edit-tools button.active{background:#292929;color:#fff}.nx-edit-tools svg{width:18px;height:18px}
+        .nx-photo-hint{position:absolute;left:10px;right:10px;bottom:57px;z-index:5;text-align:center;color:#94a3b8;font-size:9px;letter-spacing:.08em;pointer-events:none}.nx-edit-tools{position:relative;z-index:40;display:flex;align-items:center;gap:3px;min-width:0;width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior-x:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;padding:3px 2px;border-top:1px solid #333;background:#111;pointer-events:auto}.nx-edit-tools::-webkit-scrollbar{height:3px}.nx-edit-tools::-webkit-scrollbar-thumb{background:#555;border-radius:8px}.nx-edit-tools::-webkit-scrollbar{display:none}.nx-edit-tools button{flex:0 0 58px;width:58px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:6px;color:#ddd;font-size:9px;font-weight:650;white-space:nowrap}.nx-edit-tools button:active,.nx-edit-tools button.active{background:#292929;color:#fff}.nx-edit-tools svg{width:18px;height:18px}
         .nx-menu{position:absolute;right:8px;top:42px;z-index:60;width:190px;padding:7px;border:1px solid #444;border-radius:9px;background:#171717;box-shadow:0 14px 35px #0009}.nx-menu button{width:100%;display:flex;align-items:center;gap:9px;padding:10px;border-radius:7px;text-align:left;font-size:11px}
         @media(max-height:700px){.nx-edits-shell{grid-template-rows:36px minmax(0,1fr) minmax(100px,.42fr) 50px;gap:3px;padding-top:2px}.nx-monitor{padding:2px;grid-template-rows:22px minmax(0,1fr) 30px}.nx-timeline{padding:3px;grid-template-rows:20px minmax(0,1fr)}.nx-track-grid{grid-template-rows:13px repeat(4,18px)}.nx-inspector{height:min(42%,250px);min-height:150px;bottom:54px;padding:5px}.nx-inspector-head{font-size:9px}.nx-edit-tools button{height:42px;flex-basis:56px;width:56px}}\n        @media(min-width:768px){.nx-edits-shell{left:80px;bottom:0}}\n        @media(min-width:1024px){.nx-edits-shell{left:240px}}
       `}</style>
@@ -813,8 +831,8 @@ function EditsMiniApp() {
         <section className="nx-card nx-timeline">
           <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 frames/s</span></div><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:6};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>Track</button></div>
           <div className="nx-track-scroller"><div className="nx-track-grid"><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
-            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Tap timeline to move playhead">
-              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onClick={()=>setSelectedId(clip.id)} title={clip.title} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.title}</button>)}
+            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onPointerDown={(event)=>{const rect=event.currentTarget.getBoundingClientRect();timelineSeek.current={left:rect.left,width:rect.width,duration:DURATION};const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Drag to scrub timeline">
+              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>setSelectedId(clip.id)} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.title}</button>)}
             </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>
         {inspectorOpen&&<section className="nx-card nx-inspector">
