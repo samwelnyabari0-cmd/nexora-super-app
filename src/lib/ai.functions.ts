@@ -136,6 +136,7 @@ export const aiChat = createServerFn({ method: "POST" })
 const TASKS = {
   summarize: `Summarize the user's content. Return markdown with sections: **Summary** (2-4 sentences), **Action items** (bullets), **Tags** (5-8 #hashtags on one line). If the content is only a URL, say you cannot open links and ask them to paste the text.`,
   caption: `You are a creator copilot. From the user's idea, return markdown with: **3 titles**, **Caption** (under 150 words), **Hashtags** (8-12), **Hook ideas** (3 one-line opening hooks for a short video).`,
+  edit: `You are NEXORA Edits AI, an expert short-form video editor. The user supplies timeline metadata only, not actual pixels or audio. Recommend a tasteful edit based only on the supplied filenames, durations, aspect ratio and track metadata. Return ONLY one valid JSON object with keys: effect (none|mono|sepia|blur|vivid), brightness (0.7-1.3), contrast (0.7-1.4), saturation (0.6-1.5), scale (0.9-1.35), rotation (-8 to 8), motion (none|zoom-in|zoom-out|rotate), mask (none|circle|diamond|rounded), caption (short optional overlay text), rationale (one concise sentence). Never invent scene contents, spoken words, or claim to have analyzed the media. Keep the look suitable for the requested aspect ratio.`,
 } as const;
 
 export const aiTask = createServerFn({ method: "POST" })
