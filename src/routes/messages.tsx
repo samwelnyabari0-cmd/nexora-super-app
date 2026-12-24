@@ -286,6 +286,7 @@ function Messages() {
     if (replyTarget && isMessageExpired(replyTarget.expires_at)) setReplyTarget(null);
   }, [replyTarget]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const galleryInput = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordingStreamRef = useRef<MediaStream | null>(null);
   const recordingChunksRef = useRef<Blob[]>([]);
@@ -2130,15 +2131,29 @@ if (recipient === user.id) {
           </section>
         )}
         <input
-          ref={fileInput}
+          ref={galleryInput}
           type="file"
-          accept="image/*,video/*,audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          accept="image/*,video/*"
           className="hidden"
-          aria-label="Choose a photo, video, audio, or document"
+          aria-label="Choose photos or videos from gallery"
           onChange={(event) => {
             chatLock.endAttachmentPicker();
             const file = event.target.files?.[0] || null;
             if (file) setSelectedFile(file);
+            event.target.value = "";
+          }}
+        />
+        <input
+          ref={fileInput}
+          type="file"
+          accept="audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          className="hidden"
+          aria-label="Choose an audio file or document"
+          onChange={(event) => {
+            chatLock.endAttachmentPicker();
+            const file = event.target.files?.[0] || null;
+            if (file) setSelectedFile(file);
+            event.target.value = "";
           }}
         />
         {intent === "dm" ? (
@@ -2153,7 +2168,7 @@ if (recipient === user.id) {
               <ChatAttachmentTray
                 disabled={sending || recording || dmConversationStatus !== "accepted"}
                 actions={{
-                  gallery: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
+                  gallery: () => { chatLock.beginAttachmentPicker(); galleryInput.current?.click(); },
                   document: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
                   location: () => { locationSharing.clearError(); void locationSharing.shareOnce(); },
                   goLive: () => { locationSharing.clearError(); void locationSharing.startLiveSharing(15); },
