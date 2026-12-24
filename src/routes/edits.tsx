@@ -111,7 +111,7 @@ function EditsMiniApp() {
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
   const previewProgress = activeVideo ? Math.max(0, Math.min(1, (playhead - activeVideo.start) / Math.max(0.25, activeVideo.duration))) : 0;
   const previewMotionScale = activeVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : activeVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
-  const previewEffect = activeVideo?.effect === "mono" ? "grayscale(1)" : activeVideo?.effect === "sepia" ? "sepia(1)" : activeVideo?.effect === "blur" ? "blur(5px)" : activeVideo?.effect === "vivid" ? "saturate(1.7)" : "none";
+  const previewEffect = activeVideo?.effect === "mono" ? "grayscale(1)" : activeVideo?.effect === "sepia" ? "sepia(1)" : activeVideo?.effect === "blur" ? "blur(5px)" : activeVideo?.effect === "vivid" ? "saturate(1.7)" : "";
   const previewMask = activeVideo?.mask === "circle" ? "circle(48%)" : activeVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : activeVideo?.mask === "rounded" ? "inset(4% round 18px)" : "none";
 
   useEffect(() => {
