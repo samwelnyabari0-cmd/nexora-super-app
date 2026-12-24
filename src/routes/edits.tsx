@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft, AudioLines, Camera, Captions, Clapperboard, Cloud, Copy, Download,
   Film, FolderOpen, ImagePlus, Lightbulb, Menu, Pause, Play, Plus, Repeat, RotateCcw, Save,
@@ -8,6 +9,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
+import { aiTask } from "@/lib/ai.functions";
 import { getTimelineDuration } from "@/lib/edits-timeline";
 
 export const Route = createFileRoute("/edits")({
@@ -91,6 +93,8 @@ function EditsMiniApp() {
   const [splitPreview, setSplitPreview] = useState(false);
   const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const runAiTask = useServerFn(aiTask);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
@@ -250,6 +254,41 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const runAiAssist = async () => {
+    const target = selected?.track === "video" ? selected : clips.find((clip) => clip.track === "video" && clip.assetUrl);
+    if (!target) return toast.error("Import or select a video clip before using AI Assist.");
+    if (aiBusy) return;
+    setAiBusy(true);
+    try {
+      const timelineBrief = `Create an edit treatment for this NEXORA short video. Aspect ratio: ${ratio}. Selected clip: ${target.title}. Clip duration: ${target.duration.toFixed(2)} seconds. Current effect: ${target.effect ?? "none"}. Current motion: ${target.motion ?? "none"}. Other timeline tracks: ${clips.filter((clip) => clip.id !== target.id).map((clip) => `${clip.track}: ${clip.title} (${clip.duration.toFixed(1)}s)`).join("; ") || "none"}. Return one coherent social-video look and a concise optional on-screen hook.`;
+      const response = await runAiTask({ data: { task: "edit", text: timelineBrief } });
+      if (response.error) throw new Error(response.error);
+      const match = response.text.match(/\{[\s\S]*\}/);
+      if (!match) throw new Error("AI returned an edit plan that could not be read. Please try again.");
+      const suggestion = JSON.parse(match[0]) as Record<string, unknown>;
+      const clamp = (value: unknown, fallback: number, min: number, max: number) => typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+      const effects = ["none", "mono", "sepia", "blur", "vivid"];
+      const motions = ["none", "zoom-in", "zoom-out", "rotate"];
+      const masks = ["none", "circle", "diamond", "rounded"];
+      updateClip(target.id, {
+        effect: effects.includes(String(suggestion.effect)) ? suggestion.effect as Clip["effect"] : "vivid",
+        brightness: clamp(suggestion.brightness, 1.04, 0.7, 1.3),
+        contrast: clamp(suggestion.contrast, 1.08, 0.7, 1.4),
+        saturation: clamp(suggestion.saturation, 1.12, 0.6, 1.5),
+        scale: clamp(suggestion.scale, 1.04, 0.9, 1.35),
+        rotation: clamp(suggestion.rotation, 0, -8, 8),
+        motion: motions.includes(String(suggestion.motion)) ? suggestion.motion as Clip["motion"] : "zoom-in",
+        mask: masks.includes(String(suggestion.mask)) ? suggestion.mask as Clip["mask"] : "none",
+      });
+      if (typeof suggestion.caption === "string" && suggestion.caption.trim()) {
+        const caption = suggestion.caption.trim().slice(0, 90);
+        setClips((current) => [...current, { id: uid(), track: "caption", title: caption, text: caption, start: target.start, duration: Math.min(4, target.duration) }]);
+      }
+      toast.success(typeof suggestion.rationale === "string" ? `AI edit applied: ${suggestion.rationale}` : "AI edit treatment applied to the selected clip.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "AI editing assistant is unavailable.");
+    } finally { setAiBusy(false); }
+  };
   const importFiles = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (!files.length) return;
@@ -372,7 +411,7 @@ function EditsMiniApp() {
           ctx.save(); ctx.fillStyle = "#05040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
           const effect = clip?.effect ?? "none";
           const effectFilter = effect === "mono" ? " grayscale(1)" : effect === "sepia" ? " sepia(1)" : effect === "blur" ? " blur(5px)" : effect === "vivid" ? " saturate(1.7)" : "";
-          ctx.filter = "brightness(" + (fx?.brightness ?? 1) + ") contrast(" + (fx?.contrast ?? 1) + ") saturate(" + (fx?.saturation ?? 1) + ")" + effectFilter;
+          ctx.filter = "brightness(" + (Math.max(0, (fx?.brightness ?? 1) * (clip?.brightness ?? 1))) + ") contrast(" + ((fx?.contrast ?? 1) * (clip?.contrast ?? 1)) + ") saturate(" + ((fx?.saturation ?? 1) * (clip?.saturation ?? 1)) + ")" + effectFilter;
           const source = clip ? sources.get(clip.id) : undefined;
           if (source) {
             const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
@@ -461,6 +500,7 @@ function EditsMiniApp() {
           <input ref={fileRef} type="file" multiple className="hidden" aria-label="Browse files to import into Nexora Edits" onChange={importFiles}/>
           <button className="nx-hbtn" onClick={()=>galleryRef.current?.click()}><ImagePlus className="h-3.5 w-3.5"/>Gallery</button>
           <button className="nx-hbtn" onClick={()=>fileRef.current?.click()}><Plus className="h-3.5 w-3.5"/>Files</button>
+          <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void runAiAssist()}><Sparkles className="h-3.5 w-3.5"/>{aiBusy?"AI…":"AI Assist"}</button>
           <button className="nx-hbtn !px-2" aria-label="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
           <button className="nx-hbtn nx-hprimary" disabled={exporting} onClick={()=>void renderVideo()}>{exporting?"…":"Render"}</button>
           <button className="nx-hbtn !px-2" aria-label="Cloud sync" disabled={cloudBusy} onClick={()=>void syncCloudProject()}><Cloud className="h-4 w-4"/></button>
@@ -480,7 +520,7 @@ function EditsMiniApp() {
           <div className="nx-monitor-head"><span className="text-[10px] font-black tracking-widest text-slate-300">PREVIEW · {ratio}</span><div className="nx-ratios">{["9:16","4:5","1:1","16:9"].map(v=><button key={v} className={`nx-ratio ${ratio===v?"active":""}`} onClick={()=>setRatio(v)}>{v}</button>)}</div></div>
           <div className="nx-stage" style={{filter:`brightness(${activeAdjustment?.brightness??1}) contrast(${activeAdjustment?.contrast??1}) saturate(${activeAdjustment?.saturation??1})`}}>
             <div className="nx-stage-frame" style={{aspectRatio:ratio.replace(":"," / "),height:"100%",width:"auto",maxWidth:"100%",maxHeight:"100%",justifySelf:"center"}}>
-            {activeVideo?.assetKind==="video"&&activeVideo.assetUrl?<video ref={previewRef} src={activeVideo.assetUrl} playsInline muted className="h-full w-full object-contain" style={{transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:previewEffect,clipPath:previewMask}}/>:activeVideo?.assetKind==="image"&&activeVideo.assetUrl?<img src={activeVideo.assetUrl} alt={activeVideo.title} style={{transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:previewEffect,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{activeVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
+            {activeVideo?.assetKind==="video"&&activeVideo.assetUrl?<video ref={previewRef} src={activeVideo.assetUrl} playsInline muted className="h-full w-full object-contain" style={{transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) ${previewEffect}`,clipPath:previewMask}}/>:activeVideo?.assetKind==="image"&&activeVideo.assetUrl?<img src={activeVideo.assetUrl} alt={activeVideo.title} style={{transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:previewEffect,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{activeVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
             {activeCaption?.text&&<div className="absolute bottom-8 left-4 right-4 rounded-lg bg-black/70 px-3 py-2 text-center text-sm font-black">{activeCaption.text}</div>}
             {guides&&<div className="nx-guides"/>}
             </div><span className="nx-hud">{playhead.toFixed(2)}s / {DURATION.toFixed(2)}s</span>
