@@ -94,6 +94,7 @@ function EditsMiniApp() {
   const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [analysisNote, setAnalysisNote] = useState<string | null>(null);
   const runAiTask = useServerFn(aiTask);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
@@ -328,6 +329,109 @@ function EditsMiniApp() {
     setClips(next); setSelectedId(next[0]?.id ?? null); persist(next);
     toast.success("Clip removed from timeline");
   };
+  const detectScenes = async () => {
+    const target = selected?.track === "video" && selected.assetUrl ? selected : clips.find((clip) => clip.track === "video" && clip.assetUrl);
+    if (!target?.assetUrl) return toast.error("Import or select a local video before scene detection.");
+    if (aiBusy) return;
+    setAiBusy(true); setAnalysisNote("Scanning visual changes…");
+    try {
+      const video = document.createElement("video");
+      video.src = target.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto";
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error("This video could not be decoded for scene analysis."));
+      });
+      const duration = Math.min(target.duration, Number.isFinite(video.duration) ? video.duration : target.duration);
+      const canvas = document.createElement("canvas"); canvas.width = 48; canvas.height = 48;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("Scene analysis canvas is unavailable.");
+      let previous: Uint8ClampedArray | null = null;
+      const cuts: number[] = [];
+      for (let time = 0.35; time < duration - 0.25; time += 0.65) {
+        await new Promise<void>((resolve, reject) => {
+          const done = () => { video.removeEventListener("seeked", done); resolve(); };
+          video.addEventListener("seeked", done, { once: true });
+          video.onerror = () => reject(new Error("A frame could not be decoded."));
+          video.currentTime = Math.min(time, Math.max(0, video.duration - 0.05));
+        });
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const frame = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        if (previous) {
+          let delta = 0;
+          for (let i = 0; i < frame.length; i += 4) delta += (Math.abs(frame[i] - previous[i]) + Math.abs(frame[i + 1] - previous[i + 1]) + Math.abs(frame[i + 2] - previous[i + 2])) / 765;
+          const change = delta / (frame.length / 4);
+          if (change > 0.19 && (!cuts.length || time - cuts[cuts.length - 1] > 1.1)) cuts.push(time);
+        }
+        previous = new Uint8ClampedArray(frame);
+      }
+      let next = [...clips];
+      for (const cut of cuts.sort((a,b)=>b-a)) {
+        const absolute = target.start + cut;
+        const source = next.find((clip) => clip.id === target.id && clip.track === "video");
+        if (!source || absolute <= source.start + 0.2 || absolute >= source.start + source.duration - 0.2) continue;
+        const offset = absolute - source.start;
+        const right: Clip = { ...source, id: uid(), title: source.title + " · scene", start: absolute, duration: source.duration - offset };
+        next = next.map((clip) => clip.id === source.id ? { ...clip, duration: offset } : clip).concat(right);
+      }
+      if (cuts.length) {
+        setClips(next); setSelectedId(target.id); persist(next);
+        setAnalysisNote(`Found ${cuts.length} possible scene changes`);
+        toast.success(`Detected ${cuts.length} scene changes and split the clip.`);
+      } else {
+        setAnalysisNote("No strong scene changes found");
+        toast.info("No clear scene changes found. Try a clip with more distinct shots.");
+      }
+    } catch (error) {
+      setAnalysisNote("Scene detection unavailable");
+      toast.error(error instanceof Error ? error.message : "Scene detection failed.");
+    } finally { setAiBusy(false); }
+  };
+  const syncToBeats = async () => {
+    const audioClip = selected?.track === "audio" ? selected : clips.find((clip) => clip.track === "audio" && clip.assetKey);
+    if (!audioClip?.assetKey) return toast.error("Import and select an audio track to detect its beat grid.");
+    if (aiBusy) return;
+    setAiBusy(true); setAnalysisNote("Analysing audio rhythm…");
+    let audioContext: AudioContext | null = null;
+    try {
+      const blob = await readMedia(audioClip.assetKey);
+      if (!blob) throw new Error("The selected audio file is not available in local media storage.");
+      audioContext = new AudioContext();
+      const decoded = await audioContext.decodeAudioData(await blob.arrayBuffer());
+      const channel = decoded.getChannelData(0);
+      const windowSize = Math.max(256, Math.floor(decoded.sampleRate * 0.05));
+      const energy: number[] = [];
+      for (let i = 0; i < channel.length; i += windowSize) {
+        let sum = 0; const end = Math.min(channel.length, i + windowSize);
+        for (let j = i; j < end; j += 4) sum += channel[j] * channel[j];
+        energy.push(Math.sqrt(sum / Math.max(1, Math.ceil((end - i) / 4))));
+      }
+      const peaks: number[] = [];
+      const average = energy.reduce((a,b)=>a+b,0) / Math.max(1,energy.length);
+      for (let i = 2; i < energy.length - 2; i++) {
+        if (energy[i] > average * 1.45 && energy[i] >= energy[i-1] && energy[i] > energy[i+1] && (!peaks.length || (i - peaks[peaks.length-1]) * 0.05 > 0.22)) peaks.push(i);
+      }
+      const beatTimes = peaks.map((i)=>i*windowSize/decoded.sampleRate).filter((t)=>t < DURATION);
+      if (beatTimes.length < 2) throw new Error("Not enough clear rhythmic peaks were detected in this audio.");
+      const videoClips = clips.filter((clip)=>clip.track==="video").sort((a,b)=>a.start-b.start);
+      if (!videoClips.length) throw new Error("Add video clips before syncing cuts to the beat.");
+      const beatInterval = beatTimes.slice(1).map((t,i)=>t-beatTimes[i]).filter((v)=>v>.22&&v<1.5);
+      const grid = beatInterval.length ? beatInterval.sort((a,b)=>a-b)[Math.floor(beatInterval.length/2)] : 0.5;
+      let cursor = 0;
+      const next = clips.map((clip)=>{
+        if(clip.track!=="video") return clip;
+        const nearest = beatTimes.reduce((best,t)=>Math.abs(t-cursor)<Math.abs(best-cursor)?t:best,beatTimes[0]);
+        const aligned = Math.max(0,Math.min(Math.max(0,DURATION-clip.duration),nearest));
+        cursor = aligned + clip.duration;
+        return {...clip,start:aligned};
+      });
+      setClips(next); persist(next);
+      setAnalysisNote(`Detected ${beatTimes.length} rhythm peaks · approx. ${(60/grid).toFixed(0)} BPM grid`);
+      toast.success(`Beat sync applied using ${beatTimes.length} detected rhythm peaks.`);
+    } catch(error) {
+      setAnalysisNote("Beat analysis unavailable");
+      toast.error(error instanceof Error?error.message:"Beat sync failed.");
+    } finally { await audioContext?.close().catch(()=>{}); setAiBusy(false); }
+  };
   const splitSelected = () => {
     if (!selected) return toast.error("Select a timeline clip to split.");
     const offset = playhead - selected.start;
@@ -505,11 +609,14 @@ function EditsMiniApp() {
           <button className="nx-hbtn" onClick={()=>galleryRef.current?.click()}><ImagePlus className="h-3.5 w-3.5"/>Gallery</button>
           <button className="nx-hbtn" onClick={()=>fileRef.current?.click()}><Plus className="h-3.5 w-3.5"/>Files</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void runAiAssist()}><Sparkles className="h-3.5 w-3.5"/>{aiBusy?"AI…":"AI Assist"}</button>
+          <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void detectScenes()} title="Detect and split visual scene changes">Scenes</button>
+          <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void syncToBeats()} title="Align video clips to detected audio beats">Beat sync</button>
           <button className="nx-hbtn !px-2" aria-label="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
           <button className="nx-hbtn nx-hprimary" disabled={exporting} onClick={()=>void renderVideo()}>{exporting?"…":"Render"}</button>
           <button className="nx-hbtn !px-2" aria-label="Cloud sync" disabled={cloudBusy} onClick={()=>void syncCloudProject()}><Cloud className="h-4 w-4"/></button>
           <button className="nx-hbtn !px-2" aria-label="More studio tools" onClick={()=>setSecondaryOpen(v=>!v)}><Menu className="h-4 w-4"/></button>
         </div>
+        {analysisNote&&<span className="sr-only" role="status" aria-live="polite">{analysisNote}</span>}
         {secondaryOpen&&<div className="nx-menu"><p className="px-2 py-1 text-[9px] font-black uppercase tracking-widest text-slate-500">Studio tools</p>
           <button onClick={()=>{setTab("ideas");setSecondaryOpen(false)}}><Lightbulb className="h-4 w-4 text-amber-300"/>Ideas & concepts</button>
           <button onClick={()=>{setTab("inspiration");setSecondaryOpen(false)}}><Sparkles className="h-4 w-4 text-cyan-300"/>Inspiration</button>
