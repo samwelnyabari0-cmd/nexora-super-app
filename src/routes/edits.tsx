@@ -96,6 +96,7 @@ function EditsMiniApp() {
   const previewRef = useRef<HTMLVideoElement>(null);
   const cameraRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
   const cameraRecorder = useRef<MediaRecorder | null>(null);
   const cameraChunks = useRef<Blob[]>([]);
   const assets = useRef<Record<string, string>>({});
@@ -437,8 +438,10 @@ function EditsMiniApp() {
         <span className="nx-brand"><Clapperboard className="h-5 w-5"/></span>
         <div className="nx-brand-meta"><h1><span className="bg-gradient-to-r from-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">NEXORA EDITS</span></h1><p>Creator Editing Studio · Studio v2.0</p></div>
         <div className="flex shrink-0 items-center gap-1">
-          <input ref={fileRef} type="file" accept="video/*,image/*,audio/*" multiple className="hidden" onChange={importFiles}/>
-          <button className="nx-hbtn" onClick={()=>fileRef.current?.click()}><Plus className="h-3.5 w-3.5"/>Import</button>
+          <input ref={galleryRef} type="file" accept="image/*,video/*" multiple className="hidden" aria-label="Choose photos and videos from gallery" onChange={importFiles}/>
+          <input ref={fileRef} type="file" multiple className="hidden" aria-label="Browse files to import into Nexora Edits" onChange={importFiles}/>
+          <button className="nx-hbtn" onClick={()=>galleryRef.current?.click()}><ImagePlus className="h-3.5 w-3.5"/>Gallery</button>
+          <button className="nx-hbtn" onClick={()=>fileRef.current?.click()}><Plus className="h-3.5 w-3.5"/>Files</button>
           <button className="nx-hbtn !px-2" aria-label="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
           <button className="nx-hbtn nx-hprimary" disabled={exporting} onClick={()=>void renderVideo()}>{exporting?"…":"Render"}</button>
           <button className="nx-hbtn !px-2" aria-label="Cloud sync" disabled={cloudBusy} onClick={()=>void syncCloudProject()}><Cloud className="h-4 w-4"/></button>
