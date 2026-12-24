@@ -903,7 +903,6 @@ export function GroupChat({ groupId, userId, onBack }: GroupChatProps) {
         <input
           ref={fileInput}
           type="file"
-          accept="audio/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
           className="hidden"
           aria-label="Choose a group document or audio file"
           onChange={(event) => {
