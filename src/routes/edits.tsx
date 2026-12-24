@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
-import { getTimelineDuration } from "@/lib/edits-timeline";
+import { alignClipsToBeats, getTimelineDuration } from "@/lib/edits-timeline";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -410,20 +410,17 @@ function EditsMiniApp() {
       for (let i = 2; i < energy.length - 2; i++) {
         if (energy[i] > average * 1.45 && energy[i] >= energy[i-1] && energy[i] > energy[i+1] && (!peaks.length || (i - peaks[peaks.length-1]) * 0.05 > 0.22)) peaks.push(i);
       }
-      const beatTimes = peaks.map((i)=>i*windowSize/decoded.sampleRate).filter((t)=>t < DURATION);
+      const beatTimes = peaks.map((i)=>audioClip.start + i*windowSize/decoded.sampleRate).filter((t)=>t < DURATION);
       if (beatTimes.length < 2) throw new Error("Not enough clear rhythmic peaks were detected in this audio.");
       const videoClips = clips.filter((clip)=>clip.track==="video").sort((a,b)=>a.start-b.start);
       if (!videoClips.length) throw new Error("Add video clips before syncing cuts to the beat.");
       const beatInterval = beatTimes.slice(1).map((t,i)=>t-beatTimes[i]).filter((v)=>v>.22&&v<1.5);
       const grid = beatInterval.length ? beatInterval.sort((a,b)=>a-b)[Math.floor(beatInterval.length/2)] : 0.5;
-      let cursor = 0;
-      const next = clips.map((clip)=>{
-        if(clip.track!=="video") return clip;
-        const nearest = beatTimes.reduce((best,t)=>Math.abs(t-cursor)<Math.abs(best-cursor)?t:best,beatTimes[0]);
-        const aligned = Math.max(0,Math.min(Math.max(0,DURATION-clip.duration),nearest));
-        cursor = aligned + clip.duration;
-        return {...clip,start:aligned};
-      });
+      const alignedStarts = alignClipsToBeats(videoClips, beatTimes, DURATION);
+      const alignedById = new Map(videoClips.map((clip,index)=>[clip.id,alignedStarts[index]] as const));
+      const next = clips.map((clip)=>clip.track==="video"
+        ? {...clip,start:alignedById.get(clip.id) ?? clip.start}
+        : clip);
       setClips(next); persist(next);
       setAnalysisNote(`Detected ${beatTimes.length} rhythm peaks · approx. ${(60/grid).toFixed(0)} BPM grid`);
       toast.success(`Beat sync applied using ${beatTimes.length} detected rhythm peaks.`);
