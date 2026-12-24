@@ -7,6 +7,14 @@ export function getTimelineDuration(clips: TimelineClipRange[], minimum = 0): nu
   return Math.max(minimum, ...clips.map((clip) => Math.max(0, clip.start) + Math.max(0, clip.duration)));
 }
 
+export type EditorTimelineClipRange = TimelineClipRange & { track?: string };
+
+/** Keep the editor sequence bounded by its visual media; use other tracks only for audio-only drafts. */
+export function getEditorTimelineDuration(clips: EditorTimelineClipRange[], minimum = 0): number {
+  const videoClips = clips.filter((clip) => clip.track === "video");
+  return getTimelineDuration(videoClips.length ? videoClips : clips, minimum);
+}
+
 /**
  * Suggest non-overlapping clip starts at the nearest forward beat.
  * Clips are processed in timeline order; if no beat fits, their earliest

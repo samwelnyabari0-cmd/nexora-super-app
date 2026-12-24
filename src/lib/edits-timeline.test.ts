@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignClipsToBeats, getTimelineDuration } from "./edits-timeline";
+import { alignClipsToBeats, getEditorTimelineDuration, getTimelineDuration } from "./edits-timeline";
 
 describe("getTimelineDuration", () => {
   it("ends at the furthest clip edge instead of a fixed 30-second loop", () => {
@@ -12,6 +12,23 @@ describe("getTimelineDuration", () => {
 
   it("keeps an empty project at the supplied minimum duration", () => {
     expect(getTimelineDuration([], 1)).toBe(1);
+  });
+});
+
+describe("getEditorTimelineDuration", () => {
+  it("ends with the visual sequence even when audio or captions extend further", () => {
+    expect(getEditorTimelineDuration([
+      { track: "video", start: 0, duration: 30.16 },
+      { track: "audio", start: 0, duration: 48 },
+      { track: "caption", start: 12, duration: 30 },
+    ], 1)).toBe(30.16);
+  });
+
+  it("uses the longest available track for an audio-only draft", () => {
+    expect(getEditorTimelineDuration([
+      { track: "audio", start: 0, duration: 18 },
+      { track: "caption", start: 2, duration: 4 },
+    ], 1)).toBe(18);
   });
 });
 

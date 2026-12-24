@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
-import { alignClipsToBeats, getTimelineDuration } from "@/lib/edits-timeline";
+import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -99,14 +99,17 @@ function EditsMiniApp() {
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
+  const comparePreviewRef = useRef<HTMLVideoElement>(null);
+  const audioPreview = useRef<Record<string, HTMLAudioElement>>({});
   const cameraRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
+  const audioRef = useRef<HTMLInputElement>(null);
   const cameraRecorder = useRef<MediaRecorder | null>(null);
   const cameraChunks = useRef<Blob[]>([]);
   const assets = useRef<Record<string, string>>({});
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
-  const DURATION = getTimelineDuration(clips, 1);
+  const DURATION = getEditorTimelineDuration(clips, 1);
   const activeVideo = useMemo(() => clips.find((clip) => clip.track === "video" && playhead >= clip.start && playhead < clip.start + clip.duration && clip.assetUrl), [clips, playhead]);
   const activeCaption = clips.find((clip) => clip.track === "caption" && playhead >= clip.start && playhead <= clip.start + clip.duration);
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
@@ -160,6 +163,7 @@ function EditsMiniApp() {
   }, [playing, DURATION]);
 
   useEffect(() => {
+    if (playhead > DURATION) { setPlayhead(DURATION); return; }
     if (playing && playhead >= DURATION) setPlaying(false);
   }, [playing, playhead, DURATION]);
 
@@ -175,8 +179,63 @@ function EditsMiniApp() {
   }, [activeVideo, playhead, playing]);
 
   useEffect(() => {
+    const audioClips = clips.filter((clip) => clip.track === "audio" && clip.assetUrl);
+    const activeIds = new Set(audioClips.map((clip) => clip.id));
+    for (const [id, audio] of Object.entries(audioPreview.current)) {
+      if (!activeIds.has(id)) { audio.pause(); audio.removeAttribute("src"); delete audioPreview.current[id]; }
+    }
+    for (const clip of audioClips) {
+      let audio = audioPreview.current[clip.id];
+      if (!audio) {
+        audio = new Audio(clip.assetUrl!);
+        audio.preload = "auto";
+        audioPreview.current[clip.id] = audio;
+      } else if (audio.src !== clip.assetUrl) {
+        audio.src = clip.assetUrl!;
+      }
+      const localTime = Math.max(0, playhead - clip.start);
+      const isActive = playing && playhead >= clip.start && playhead < clip.start + clip.duration;
+      if (isActive) {
+        if (Math.abs(audio.currentTime - localTime) > 0.45) {
+          try { audio.currentTime = localTime; } catch { /* wait for audio metadata */ }
+        }
+        const baseVolume = Math.max(0, Math.min(1, clip.volume ?? 0.85));
+        const fadeIn = clip.fadeIn ?? 0;
+        const fadeOut = clip.fadeOut ?? 0;
+        const fadeInGain = fadeIn > 0 ? Math.min(1, localTime / fadeIn) : 1;
+        const fadeOutGain = fadeOut > 0 ? Math.min(1, Math.max(0, (clip.duration - localTime) / fadeOut)) : 1;
+        audio.volume = baseVolume * fadeInGain * fadeOutGain;
+        if (audio.paused) void audio.play().then(() => { delete audio.dataset.playBlocked; }).catch(() => {
+          if (audio.dataset.playBlocked !== "1") {
+            audio.dataset.playBlocked = "1";
+            toast.info("Tap Play once more to enable audio preview.");
+          }
+        });
+      } else {
+        audio.pause();
+      }
+    }
+  }, [clips, playhead, playing]);
+
+  useEffect(() => {
+    const compare = comparePreviewRef.current;
+    const primary = previewRef.current;
+    if (!splitPreview || !compare || !primary) return;
+    const localTime = Math.max(0, playhead - (activeVideo?.start ?? 0));
+    try { if (Math.abs(compare.currentTime - localTime) > 0.08) compare.currentTime = localTime; } catch { /* wait for metadata */ }
+    if (playing) void compare.play().catch(() => undefined);
+    else compare.pause();
+    return () => compare.pause();
+  }, [activeVideo, playhead, playing, splitPreview]);
+
+  useEffect(() => {
     if (cameraRef.current && cameraStream) cameraRef.current.srcObject = cameraStream;
   }, [cameraStream, tab]);
+
+  useEffect(() => () => {
+    Object.values(audioPreview.current).forEach((audio) => { audio.pause(); audio.removeAttribute("src"); });
+    audioPreview.current = {};
+  }, []);
 
   useEffect(() => () => {
     Object.values(assets.current).forEach((url) => URL.revokeObjectURL(url));
@@ -255,6 +314,14 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const openInspector = (nextTab: typeof adjustTab) => {
+    const preferredTrack: Track = nextTab === "caption" ? "caption" : nextTab === "audio" ? "audio" : "video";
+    const compatible = clips.find((clip) => clip.track === preferredTrack && (clip.assetUrl || clip.track === "caption"));
+    const fallback = nextTab === "color" ? clips.find((clip) => clip.track === "adjustment") : undefined;
+    setSelectedId(compatible?.id ?? fallback?.id ?? null);
+    setAdjustTab(nextTab);
+    setInspectorOpen(true);
+  };
   const runAiAssist = async () => {
     const target = selected?.track === "video" ? selected : clips.find((clip) => clip.track === "video" && clip.assetUrl);
     if (!target) return toast.error("Import or select a video clip before using AI Assist.");
@@ -306,6 +373,15 @@ function EditsMiniApp() {
         start: playhead, duration: kind === "image" ? 5 : 8,
         assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
       });
+      if (kind === "audio") {
+        const metadataAudio = document.createElement("audio");
+        metadataAudio.preload = "metadata";
+        metadataAudio.onloadedmetadata = () => {
+          if (Number.isFinite(metadataAudio.duration) && metadataAudio.duration > 0) updateClip(id, { duration: metadataAudio.duration });
+          metadataAudio.removeAttribute("src"); metadataAudio.load();
+        };
+        metadataAudio.src = url;
+      }
       if (kind === "video") {
         const metadataVideo = document.createElement("video");
         metadataVideo.preload = "metadata";
@@ -590,28 +666,29 @@ function EditsMiniApp() {
         .nx-card{min-height:0;overflow:hidden;border:0;border-radius:0;background:#101010}.nx-monitor{display:grid;grid-template-rows:25px minmax(0,1fr) 35px;padding:3px;gap:4px}.nx-monitor-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.nx-ratios{display:flex;gap:2px;padding:2px;border:1px solid #333;border-radius:6px;background:#171717}.nx-ratio{padding:3px 5px;border-radius:4px;font-size:9px;color:#aaa}.nx-ratio.active{background:#292929;color:#fff;border:1px solid #666}
         .nx-stage{position:relative;justify-self:stretch;align-self:stretch;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;border:0;border-radius:2px;background:#050505;display:grid;place-items:center}.nx-stage video,.nx-stage img{width:100%;height:100%;object-fit:contain}.nx-guides{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 33.1%,#ffffff24 33.3%,transparent 33.6%,transparent 66.3%,#ffffff24 66.6%,transparent 66.9%),linear-gradient(0deg,transparent 33.1%,#ffffff24 33.3%,transparent 33.6%,transparent 66.3%,#ffffff24 66.6%,transparent 66.9%)}.nx-hud{position:absolute;bottom:5px;left:5px;border:1px solid #444;border-radius:4px;padding:2px 5px;background:#080808dd;font:9px ui-monospace,monospace}.nx-hud-right{position:absolute;right:5px;bottom:5px;display:flex;gap:3px}.nx-hud-right button{padding:3px 5px;border-radius:4px;background:#080808dd;border:1px solid #444;font-size:8px}
         .nx-transport{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}.nx-transport-group{display:flex;align-items:center;gap:3px}.nx-transport button{height:28px;min-width:28px;padding:0 7px;border-radius:6px;border:1px solid #333;background:#1a1a1a;color:#eee;font-size:10px;display:flex;align-items:center;justify-content:center;gap:3px}.nx-transport button:disabled{opacity:.35}
-        .nx-timeline{display:grid;grid-template-rows:23px minmax(0,1fr);padding:4px;gap:3px;background:#141414;border-top:1px solid #292929;border-bottom:1px solid #292929}.nx-timeline-head{display:flex;align-items:center;justify-content:space-between}.nx-track-scroller{min-height:0;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#555 transparent}.nx-track-grid{position:relative;min-width:500px;display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:15px repeat(4,22px);gap:2px 4px}.nx-ruler{grid-column:2;display:flex;justify-content:space-between;align-items:center;color:#999;font:8px ui-monospace,monospace;border-bottom:1px solid #333}.nx-track-label{display:flex;align-items:center;color:#aaa;font-size:8px;font-weight:800}.nx-track-lane{position:relative;min-width:0;border-radius:3px;background:#202020;overflow:hidden}.nx-track-clip{position:absolute;top:2px;bottom:2px;display:flex;align-items:center;overflow:hidden;border:1px solid;border-radius:3px;padding:0 4px;font-size:8px;white-space:nowrap}.nx-playhead{position:absolute;top:14px;bottom:0;width:1.5px;background:#f7f7f7;box-shadow:0 0 5px #fff;pointer-events:none;z-index:4}
-        .nx-inspector{position:absolute;left:7px;right:7px;bottom:58px;z-index:50;height:min(42%,320px);max-height:min(46dvh,320px);min-height:164px;display:grid;grid-template-rows:30px minmax(0,1fr);gap:5px;padding:7px;background:rgba(16,16,16,.99);border:1px solid #666;border-radius:10px;box-shadow:0 14px 38px #000b;pointer-events:auto}.nx-inspector .nx-tabrail{display:flex;min-width:0;padding-right:52px;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.nx-tabrail{display:flex;align-items:center;gap:5px;min-width:0;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;scrollbar-color:#555 transparent;touch-action:pan-x;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}.nx-tabrail::-webkit-scrollbar{height:3px}.nx-tabrail::-webkit-scrollbar-thumb{background:#555;border-radius:8px}.nx-tab{flex:none;padding:4px 10px;border:1px solid #333;border-radius:5px;background:#1b1b1b;color:#bbb;font-size:9px;font-weight:700;white-space:nowrap}.nx-tab.active{border-color:#eee;background:#eee;color:#111}.nx-panel{position:relative;z-index:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:grid;align-content:start;gap:7px;padding:1px 3px 8px;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}.nx-controls-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nx-control-label{display:flex;justify-content:space-between;gap:5px;color:#ccc;font-size:9px;margin-bottom:3px}.nx-panel input[type=range]{width:100%;height:4px;accent-color:#eee}.nx-panel select,.nx-panel textarea{width:100%;min-height:27px;padding:4px 7px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;color:#eee;font-size:9px}.nx-panel-foot{display:flex;justify-content:flex-end;gap:5px}.nx-panel-foot button{padding:4px 8px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;font-size:9px}
+        .nx-timeline{display:grid;grid-template-rows:23px minmax(0,1fr);padding:4px;gap:3px;background:#141414;border-top:1px solid #292929;border-bottom:1px solid #292929}.nx-timeline-head{display:flex;align-items:center;justify-content:space-between}.nx-track-scroller{min-height:0;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#555 transparent}.nx-track-grid{position:relative;min-width:500px;display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:15px repeat(4,22px);gap:2px 4px}.nx-ruler{grid-column:2;display:flex;justify-content:space-between;align-items:center;color:#999;font:8px ui-monospace,monospace;border-bottom:1px solid #333}.nx-track-label{display:flex;align-items:center;color:#aaa;font-size:8px;font-weight:800}.nx-track-lane{position:relative;min-width:0;border-radius:3px;background:#202020;overflow:hidden;cursor:crosshair}.nx-track-clip{position:absolute;top:2px;bottom:2px;display:flex;align-items:center;overflow:hidden;border:1px solid;border-radius:3px;padding:0 4px;font-size:8px;white-space:nowrap}.nx-playhead{position:absolute;top:14px;bottom:0;width:1.5px;background:#f7f7f7;box-shadow:0 0 5px #fff;pointer-events:none;z-index:4}
+        .nx-inspector{position:absolute;left:7px;right:7px;bottom:58px;z-index:50;height:min(42%,320px);max-height:min(46dvh,320px);min-height:164px;display:grid;grid-template-rows:27px minmax(0,1fr);gap:5px;padding:7px;background:rgba(16,16,16,.99);border:1px solid #666;border-radius:10px;box-shadow:0 14px 38px #000b;pointer-events:auto}.nx-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;border-bottom:1px solid #303030;color:#f1f5f9;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.nx-inspector-head button{min-height:24px;padding:2px 8px;border:1px solid #454545;border-radius:5px;background:#202020;color:#ddd;font-size:9px}.nx-panel{position:relative;z-index:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:grid;align-content:start;gap:7px;padding:1px 3px 8px;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}.nx-controls-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nx-control-label{display:flex;justify-content:space-between;gap:5px;color:#ccc;font-size:9px;margin-bottom:3px}.nx-panel input[type=range]{width:100%;height:4px;accent-color:#eee}.nx-panel select,.nx-panel textarea{width:100%;min-height:27px;padding:4px 7px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;color:#eee;font-size:9px}.nx-panel-foot{display:flex;justify-content:flex-end;gap:5px}.nx-panel-foot button{padding:4px 8px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;font-size:9px}
         .nx-edit-tools{position:relative;z-index:40;display:flex;align-items:center;gap:3px;min-width:0;width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior-x:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;padding:3px 2px;border-top:1px solid #333;background:#111;pointer-events:auto}.nx-edit-tools::-webkit-scrollbar{height:3px}.nx-edit-tools::-webkit-scrollbar-thumb{background:#555;border-radius:8px}.nx-edit-tools::-webkit-scrollbar{display:none}.nx-edit-tools button{flex:0 0 58px;width:58px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:6px;color:#ddd;font-size:9px;font-weight:650;white-space:nowrap}.nx-edit-tools button:active,.nx-edit-tools button.active{background:#292929;color:#fff}.nx-edit-tools svg{width:18px;height:18px}
         .nx-menu{position:absolute;right:8px;top:42px;z-index:60;width:190px;padding:7px;border:1px solid #444;border-radius:9px;background:#171717;box-shadow:0 14px 35px #0009}.nx-menu button{width:100%;display:flex;align-items:center;gap:9px;padding:10px;border-radius:7px;text-align:left;font-size:11px}
-        @media(max-height:700px){.nx-edits-shell{grid-template-rows:36px minmax(0,1fr) minmax(100px,.42fr) 50px;gap:3px;padding-top:2px}.nx-monitor{padding:2px;grid-template-rows:22px minmax(0,1fr) 30px}.nx-timeline{padding:3px;grid-template-rows:20px minmax(0,1fr)}.nx-track-grid{grid-template-rows:13px repeat(4,18px)}.nx-inspector{height:min(42%,250px);min-height:150px;bottom:54px;padding:5px}.nx-tab{padding:3px 8px}.nx-edit-tools button{height:42px;flex-basis:56px;width:56px}}\n        @media(min-width:768px){.nx-edits-shell{left:80px;bottom:0}}\n        @media(min-width:1024px){.nx-edits-shell{left:240px}}
+        @media(max-height:700px){.nx-edits-shell{grid-template-rows:36px minmax(0,1fr) minmax(100px,.42fr) 50px;gap:3px;padding-top:2px}.nx-monitor{padding:2px;grid-template-rows:22px minmax(0,1fr) 30px}.nx-timeline{padding:3px;grid-template-rows:20px minmax(0,1fr)}.nx-track-grid{grid-template-rows:13px repeat(4,18px)}.nx-inspector{height:min(42%,250px);min-height:150px;bottom:54px;padding:5px}.nx-inspector-head{font-size:9px}.nx-edit-tools button{height:42px;flex-basis:56px;width:56px}}\n        @media(min-width:768px){.nx-edits-shell{left:80px;bottom:0}}\n        @media(min-width:1024px){.nx-edits-shell{left:240px}}
       `}</style>
       <header className="nx-edits-header">
-        <Link to="/hub" aria-label="Back to Forge" className="grid h-8 w-7 shrink-0 place-items-center"><ArrowLeft className="h-5 w-5"/></Link>
+        <Link to="/hub" aria-label="Back to Forge" title="Back to Forge" className="grid h-8 w-7 shrink-0 place-items-center"><ArrowLeft className="h-5 w-5"/></Link>
         <span className="nx-brand"><Clapperboard className="h-5 w-5"/></span>
         <div className="nx-brand-meta"><h1><span className="bg-gradient-to-r from-fuchsia-400 to-cyan-300 bg-clip-text text-transparent">NEXORA EDITS</span></h1><p>Creator Editing Studio · Studio v2.0</p></div>
         <div className="nx-header-actions">
           <input ref={galleryRef} type="file" accept="image/*,video/*" multiple className="hidden" aria-label="Choose photos and videos from gallery" onChange={importFiles}/>
           <input ref={fileRef} type="file" multiple className="hidden" aria-label="Browse files to import into Nexora Edits" onChange={importFiles}/>
+          <input ref={audioRef} type="file" accept="audio/*" className="hidden" aria-label="Import audio track" onChange={importFiles}/>
           <button className="nx-hbtn" onClick={()=>galleryRef.current?.click()}><ImagePlus className="h-3.5 w-3.5"/>Gallery</button>
           <button className="nx-hbtn" onClick={()=>fileRef.current?.click()}><Plus className="h-3.5 w-3.5"/>Files</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void runAiAssist()}><Sparkles className="h-3.5 w-3.5"/>{aiBusy?"AI…":"AI Assist"}</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void detectScenes()} title="Detect and split visual scene changes">Scenes</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void syncToBeats()} title="Align video clips to detected audio beats">Beat sync</button>
-          <button className="nx-hbtn !px-2" aria-label="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
+          <button className="nx-hbtn !px-2" aria-label="Save draft" title="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
           <button className="nx-hbtn nx-hprimary" disabled={exporting} onClick={()=>void renderVideo()}>{exporting?"…":"Render"}</button>
-          <button className="nx-hbtn !px-2" aria-label="Cloud sync" disabled={cloudBusy} onClick={()=>void syncCloudProject()}><Cloud className="h-4 w-4"/></button>
-          <button className="nx-hbtn !px-2" aria-label="More studio tools" onClick={()=>setSecondaryOpen(v=>!v)}><Menu className="h-4 w-4"/></button>
+          <button className="nx-hbtn !px-2" aria-label="Cloud sync" title="Sync project to cloud" disabled={cloudBusy} onClick={()=>void syncCloudProject()}><Cloud className="h-4 w-4"/></button>
+          <button className="nx-hbtn !px-2" aria-label="More studio tools" title="More studio tools" onClick={()=>setSecondaryOpen(v=>!v)}><Menu className="h-4 w-4"/></button>
         </div>
         {analysisNote&&<span className="sr-only" role="status" aria-live="polite">{analysisNote}</span>}
         {secondaryOpen&&<div className="nx-menu"><p className="px-2 py-1 text-[9px] font-black uppercase tracking-widest text-slate-500">Studio tools</p>
@@ -627,42 +704,44 @@ function EditsMiniApp() {
         <section className="nx-card nx-monitor">
           <div className="nx-monitor-head"><span className="text-[10px] font-black tracking-widest text-slate-300">PREVIEW · {ratio}</span><div className="nx-ratios">{["9:16","4:5","1:1","16:9"].map(v=><button key={v} className={`nx-ratio ${ratio===v?"active":""}`} onClick={()=>setRatio(v)}>{v}</button>)}</div></div>
           <div className="nx-stage" style={{filter:`brightness(${activeAdjustment?.brightness??1}) contrast(${activeAdjustment?.contrast??1}) saturate(${activeAdjustment?.saturation??1})`}}>
-            <div className="nx-stage-frame" style={{aspectRatio:ratio.replace(":"," / "),height:"100%",width:"auto",maxWidth:"100%",maxHeight:"100%",justifySelf:"center"}}>
+            <div className="nx-stage-frame relative" style={{aspectRatio:ratio.replace(":"," / "),height:"100%",width:"auto",maxWidth:"100%",maxHeight:"100%",justifySelf:"center"}}>
             {activeVideo?.assetKind==="video"&&activeVideo.assetUrl?<video ref={previewRef} src={activeVideo.assetUrl} playsInline muted className="h-full w-full object-contain" style={{transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) sepia(${Math.max(0,activeVideo.temperature??0)/100}) hue-rotate(${activeVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:activeVideo?.assetKind==="image"&&activeVideo.assetUrl?<img src={activeVideo.assetUrl} alt={activeVideo.title} style={{transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) ${previewEffect}`,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{activeVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
+            {splitPreview&&activeVideo?.assetKind==="video"&&activeVideo.assetUrl&&<video ref={comparePreviewRef} src={activeVideo.assetUrl} playsInline muted className="pointer-events-none absolute inset-0 h-full w-full object-contain" style={{clipPath:"inset(0 0 0 50%)"}} onLoadedMetadata={(event)=>{try{event.currentTarget.currentTime=Math.max(0,playhead-activeVideo.start)}catch{}}}/>}
+            {splitPreview&&activeVideo?.assetKind==="image"&&activeVideo.assetUrl&&<img src={activeVideo.assetUrl} alt="Original comparison" className="pointer-events-none absolute inset-0 h-full w-full object-contain" style={{clipPath:"inset(0 0 0 50%)"}}/>}
+            {splitPreview&&activeVideo&&<div className="pointer-events-none absolute inset-0"><div className="absolute left-1/2 top-0 bottom-0 border-l border-white/90 shadow-[0_0_6px_#000]"/><span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-[8px] font-bold">EDITED</span><span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-[8px] font-bold">ORIGINAL</span></div>}
             {activeCaption?.text&&<div className="absolute left-4 right-4 text-center font-black leading-tight" style={{top:activeCaption.captionPosition==="top"?"12%":activeCaption.captionPosition==="center"?"50%":undefined,bottom:activeCaption.captionPosition==="bottom"||!activeCaption.captionPosition?"8%":undefined,transform:activeCaption.captionPosition==="center"?"translateY(-50%)":undefined,fontSize:Math.max(12,Math.min(42,(activeCaption.captionSize??42)*.42)),color:activeCaption.captionColor??"#fff",background:activeCaption.captionBackground===false?"transparent":"rgba(0,0,0,.68)",padding:"8px 10px",borderRadius:9,textShadow:"0 2px 5px #000"}}>{activeCaption.text}</div>}
             {guides&&<div className="nx-guides"/>}
             </div><span className="nx-hud">{playhead.toFixed(2)}s / {DURATION.toFixed(2)}s</span>
             <div className="nx-hud-right"><button onClick={()=>setSplitPreview(v=>!v)}>{splitPreview?"A/B on":"Split A/B"}</button><button onClick={()=>setGuides(v=>!v)}>{guides?"Guides ✓":"Guides"}</button></div>
           </div>
           <div className="nx-transport"><div className="nx-transport-group">
-            <button aria-label="Go to start" onClick={()=>{setPlayhead(0);setPlaying(false)}}><SkipBack className="h-4 w-4"/></button>
-            <button aria-label={playing?"Pause":"Play"} onClick={()=>setPlaying(v=>!v)} className="!bg-white/10">{playing?<Pause className="h-4 w-4"/>:<Play className="h-4 w-4"/>}</button>
-            <button aria-label="Go to end" onClick={()=>{setPlayhead(DURATION);setPlaying(false)}}><SkipForward className="h-4 w-4"/></button>
-            <button aria-label="Restart playback" onClick={()=>{setPlayhead(0);setPlaying(true)}}><Repeat className="h-4 w-4"/></button>
+            <button aria-label="Go to start" title="Go to start" onClick={()=>{setPlayhead(0);setPlaying(false)}}><SkipBack className="h-4 w-4"/></button>
+            <button aria-label={playing?"Pause":"Play"} title={playing?"Pause":"Play"} onClick={()=>setPlaying(v=>!v)} className="!bg-white/10">{playing?<Pause className="h-4 w-4"/>:<Play className="h-4 w-4"/>}</button>
+            <button aria-label="Go to end" title="Go to end" onClick={()=>{setPlayhead(DURATION);setPlaying(false)}}><SkipForward className="h-4 w-4"/></button>
+            <button aria-label="Restart playback" title="Restart playback" onClick={()=>{setPlayhead(0);setPlaying(true)}}><Repeat className="h-4 w-4"/></button>
           </div></div>
         </section>
         <section className="nx-card nx-timeline">
-          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 FPS</span></div><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:6};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>Track</button></div>
+          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 frames/s</span></div><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:6};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>Track</button></div>
           <div className="nx-track-scroller"><div className="nx-track-grid"><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
-            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane">
+            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Tap timeline to move playhead">
               {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onClick={()=>setSelectedId(clip.id)} title={clip.title} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.title}</button>)}
             </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>
         {inspectorOpen&&<section className="nx-card nx-inspector">
-          <div className="nx-tabrail">{([{id:"transform",label:"Transform"},{id:"color",label:"Color"},{id:"mask",label:"Mask"},{id:"caption",label:"Captions"},{id:"audio",label:"Audio"},{id:"fx",label:"FX"},{id:"presets",label:"Presets"}] as const).map(item=><button key={item.id} className={`nx-tab ${adjustTab===item.id?"active":""}`} onClick={()=>setAdjustTab(item.id)}>{item.label}</button>)}</div>
+          <div className="nx-inspector-head"><span>{adjustTab === "transform" ? "Transform" : adjustTab === "color" ? "Color" : adjustTab === "mask" ? "Mask" : adjustTab === "caption" ? "Captions" : adjustTab === "audio" ? "Audio" : adjustTab === "fx" ? "Effects" : "Filters"}</span><button aria-label="Close editing controls" onClick={()=>setInspectorOpen(false)}>Close</button></div>
           <div className="nx-panel">
-            {!selected&&<p className="rounded-md border border-white/10 bg-white/[0.04] p-2 text-[10px] text-slate-300">Select a clip in the timeline to edit it, or import media to start a project.</p>}
+            {!selected&&<p className="rounded-md border border-white/10 bg-white/[0.04] p-2 text-[10px] text-slate-300">Select a clip or import media.</p>}
             {adjustTab==="transform"&&<><div className="nx-controls-2">{(["scale","rotation"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="scale"?"Scale":"Rotation"}</span><b>{key==="scale"?(selected?.scale??1).toFixed(2)+"×":(selected?.rotation??0)+"°"}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min={key==="scale"?.5:-180} max={key==="scale"?2:180} step={key==="scale"?.01:1} value={selected?.[key]??(key==="scale"?1:0)} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div>
               <div className="nx-controls-2"><label className="text-[10px] text-slate-400">Motion Keyframe<select disabled={!selected||selected.track!=="video"} value={selected?.motion??"none"} onChange={e=>selected&&updateClip(selected.id,{motion:e.target.value as Clip["motion"]})}><option value="none">None</option><option value="zoom-in">Zoom In</option><option value="zoom-out">Zoom Out</option><option value="rotate">Rotate</option></select></label><label className="text-[10px] text-slate-400">Clip Transition<select disabled={!selected||selected.track!=="video"} value={selected?.transition??"none"} onChange={e=>selected&&updateClip(selected.id,{transition:e.target.value as Clip["transition"]})}><option value="none">None</option><option value="fade">Cross Dissolve</option><option value="flash">Flash</option></select></label></div></>}
             {adjustTab==="color"&&<div className="grid gap-2"><div className="nx-controls-2">{([{key:"brightness",label:"Brightness"},{key:"contrast",label:"Contrast"},{key:"saturation",label:"Saturation"}] as const).map(({key,label})=><label key={key}><span className="nx-control-label"><span>{label}</span><b>{Math.round((selected?.[key]??1)*100)}%</b></span><input disabled={!selected||!(selected.track==="video"||selected.track==="adjustment")} type="range" min="0" max="2" step=".01" value={selected?.[key]??1} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><div className="nx-controls-2"><label><span className="nx-control-label"><span>Temperature</span><b>{selected?.temperature??0}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="0" max="100" value={selected?.temperature??0} onChange={e=>selected&&updateClip(selected.id,{temperature:Number(e.target.value)})}/></label><label><span className="nx-control-label"><span>Tint</span><b>{selected?.tint??0}°</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="-45" max="45" value={selected?.tint??0} onChange={e=>selected&&updateClip(selected.id,{tint:Number(e.target.value)})}/></label></div></div>}
-            {adjustTab==="mask"&&<div className="grid gap-2"><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Mask Shape<select disabled={!selected||selected.track!=="video"} value={selected?.mask??"none"} onChange={e=>selected&&updateClip(selected.id,{mask:e.target.value as Clip["mask"]})}><option value="none">None</option><option value="circle">Circle</option><option value="oval">Oval / Portrait</option><option value="diamond">Diamond</option><option value="rounded">Rounded</option><option value="star">Star</option><option value="heart">Heart</option></select></label><p className="text-[10px] text-slate-500">Mask clips the selected layer in preview and rendered output.</p></div><div className="flex flex-wrap gap-1">{(["none","circle","oval","diamond","star","heart"] as const).map(mask=><button key={mask} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{mask})}>{mask}</button>)}</div></div>}
-            {adjustTab==="caption"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Caption text<textarea rows={2} value={captionText} onChange={e=>setCaptionText(e.target.value)}/></label><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Text size<input type="range" min="18" max="64" value={selected?.captionSize??42} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionSize:Number(e.target.value)})}/></label><label className="text-[10px] text-slate-400">Text color<input type="color" className="block h-8 w-full" value={selected?.captionColor??"#ffffff"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionColor:e.target.value})}/></label></div><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Position<select value={selected?.captionPosition??"bottom"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionPosition:e.target.value as Clip["captionPosition"]})}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label><label className="flex items-center gap-2 text-[10px] text-slate-300"><input type="checkbox" checked={selected?.captionBackground!==false} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionBackground:e.target.checked})}/>Background plate</label></div><button className="nx-hbtn w-fit" onClick={addCaption}><Captions className="h-3.5 w-3.5"/>Add caption to timeline</button></div>}
-            {adjustTab==="audio"&&<div className="grid gap-2"><div className="nx-controls-2"><label><span className="nx-control-label"><span>Volume</span><b>{Math.round((selected?.volume??.85)*100)}%</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="1" step=".01" value={selected?.volume??.85} onChange={e=>selected&&updateClip(selected.id,{volume:Number(e.target.value)})}/></label></div><div className="nx-controls-2">{(["fadeIn","fadeOut"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="fadeIn"?"Fade in":"Fade out"}</span><b>{(selected?.[key]??0).toFixed(1)}s</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="5" step=".1" value={selected?.[key]??0} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><p className="text-[10px] text-slate-400">{selected?.track==="audio"?"Volume and fade envelopes are applied during export.":"Select an audio clip to edit volume and fade envelopes, or import audio."}</p></div>}
-            {adjustTab==="fx"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Live visual effect<select disabled={!selected||selected.track!=="video"} value={selected?.effect??"none"} onChange={e=>selected&&updateClip(selected.id,{effect:e.target.value as Clip["effect"]})}><option value="none">Original</option><option value="mono">Black & White</option><option value="sepia">Sepia film</option><option value="blur">Soft focus</option><option value="vivid">Vivid HDR</option><option value="glow">Neon glow</option><option value="vintage">Vintage film</option><option value="cool">Arctic cool</option><option value="warm">Golden hour</option><option value="dream">Dream haze</option></select></label><div className="flex flex-wrap gap-1">{(["mono","sepia","vivid","glow","vintage","cool","warm","dream"] as const).map(effect=><button key={effect} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{effect})}>{effect}</button>)}</div><p className="text-[10px] text-slate-500">Effects are non-destructive and attached to the selected clip.</p></div>}
-            {adjustTab==="presets"&&<div className="grid gap-2"><p className="text-[10px] text-slate-400">One-tap creative looks · applied non-destructively to the selected clip.</p><div className="grid grid-cols-2 gap-1">{([{label:"Cinematic",patch:{contrast:1.18,saturation:1.08,brightness:.96,effect:"warm" as const}},{label:"Vivid HDR",patch:{contrast:1.12,saturation:1.35,effect:"vivid" as const}},{label:"Noir",patch:{contrast:1.3,saturation:.1,effect:"mono" as const}},{label:"Dreamscape",patch:{brightness:1.08,saturation:1.18,effect:"dream" as const}},{label:"Neon night",patch:{contrast:1.2,saturation:1.3,effect:"glow" as const}},{label:"Vintage 90s",patch:{contrast:1.12,saturation:.82,effect:"vintage" as const}},{label:"Arctic",patch:{contrast:1.08,saturation:1.1,effect:"cool" as const}}]).map(p=><button key={p.label} className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>selected&&updateClip(selected.id,p.patch)}>{p.label}</button>)}</div></div>}
+            {adjustTab==="mask"&&<div className="grid gap-2"><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Mask Shape<select disabled={!selected||selected.track!=="video"} value={selected?.mask??"none"} onChange={e=>selected&&updateClip(selected.id,{mask:e.target.value as Clip["mask"]})}><option value="none">None</option><option value="circle">Circle</option><option value="oval">Oval / Portrait</option><option value="diamond">Diamond</option><option value="rounded">Rounded</option><option value="star">Star</option><option value="heart">Heart</option></select></label></div><div className="flex flex-wrap gap-1">{(["none","circle","oval","diamond","star","heart"] as const).map(mask=><button key={mask} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{mask})}>{mask}</button>)}</div></div>}
+            {adjustTab==="caption"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Caption text<textarea rows={2} value={selected?.track==="caption"?(selected.text??captionText):captionText} onChange={e=>{setCaptionText(e.target.value);if(selected?.track==="caption")updateClip(selected.id,{text:e.target.value,title:e.target.value})}}/></label><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Text size<input type="range" min="18" max="64" value={selected?.captionSize??42} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionSize:Number(e.target.value)})}/></label><label className="text-[10px] text-slate-400">Text color<input type="color" className="block h-8 w-full" value={selected?.captionColor??"#ffffff"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionColor:e.target.value})}/></label></div><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Position<select value={selected?.captionPosition??"bottom"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionPosition:e.target.value as Clip["captionPosition"]})}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label><label className="flex items-center gap-2 text-[10px] text-slate-300"><input type="checkbox" checked={selected?.captionBackground!==false} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionBackground:e.target.checked})}/>Background plate</label></div><button className="nx-hbtn w-fit" onClick={addCaption}><Captions className="h-3.5 w-3.5"/>Add caption to timeline</button></div>}
+            {adjustTab==="audio"&&<div className="grid gap-2">{selected?.track!=="audio"&&<div className="rounded-lg border border-white/10 bg-white/[0.04] p-3"><p className="mb-2 text-[10px] text-slate-300">Import an audio track to enable volume and fade controls.</p><button className="nx-hbtn" onClick={()=>audioRef.current?.click()}><AudioLines className="h-3.5 w-3.5"/>Import audio</button></div>}<div className="nx-controls-2"><label><span className="nx-control-label"><span>Volume</span><b>{Math.round((selected?.volume??.85)*100)}%</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="1" step=".01" value={selected?.volume??.85} onChange={e=>selected&&updateClip(selected.id,{volume:Number(e.target.value)})}/></label></div><div className="nx-controls-2">{(["fadeIn","fadeOut"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="fadeIn"?"Fade in":"Fade out"}</span><b>{(selected?.[key]??0).toFixed(1)}s</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="5" step=".1" value={selected?.[key]??0} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><p className="text-[10px] text-slate-400">{selected?.track==="audio"?"Volume and fade envelopes are applied during export.":"Select an audio clip to edit volume and fade envelopes, or import audio."}</p></div>}
+            {adjustTab==="fx"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Live visual effect<select disabled={!selected||selected.track!=="video"} value={selected?.effect??"none"} onChange={e=>selected&&updateClip(selected.id,{effect:e.target.value as Clip["effect"]})}><option value="none">Original</option><option value="mono">Black & White</option><option value="sepia">Sepia film</option><option value="blur">Soft focus</option><option value="vivid">Vivid</option><option value="glow">Neon glow</option><option value="vintage">Vintage film</option><option value="cool">Arctic cool</option><option value="warm">Golden hour</option><option value="dream">Dream haze</option></select></label><div className="flex flex-wrap gap-1">{(["mono","sepia","vivid","glow","vintage","cool","warm","dream"] as const).map(effect=><button key={effect} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{effect})}>{effect}</button>)}</div></div>}
+            {adjustTab==="presets"&&<div className="grid gap-2"><p className="text-[10px] text-slate-400">Creative looks</p><div className="grid grid-cols-2 gap-1">{([{label:"Cinematic",patch:{contrast:1.18,saturation:1.08,brightness:.96,effect:"warm" as const}},{label:"Vivid",patch:{contrast:1.12,saturation:1.35,effect:"vivid" as const}},{label:"Noir",patch:{contrast:1.3,saturation:.1,effect:"mono" as const}},{label:"Dreamscape",patch:{brightness:1.08,saturation:1.18,effect:"dream" as const}},{label:"Neon night",patch:{contrast:1.2,saturation:1.3,effect:"glow" as const}},{label:"Vintage 90s",patch:{contrast:1.12,saturation:.82,effect:"vintage" as const}},{label:"Arctic",patch:{contrast:1.08,saturation:1.1,effect:"cool" as const}}]).map(p=><button key={p.label} className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>selected&&updateClip(selected.id,p.patch)}>{p.label}</button>)}</div></div>}
             <div className="nx-panel-foot"><button onClick={()=>selected&&updateClip(selected.id,{scale:1,rotation:0,brightness:1,contrast:1,saturation:1,effect:"none",mask:"none",motion:"none",transition:"none"})}><RotateCcw className="mr-1 inline h-3 w-3"/>Reset</button><button onClick={()=>{if(selected)setClips(v=>v.map(clip=>clip.track===selected.track?{...clip,...selected}:clip))}}>Apply to All ✓</button></div>
           </div>
-          <button aria-label="Close editing controls" onClick={()=>setInspectorOpen(false)} className="absolute right-2 top-2 rounded-md border border-white/15 bg-black/80 px-2 py-1 text-[10px]">Close</button>
         </section>}
       </>:<section className="nx-card min-h-0 overflow-auto p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black">{tab==="ideas"?"Ideas & concepts":tab==="inspiration"?"Creative inspiration":tab==="camera"?"Camera studio":"Studio insights"}</h2><p className="text-[10px] text-slate-500">Secondary studio workspace</p></div><button className="nx-hbtn" onClick={()=>setTab("edit")}><ArrowLeft className="h-3 w-3"/>Editor</button></div>
         {tab==="ideas"&&<div className="grid gap-2">{ideas.map((idea,i)=><article key={i} className="rounded-xl border border-white/10 p-3"><b>{idea.title}</b><p className="mt-1 text-xs text-slate-400">{idea.note}</p></article>)}<button className="nx-hbtn w-fit" onClick={()=>setIdeas(v=>[{title:"New Reel concept",note:"Hook · story · payoff · call to action."},...v])}><Plus className="h-3 w-3"/>New idea</button></div>}
@@ -672,13 +751,13 @@ function EditsMiniApp() {
       </section>}
       <nav className="nx-edit-tools" aria-label="Editing tools">
         <button onClick={splitSelected} disabled={!selected}><Scissors/><span>Split</span></button>
-        <button onClick={()=>{setAdjustTab("transform");setInspectorOpen(true)}} className={inspectorOpen&&adjustTab==="transform"?"active":""}><Settings2/><span>Transform</span></button>
-        <button onClick={()=>{setAdjustTab("color");setInspectorOpen(true)}} className={inspectorOpen&&adjustTab==="color"?"active":""}><Settings2/><span>Color</span></button>
-        <button onClick={()=>{setAdjustTab("mask");setInspectorOpen(true)}} className={inspectorOpen&&adjustTab==="mask"?"active":""}><Clapperboard/><span>Mask</span></button>
-        <button onClick={()=>{setAdjustTab("caption");setInspectorOpen(true)}} className={inspectorOpen&&adjustTab==="caption"?"active":""}><Captions/><span>Captions</span></button>
-        <button onClick={()=>{setAdjustTab("audio");setInspectorOpen(true)}} className={inspectorOpen&&adjustTab==="audio"?"active":""}><AudioLines/><span>Audio</span></button>
-        <button onClick={()=>{setAdjustTab("fx");setInspectorOpen(true)}} className={inspectorOpen&&adjustTab==="fx"?"active":""}><WandSparkles/><span>Effects</span></button>
-        <button onClick={()=>{setAdjustTab("presets");setInspectorOpen(true)}} className={inspectorOpen&&adjustTab==="presets"?"active":""}><Sparkles/><span>Filters</span></button>
+        <button onClick={()=>openInspector("transform")} className={inspectorOpen&&adjustTab==="transform"?"active":""}><Settings2/><span>Transform</span></button>
+        <button onClick={()=>openInspector("color")} className={inspectorOpen&&adjustTab==="color"?"active":""}><Settings2/><span>Color</span></button>
+        <button onClick={()=>openInspector("mask")} className={inspectorOpen&&adjustTab==="mask"?"active":""}><Clapperboard/><span>Mask</span></button>
+        <button onClick={()=>openInspector("caption")} className={inspectorOpen&&adjustTab==="caption"?"active":""}><Captions/><span>Captions</span></button>
+        <button onClick={()=>openInspector("audio")} className={inspectorOpen&&adjustTab==="audio"?"active":""}><AudioLines/><span>Audio</span></button>
+        <button onClick={()=>openInspector("fx")} className={inspectorOpen&&adjustTab==="fx"?"active":""}><WandSparkles/><span>Effects</span></button>
+        <button onClick={()=>openInspector("presets")} className={inspectorOpen&&adjustTab==="presets"?"active":""}><Sparkles/><span>Filters</span></button>
         <button onClick={duplicateSelected} disabled={!selected}><Copy/><span>Duplicate</span></button>
         <button onClick={deleteSelected} disabled={!selected}><Trash2/><span>Delete</span></button>
       </nav>
