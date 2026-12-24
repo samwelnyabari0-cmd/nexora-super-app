@@ -420,15 +420,6 @@ function Reels() {
       if (!item.mediaSrc) void loadMediaUrl(item);
     });
   }, [ordered, activeReelId, loadMediaUrl]);
-  if ((loading || comedyLoading || educationLoading) && !items.length && !comedyVideos.length && !educationVideos.length) return <div className="py-16 text-center text-sm text-muted-foreground">Loading Reels…</div>;
-  if (error && !items.length && !comedyVideos.length && !educationVideos.length) return <div role="alert" className="py-16 text-center text-sm text-muted-foreground">{error}</div>;
-  if (!items.length && !comedyVideos.length && !educationVideos.length) return <div className="mx-auto max-w-md py-16 text-center"><Film className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Reels yet</h1><p className="mt-1 text-sm text-muted-foreground">Vertical videos and comedy Shorts will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create a Reel</Link></div>;
-
-  const activeItem = ordered.find((item) => item.id === activeReelId) ?? ordered[0] ?? null;
-  const activeReelIndex = Math.max(0, ordered.findIndex((item) => item.id === activeReelId));
-  const scrollToReel = (id: string) => {
-    feedRef.current?.querySelector<HTMLElement>(`[data-reel-id="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
 
   useEffect(() => {
     if (!requestedId) {
@@ -440,6 +431,15 @@ function Reels() {
     setActiveReelId(requestedId);
     feedRef.current?.querySelector<HTMLElement>(`[data-reel-id="${CSS.escape(requestedId)}"]`)?.scrollIntoView({ behavior: "auto", block: "start" });
   }, [requestedId, ordered]);
+  if ((loading || comedyLoading || educationLoading) && !items.length && !comedyVideos.length && !educationVideos.length) return <div className="py-16 text-center text-sm text-muted-foreground">Loading Reels…</div>;
+  if (error && !items.length && !comedyVideos.length && !educationVideos.length) return <div role="alert" className="py-16 text-center text-sm text-muted-foreground">{error}</div>;
+  if (!items.length && !comedyVideos.length && !educationVideos.length) return <div className="mx-auto max-w-md py-16 text-center"><Film className="mx-auto mb-3 h-10 w-10 text-muted-foreground" /><h1 className="font-semibold">No Reels yet</h1><p className="mt-1 text-sm text-muted-foreground">Vertical videos and comedy Shorts will appear here.</p><Link to="/create" className="mt-4 inline-flex rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Create a Reel</Link></div>;
+
+  const activeItem = ordered.find((item) => item.id === activeReelId) ?? ordered[0] ?? null;
+  const activeReelIndex = Math.max(0, ordered.findIndex((item) => item.id === activeReelId));
+  const scrollToReel = (id: string) => {
+    feedRef.current?.querySelector<HTMLElement>(`[data-reel-id="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <main className="fixed inset-0 z-[60] h-[100dvh] overflow-hidden bg-black text-white">
