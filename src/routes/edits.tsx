@@ -99,6 +99,7 @@ function EditsMiniApp() {
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
+  const audioPreview = useRef<Record<string, HTMLAudioElement>>({});
   const cameraRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -176,8 +177,52 @@ function EditsMiniApp() {
   }, [activeVideo, playhead, playing]);
 
   useEffect(() => {
+    const audioClips = clips.filter((clip) => clip.track === "audio" && clip.assetUrl);
+    const activeIds = new Set(audioClips.map((clip) => clip.id));
+    for (const [id, audio] of Object.entries(audioPreview.current)) {
+      if (!activeIds.has(id)) { audio.pause(); audio.removeAttribute("src"); delete audioPreview.current[id]; }
+    }
+    for (const clip of audioClips) {
+      let audio = audioPreview.current[clip.id];
+      if (!audio) {
+        audio = new Audio(clip.assetUrl);
+        audio.preload = "auto";
+        audioPreview.current[clip.id] = audio;
+      } else if (audio.src !== clip.assetUrl) {
+        audio.src = clip.assetUrl!;
+      }
+      const localTime = Math.max(0, playhead - clip.start);
+      const isActive = playing && playhead >= clip.start && playhead < clip.start + clip.duration;
+      if (isActive) {
+        if (Math.abs(audio.currentTime - localTime) > 0.45) {
+          try { audio.currentTime = localTime; } catch { /* wait for audio metadata */ }
+        }
+        const baseVolume = Math.max(0, Math.min(1, clip.volume ?? 0.85));
+        const fadeIn = clip.fadeIn ?? 0;
+        const fadeOut = clip.fadeOut ?? 0;
+        const fadeInGain = fadeIn > 0 ? Math.min(1, localTime / fadeIn) : 1;
+        const fadeOutGain = fadeOut > 0 ? Math.min(1, Math.max(0, (clip.duration - localTime) / fadeOut)) : 1;
+        audio.volume = baseVolume * fadeInGain * fadeOutGain;
+        void audio.play().then(() => { delete audio.dataset.playBlocked; }).catch(() => {
+          if (audio.dataset.playBlocked !== "1") {
+            audio.dataset.playBlocked = "1";
+            toast.info("Tap Play once more to enable audio preview.");
+          }
+        });
+      } else {
+        audio.pause();
+      }
+    }
+  }, [clips, playhead, playing]);
+
+  useEffect(() => {
     if (cameraRef.current && cameraStream) cameraRef.current.srcObject = cameraStream;
   }, [cameraStream, tab]);
+
+  useEffect(() => () => {
+    Object.values(audioPreview.current).forEach((audio) => { audio.pause(); audio.removeAttribute("src"); });
+    audioPreview.current = {};
+  }, []);
 
   useEffect(() => () => {
     Object.values(assets.current).forEach((url) => URL.revokeObjectURL(url));
@@ -663,7 +708,7 @@ function EditsMiniApp() {
         <section className="nx-card nx-timeline">
           <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 FPS</span></div><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:6};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>Track</button></div>
           <div className="nx-track-scroller"><div className="nx-track-grid"><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
-            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane">
+            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Tap timeline to move playhead">
               {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onClick={()=>setSelectedId(clip.id)} title={clip.title} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.title}</button>)}
             </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>
@@ -681,7 +726,6 @@ function EditsMiniApp() {
             {adjustTab==="presets"&&<div className="grid gap-2"><p className="text-[10px] text-slate-400">One-tap creative looks · applied non-destructively to the selected clip.</p><div className="grid grid-cols-2 gap-1">{([{label:"Cinematic",patch:{contrast:1.18,saturation:1.08,brightness:.96,effect:"warm" as const}},{label:"Vivid HDR",patch:{contrast:1.12,saturation:1.35,effect:"vivid" as const}},{label:"Noir",patch:{contrast:1.3,saturation:.1,effect:"mono" as const}},{label:"Dreamscape",patch:{brightness:1.08,saturation:1.18,effect:"dream" as const}},{label:"Neon night",patch:{contrast:1.2,saturation:1.3,effect:"glow" as const}},{label:"Vintage 90s",patch:{contrast:1.12,saturation:.82,effect:"vintage" as const}},{label:"Arctic",patch:{contrast:1.08,saturation:1.1,effect:"cool" as const}}]).map(p=><button key={p.label} className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>selected&&updateClip(selected.id,p.patch)}>{p.label}</button>)}</div></div>}
             <div className="nx-panel-foot"><button onClick={()=>selected&&updateClip(selected.id,{scale:1,rotation:0,brightness:1,contrast:1,saturation:1,effect:"none",mask:"none",motion:"none",transition:"none"})}><RotateCcw className="mr-1 inline h-3 w-3"/>Reset</button><button onClick={()=>{if(selected)setClips(v=>v.map(clip=>clip.track===selected.track?{...clip,...selected}:clip))}}>Apply to All ✓</button></div>
           </div>
-          <button aria-label="Close editing controls" onClick={()=>setInspectorOpen(false)} className="absolute right-2 top-2 rounded-md border border-white/15 bg-black/80 px-2 py-1 text-[10px]">Close</button>
         </section>}
       </>:<section className="nx-card min-h-0 overflow-auto p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black">{tab==="ideas"?"Ideas & concepts":tab==="inspiration"?"Creative inspiration":tab==="camera"?"Camera studio":"Studio insights"}</h2><p className="text-[10px] text-slate-500">Secondary studio workspace</p></div><button className="nx-hbtn" onClick={()=>setTab("edit")}><ArrowLeft className="h-3 w-3"/>Editor</button></div>
         {tab==="ideas"&&<div className="grid gap-2">{ideas.map((idea,i)=><article key={i} className="rounded-xl border border-white/10 p-3"><b>{idea.title}</b><p className="mt-1 text-xs text-slate-400">{idea.note}</p></article>)}<button className="nx-hbtn w-fit" onClick={()=>setIdeas(v=>[{title:"New Reel concept",note:"Hook · story · payoff · call to action."},...v])}><Plus className="h-3 w-3"/>New idea</button></div>}
