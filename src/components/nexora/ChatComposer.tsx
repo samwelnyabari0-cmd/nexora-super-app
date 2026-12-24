@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { File, Mic, Paperclip, Send, Square, Video, X } from "lucide-react";
+import { File, Image as ImageIcon, Mic, Paperclip, Send, Square, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fileError, microphoneError, type Attachment } from "@/features/core/tools";
 import { useApp } from "@/features/core/store";
@@ -73,6 +73,7 @@ export function ChatComposer({
   const [requesting, setRequesting] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const picker = useRef<HTMLInputElement>(null);
+  const galleryPicker = useRef<HTMLInputElement>(null);
   const videoPicker = useRef<HTMLInputElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const activeStream = useRef<MediaStream | null>(null);
@@ -279,6 +280,18 @@ export function ChatComposer({
       )}
       <div className="flex min-w-0 items-center gap-1.5">
         <input
+          ref={galleryPicker}
+          type="file"
+          accept="image/*,video/*"
+          multiple
+          className="sr-only"
+          aria-label="Choose photos and videos from gallery"
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <input
           ref={picker}
           type="file"
           multiple
@@ -300,6 +313,17 @@ export function ChatComposer({
             e.target.value = "";
           }}
         />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          title="Choose photos or videos from gallery"
+          aria-label="Choose photos and videos"
+          disabled={recording || requesting || !preferences.allowMessages}
+          onClick={() => galleryPicker.current?.click()}
+        >
+          <ImageIcon />
+        </Button>
         <Button
           type="button"
           variant="ghost"
