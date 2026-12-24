@@ -606,7 +606,7 @@ function EditsMiniApp() {
   const saveRenderedToDevice = () => {
     if (!renderedBlob) return toast.info("Render your edit first.");
     saveBlobToDevice(renderedBlob, renderedName);
-    toast.success("Your rendered video was sent to device downloads.");
+    toast.success(photoOnly ? "Your edited photo was saved to device downloads." : "Your rendered video was sent to device downloads.");
   };
   const renderPhoto = async () => {
     const photo = clips.find((clip) => clip.track === "video" && clip.assetKind === "image" && clip.assetUrl);
@@ -667,12 +667,13 @@ function EditsMiniApp() {
         toast.success("Share sheet opened.");
       } else {
         saveBlobToDevice(renderedBlob, renderedName);
-        toast.info("File sharing is not supported here. The video was saved so you can attach it in another app.");
+        toast.info(photoOnly ? "The photo was saved so you can attach it in another app." : "The video was saved so you can attach it in another app.");
       }
     } catch (error) { if (error instanceof Error && error.name !== "AbortError") toast.error(error.message || "Could not share this video."); }
   };
   const renderVideo = async () => {
     if (exporting) return;
+    if (photoOnly) { await renderPhoto(); return; }
     const videoClips = clips.filter((clip) => clip.track === "video" && clip.assetUrl);
     if (!videoClips.length) return toast.error("Import at least one video or image before rendering.");
     if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder) return toast.error("This browser does not support rendered video export.");
