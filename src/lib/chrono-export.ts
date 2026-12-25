@@ -9,6 +9,10 @@ import {
   getChronoEffectLayerMask,
 } from "./chrono-render";
 
+export function getChronoOverlayFrameBounds(width: number, height: number) {
+  return { x: -width / 2, y: -height / 2, width, height };
+}
+
 export type ChronoExportResult = {
   blob: Blob;
   mimeType: string;
@@ -623,27 +627,29 @@ export async function exportChronoTimeline(
             context.restore();
           } else if (clip.type === "overlay" && clip.shape) {
             const renderState = getChronoClipRenderState(clip, localTime);
+            const { canvas: layer, context: layerContext } = getOverlayLayer(clip.id, canvas.width, canvas.height);
             const size = Math.max(1, Math.round(Math.min(canvas.width, canvas.height) * 0.24));
-            const { canvas: layer, context: layerContext } = getOverlayLayer(clip.id, size, size);
+            const left = (canvas.width - size) / 2;
+            const top = (canvas.height - size) / 2;
             layerContext.fillStyle = clip.color ?? "#22d3ee";
             if (clip.shape === "circle") {
               layerContext.beginPath();
-              layerContext.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+              layerContext.arc(canvas.width / 2, canvas.height / 2, size / 2, 0, Math.PI * 2);
               layerContext.fill();
             } else if (clip.shape === "star") {
               layerContext.beginPath();
               for (let point = 0; point < 10; point += 1) {
                 const radius = point % 2 === 0 ? size / 2 : size / 4;
                 const angle = (Math.PI / 5) * point - Math.PI / 2;
-                const x = size / 2 + Math.cos(angle) * radius;
-                const y = size / 2 + Math.sin(angle) * radius;
+                const x = canvas.width / 2 + Math.cos(angle) * radius;
+                const y = canvas.height / 2 + Math.sin(angle) * radius;
                 if (point === 0) layerContext.moveTo(x, y);
                 else layerContext.lineTo(x, y);
               }
               layerContext.closePath();
               layerContext.fill();
             } else {
-              layerContext.fillRect(0, 0, size, size);
+              layerContext.fillRect(left, top, size, size);
             }
             context.save();
             context.globalAlpha = renderState.opacity;
@@ -655,7 +661,8 @@ export async function exportChronoTimeline(
             );
             context.rotate((renderState.rotation * Math.PI) / 180);
             context.scale(renderState.scale, renderState.scale);
-            drawChronoMediaFrame(context, layer, -size / 2, -size / 2, size, size, clip, localTime);
+            const frame = getChronoOverlayFrameBounds(canvas.width, canvas.height);
+            drawChronoMediaFrame(context, layer, frame.x, frame.y, frame.width, frame.height, clip, localTime);
             context.restore();
           } else if (clip.type === "text" && clip.text) {
             const renderState = getChronoClipRenderState(clip, localTime);
@@ -666,8 +673,7 @@ export async function exportChronoTimeline(
             const lineHeight = fontSize * 1.2;
             const paddingX = fontSize * 0.45;
             const paddingY = fontSize * 0.25;
-            const layerHeight = Math.max(1, Math.ceil(lines.length * lineHeight + paddingY * 2));
-            const { canvas: layer, context: layerContext } = getOverlayLayer(clip.id, maxWidth, layerHeight);
+            const { canvas: layer, context: layerContext } = getOverlayLayer(clip.id, canvas.width, canvas.height);
             layerContext.font = "bold " + fontSize + "px system-ui, sans-serif";
             layerContext.textAlign = style?.align ?? "center";
             layerContext.textBaseline = "middle";
@@ -680,11 +686,12 @@ export async function exportChronoTimeline(
               layerContext.textAlign === "left"
                 ? 0
                 : layerContext.textAlign === "right"
-                  ? maxWidth - boxWidth
-                  : (maxWidth - boxWidth) / 2;
+                  ? canvas.width - boxWidth
+                  : (canvas.width - boxWidth) / 2;
+            const boxHeight = lines.length * lineHeight + paddingY * 2;
             if (style?.background && style.background !== "transparent") {
               layerContext.fillStyle = style.background;
-              layerContext.fillRect(boxX, 0, boxWidth, layer.height);
+              layerContext.fillRect(boxX, (canvas.height - boxHeight) / 2, boxWidth, boxHeight);
             }
             layerContext.fillStyle = style?.color ?? clip.color ?? "#ffffff";
             layerContext.shadowColor = "rgba(0,0,0,.8)";
@@ -693,13 +700,13 @@ export async function exportChronoTimeline(
               layerContext.textAlign === "left"
                 ? paddingX
                 : layerContext.textAlign === "right"
-                  ? maxWidth - paddingX
-                  : maxWidth / 2;
+                  ? canvas.width - paddingX
+                  : canvas.width / 2;
             lines.forEach((line, index) => {
               layerContext.fillText(
                 line,
                 textX,
-                paddingY + lineHeight / 2 + index * lineHeight,
+                canvas.height / 2 - boxHeight / 2 + paddingY + lineHeight / 2 + index * lineHeight,
                 maxWidth - paddingX * 2,
               );
             });
@@ -716,10 +723,10 @@ export async function exportChronoTimeline(
             drawChronoMediaFrame(
               context,
               layer,
-              -layer.width / 2,
-              -layer.height / 2,
-              layer.width,
-              layer.height,
+              getChronoOverlayFrameBounds(canvas.width, canvas.height).x,
+              getChronoOverlayFrameBounds(canvas.width, canvas.height).y,
+              canvas.width,
+              canvas.height,
               clip,
               localTime,
             );
