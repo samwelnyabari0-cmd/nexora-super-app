@@ -41,11 +41,10 @@ export function estimateMotionVectors(
   for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
     const x = Math.round((column + 0.5) * width / columns);
     const y = Math.round((row + 0.5) * height / rows);
-    let bestX = 0, bestY = 0, best = Number.POSITIVE_INFINITY, second = Number.POSITIVE_INFINITY;
+    let bestX = 0, bestY = 0, best = Number.POSITIVE_INFINITY;
     for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
       const candidate = score(x, y, x + dx, y + dy);
-      if (candidate < best) { second = best; best = candidate; bestX = dx; bestY = dy; }
-      else if (candidate < second) second = candidate;
+      if (candidate < best) { best = candidate; bestX = dx; bestY = dy; }
     }
     const confidence = Number.isFinite(best) ? clamp(1 - best / 90, 0, 1) : 0;
     const dx = -bestX, dy = -bestY;
