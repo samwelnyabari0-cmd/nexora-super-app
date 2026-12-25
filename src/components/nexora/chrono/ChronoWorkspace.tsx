@@ -711,6 +711,11 @@ export default function ChronoWorkspace() {
     : "none";
 
   const overlayEffectPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayEffectPreviewScratchRef = useRef<{
+    baseCanvas: HTMLCanvasElement;
+    layerCanvas: HTMLCanvasElement;
+    maskCanvas: HTMLCanvasElement;
+  } | null>(null);
 
   useEffect(() => {
     const clip = selectedClip;
@@ -733,16 +738,20 @@ export default function ChronoWorkspace() {
     }
     const context = canvas.getContext("2d", { willReadFrequently: hasChromaKey });
     if (!context) return;
-    const baseCanvas = document.createElement("canvas");
+    const scratch = overlayEffectPreviewScratchRef.current ?? {
+      baseCanvas: document.createElement("canvas"),
+      layerCanvas: document.createElement("canvas"),
+      maskCanvas: document.createElement("canvas"),
+    };
+    overlayEffectPreviewScratchRef.current = scratch;
+    const { baseCanvas, layerCanvas, maskCanvas } = scratch;
     const baseContext = baseCanvas.getContext("2d", { willReadFrequently: hasChromaKey });
-    const layerCanvas = document.createElement("canvas");
     const layerContext = layerCanvas.getContext("2d");
-    const maskCanvas = document.createElement("canvas");
     const maskContext = maskCanvas.getContext("2d");
     if (!baseContext || !layerContext || !maskContext) return;
     for (const target of [baseCanvas, layerCanvas, maskCanvas]) {
-      target.width = width;
-      target.height = height;
+      if (target.width !== width) target.width = width;
+      if (target.height !== height) target.height = height;
     }
 
     const applyMask = (target: CanvasRenderingContext2D, mask?: NonNullable<ChronoClip["mask"]>) => {
@@ -873,12 +882,9 @@ export default function ChronoWorkspace() {
       context.drawImage(layerCanvas, 0, 0);
       context.filter = "none";
     }
-    baseCanvas.width = baseCanvas.height = 1;
-    layerCanvas.width = layerCanvas.height = 1;
-    maskCanvas.width = maskCanvas.height = 1;
-    return () => {
-      context.clearRect(0, 0, width, height);
-    };
+    // Keep the offscreen canvases alive between playhead updates. The compositor
+    // runs on every animation frame for keyframed effects, so reallocating these
+    // surfaces here would create avoidable garbage and GPU/CPU canvas churn.
   }, [selectedClip, selectedClip?.effectLayers, selectedClip?.mask, compareOriginal, playhead]);
 
 
