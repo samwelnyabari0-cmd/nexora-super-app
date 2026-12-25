@@ -5,6 +5,8 @@ import {
   getChronoChromaKeyAlpha,
   getChronoAudioEqValues,
   getChronoClipFilter,
+  getChronoEffectLayerFilter,
+  getChronoEffectLayerMask,
 } from "./chrono-render";
 
 export type ChronoExportResult = {
@@ -37,6 +39,8 @@ type ChronoMediaScratch = {
   context: CanvasRenderingContext2D;
   maskCanvas: HTMLCanvasElement;
   maskContext: CanvasRenderingContext2D;
+  effectCanvas: HTMLCanvasElement;
+  effectContext: CanvasRenderingContext2D;
 };
 
 const chronoMediaScratch = new WeakMap<object, ChronoMediaScratch>();
@@ -49,10 +53,12 @@ function getChronoMediaScratch(source: CanvasImageSource): ChronoMediaScratch {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   const maskCanvas = document.createElement("canvas");
   const maskContext = maskCanvas.getContext("2d");
-  if (!context || !maskContext) {
+  const effectCanvas = document.createElement("canvas");
+  const effectContext = effectCanvas.getContext("2d");
+  if (!context || !maskContext || !effectContext) {
     throw new Error("Canvas media processing is not supported in this browser.");
   }
-  const scratch = { canvas, context, maskCanvas, maskContext };
+  const scratch = { canvas, context, maskCanvas, maskContext, effectCanvas, effectContext };
   chronoMediaScratch.set(key, scratch);
   return scratch;
 }
@@ -65,11 +71,12 @@ function drawChronoMediaFrame(
   width: number,
   height: number,
   clip: ChronoClip,
+  localTime = 0,
 ) {
   const outputWidth = Math.max(1, Math.min(1280, Math.round(Math.abs(width))));
   const outputHeight = Math.max(1, Math.round(outputWidth * Math.abs(height / width)));
   const scratch = getChronoMediaScratch(source);
-  const { canvas: mediaCanvas, context: mediaContext, maskCanvas, maskContext } = scratch;
+  const { canvas: mediaCanvas, context: mediaContext, maskCanvas, maskContext, effectCanvas, effectContext } = scratch;
   if (mediaCanvas.width !== outputWidth) mediaCanvas.width = outputWidth;
   if (mediaCanvas.height !== outputHeight) mediaCanvas.height = outputHeight;
   mediaContext.clearRect(0, 0, outputWidth, outputHeight);
@@ -151,7 +158,66 @@ function drawChronoMediaFrame(
     mediaContext.globalCompositeOperation = "source-over";
   }
 
+  const previousFilter = context.filter;
+  context.filter = getChronoClipFilter({ ...clip, effectLayers: [] }, localTime);
   context.drawImage(mediaCanvas, x, y, width, height);
+
+  for (const layer of clip.effectLayers ?? []) {
+    if (!layer.enabled) continue;
+    const layerFilter = getChronoEffectLayerFilter(layer, localTime);
+    if (layerFilter === "none") continue;
+    if (effectCanvas.width !== outputWidth) effectCanvas.width = outputWidth;
+    if (effectCanvas.height !== outputHeight) effectCanvas.height = outputHeight;
+    effectContext.clearRect(0, 0, outputWidth, outputHeight);
+    effectContext.filter = "none";
+    effectContext.globalCompositeOperation = "source-over";
+    effectContext.drawImage(mediaCanvas, 0, 0);
+
+    const layerMask = getChronoEffectLayerMask(layer, clip.mask);
+    if (layerMask && (layerMask.shape !== "rectangle" || layerMask.inverted)) {
+      maskContext.clearRect(0, 0, outputWidth, outputHeight);
+      maskContext.filter = "none";
+      maskContext.globalCompositeOperation = "source-over";
+      const feather = Math.max(0, Math.min(50, layerMask.feather ?? 0));
+      const blur = (Math.min(outputWidth, outputHeight) / 100) * (feather / 5);
+      if (layerMask.inverted) {
+        maskContext.fillStyle = "#fff";
+        maskContext.fillRect(0, 0, outputWidth, outputHeight);
+        maskContext.globalCompositeOperation = "destination-out";
+      }
+      maskContext.fillStyle = "#fff";
+      if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
+      const shape = layerMask.shape;
+      maskContext.beginPath();
+      if (shape === "circle") {
+        maskContext.ellipse(outputWidth / 2, outputHeight / 2, outputWidth * 0.48, outputHeight * 0.48, 0, 0, Math.PI * 2);
+      } else if (shape === "rounded") {
+        maskContext.roundRect(1, 1, outputWidth - 2, outputHeight - 2, Math.min(outputWidth, outputHeight) * 0.12);
+      } else if (shape !== "rectangle") {
+        const points: Record<string, Array<[number, number]>> = {
+          diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
+          triangle: [[.5,.02],[.98,.98],[.02,.98]],
+          hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
+          pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
+          star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
+          heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
+        };
+        const vertices = points[shape] ?? [[0,0],[1,0],[1,1],[0,1]];
+        maskContext.moveTo(vertices[0][0] * outputWidth, vertices[0][1] * outputHeight);
+        vertices.slice(1).forEach(([px, py]) => maskContext.lineTo(px * outputWidth, py * outputHeight));
+        maskContext.closePath();
+      }
+      maskContext.fill();
+      maskContext.filter = "none";
+      maskContext.globalCompositeOperation = "source-over";
+      effectContext.globalCompositeOperation = "destination-in";
+      effectContext.drawImage(maskCanvas, 0, 0);
+      effectContext.globalCompositeOperation = "source-over";
+    }
+    context.filter = layerFilter;
+    context.drawImage(effectCanvas, x, y, width, height);
+  }
+  context.filter = previousFilter;
 }
 
 export async function exportChronoImage(
@@ -264,7 +330,7 @@ export async function exportChronoVideo(
         context.shadowColor = "rgba(34,211,238,.8)";
         context.shadowBlur = 24;
       }
-      drawChronoMediaFrame(context, video, -width / 2, -height / 2, width, height, clip);
+      drawChronoMediaFrame(context, video, -width / 2, -height / 2, width, height, clip, elapsed / 1000 * (clip.speed ?? 1));
       context.restore();
       if (performance.now() - started >= duration * 1000 || video.ended) {
         video.pause();
@@ -516,6 +582,7 @@ export async function exportChronoTimeline(
                   width,
                   height,
                   clip,
+                  localTime,
                 );
                 context.restore();
               }
@@ -552,7 +619,7 @@ export async function exportChronoTimeline(
               context.shadowColor = "rgba(34,211,238,.8)";
               context.shadowBlur = 24;
             }
-            drawChronoMediaFrame(context, image, -width / 2, -height / 2, width, height, clip);
+            drawChronoMediaFrame(context, image, -width / 2, -height / 2, width, height, clip, localTime);
             context.restore();
           } else if (clip.type === "overlay" && clip.shape) {
             const renderState = getChronoClipRenderState(clip, localTime);
@@ -588,7 +655,7 @@ export async function exportChronoTimeline(
             );
             context.rotate((renderState.rotation * Math.PI) / 180);
             context.scale(renderState.scale, renderState.scale);
-            drawChronoMediaFrame(context, layer, -size / 2, -size / 2, size, size, clip);
+            drawChronoMediaFrame(context, layer, -size / 2, -size / 2, size, size, clip, localTime);
             context.restore();
           } else if (clip.type === "text" && clip.text) {
             const renderState = getChronoClipRenderState(clip, localTime);
@@ -654,6 +721,7 @@ export async function exportChronoTimeline(
               layer.width,
               layer.height,
               clip,
+              localTime,
             );
             context.restore();
           }
