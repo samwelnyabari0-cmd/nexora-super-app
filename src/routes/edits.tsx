@@ -559,6 +559,55 @@ function EditsMiniApp() {
       toast.error(error instanceof Error ? error.message : "Scene detection failed.");
     } finally { setAiBusy(false); }
   };
+  const analyzeMotion = async () => {
+    const target = selected?.track === "video" && selected.assetUrl ? selected : clips.find((clip) => clip.track === "video" && clip.assetUrl);
+    if (!target?.assetUrl || target.assetKind !== "video") return toast.error("Select an imported video clip to analyse its motion.");
+    if (aiBusy) return;
+    setAiBusy(true); setAnalysisNote("Analysing motion vectors…"); setMotionVectors([]);
+    const video = document.createElement("video");
+    video.src = target.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto";
+    try {
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error("This video could not be decoded for motion analysis."));
+      });
+      const width = 160, height = 90;
+      const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("Motion analysis canvas is unavailable.");
+      const density = Math.max(4, Math.min(12, target.motionDensity ?? 8));
+      let previous: Uint8ClampedArray | null = null;
+      let accumulated: MotionVector[] = [];
+      const duration = Math.min(target.duration, Number.isFinite(video.duration) ? video.duration : target.duration);
+      const sampleStep = Math.max(0.25, Math.min(0.7, duration / 10));
+      for (let time = 0.15; time < duration; time += sampleStep) {
+        await new Promise<void>((resolve, reject) => {
+          const done = () => { video.removeEventListener("seeked", done); resolve(); };
+          video.addEventListener("seeked", done, { once: true });
+          video.onerror = () => reject(new Error("A video frame could not be decoded."));
+          video.currentTime = Math.min(time, Math.max(0, video.duration - 0.04));
+        });
+        context.drawImage(video, 0, 0, width, height);
+        const frame = new Uint8ClampedArray(context.getImageData(0, 0, width, height).data);
+        if (previous) {
+          const vectors = estimateMotionVectors(previous, frame, width, height, { columns: density, rows: Math.max(3, Math.round(density * 0.62)), blockSize: 9, searchRadius: 5 });
+          accumulated = accumulated.length ? smoothMotionVectors(vectors, accumulated, target.motionSmoothing ?? 0.55) : vectors;
+        }
+        previous = frame;
+      }
+      if (!accumulated.length) throw new Error("The clip is too short to calculate motion vectors.");
+      const focused = target.directionFocus === undefined ? accumulated : filterMotionDirection(accumulated, target.directionFocus, 75);
+      setMotionVectors(focused);
+      setMotionAnalyzedAt(new Date().toLocaleTimeString());
+      setSelectedId(target.id); setAdjustTab("motion"); setInspectorOpen(true);
+      setAnalysisNote("Analysed " + focused.length + " motion vectors");
+      toast.success("Motion analysis complete · " + focused.length + " vectors");
+    } catch (error) {
+      setAnalysisNote("Motion analysis unavailable");
+      toast.error(error instanceof Error ? error.message : "Motion analysis failed.");
+    } finally { video.removeAttribute("src"); video.load(); setAiBusy(false); }
+  };
+
   const syncToBeats = async () => {
     const audioClip = selected?.track === "audio" ? selected : clips.find((clip) => clip.track === "audio" && clip.assetKey);
     if (!audioClip?.assetKey) return toast.error("Import and select an audio track to detect its beat grid.");
