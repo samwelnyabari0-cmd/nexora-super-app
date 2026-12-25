@@ -70,3 +70,16 @@ export function clampChronoFrame(frame: number, endFrame: number): number {
   const safeEnd = Number.isFinite(endFrame) ? Math.max(0, Math.floor(endFrame)) : 0;
   return Math.min(safeFrame, safeEnd);
 }
+
+
+/** Convert a clip-local keyframe time to a clamped absolute timeline frame. */
+export function getChronoKeyframeTimelineFrame(
+  clipStart: number,
+  markerTime: number,
+  frameRate: number,
+  endFrame: number,
+): number {
+  const safeStart = Number.isFinite(clipStart) ? Math.max(0, clipStart) : 0;
+  const safeMarker = Number.isFinite(markerTime) ? Math.max(0, markerTime) : 0;
+  return clampChronoFrame(chronoSecondsToFrame(safeStart + safeMarker, frameRate), endFrame);
+}
