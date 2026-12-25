@@ -32,6 +32,31 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+type ChronoMediaScratch = {
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  maskCanvas: HTMLCanvasElement;
+  maskContext: CanvasRenderingContext2D;
+};
+
+const chronoMediaScratch = new WeakMap<object, ChronoMediaScratch>();
+
+function getChronoMediaScratch(source: CanvasImageSource): ChronoMediaScratch {
+  const key = source as object;
+  const existing = chronoMediaScratch.get(key);
+  if (existing) return existing;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const maskCanvas = document.createElement("canvas");
+  const maskContext = maskCanvas.getContext("2d");
+  if (!context || !maskContext) {
+    throw new Error("Canvas media processing is not supported in this browser.");
+  }
+  const scratch = { canvas, context, maskCanvas, maskContext };
+  chronoMediaScratch.set(key, scratch);
+  return scratch;
+}
+
 function drawChronoMediaFrame(
   context: CanvasRenderingContext2D,
   source: CanvasImageSource,
@@ -43,11 +68,13 @@ function drawChronoMediaFrame(
 ) {
   const outputWidth = Math.max(1, Math.min(1280, Math.round(Math.abs(width))));
   const outputHeight = Math.max(1, Math.round(outputWidth * Math.abs(height / width)));
-  const mediaCanvas = document.createElement("canvas");
-  mediaCanvas.width = outputWidth;
-  mediaCanvas.height = outputHeight;
-  const mediaContext = mediaCanvas.getContext("2d", { willReadFrequently: true });
-  if (!mediaContext) throw new Error("Canvas media processing is not supported in this browser.");
+  const scratch = getChronoMediaScratch(source);
+  const { canvas: mediaCanvas, context: mediaContext, maskCanvas, maskContext } = scratch;
+  if (mediaCanvas.width !== outputWidth) mediaCanvas.width = outputWidth;
+  if (mediaCanvas.height !== outputHeight) mediaCanvas.height = outputHeight;
+  mediaContext.clearRect(0, 0, outputWidth, outputHeight);
+  mediaContext.filter = "none";
+  mediaContext.globalCompositeOperation = "source-over";
   mediaContext.drawImage(source, 0, 0, outputWidth, outputHeight);
 
   if (clip.chromaKey?.enabled) {
@@ -78,11 +105,11 @@ function drawChronoMediaFrame(
 
   const mask = clip.mask;
   if (mask && mask.shape !== "rectangle") {
-    const maskCanvas = document.createElement("canvas");
-    maskCanvas.width = outputWidth;
-    maskCanvas.height = outputHeight;
-    const maskContext = maskCanvas.getContext("2d");
-    if (!maskContext) throw new Error("Canvas mask processing is not supported in this browser.");
+    if (maskCanvas.width !== outputWidth) maskCanvas.width = outputWidth;
+    if (maskCanvas.height !== outputHeight) maskCanvas.height = outputHeight;
+    maskContext.clearRect(0, 0, outputWidth, outputHeight);
+    maskContext.filter = "none";
+    maskContext.globalCompositeOperation = "source-over";
 
     // The SVG preview uses a 100-unit viewBox and stdDeviation=feather/5.
     // Match that scale in Canvas pixels so feathering looks the same at export size.
