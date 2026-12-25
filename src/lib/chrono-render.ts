@@ -23,6 +23,30 @@ function getChronoEffectIntensity(layer: NonNullable<ChronoClip["effectLayers"]>
   return clamp(left.intensity + (right.intensity - left.intensity) * progress);
 }
 
+export function getChronoEffectLayerMask(
+  layer: NonNullable<ChronoClip["effectLayers"]>[number],
+  clipMask?: ChronoClip["mask"],
+) {
+  return layer.mask ?? clipMask;
+}
+
+export function getChronoEffectLayerFilter(
+  layer: NonNullable<ChronoClip["effectLayers"]>[number],
+  localTime = 0,
+): string {
+  const amount = getChronoEffectIntensity(layer, localTime);
+  if (!layer.enabled || amount <= 0) return "none";
+  switch (layer.kind) {
+    case "blur": return "blur(" + Math.round(amount * 12 * 100) / 100 + "px)";
+    case "glow": return "drop-shadow(0 0 " + Math.round(amount * 16) + "px rgba(34,211,238," + amount + "))";
+    case "grayscale": return "grayscale(" + amount + ")";
+    case "sepia": return "sepia(" + amount + ")";
+    case "brightness": return "brightness(" + (1 + amount * 0.5) + ")";
+    case "contrast": return "contrast(" + (1 + amount * 0.5) + ")";
+    case "saturate": return "saturate(" + (1 + amount * 2) + ")";
+  }
+}
+
 export function getChronoClipFilter(clip: ChronoClip, localTime = 0): string {
   const clamp = (value: number, min: number, max: number) =>
     Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
@@ -71,21 +95,8 @@ export function getChronoClipFilter(clip: ChronoClip, localTime = 0): string {
     .filter(Boolean)
     .join(" ");
   const effectStack = (clip.effectLayers ?? [])
-    .filter((layer) => layer.enabled)
-    .map((layer) => {
-      const amount = getChronoEffectIntensity(layer, localTime);
-      if (amount <= 0) return "";
-      switch (layer.kind) {
-        case "blur": return "blur(" + Math.round(amount * 12 * 100) / 100 + "px)";
-        case "glow": return "drop-shadow(0 0 " + Math.round(amount * 16) + "px rgba(34,211,238," + amount + "))";
-        case "grayscale": return "grayscale(" + amount + ")";
-        case "sepia": return "sepia(" + amount + ")";
-        case "brightness": return "brightness(" + (1 + amount * 0.5) + ")";
-        case "contrast": return "contrast(" + (1 + amount * 0.5) + ")";
-        case "saturate": return "saturate(" + (1 + amount * 2) + ")";
-      }
-    })
-    .filter(Boolean)
+    .map((layer) => getChronoEffectLayerFilter(layer, localTime))
+    .filter((filter) => filter !== "none")
     .join(" ");
   return [base, extra, effects, effectStack].filter(Boolean).join(" ") || "none";
 }
