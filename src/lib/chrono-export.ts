@@ -138,6 +138,8 @@ function drawChronoMediaFrame(
     effectContext.drawImage(mediaCanvas, 0, 0);
 
     const layerMask = getChronoEffectLayerMask(layer, clip.mask);
+    if (maskCanvas.width !== outputWidth) maskCanvas.width = outputWidth;
+    if (maskCanvas.height !== outputHeight) maskCanvas.height = outputHeight;
     applyChronoCanvasMask(effectContext, maskCanvas, maskContext, layerMask, outputWidth, outputHeight);
     context.filter = layerFilter;
     context.drawImage(effectCanvas, x, y, width, height);
