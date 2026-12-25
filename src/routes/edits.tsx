@@ -39,6 +39,7 @@ type Clip = {
   fit?: "cover" | "contain";
   motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number; motionVectors?: MotionVector[]; sourceClipId?: string;
   keyframes?: Array<{ property: "scale" | "rotation"; time: number; value: number }>;
+  thumbnail?: string;
 };
 type Slide = { id: string; title: string; note: string };
 
@@ -489,6 +490,25 @@ function EditsMiniApp() {
         start: playhead, duration: kind === "image" ? 5 : 8,
         assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
       });
+      const saveThumbnail = (source: HTMLImageElement | HTMLVideoElement) => {
+        try {
+          const canvas = document.createElement("canvas"); canvas.width = 144; canvas.height = 81;
+          const context = canvas.getContext("2d");
+          if (!context) return;
+          const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
+          const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
+          if (!sw || !sh) return;
+          const scale = Math.max(canvas.width / sw, canvas.height / sh);
+          const width = sw * scale, height = sh * scale;
+          context.drawImage(source, (canvas.width-width)/2, (canvas.height-height)/2, width, height);
+          updateClip(id, { thumbnail: canvas.toDataURL("image/jpeg", .62) });
+        } catch { /* Thumbnail is an optional timeline aid. */ }
+      };
+      if (kind === "image") {
+        const image = new Image();
+        image.onload = () => saveThumbnail(image);
+        image.src = url;
+      }
       if (kind === "audio") {
         void (async () => {
           let context: AudioContext | null = null;
@@ -512,6 +532,9 @@ function EditsMiniApp() {
         metadataVideo.preload = "metadata";
         metadataVideo.onloadedmetadata = () => {
           if (Number.isFinite(metadataVideo.duration) && metadataVideo.duration > 0) updateClip(id, { duration: metadataVideo.duration });
+        };
+        metadataVideo.onloadeddata = () => {
+          saveThumbnail(metadataVideo);
           metadataVideo.removeAttribute("src"); metadataVideo.load();
         };
         metadataVideo.src = url;
