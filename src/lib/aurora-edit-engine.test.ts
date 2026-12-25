@@ -23,7 +23,9 @@ describe("Aurora edit engine", () => {
     });
     expect(filter).toContain("contrast(1.18) saturate(0.88)");
     expect(filter).toContain("blur(2.5px)");
-    expect(filter).not.toContain("hue-rotate");
+    // The shared base filter always includes a neutral hue rotation; disabled neon must not add its 18deg layer.
+    expect(filter).toContain("hue-rotate(0deg)");
+    expect(filter).not.toContain("hue-rotate(18deg)");
   });
 
   it("keeps frame counts exact and clamps playback to the final visual frame", () => {
