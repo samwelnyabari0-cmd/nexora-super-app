@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
 import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
+import { clampPlayhead, getClipFilter, normalizeProjectDocument } from "@/lib/aurora-edit-engine";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -64,16 +65,14 @@ async function readMedia(key: string): Promise<Blob | undefined> {
     request.onsuccess = () => resolve(request.result as Blob | undefined); request.onerror = () => reject(request.error);
   }); db.close(); return blob;
 }
-const initialClips: Clip[] = [
-  { id: "clip-intro", track: "video", title: "Your first clip", start: 0, duration: 8, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0 },
-  { id: "clip-caption", track: "caption", title: "Opening caption", start: 0.5, duration: 4, text: "Your story starts here" },
-];
+const initialClips: Clip[] = [];
 const button = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[11px] font-bold text-slate-100 transition hover:border-cyan-300/40 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40";
 const primary = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 via-violet-500 to-fuchsia-500 px-3 text-[11px] font-extrabold text-white shadow-lg shadow-violet-950/30 transition hover:brightness-110 disabled:opacity-40";
 
 function EditsMiniApp() {
   const [tab, setTab] = useState<"edit" | "ideas" | "inspiration" | "camera" | "insights">("edit");
   const [clips, setClips] = useState<Clip[]>(initialClips);
+  const projectHydrated = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>("clip-intro");
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -131,7 +130,7 @@ function EditsMiniApp() {
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
   const previewProgress = activeVideo ? Math.max(0, Math.min(1, (playhead - activeVideo.start) / Math.max(0.25, activeVideo.duration))) : 0;
   const previewMotionScale = activeVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : activeVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
-  const previewEffect = activeVideo?.effect === "mono" ? "grayscale(1)" : activeVideo?.effect === "sepia" ? "sepia(1)" : activeVideo?.effect === "blur" ? "blur(5px)" : activeVideo?.effect === "vivid" ? "saturate(1.7) contrast(1.08)" : activeVideo?.effect === "glow" ? "brightness(1.12) saturate(1.25) drop-shadow(0 0 12px #67e8f9)" : activeVideo?.effect === "vintage" ? "sepia(.35) contrast(1.12) saturate(.82)" : activeVideo?.effect === "cool" ? "hue-rotate(12deg) saturate(1.12)" : activeVideo?.effect === "warm" ? "sepia(.2) saturate(1.25)" : activeVideo?.effect === "dream" ? "brightness(1.08) saturate(1.2) blur(.4px)" : "";
+  const previewEffect = getClipFilter({ effect: activeVideo?.effect, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 });
   const previewMask = activeVideo?.mask === "circle" ? "circle(48%)" : activeVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : activeVideo?.mask === "rounded" ? "inset(4% round 18px)" : activeVideo?.mask === "oval" ? "ellipse(48% 38% at 50% 50%)" : activeVideo?.mask === "star" ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)" : activeVideo?.mask === "heart" ? "polygon(50% 92%,12% 56%,3% 35%,8% 15%,25% 5%,50% 25%,75% 5%,92% 15%,97% 35%,88% 56%)" : "none";
 
   useEffect(() => {
