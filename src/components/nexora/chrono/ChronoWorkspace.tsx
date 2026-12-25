@@ -555,11 +555,11 @@ export default function ChronoWorkspace() {
     let frame = 0;
     let active = true;
     let lastFrameTime = 0;
+    const video = clip.type === "video" ? source as HTMLVideoElement : null;
     const draw = (timestamp = 0) => {
       if (!active) return;
-      const video = clip.type === "video" ? source as HTMLVideoElement : null;
       if (video && timestamp - lastFrameTime < 1000 / 24) {
-        frame = requestAnimationFrame(draw);
+        if (!video.paused && !video.ended) frame = requestAnimationFrame(draw);
         return;
       }
       lastFrameTime = timestamp;
@@ -588,13 +588,28 @@ export default function ChronoWorkspace() {
           context.clearRect(0, 0, width, height);
         }
       }
-      if (clip.type === "video" && active) frame = requestAnimationFrame(draw);
+      if (video && !video.paused && !video.ended && active) {
+        frame = requestAnimationFrame(draw);
+      }
     };
+    const handlePlay = () => {
+      if (!frame && active) frame = requestAnimationFrame(draw);
+    };
+    const handlePause = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      lastFrameTime = 0;
+      draw(performance.now());
+    };
+    video?.addEventListener("play", handlePlay);
+    video?.addEventListener("pause", handlePause);
     draw();
 
     return () => {
       active = false;
       if (frame) cancelAnimationFrame(frame);
+      video?.removeEventListener("play", handlePlay);
+      video?.removeEventListener("pause", handlePause);
       context.clearRect(0, 0, width, height);
     };
   }, [
