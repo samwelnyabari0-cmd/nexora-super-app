@@ -1782,7 +1782,7 @@ export default function ChronoWorkspace() {
                   background: selectedClip.textStyle?.background ?? "rgba(0,0,0,0.2)",
                   fontSize: (selectedClip.textStyle?.fontSize ?? 28) + "px",
                   textAlign: selectedClip.textStyle?.align ?? "center",
-                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
