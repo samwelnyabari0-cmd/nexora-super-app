@@ -126,6 +126,54 @@ describe("Chrono project serialization", () => {
     expect(decoded.tracks[0].clips[0].effectLayers).toEqual(stacked.tracks[0].clips[0].effectLayers);
   });
 
+  it("round-trips effect-layer opacity and blend mode and rejects invalid values", () => {
+    const project = mixedProject();
+    const layered = {
+      ...project,
+      tracks: project.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          effectLayers: [{
+            id: "fx-screen",
+            kind: "glow" as const,
+            enabled: true,
+            intensity: 0.7,
+            opacity: 0.42,
+            blendMode: "screen" as const,
+          }],
+        })),
+      })),
+    };
+    const decoded = decodeChronoProject(encodeChronoProject(layered));
+    expect(decoded.tracks[0].clips[0].effectLayers?.[0]).toMatchObject({
+      opacity: 0.42,
+      blendMode: "screen",
+    });
+    const invalidOpacity = {
+      ...layered,
+      tracks: layered.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          effectLayers: [{ ...clip.effectLayers![0], opacity: 1.5 }],
+        })),
+      })),
+    };
+    expect(() => decodeChronoProject(JSON.stringify(invalidOpacity))).toThrow(/effect layer opacity/i);
+    const invalidBlend = {
+      ...layered,
+      tracks: layered.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          effectLayers: [{ ...clip.effectLayers![0], blendMode: "invalid" }],
+        })),
+      })),
+    };
+    expect(() => decodeChronoProject(JSON.stringify(invalidBlend))).toThrow(/effect layer blend mode/i);
+  });
+
   it("round-trips supported blend modes and rejects unsupported modes", () => {
     const project = mixedProject();
     const blended = {

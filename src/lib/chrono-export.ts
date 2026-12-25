@@ -141,8 +141,12 @@ function drawChronoMediaFrame(
     if (maskCanvas.width !== outputWidth) maskCanvas.width = outputWidth;
     if (maskCanvas.height !== outputHeight) maskCanvas.height = outputHeight;
     applyChronoCanvasMask(effectContext, maskCanvas, maskContext, layerMask, outputWidth, outputHeight);
+    context.save();
     context.filter = layerFilter;
+    context.globalAlpha = Math.max(0, Math.min(1, layer.opacity ?? 1));
+    context.globalCompositeOperation = layer.blendMode ?? "source-over";
     context.drawImage(effectCanvas, x, y, width, height);
+    context.restore();
   }
   context.filter = previousFilter;
 }

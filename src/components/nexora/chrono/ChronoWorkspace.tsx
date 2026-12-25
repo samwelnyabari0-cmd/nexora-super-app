@@ -612,52 +612,14 @@ export default function ChronoWorkspace() {
             layerContext.globalCompositeOperation = "source-over";
             layerContext.drawImage(baseCanvas, 0, 0);
 
-            const mask = layer.mask;
-            if (mask && (mask.shape !== "rectangle" || mask.inverted)) {
-              maskContext.clearRect(0, 0, width, height);
-              maskContext.filter = "none";
-              maskContext.globalCompositeOperation = "source-over";
-              const feather = Math.max(0, Math.min(50, mask.feather ?? 0));
-              const blur = (Math.min(width, height) / 100) * (feather / 5);
-              if (mask.inverted) {
-                maskContext.fillStyle = "#fff";
-                maskContext.fillRect(0, 0, width, height);
-                maskContext.globalCompositeOperation = "destination-out";
-              }
-              maskContext.fillStyle = "#fff";
-              if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
-              maskContext.beginPath();
-              if (mask.shape === "circle") {
-                maskContext.ellipse(width / 2, height / 2, width * 0.48, height * 0.48, 0, 0, Math.PI * 2);
-              } else if (mask.shape === "rounded") {
-                maskContext.roundRect(1, 1, width - 2, height - 2, Math.min(width, height) * 0.12);
-              } else if (mask.shape !== "rectangle") {
-                const points: Record<string, Array<[number, number]>> = {
-                  diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
-                  triangle: [[.5,.02],[.98,.98],[.02,.98]],
-                  hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
-                  pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
-                  star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
-                  heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
-                };
-                const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
-                maskContext.moveTo(vertices[0][0] * width, vertices[0][1] * height);
-                vertices.slice(1).forEach(([px, py]) => maskContext.lineTo(px * width, py * height));
-                maskContext.closePath();
-              } else {
-                maskContext.rect(0, 0, width, height);
-              }
-              maskContext.fill();
-              maskContext.filter = "none";
-              maskContext.globalCompositeOperation = "source-over";
-              layerContext.globalCompositeOperation = "destination-in";
-              layerContext.drawImage(maskCanvas, 0, 0);
-              layerContext.globalCompositeOperation = "source-over";
-            }
+            applyChronoCanvasMask(layerContext, maskCanvas, maskContext, layer.mask, width, height);
 
+            context.save();
             context.filter = layer.filter;
+            context.globalAlpha = layer.opacity;
+            context.globalCompositeOperation = layer.blendMode;
             context.drawImage(layerCanvas, 0, 0);
-            context.filter = "none";
+            context.restore();
           }
         } catch {
           active = false;
@@ -3667,6 +3629,32 @@ export default function ChronoWorkspace() {
                       Intensity · {Math.round(layer.intensity * 100)}%
                       <span>{layer.keyframes?.length ?? 0} keyframes</span>
                       <input className="col-span-2 w-full accent-cyan-400" type="range" min="0" max="1" step="0.01" value={layer.intensity} onChange={(event) => updateEffectLayer(layer.id, { intensity: Number(event.target.value) })} />
+                    </label>
+                    <label className="col-span-2 grid grid-cols-[1fr_auto] items-center gap-2 text-[10px] text-slate-300">
+                      Layer opacity · {Math.round((layer.opacity ?? 1) * 100)}%
+                      <input className="col-span-2 w-full accent-cyan-400" type="range" min="0" max="1" step="0.01" value={layer.opacity ?? 1} onChange={(event) => updateEffectLayer(layer.id, { opacity: Number(event.target.value) })} />
+                    </label>
+                    <label className="col-span-2 grid grid-cols-[1fr_1fr] items-center gap-2 text-[10px] text-slate-300">
+                      Blend mode
+                      <select
+                        aria-label={`${layer.kind} effect blend mode`}
+                        className="rounded border border-white/15 bg-slate-950 px-2 py-1"
+                        value={layer.blendMode ?? "source-over"}
+                        onChange={(event) => updateEffectLayer(layer.id, { blendMode: event.target.value as NonNullable<ChronoClip["blendMode"]> })}
+                      >
+                        <option value="source-over">Normal</option>
+                        <option value="screen">Screen</option>
+                        <option value="multiply">Multiply</option>
+                        <option value="overlay">Overlay</option>
+                        <option value="darken">Darken</option>
+                        <option value="lighten">Lighten</option>
+                        <option value="color-dodge">Color dodge</option>
+                        <option value="color-burn">Color burn</option>
+                        <option value="hard-light">Hard light</option>
+                        <option value="soft-light">Soft light</option>
+                        <option value="difference">Difference</option>
+                        <option value="exclusion">Exclusion</option>
+                      </select>
                     </label>
                     <label className="col-span-2 grid grid-cols-[1fr_1fr] items-center gap-2 text-[10px] text-slate-300">
                       Layer mask
