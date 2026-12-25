@@ -2,6 +2,15 @@ export type AuroraEffect =
   | "none" | "mono" | "sepia" | "blur" | "vivid" | "glow"
   | "vintage" | "cool" | "warm" | "dream";
 
+export type AuroraEffectLayer = {
+  id: string;
+  kind: "cinematic" | "neon" | "holographic" | "prism" | "glow" | "light-leak" | "chromatic" | "film" | "vignette" | "grain" | "vivid" | "mono" | "sepia" | "blur";
+  name: string;
+  enabled: boolean;
+  opacity: number;
+  intensity: number;
+};
+
 export type AuroraClip = {
   id: string;
   track: "video" | "adjustment" | "caption" | "audio" | "motion" | "marker";
@@ -9,6 +18,7 @@ export type AuroraClip = {
   start: number;
   duration: number;
   effect?: AuroraEffect;
+  effects?: AuroraEffectLayer[];
   brightness?: number;
   contrast?: number;
   saturation?: number;
@@ -49,6 +59,26 @@ export function getClipFilter(clip: Partial<AuroraClip> | null | undefined): str
   const temperature = finiteClamp(clip?.temperature, -100, 100, 0);
   const tint = finiteClamp(clip?.tint, -180, 180, 0);
   const effect = clip?.effect && clip.effect in effectFilters ? effectFilters[clip.effect] : "";
+  const layerFilters = (clip?.effects ?? []).filter((layer) => layer.enabled && layer.opacity > 0)
+    .map((layer) => {
+      const amount = finiteClamp(layer.intensity * layer.opacity, 0, 2, 1);
+      switch (layer.kind) {
+        case "mono": return `grayscale(${amount})`;
+        case "sepia": return `sepia(${amount})`;
+        case "blur": return `blur(${5 * amount}px)`;
+        case "vivid": return `saturate(${1 + .7 * amount}) contrast(${1 + .08 * amount})`;
+        case "cinematic": return `contrast(${1 + .18 * amount}) saturate(${1 - .12 * amount})`;
+        case "neon": return `saturate(${1 + .65 * amount}) contrast(${1 + .12 * amount})`;
+        case "holographic": return `saturate(${1 + .45 * amount}) hue-rotate(${18 * amount}deg)`;
+        case "prism": return `saturate(${1 + .4 * amount}) contrast(${1 + .08 * amount})`;
+        case "glow": return `brightness(${1 + .12 * amount}) saturate(${1 + .2 * amount})`;
+        case "light-leak": return `brightness(${1 + .16 * amount}) sepia(${.12 * amount})`;
+        case "chromatic": return `saturate(${1 + .25 * amount}) hue-rotate(${4 * amount}deg)`;
+        case "film": return `contrast(${1 + .08 * amount}) saturate(${1 - .18 * amount}) sepia(${.12 * amount})`;
+        case "vignette": return `contrast(${1 + .08 * amount})`;
+        case "grain": return `contrast(${1 + .03 * amount})`;
+      }
+    });
   return [
     `brightness(${brightness})`,
     `contrast(${contrast})`,
@@ -56,6 +86,7 @@ export function getClipFilter(clip: Partial<AuroraClip> | null | undefined): str
     `sepia(${Math.max(0, temperature) / 100})`,
     `hue-rotate(${tint}deg)`,
     effect,
+    ...layerFilters,
   ].filter(Boolean).join(" ");
 }
 

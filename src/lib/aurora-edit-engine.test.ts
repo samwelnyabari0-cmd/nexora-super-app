@@ -13,6 +13,21 @@ describe("Aurora edit engine", () => {
       .toBe("brightness(1.2) contrast(1.1) saturate(1.4) sepia(0.12) hue-rotate(-4deg) saturate(1.7) contrast(1.08)");
   });
 
+  it("composes ordered, enabled Aurora effect layers for both preview and export", () => {
+    const filter = getClipFilter({
+      effects: [
+        { id: "a", kind: "cinematic", name: "Cinematic", enabled: true, opacity: 1, intensity: 1 },
+        { id: "b", kind: "neon", name: "Neon", enabled: false, opacity: 1, intensity: 1 },
+        { id: "c", kind: "blur", name: "Blur", enabled: true, opacity: .5, intensity: 1 },
+      ],
+    });
+    expect(filter).toContain("contrast(1.18) saturate(0.88)");
+    expect(filter).toContain("blur(2.5px)");
+    // The shared base filter always includes a neutral hue rotation; disabled neon must not add its 18deg layer.
+    expect(filter).toContain("hue-rotate(0deg)");
+    expect(filter).not.toContain("hue-rotate(18deg)");
+  });
+
   it("keeps frame counts exact and clamps playback to the final visual frame", () => {
     expect(getFrameCount(10.01, 30)).toBe(301);
     expect(clampPlayhead(12, 10.01, 30)).toBe(10);
