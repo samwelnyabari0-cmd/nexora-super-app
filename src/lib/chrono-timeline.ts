@@ -34,6 +34,36 @@ export function getChronoTimelineEndFrame(tracks: ChronoTrack[], frameRate: numb
   return boundaryClips.reduce((end, clip) => Math.max(end, clipEndFrame(clip, frameRate)), 0);
 }
 
+
+export type ChronoKeyframeMarker = {
+  time: number;
+  properties: string[];
+};
+
+/** Group transform and effect-intensity keyframes into timeline marker positions. */
+export function getChronoClipKeyframeMarkers(
+  clip: Pick<ChronoClip, "duration" | "keyframes" | "effectLayers">,
+): ChronoKeyframeMarker[] {
+  const duration = Number.isFinite(clip.duration) ? Math.max(0, clip.duration) : 0;
+  const grouped = new Map<number, Set<string>>();
+  const add = (time: number, property: string) => {
+    if (!Number.isFinite(time) || time < 0 || time > duration) return;
+    const normalizedTime = Math.round(time * 1000) / 1000;
+    const properties = grouped.get(normalizedTime) ?? new Set<string>();
+    properties.add(property);
+    grouped.set(normalizedTime, properties);
+  };
+
+  clip.keyframes?.forEach((frame) => add(frame.time, frame.property));
+  clip.effectLayers?.forEach((layer) =>
+    layer.keyframes?.forEach((frame) => add(frame.time, "effect intensity")),
+  );
+
+  return [...grouped.entries()]
+    .sort(([left], [right]) => left - right)
+    .map(([time, properties]) => ({ time, properties: [...properties] }));
+}
+
 /** Clamp a playhead to the sequence end, retaining the exact end position for UI display. */
 export function clampChronoFrame(frame: number, endFrame: number): number {
   const safeFrame = Number.isFinite(frame) ? Math.max(0, Math.floor(frame)) : 0;

@@ -81,7 +81,7 @@ import {
 } from "@/lib/chrono-export";
 import { readChronoHandoff, saveChronoReturn, type ChronoHandoff } from "./ChronoCreatorBridge";
 import { removeChronoClips, splitChronoClipAt } from "@/lib/chrono-editing";
-import { clampChronoFrame, chronoFrameToSeconds, chronoSecondsToFrame, getChronoTimelineEndFrame } from "@/lib/chrono-timeline";
+import { clampChronoFrame, chronoFrameToSeconds, chronoSecondsToFrame, getChronoTimelineEndFrame, getChronoClipKeyframeMarkers } from "@/lib/chrono-timeline";
 import { applyChronoCanvasMask } from "@/lib/chrono-mask";
 
 const DEFAULT_TRACKS: ChronoTrack[] = [
@@ -2385,6 +2385,15 @@ export default function ChronoWorkspace() {
                             {clip.caption ? "CC · " : ""}
                             {clip.name || clip.type.toUpperCase()}
                           </span>
+                          {getChronoClipKeyframeMarkers(clip).map((marker) => (
+                            <span
+                              key={marker.time}
+                              aria-hidden="true"
+                              title={"Keyframes: " + marker.properties.join(", ")}
+                              className="pointer-events-none absolute bottom-1 z-[5] h-2 w-2 -translate-x-1/2 rotate-45 rounded-[1px] bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,.65)]"
+                              style={{ left: (marker.time / Math.max(clip.duration, 0.001)) * 100 + "%" }}
+                            />
+                          ))}
                           <span role="slider" aria-label="Trim clip start" aria-valuenow={clip.trim.start} onPointerDown={(event) => handleTrimPointerDown(event, clip, "start")} onPointerMove={handleTrimPointerMove} onPointerUp={handleTrimPointerUp} onPointerCancel={handleTrimPointerUp} onClick={(event) => event.stopPropagation()} className={"absolute inset-y-0 left-0 z-10 w-3 cursor-ew-resize rounded-l border-r-2 border-amber-300 bg-amber-300/25 " + (selectedClipId === clip.id ? "opacity-100" : "opacity-0")} style={{ touchAction: "none" }} />
                           <span role="slider" aria-label="Trim clip end" aria-valuenow={clip.trim.end} onPointerDown={(event) => handleTrimPointerDown(event, clip, "end")} onPointerMove={handleTrimPointerMove} onPointerUp={handleTrimPointerUp} onPointerCancel={handleTrimPointerUp} onClick={(event) => event.stopPropagation()} className={"absolute inset-y-0 right-0 z-10 w-3 cursor-ew-resize rounded-r border-l-2 border-amber-300 bg-amber-300/25 " + (selectedClipId === clip.id ? "opacity-100" : "opacity-0")} style={{ touchAction: "none" }} />
                           {clip.type === "audio" && clip.waveform?.length ? (

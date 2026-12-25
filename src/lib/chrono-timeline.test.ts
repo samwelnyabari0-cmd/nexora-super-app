@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChronoClip, ChronoTrack } from "./chrono-project";
 import {
   clampChronoFrame,
+  getChronoClipKeyframeMarkers,
   chronoFrameToSeconds,
   chronoSecondsToFrame,
   getChronoTimelineEndFrame,
@@ -46,5 +47,39 @@ describe("Chrono frame-accurate timeline", () => {
 
   it("returns zero for an empty project", () => {
     expect(getChronoTimelineEndFrame([], 30)).toBe(0);
+  });
+
+  it("groups clip and effect keyframes into sorted timeline markers", () => {
+    const markers = getChronoClipKeyframeMarkers({
+      duration: 5,
+      keyframes: [
+        { time: 2, property: "opacity", value: 0.5 },
+        { time: 1, property: "scale", value: 1.2 },
+        { time: 2, property: "x", value: 12 },
+        { time: 8, property: "y", value: 4 },
+      ],
+      effectLayers: [
+        { id: "fx-1", kind: "blur", enabled: true, intensity: 0.5, keyframes: [{ time: 2, intensity: 0.8 }] },
+        { id: "fx-2", kind: "sepia", enabled: true, intensity: 0.2, keyframes: [{ time: 4, intensity: 0.6 }] },
+      ],
+    });
+
+    expect(markers).toEqual([
+      { time: 1, properties: ["scale"] },
+      { time: 2, properties: ["opacity", "x", "effect intensity"] },
+      { time: 4, properties: ["effect intensity"] },
+    ]);
+  });
+
+  it("ignores non-finite and out-of-range keyframe times", () => {
+    expect(getChronoClipKeyframeMarkers({
+      duration: 3,
+      keyframes: [
+        { time: -1, property: "x", value: 0 },
+        { time: Number.NaN, property: "y", value: 0 },
+        { time: 3, property: "opacity", value: 1 },
+        { time: 4, property: "scale", value: 1 },
+      ],
+    })).toEqual([{ time: 3, properties: ["opacity"] }]);
   });
 });
