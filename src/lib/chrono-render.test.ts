@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState } from "./chrono-render";
+import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState, getChronoOverlayShapeClipPath } from "./chrono-render";
 
 function clip() {
   return {
@@ -16,6 +16,12 @@ function clip() {
 }
 
 describe("Chrono render metadata", () => {
+  it("preserves the built-in star overlay shape path", () => {
+    expect(getChronoOverlayShapeClipPath("star")).toContain("polygon(");
+    expect(getChronoOverlayShapeClipPath("circle")).toBeUndefined();
+    expect(getChronoOverlayShapeClipPath("rectangle")).toBeUndefined();
+  });
+
   it("combines filter intensity and color adjustments", () => {
     const result = getChronoClipFilter({
       ...clip(),

@@ -143,6 +143,13 @@ export function getChronoAudioEqValues(eq?: { low: number; mid: number; high: nu
   return { low: clamp(eq?.low ?? 0), mid: clamp(eq?.mid ?? 0), high: clamp(eq?.high ?? 0) };
 }
 
+export function getChronoOverlayShapeClipPath(shape?: "rectangle" | "circle" | "star"): string | undefined {
+  if (shape === "star") {
+    return "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)";
+  }
+  return undefined;
+}
+
 export function getChronoMaskClipPath(mask?: {
   shape: string;
   inverted?: boolean;
