@@ -30,6 +30,17 @@ export function getChronoEffectLayerMask(
   return layer.mask ?? clipMask;
 }
 
+export function getChronoPreviewEffectLayers(clip: ChronoClip, localTime = 0) {
+  return (clip.effectLayers ?? [])
+    .filter((layer) => layer.enabled)
+    .map((layer) => ({
+      id: layer.id,
+      filter: getChronoEffectLayerFilter(layer, localTime),
+      mask: getChronoEffectLayerMask(layer, clip.mask),
+    }))
+    .filter((layer) => layer.filter !== "none");
+}
+
 export function getChronoEffectLayerFilter(
   layer: NonNullable<ChronoClip["effectLayers"]>[number],
   localTime = 0,
