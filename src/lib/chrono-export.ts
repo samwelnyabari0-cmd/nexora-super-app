@@ -41,43 +41,19 @@ function drawChronoMediaFrame(
   height: number,
   clip: ChronoClip,
 ) {
-  context.save();
-  const mask = clip.mask;
-  if (mask && mask.shape !== "rectangle") {
-    context.beginPath();
-    if (mask.inverted) context.rect(x, y, width, height);
-    if (mask.shape === "circle") {
-      context.ellipse(x + width / 2, y + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
-    } else if (mask.shape === "rounded") {
-      context.roundRect(x, y, width, height, Math.min(width, height) * 0.12);
-    } else {
-      const points: Record<string, Array<[number, number]>> = {
-        diamond: [[.5,0],[1,.5],[.5,1],[0,.5]],
-        triangle: [[.5,0],[1,1],[0,1]],
-        hexagon: [[.25,0],[.75,0],[1,.5],[.75,1],[.25,1],[0,.5]],
-        pentagon: [[.5,0],[1,.38],[.8,1],[.2,1],[0,.38]],
-        star: [[.5,0],[.61,.35],[1,.35],[.68,.57],[.79,1],[.5,.73],[.21,1],[.32,.57],[0,.35],[.39,.35]],
-        heart: [[.5,.96],[.08,.55],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.55]],
-      };
-      const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
-      context.moveTo(x + vertices[0][0] * width, y + vertices[0][1] * height);
-      vertices.slice(1).forEach(([px, py]) => context.lineTo(x + px * width, y + py * height));
-      context.closePath();
-    }
-    context.clip(mask.inverted ? "evenodd" : "nonzero");
-  }
+  const outputWidth = Math.max(1, Math.min(1280, Math.round(Math.abs(width))));
+  const outputHeight = Math.max(1, Math.round(outputWidth * Math.abs(height / width)));
+  const mediaCanvas = document.createElement("canvas");
+  mediaCanvas.width = outputWidth;
+  mediaCanvas.height = outputHeight;
+  const mediaContext = mediaCanvas.getContext("2d", { willReadFrequently: true });
+  if (!mediaContext) throw new Error("Canvas media processing is not supported in this browser.");
+  mediaContext.drawImage(source, 0, 0, outputWidth, outputHeight);
+
   if (clip.chromaKey?.enabled) {
-    const temp = document.createElement("canvas");
-    const tempWidth = Math.max(1, Math.min(1280, Math.round(Math.abs(width))));
-    const tempHeight = Math.max(1, Math.round(tempWidth * Math.abs(height / width)));
-    temp.width = tempWidth;
-    temp.height = tempHeight;
-    const tempContext = temp.getContext("2d", { willReadFrequently: true });
-    if (!tempContext) throw new Error("Green-screen processing is not supported in this browser.");
-    tempContext.drawImage(source, 0, 0, tempWidth, tempHeight);
     let pixels: ImageData;
     try {
-      pixels = tempContext.getImageData(0, 0, tempWidth, tempHeight);
+      pixels = mediaContext.getImageData(0, 0, outputWidth, outputHeight);
     } catch {
       throw new Error(
         "Green-screen removal requires media with canvas-safe access. Import the file into your NEXORA Vault and retry.",
@@ -97,12 +73,58 @@ function drawChronoMediaFrame(
           ),
       );
     }
-    tempContext.putImageData(pixels, 0, 0);
-    context.drawImage(temp, x, y, width, height);
-  } else {
-    context.drawImage(source, x, y, width, height);
+    mediaContext.putImageData(pixels, 0, 0);
   }
-  context.restore();
+
+  const mask = clip.mask;
+  if (mask && mask.shape !== "rectangle") {
+    const maskCanvas = document.createElement("canvas");
+    maskCanvas.width = outputWidth;
+    maskCanvas.height = outputHeight;
+    const maskContext = maskCanvas.getContext("2d");
+    if (!maskContext) throw new Error("Canvas mask processing is not supported in this browser.");
+
+    // The SVG preview uses a 100-unit viewBox and stdDeviation=feather/5.
+    // Match that scale in Canvas pixels so feathering looks the same at export size.
+    const feather = Math.max(0, Math.min(50, mask.feather ?? 0));
+    const blur = (Math.min(outputWidth, outputHeight) / 100) * (feather / 5);
+    if (mask.inverted) {
+      maskContext.fillStyle = "#fff";
+      maskContext.fillRect(0, 0, outputWidth, outputHeight);
+      maskContext.globalCompositeOperation = "destination-out";
+    }
+    maskContext.fillStyle = "#fff";
+    if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
+
+    const shape = mask.shape;
+    maskContext.beginPath();
+    if (shape === "circle") {
+      maskContext.ellipse(outputWidth / 2, outputHeight / 2, outputWidth * 0.48, outputHeight * 0.48, 0, 0, Math.PI * 2);
+    } else if (shape === "rounded") {
+      maskContext.roundRect(1, 1, outputWidth - 2, outputHeight - 2, Math.min(outputWidth, outputHeight) * 0.12);
+    } else {
+      const points: Record<string, Array<[number, number]>> = {
+        diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
+        triangle: [[.5,.02],[.98,.98],[.02,.98]],
+        hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
+        pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
+        star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
+        heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
+      };
+      const vertices = points[shape] ?? [[0,0],[1,0],[1,1],[0,1]];
+      maskContext.moveTo(vertices[0][0] * outputWidth, vertices[0][1] * outputHeight);
+      vertices.slice(1).forEach(([px, py]) => maskContext.lineTo(px * outputWidth, py * outputHeight));
+      maskContext.closePath();
+    }
+    maskContext.fill();
+    maskContext.filter = "none";
+    maskContext.globalCompositeOperation = "source-over";
+    mediaContext.globalCompositeOperation = "destination-in";
+    mediaContext.drawImage(maskCanvas, 0, 0);
+    mediaContext.globalCompositeOperation = "source-over";
+  }
+
+  context.drawImage(mediaCanvas, x, y, width, height);
 }
 
 export async function exportChronoImage(
