@@ -3429,6 +3429,43 @@ export default function ChronoWorkspace() {
                       <span>{layer.keyframes?.length ?? 0} keyframes</span>
                       <input className="col-span-2 w-full accent-cyan-400" type="range" min="0" max="1" step="0.01" value={layer.intensity} onChange={(event) => updateEffectLayer(layer.id, { intensity: Number(event.target.value) })} />
                     </label>
+                    <label className="col-span-2 grid grid-cols-[1fr_1fr] items-center gap-2 text-[10px] text-slate-300">
+                      Layer mask
+                      <select
+                        aria-label={`${layer.kind} effect mask shape`}
+                        className="rounded border border-white/15 bg-slate-950 px-2 py-1"
+                        value={layer.mask?.shape ?? "rectangle"}
+                        onChange={(event) => updateEffectLayer(layer.id, {
+                          mask: {
+                            shape: event.target.value as NonNullable<ChronoClip["mask"]>["shape"],
+                            feather: layer.mask?.feather ?? 0,
+                            inverted: layer.mask?.inverted ?? false,
+                          },
+                        })}
+                      >
+                        <option value="rectangle">Full frame</option>
+                        <option value="rounded">Rounded</option>
+                        <option value="circle">Circle</option>
+                        <option value="diamond">Diamond</option>
+                        <option value="triangle">Triangle</option>
+                        <option value="hexagon">Hexagon</option>
+                        <option value="pentagon">Pentagon</option>
+                        <option value="star">Star</option>
+                        <option value="heart">Heart</option>
+                      </select>
+                    </label>
+                    {layer.mask && layer.mask.shape !== "rectangle" && (
+                      <>
+                        <label className="col-span-2 grid grid-cols-[1fr_auto] items-center gap-2 text-[10px] text-slate-300">
+                          Feather · {layer.mask.feather}px
+                          <input className="col-span-2 w-full accent-cyan-400" type="range" min="0" max="50" value={layer.mask.feather} onChange={(event) => updateEffectLayer(layer.id, { mask: { ...layer.mask!, feather: Number(event.target.value) } })} />
+                        </label>
+                        <label className="col-span-2 flex items-center gap-2 text-[10px] text-slate-300">
+                          <input type="checkbox" checked={layer.mask.inverted} onChange={(event) => updateEffectLayer(layer.id, { mask: { ...layer.mask!, inverted: event.target.checked } })} />
+                          Invert layer mask
+                        </label>
+                      </>
+                    )}
                     <button type="button" className="col-span-2 justify-self-start rounded border border-cyan-300/25 px-2 py-1 text-[10px] text-cyan-200" onClick={() => setEffectKeyframe(layer.id)}>Set intensity keyframe at playhead</button>
                   </div>
                 ))}
