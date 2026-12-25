@@ -82,6 +82,18 @@ export type AuroraCompositionDocument = {
   updatedAt: string;
 };
 
+export type AuroraCompiledEffectLayer = {
+  id: string;
+  kind: AuroraEffectKind;
+  filter: string;
+  opacity: number;
+  intensity: number;
+  blendMode: AuroraEffectLayer["blendMode"];
+  mask?: AuroraMask;
+  parameters: AuroraEffectLayer["parameters"];
+  keyframes?: AuroraEffectLayer["keyframes"];
+};
+
 export type AuroraRenderPlan = {
   frame: number;
   clips: Array<{
@@ -93,6 +105,7 @@ export type AuroraRenderPlan = {
     cssTransform: string;
     opacity: number;
     effects: AuroraEffectLayer[];
+    effectLayers: AuroraCompiledEffectLayer[];
   }>;
 };
 
@@ -151,6 +164,26 @@ export function normalizeEffectLayer(layer: AuroraEffectLayer): AuroraEffectLaye
   };
 }
 
+/** Compile render-ready layer descriptors without discarding mask or compositing metadata. */
+export function compileEffectLayers(layers: AuroraEffectLayer[]): AuroraCompiledEffectLayer[] {
+  return layers
+    .filter((layer) => layer.enabled && layer.opacity > 0)
+    .map((source) => {
+      const layer = normalizeEffectLayer(source);
+      return {
+        id: layer.id,
+        kind: layer.kind,
+        filter: compileEffectStack([layer]),
+        opacity: layer.opacity,
+        intensity: layer.intensity,
+        blendMode: layer.blendMode,
+        mask: layer.mask ? { ...layer.mask } : undefined,
+        parameters: { ...layer.parameters },
+        keyframes: layer.keyframes ? { ...layer.keyframes } : undefined,
+      };
+    });
+}
+
 /** Preserve stack order: CSS filters are applied in exactly the authored order. */
 export function compileEffectStack(layers: AuroraEffectLayer[]): string {
   return layers.filter((layer) => layer.enabled && layer.opacity > 0)
@@ -206,6 +239,7 @@ export function buildAuroraRenderPlan(
         : { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 };
       const effects = clip.operations.filter((op): op is Extract<AuroraOperation, { kind: "effect" }> => op.kind === "effect")
         .map((op) => normalizeEffectLayer(op.layer));
+      const effectLayers = compileEffectLayers(effects);
       return {
         clipId: clip.id,
         sourceId: clip.sourceId,
@@ -215,6 +249,7 @@ export function buildAuroraRenderPlan(
         cssTransform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale}) rotate(${transform.rotation}deg)`,
         opacity: transform.opacity,
         effects,
+        effectLayers,
       };
     }),
   };
