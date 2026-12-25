@@ -107,6 +107,25 @@ describe("Chrono project serialization", () => {
     });
   });
 
+  it("round-trips an ordered stack of independently adjustable effects", () => {
+    const project = mixedProject();
+    const stacked = {
+      ...project,
+      tracks: project.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          effectLayers: [
+            { id: "fx-glow", kind: "glow" as const, enabled: true, intensity: 0.35, keyframes: [{ time: 0, intensity: 0.2 }, { time: 2, intensity: 0.8 }] },
+            { id: "fx-blur", kind: "blur" as const, enabled: false, intensity: 0.5, mask: { shape: "circle" as const, feather: 12, inverted: false } },
+          ],
+        })),
+      })),
+    };
+    const decoded = decodeChronoProject(encodeChronoProject(stacked));
+    expect(decoded.tracks[0].clips[0].effectLayers).toEqual(stacked.tracks[0].clips[0].effectLayers);
+  });
+
   it("round-trips supported blend modes and rejects unsupported modes", () => {
     const project = mixedProject();
     const blended = {

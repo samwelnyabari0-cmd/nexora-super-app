@@ -110,6 +110,21 @@ describe("Chrono render metadata", () => {
     expect(getChronoAudioGain(audio, 1, true)).toBe(0);
   });
 
+  it("renders enabled effect layers in stack order with animated independent intensity", () => {
+    const result = getChronoClipFilter({
+      ...clip(),
+      filter: "original",
+      effectLayers: [
+        { id: "glow", kind: "glow", enabled: true, intensity: 0.5 },
+        { id: "blur", kind: "blur", enabled: true, intensity: 0.2, keyframes: [{ time: 0, intensity: 0.2 }, { time: 2, intensity: 0.8 }] },
+        { id: "disabled", kind: "sepia", enabled: false, intensity: 1 },
+      ],
+    }, 1);
+    expect(result.indexOf("drop-shadow")).toBeLessThan(result.indexOf("blur(6px)"));
+    expect(result).toContain("blur(6px)");
+    expect(result).not.toContain("sepia(");
+  });
+
   it("fades a clip in and out when the fade transition is selected", () => {
     const result = getChronoClipRenderState(
       { ...clip(), transition: { type: "fade", duration: 1 } },

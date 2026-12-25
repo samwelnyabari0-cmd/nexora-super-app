@@ -10,7 +10,20 @@ export type ChronoRenderState = {
   filter: string;
 };
 
-export function getChronoClipFilter(clip: ChronoClip): string {
+function getChronoEffectIntensity(layer: NonNullable<ChronoClip["effectLayers"]>[number], localTime: number): number {
+  const clamp = (value: number) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0));
+  const frames = [...(layer.keyframes ?? [])].sort((a, b) => a.time - b.time);
+  if (!frames.length) return clamp(layer.intensity);
+  if (localTime <= frames[0].time) return clamp(frames[0].intensity);
+  if (localTime >= frames[frames.length - 1].time) return clamp(frames[frames.length - 1].intensity);
+  const rightIndex = frames.findIndex((frame) => frame.time >= localTime);
+  const left = frames[rightIndex - 1];
+  const right = frames[rightIndex];
+  const progress = (localTime - left.time) / Math.max(0.0001, right.time - left.time);
+  return clamp(left.intensity + (right.intensity - left.intensity) * progress);
+}
+
+export function getChronoClipFilter(clip: ChronoClip, localTime = 0): string {
   const clamp = (value: number, min: number, max: number) =>
     Math.max(min, Math.min(max, Number.isFinite(value) ? value : min));
   const intensity = clamp(clip.filterIntensity ?? 1, 0, 1);
@@ -57,7 +70,24 @@ export function getChronoClipFilter(clip: ChronoClip): string {
   ]
     .filter(Boolean)
     .join(" ");
-  return [base, extra, effects].filter(Boolean).join(" ") || "none";
+  const effectStack = (clip.effectLayers ?? [])
+    .filter((layer) => layer.enabled)
+    .map((layer) => {
+      const amount = getChronoEffectIntensity(layer, localTime);
+      if (amount <= 0) return "";
+      switch (layer.kind) {
+        case "blur": return "blur(" + Math.round(amount * 12 * 100) / 100 + "px)";
+        case "glow": return "drop-shadow(0 0 " + Math.round(amount * 16) + "px rgba(34,211,238," + amount + "))";
+        case "grayscale": return "grayscale(" + amount + ")";
+        case "sepia": return "sepia(" + amount + ")";
+        case "brightness": return "brightness(" + (1 + amount * 0.5) + ")";
+        case "contrast": return "contrast(" + (1 + amount * 0.5) + ")";
+        case "saturate": return "saturate(" + (1 + amount * 2) + ")";
+      }
+    })
+    .filter(Boolean)
+    .join(" ");
+  return [base, extra, effects, effectStack].filter(Boolean).join(" ") || "none";
 }
 
 export function getChronoClipRenderState(clip: ChronoClip, localTime: number): ChronoRenderState {
@@ -92,7 +122,7 @@ export function getChronoClipRenderState(clip: ChronoClip, localTime: number): C
     rotation,
     x,
     y,
-    filter: getChronoClipFilter(clip),
+    filter: getChronoClipFilter(clip, localTime),
   };
 }
 
