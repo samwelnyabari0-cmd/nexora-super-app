@@ -73,7 +73,7 @@ function EditsMiniApp() {
   const [tab, setTab] = useState<"edit" | "ideas" | "inspiration" | "camera" | "insights">("edit");
   const [clips, setClips] = useState<Clip[]>(initialClips);
   const projectHydrated = useRef(false);
-  const [selectedId, setSelectedId] = useState<string | null>("clip-intro");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [ratio, setRatio] = useState("9:16");
