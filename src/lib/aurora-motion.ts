@@ -47,9 +47,10 @@ export function estimateMotionVectors(
       if (candidate < best) { second = best; best = candidate; bestX = dx; bestY = dy; }
       else if (candidate < second) second = candidate;
     }
-    const confidence = Number.isFinite(second) ? clamp((second - best) / Math.max(1, second), 0, 1) : 0;
-    const magnitude = Math.hypot(bestX, bestY);
-    vectors.push({ x, y, dx: bestX, dy: bestY, magnitude, angle: Math.atan2(bestY, bestX) * 180 / Math.PI, confidence });
+    const confidence = Number.isFinite(best) ? clamp(1 - best / 90, 0, 1) : 0;
+    const dx = -bestX, dy = -bestY;
+    const magnitude = Math.hypot(dx, dy);
+    vectors.push({ x, y, dx, dy, magnitude, angle: Math.atan2(dy, dx) * 180 / Math.PI, confidence });
   }
   return vectors;
 }
