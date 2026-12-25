@@ -191,8 +191,6 @@ export default function ChronoWorkspace() {
   const previewImageRef = useRef<HTMLImageElement | null>(null);
   const chromaPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [previewSourceRevision, setPreviewSourceRevision] = useState(0);
-  const playheadRef = useRef(playhead);
-  playheadRef.current = playhead;
   const previewAudioContextRef = useRef<AudioContext | null>(null);
   const previewEqNodesRef = useRef<{
     low: BiquadFilterNode;
