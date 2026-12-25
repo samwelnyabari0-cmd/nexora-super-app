@@ -35,7 +35,7 @@ describe("Aurora motion analysis", () => {
   });
 
   it("builds bounded waveform peaks from audio samples", () => {
-    const peaks = buildWaveformPeaks(new Float32Array([0, -0.2, 0.7, -0.4, 0.1, 0.9, 0]), 3);
+    const peaks = buildWaveformPeaks(new Float32Array([0, -0.2, 0.7, -0.4, 0.1, 0.9, 0, 0, 0]), 3);
     expect(peaks).toHaveLength(3);
     expect(peaks[0]).toBeCloseTo(0.7);
     expect(peaks[1]).toBeCloseTo(0.9);
