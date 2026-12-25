@@ -221,16 +221,13 @@ function EditsMiniApp() {
   useEffect(() => {
     if (!playing) return;
     let frame = 0;
-    let previous = 0;
+    const startedAt = performance.now();
+    const startTime = playhead;
+    const lastFrame = clampPlayhead(DURATION, DURATION, 30);
     const tick = (now: number) => {
-      if (!previous) previous = now;
-      const delta = Math.min(0.1, Math.max(0, (now - previous) / 1000));
-      previous = now;
-      setPlayhead((time) => {
-        const next = clampPlayhead(time + delta, DURATION, 30);
-        if (next >= clampPlayhead(DURATION, DURATION, 30)) setPlaying(false);
-        return next;
-      });
+      const next = clampPlayhead(startTime + (now - startedAt) / 1000, DURATION, 30);
+      setPlayhead(next);
+      if (next >= lastFrame) { setPlaying(false); return; }
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
