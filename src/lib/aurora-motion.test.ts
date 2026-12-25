@@ -5,7 +5,7 @@ function frame(width: number, height: number, shiftX = 0) {
   const pixels = new Uint8ClampedArray(width * height * 4);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const sourceX = Math.max(0, Math.min(width - 1, x - shiftX));
-    const value = ((Math.floor(sourceX / 3) + Math.floor(y / 3)) % 2) * 220 + 20;
+    const value = (sourceX * 73 + y * 151 + sourceX * y * 29 + (sourceX * sourceX * 17)) % 256;
     const i = (y * width + x) * 4;
     pixels[i] = value; pixels[i + 1] = value; pixels[i + 2] = value; pixels[i + 3] = 255;
   }
