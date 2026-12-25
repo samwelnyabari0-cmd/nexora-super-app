@@ -187,89 +187,6 @@ export default function ChronoWorkspace() {
   const previewImageRef = useRef<HTMLImageElement | null>(null);
   const chromaPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [previewSourceRevision, setPreviewSourceRevision] = useState(0);
-  useEffect(() => {
-    const clip = selectedClip;
-    const canvas = chromaPreviewCanvasRef.current;
-    if (
-      !canvas ||
-      compareOriginal ||
-      !clip ||
-      (clip.type !== "image" && clip.type !== "video") ||
-      !clip.chromaKey?.enabled
-    ) return;
-
-    const source = clip.type === "video" ? previewVideoRef.current : previewImageRef.current;
-    if (!source) return;
-    const sourceWidth = clip.type === "video"
-      ? (source as HTMLVideoElement).videoWidth
-      : (source as HTMLImageElement).naturalWidth;
-    const sourceHeight = clip.type === "video"
-      ? (source as HTMLVideoElement).videoHeight
-      : (source as HTMLImageElement).naturalHeight;
-    if (!sourceWidth || !sourceHeight) return;
-
-    const bounds = canvas.getBoundingClientRect();
-    const pixelRatio = Math.min(1.5, window.devicePixelRatio || 1);
-    const width = Math.max(1, Math.round(bounds.width * pixelRatio));
-    const height = Math.max(1, Math.round(bounds.height * pixelRatio));
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return;
-
-    let frame = 0;
-    let active = true;
-    const draw = () => {
-      if (!active) return;
-      const video = clip.type === "video" ? source as HTMLVideoElement : null;
-      if (!video || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
-        context.clearRect(0, 0, width, height);
-        const scale = Math.min(width / sourceWidth, height / sourceHeight);
-        const drawWidth = sourceWidth * scale;
-        const drawHeight = sourceHeight * scale;
-        const left = (width - drawWidth) / 2;
-        const top = (height - drawHeight) / 2;
-        try {
-          context.drawImage(source, left, top, drawWidth, drawHeight);
-          const pixels = context.getImageData(0, 0, width, height);
-          const key = clip.chromaKey!;
-          for (let index = 0; index < pixels.data.length; index += 4) {
-            pixels.data[index + 3] = Math.round(
-              pixels.data[index + 3] * getChronoChromaKeyAlpha(
-                pixels.data[index], pixels.data[index + 1], pixels.data[index + 2],
-                key.color, key.tolerance, key.softness,
-              ),
-            );
-          }
-          context.putImageData(pixels, 0, 0);
-        } catch {
-          active = false;
-          context.clearRect(0, 0, width, height);
-        }
-      }
-      if (clip.type === "video" && active) frame = requestAnimationFrame(draw);
-    };
-    draw();
-
-    return () => {
-      active = false;
-      if (frame) cancelAnimationFrame(frame);
-      context.clearRect(0, 0, width, height);
-    };
-  }, [
-    selectedClip?.id,
-    selectedClip?.src,
-    selectedClip?.type,
-    selectedClip?.chromaKey?.enabled,
-    selectedClip?.chromaKey?.color,
-    selectedClip?.chromaKey?.tolerance,
-    selectedClip?.chromaKey?.softness,
-    compareOriginal,
-    previewSourceRevision,
-  ]);
-
   const previewAudioContextRef = useRef<AudioContext | null>(null);
   const previewEqNodesRef = useRef<{
     low: BiquadFilterNode;
@@ -601,6 +518,90 @@ export default function ChronoWorkspace() {
       null,
     [project, selectedClipId],
   );
+
+  useEffect(() => {
+    const clip = selectedClip;
+    const canvas = chromaPreviewCanvasRef.current;
+    if (
+      !canvas ||
+      compareOriginal ||
+      !clip ||
+      (clip.type !== "image" && clip.type !== "video") ||
+      !clip.chromaKey?.enabled
+    ) return;
+
+    const source = clip.type === "video" ? previewVideoRef.current : previewImageRef.current;
+    if (!source) return;
+    const sourceWidth = clip.type === "video"
+      ? (source as HTMLVideoElement).videoWidth
+      : (source as HTMLImageElement).naturalWidth;
+    const sourceHeight = clip.type === "video"
+      ? (source as HTMLVideoElement).videoHeight
+      : (source as HTMLImageElement).naturalHeight;
+    if (!sourceWidth || !sourceHeight) return;
+
+    const bounds = canvas.getBoundingClientRect();
+    const pixelRatio = Math.min(1.5, window.devicePixelRatio || 1);
+    const width = Math.max(1, Math.round(bounds.width * pixelRatio));
+    const height = Math.max(1, Math.round(bounds.height * pixelRatio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+
+    let frame = 0;
+    let active = true;
+    const draw = () => {
+      if (!active) return;
+      const video = clip.type === "video" ? source as HTMLVideoElement : null;
+      if (!video || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        context.clearRect(0, 0, width, height);
+        const scale = Math.min(width / sourceWidth, height / sourceHeight);
+        const drawWidth = sourceWidth * scale;
+        const drawHeight = sourceHeight * scale;
+        const left = (width - drawWidth) / 2;
+        const top = (height - drawHeight) / 2;
+        try {
+          context.drawImage(source, left, top, drawWidth, drawHeight);
+          const pixels = context.getImageData(0, 0, width, height);
+          const key = clip.chromaKey!;
+          for (let index = 0; index < pixels.data.length; index += 4) {
+            pixels.data[index + 3] = Math.round(
+              pixels.data[index + 3] * getChronoChromaKeyAlpha(
+                pixels.data[index], pixels.data[index + 1], pixels.data[index + 2],
+                key.color, key.tolerance, key.softness,
+              ),
+            );
+          }
+          context.putImageData(pixels, 0, 0);
+        } catch {
+          active = false;
+          context.clearRect(0, 0, width, height);
+        }
+      }
+      if (clip.type === "video" && active) frame = requestAnimationFrame(draw);
+    };
+    draw();
+
+    return () => {
+      active = false;
+      if (frame) cancelAnimationFrame(frame);
+      context.clearRect(0, 0, width, height);
+    };
+  }, [
+    selectedClip?.id,
+    selectedClip?.src,
+    selectedClip?.type,
+    selectedClip?.chromaKey?.enabled,
+    selectedClip?.chromaKey?.color,
+    selectedClip?.chromaKey?.tolerance,
+    selectedClip?.chromaKey?.softness,
+    compareOriginal,
+    previewSourceRevision,
+  ]);
+
   const selectedRenderState = selectedClip
     ? getChronoClipRenderState(selectedClip, Math.max(0, playhead - selectedClip.start))
     : null;
