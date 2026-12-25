@@ -12,7 +12,7 @@ import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
 import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
 import { clampPlayhead, getClipFilter, normalizeProjectDocument } from "@/lib/aurora-edit-engine";
-import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, buildWaveformPeaks, type MotionVector } from "@/lib/aurora-motion";
+import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, buildWaveformPeaks, interpolateKeyframes, type MotionVector } from "@/lib/aurora-motion";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -38,6 +38,7 @@ type Clip = {
   frame?: "none" | "neon" | "gold" | "film" | "polaroid";
   fit?: "cover" | "contain";
   motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number; motionVectors?: MotionVector[]; sourceClipId?: string;
+  keyframes?: Array<{ property: "scale" | "rotation"; time: number; value: number }>;
 };
 type Slide = { id: string; title: string; note: string };
 
@@ -134,6 +135,8 @@ function EditsMiniApp() {
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
   const previewProgress = activeVideo ? Math.max(0, Math.min(1, (playhead - activeVideo.start) / Math.max(0.25, activeVideo.duration))) : 0;
   const previewMotionScale = activeVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : activeVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
+  const previewKeyframedScale = activeVideo?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "scale"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.scale ?? 1);
+  const previewKeyframedRotation = activeVideo?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "rotation"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.rotation ?? 0);
   const previewEffect = getClipFilter({ effect: activeVideo?.effect, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 });
   const previewMask = activeVideo?.mask === "circle" ? "circle(48%)" : activeVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : activeVideo?.mask === "rounded" ? "inset(4% round 18px)" : activeVideo?.mask === "oval" ? "ellipse(48% 38% at 50% 50%)" : activeVideo?.mask === "star" ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)" : activeVideo?.mask === "heart" ? "polygon(50% 92%,12% 56%,3% 35%,8% 15%,25% 5%,50% 25%,75% 5%,92% 15%,97% 35%,88% 56%)" : "none";
 
@@ -390,6 +393,14 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const addTransformKeyframe = (property: "scale" | "rotation") => {
+    if (!selected || selected.track !== "video") return;
+    const time = Math.max(0, Math.min(selected.duration, playhead - selected.start));
+    const value = property === "scale" ? (selected.scale ?? 1) : (selected.rotation ?? 0);
+    const keyframes = [...(selected.keyframes ?? []).filter(key => !(key.property === property && Math.abs(key.time - time) < .04)), { property, time, value }];
+    updateClip(selected.id, { keyframes });
+    toast.success(property + " keyframe added at " + time.toFixed(2) + "s");
+  };
   const beginTimelineDrag = (event: ReactPointerEvent<HTMLButtonElement>, clip: Clip) => {
     event.preventDefault(); event.stopPropagation();
     const lane = event.currentTarget.parentElement;
