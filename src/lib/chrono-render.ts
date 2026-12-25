@@ -202,6 +202,18 @@ export function getChronoOverlayShapeClipPath(shape?: "rectangle" | "circle" | "
   return undefined;
 }
 
+export function getChronoMaskPolygonPoints(shape: string): Array<[number, number]> | undefined {
+  const points: Record<string, Array<[number, number]>> = {
+    diamond: [[0.5, 0.02], [0.98, 0.5], [0.5, 0.98], [0.02, 0.5]],
+    triangle: [[0.5, 0.02], [0.98, 0.98], [0.02, 0.98]],
+    hexagon: [[0.25, 0.02], [0.75, 0.02], [0.98, 0.5], [0.75, 0.98], [0.25, 0.98], [0.02, 0.5]],
+    pentagon: [[0.5, 0.02], [0.98, 0.38], [0.8, 0.98], [0.2, 0.98], [0.02, 0.38]],
+    star: [[0.5, 0.02], [0.61, 0.35], [0.98, 0.35], [0.68, 0.57], [0.79, 0.98], [0.5, 0.73], [0.21, 0.98], [0.32, 0.57], [0.02, 0.35], [0.39, 0.35]],
+    heart: [[0.5, 0.94], [0.08, 0.54], [0.02, 0.38], [0.06, 0.18], [0.22, 0.08], [0.38, 0.14], [0.5, 0.31], [0.62, 0.14], [0.78, 0.08], [0.94, 0.18], [0.98, 0.38], [0.92, 0.54]],
+  };
+  return points[shape];
+}
+
 export function getChronoMaskClipPath(mask?: {
   shape: string;
   inverted?: boolean;
