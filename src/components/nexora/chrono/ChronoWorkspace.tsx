@@ -598,6 +598,7 @@ export default function ChronoWorkspace() {
     const handlePause = () => {
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
+      lastFrameTime = 0;
       draw(performance.now());
     };
     video?.addEventListener("play", handlePlay);
