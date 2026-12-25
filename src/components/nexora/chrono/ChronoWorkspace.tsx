@@ -53,6 +53,7 @@ import {
   getChronoAudioEqValues,
   getChronoMaskClipPath,
   getChronoMaskImage,
+  getChronoChromaKeyAlpha,
 } from "@/lib/chrono-render";
 import {
   decodeChronoAudio,
@@ -183,6 +184,92 @@ export default function ChronoWorkspace() {
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const previewImageRef = useRef<HTMLImageElement | null>(null);
+  const chromaPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [previewSourceRevision, setPreviewSourceRevision] = useState(0);
+  useEffect(() => {
+    const clip = selectedClip;
+    const canvas = chromaPreviewCanvasRef.current;
+    if (
+      !canvas ||
+      compareOriginal ||
+      !clip ||
+      (clip.type !== "image" && clip.type !== "video") ||
+      !clip.chromaKey?.enabled
+    ) return;
+
+    const source = clip.type === "video" ? previewVideoRef.current : previewImageRef.current;
+    if (!source) return;
+    const sourceWidth = clip.type === "video"
+      ? (source as HTMLVideoElement).videoWidth
+      : (source as HTMLImageElement).naturalWidth;
+    const sourceHeight = clip.type === "video"
+      ? (source as HTMLVideoElement).videoHeight
+      : (source as HTMLImageElement).naturalHeight;
+    if (!sourceWidth || !sourceHeight) return;
+
+    const bounds = canvas.getBoundingClientRect();
+    const pixelRatio = Math.min(1.5, window.devicePixelRatio || 1);
+    const width = Math.max(1, Math.round(bounds.width * pixelRatio));
+    const height = Math.max(1, Math.round(bounds.height * pixelRatio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+
+    let frame = 0;
+    let active = true;
+    const draw = () => {
+      if (!active) return;
+      const video = clip.type === "video" ? source as HTMLVideoElement : null;
+      if (!video || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+        context.clearRect(0, 0, width, height);
+        const scale = Math.min(width / sourceWidth, height / sourceHeight);
+        const drawWidth = sourceWidth * scale;
+        const drawHeight = sourceHeight * scale;
+        const left = (width - drawWidth) / 2;
+        const top = (height - drawHeight) / 2;
+        try {
+          context.drawImage(source, left, top, drawWidth, drawHeight);
+          const pixels = context.getImageData(0, 0, width, height);
+          const key = clip.chromaKey!;
+          for (let index = 0; index < pixels.data.length; index += 4) {
+            pixels.data[index + 3] = Math.round(
+              pixels.data[index + 3] * getChronoChromaKeyAlpha(
+                pixels.data[index], pixels.data[index + 1], pixels.data[index + 2],
+                key.color, key.tolerance, key.softness,
+              ),
+            );
+          }
+          context.putImageData(pixels, 0, 0);
+        } catch {
+          active = false;
+          context.clearRect(0, 0, width, height);
+        }
+      }
+      if (clip.type === "video" && active) frame = requestAnimationFrame(draw);
+    };
+    draw();
+
+    return () => {
+      active = false;
+      if (frame) cancelAnimationFrame(frame);
+      context.clearRect(0, 0, width, height);
+    };
+  }, [
+    selectedClip?.id,
+    selectedClip?.src,
+    selectedClip?.type,
+    selectedClip?.chromaKey?.enabled,
+    selectedClip?.chromaKey?.color,
+    selectedClip?.chromaKey?.tolerance,
+    selectedClip?.chromaKey?.softness,
+    compareOriginal,
+    previewSourceRevision,
+  ]);
+
   const previewAudioContextRef = useRef<AudioContext | null>(null);
   const previewEqNodesRef = useRef<{
     low: BiquadFilterNode;
@@ -1755,10 +1842,13 @@ export default function ChronoWorkspace() {
               </div>
             ) : selectedClip?.type === "image" ||
               (selectedClip?.type === "overlay" && Boolean(selectedClip.src)) ? (
+              <>
               <img
+                ref={previewImageRef}
                 src={selectedClip.src}
                 alt="Selected media preview"
-                className="max-h-full max-w-full rounded object-contain"
+                onLoad={() => setPreviewSourceRevision((revision) => revision + 1)}
+                className={"max-h-full max-w-full rounded object-contain " + (!compareOriginal && selectedClip.chromaKey?.enabled ? "opacity-0" : "")}
                 style={{
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
@@ -1780,19 +1870,36 @@ export default function ChronoWorkspace() {
                     : undefined,
                 }}
               />
+              {!compareOriginal && selectedClip.chromaKey?.enabled && (
+                <canvas
+                  ref={chromaPreviewCanvasRef}
+                  aria-label="Green-screen preview"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                  style={{
+                    opacity: selectedRenderState?.opacity,
+                    filter: selectedRenderState?.filter,
+                    clipPath: getChronoMaskClipPath(selectedClip.mask),
+                    maskImage: getChronoMaskImage(selectedClip.mask),
+                    WebkitMaskImage: getChronoMaskImage(selectedClip.mask),
+                    transform: "translate(" + (selectedRenderState?.x ?? 0) + "%," + (selectedRenderState?.y ?? 0) + "%) scale(" + (selectedRenderState?.scale ?? 1) + ") rotate(" + (selectedRenderState?.rotation ?? 0) + "deg)",
+                  }}
+                />
+              )}
+              </>
             ) : selectedClip?.type === "video" ? (
               <video
                 key={selectedClip.id}
                 ref={previewVideoRef}
                 src={selectedClip.src}
-                controls
+                controls={!(!compareOriginal && selectedClip.chromaKey?.enabled)}
                 onTimeUpdate={(event) => setCompareTime(event.currentTarget.currentTime)}
                 onLoadedMetadata={(event) => {
+                  setPreviewSourceRevision((revision) => revision + 1);
                   event.currentTarget.playbackRate = selectedClip.speed ?? 1;
                   const offset = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
                   event.currentTarget.currentTime = selectedClip.trim.start + offset * (selectedClip.speed ?? 1);
                 }}
-                className="max-h-full max-w-full"
+                className={"max-h-full max-w-full " + (!compareOriginal && selectedClip.chromaKey?.enabled ? "opacity-0" : "")}
                 style={{
                   opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
@@ -1814,6 +1921,21 @@ export default function ChronoWorkspace() {
                     : undefined,
                 }}
               />
+              {!compareOriginal && selectedClip.chromaKey?.enabled && (
+                <canvas
+                  ref={chromaPreviewCanvasRef}
+                  aria-label="Green-screen preview"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-contain"
+                  style={{
+                    opacity: selectedRenderState?.opacity,
+                    filter: selectedRenderState?.filter,
+                    clipPath: getChronoMaskClipPath(selectedClip.mask),
+                    maskImage: getChronoMaskImage(selectedClip.mask),
+                    WebkitMaskImage: getChronoMaskImage(selectedClip.mask),
+                    transform: "translate(" + (selectedRenderState?.x ?? 0) + "%," + (selectedRenderState?.y ?? 0) + "%) scale(" + (selectedRenderState?.scale ?? 1) + ") rotate(" + (selectedRenderState?.rotation ?? 0) + "deg)",
+                  }}
+                />
+              )}
             ) : (
               <div className="text-center text-slate-600">
                 <Film className="mx-auto mb-3 h-12 w-12" />
