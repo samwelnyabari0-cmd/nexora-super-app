@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildAuroraRenderPlan, clampFrame, compileEffectStack, createCompositionDocument,
+  buildAuroraRenderPlan, clampFrame, compileEffectLayers, compileEffectStack, createCompositionDocument,
   frameToSeconds, interpolateFrameValue, pushHistory, redoHistory, reorderEffectLayer,
   secondsToFrame, undoHistory, visualSequenceEndFrame,
   type AuroraCompositionClip, type AuroraEffectLayer,
@@ -33,6 +33,25 @@ describe("NEXORA Aurora composition core", () => {
     expect(compileEffectStack(stack)).not.toContain("saturate(1.65)");
   });
 
+  it("keeps per-layer opacity, blend mode and mask data in the compiled render plan", () => {
+    const masked = {
+      ...layer("masked-neon", "neon", 1.5),
+      opacity: 0.65,
+      blendMode: "screen" as const,
+      mask: { kind: "ellipse" as const, x: -0.2, y: 0.1, width: 1.2, height: 0.8, feather: 18, inverted: true },
+    };
+    const compiled = compileEffectLayers([masked, { ...layer("disabled", "film"), enabled: false }]);
+    expect(compiled).toHaveLength(1);
+    expect(compiled[0]).toMatchObject({
+      id: "masked-neon",
+      blendMode: "screen",
+      opacity: 0.65,
+      intensity: 1.5,
+      mask: { kind: "ellipse", x: 0, y: 0.1, width: 1, height: 0.8, feather: 18, inverted: true },
+    });
+    expect(compiled[0].filter).toContain("saturate(1.65)");
+  });
+
   it("builds the render plan from the same operations and evaluates transform keyframes", () => {
     const source = clip("video", 0, 60);
     source.operations = [
@@ -42,6 +61,8 @@ describe("NEXORA Aurora composition core", () => {
     const plan = buildAuroraRenderPlan([source], 15);
     expect(plan.clips).toHaveLength(1);
     expect(plan.clips[0].cssFilter).toContain("saturate(1.65)");
+    expect(plan.clips[0].effectLayers).toHaveLength(1);
+    expect(plan.clips[0].effectLayers[0].blendMode).toBe("normal");
     expect(plan.clips[0].cssTransform).toContain("scale(1.5)");
   });
 
