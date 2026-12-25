@@ -39,6 +39,7 @@ import {
   type ChronoProject,
   type ChronoTrack,
   type ChronoTrackType,
+  type ChronoEffectKind,
 } from "@/lib/chrono-project";
 import {
   createChronoHistory,
@@ -735,6 +736,41 @@ export default function ChronoWorkspace() {
     },
     [updateProject],
   );
+
+  const addEffectLayer = (kind: ChronoEffectKind) => {
+    if (!selectedClip) return;
+    updateClip(selectedClip.id, {
+      effectLayers: [...(selectedClip.effectLayers ?? []), {
+        id: uid(), kind, enabled: true, intensity: 0.5,
+      }],
+    });
+  };
+
+  const updateEffectLayer = (layerId: string, patch: Partial<NonNullable<ChronoClip["effectLayers"]>[number]>) => {
+    if (!selectedClip) return;
+    updateClip(selectedClip.id, {
+      effectLayers: (selectedClip.effectLayers ?? []).map((layer) => layer.id === layerId ? { ...layer, ...patch } : layer),
+    });
+  };
+
+  const moveEffectLayer = (layerId: string, direction: -1 | 1) => {
+    if (!selectedClip) return;
+    const layers = [...(selectedClip.effectLayers ?? [])];
+    const index = layers.findIndex((layer) => layer.id === layerId);
+    const next = index + direction;
+    if (index < 0 || next < 0 || next >= layers.length) return;
+    [layers[index], layers[next]] = [layers[next], layers[index]];
+    updateClip(selectedClip.id, { effectLayers: layers });
+  };
+
+  const setEffectKeyframe = (layerId: string) => {
+    const layer = selectedClip?.effectLayers?.find((item) => item.id === layerId);
+    if (!selectedClip || !layer) return;
+    const time = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
+    const keyframes = [...(layer.keyframes ?? []).filter((frame) => Math.abs(frame.time - time) > 0.001), { time, intensity: layer.intensity }]
+      .sort((a, b) => a.time - b.time);
+    updateEffectLayer(layerId, { keyframes });
+  };
 
   const importFiles = async (files: FileList | File[], audioOnly = false) => {
     if (!project || !user || busy) return;
@@ -3356,6 +3392,46 @@ export default function ChronoWorkspace() {
                     <option value="cool">Cool</option>
                   </select>
                 </label>
+                <div className="col-span-2 flex items-center gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">Effect stack · {(selectedClip.effectLayers ?? []).length}</span>
+                  <select
+                    aria-label="Add effect layer"
+                    defaultValue=""
+                    className="min-w-0 flex-1 rounded-md border border-white/15 bg-slate-950 px-2 py-1 text-xs text-white"
+                    onChange={(event) => {
+                      if (event.target.value) addEffectLayer(event.target.value as ChronoEffectKind);
+                      event.target.value = "";
+                    }}
+                  >
+                    <option value="">+ Add effect layer</option>
+                    <option value="blur">Blur</option>
+                    <option value="glow">Glow</option>
+                    <option value="grayscale">Grayscale</option>
+                    <option value="sepia">Sepia</option>
+                    <option value="brightness">Brightness</option>
+                    <option value="contrast">Contrast</option>
+                    <option value="saturate">Saturation</option>
+                  </select>
+                </div>
+                {(selectedClip.effectLayers ?? []).map((layer, index) => (
+                  <div key={layer.id} className="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] gap-1 rounded-lg border border-cyan-300/15 bg-slate-950/60 p-2">
+                    <label className="flex min-w-0 items-center gap-2 text-[10px] font-semibold capitalize text-slate-200">
+                      <input type="checkbox" checked={layer.enabled} onChange={(event) => updateEffectLayer(layer.id, { enabled: event.target.checked })} />
+                      {index + 1}. {layer.kind}
+                    </label>
+                    <div className="flex items-center gap-1">
+                      <button type="button" aria-label={`Move ${layer.kind} up`} disabled={index === 0} className="rounded border border-white/15 px-2 text-xs disabled:opacity-30" onClick={() => moveEffectLayer(layer.id, -1)}>↑</button>
+                      <button type="button" aria-label={`Move ${layer.kind} down`} disabled={index === (selectedClip.effectLayers?.length ?? 0) - 1} className="rounded border border-white/15 px-2 text-xs disabled:opacity-30" onClick={() => moveEffectLayer(layer.id, 1)}>↓</button>
+                      <button type="button" aria-label={`Remove ${layer.kind}`} className="rounded border border-rose-400/30 px-2 text-xs text-rose-300" onClick={() => updateClip(selectedClip.id, { effectLayers: (selectedClip.effectLayers ?? []).filter((item) => item.id !== layer.id) })}>×</button>
+                    </div>
+                    <label className="col-span-2 grid grid-cols-[1fr_auto] items-center gap-2 text-[10px] text-slate-300">
+                      Intensity · {Math.round(layer.intensity * 100)}%
+                      <span>{layer.keyframes?.length ?? 0} keyframes</span>
+                      <input className="col-span-2 w-full accent-cyan-400" type="range" min="0" max="1" step="0.01" value={layer.intensity} onChange={(event) => updateEffectLayer(layer.id, { intensity: Number(event.target.value) })} />
+                    </label>
+                    <button type="button" className="col-span-2 justify-self-start rounded border border-cyan-300/25 px-2 py-1 text-[10px] text-cyan-200" onClick={() => setEffectKeyframe(layer.id)}>Set intensity keyframe at playhead</button>
+                  </div>
+                ))}
                 <label>
                   Transition
                   <select
