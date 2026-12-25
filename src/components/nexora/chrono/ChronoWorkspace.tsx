@@ -844,6 +844,19 @@ export default function ChronoWorkspace() {
       }
     }
 
+    if (hasChromaKey && clip.chromaKey) {
+      const pixels = baseContext.getImageData(0, 0, width, height);
+      const key = clip.chromaKey;
+      for (let index = 0; index < pixels.data.length; index += 4) {
+        pixels.data[index + 3] = Math.round(
+          pixels.data[index + 3] * getChronoChromaKeyAlpha(
+            pixels.data[index], pixels.data[index + 1], pixels.data[index + 2],
+            key.color, key.tolerance, key.softness,
+          ),
+        );
+      }
+      baseContext.putImageData(pixels, 0, 0);
+    }
     applyMask(baseContext, clip.mask);
     context.clearRect(0, 0, width, height);
     context.filter = getChronoClipFilter({ ...clip, effectLayers: [] }, Math.max(0, playhead - clip.start));
