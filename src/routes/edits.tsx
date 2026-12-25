@@ -141,7 +141,7 @@ function EditsMiniApp() {
         const parsed = JSON.parse(raw) as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas };
         if (Array.isArray(parsed.clips)) {
           const normalized = normalizeProjectDocument({ ...parsed, clips: parsed.clips } as any);
-          const restored = await Promise.all(normalized.clips.map(async (clip) => {
+          const restored = await Promise.all((normalized.clips as Clip[]).map(async (clip) => {
             if (!clip.assetKey) return { ...clip, assetUrl: undefined };
             try { const blob = await readMedia(clip.assetKey); if (!blob) return { ...clip, assetUrl: undefined };
               const url = URL.createObjectURL(blob); assets.current[clip.id] = url; return { ...clip, assetUrl: url };
