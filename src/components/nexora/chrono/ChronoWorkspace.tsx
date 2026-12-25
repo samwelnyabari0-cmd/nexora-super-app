@@ -53,6 +53,7 @@ import {
   getChronoAudioEqValues,
   getChronoMaskClipPath,
   getChronoMaskImage,
+  getChronoOverlayShapeClipPath,
   getChronoChromaKeyAlpha,
 } from "@/lib/chrono-render";
 import {
@@ -1790,7 +1791,9 @@ export default function ChronoWorkspace() {
                   textAlign: selectedClip.textStyle?.align ?? "center",
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
-                  clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
+                  clipPath: compareOriginal
+                    ? getChronoOverlayShapeClipPath(selectedClip.shape)
+                    : getChronoMaskClipPath(selectedClip.mask) ?? getChronoOverlayShapeClipPath(selectedClip.shape),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   WebkitMaskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   transform: compareOriginal ? "none" :
@@ -1813,10 +1816,6 @@ export default function ChronoWorkspace() {
                 style={{
                   backgroundColor: selectedClip.color ?? "#22d3ee",
                   borderRadius: selectedClip.shape === "circle" ? "50%" : "0",
-                  clipPath:
-                    selectedClip.shape === "star"
-                      ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"
-                      : undefined,
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
