@@ -252,7 +252,7 @@ function EditsMiniApp() {
       const source = clips.find(clip => clip.id === selected.sourceClipId);
       setMotionVectors(source?.motionVectors ?? []);
     }
-  }, [selectedId]);
+  }, [selectedId, clips, selected]);
 
   useEffect(() => {
     const video = previewRef.current;
