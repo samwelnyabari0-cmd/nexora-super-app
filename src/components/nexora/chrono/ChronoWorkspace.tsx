@@ -1894,6 +1894,7 @@ export default function ChronoWorkspace() {
               )}
               </>
             ) : selectedClip?.type === "video" ? (
+              <>
               <video
                 key={selectedClip.id}
                 ref={previewVideoRef}
@@ -1943,6 +1944,7 @@ export default function ChronoWorkspace() {
                   }}
                 />
               )}
+              </>
             ) : (
               <div className="text-center text-slate-600">
                 <Film className="mx-auto mb-3 h-12 w-12" />
