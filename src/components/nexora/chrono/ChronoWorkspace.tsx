@@ -553,9 +553,15 @@ export default function ChronoWorkspace() {
 
     let frame = 0;
     let active = true;
-    const draw = () => {
+    let lastFrameTime = 0;
+    const draw = (timestamp = 0) => {
       if (!active) return;
       const video = clip.type === "video" ? source as HTMLVideoElement : null;
+      if (video && timestamp - lastFrameTime < 1000 / 24) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      lastFrameTime = timestamp;
       if (!video || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         context.clearRect(0, 0, width, height);
         const scale = Math.min(width / sourceWidth, height / sourceHeight);
@@ -1811,7 +1817,7 @@ export default function ChronoWorkspace() {
                     selectedClip.shape === "star"
                       ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)"
                       : undefined,
-                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
@@ -1851,7 +1857,7 @@ export default function ChronoWorkspace() {
                 onLoad={() => setPreviewSourceRevision((revision) => revision + 1)}
                 className={"max-h-full max-w-full rounded object-contain " + (!compareOriginal && selectedClip.chromaKey?.enabled ? "opacity-0" : "")}
                 style={{
-                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
@@ -1902,7 +1908,7 @@ export default function ChronoWorkspace() {
                 }}
                 className={"max-h-full max-w-full " + (!compareOriginal && selectedClip.chromaKey?.enabled ? "opacity-0" : "")}
                 style={{
-                  opacity: compareOriginal ? 1 : selectedRenderState?.opacity,
+                  opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
