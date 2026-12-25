@@ -782,12 +782,11 @@ function EditsMiniApp() {
       recorder.stop(); const blob = await done; const url = URL.createObjectURL(blob);
       const extension = mime.startsWith("video/mp4") ? "mp4" : "webm";
       const filename = `nexora-edits-render.${extension}`;
-      setRenderedBlob(blob); setRenderedName(filename);
-      saveBlobToDevice(blob, filename);
+      setRenderedBlob(blob); setRenderedName(filename); setExportReviewOpen(true);
       window.setTimeout(() => URL.revokeObjectURL(url), 5000); stream.getTracks().forEach((track) => track.stop());
       audioSources.forEach((source) => { try { source.stop(); } catch { /* already ended */ } });
       await audioContext.close();
-      toast.success(`Rendered video exported as ${extension.toUpperCase()} with timeline audio.`);
+      toast.success(`Rendered video is ready to review and save (${extension.toUpperCase()}).`);
     } catch (error) { toast.error(error instanceof Error ? error.message : "Video render failed."); }
     finally { setExporting(false); }
   };
