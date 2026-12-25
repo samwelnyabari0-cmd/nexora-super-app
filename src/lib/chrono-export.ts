@@ -219,16 +219,26 @@ export async function exportChronoVideo(
   await new Promise<void>((resolve) => {
     const draw = () => {
       context.clearRect(0, 0, canvas.width, canvas.height);
+      const localTime = Math.max(0, video.currentTime - clip.trim.start);
+      const renderState = getChronoClipRenderState(clip, localTime);
       const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
       const width = video.videoWidth * scale;
       const height = video.videoHeight * scale;
-      context.drawImage(
-        video,
-        (canvas.width - width) / 2,
-        (canvas.height - height) / 2,
-        width,
-        height,
+      context.save();
+      context.globalAlpha = renderState.opacity;
+      context.filter = renderState.filter;
+      context.translate(
+        canvas.width / 2 + (renderState.x / 100) * canvas.width,
+        canvas.height / 2 + (renderState.y / 100) * canvas.height,
       );
+      context.rotate((renderState.rotation * Math.PI) / 180);
+      context.scale(renderState.scale, renderState.scale);
+      if (clip.effects?.includes("glow")) {
+        context.shadowColor = "rgba(34,211,238,.8)";
+        context.shadowBlur = 24;
+      }
+      drawChronoMediaFrame(context, video, -width / 2, -height / 2, width, height, clip);
+      context.restore();
       if (performance.now() - started >= duration * 1000 || video.ended) {
         video.pause();
         resolve();
