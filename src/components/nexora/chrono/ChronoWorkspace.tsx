@@ -82,6 +82,7 @@ import {
 import { readChronoHandoff, saveChronoReturn, type ChronoHandoff } from "./ChronoCreatorBridge";
 import { removeChronoClips, splitChronoClipAt } from "@/lib/chrono-editing";
 import { clampChronoFrame, chronoFrameToSeconds, chronoSecondsToFrame, getChronoTimelineEndFrame } from "@/lib/chrono-timeline";
+import { applyChronoCanvasMask } from "@/lib/chrono-mask";
 
 const DEFAULT_TRACKS: ChronoTrack[] = [
   { id: "track-video", type: "video", name: "VIDEO 1", order: 0, muted: false, clips: [] },
@@ -746,48 +747,7 @@ export default function ChronoWorkspace() {
     }
 
     const applyMask = (target: CanvasRenderingContext2D, mask?: NonNullable<ChronoClip["mask"]>) => {
-      if (!mask || (mask.shape === "rectangle" && !mask.inverted)) return;
-      maskContext.clearRect(0, 0, width, height);
-      maskContext.filter = "none";
-      maskContext.globalCompositeOperation = "source-over";
-      if (mask.inverted) {
-        maskContext.fillStyle = "#fff";
-        maskContext.fillRect(0, 0, width, height);
-        maskContext.globalCompositeOperation = "destination-out";
-      }
-      maskContext.fillStyle = "#fff";
-      const feather = Math.max(0, Math.min(50, mask.feather ?? 0));
-      const blur = (Math.min(width, height) / 100) * (feather / 5);
-      if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
-      maskContext.beginPath();
-      if (mask.shape === "circle") {
-        maskContext.ellipse(width / 2, height / 2, width * 0.48, height * 0.48, 0, 0, Math.PI * 2);
-      } else if (mask.shape === "rounded") {
-        maskContext.roundRect(1, 1, width - 2, height - 2, Math.min(width, height) * 0.12);
-      } else if (mask.shape !== "rectangle") {
-        const points: Record<string, Array<[number, number]>> = {
-          diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
-          triangle: [[.5,.02],[.98,.98],[.02,.98]],
-          hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
-          pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
-          star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
-          heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
-        };
-        const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
-        maskContext.moveTo(vertices[0][0] * width, vertices[0][1] * height);
-        vertices.slice(1).forEach(([x, y]) => maskContext.lineTo(x * width, y * height));
-        maskContext.closePath();
-      } else {
-        maskContext.rect(0, 0, width, height);
-      }
-      maskContext.fill();
-      maskContext.filter = "none";
-      maskContext.globalCompositeOperation = "source-over";
-      target.save();
-      target.globalCompositeOperation = "destination-in";
-      target.drawImage(maskCanvas, 0, 0);
-      target.restore();
-      target.globalCompositeOperation = "source-over";
+      applyChronoCanvasMask(target, maskCanvas, maskContext, mask, width, height);
     };
 
     baseContext.clearRect(0, 0, width, height);
