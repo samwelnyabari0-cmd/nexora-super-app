@@ -139,8 +139,9 @@ function EditsMiniApp() {
       const raw = localStorage.getItem(STORE);
       if (raw) {
         const parsed = JSON.parse(raw) as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas };
-        if (parsed.clips?.length) {
-          const restored = await Promise.all(parsed.clips.map(async (clip) => {
+        if (Array.isArray(parsed.clips)) {
+          const normalized = normalizeProjectDocument({ ...parsed, clips: parsed.clips } as any);
+          const restored = await Promise.all(normalized.clips.map(async (clip) => {
             if (!clip.assetKey) return { ...clip, assetUrl: undefined };
             try { const blob = await readMedia(clip.assetKey); if (!blob) return { ...clip, assetUrl: undefined };
               const url = URL.createObjectURL(blob); assets.current[clip.id] = url; return { ...clip, assetUrl: url };
@@ -153,8 +154,23 @@ function EditsMiniApp() {
         if (parsed.ideas) setIdeas(parsed.ideas);
       }
     } catch { /* keep a clean starter project */ }
+    finally { projectHydrated.current = true; }
     })();
   }, []);
+
+  useEffect(() => {
+    if (!projectHydrated.current) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORE, JSON.stringify({
+          version: 2, frameRate: 30, clips: clips.map(({ assetUrl: _url, ...clip }) => clip),
+          ratio, slides, ideas, savedAt: new Date().toISOString(),
+        }));
+        setSavedAt(new Date().toLocaleTimeString());
+      } catch { toast.error("Autosave storage is full. Export or remove unused media."); }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [clips, ratio, slides, ideas]);
 
   useEffect(() => {
     const node = stageRef.current;
@@ -204,8 +220,21 @@ function EditsMiniApp() {
 
   useEffect(() => {
     if (!playing) return;
-    const timer = window.setInterval(() => setPlayhead((time) => Math.min(DURATION, time + 0.1)), 100);
-    return () => window.clearInterval(timer);
+    let frame = 0;
+    let previous = 0;
+    const tick = (now: number) => {
+      if (!previous) previous = now;
+      const delta = Math.min(0.1, Math.max(0, (now - previous) / 1000));
+      previous = now;
+      setPlayhead((time) => {
+        const next = clampPlayhead(time + delta, DURATION, 30);
+        if (next >= clampPlayhead(DURATION, DURATION, 30)) setPlaying(false);
+        return next;
+      });
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
   }, [playing, DURATION]);
 
   useEffect(() => {
@@ -631,8 +660,7 @@ function EditsMiniApp() {
       const scale = (photo.fit === "contain" ? Math.min(canvas.width / sw, canvas.height / sh) : Math.max(canvas.width / sw, canvas.height / sh)) * (photo.scale ?? 1);
       ctx.fillStyle = "#05040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.save();
-      const photoEffect = photo.effect === "mono" ? "grayscale(1)" : photo.effect === "sepia" ? "sepia(1)" : photo.effect === "blur" ? "blur(5px)" : photo.effect === "vivid" ? "saturate(1.7) contrast(1.08)" : photo.effect === "glow" ? "brightness(1.12) saturate(1.25)" : photo.effect === "vintage" ? "sepia(.35) contrast(1.12) saturate(.82)" : photo.effect === "cool" ? "hue-rotate(12deg) saturate(1.12)" : photo.effect === "warm" ? "sepia(.2) saturate(1.25)" : photo.effect === "dream" ? "brightness(1.08) saturate(1.2) blur(.4px)" : "";
-      ctx.filter = "brightness(" + (photo.brightness ?? 1) + ") contrast(" + (photo.contrast ?? 1) + ") saturate(" + (photo.saturation ?? 1) + ") sepia(" + (Math.max(0, photo.temperature ?? 0) / 100) + ") hue-rotate(" + (photo.tint ?? 0) + "deg) " + photoEffect;
+      ctx.filter = getClipFilter(photo);
       ctx.translate(canvas.width / 2, canvas.height / 2);
       ctx.rotate((photo.rotation ?? 0) * Math.PI / 180);
       if (photo.mask === "circle") { ctx.beginPath(); ctx.arc(0, 0, Math.min(canvas.width, canvas.height) * .48, 0, Math.PI * 2); ctx.clip(); }
@@ -734,9 +762,12 @@ function EditsMiniApp() {
           const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
           const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
           ctx.save(); ctx.fillStyle = "#05040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          const effect = clip?.effect ?? "none";
-          const effectFilter = effect === "mono" ? " grayscale(1)" : effect === "sepia" ? " sepia(1)" : effect === "blur" ? " blur(5px)" : effect === "vivid" ? " saturate(1.7) contrast(1.08)" : effect === "glow" ? " brightness(1.12) saturate(1.25)" : effect === "vintage" ? " sepia(.35) contrast(1.12) saturate(.82)" : effect === "cool" ? " hue-rotate(12deg) saturate(1.12)" : effect === "warm" ? " sepia(.2) saturate(1.25)" : effect === "dream" ? " brightness(1.08) saturate(1.2) blur(.4px)" : "";
-          ctx.filter = "brightness(" + (Math.max(0, (fx?.brightness ?? 1) * (clip?.brightness ?? 1))) + ") contrast(" + ((fx?.contrast ?? 1) * (clip?.contrast ?? 1)) + ") saturate(" + ((fx?.saturation ?? 1) * (clip?.saturation ?? 1)) + ") sepia(" + (Math.max(0,clip?.temperature??0)/100) + ") hue-rotate(" + (clip?.tint??0) + "deg)" + effectFilter;
+          ctx.filter = getClipFilter({
+            ...clip,
+            brightness: (fx?.brightness ?? 1) * (clip?.brightness ?? 1),
+            contrast: (fx?.contrast ?? 1) * (clip?.contrast ?? 1),
+            saturation: (fx?.saturation ?? 1) * (clip?.saturation ?? 1),
+          });
           const source = clip ? sources.get(clip.id) : undefined;
           if (source) {
             const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
