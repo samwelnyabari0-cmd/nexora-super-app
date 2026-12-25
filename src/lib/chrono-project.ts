@@ -37,6 +37,9 @@ export type ChronoEffectLayer = {
   kind: ChronoEffectKind;
   enabled: boolean;
   intensity: number;
+  /** Opacity and blend mode are applied independently for this effect pass. */
+  opacity?: number;
+  blendMode?: ChronoBlendMode;
   keyframes?: Array<{ time: number; intensity: number }>;
   mask?: ChronoMask;
 };
@@ -328,6 +331,12 @@ export function decodeChronoProject(serialized: string): ChronoProject {
           }
           if (typeof layer.enabled !== "boolean" || !Number.isFinite(layer.intensity) || layer.intensity < 0 || layer.intensity > 1) {
             throw new Error("Chrono effect layer intensity is invalid.");
+          }
+          if (layer.opacity !== undefined && (!Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1)) {
+            throw new Error("Chrono effect layer opacity is invalid.");
+          }
+          if (layer.blendMode !== undefined && !BLEND_MODES.has(layer.blendMode)) {
+            throw new Error("Chrono effect layer blend mode is invalid.");
           }
           if (layer.keyframes) {
             for (const keyframe of layer.keyframes) {
