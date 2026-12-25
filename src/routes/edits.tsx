@@ -12,6 +12,7 @@ import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
 import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
 import { clampPlayhead, getClipFilter, normalizeProjectDocument } from "@/lib/aurora-edit-engine";
+import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, type MotionVector } from "@/lib/aurora-motion";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -36,6 +37,7 @@ type Clip = {
   transition?: "none" | "fade" | "flash";
   frame?: "none" | "neon" | "gold" | "film" | "polaroid";
   fit?: "cover" | "contain";
+  motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number;
 };
 type Slide = { id: string; title: string; note: string };
 
@@ -88,7 +90,7 @@ function EditsMiniApp() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [cameraStatus, setCameraStatus] = useState("Camera is off");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "mask" | "caption" | "audio" | "fx" | "presets" | "decorations">("transform");
+  const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "mask" | "caption" | "audio" | "fx" | "presets" | "decorations" | "motion">("transform");
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [secondaryOpen, setSecondaryOpen] = useState(false);
   const [guides, setGuides] = useState(true);
@@ -109,6 +111,8 @@ function EditsMiniApp() {
   const [exporting, setExporting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [analysisNote, setAnalysisNote] = useState<string | null>(null);
+  const [motionVectors, setMotionVectors] = useState<MotionVector[]>([]);
+  const [motionAnalyzedAt, setMotionAnalyzedAt] = useState<string | null>(null);
   const runAiTask = useServerFn(aiTask);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
