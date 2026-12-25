@@ -710,6 +710,165 @@ export default function ChronoWorkspace() {
     ? getChronoClipFilter({ ...selectedClip, effectLayers: [] }, Math.max(0, playhead - selectedClip.start))
     : "none";
 
+  const overlayEffectPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const clip = selectedClip;
+    const canvas = overlayEffectPreviewCanvasRef.current;
+    if (!canvas || compareOriginal || !clip || !(clip.type === "text" || (clip.type === "overlay" && clip.shape))) return;
+    const hasChromaKey = Boolean(clip.chromaKey?.enabled);
+    const layers = getChronoPreviewEffectLayers(clip, Math.max(0, playhead - clip.start));
+    if (!hasChromaKey && layers.length === 0) {
+      canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+
+    const bounds = canvas.getBoundingClientRect();
+    const ratio = Math.min(1.5, window.devicePixelRatio || 1);
+    const width = Math.max(1, Math.round(bounds.width * ratio));
+    const height = Math.max(1, Math.round(bounds.height * ratio));
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const context = canvas.getContext("2d", { willReadFrequently: hasChromaKey });
+    if (!context) return;
+    const baseCanvas = document.createElement("canvas");
+    const baseContext = baseCanvas.getContext("2d", { willReadFrequently: hasChromaKey });
+    const layerCanvas = document.createElement("canvas");
+    const layerContext = layerCanvas.getContext("2d");
+    const maskCanvas = document.createElement("canvas");
+    const maskContext = maskCanvas.getContext("2d");
+    if (!baseContext || !layerContext || !maskContext) return;
+    for (const target of [baseCanvas, layerCanvas, maskCanvas]) {
+      target.width = width;
+      target.height = height;
+    }
+
+    const applyMask = (target: CanvasRenderingContext2D, mask?: NonNullable<ChronoClip["mask"]>) => {
+      if (!mask || (mask.shape === "rectangle" && !mask.inverted)) return;
+      maskContext.clearRect(0, 0, width, height);
+      maskContext.filter = "none";
+      maskContext.globalCompositeOperation = "source-over";
+      if (mask.inverted) {
+        maskContext.fillStyle = "#fff";
+        maskContext.fillRect(0, 0, width, height);
+        maskContext.globalCompositeOperation = "destination-out";
+      }
+      maskContext.fillStyle = "#fff";
+      const feather = Math.max(0, Math.min(50, mask.feather ?? 0));
+      const blur = (Math.min(width, height) / 100) * (feather / 5);
+      if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
+      maskContext.beginPath();
+      if (mask.shape === "circle") {
+        maskContext.ellipse(width / 2, height / 2, width * 0.48, height * 0.48, 0, 0, Math.PI * 2);
+      } else if (mask.shape === "rounded") {
+        maskContext.roundRect(1, 1, width - 2, height - 2, Math.min(width, height) * 0.12);
+      } else if (mask.shape !== "rectangle") {
+        const points: Record<string, Array<[number, number]>> = {
+          diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
+          triangle: [[.5,.02],[.98,.98],[.02,.98]],
+          hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
+          pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
+          star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
+          heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
+        };
+        const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
+        maskContext.moveTo(vertices[0][0] * width, vertices[0][1] * height);
+        vertices.slice(1).forEach(([x, y]) => maskContext.lineTo(x * width, y * height));
+        maskContext.closePath();
+      } else {
+        maskContext.rect(0, 0, width, height);
+      }
+      maskContext.fill();
+      maskContext.filter = "none";
+      maskContext.globalCompositeOperation = "source-over";
+      target.save();
+      target.globalCompositeOperation = "destination-in";
+      target.drawImage(maskCanvas, 0, 0);
+      target.restore();
+      target.globalCompositeOperation = "source-over";
+    };
+
+    baseContext.clearRect(0, 0, width, height);
+    baseContext.filter = "none";
+    baseContext.globalCompositeOperation = "source-over";
+    if (clip.type === "text" && clip.text) {
+      const style = clip.textStyle;
+      const fontSize = Math.max(1, Math.round((style?.fontSize ?? 28) * (height / 420)));
+      const lines = clip.text.split(/\\r?\\n/).slice(0, 8);
+      const lineHeight = fontSize * 1.2;
+      const paddingX = fontSize * 0.45;
+      const paddingY = fontSize * 0.25;
+      const maxWidth = Math.max(1, Math.round(width * 0.86));
+      baseContext.font = "bold " + fontSize + "px system-ui, sans-serif";
+      baseContext.textAlign = style?.align ?? "center";
+      baseContext.textBaseline = "middle";
+      const measuredWidth = Math.min(maxWidth, Math.max(...lines.map((line) => baseContext.measureText(line).width), 0));
+      const boxWidth = Math.min(maxWidth, measuredWidth + paddingX * 2);
+      const boxX = baseContext.textAlign === "left" ? 0 : baseContext.textAlign === "right" ? width - boxWidth : (width - boxWidth) / 2;
+      const boxHeight = lines.length * lineHeight + paddingY * 2;
+      if (style?.background && style.background !== "transparent") {
+        baseContext.fillStyle = style.background;
+        baseContext.fillRect(boxX, (height - boxHeight) / 2, boxWidth, boxHeight);
+      }
+      baseContext.fillStyle = style?.color ?? clip.color ?? "#ffffff";
+      baseContext.shadowColor = "rgba(0,0,0,.8)";
+      baseContext.shadowBlur = 12 * ratio;
+      const textX = baseContext.textAlign === "left" ? paddingX : baseContext.textAlign === "right" ? width - paddingX : width / 2;
+      lines.forEach((line, index) => baseContext.fillText(line, textX, height / 2 - boxHeight / 2 + paddingY + lineHeight / 2 + index * lineHeight, maxWidth - paddingX * 2));
+      baseContext.shadowBlur = 0;
+    } else if (clip.type === "overlay" && clip.shape) {
+      const size = Math.max(1, Math.round(Math.min(width, height) * 0.24));
+      const left = (width - size) / 2;
+      const top = (height - size) / 2;
+      baseContext.fillStyle = clip.color ?? "#22d3ee";
+      if (clip.shape === "circle") {
+        baseContext.beginPath();
+        baseContext.arc(width / 2, height / 2, size / 2, 0, Math.PI * 2);
+        baseContext.fill();
+      } else if (clip.shape === "star") {
+        baseContext.beginPath();
+        for (let point = 0; point < 10; point += 1) {
+          const radius = point % 2 === 0 ? size / 2 : size / 4;
+          const angle = (Math.PI / 5) * point - Math.PI / 2;
+          const x = width / 2 + Math.cos(angle) * radius;
+          const y = height / 2 + Math.sin(angle) * radius;
+          if (point === 0) baseContext.moveTo(x, y);
+          else baseContext.lineTo(x, y);
+        }
+        baseContext.closePath();
+        baseContext.fill();
+      } else {
+        baseContext.fillRect(left, top, size, size);
+      }
+    }
+
+    applyMask(baseContext, clip.mask);
+    context.clearRect(0, 0, width, height);
+    context.filter = getChronoClipFilter({ ...clip, effectLayers: [] }, Math.max(0, playhead - clip.start));
+    context.globalCompositeOperation = "source-over";
+    context.drawImage(baseCanvas, 0, 0);
+    context.filter = "none";
+    for (const layer of layers) {
+      layerContext.clearRect(0, 0, width, height);
+      layerContext.filter = "none";
+      layerContext.globalCompositeOperation = "source-over";
+      layerContext.drawImage(baseCanvas, 0, 0);
+      applyMask(layerContext, layer.mask);
+      context.filter = layer.filter;
+      context.drawImage(layerCanvas, 0, 0);
+      context.filter = "none";
+    }
+    baseCanvas.width = baseCanvas.height = 1;
+    layerCanvas.width = layerCanvas.height = 1;
+    maskCanvas.width = maskCanvas.height = 1;
+    return () => {
+      context.clearRect(0, 0, width, height);
+    };
+  }, [selectedClip, selectedClip?.effectLayers, selectedClip?.mask, compareOriginal, playhead]);
+
+
   useEffect(() => {
     if (selectedClip && (selectedClip.type === "image" || selectedClip.type === "video")) {
       setDockTab("clip");
@@ -1921,7 +2080,7 @@ export default function ChronoWorkspace() {
                   background: selectedClip.textStyle?.background ?? "rgba(0,0,0,0.2)",
                   fontSize: (selectedClip.textStyle?.fontSize ?? 28) + "px",
                   textAlign: selectedClip.textStyle?.align ?? "center",
-                  opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
+                  opacity: !compareOriginal && (selectedClip.chromaKey?.enabled || selectedClip.effectLayers?.some((layer) => layer.enabled)) ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal
@@ -1943,13 +2102,21 @@ export default function ChronoWorkspace() {
               >
                 {selectedClip.text}
               </div>
+              {!compareOriginal && (selectedClip.chromaKey?.enabled || selectedClip.effectLayers?.some((layer) => layer.enabled)) && (
+                <canvas
+                  ref={overlayEffectPreviewCanvasRef}
+                  aria-label="Processed text effect preview"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  style={{ opacity: selectedRenderState?.opacity, mixBlendMode: selectedClip.blendMode ?? "source-over", filter: "none", transform: "translate(" + (selectedRenderState?.x ?? 0) + "%," + (selectedRenderState?.y ?? 0) + "%) scale(" + (selectedRenderState?.scale ?? 1) + ") rotate(" + (selectedRenderState?.rotation ?? 0) + "deg)" }}
+                />
+              )}
             ) : selectedClip?.type === "overlay" && selectedClip.shape ? (
               <div
                 className="h-40 w-40"
                 style={{
                   backgroundColor: selectedClip.color ?? "#22d3ee",
                   borderRadius: selectedClip.shape === "circle" ? "50%" : "0",
-                  opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
+                  opacity: !compareOriginal && (selectedClip.chromaKey?.enabled || selectedClip.effectLayers?.some((layer) => layer.enabled)) ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
@@ -1967,6 +2134,14 @@ export default function ChronoWorkspace() {
                     "deg)",
                 }}
               />
+              {!compareOriginal && (selectedClip.chromaKey?.enabled || selectedClip.effectLayers?.some((layer) => layer.enabled)) && (
+                <canvas
+                  ref={overlayEffectPreviewCanvasRef}
+                  aria-label="Processed shape effect preview"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  style={{ opacity: selectedRenderState?.opacity, mixBlendMode: selectedClip.blendMode ?? "source-over", filter: "none", transform: "translate(" + (selectedRenderState?.x ?? 0) + "%," + (selectedRenderState?.y ?? 0) + "%) scale(" + (selectedRenderState?.scale ?? 1) + ") rotate(" + (selectedRenderState?.rotation ?? 0) + "deg)" }}
+                />
+              )}
             ) : selectedClip?.type === "audio" ? (
               <div className="text-center text-cyan-200">
                 <AudioLines className="mx-auto mb-2 h-10 w-10" />
