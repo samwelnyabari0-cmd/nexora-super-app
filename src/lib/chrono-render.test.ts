@@ -133,6 +133,23 @@ describe("Chrono render metadata", () => {
     expect(result[0].filter).toBe("blur(6px)");
     expect(result[0].mask).toEqual({ shape: "star", feather: 8, inverted: true });
     expect(result[1].mask).toEqual({ shape: "circle", feather: 4 });
+    expect(result[0].opacity).toBe(1);
+    expect(result[0].blendMode).toBe("source-over");
+  });
+
+  it("preserves per-layer opacity and blend mode for preview compositing", () => {
+    const result = getChronoPreviewEffectLayers({
+      ...clip(),
+      effectLayers: [{
+        id: "screen-glow",
+        kind: "glow",
+        enabled: true,
+        intensity: 0.7,
+        opacity: 0.42,
+        blendMode: "screen",
+      }],
+    });
+    expect(result[0]).toMatchObject({ opacity: 0.42, blendMode: "screen" });
   });
 
   it("creates an independent effect filter at the animated layer intensity", () => {
