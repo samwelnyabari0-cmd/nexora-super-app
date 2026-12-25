@@ -2086,6 +2086,7 @@ export default function ChronoWorkspace() {
               </div>
             )}
             {selectedClip?.type === "text" ? (
+              <>
               <div
                 className="max-w-full rounded px-5 py-3 font-black text-white"
                 style={{
@@ -2123,7 +2124,9 @@ export default function ChronoWorkspace() {
                   style={{ opacity: selectedRenderState?.opacity, mixBlendMode: selectedClip.blendMode ?? "source-over", filter: "none", transform: "translate(" + (selectedRenderState?.x ?? 0) + "%," + (selectedRenderState?.y ?? 0) + "%) scale(" + (selectedRenderState?.scale ?? 1) + ") rotate(" + (selectedRenderState?.rotation ?? 0) + "deg)" }}
                 />
               )}
+              </>
             ) : selectedClip?.type === "overlay" && selectedClip.shape ? (
+              <>
               <div
                 className="h-40 w-40"
                 style={{
@@ -2155,6 +2158,7 @@ export default function ChronoWorkspace() {
                   style={{ opacity: selectedRenderState?.opacity, mixBlendMode: selectedClip.blendMode ?? "source-over", filter: "none", transform: "translate(" + (selectedRenderState?.x ?? 0) + "%," + (selectedRenderState?.y ?? 0) + "%) scale(" + (selectedRenderState?.scale ?? 1) + ") rotate(" + (selectedRenderState?.rotation ?? 0) + "deg)" }}
                 />
               )}
+              </>
             ) : selectedClip?.type === "audio" ? (
               <div className="text-center text-cyan-200">
                 <AudioLines className="mx-auto mb-2 h-10 w-10" />
