@@ -30,6 +30,16 @@ export type ChronoMask = {
   feather: number;
   inverted: boolean;
 };
+
+export type ChronoEffectKind = "blur" | "glow" | "grayscale" | "sepia" | "brightness" | "contrast" | "saturate";
+export type ChronoEffectLayer = {
+  id: string;
+  kind: ChronoEffectKind;
+  enabled: boolean;
+  intensity: number;
+  keyframes?: Array<{ time: number; intensity: number }>;
+  mask?: ChronoMask;
+};
 export type ChronoChromaKey = {
   enabled: boolean;
   color: string;
@@ -64,6 +74,7 @@ export type ChronoClip = {
   speed?: number;
   text?: string;
   effects?: string[];
+  effectLayers?: ChronoEffectLayer[];
   blendMode?: ChronoBlendMode;
   transform?: ChronoTransform;
   adjustments?: ChronoAdjustments;
@@ -303,6 +314,33 @@ export function decodeChronoProject(serialized: string): ChronoProject {
         throw new Error("Chrono clip trim end cannot precede its start.");
       if (typeof clip.src !== "string" || typeof clip.filter !== "string") {
         throw new Error("Chrono clip media fields are invalid.");
+      }
+      if (clip.effectLayers !== undefined) {
+        if (!Array.isArray(clip.effectLayers)) throw new Error("Chrono effect stack is invalid.");
+        const effectIds = new Set<string>();
+        for (const layer of clip.effectLayers) {
+          if (!layer || typeof layer.id !== "string" || !layer.id || effectIds.has(layer.id)) {
+            throw new Error("Chrono effect layer ID is invalid or duplicated.");
+          }
+          effectIds.add(layer.id);
+          if (!["blur", "glow", "grayscale", "sepia", "brightness", "contrast", "saturate"].includes(layer.kind)) {
+            throw new Error("Chrono effect layer kind is invalid.");
+          }
+          if (typeof layer.enabled !== "boolean" || !Number.isFinite(layer.intensity) || layer.intensity < 0 || layer.intensity > 1) {
+            throw new Error("Chrono effect layer intensity is invalid.");
+          }
+          if (layer.keyframes) {
+            for (const keyframe of layer.keyframes) {
+              assertFiniteNonNegative(keyframe.time, "effect keyframe time");
+              if (keyframe.time > clip.duration || !Number.isFinite(keyframe.intensity) || keyframe.intensity < 0 || keyframe.intensity > 1) {
+                throw new Error("Chrono effect keyframe is invalid.");
+              }
+            }
+          }
+          if (layer.mask && (!["rectangle", "rounded", "circle", "diamond", "triangle", "hexagon", "pentagon", "star", "heart"].includes(layer.mask.shape) || !Number.isFinite(layer.mask.feather) || layer.mask.feather < 0 || layer.mask.feather > 50 || typeof layer.mask.inverted !== "boolean")) {
+            throw new Error("Chrono effect layer mask is invalid.");
+          }
+        }
       }
       if (clip.blendMode !== undefined && !BLEND_MODES.has(clip.blendMode)) {
         throw new Error("Chrono clip blend mode is invalid.");
