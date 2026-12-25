@@ -356,6 +356,30 @@ export async function exportChronoTimeline(
     { gain: GainNode; low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode }
   >();
   const images = new Map<string, HTMLImageElement>();
+  const overlayLayers = new Map<
+    string,
+    { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D }
+  >();
+  const getOverlayLayer = (clipId: string, width: number, height: number) => {
+    let layer = overlayLayers.get(clipId);
+    if (!layer) {
+      const canvas = document.createElement("canvas");
+      const layerContext = canvas.getContext("2d");
+      if (!layerContext) throw new Error("Canvas overlay processing is not supported.");
+      layer = { canvas, context: layerContext };
+      overlayLayers.set(clipId, layer);
+    }
+    if (layer.canvas.width !== width) layer.canvas.width = width;
+    if (layer.canvas.height !== height) layer.canvas.height = height;
+    layer.context.setTransform(1, 0, 0, 1, 0, 0);
+    layer.context.clearRect(0, 0, width, height);
+    layer.context.globalAlpha = 1;
+    layer.context.globalCompositeOperation = "source-over";
+    layer.context.filter = "none";
+    layer.context.shadowBlur = 0;
+    layer.context.shadowColor = "transparent";
+    return layer;
+  };
 
   try {
     const loadTasks = clips.map(async ({ clip, track }) => {
@@ -531,11 +555,7 @@ export async function exportChronoTimeline(
           } else if (clip.type === "overlay" && clip.shape) {
             const renderState = getChronoClipRenderState(clip, localTime);
             const size = Math.max(1, Math.round(Math.min(canvas.width, canvas.height) * 0.24));
-            const layer = document.createElement("canvas");
-            layer.width = size;
-            layer.height = size;
-            const layerContext = layer.getContext("2d");
-            if (!layerContext) throw new Error("Canvas overlay processing is not supported.");
+            const { canvas: layer, context: layerContext } = getOverlayLayer(clip.id, size, size);
             layerContext.fillStyle = clip.color ?? "#22d3ee";
             if (clip.shape === "circle") {
               layerContext.beginPath();
@@ -576,11 +596,8 @@ export async function exportChronoTimeline(
             const lineHeight = fontSize * 1.2;
             const paddingX = fontSize * 0.45;
             const paddingY = fontSize * 0.25;
-            const layer = document.createElement("canvas");
-            layer.width = maxWidth;
-            layer.height = Math.max(1, Math.ceil(lines.length * lineHeight + paddingY * 2));
-            const layerContext = layer.getContext("2d");
-            if (!layerContext) throw new Error("Canvas text processing is not supported.");
+            const layerHeight = Math.max(1, Math.ceil(lines.length * lineHeight + paddingY * 2));
+            const { canvas: layer, context: layerContext } = getOverlayLayer(clip.id, maxWidth, layerHeight);
             layerContext.font = "bold " + fontSize + "px system-ui, sans-serif";
             layerContext.textAlign = style?.align ?? "center";
             layerContext.textBaseline = "middle";
