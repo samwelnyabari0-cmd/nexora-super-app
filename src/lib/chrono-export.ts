@@ -496,6 +496,7 @@ export async function exportChronoTimeline(
                 const height = element.videoHeight * scale;
                 context.save();
                 context.globalAlpha = renderState.opacity;
+                context.globalCompositeOperation = clip.blendMode ?? "source-over";
                 context.filter = renderState.filter;
                 context.translate(
                   canvas.width / 2 + (renderState.x / 100) * canvas.width,
@@ -539,6 +540,7 @@ export async function exportChronoTimeline(
             const height = image.naturalHeight * scale;
             context.save();
             context.globalAlpha = renderState.opacity;
+            context.globalCompositeOperation = clip.blendMode ?? "source-over";
             context.filter = renderState.filter;
             context.translate(
               canvas.width / 2 + (renderState.x / 100) * canvas.width,
@@ -578,6 +580,7 @@ export async function exportChronoTimeline(
             }
             context.save();
             context.globalAlpha = renderState.opacity;
+            context.globalCompositeOperation = clip.blendMode ?? "source-over";
             context.filter = renderState.filter;
             context.translate(
               canvas.width / 2 + (renderState.x / 100) * canvas.width,
@@ -635,6 +638,7 @@ export async function exportChronoTimeline(
             });
             context.save();
             context.globalAlpha = renderState.opacity;
+            context.globalCompositeOperation = clip.blendMode ?? "source-over";
             context.filter = renderState.filter;
             context.translate(
               canvas.width / 2 + (renderState.x / 100) * canvas.width,

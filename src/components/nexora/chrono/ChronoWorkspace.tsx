@@ -1805,6 +1805,7 @@ export default function ChronoWorkspace() {
                   fontSize: (selectedClip.textStyle?.fontSize ?? 28) + "px",
                   textAlign: selectedClip.textStyle?.align ?? "center",
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
+                  mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal
                     ? getChronoOverlayShapeClipPath(selectedClip.shape)
@@ -1832,6 +1833,7 @@ export default function ChronoWorkspace() {
                   backgroundColor: selectedClip.color ?? "#22d3ee",
                   borderRadius: selectedClip.shape === "circle" ? "50%" : "0",
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
+                  mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
@@ -1872,6 +1874,7 @@ export default function ChronoWorkspace() {
                 className={"max-h-full max-w-full rounded object-contain " + (!compareOriginal && selectedClip.chromaKey?.enabled ? "opacity-0" : "")}
                 style={{
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
+                  mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
@@ -1898,6 +1901,7 @@ export default function ChronoWorkspace() {
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain"
                   style={{
                     opacity: selectedRenderState?.opacity,
+                    mixBlendMode: selectedClip.blendMode ?? "source-over",
                     filter: selectedRenderState?.filter,
                     clipPath: getChronoMaskClipPath(selectedClip.mask),
                     maskImage: getChronoMaskImage(selectedClip.mask),
@@ -1924,6 +1928,7 @@ export default function ChronoWorkspace() {
                 className={"max-h-full max-w-full " + (!compareOriginal && selectedClip.chromaKey?.enabled ? "opacity-0" : "")}
                 style={{
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
+                  mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
                   filter: compareOriginal ? "none" : selectedRenderState?.filter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
@@ -1950,6 +1955,7 @@ export default function ChronoWorkspace() {
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain"
                   style={{
                     opacity: selectedRenderState?.opacity,
+                    mixBlendMode: selectedClip.blendMode ?? "source-over",
                     filter: selectedRenderState?.filter,
                     clipPath: getChronoMaskClipPath(selectedClip.mask),
                     maskImage: getChronoMaskImage(selectedClip.mask),
@@ -2905,6 +2911,31 @@ export default function ChronoWorkspace() {
                   <option value="blur">Soft blur</option>
                   <option value="audio-fade-in">Audio fade in</option>
                   <option value="audio-fade-out">Audio fade out</option>
+                </select>
+              </label>
+              <label className="block text-[10px] text-slate-400">
+                Blend mode
+                <select
+                  value={selectedClip.blendMode ?? "source-over"}
+                  onChange={(event) =>
+                    updateClip(selectedClip.id, {
+                      blendMode: event.target.value as NonNullable<typeof selectedClip.blendMode>,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-white/10 bg-[#070a10] px-2 py-2 text-xs text-white"
+                >
+                  <option value="source-over">Normal</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="screen">Screen</option>
+                  <option value="overlay">Overlay</option>
+                  <option value="darken">Darken</option>
+                  <option value="lighten">Lighten</option>
+                  <option value="color-dodge">Color dodge</option>
+                  <option value="color-burn">Color burn</option>
+                  <option value="hard-light">Hard light</option>
+                  <option value="soft-light">Soft light</option>
+                  <option value="difference">Difference</option>
+                  <option value="exclusion">Exclusion</option>
                 </select>
               </label>
               {selectedClip.type === "audio" && (

@@ -2,6 +2,7 @@ export const CHRONO_PROJECT_SCHEMA_VERSION = 1 as const;
 
 export type ChronoMediaType = "image" | "video" | "audio" | "text" | "overlay";
 export type ChronoTrackType = "video" | "audio" | "overlay" | "text";
+export type ChronoBlendMode = "source-over" | "multiply" | "screen" | "overlay" | "darken" | "lighten" | "color-dodge" | "color-burn" | "hard-light" | "soft-light" | "difference" | "exclusion";
 
 export type ChronoTransform = {
   scale: number;
@@ -63,6 +64,7 @@ export type ChronoClip = {
   speed?: number;
   text?: string;
   effects?: string[];
+  blendMode?: ChronoBlendMode;
   transform?: ChronoTransform;
   adjustments?: ChronoAdjustments;
   filterIntensity?: number;
@@ -109,6 +111,7 @@ export type CreateChronoProjectInput = {
 
 const MEDIA_TYPES = new Set<ChronoMediaType>(["image", "video", "audio", "text", "overlay"]);
 const TRACK_TYPES = new Set<ChronoTrackType>(["video", "audio", "overlay", "text"]);
+const BLEND_MODES = new Set<ChronoBlendMode>(["source-over", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -300,6 +303,9 @@ export function decodeChronoProject(serialized: string): ChronoProject {
         throw new Error("Chrono clip trim end cannot precede its start.");
       if (typeof clip.src !== "string" || typeof clip.filter !== "string") {
         throw new Error("Chrono clip media fields are invalid.");
+      }
+      if (clip.blendMode !== undefined && !BLEND_MODES.has(clip.blendMode)) {
+        throw new Error("Chrono clip blend mode is invalid.");
       }
       if (clip.opacity !== undefined) {
         assertFiniteNonNegative(clip.opacity, "clip opacity");
