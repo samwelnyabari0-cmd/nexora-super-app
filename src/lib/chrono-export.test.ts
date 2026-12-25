@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getChronoOverlayFrameBounds, supportedChronoVideoType } from "./chrono-export";
+import { getChronoOverlayFrameBounds, getChronoTimelineExportDuration, supportedChronoVideoType } from "./chrono-export";
+import type { ChronoClip, ChronoTrack } from "./chrono-project";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -94,5 +95,51 @@ describe("saving Chrono exports to the device", () => {
 
     const { saveChronoExportToDevice } = await import("./chrono-export");
     await expect(saveChronoExportToDevice(imageResult, "edited-photo")).rejects.toBe(cancelled);
+  });
+});
+
+function timelineClip(id: string, type: ChronoClip["type"], start: number, duration: number): ChronoClip {
+  return {
+    id,
+    type,
+    src: "",
+    start,
+    duration,
+    trim: { start: 0, end: duration },
+    filter: "original",
+    opacity: 1,
+  };
+}
+
+function timelineTrack(type: ChronoTrack["type"], clips: ChronoClip[]): ChronoTrack {
+  return { id: type, type, name: type, order: 0, muted: false, clips };
+}
+
+describe("Chrono timeline export duration", () => {
+  it("stops at the final visual frame when audio or captions extend further", () => {
+    const project = {
+      frameRate: 30 as const,
+      tracks: [
+        timelineTrack("video", [
+          timelineClip("video-1", "video", 0, 12),
+          timelineClip("video-2", "video", 12, 4.5),
+        ]),
+        timelineTrack("audio", [timelineClip("audio-1", "audio", 0, 90)]),
+        timelineTrack("text", [timelineClip("caption-1", "text", 2, 40)]),
+      ],
+    };
+    expect(getChronoTimelineExportDuration(project)).toBeCloseTo(16.5);
+  });
+
+  it("uses audio duration for audio-only projects", () => {
+    const project = {
+      frameRate: 24 as const,
+      tracks: [timelineTrack("audio", [timelineClip("audio-1", "audio", 1, 18)])],
+    };
+    expect(getChronoTimelineExportDuration(project)).toBe(19);
+  });
+
+  it("returns zero for an empty project", () => {
+    expect(getChronoTimelineExportDuration({ frameRate: 30, tracks: [] })).toBe(0);
   });
 });

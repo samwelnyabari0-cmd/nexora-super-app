@@ -1,5 +1,6 @@
 import type { ChronoClip, ChronoProject } from "./chrono-project";
 import { applyChronoCanvasMask } from "./chrono-mask";
+import { chronoFrameToSeconds, getChronoTimelineEndFrame } from "./chrono-timeline";
 import {
   getChronoAudioGain,
   getChronoClipRenderState,
@@ -19,6 +20,16 @@ export type ChronoExportResult = {
   mimeType: string;
   extension: "jpg" | "png" | "webm";
 };
+
+/** Export duration follows the same frame-accurate visual boundary as editor playback. */
+export function getChronoTimelineExportDuration(
+  project: Pick<ChronoProject, "tracks" | "frameRate">,
+): number {
+  return chronoFrameToSeconds(
+    getChronoTimelineEndFrame(project.tracks, project.frameRate),
+    project.frameRate,
+  );
+}
 
 export function supportedChronoVideoType(): string | null {
   if (typeof MediaRecorder === "undefined") return null;
@@ -333,10 +344,8 @@ export async function exportChronoTimeline(
   if (!mimeType) throw new Error("This browser does not support WebM video export.");
   const clips = project.tracks.flatMap((track) => track.clips.map((clip) => ({ track, clip })));
   if (!clips.length) throw new Error("Add media to the timeline before exporting.");
-  const duration = Math.max(
-    project.duration,
-    ...clips.map(({ clip }) => clip.start + clip.duration),
-  );
+  const duration = getChronoTimelineExportDuration(project);
+  if (duration <= 0) throw new Error("Add a visual or audio clip with duration before exporting.");
   const canvas = document.createElement("canvas");
   canvas.width = project.width;
   canvas.height = project.height;
