@@ -37,6 +37,8 @@ export function getChronoPreviewEffectLayers(clip: ChronoClip, localTime = 0) {
       id: layer.id,
       filter: getChronoEffectLayerFilter(layer, localTime),
       mask: getChronoEffectLayerMask(layer, clip.mask),
+      opacity: Math.max(0, Math.min(1, layer.opacity ?? 1)),
+      blendMode: layer.blendMode ?? "source-over",
     }))
     .filter((layer) => layer.filter !== "none");
 }
