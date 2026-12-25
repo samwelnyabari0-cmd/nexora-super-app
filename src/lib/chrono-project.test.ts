@@ -107,6 +107,26 @@ describe("Chrono project serialization", () => {
     });
   });
 
+  it("round-trips supported blend modes and rejects unsupported modes", () => {
+    const project = mixedProject();
+    const blended = {
+      ...project,
+      tracks: project.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({ ...clip, blendMode: "screen" as const })),
+      })),
+    };
+    expect(decodeChronoProject(encodeChronoProject(blended)).tracks[0].clips[0].blendMode).toBe("screen");
+    const invalid = {
+      ...project,
+      tracks: project.tracks.map((track) => ({
+        ...track,
+        clips: track.clips.map((clip) => ({ ...clip, blendMode: "not-a-mode" })),
+      })),
+    };
+    expect(() => decodeChronoProject(JSON.stringify(invalid))).toThrow(/blend mode/i);
+  });
+
   it("rejects invalid trim ranges and out-of-range opacity", () => {
     const project = mixedProject();
     const invalidTrim = {
