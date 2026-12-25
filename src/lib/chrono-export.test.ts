@@ -1,7 +1,24 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { supportedChronoVideoType } from "./chrono-export";
+import { getChronoOverlayFrameBounds, supportedChronoVideoType } from "./chrono-export";
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("Chrono overlay frame parity", () => {
+  it("uses the full composition frame for masked text and shape overlays", () => {
+    expect(getChronoOverlayFrameBounds(1080, 1920)).toEqual({
+      x: -540,
+      y: -960,
+      width: 1080,
+      height: 1920,
+    });
+    expect(getChronoOverlayFrameBounds(1920, 1080)).toEqual({
+      x: -960,
+      y: -540,
+      width: 1920,
+      height: 1080,
+    });
+  });
+});
 
 describe("Chrono export capabilities", () => {
   it("reports no video export when MediaRecorder is unavailable", () => {
