@@ -191,6 +191,8 @@ export default function ChronoWorkspace() {
   const previewImageRef = useRef<HTMLImageElement | null>(null);
   const chromaPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [previewSourceRevision, setPreviewSourceRevision] = useState(0);
+  const playheadRef = useRef(playhead);
+  playheadRef.current = playhead;
   const previewAudioContextRef = useRef<AudioContext | null>(null);
   const previewEqNodesRef = useRef<{
     low: BiquadFilterNode;
@@ -527,8 +529,6 @@ export default function ChronoWorkspace() {
     const clip = selectedClip;
     const canvas = chromaPreviewCanvasRef.current;
     if (!canvas || compareOriginal || !clip || (clip.type !== "image" && clip.type !== "video")) return;
-    const localTime = Math.max(0, playhead - clip.start);
-    const layers = getChronoPreviewEffectLayers(clip, localTime);
     const hasChromaKey = Boolean(clip.chromaKey?.enabled);
     if (!hasChromaKey && layers.length === 0) {
       const empty = canvas.getContext("2d");
@@ -556,13 +556,15 @@ export default function ChronoWorkspace() {
     }
     const context = canvas.getContext("2d", { willReadFrequently: hasChromaKey });
     if (!context) return;
+    const baseCanvas = document.createElement("canvas");
+    const baseContext = baseCanvas.getContext("2d", { willReadFrequently: hasChromaKey });
     const layerCanvas = document.createElement("canvas");
     const layerContext = layerCanvas.getContext("2d");
     const maskCanvas = document.createElement("canvas");
     const maskContext = maskCanvas.getContext("2d");
-    if (!layerContext || !maskContext) return;
-    layerCanvas.width = maskCanvas.width = width;
-    layerCanvas.height = maskCanvas.height = height;
+    if (!baseContext || !layerContext || !maskContext) return;
+    baseCanvas.width = layerCanvas.width = maskCanvas.width = width;
+    baseCanvas.height = layerCanvas.height = maskCanvas.height = height;
 
     let frame = 0;
     let active = true;
@@ -579,15 +581,18 @@ export default function ChronoWorkspace() {
         context.clearRect(0, 0, width, height);
         context.filter = "none";
         context.globalCompositeOperation = "source-over";
+        baseContext.clearRect(0, 0, width, height);
+        baseContext.filter = "none";
+        baseContext.globalCompositeOperation = "source-over";
         const scale = Math.min(width / sourceWidth, height / sourceHeight);
         const drawWidth = sourceWidth * scale;
         const drawHeight = sourceHeight * scale;
         const left = (width - drawWidth) / 2;
         const top = (height - drawHeight) / 2;
         try {
+          baseContext.drawImage(source, left, top, drawWidth, drawHeight);
           if (hasChromaKey) {
-            context.drawImage(source, left, top, drawWidth, drawHeight);
-            const pixels = context.getImageData(0, 0, width, height);
+            const pixels = baseContext.getImageData(0, 0, width, height);
             const key = clip.chromaKey!;
             for (let index = 0; index < pixels.data.length; index += 4) {
               pixels.data[index + 3] = Math.round(
@@ -597,18 +602,16 @@ export default function ChronoWorkspace() {
                 ),
               );
             }
-            context.putImageData(pixels, 0, 0);
+            baseContext.putImageData(pixels, 0, 0);
+            context.drawImage(baseCanvas, 0, 0);
           }
 
-          for (const layer of layers) {
+          const activeLayers = getChronoPreviewEffectLayers(clip, Math.max(0, playheadRef.current - clip.start));
+          for (const layer of activeLayers) {
             layerContext.clearRect(0, 0, width, height);
             layerContext.filter = "none";
             layerContext.globalCompositeOperation = "source-over";
-            if (hasChromaKey) {
-              layerContext.drawImage(canvas, 0, 0);
-            } else {
-              layerContext.drawImage(source, left, top, drawWidth, drawHeight);
-            }
+            layerContext.drawImage(baseCanvas, 0, 0);
 
             const mask = layer.mask;
             if (mask && (mask.shape !== "rectangle" || mask.inverted)) {
@@ -683,6 +686,7 @@ export default function ChronoWorkspace() {
       video?.removeEventListener("play", handlePlay);
       video?.removeEventListener("pause", handlePause);
       context.clearRect(0, 0, width, height);
+      baseCanvas.width = baseCanvas.height = 1;
       layerCanvas.width = layerCanvas.height = 1;
       maskCanvas.width = maskCanvas.height = 1;
     };
@@ -698,7 +702,7 @@ export default function ChronoWorkspace() {
     selectedClip?.mask,
     compareOriginal,
     previewSourceRevision,
-    playhead,
+    selectedClip?.type === "image" ? playhead : 0,
   ]);
 
   const selectedRenderState = selectedClip
