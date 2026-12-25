@@ -24,10 +24,12 @@ function clipEndFrame(clip: ChronoClip, frameRate: number): number {
  */
 export function getChronoTimelineEndFrame(tracks: ChronoTrack[], frameRate: number): number {
   const allClips = tracks.flatMap((track) => track.clips);
+  // Text tracks are caption/title overlays and must not lengthen the underlying
+  // video sequence. Only visual media tracks define the playback boundary.
   const visualClips = tracks
-    .filter((track) => track.type === "video" || track.type === "overlay" || track.type === "text")
+    .filter((track) => track.type === "video" || track.type === "overlay")
     .flatMap((track) => track.clips)
-    .filter((clip) => clip.type === "video" || clip.type === "image" || clip.type === "text" || clip.type === "overlay");
+    .filter((clip) => clip.type === "video" || clip.type === "image" || clip.type === "overlay");
   const boundaryClips = visualClips.length ? visualClips : allClips;
   return boundaryClips.reduce((end, clip) => Math.max(end, clipEndFrame(clip, frameRate)), 0);
 }
