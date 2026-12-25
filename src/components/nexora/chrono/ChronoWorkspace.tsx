@@ -56,6 +56,8 @@ import {
   getChronoMaskImage,
   getChronoOverlayShapeClipPath,
   getChronoChromaKeyAlpha,
+  getChronoClipFilter,
+  getChronoPreviewEffectLayers,
 } from "@/lib/chrono-render";
 import {
   decodeChronoAudio,
@@ -524,13 +526,15 @@ export default function ChronoWorkspace() {
   useEffect(() => {
     const clip = selectedClip;
     const canvas = chromaPreviewCanvasRef.current;
-    if (
-      !canvas ||
-      compareOriginal ||
-      !clip ||
-      (clip.type !== "image" && clip.type !== "video") ||
-      !clip.chromaKey?.enabled
-    ) return;
+    if (!canvas || compareOriginal || !clip || (clip.type !== "image" && clip.type !== "video")) return;
+    const localTime = Math.max(0, playhead - clip.start);
+    const layers = getChronoPreviewEffectLayers(clip, localTime);
+    const hasChromaKey = Boolean(clip.chromaKey?.enabled);
+    if (!hasChromaKey && layers.length === 0) {
+      const empty = canvas.getContext("2d");
+      empty?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
 
     const source = clip.type === "video" ? previewVideoRef.current : previewImageRef.current;
     if (!source) return;
@@ -550,8 +554,15 @@ export default function ChronoWorkspace() {
       canvas.width = width;
       canvas.height = height;
     }
-    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const context = canvas.getContext("2d", { willReadFrequently: hasChromaKey });
     if (!context) return;
+    const layerCanvas = document.createElement("canvas");
+    const layerContext = layerCanvas.getContext("2d");
+    const maskCanvas = document.createElement("canvas");
+    const maskContext = maskCanvas.getContext("2d");
+    if (!layerContext || !maskContext) return;
+    layerCanvas.width = maskCanvas.width = width;
+    layerCanvas.height = maskCanvas.height = height;
 
     let frame = 0;
     let active = true;
@@ -566,32 +577,92 @@ export default function ChronoWorkspace() {
       lastFrameTime = timestamp;
       if (!video || video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
         context.clearRect(0, 0, width, height);
+        context.filter = "none";
+        context.globalCompositeOperation = "source-over";
         const scale = Math.min(width / sourceWidth, height / sourceHeight);
         const drawWidth = sourceWidth * scale;
         const drawHeight = sourceHeight * scale;
         const left = (width - drawWidth) / 2;
         const top = (height - drawHeight) / 2;
         try {
-          context.drawImage(source, left, top, drawWidth, drawHeight);
-          const pixels = context.getImageData(0, 0, width, height);
-          const key = clip.chromaKey!;
-          for (let index = 0; index < pixels.data.length; index += 4) {
-            pixels.data[index + 3] = Math.round(
-              pixels.data[index + 3] * getChronoChromaKeyAlpha(
-                pixels.data[index], pixels.data[index + 1], pixels.data[index + 2],
-                key.color, key.tolerance, key.softness,
-              ),
-            );
+          if (hasChromaKey) {
+            context.drawImage(source, left, top, drawWidth, drawHeight);
+            const pixels = context.getImageData(0, 0, width, height);
+            const key = clip.chromaKey!;
+            for (let index = 0; index < pixels.data.length; index += 4) {
+              pixels.data[index + 3] = Math.round(
+                pixels.data[index + 3] * getChronoChromaKeyAlpha(
+                  pixels.data[index], pixels.data[index + 1], pixels.data[index + 2],
+                  key.color, key.tolerance, key.softness,
+                ),
+              );
+            }
+            context.putImageData(pixels, 0, 0);
           }
-          context.putImageData(pixels, 0, 0);
+
+          for (const layer of layers) {
+            layerContext.clearRect(0, 0, width, height);
+            layerContext.filter = "none";
+            layerContext.globalCompositeOperation = "source-over";
+            if (hasChromaKey) {
+              layerContext.drawImage(canvas, 0, 0);
+            } else {
+              layerContext.drawImage(source, left, top, drawWidth, drawHeight);
+            }
+
+            const mask = layer.mask;
+            if (mask && (mask.shape !== "rectangle" || mask.inverted)) {
+              maskContext.clearRect(0, 0, width, height);
+              maskContext.filter = "none";
+              maskContext.globalCompositeOperation = "source-over";
+              const feather = Math.max(0, Math.min(50, mask.feather ?? 0));
+              const blur = (Math.min(width, height) / 100) * (feather / 5);
+              if (mask.inverted) {
+                maskContext.fillStyle = "#fff";
+                maskContext.fillRect(0, 0, width, height);
+                maskContext.globalCompositeOperation = "destination-out";
+              }
+              maskContext.fillStyle = "#fff";
+              if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
+              maskContext.beginPath();
+              if (mask.shape === "circle") {
+                maskContext.ellipse(width / 2, height / 2, width * 0.48, height * 0.48, 0, 0, Math.PI * 2);
+              } else if (mask.shape === "rounded") {
+                maskContext.roundRect(1, 1, width - 2, height - 2, Math.min(width, height) * 0.12);
+              } else if (mask.shape !== "rectangle") {
+                const points: Record<string, Array<[number, number]>> = {
+                  diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
+                  triangle: [[.5,.02],[.98,.98],[.02,.98]],
+                  hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
+                  pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
+                  star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
+                  heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
+                };
+                const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
+                maskContext.moveTo(vertices[0][0] * width, vertices[0][1] * height);
+                vertices.slice(1).forEach(([px, py]) => maskContext.lineTo(px * width, py * height));
+                maskContext.closePath();
+              } else {
+                maskContext.rect(0, 0, width, height);
+              }
+              maskContext.fill();
+              maskContext.filter = "none";
+              maskContext.globalCompositeOperation = "source-over";
+              layerContext.globalCompositeOperation = "destination-in";
+              layerContext.drawImage(maskCanvas, 0, 0);
+              layerContext.globalCompositeOperation = "source-over";
+            }
+
+            context.filter = layer.filter;
+            context.drawImage(layerCanvas, 0, 0);
+            context.filter = "none";
+          }
         } catch {
           active = false;
           context.clearRect(0, 0, width, height);
         }
       }
-      if (video && !video.paused && !video.ended && active) {
-        frame = requestAnimationFrame(draw);
-      }
+      if (video && !video.paused && !video.ended && active) frame = requestAnimationFrame(draw);
     };
     const handlePlay = () => {
       if (!frame && active) frame = requestAnimationFrame(draw);
@@ -612,22 +683,30 @@ export default function ChronoWorkspace() {
       video?.removeEventListener("play", handlePlay);
       video?.removeEventListener("pause", handlePause);
       context.clearRect(0, 0, width, height);
+      layerCanvas.width = layerCanvas.height = 1;
+      maskCanvas.width = maskCanvas.height = 1;
     };
   }, [
-    selectedClip?.id,
+    selectedClip,
     selectedClip?.src,
     selectedClip?.type,
     selectedClip?.chromaKey?.enabled,
     selectedClip?.chromaKey?.color,
     selectedClip?.chromaKey?.tolerance,
     selectedClip?.chromaKey?.softness,
+    selectedClip?.effectLayers,
+    selectedClip?.mask,
     compareOriginal,
     previewSourceRevision,
+    playhead,
   ]);
 
   const selectedRenderState = selectedClip
     ? getChronoClipRenderState(selectedClip, Math.max(0, playhead - selectedClip.start))
     : null;
+  const selectedPreviewBaseFilter = selectedClip
+    ? getChronoClipFilter({ ...selectedClip, effectLayers: [] }, Math.max(0, playhead - selectedClip.start))
+    : "none";
 
   useEffect(() => {
     if (selectedClip && (selectedClip.type === "image" || selectedClip.type === "video")) {
@@ -1911,7 +1990,7 @@ export default function ChronoWorkspace() {
                 style={{
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
-                  filter: compareOriginal ? "none" : selectedRenderState?.filter,
+                  filter: compareOriginal ? "none" : selectedPreviewBaseFilter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   WebkitMaskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
@@ -1930,15 +2009,15 @@ export default function ChronoWorkspace() {
                     : undefined,
                 }}
               />
-              {!compareOriginal && selectedClip.chromaKey?.enabled && (
+              {!compareOriginal && (selectedClip.chromaKey?.enabled || selectedClip.effectLayers?.some((layer) => layer.enabled)) && (
                 <canvas
                   ref={chromaPreviewCanvasRef}
-                  aria-label="Green-screen preview"
+                  aria-label="Processed effects preview"
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain"
                   style={{
                     opacity: selectedRenderState?.opacity,
                     mixBlendMode: selectedClip.blendMode ?? "source-over",
-                    filter: selectedRenderState?.filter,
+                    filter: "none",
                     clipPath: getChronoMaskClipPath(selectedClip.mask),
                     maskImage: getChronoMaskImage(selectedClip.mask),
                     WebkitMaskImage: getChronoMaskImage(selectedClip.mask),
@@ -1965,7 +2044,7 @@ export default function ChronoWorkspace() {
                 style={{
                   opacity: !compareOriginal && selectedClip.chromaKey?.enabled ? 0 : compareOriginal ? 1 : selectedRenderState?.opacity,
                   mixBlendMode: compareOriginal ? "normal" : selectedClip.blendMode ?? "source-over",
-                  filter: compareOriginal ? "none" : selectedRenderState?.filter,
+                  filter: compareOriginal ? "none" : selectedPreviewBaseFilter,
                   clipPath: compareOriginal ? undefined : getChronoMaskClipPath(selectedClip.mask),
                   maskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
                   WebkitMaskImage: compareOriginal ? undefined : getChronoMaskImage(selectedClip.mask),
@@ -1984,15 +2063,15 @@ export default function ChronoWorkspace() {
                     : undefined,
                 }}
               />
-              {!compareOriginal && selectedClip.chromaKey?.enabled && (
+              {!compareOriginal && (selectedClip.chromaKey?.enabled || selectedClip.effectLayers?.some((layer) => layer.enabled)) && (
                 <canvas
                   ref={chromaPreviewCanvasRef}
-                  aria-label="Green-screen preview"
+                  aria-label="Processed effects preview"
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain"
                   style={{
                     opacity: selectedRenderState?.opacity,
                     mixBlendMode: selectedClip.blendMode ?? "source-over",
-                    filter: selectedRenderState?.filter,
+                    filter: "none",
                     clipPath: getChronoMaskClipPath(selectedClip.mask),
                     maskImage: getChronoMaskImage(selectedClip.mask),
                     WebkitMaskImage: getChronoMaskImage(selectedClip.mask),
