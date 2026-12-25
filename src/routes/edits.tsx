@@ -12,7 +12,7 @@ import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
 import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
 import { clampPlayhead, getClipFilter, normalizeProjectDocument } from "@/lib/aurora-edit-engine";
-import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, type MotionVector } from "@/lib/aurora-motion";
+import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, buildWaveformPeaks, type MotionVector } from "@/lib/aurora-motion";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -471,6 +471,15 @@ function EditsMiniApp() {
         assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
       });
       if (kind === "audio") {
+        void (async () => {
+          let context: AudioContext | null = null;
+          try {
+            context = new AudioContext();
+            const decoded = await context.decodeAudioData(await file.arrayBuffer());
+            updateClip(id, { duration: decoded.duration, waveform: buildWaveformPeaks(decoded.getChannelData(0), 120) });
+          } catch { toast.info("Audio imported. Waveform preview is unavailable for this format."); }
+          finally { await context?.close().catch(() => undefined); }
+        })();
         const metadataAudio = document.createElement("audio");
         metadataAudio.preload = "metadata";
         metadataAudio.onloadedmetadata = () => {
@@ -973,7 +982,7 @@ function EditsMiniApp() {
           <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 frames/s</span></div><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:6};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>Track</button></div>
           <div className="nx-track-scroller"><div className="nx-track-grid" style={{width:`${Math.max(500,DURATION*42+44)}px`}}><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
             {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onPointerDown={(event)=>{const rect=event.currentTarget.getBoundingClientRect();timelineSeek.current={left:rect.left,width:rect.width,duration:DURATION};const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Drag to scrub timeline">
-              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>setSelectedId(clip.id)} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.title}</button>)}
+              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>setSelectedId(clip.id)} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.track==="audio"&&clip.waveform?.length?<span className="pointer-events-none absolute inset-0 flex items-center gap-px overflow-hidden px-1 opacity-80">{clip.waveform.map((peak,index)=><i key={index} className="min-w-[2px] flex-1 rounded-sm bg-emerald-200" style={{height:Math.max(10,peak*90)+"%"}}/>)}</span>:null}<span className="relative z-[1] truncate drop-shadow-[0_1px_2px_#000]">{clip.title}</span></button>)}
             </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>}
         {inspectorOpen&&<section className="nx-card nx-inspector">
