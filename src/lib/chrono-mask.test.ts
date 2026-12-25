@@ -81,13 +81,19 @@ describe("Chrono shared canvas masks", () => {
       1000,
     );
 
-    expect((maskContext[method] as unknown as ReturnType<typeof vi.fn>)).toHaveBeenCalled();
+    expect((maskContext as unknown as Record<string, ReturnType<typeof vi.fn>>)[method]).toHaveBeenCalled();
     expect(target.drawImage).toHaveBeenCalledOnce();
   });
 
   it("uses the same clamped feather scale for every compositor", () => {
     const target = createContext();
     const maskContext = createContext();
+    const setFilter = vi.fn();
+    Object.defineProperty(maskContext, "filter", {
+      configurable: true,
+      get: () => "none",
+      set: setFilter,
+    });
 
     applyChronoCanvasMask(
       target,
@@ -98,7 +104,8 @@ describe("Chrono shared canvas masks", () => {
       100,
     );
 
-    expect(maskContext.filter).toBe("none");
+    expect(setFilter).toHaveBeenCalledWith("blur(10px)");
+    expect(setFilter).toHaveBeenLastCalledWith("none");
     expect(maskContext.clearRect).toHaveBeenCalledWith(0, 0, 100, 100);
     expect(maskContext.ellipse).toHaveBeenCalled();
   });
