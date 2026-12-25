@@ -1,4 +1,5 @@
 import type { ChronoClip, ChronoProject } from "./chrono-project";
+import { applyChronoCanvasMask } from "./chrono-mask";
 import {
   getChronoAudioGain,
   getChronoClipRenderState,
@@ -115,51 +116,10 @@ function drawChronoMediaFrame(
   }
 
   const mask = clip.mask;
-  if (mask && mask.shape !== "rectangle") {
+  if (mask) {
     if (maskCanvas.width !== outputWidth) maskCanvas.width = outputWidth;
     if (maskCanvas.height !== outputHeight) maskCanvas.height = outputHeight;
-    maskContext.clearRect(0, 0, outputWidth, outputHeight);
-    maskContext.filter = "none";
-    maskContext.globalCompositeOperation = "source-over";
-
-    // The SVG preview uses a 100-unit viewBox and stdDeviation=feather/5.
-    // Match that scale in Canvas pixels so feathering looks the same at export size.
-    const feather = Math.max(0, Math.min(50, mask.feather ?? 0));
-    const blur = (Math.min(outputWidth, outputHeight) / 100) * (feather / 5);
-    if (mask.inverted) {
-      maskContext.fillStyle = "#fff";
-      maskContext.fillRect(0, 0, outputWidth, outputHeight);
-      maskContext.globalCompositeOperation = "destination-out";
-    }
-    maskContext.fillStyle = "#fff";
-    if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
-
-    const shape = mask.shape;
-    maskContext.beginPath();
-    if (shape === "circle") {
-      maskContext.ellipse(outputWidth / 2, outputHeight / 2, outputWidth * 0.48, outputHeight * 0.48, 0, 0, Math.PI * 2);
-    } else if (shape === "rounded") {
-      maskContext.roundRect(1, 1, outputWidth - 2, outputHeight - 2, Math.min(outputWidth, outputHeight) * 0.12);
-    } else {
-      const points: Record<string, Array<[number, number]>> = {
-        diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
-        triangle: [[.5,.02],[.98,.98],[.02,.98]],
-        hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
-        pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
-        star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
-        heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
-      };
-      const vertices = points[shape] ?? [[0,0],[1,0],[1,1],[0,1]];
-      maskContext.moveTo(vertices[0][0] * outputWidth, vertices[0][1] * outputHeight);
-      vertices.slice(1).forEach(([px, py]) => maskContext.lineTo(px * outputWidth, py * outputHeight));
-      maskContext.closePath();
-    }
-    maskContext.fill();
-    maskContext.filter = "none";
-    maskContext.globalCompositeOperation = "source-over";
-    mediaContext.globalCompositeOperation = "destination-in";
-    mediaContext.drawImage(maskCanvas, 0, 0);
-    mediaContext.globalCompositeOperation = "source-over";
+    applyChronoCanvasMask(mediaContext, maskCanvas, maskContext, mask, outputWidth, outputHeight);
   }
 
   const previousFilter = context.filter;
@@ -178,46 +138,7 @@ function drawChronoMediaFrame(
     effectContext.drawImage(mediaCanvas, 0, 0);
 
     const layerMask = getChronoEffectLayerMask(layer, clip.mask);
-    if (layerMask && (layerMask.shape !== "rectangle" || layerMask.inverted)) {
-      maskContext.clearRect(0, 0, outputWidth, outputHeight);
-      maskContext.filter = "none";
-      maskContext.globalCompositeOperation = "source-over";
-      const feather = Math.max(0, Math.min(50, layerMask.feather ?? 0));
-      const blur = (Math.min(outputWidth, outputHeight) / 100) * (feather / 5);
-      if (layerMask.inverted) {
-        maskContext.fillStyle = "#fff";
-        maskContext.fillRect(0, 0, outputWidth, outputHeight);
-        maskContext.globalCompositeOperation = "destination-out";
-      }
-      maskContext.fillStyle = "#fff";
-      if (blur > 0) maskContext.filter = "blur(" + blur + "px)";
-      const shape = layerMask.shape;
-      maskContext.beginPath();
-      if (shape === "circle") {
-        maskContext.ellipse(outputWidth / 2, outputHeight / 2, outputWidth * 0.48, outputHeight * 0.48, 0, 0, Math.PI * 2);
-      } else if (shape === "rounded") {
-        maskContext.roundRect(1, 1, outputWidth - 2, outputHeight - 2, Math.min(outputWidth, outputHeight) * 0.12);
-      } else if (shape !== "rectangle") {
-        const points: Record<string, Array<[number, number]>> = {
-          diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
-          triangle: [[.5,.02],[.98,.98],[.02,.98]],
-          hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
-          pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
-          star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
-          heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
-        };
-        const vertices = points[shape] ?? [[0,0],[1,0],[1,1],[0,1]];
-        maskContext.moveTo(vertices[0][0] * outputWidth, vertices[0][1] * outputHeight);
-        vertices.slice(1).forEach(([px, py]) => maskContext.lineTo(px * outputWidth, py * outputHeight));
-        maskContext.closePath();
-      }
-      maskContext.fill();
-      maskContext.filter = "none";
-      maskContext.globalCompositeOperation = "source-over";
-      effectContext.globalCompositeOperation = "destination-in";
-      effectContext.drawImage(maskCanvas, 0, 0);
-      effectContext.globalCompositeOperation = "source-over";
-    }
+    applyChronoCanvasMask(effectContext, maskCanvas, maskContext, layerMask, outputWidth, outputHeight);
     context.filter = layerFilter;
     context.drawImage(effectCanvas, x, y, width, height);
   }
