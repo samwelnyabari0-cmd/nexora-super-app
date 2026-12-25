@@ -12,6 +12,7 @@ import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
 import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
 import { clampPlayhead, getClipFilter, normalizeProjectDocument } from "@/lib/aurora-edit-engine";
+import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, buildWaveformPeaks, interpolateKeyframes, type MotionVector } from "@/lib/aurora-motion";
 
 export const Route = createFileRoute("/edits")({
   head: () => ({
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/edits")({
   component: EditsMiniApp,
 });
 
-type Track = "video" | "adjustment" | "caption" | "audio";
+type Track = "video" | "adjustment" | "caption" | "audio" | "motion" | "marker";
 type Clip = {
   id: string; track: Track; title: string; start: number; duration: number;
   assetUrl?: string; assetKind?: "video" | "image" | "audio";
@@ -36,6 +37,9 @@ type Clip = {
   transition?: "none" | "fade" | "flash";
   frame?: "none" | "neon" | "gold" | "film" | "polaroid";
   fit?: "cover" | "contain";
+  motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number; motionVectors?: MotionVector[]; sourceClipId?: string;
+  keyframes?: Array<{ property: "scale" | "rotation"; time: number; value: number }>;
+  thumbnail?: string;
 };
 type Slide = { id: string; title: string; note: string };
 
@@ -88,7 +92,7 @@ function EditsMiniApp() {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [cameraStatus, setCameraStatus] = useState("Camera is off");
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-  const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "mask" | "caption" | "audio" | "fx" | "presets" | "decorations">("transform");
+  const [adjustTab, setAdjustTab] = useState<"transform" | "color" | "mask" | "caption" | "audio" | "fx" | "presets" | "decorations" | "motion">("transform");
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [secondaryOpen, setSecondaryOpen] = useState(false);
   const [guides, setGuides] = useState(true);
@@ -109,6 +113,8 @@ function EditsMiniApp() {
   const [exporting, setExporting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [analysisNote, setAnalysisNote] = useState<string | null>(null);
+  const [motionVectors, setMotionVectors] = useState<MotionVector[]>([]);
+  const [motionAnalyzedAt, setMotionAnalyzedAt] = useState<string | null>(null);
   const runAiTask = useServerFn(aiTask);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
@@ -130,6 +136,8 @@ function EditsMiniApp() {
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
   const previewProgress = activeVideo ? Math.max(0, Math.min(1, (playhead - activeVideo.start) / Math.max(0.25, activeVideo.duration))) : 0;
   const previewMotionScale = activeVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : activeVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
+  const previewKeyframedScale = activeVideo?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "scale"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.scale ?? 1);
+  const previewKeyframedRotation = activeVideo?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "rotation"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.rotation ?? 0);
   const previewEffect = getClipFilter({ effect: activeVideo?.effect, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 });
   const previewMask = activeVideo?.mask === "circle" ? "circle(48%)" : activeVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : activeVideo?.mask === "rounded" ? "inset(4% round 18px)" : activeVideo?.mask === "oval" ? "ellipse(48% 38% at 50% 50%)" : activeVideo?.mask === "star" ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)" : activeVideo?.mask === "heart" ? "polygon(50% 92%,12% 56%,3% 35%,8% 15%,25% 5%,50% 25%,75% 5%,92% 15%,97% 35%,88% 56%)" : "none";
 
@@ -238,6 +246,14 @@ function EditsMiniApp() {
     if (playhead > DURATION) { setPlayhead(DURATION); return; }
     if (playing && playhead >= DURATION) setPlaying(false);
   }, [playing, playhead, DURATION]);
+
+  useEffect(() => {
+    if (selected?.track === "video") setMotionVectors(selected.motionVectors ?? []);
+    else if (selected?.track === "motion") {
+      const source = clips.find(clip => clip.id === selected.sourceClipId);
+      setMotionVectors(source?.motionVectors ?? []);
+    }
+  }, [selectedId, clips, selected]);
 
   useEffect(() => {
     const video = previewRef.current;
@@ -386,6 +402,14 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const addTransformKeyframe = (property: "scale" | "rotation") => {
+    if (!selected || selected.track !== "video") return;
+    const time = Math.max(0, Math.min(selected.duration, playhead - selected.start));
+    const value = property === "scale" ? (selected.scale ?? 1) : (selected.rotation ?? 0);
+    const keyframes = [...(selected.keyframes ?? []).filter(key => !(key.property === property && Math.abs(key.time - time) < .04)), { property, time, value }];
+    updateClip(selected.id, { keyframes });
+    toast.success(property + " keyframe added at " + time.toFixed(2) + "s");
+  };
   const beginTimelineDrag = (event: ReactPointerEvent<HTMLButtonElement>, clip: Clip) => {
     event.preventDefault(); event.stopPropagation();
     const lane = event.currentTarget.parentElement;
@@ -466,7 +490,35 @@ function EditsMiniApp() {
         start: playhead, duration: kind === "image" ? 5 : 8,
         assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
       });
+      const saveThumbnail = (source: HTMLImageElement | HTMLVideoElement) => {
+        try {
+          const canvas = document.createElement("canvas"); canvas.width = 144; canvas.height = 81;
+          const context = canvas.getContext("2d");
+          if (!context) return;
+          const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
+          const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
+          if (!sw || !sh) return;
+          const scale = Math.max(canvas.width / sw, canvas.height / sh);
+          const width = sw * scale, height = sh * scale;
+          context.drawImage(source, (canvas.width-width)/2, (canvas.height-height)/2, width, height);
+          updateClip(id, { thumbnail: canvas.toDataURL("image/jpeg", .62) });
+        } catch { /* Thumbnail is an optional timeline aid. */ }
+      };
+      if (kind === "image") {
+        const image = new Image();
+        image.onload = () => saveThumbnail(image);
+        image.src = url;
+      }
       if (kind === "audio") {
+        void (async () => {
+          let context: AudioContext | null = null;
+          try {
+            context = new AudioContext();
+            const decoded = await context.decodeAudioData(await file.arrayBuffer());
+            updateClip(id, { duration: decoded.duration, waveform: buildWaveformPeaks(decoded.getChannelData(0), 120) });
+          } catch { toast.info("Audio imported. Waveform preview is unavailable for this format."); }
+          finally { await context?.close().catch(() => undefined); }
+        })();
         const metadataAudio = document.createElement("audio");
         metadataAudio.preload = "metadata";
         metadataAudio.onloadedmetadata = () => {
@@ -480,6 +532,9 @@ function EditsMiniApp() {
         metadataVideo.preload = "metadata";
         metadataVideo.onloadedmetadata = () => {
           if (Number.isFinite(metadataVideo.duration) && metadataVideo.duration > 0) updateClip(id, { duration: metadataVideo.duration });
+        };
+        metadataVideo.onloadeddata = () => {
+          saveThumbnail(metadataVideo);
           metadataVideo.removeAttribute("src"); metadataVideo.load();
         };
         metadataVideo.src = url;
@@ -555,6 +610,60 @@ function EditsMiniApp() {
       toast.error(error instanceof Error ? error.message : "Scene detection failed.");
     } finally { setAiBusy(false); }
   };
+  const analyzeMotion = async () => {
+    const target = selected?.track === "video" && selected.assetUrl ? selected : clips.find((clip) => clip.track === "video" && clip.assetUrl);
+    if (!target?.assetUrl || target.assetKind !== "video") return toast.error("Select an imported video clip to analyse its motion.");
+    if (aiBusy) return;
+    setAiBusy(true); setAnalysisNote("Analysing motion vectors…"); setMotionVectors([]);
+    const video = document.createElement("video");
+    video.src = target.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto";
+    try {
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error("This video could not be decoded for motion analysis."));
+      });
+      const width = 160, height = 90;
+      const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("Motion analysis canvas is unavailable.");
+      const density = Math.max(4, Math.min(12, target.motionDensity ?? 8));
+      let previous: Uint8ClampedArray | null = null;
+      let accumulated: MotionVector[] = [];
+      const duration = Math.min(target.duration, Number.isFinite(video.duration) ? video.duration : target.duration);
+      const sampleStep = Math.max(0.25, Math.min(0.7, duration / 10));
+      for (let time = 0.15; time < duration; time += sampleStep) {
+        await new Promise<void>((resolve, reject) => {
+          const done = () => { video.removeEventListener("seeked", done); resolve(); };
+          video.addEventListener("seeked", done, { once: true });
+          video.onerror = () => reject(new Error("A video frame could not be decoded."));
+          video.currentTime = Math.min(time, Math.max(0, video.duration - 0.04));
+        });
+        context.drawImage(video, 0, 0, width, height);
+        const frame = new Uint8ClampedArray(context.getImageData(0, 0, width, height).data);
+        if (previous) {
+          const vectors = estimateMotionVectors(previous, frame, width, height, { columns: density, rows: Math.max(3, Math.round(density * 0.62)), blockSize: 9, searchRadius: 5 });
+          accumulated = accumulated.length ? smoothMotionVectors(vectors, accumulated, target.motionSmoothing ?? 0.55) : vectors;
+        }
+        previous = frame;
+      }
+      if (!accumulated.length) throw new Error("The clip is too short to calculate motion vectors.");
+      const focused = target.directionFocus === undefined ? accumulated : filterMotionDirection(accumulated, target.directionFocus, 75);
+      updateClip(target.id, { motionVectors: focused });
+      setClips((current) => [...current.filter((clip) => !(clip.track === "motion" && clip.sourceClipId === target.id)), {
+        id: uid(), track: "motion", title: "Motion vectors · " + target.title, start: target.start,
+        duration: target.duration, sourceClipId: target.id,
+      }]);
+      setMotionVectors(focused);
+      setMotionAnalyzedAt(new Date().toLocaleTimeString());
+      setSelectedId(target.id); setAdjustTab("motion"); setInspectorOpen(true);
+      setAnalysisNote("Analysed " + focused.length + " motion vectors");
+      toast.success("Motion analysis complete · " + focused.length + " vectors");
+    } catch (error) {
+      setAnalysisNote("Motion analysis unavailable");
+      toast.error(error instanceof Error ? error.message : "Motion analysis failed.");
+    } finally { video.removeAttribute("src"); video.load(); setAiBusy(false); }
+  };
+
   const syncToBeats = async () => {
     const audioClip = selected?.track === "audio" ? selected : clips.find((clip) => clip.track === "audio" && clip.assetKey);
     if (!audioClip?.assetKey) return toast.error("Import and select an audio track to detect its beat grid.");
@@ -610,6 +719,11 @@ function EditsMiniApp() {
     if (!selected) return;
     const copy = { ...selected, id: uid(), title: selected.title + " copy", start: selected.start + selected.duration };
     const next = [...clips, copy]; setClips(next); setSelectedId(copy.id); persist(next); toast.success("Clip duplicated");
+  };
+  const addTimelineMarker = () => {
+    const marker: Clip = { id: uid(), track: "marker", title: "Marker " + (clips.filter(clip => clip.track === "marker").length + 1), start: playhead, duration: 0.12 };
+    setClips(current => [...current, marker]); setSelectedId(marker.id);
+    toast.success("Timeline marker added at " + playhead.toFixed(2) + "s");
   };
   const newProject = () => {
     setPlaying(false); setPlayhead(0); setClips([]); setSelectedId(null); setSlides([]);
@@ -773,16 +887,19 @@ function EditsMiniApp() {
               if (source instanceof HTMLVideoElement) { const local = Math.max(0, time - clip!.start); if (Math.abs(source.currentTime - local) > 0.3 && local < (source.duration || local + 1)) source.currentTime = local; if (source.paused) void source.play().catch(() => undefined); }
               const progress = clip ? Math.max(0, Math.min(1, (time - clip.start) / Math.max(0.25, clip.duration))) : 0;
               const motionScale = clip?.motion === "zoom-in" ? 1 + progress * 0.35 : clip?.motion === "zoom-out" ? 1.35 - progress * 0.35 : 1;
+              const localClipTime = Math.max(0, time - (clip?.start ?? 0));
+              const keyframedScale = clip?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(clip.keyframes.filter(key => key.property === "scale"), localClipTime) : (clip?.scale ?? 1);
+              const keyframedRotation = clip?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(clip.keyframes.filter(key => key.property === "rotation"), localClipTime) : (clip?.rotation ?? 0);
               const motionRotation = clip?.motion === "rotate" ? progress * 360 : 0;
               const cropX = Math.max(0, Math.min(0.92, clip?.cropX ?? 0));
               const cropY = Math.max(0, Math.min(0.92, clip?.cropY ?? 0));
               const cropW = Math.max(0.08, Math.min(1 - cropX, clip?.cropW ?? 1));
               const cropH = Math.max(0.08, Math.min(1 - cropY, clip?.cropH ?? 1));
               const cropWidth = sw * cropW, cropHeight = sh * cropH;
-              const fit = (clip?.fit === "contain" ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight) : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * (clip?.scale ?? 1) * motionScale;
+              const fit = (clip?.fit === "contain" ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight) : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * keyframedScale * motionScale;
               const fade = clip?.transition === "fade" ? Math.min(1, progress / 0.6) : clip?.transition === "flash" && progress < 0.12 ? 0.35 : 1;
               ctx.globalAlpha = fade;
-              ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate(((clip?.rotation ?? 0) + motionRotation) * Math.PI / 180);
+              ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate((keyframedRotation + motionRotation) * Math.PI / 180);
               if (clip?.mask === "circle") { ctx.beginPath(); ctx.arc(0, 0, Math.min(canvas.width, canvas.height) * 0.48, 0, Math.PI * 2); ctx.clip(); }
               else if (clip?.mask === "diamond") { ctx.beginPath(); ctx.moveTo(0, -canvas.height * 0.48); ctx.lineTo(canvas.width * 0.48, 0); ctx.lineTo(0, canvas.height * 0.48); ctx.lineTo(-canvas.width * 0.48, 0); ctx.closePath(); ctx.clip(); }
               else if (clip?.mask === "rounded") { const w = canvas.width * 0.92, h = canvas.height * 0.92; ctx.beginPath(); ctx.roundRect(-w/2, -h/2, w, h, 70); ctx.clip(); }
@@ -842,9 +959,11 @@ function EditsMiniApp() {
 
   const tracks: { key: Track; label: string; color: string }[] = [
     { key: "video", label: "VIDEO", color: "bg-cyan-500/20 border-cyan-300/40" },
+    { key: "motion", label: "MOTION", color: "bg-violet-500/20 border-violet-300/40" },
     { key: "adjustment", label: "FX", color: "bg-amber-500/20 border-amber-300/40" },
-    { key: "caption", label: "TEXT", color: "bg-violet-500/20 border-violet-300/40" },
+    { key: "caption", label: "TEXT", color: "bg-cyan-700/20 border-cyan-300/40" },
     { key: "audio", label: "AUDIO", color: "bg-emerald-500/20 border-emerald-300/40" },
+    { key: "marker", label: "MARK", color: "bg-amber-500/20 border-amber-300/40" },
   ];
 
   return (
@@ -856,11 +975,11 @@ function EditsMiniApp() {
         .nx-card{min-height:0;overflow:hidden;border:0;border-radius:0;background:#101010}.nx-monitor{display:grid;grid-template-rows:25px minmax(0,1fr) 35px;padding:3px;gap:4px}.nx-monitor-head{display:flex;align-items:center;justify-content:space-between;gap:6px}.nx-ratios{display:flex;gap:2px;padding:2px;border:1px solid #333;border-radius:6px;background:#171717}.nx-ratio{padding:3px 5px;border-radius:4px;font-size:9px;color:#aaa}.nx-ratio.active{background:#292929;color:#fff;border:1px solid #666}
         .nx-stage{position:relative;justify-self:stretch;align-self:stretch;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;border:0;border-radius:2px;background:#050505;display:grid;place-items:center}.nx-stage video,.nx-stage img{width:100%;height:100%;object-fit:cover}.nx-stage-frame{position:relative;flex:none;overflow:hidden;isolation:isolate}.nx-crop-box{position:absolute;z-index:8;border:1.5px solid #fff;box-shadow:0 0 0 9999px #0008;touch-action:none}.nx-crop-handle{position:absolute;z-index:9;display:block;min-width:44px;min-height:44px;padding:0;border:2px solid #fff;border-radius:6px;background:#8b5cf6;box-shadow:0 1px 8px #000b;touch-action:none}.nx-crop-handle[data-edge="n"],.nx-crop-handle[data-edge="s"]{left:50%;width:48px;height:14px;min-height:44px;transform:translateX(-50%);border-radius:99px}.nx-crop-handle[data-edge="e"],.nx-crop-handle[data-edge="w"]{top:50%;width:14px;height:48px;min-width:44px;transform:translateY(-50%);border-radius:99px}.nx-crop-handle[data-edge="nw"],.nx-crop-handle[data-edge="ne"],.nx-crop-handle[data-edge="sw"],.nx-crop-handle[data-edge="se"]{width:44px;height:44px;min-width:44px;min-height:44px}.nx-crop-handle[data-edge="n"]{top:0}.nx-crop-handle[data-edge="s"]{bottom:0}.nx-crop-handle[data-edge="e"]{right:0}.nx-crop-handle[data-edge="w"]{left:0}.nx-crop-handle[data-edge="nw"]{left:0;top:0}.nx-crop-handle[data-edge="ne"]{right:0;top:0}.nx-crop-handle[data-edge="sw"]{left:0;bottom:0}.nx-crop-handle[data-edge="se"]{right:0;bottom:0}.nx-guides{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent 33.1%,#ffffff24 33.3%,transparent 33.6%,transparent 66.3%,#ffffff24 66.6%,transparent 66.9%),linear-gradient(0deg,transparent 33.1%,#ffffff24 33.3%,transparent 33.6%,transparent 66.3%,#ffffff24 66.6%,transparent 66.9%)}.nx-hud{position:absolute;bottom:5px;left:5px;border:1px solid #444;border-radius:4px;padding:2px 5px;background:#080808dd;font:9px ui-monospace,monospace}.nx-hud-right{position:absolute;right:5px;bottom:5px;display:flex;gap:3px}.nx-hud-right button{padding:3px 5px;border-radius:4px;background:#080808dd;border:1px solid #444;font-size:8px}
         .nx-transport{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}.nx-transport-group{display:flex;align-items:center;gap:3px}.nx-transport button{height:28px;min-width:28px;padding:0 7px;border-radius:6px;border:1px solid #333;background:#1a1a1a;color:#eee;font-size:10px;display:flex;align-items:center;justify-content:center;gap:3px}.nx-transport button:disabled{opacity:.35}
-        .nx-timeline{display:grid;grid-template-rows:23px minmax(0,1fr);padding:4px;gap:3px;background:#141414;border-top:1px solid #292929;border-bottom:1px solid #292929}.nx-timeline-head{display:flex;align-items:center;justify-content:space-between}.nx-track-scroller{min-height:0;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#555 transparent}.nx-track-grid{position:relative;min-width:500px;display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:15px repeat(4,22px);gap:2px 4px}.nx-ruler{grid-column:2;display:flex;justify-content:space-between;align-items:center;color:#999;font:8px ui-monospace,monospace;border-bottom:1px solid #333}.nx-track-label{display:flex;align-items:center;color:#aaa;font-size:8px;font-weight:800}.nx-track-lane{position:relative;min-width:0;border-radius:3px;background:#202020;overflow:hidden;cursor:crosshair}.nx-track-clip{position:absolute;top:2px;bottom:2px;display:flex;align-items:center;overflow:hidden;border:1px solid;border-radius:3px;padding:0 4px;font-size:8px;white-space:nowrap;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.nx-track-clip:active{cursor:grabbing}.nx-playhead{position:absolute;top:14px;bottom:0;width:1.5px;background:#f7f7f7;box-shadow:0 0 5px #fff;pointer-events:none;z-index:4}
+        .nx-timeline{display:grid;grid-template-rows:23px minmax(0,1fr);padding:4px;gap:3px;background:#141414;border-top:1px solid #292929;border-bottom:1px solid #292929}.nx-timeline-head{display:flex;align-items:center;justify-content:space-between}.nx-track-scroller{min-height:0;overflow:auto hidden;scrollbar-width:thin;scrollbar-color:#555 transparent}.nx-track-grid{position:relative;min-width:500px;display:grid;grid-template-columns:38px minmax(0,1fr);grid-template-rows:15px repeat(6,22px);gap:2px 4px}.nx-ruler{grid-column:2;display:flex;justify-content:space-between;align-items:center;color:#999;font:8px ui-monospace,monospace;border-bottom:1px solid #333}.nx-track-label{display:flex;align-items:center;color:#aaa;font-size:8px;font-weight:800}.nx-track-lane{position:relative;min-width:0;border-radius:3px;background:#202020;overflow:hidden;cursor:crosshair}.nx-track-clip{position:absolute;top:2px;bottom:2px;display:flex;align-items:center;overflow:hidden;border:1px solid;border-radius:3px;padding:0 4px;font-size:8px;white-space:nowrap;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}.nx-track-clip:active{cursor:grabbing}.nx-playhead{position:absolute;top:14px;bottom:0;width:1.5px;background:#f7f7f7;box-shadow:0 0 5px #fff;pointer-events:none;z-index:4}
         .nx-inspector{position:absolute;left:7px;right:7px;bottom:58px;z-index:50;height:min(42%,320px);max-height:min(46dvh,320px);min-height:164px;display:grid;grid-template-rows:27px minmax(0,1fr);gap:5px;padding:7px;background:rgba(16,16,16,.99);border:1px solid #666;border-radius:10px;box-shadow:0 14px 38px #000b;pointer-events:auto}.nx-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px;border-bottom:1px solid #303030;color:#f1f5f9;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}.nx-inspector-head button{min-height:24px;padding:2px 8px;border:1px solid #454545;border-radius:5px;background:#202020;color:#ddd;font-size:9px}.nx-panel{position:relative;z-index:1;min-height:0;overflow-x:hidden;overflow-y:auto;display:grid;align-content:start;gap:7px;padding:1px 3px 8px;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}.nx-controls-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nx-control-label{display:flex;justify-content:space-between;gap:5px;color:#ccc;font-size:9px;margin-bottom:3px}.nx-panel input[type=range]{width:100%;height:4px;accent-color:#eee}.nx-panel select,.nx-panel textarea{width:100%;min-height:27px;padding:4px 7px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;color:#eee;font-size:9px}.nx-panel-foot{display:flex;justify-content:flex-end;gap:5px}.nx-panel-foot button{padding:4px 8px;border:1px solid #393939;border-radius:5px;background:#1b1b1b;font-size:9px}
         .nx-photo-hint{position:absolute;left:10px;right:10px;bottom:57px;z-index:5;text-align:center;color:#94a3b8;font-size:9px;letter-spacing:.08em;pointer-events:none}.nx-edit-tools{position:relative;z-index:40;display:flex;align-items:center;gap:3px;min-width:0;width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:thin;scrollbar-color:#555 transparent;overscroll-behavior-x:contain;touch-action:pan-x;-webkit-overflow-scrolling:touch;padding:3px 2px;border-top:1px solid #333;background:#111;pointer-events:auto}.nx-edit-tools::-webkit-scrollbar{height:3px}.nx-edit-tools::-webkit-scrollbar-thumb{background:#555;border-radius:8px}.nx-edit-tools::-webkit-scrollbar{display:none}.nx-edit-tools button{flex:0 0 58px;width:58px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:6px;color:#ddd;font-size:9px;font-weight:650;white-space:nowrap}.nx-edit-tools button:active,.nx-edit-tools button.active{background:#292929;color:#fff}.nx-edit-tools svg{width:18px;height:18px}
         .nx-menu{position:absolute;right:8px;top:42px;z-index:60;width:190px;padding:7px;border:1px solid #444;border-radius:9px;background:#171717;box-shadow:0 14px 35px #0009}.nx-menu button{width:100%;display:flex;align-items:center;gap:9px;padding:10px;border-radius:7px;text-align:left;font-size:11px}
-        @media(max-height:700px){.nx-edits-shell{grid-template-rows:36px minmax(0,1fr) minmax(100px,.42fr) 50px;gap:3px;padding-top:2px}.nx-monitor{padding:2px;grid-template-rows:22px minmax(0,1fr) 30px}.nx-timeline{padding:3px;grid-template-rows:20px minmax(0,1fr)}.nx-track-grid{grid-template-rows:13px repeat(4,18px)}.nx-inspector{height:min(42%,250px);min-height:150px;bottom:54px;padding:5px}.nx-inspector-head{font-size:9px}.nx-edit-tools button{height:42px;flex-basis:56px;width:56px}}\n        @media(min-width:768px){.nx-edits-shell{left:80px;bottom:0}}\n        @media(min-width:1024px){.nx-edits-shell{left:240px}}
+        @media(max-height:700px){.nx-edits-shell{grid-template-rows:36px minmax(0,1fr) minmax(100px,.42fr) 50px;gap:3px;padding-top:2px}.nx-monitor{padding:2px;grid-template-rows:22px minmax(0,1fr) 30px}.nx-timeline{padding:3px;grid-template-rows:20px minmax(0,1fr)}.nx-track-grid{grid-template-rows:13px repeat(6,18px)}.nx-inspector{height:min(42%,250px);min-height:150px;bottom:54px;padding:5px}.nx-inspector-head{font-size:9px}.nx-edit-tools button{height:42px;flex-basis:56px;width:56px}}\n        @media(min-width:768px){.nx-edits-shell{left:80px;bottom:0}}\n        @media(min-width:1024px){.nx-edits-shell{left:240px}}
       `}</style>
       <header className="nx-edits-header">
         <Link to="/hub" aria-label="Back to Forge" title="Back to Forge" className="grid h-8 w-7 shrink-0 place-items-center"><ArrowLeft className="h-5 w-5"/></Link>
@@ -875,6 +994,7 @@ function EditsMiniApp() {
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void runAiAssist()}><Sparkles className="h-3.5 w-3.5"/>{aiBusy?"AI…":"AI Assist"}</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void detectScenes()} title="Detect and split visual scene changes">Scenes</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void syncToBeats()} title="Align video clips to detected audio beats">Beat sync</button>
+          <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void analyzeMotion()} title="Analyse frame-to-frame movement and show motion vectors"><Sparkles className="h-3.5 w-3.5"/>AI Motion</button>
           <button className="nx-hbtn !px-2" aria-label="Save draft" title="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
           <button className="nx-hbtn nx-hprimary" disabled={exporting} onClick={()=>void renderVideo()}>{exporting?(photoOnly?"Exporting…":"Rendering…"):(photoOnly?"Export photo":"Render video")}</button>
           {renderedBlob&&<><button className="nx-hbtn" onClick={()=>setExportReviewOpen(true)} title="Open save and share preview"><Save className="h-4 w-4"/>Review & save</button><button className="nx-hbtn" onClick={()=>void shareRenderedVideo()} title={photoOnly?"Share edited photo to another app":"Share rendered video to another app"}><Share2 className="h-4 w-4"/>Share</button></>}
@@ -896,7 +1016,8 @@ function EditsMiniApp() {
           <div className="nx-monitor-head"><span className="text-[10px] font-black tracking-widest text-slate-300">{photoOnly?"PHOTO CANVAS":"PREVIEW"} · {ratio}</span><div className="nx-ratios">{["9:16","4:5","1:1","16:9"].map(v=><button key={v} className={`nx-ratio ${ratio===v?"active":""}`} onClick={()=>setRatio(v)}>{v}</button>)}</div></div>
           <div ref={stageRef} className="nx-stage" style={{filter:`brightness(${activeAdjustment?.brightness??1}) contrast(${activeAdjustment?.contrast??1}) saturate(${activeAdjustment?.saturation??1})`}}>
             <div ref={stageFrameRef} className="nx-stage-frame relative" style={{aspectRatio:ratio.replace(":"," / "),width:stageBounds.width&&stageBounds.height?Math.min(stageBounds.width,stageBounds.height*(({ "9:16":9/16,"4:5":4/5,"1:1":1,"16:9":16/9 } as Record<string,number>)[ratio]??9/16)):"100%",height:stageBounds.width&&stageBounds.height?Math.min(stageBounds.height,stageBounds.width/(({ "9:16":9/16,"4:5":4/5,"1:1":1,"16:9":16/9 } as Record<string,number>)[ratio]??9/16)):"100%",maxWidth:"100%",maxHeight:"100%",justifySelf:"center"}}>
-            {activeVideo?.assetKind==="video"&&activeVideo.assetUrl?<video ref={previewRef} src={activeVideo.assetUrl} playsInline muted className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(activeVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(activeVideo.cropH??1)}%`,left:cropMode?"0":`${-(activeVideo.cropX??0)/(activeVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(activeVideo.cropY??0)/(activeVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(activeVideo.fit??"cover"),transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) sepia(${Math.max(0,activeVideo.temperature??0)/100}) hue-rotate(${activeVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:activeVideo?.assetKind==="image"&&activeVideo.assetUrl?<img src={activeVideo.assetUrl} alt={activeVideo.title} className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(activeVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(activeVideo.cropH??1)}%`,left:cropMode?"0":`${-(activeVideo.cropX??0)/(activeVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(activeVideo.cropY??0)/(activeVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(activeVideo.fit??"cover"),transform:`scale(${(activeVideo.scale??1)*previewMotionScale}) rotate(${(activeVideo.rotation??0)+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) sepia(${Math.max(0,activeVideo.temperature??0)/100}) hue-rotate(${activeVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{activeVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
+            {activeVideo?.assetKind==="video"&&activeVideo.assetUrl?<video ref={previewRef} src={activeVideo.assetUrl} playsInline muted className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(activeVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(activeVideo.cropH??1)}%`,left:cropMode?"0":`${-(activeVideo.cropX??0)/(activeVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(activeVideo.cropY??0)/(activeVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(activeVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) sepia(${Math.max(0,activeVideo.temperature??0)/100}) hue-rotate(${activeVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:activeVideo?.assetKind==="image"&&activeVideo.assetUrl?<img src={activeVideo.assetUrl} alt={activeVideo.title} className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(activeVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(activeVideo.cropH??1)}%`,left:cropMode?"0":`${-(activeVideo.cropX??0)/(activeVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(activeVideo.cropY??0)/(activeVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(activeVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) sepia(${Math.max(0,activeVideo.temperature??0)/100}) hue-rotate(${activeVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{activeVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
+            {motionVectors.length>0&&activeVideo&&(activeVideo.id===selectedId||(selected?.track==="motion"&&selected.sourceClipId===activeVideo.id))&&<svg viewBox="0 0 160 90" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-[7] h-full w-full" aria-label="AI motion vector overlay">{motionVectors.filter(vector=>vector.confidence>=0.02).map((vector,index)=>{const strength=Math.max(.15,Math.min(1,(selected?.aiStrength??.8)*vector.confidence));const dx=vector.dx*(selected?.aiStrength??.8)*2;const dy=vector.dy*(selected?.aiStrength??.8)*2;return <g key={index} opacity={strength}><circle cx={vector.x} cy={vector.y} r="1.1" fill="#67e8f9"/><path d={"M "+vector.x+" "+vector.y+" l "+dx+" "+dy} stroke="#a78bfa" strokeWidth=".7" strokeLinecap="round"/><path d={"M "+(vector.x+dx)+" "+(vector.y+dy)+" l "+(-dx*.22-dy*.22)+" "+(-dy*.22+dx*.22)+" M "+(vector.x+dx)+" "+(vector.y+dy)+" l "+(-dx*.22+dy*.22)+" "+(-dy*.22-dx*.22)} stroke="#a78bfa" strokeWidth=".7"/></g>})}</svg>}
             {cropMode&&activeVideo&&selectedId===activeVideo.id&&<div className="nx-crop-box" style={{left:`${(activeVideo.cropX??0)*100}%`,top:`${(activeVideo.cropY??0)*100}%`,width:`${(activeVideo.cropW??1)*100}%`,height:`${(activeVideo.cropH??1)*100}%`}}>{["n","s","e","w","nw","ne","sw","se","move"].map(edge=><button key={edge} type="button" aria-label={edge==="move"?"Move crop area":`Adjust crop ${edge}`} data-edge={edge} className="nx-crop-handle" style={edge==="move"?{left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:28,height:28,background:"#0891b2"}:{}} onPointerDown={(event)=>beginCropDrag(event,edge)} />)}</div>}
             {splitPreview&&activeVideo?.assetKind==="video"&&activeVideo.assetUrl&&<video ref={comparePreviewRef} src={activeVideo.assetUrl} playsInline muted className="pointer-events-none absolute inset-0 h-full w-full object-contain" style={{clipPath:"inset(0 0 0 50%)"}} onLoadedMetadata={(event)=>{try{event.currentTarget.currentTime=Math.max(0,playhead-activeVideo.start)}catch{}}}/>}
             {splitPreview&&activeVideo?.assetKind==="image"&&activeVideo.assetUrl&&<img src={activeVideo.assetUrl} alt="Original comparison" className="pointer-events-none absolute inset-0 h-full w-full object-contain" style={{clipPath:"inset(0 0 0 50%)"}}/>}
@@ -915,18 +1036,28 @@ function EditsMiniApp() {
           </div></div>
         </section>
         {!photoOnly&&<section className="nx-card nx-timeline">
-          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 frames/s</span></div><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:6};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>Track</button></div>
+          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 frames/s</span></div><div className="flex gap-1"><button className="nx-hbtn !h-7" onClick={addTimelineMarker}>＋ Marker</button><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:Math.max(.25,DURATION-playhead)};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>FX Track</button></div></div>
           <div className="nx-track-scroller"><div className="nx-track-grid" style={{width:`${Math.max(500,DURATION*42+44)}px`}}><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
             {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onPointerDown={(event)=>{const rect=event.currentTarget.getBoundingClientRect();timelineSeek.current={left:rect.left,width:rect.width,duration:DURATION};const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Drag to scrub timeline">
-              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>setSelectedId(clip.id)} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="adjustment"?"bg-violet-500/60 border-violet-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.title}</button>)}
+              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>{setSelectedId(clip.id);if(clip.track==="video")setMotionVectors(clip.motionVectors??[])}} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="motion"?"bg-violet-500/60 border-violet-300":track.key==="adjustment"?"bg-amber-500/40 border-amber-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":track.key==="marker"?"bg-amber-500/60 border-amber-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.track==="video"&&clip.thumbnail?<img src={clip.thumbnail} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65"/>:null}{clip.track==="video"&&clip.keyframes?.length?<span className="pointer-events-none absolute inset-0 z-[2]">{clip.keyframes.map((key,index)=><i key={index} title={key.property+" keyframe"} className="absolute top-0.5 h-2 w-2 rotate-45 border border-amber-200 bg-amber-400" style={{left:Math.max(0,Math.min(98,key.time/Math.max(.01,clip.duration)*100))+"%"}}/>)}</span>:null}{clip.track==="audio"&&clip.waveform?.length?<span className="pointer-events-none absolute inset-0 flex items-center gap-px overflow-hidden px-1 opacity-80">{clip.waveform.map((peak,index)=><i key={index} className="min-w-[2px] flex-1 rounded-sm bg-emerald-200" style={{height:Math.max(10,peak*90)+"%"}}/>)}</span>:null}<span className="relative z-[1] truncate drop-shadow-[0_1px_2px_#000]">{clip.title}</span></button>)}
             </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>}
         {inspectorOpen&&<section className="nx-card nx-inspector">
-          <div className="nx-inspector-head"><span>{adjustTab === "transform" ? "Transform" : adjustTab === "color" ? "Color" : adjustTab === "mask" ? "Mask" : adjustTab === "caption" ? "Captions" : adjustTab === "audio" ? "Audio" : adjustTab === "fx" ? "Effects" : adjustTab === "decorations" ? "Decorations" : "Filters"}</span><button aria-label="Close editing controls" onClick={()=>setInspectorOpen(false)}>Close</button></div>
+          <div className="nx-inspector-head"><span>{adjustTab === "transform" ? "Transform" : adjustTab === "color" ? "Color" : adjustTab === "mask" ? "Mask" : adjustTab === "caption" ? "Captions" : adjustTab === "audio" ? "Audio" : adjustTab === "fx" ? "Effects" : adjustTab === "decorations" ? "Decorations" : adjustTab === "motion" ? "AI Motion Studio" : "Filters"}</span><button aria-label="Close editing controls" onClick={()=>setInspectorOpen(false)}>Close</button></div>
           <div className="nx-panel">
             {!selected&&<p className="rounded-md border border-white/10 bg-white/[0.04] p-2 text-[10px] text-slate-300">Select a clip or import media.</p>}
             {adjustTab==="transform"&&<><div className="nx-controls-2">{(["scale","rotation"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="scale"?"Scale":"Rotation"}</span><b>{key==="scale"?(selected?.scale??1).toFixed(2)+"×":(selected?.rotation??0)+"°"}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min={key==="scale"?.5:-180} max={key==="scale"?2:180} step={key==="scale"?.01:1} value={selected?.[key]??(key==="scale"?1:0)} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div>
+              <div className="flex flex-wrap items-center gap-2"><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("scale")}>＋ Scale keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("rotation")}>＋ Rotation keyframe</button><span className="text-[9px] text-slate-500">{selected?.keyframes?.length??0} keys</span></div>
               <div className="nx-controls-2"><label className="text-[10px] text-slate-400">Motion Keyframe<select disabled={!selected||selected.track!=="video"} value={selected?.motion??"none"} onChange={e=>selected&&updateClip(selected.id,{motion:e.target.value as Clip["motion"]})}><option value="none">None</option><option value="zoom-in">Zoom In</option><option value="zoom-out">Zoom Out</option><option value="rotate">Rotate</option></select></label><label className="text-[10px] text-slate-400">Clip Transition<select disabled={!selected||selected.track!=="video"} value={selected?.transition??"none"} onChange={e=>selected&&updateClip(selected.id,{transition:e.target.value as Clip["transition"]})}><option value="none">None</option><option value="fade">Cross Dissolve</option><option value="flash">Flash</option></select></label></div></>}
+            {adjustTab==="motion"&&<div className="grid gap-2">
+              <div className="flex items-center justify-between rounded-lg border border-violet-400/30 bg-violet-500/10 p-2"><div><b className="text-[10px] text-violet-100">AI Motion Vector Analysis</b><p className="text-[9px] text-slate-400">{motionAnalyzedAt?("Last analysis · "+motionAnalyzedAt):"Analyse a video to calculate movement vectors."}</p></div><button className="nx-hbtn" disabled={aiBusy||!selected||selected.track!=="video"} onClick={()=>void analyzeMotion()}>Reanalyse</button></div>
+              <label><span className="nx-control-label"><span>Vector density</span><b>{selected?.motionDensity??8} × {Math.max(3,Math.round((selected?.motionDensity??8)*.62))}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="4" max="12" step="1" value={selected?.motionDensity??8} onChange={e=>selected&&updateClip(selected.id,{motionDensity:Number(e.target.value)})}/></label>
+              <label><span className="nx-control-label"><span>Motion smoothing</span><b>{Math.round((selected?.motionSmoothing??.55)*100)}%</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="0" max=".95" step=".05" value={selected?.motionSmoothing??.55} onChange={e=>selected&&updateClip(selected.id,{motionSmoothing:Number(e.target.value)})}/></label>
+              <label><span className="nx-control-label"><span>Direction focus</span><b>{selected?.directionFocus===undefined?"All":selected.directionFocus+"°"}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="0" max="345" step="15" value={selected?.directionFocus??0} onChange={e=>{if(selected){updateClip(selected.id,{directionFocus:Number(e.target.value)});setMotionVectors(filterMotionDirection(selected.motionVectors??motionVectors,Number(e.target.value),75))}}}/></label>
+              <label><span className="nx-control-label"><span>AI vector strength</span><b>{Math.round((selected?.aiStrength??.8)*100)}%</b></span><input disabled={!selected||selected.track!=="video"} type="range" min=".1" max="2" step=".05" value={selected?.aiStrength??.8} onChange={e=>selected&&updateClip(selected.id,{aiStrength:Number(e.target.value)})}/></label>
+              <div className="grid grid-cols-3 gap-2"><div className="rounded-lg border border-white/10 p-2"><p className="text-[8px] text-slate-500">VECTORS</p><b className="text-lg text-cyan-200">{motionVectors.length}</b></div><div className="rounded-lg border border-white/10 p-2"><p className="text-[8px] text-slate-500">VISIBLE</p><b className="text-lg text-violet-200">{motionVectors.filter(v=>v.confidence>=.02).length}</b></div><div className="rounded-lg border border-white/10 p-2"><p className="text-[8px] text-slate-500">STATE</p><b className="text-xs text-emerald-200">{motionVectors.length?"READY":"IDLE"}</b></div></div>
+              <p className="text-[9px] text-slate-500">Vectors are estimated from decoded frame pairs on this device. Reanalyse after changing density or source media.</p>
+            </div>}
             {adjustTab==="color"&&<div className="grid gap-2"><div className="nx-controls-2">{([{key:"brightness",label:"Brightness"},{key:"contrast",label:"Contrast"},{key:"saturation",label:"Saturation"}] as const).map(({key,label})=><label key={key}><span className="nx-control-label"><span>{label}</span><b>{Math.round((selected?.[key]??1)*100)}%</b></span><input disabled={!selected||!(selected.track==="video"||selected.track==="adjustment")} type="range" min="0" max="2" step=".01" value={selected?.[key]??1} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><div className="nx-controls-2"><label><span className="nx-control-label"><span>Temperature</span><b>{selected?.temperature??0}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="0" max="100" value={selected?.temperature??0} onChange={e=>selected&&updateClip(selected.id,{temperature:Number(e.target.value)})}/></label><label><span className="nx-control-label"><span>Tint</span><b>{selected?.tint??0}°</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="-45" max="45" value={selected?.tint??0} onChange={e=>selected&&updateClip(selected.id,{tint:Number(e.target.value)})}/></label></div></div>}
             {adjustTab==="mask"&&<div className="grid gap-2"><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Mask Shape<select disabled={!selected||selected.track!=="video"} value={selected?.mask??"none"} onChange={e=>selected&&updateClip(selected.id,{mask:e.target.value as Clip["mask"]})}><option value="none">None</option><option value="circle">Circle</option><option value="oval">Oval / Portrait</option><option value="diamond">Diamond</option><option value="rounded">Rounded</option><option value="star">Star</option><option value="heart">Heart</option></select></label></div><div className="flex flex-wrap gap-1">{(["none","circle","oval","diamond","star","heart"] as const).map(mask=><button key={mask} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{mask})}>{mask}</button>)}</div></div>}
             {adjustTab==="caption"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Caption text<textarea rows={2} value={selected?.track==="caption"?(selected.text??captionText):captionText} onChange={e=>{setCaptionText(e.target.value);if(selected?.track==="caption")updateClip(selected.id,{text:e.target.value,title:e.target.value})}}/></label><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Text size<input type="range" min="18" max="64" value={selected?.captionSize??42} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionSize:Number(e.target.value)})}/></label><label className="text-[10px] text-slate-400">Text color<input type="color" className="block h-8 w-full" value={selected?.captionColor??"#ffffff"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionColor:e.target.value})}/></label></div><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Position<select value={selected?.captionPosition??"bottom"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionPosition:e.target.value as Clip["captionPosition"]})}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label><label className="flex items-center gap-2 text-[10px] text-slate-300"><input type="checkbox" checked={selected?.captionBackground!==false} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionBackground:e.target.checked})}/>Background plate</label></div><button className="nx-hbtn w-fit" onClick={addCaption}><Captions className="h-3.5 w-3.5"/>Add caption to timeline</button></div>}
@@ -948,6 +1079,7 @@ function EditsMiniApp() {
         <button onClick={splitSelected} disabled={!selected}><Scissors/><span>Split</span></button>
         <button onClick={()=>{if(selected?.track==="video"){setPlayhead(selected.start);setCropMode(v=>!v);setInspectorOpen(false)}else if(activeVideo){setCropMode(v=>!v);setInspectorOpen(false)}else toast.info("Select a photo or video clip first.")}} className={cropMode?"active":""}><Crop/><span>Crop</span></button>
         <button onClick={()=>openInspector("transform")} className={inspectorOpen&&adjustTab==="transform"?"active":""}><Settings2/><span>Transform</span></button>
+        <button onClick={()=>openInspector("motion")} className={inspectorOpen&&adjustTab==="motion"?"active":""}><Sparkles/><span>AI Motion</span></button>
         <button onClick={()=>openInspector("color")} className={inspectorOpen&&adjustTab==="color"?"active":""}><Settings2/><span>Color</span></button>
         <button onClick={()=>openInspector("mask")} className={inspectorOpen&&adjustTab==="mask"?"active":""}><Clapperboard/><span>Mask</span></button>
         <button onClick={()=>openInspector("caption")} className={inspectorOpen&&adjustTab==="caption"?"active":""}><Captions/><span>Captions</span></button>

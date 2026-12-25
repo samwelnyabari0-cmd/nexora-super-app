@@ -4,7 +4,7 @@ export type AuroraEffect =
 
 export type AuroraClip = {
   id: string;
-  track: "video" | "adjustment" | "caption" | "audio";
+  track: "video" | "adjustment" | "caption" | "audio" | "motion" | "marker";
   title: string;
   start: number;
   duration: number;
@@ -97,6 +97,6 @@ function isClip(value: unknown): value is AuroraClip {
   if (!value || typeof value !== "object") return false;
   const clip = value as Partial<AuroraClip>;
   return typeof clip.id === "string" && typeof clip.title === "string"
-    && ["video", "adjustment", "caption", "audio"].includes(String(clip.track))
+    && ["video", "adjustment", "caption", "audio", "motion", "marker"].includes(String(clip.track))
     && typeof clip.start === "number" && typeof clip.duration === "number";
 }
