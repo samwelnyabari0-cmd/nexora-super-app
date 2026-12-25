@@ -58,6 +58,7 @@ import {
   getChronoChromaKeyAlpha,
   getChronoClipFilter,
   getChronoPreviewEffectLayers,
+  getChronoMaskPolygonPoints,
 } from "@/lib/chrono-render";
 import {
   decodeChronoAudio,
@@ -631,15 +632,7 @@ export default function ChronoWorkspace() {
               } else if (mask.shape === "rounded") {
                 maskContext.roundRect(1, 1, width - 2, height - 2, Math.min(width, height) * 0.12);
               } else if (mask.shape !== "rectangle") {
-                const points: Record<string, Array<[number, number]>> = {
-                  diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
-                  triangle: [[.5,.02],[.98,.98],[.02,.98]],
-                  hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
-                  pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
-                  star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
-                  heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
-                };
-                const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
+                const vertices = getChronoMaskPolygonPoints(mask.shape) ?? [[0, 0], [1, 0], [1, 1], [0, 1]];
                 maskContext.moveTo(vertices[0][0] * width, vertices[0][1] * height);
                 vertices.slice(1).forEach(([px, py]) => maskContext.lineTo(px * width, py * height));
                 maskContext.closePath();
@@ -765,15 +758,7 @@ export default function ChronoWorkspace() {
       } else if (mask.shape === "rounded") {
         maskContext.roundRect(1, 1, width - 2, height - 2, Math.min(width, height) * 0.12);
       } else if (mask.shape !== "rectangle") {
-        const points: Record<string, Array<[number, number]>> = {
-          diamond: [[.5,.02],[.98,.5],[.5,.98],[.02,.5]],
-          triangle: [[.5,.02],[.98,.98],[.02,.98]],
-          hexagon: [[.25,.02],[.75,.02],[.98,.5],[.75,.98],[.25,.98],[.02,.5]],
-          pentagon: [[.5,.02],[.98,.38],[.8,.98],[.2,.98],[.02,.38]],
-          star: [[.5,.02],[.61,.35],[.98,.35],[.68,.57],[.79,.98],[.5,.73],[.21,.98],[.32,.57],[.02,.35],[.39,.35]],
-          heart: [[.5,.94],[.08,.54],[.02,.38],[.06,.18],[.22,.08],[.38,.14],[.5,.31],[.62,.14],[.78,.08],[.94,.18],[.98,.38],[.92,.54]],
-        };
-        const vertices = points[mask.shape] ?? [[0,0],[1,0],[1,1],[0,1]];
+        const vertices = getChronoMaskPolygonPoints(mask.shape) ?? [[0, 0], [1, 0], [1, 1], [0, 1]];
         maskContext.moveTo(vertices[0][0] * width, vertices[0][1] * height);
         vertices.slice(1).forEach(([x, y]) => maskContext.lineTo(x * width, y * height));
         maskContext.closePath();
