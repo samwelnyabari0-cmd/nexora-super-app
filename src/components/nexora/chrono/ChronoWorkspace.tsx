@@ -76,6 +76,7 @@ import {
 } from "@/lib/chrono-export";
 import { readChronoHandoff, saveChronoReturn, type ChronoHandoff } from "./ChronoCreatorBridge";
 import { removeChronoClips, splitChronoClipAt } from "@/lib/chrono-editing";
+import { clampChronoFrame, chronoFrameToSeconds, chronoSecondsToFrame, getChronoTimelineEndFrame } from "@/lib/chrono-timeline";
 
 const DEFAULT_TRACKS: ChronoTrack[] = [
   { id: "track-video", type: "video", name: "VIDEO 1", order: 0, muted: false, clips: [] },
@@ -194,6 +195,8 @@ export default function ChronoWorkspace() {
   const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [playhead, setPlayhead] = useState(0);
+  const playheadRef = useRef(playhead);
+  playheadRef.current = playhead;
   const [playing, setPlaying] = useState(false);
   const [compareOriginal, setCompareOriginal] = useState(false);
   const [splitCompare, setSplitCompare] = useState(false);
@@ -364,15 +367,32 @@ export default function ChronoWorkspace() {
     };
   }, [user]);
 
-  const projectDuration = project?.duration;
+  const frameRate = project?.frameRate ?? 30;
+  const timelineEndFrame = project ? getChronoTimelineEndFrame(project.tracks, frameRate) : 0;
   useEffect(() => {
-    if (!playing || projectDuration === undefined) return;
-    const max = Math.max(10, projectDuration);
-    const timer = window.setInterval(() => {
-      setPlayhead((current) => (current >= max ? 0 : current + 0.05));
-    }, 50);
-    return () => window.clearInterval(timer);
-  }, [playing, projectDuration]);
+    if (!playing) return;
+    const startFrame = chronoSecondsToFrame(playheadRef.current, frameRate);
+    const endFrame = timelineEndFrame;
+    if (startFrame >= endFrame) {
+      setPlayhead(chronoFrameToSeconds(endFrame, frameRate));
+      setPlaying(false);
+      return;
+    }
+    const startedAt = performance.now();
+    let animationFrame = 0;
+    const tick = (now: number) => {
+      const elapsedFrames = Math.floor(((now - startedAt) / 1000) * frameRate);
+      const nextFrame = clampChronoFrame(startFrame + elapsedFrames, endFrame);
+      setPlayhead(chronoFrameToSeconds(nextFrame, frameRate));
+      if (nextFrame >= endFrame) {
+        setPlaying(false);
+        return;
+      }
+      animationFrame = window.requestAnimationFrame(tick);
+    };
+    animationFrame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [playing, timelineEndFrame, frameRate]);
 
   useEffect(() => {
     if (!project) return;
@@ -906,11 +926,7 @@ export default function ChronoWorkspace() {
     );
 
   const tracks = [...project.tracks].sort((a, b) => a.order - b.order);
-  const maxTime = Math.max(
-    10,
-    project.duration,
-    ...tracks.flatMap((track) => track.clips.map((clip) => clip.start + clip.duration)),
-  );
+  const maxTime = Math.max(10, chronoFrameToSeconds(timelineEndFrame, frameRate));
   const transcribeSelectedClip = async () => {
     if (!selectedClip || (selectedClip.type !== "video" && selectedClip.type !== "audio")) {
       setNotice("Select a video or audio clip to create captions.");
@@ -2020,12 +2036,12 @@ export default function ChronoWorkspace() {
                 type="range"
                 min="0"
                 max={maxTime}
-                step="0.05"
+                step={1 / frameRate}
                 value={Math.min(playhead, maxTime)}
                 onChange={(event) => {
                   const rawTime = Number(event.target.value);
-                  const snapPoint = Math.round(rawTime / 5) * 5;
-                  const nextTime = Math.abs(rawTime - snapPoint) <= 0.12 ? snapPoint : rawTime;
+                  const nextFrame = clampChronoFrame(chronoSecondsToFrame(rawTime, frameRate), timelineEndFrame);
+                  const nextTime = chronoFrameToSeconds(nextFrame, frameRate);
                   setPlayhead(nextTime);
                   const active = project.tracks
                     .flatMap((track) => track.clips)
