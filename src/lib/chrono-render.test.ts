@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState, getChronoOverlayShapeClipPath } from "./chrono-render";
+import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState, getChronoEffectLayerFilter, getChronoEffectLayerMask, getChronoOverlayShapeClipPath } from "./chrono-render";
 
 function clip() {
   return {
@@ -108,6 +108,27 @@ describe("Chrono render metadata", () => {
     expect(getChronoAudioGain(audio, 1)).toBeCloseTo(0.4);
     expect(getChronoAudioGain(audio, 4)).toBeCloseTo(0.4);
     expect(getChronoAudioGain(audio, 1, true)).toBe(0);
+  });
+
+  it("resolves each effect layer mask independently with clip-mask fallback", () => {
+    const clipMask = { shape: "circle" as const, feather: 4, inverted: false };
+    const layerMask = { shape: "star" as const, feather: 18, inverted: true };
+    const layer = { id: "masked", kind: "blur" as const, enabled: true, intensity: 0.5, mask: layerMask };
+    expect(getChronoEffectLayerMask(layer, clipMask)).toEqual(layerMask);
+    expect(getChronoEffectLayerMask({ ...layer, mask: undefined }, clipMask)).toEqual(clipMask);
+    expect(getChronoEffectLayerMask({ ...layer, mask: undefined })).toBeUndefined();
+  });
+
+  it("creates an independent effect filter at the animated layer intensity", () => {
+    const layer = {
+      id: "blur",
+      kind: "blur" as const,
+      enabled: true,
+      intensity: 0.1,
+      keyframes: [{ time: 0, intensity: 0.2 }, { time: 2, intensity: 0.8 }],
+    };
+    expect(getChronoEffectLayerFilter(layer, 1)).toBe("blur(6px)");
+    expect(getChronoEffectLayerFilter({ ...layer, enabled: false }, 1)).toBe("none");
   });
 
   it("renders enabled effect layers in stack order with animated independent intensity", () => {
