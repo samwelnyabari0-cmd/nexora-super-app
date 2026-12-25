@@ -219,16 +219,26 @@ export async function exportChronoVideo(
   await new Promise<void>((resolve) => {
     const draw = () => {
       context.clearRect(0, 0, canvas.width, canvas.height);
+      const localTime = Math.max(0, video.currentTime - clip.trim.start);
+      const renderState = getChronoClipRenderState(clip, localTime);
       const scale = Math.max(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
       const width = video.videoWidth * scale;
       const height = video.videoHeight * scale;
-      context.drawImage(
-        video,
-        (canvas.width - width) / 2,
-        (canvas.height - height) / 2,
-        width,
-        height,
+      context.save();
+      context.globalAlpha = renderState.opacity;
+      context.filter = renderState.filter;
+      context.translate(
+        canvas.width / 2 + (renderState.x / 100) * canvas.width,
+        canvas.height / 2 + (renderState.y / 100) * canvas.height,
       );
+      context.rotate((renderState.rotation * Math.PI) / 180);
+      context.scale(renderState.scale, renderState.scale);
+      if (clip.effects?.includes("glow")) {
+        context.shadowColor = "rgba(34,211,238,.8)";
+        context.shadowBlur = 24;
+      }
+      drawChronoMediaFrame(context, video, -width / 2, -height / 2, width, height, clip);
+      context.restore();
       if (performance.now() - started >= duration * 1000 || video.ended) {
         video.pause();
         resolve();
@@ -493,94 +503,110 @@ export async function exportChronoTimeline(
             context.restore();
           } else if (clip.type === "overlay" && clip.shape) {
             const renderState = getChronoClipRenderState(clip, localTime);
-            const size = Math.min(canvas.width, canvas.height) * 0.24;
+            const size = Math.max(1, Math.round(Math.min(canvas.width, canvas.height) * 0.24));
+            const layer = document.createElement("canvas");
+            layer.width = size;
+            layer.height = size;
+            const layerContext = layer.getContext("2d");
+            if (!layerContext) throw new Error("Canvas overlay processing is not supported.");
+            layerContext.fillStyle = clip.color ?? "#22d3ee";
+            if (clip.shape === "circle") {
+              layerContext.beginPath();
+              layerContext.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+              layerContext.fill();
+            } else if (clip.shape === "star") {
+              layerContext.beginPath();
+              for (let point = 0; point < 10; point += 1) {
+                const radius = point % 2 === 0 ? size / 2 : size / 4;
+                const angle = (Math.PI / 5) * point - Math.PI / 2;
+                const x = size / 2 + Math.cos(angle) * radius;
+                const y = size / 2 + Math.sin(angle) * radius;
+                if (point === 0) layerContext.moveTo(x, y);
+                else layerContext.lineTo(x, y);
+              }
+              layerContext.closePath();
+              layerContext.fill();
+            } else {
+              layerContext.fillRect(0, 0, size, size);
+            }
             context.save();
             context.globalAlpha = renderState.opacity;
-            context.fillStyle = clip.color ?? "#22d3ee";
+            context.filter = renderState.filter;
             context.translate(
               canvas.width / 2 + (renderState.x / 100) * canvas.width,
               canvas.height / 2 + (renderState.y / 100) * canvas.height,
             );
             context.rotate((renderState.rotation * Math.PI) / 180);
             context.scale(renderState.scale, renderState.scale);
-            if (clip.shape === "circle") {
-              context.beginPath();
-              context.arc(0, 0, size / 2, 0, Math.PI * 2);
-              context.fill();
-            } else if (clip.shape === "star") {
-              context.beginPath();
-              for (let point = 0; point < 10; point += 1) {
-                const radius = point % 2 === 0 ? size / 2 : size / 4;
-                const angle = (Math.PI / 5) * point - Math.PI / 2;
-                const x = Math.cos(angle) * radius;
-                const y = Math.sin(angle) * radius;
-                if (point === 0) context.moveTo(x, y);
-                else context.lineTo(x, y);
-              }
-              context.closePath();
-              context.fill();
-            } else {
-              context.fillRect(-size / 2, -size / 2, size, size);
-            }
+            drawChronoMediaFrame(context, layer, -size / 2, -size / 2, size, size, clip);
             context.restore();
           } else if (clip.type === "text" && clip.text) {
             const renderState = getChronoClipRenderState(clip, localTime);
             const style = clip.textStyle;
             const fontSize = Math.round((style?.fontSize ?? 28) * (canvas.height / 420));
-            const maxWidth = canvas.width * 0.86;
+            const maxWidth = Math.max(1, Math.round(canvas.width * 0.86));
             const lines = clip.text.split(/\r?\n/).slice(0, 8);
             const lineHeight = fontSize * 1.2;
             const paddingX = fontSize * 0.45;
             const paddingY = fontSize * 0.25;
+            const layer = document.createElement("canvas");
+            layer.width = maxWidth;
+            layer.height = Math.max(1, Math.ceil(lines.length * lineHeight + paddingY * 2));
+            const layerContext = layer.getContext("2d");
+            if (!layerContext) throw new Error("Canvas text processing is not supported.");
+            layerContext.font = "bold " + fontSize + "px system-ui, sans-serif";
+            layerContext.textAlign = style?.align ?? "center";
+            layerContext.textBaseline = "middle";
+            const measuredWidth = Math.min(
+              maxWidth,
+              Math.max(...lines.map((line) => layerContext.measureText(line).width), 0),
+            );
+            const boxWidth = Math.min(maxWidth, measuredWidth + paddingX * 2);
+            const boxX =
+              layerContext.textAlign === "left"
+                ? 0
+                : layerContext.textAlign === "right"
+                  ? maxWidth - boxWidth
+                  : (maxWidth - boxWidth) / 2;
+            if (style?.background && style.background !== "transparent") {
+              layerContext.fillStyle = style.background;
+              layerContext.fillRect(boxX, 0, boxWidth, layer.height);
+            }
+            layerContext.fillStyle = style?.color ?? clip.color ?? "#ffffff";
+            layerContext.shadowColor = "rgba(0,0,0,.8)";
+            layerContext.shadowBlur = 12;
+            const textX =
+              layerContext.textAlign === "left"
+                ? paddingX
+                : layerContext.textAlign === "right"
+                  ? maxWidth - paddingX
+                  : maxWidth / 2;
+            lines.forEach((line, index) => {
+              layerContext.fillText(
+                line,
+                textX,
+                paddingY + lineHeight / 2 + index * lineHeight,
+                maxWidth - paddingX * 2,
+              );
+            });
             context.save();
             context.globalAlpha = renderState.opacity;
+            context.filter = renderState.filter;
             context.translate(
               canvas.width / 2 + (renderState.x / 100) * canvas.width,
               canvas.height / 2 + (renderState.y / 100) * canvas.height,
             );
             context.rotate((renderState.rotation * Math.PI) / 180);
             context.scale(renderState.scale, renderState.scale);
-            context.font = "bold " + fontSize + "px system-ui, sans-serif";
-            context.textAlign = style?.align ?? "center";
-            context.textBaseline = "middle";
-            const textX =
-              context.textAlign === "left"
-                ? -maxWidth / 2
-                : context.textAlign === "right"
-                  ? maxWidth / 2
-                  : 0;
-            const measuredWidth = Math.min(
-              maxWidth,
-              Math.max(...lines.map((line) => context.measureText(line).width), 0),
+            drawChronoMediaFrame(
+              context,
+              layer,
+              -layer.width / 2,
+              -layer.height / 2,
+              layer.width,
+              layer.height,
+              clip,
             );
-            const boxWidth = Math.min(maxWidth, measuredWidth + paddingX * 2);
-            const boxX =
-              context.textAlign === "left"
-                ? -maxWidth / 2
-                : context.textAlign === "right"
-                  ? maxWidth / 2 - boxWidth
-                  : -boxWidth / 2;
-            const blockHeight = lines.length * lineHeight;
-            if (style?.background && style.background !== "transparent") {
-              context.fillStyle = style.background;
-              context.fillRect(
-                boxX,
-                -blockHeight / 2 - paddingY,
-                boxWidth,
-                blockHeight + paddingY * 2,
-              );
-            }
-            context.fillStyle = style?.color ?? clip.color ?? "#ffffff";
-            context.shadowColor = "rgba(0,0,0,.8)";
-            context.shadowBlur = 12;
-            lines.forEach((line, index) => {
-              context.fillText(
-                line,
-                textX,
-                (index - (lines.length - 1) / 2) * lineHeight,
-                maxWidth,
-              );
-            });
             context.restore();
           }
         }
