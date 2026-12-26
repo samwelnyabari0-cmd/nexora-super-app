@@ -58,6 +58,7 @@ function Create() {
   const { drafts, saveDraft, removeDraft, notify, preferences, replaceDrafts } = useWorkspace();
   const nav = useNavigate();
   const [id, setId] = useState("");
+  const [autoPublishDraftId, setAutoPublishDraftId] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState("creators");
   const [shareToAcademicHub, setShareToAcademicHub] = useState(false);
@@ -337,11 +338,16 @@ function Create() {
         });
       }
       replaceDrafts(Array.from(merged.values()));
+      const pendingPublish = online ? localDrafts.find((item) => item.publishWhenOnline) : undefined;
+      if (pendingPublish && !autoPublishDraftId) {
+        await restoreDraft(pendingPublish.id);
+        setAutoPublishDraftId(pendingPublish.id);
+      }
     })();
     return () => {
       active = false;
     };
-  }, [user?.id, replaceDrafts, online]);
+  }, [user?.id, replaceDrafts, online, autoPublishDraftId]);
 
   const queued = relay.some(
     (item) => item.kind === "post" && (item.payload as { draftId?: string }).draftId === id,
@@ -395,6 +401,22 @@ function Create() {
       })
       .catch(() => setError("Captured media could not be prepared for upload."));
   };
+
+  useEffect(() => {
+    if (!online || !autoPublishDraftId || id !== autoPublishDraftId || mediaFiles.length === 0 || uploadProgress !== null) return;
+    let active = true;
+    void (async () => {
+      const localDraft = user?.id ? await getLocalCreatorDraft(user.id, autoPublishDraftId).catch(() => null) : null;
+      if (!localDraft?.publishWhenOnline) { setAutoPublishDraftId(null); return; }
+      await saveLocalCreatorDraft({ ...localDraft, publishWhenOnline: false, updatedAt: Date.now() });
+      if (!active) return;
+      setAutoPublishDraftId(null);
+      window.setTimeout(() => {
+        if (active && navigator.onLine) publishFormRef.current?.requestSubmit();
+      }, 80);
+    })();
+    return () => { active = false; };
+  }, [online, autoPublishDraftId, id, mediaFiles.length, uploadProgress, user?.id]);
 
   const restoreDraft = async (draftId: string) => {
     const saved = drafts.find((item) => item.id === draftId);
@@ -920,6 +942,7 @@ const previewFilter =
                   focalPoints: [...slideFocalPoints],
                   zooms: [...slideZooms],
                   updatedAt: Date.now(),
+                  publishWhenOnline: true,
                 });
                 setId(offlineDraftId);
                 saveDraft({ ...draft(offlineDraftId), contentType, offlineOnly: true });
@@ -1286,6 +1309,7 @@ const previewFilter =
               savedPost.id,
             );
 
+            await deleteLocalCreatorDraft(key).catch(() => undefined);
             const { data: refreshedUsage } = await (supabase as any).rpc("get_my_account_storage_usage");
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
             setUploadProgress(100);
