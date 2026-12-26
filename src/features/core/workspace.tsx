@@ -157,7 +157,7 @@ function useWorkspaceState() {
     saveDraft: (d: Draft, options: { announce?: boolean } = {}) => {
       setDrafts((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.id);
-      const hasDurableMedia = !d.media?.startsWith("blob:") && (d.mediaPaths?.length ?? 0) >= 0;
+      const hasDurableMedia = !d.media?.startsWith("blob:") || (d.mediaPaths?.length ?? 0) > 0;
       if (user?.id && isUuid && hasDurableMedia) {
         void enqueueOfflineAction({
           id: d.id,
