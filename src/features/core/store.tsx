@@ -19,7 +19,14 @@ import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
 import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
-import { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
+import {
+  enqueueOfflineSocialAction,
+  getQueuedSocialActions,
+  removeQueuedSocialAction,
+  getOfflineSnapshot,
+  saveOfflineSnapshot,
+} from "@/lib/offline-storage";
+import { isLikelyNetworkFailure } from "@/lib/offline-messages";
 import { subscribeToNetworkStatus } from "@/lib/network-status";
 import { useSession } from "@/lib/session";
 import {
@@ -129,6 +136,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => subscribeToNetworkStatus(window, setOnlineState), []);
   const [relay, setRelay] = useState<RelayItem[]>([]);
+
+  const queueSocialAction = useCallback(async (
+    kind: "like" | "unlike" | "comment" | "bookmark" | "unbookmark" | "repost" | "unrepost",
+    postId: string,
+    text?: string,
+  ) => {
+    if (!user?.id) return;
+    await enqueueOfflineSocialAction({ id: crypto.randomUUID(), ownerId: user.id, kind, postId, ...(text ? { text } : {}) });
+    toast("Saved offline — will sync when you're back online.");
+  }, [user?.id]);
+
+  const flushSocialActions = useCallback(async () => {
+    if (!user?.id || typeof navigator !== "undefined" && !navigator.onLine) return;
+    const pending = await getQueuedSocialActions(user.id).catch(() => []);
+    let synced = 0;
+    for (const item of pending) {
+      const { error } = await (supabase as any).rpc("apply_nexora_offline_social_action", {
+        p_request_id: item.id,
+        p_action: item.kind,
+        p_post_id: item.postId,
+        p_comment_text: item.text ?? null,
+      });
+      if (error) {
+        if (isLikelyNetworkFailure(error)) break;
+        // Keep permanent failures in the outbox so the user can review/retry them.
+        console.error("Offline social action needs attention:", item.id, error.message);
+        break;
+      }
+      await removeQueuedSocialAction(item.id);
+      synced += 1;
+    }
+    if (synced) toast.success(`Synced ${synced} offline action${synced === 1 ? "" : "s"}.`);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!online || !user?.id) return;
+    void flushSocialActions();
+  }, [online, user?.id, flushSocialActions]);
+
   const [events, setEvents] = useState<AppEvent[]>([]);
   const [passport, setPassport] = useState<Passport>({
   name: "NEXORA User",
@@ -735,34 +781,23 @@ if (bookmarkError) {
       events,
       emit,
       loadMorePosts,
-            toggleLike: (id) => {
-        const isCurrentlyLiked = liked.has(id);
+      toggleLike: (id) => {
+        const wasLiked = liked.has(id);
+        const kind = wasLiked ? "unlike" : "like";
         toggle(setLiked, id);
+        setPosts((items) => items.map((post) => post.id === id ? { ...post, likes: Math.max(0, post.likes + (wasLiked ? -1 : 1)) } : post));
         emit("post.like", id);
-
         if (!user) return;
-
+        if (!online) { void queueSocialAction(kind, id); return; }
         void (async () => {
           try {
-            const updatedCount = await (
-              isCurrentlyLiked ? unlikePost(id) : likePost(id)
-            );
-            if (!isCurrentlyLiked) {
-              void (supabase as any).rpc("bump_nexora_pillar_affinity", {
-                p_post_id: id,
-                p_delta: 0.05,
-              });
-            }
-
-            setPosts((currentPosts) =>
-              currentPosts.map((post) =>
-                post.id === id
-                  ? { ...post, likes: updatedCount }
-                  : post,
-              ),
-            );
+            const updatedCount = await (wasLiked ? unlikePost(id) : likePost(id));
+            setPosts((items) => items.map((post) => post.id === id ? { ...post, likes: updatedCount } : post));
+            if (!wasLiked) void (supabase as any).rpc("bump_nexora_pillar_affinity", { p_post_id: id, p_delta: 0.05 });
           } catch (error) {
+            if (isLikelyNetworkFailure(error)) { void queueSocialAction(kind, id); return; }
             toggle(setLiked, id);
+            setPosts((items) => items.map((post) => post.id === id ? { ...post, likes: Math.max(0, post.likes + (wasLiked ? 1 : -1)) } : post));
             toast.error("Could not update like state.");
           }
         })();
@@ -779,6 +814,7 @@ if (bookmarkError) {
 
   const wasSaved = saved.has(id);
   toggle(setSaved, id);
+  if (!online) { void queueSocialAction(wasSaved ? "unbookmark" : "bookmark", id); return; }
 
   try {
     if (wasSaved) {
@@ -803,6 +839,7 @@ if (bookmarkError) {
       toast("Bookmarked");
     }
   } catch (error) {
+  if (isLikelyNetworkFailure(error)) { void queueSocialAction(wasSaved ? "unbookmark" : "bookmark", id); return; }
   toggle(setSaved, id);
   console.error("Bookmark error:", error);
 
@@ -813,42 +850,27 @@ if (bookmarkError) {
             addComment: async (id, text) => {
         const trimmed = text.trim();
         if (!trimmed) return;
-        if (!user) {
-          toast.error("Sign in to comment.");
+        if (!user) { toast.error("Sign in to comment."); return; }
+        const localId = `offline-${crypto.randomUUID()}`;
+        const addOptimistic = () => setPosts((items) => items.map((post) => post.id === id
+          ? { ...post, comments: [...post.comments, { id: localId, author: passport.handle, text: trimmed, createdAt: new Date().toISOString() }] }
+          : post));
+        if (!online) {
+          addOptimistic();
+          void queueSocialAction("comment", id, trimmed);
+          emit("post.comment", id);
           return;
         }
-
         try {
           const savedCommentId = await addCommentToPost(id, trimmed);
-
-          if (!savedCommentId) {
-            throw new Error("Comment was not saved.");
-          }
-
-          setPosts((ps) =>
-            ps.map((p) =>
-              p.id === id
-                ? {
-                    ...p,
-                    comments: [
-                      ...p.comments,
-{
-  id: String(savedCommentId),
-  author: passport.handle,
-  text: trimmed,
-  createdAt: new Date().toISOString(),
-},
-                    ],
-                  }
-                : p,
-            ),
-          );
-
+          if (!savedCommentId) throw new Error("Comment was not saved.");
+          setPosts((items) => items.map((post) => post.id === id
+            ? { ...post, comments: [...post.comments, { id: String(savedCommentId), author: passport.handle, text: trimmed, createdAt: new Date().toISOString() }] }
+            : post));
           emit("post.comment", id);
         } catch (error) {
-  console.error("Comment save error:", error);
-  const message = (error as any)?.message ?? String(error);
-  toast.error(`Comment error: ${message}`);
+          if (isLikelyNetworkFailure(error)) { addOptimistic(); void queueSocialAction("comment", id, trimmed); emit("post.comment", id); return; }
+          toast.error(`Comment error: ${(error as any)?.message ?? String(error)}`);
         }
       },
             share: async (id) => {
@@ -894,6 +916,8 @@ if (bookmarkError) {
           return next;
         });
 
+        if (!online) { void queueSocialAction(wasReposted ? "unrepost" : "repost", id); return; }
+
         try {
           const updatedCount = wasReposted ? await unrepostPost(id) : await repostPost(id);
           setPosts((ps) =>
@@ -903,7 +927,8 @@ if (bookmarkError) {
           );
           toast.success(wasReposted ? "Repost removed" : "Reposted to your followers");
           emit(wasReposted ? "post.unrepost" : "post.repost", id);
-        } catch {
+        } catch (error) {
+          if (isLikelyNetworkFailure(error)) { void queueSocialAction(wasReposted ? "unrepost" : "repost", id); return; }
           setReposted((current) => {
             const next = new Set(current);
             if (wasReposted) next.add(id);
@@ -1226,6 +1251,8 @@ if (bookmarkError) {
       emit,
       preferences.allowMessages,
       notify,
+      queueSocialAction,
+      flushSocialActions,
       removeDraft,
       user,
     ],
