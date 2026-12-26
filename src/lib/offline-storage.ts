@@ -328,23 +328,50 @@ export type OfflineAction = {
 export type OfflineActionBlob = { id: string; ownerId: string; blob: Blob; name: string; mimeType: string; size: number; bucket?: string; path?: string };
 export { validateOfflineActionBlobs } from "./offline-attachment-validation";
 
+export function resolveOfflineActionBlobIds(existingBlobIds: string[] | undefined, incomingBlobIds: string[]): string[] {
+  return incomingBlobIds.length ? incomingBlobIds : existingBlobIds ?? [];
+}
+
 export async function enqueueOfflineAction(input: Pick<OfflineAction, "id" | "ownerId" | "kind" | "payload"> & { blobs?: OfflineActionBlob[] }): Promise<OfflineAction> {
   validateOfflineActionBlobs(input.ownerId, input.blobs ?? []);
   const db = await openOfflineDB();
   const now = Date.now();
-  const action: OfflineAction = { id: input.id, ownerId: input.ownerId, kind: input.kind, payload: input.payload,
-    blobIds: (input.blobs ?? []).map((blob) => blob.id), createdAt: now, updatedAt: now,
-    attempts: 0, nextAttemptAt: now, status: "pending" };
+  let action: OfflineAction | null = null;
   try {
-    const stores = input.blobs?.length ? ["actions", "action_blobs"] : ["actions"];
-    const transaction = db.transaction(stores, "readwrite");
-    transaction.objectStore("actions").put(action);
-    for (const blob of input.blobs ?? []) transaction.objectStore("action_blobs").put(blob);
+    const transaction = db.transaction(["actions", "action_blobs"], "readwrite");
+    const actionStore = transaction.objectStore("actions");
+    const blobStore = transaction.objectStore("action_blobs");
+    const existingRequest = actionStore.get(input.id);
+    existingRequest.onsuccess = () => {
+      const existing = existingRequest.result as OfflineAction | undefined;
+      const incomingBlobIds = (input.blobs ?? []).map((blob) => blob.id);
+      const blobIds = resolveOfflineActionBlobIds(existing?.blobIds, incomingBlobIds);
+      action = {
+        id: input.id,
+        ownerId: input.ownerId,
+        kind: input.kind,
+        payload: input.payload,
+        blobIds,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+        attempts: existing?.attempts ?? 0,
+        nextAttemptAt: now,
+        status: "pending",
+      };
+      if (input.blobs?.length) {
+        for (const oldId of existing?.blobIds ?? []) {
+          if (!incomingBlobIds.includes(oldId)) blobStore.delete(oldId);
+        }
+        for (const blob of input.blobs) blobStore.put(blob);
+      }
+      actionStore.put(action);
+    };
     await new Promise<void>((resolve, reject) => {
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error ?? new Error("Could not persist this offline action."));
     });
+    if (!action) throw new Error("Could not persist this offline action.");
     if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-action-enqueued"));
     return action;
   } finally { db.close(); }
