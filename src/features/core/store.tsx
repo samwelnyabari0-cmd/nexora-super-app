@@ -1099,18 +1099,31 @@ if (bookmarkError) {
           createdAt: "now",
         };
         if (!online) {
-          setRelay((r) => [
-            ...r,
-            {
-              id: post.id,
-              kind: "post",
-              label: p.caption.slice(0, 40) || "New post",
-              payload: { post, draftId },
-            },
-          ]);
-          toast("Offline — post queued locally", {
-            description: "Session-only. Reconnect and sync before refreshing.",
-          });
+          if (!user?.id || !post.mediaStorageKey) {
+            toast.error("This post needs a signed-in account and uploaded media before it can be queued safely.");
+            return;
+          }
+          const row = {
+            media_type: post.mediaType ?? "image",
+            media_url: post.image ?? null,
+            thumbnail_url: post.thumbnailUrl ?? null,
+            caption: post.caption,
+            audience: post.audience === "private" ? "private" : "public",
+            tags: post.tags,
+            content_type: post.kind === "short" ? "reel" : post.kind,
+            aspect_ratio: post.aspectRatio ?? post.frameRatio ?? null,
+            media_storage_provider: post.mediaStorageProvider ?? "supabase",
+            media_storage_key: post.mediaStorageKey,
+          };
+          void enqueueOfflineAction({
+            id: post.id,
+            ownerId: user.id,
+            kind: "post.create",
+            payload: { row, draftId: draftId ?? null },
+          }).then(() => {
+            setPosts((ps) => [post, ...ps]);
+            toast.info("Post saved to the offline queue. It will publish when connected.");
+          }).catch(() => toast.error("Post could not be saved to the offline queue."));
           return;
         }
         setPosts((ps) => [post, ...ps]);
@@ -1180,15 +1193,43 @@ if (bookmarkError) {
           ),
         );
         if (!online) {
-          setRelay((r) => [
-            ...r,
-            {
-              id: msg.id,
-              kind: "message",
-              label: text.slice(0, 40) || attachments[0]?.name || "Attachment",
-              payload: { convId },
+          if (!user?.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conv.creatorId)) {
+            toast.error("This conversation cannot be queued for server delivery yet.");
+            setConversations((cs) => cs.map((c) => c.id === convId
+              ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
+              : c));
+            return;
+          }
+          if (attachments.some((attachment) => attachment.url.startsWith("blob:"))) {
+            toast.error("This attachment needs to be uploaded into secure storage before it can be queued.");
+            setConversations((cs) => cs.map((c) => c.id === convId
+              ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
+              : c));
+            return;
+          }
+          void enqueueOfflineAction({
+            id: crypto.randomUUID(),
+            ownerId: user.id,
+            kind: "message.direct",
+            payload: {
+              row: {
+                recipient_id: conv.creatorId,
+                body: text.trim(),
+                media_path: attachments[0]?.url ?? null,
+                media_type: attachments[0]?.type ?? null,
+                attachment_name: attachments[0]?.name ?? null,
+                attachment_mime_type: attachments[0]?.type ?? null,
+                attachment_size_bytes: attachments[0]?.size ?? null,
+                reply_to_message_id: replyTo ?? null,
+              },
             },
-          ]);
+          }).then(() => toast.info("Message saved offline. It will send when connected."))
+            .catch(() => {
+              setConversations((cs) => cs.map((c) => c.id === convId
+                ? { ...c, messages: c.messages.map((item) => item.id === msg.id ? { ...item, status: "failed" as const } : item) }
+                : c));
+              toast.error("Message could not be saved offline.");
+            });
           return;
         }
         if (user) {
