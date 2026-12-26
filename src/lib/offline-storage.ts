@@ -342,6 +342,7 @@ export async function enqueueOfflineAction(input: Pick<OfflineAction, "id" | "ow
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error ?? new Error("Could not persist this offline action."));
     });
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-action-enqueued"));
     return action;
   } finally { db.close(); }
 }
