@@ -1199,8 +1199,18 @@ if (bookmarkError) {
               : c));
             return;
           }
-          if (attachments.some((attachment) => attachment.url.startsWith("blob:"))) {
-            toast.error("This attachment needs to be uploaded into secure storage before it can be queued.");
+          if (attachments.length > 1) {
+            toast.error("Send one attachment at a time while offline. The server message record supports one media attachment.");
+            setConversations((cs) => cs.map((c) => c.id === convId
+              ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
+              : c));
+            return;
+          }
+          const attachment = attachments[0];
+          const blobId = attachment?.file ? attachment.id : undefined;
+          const storagePath = blobId ? user.id + "/" + msg.id + "/" + blobId : attachment?.url ?? null;
+          if (attachment?.url.startsWith("blob:") && !attachment.file) {
+            toast.error("This attachment is no longer available for durable offline delivery.");
             setConversations((cs) => cs.map((c) => c.id === convId
               ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
               : c));
@@ -1214,14 +1224,24 @@ if (bookmarkError) {
               row: {
                 recipient_id: conversation.creatorId,
                 body: text.trim(),
-                media_path: attachments[0]?.url ?? null,
-                media_type: attachments[0]?.type ?? null,
-                attachment_name: attachments[0]?.name ?? null,
-                attachment_mime_type: attachments[0]?.type ?? null,
-                attachment_size_bytes: attachments[0]?.size ?? null,
+                media_path: storagePath,
+                media_type: attachment?.type ?? null,
+                attachment_name: attachment?.name ?? null,
+                attachment_mime_type: attachment?.type ?? null,
+                attachment_size_bytes: attachment?.size ?? null,
                 reply_to_message_id: replyTo ?? null,
               },
             },
+            blobs: attachment?.file ? [{
+              id: blobId!,
+              ownerId: user.id,
+              blob: attachment.file,
+              name: attachment.name,
+              mimeType: attachment.type,
+              size: attachment.size,
+              bucket: "chat-media",
+              path: storagePath!,
+            }] : [],
           }).then(() => toast.info("Message saved offline. It will send when connected."))
             .catch(() => {
               setConversations((cs) => cs.map((c) => c.id === convId
