@@ -19,7 +19,7 @@ import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
 import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
-import { enqueueOfflineAction, getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
+import { enqueueOfflineAction, getOfflineSnapshot, saveOfflineSnapshot, type OfflineActionBlob } from "@/lib/offline-storage";
 import { syncNexoraOfflineActions } from "@/lib/offline-social-sync";
 import { subscribeToNetworkStatus } from "@/lib/network-status";
 import { useSession } from "@/lib/session";
@@ -92,6 +92,7 @@ type Ctx = State & {
     p: Omit<Post, "id" | "likes" | "comments" | "shares" | "createdAt" | "creatorId">,
     draftId?: string,
     persistedId?: string,
+    offlinePayload?: { row: Record<string, unknown>; blobs: OfflineActionBlob[] },
   ): void;
   sendMessage(convId: string, text: string, attachments?: Attachment[], replyTo?: string): void;
   startConversation(creatorId: string): string;
@@ -1095,7 +1096,7 @@ if (bookmarkError) {
         toast.success("Post deleted");
         return true;
       },
-            createPost: (p, draftId, persistedId) => {
+            createPost: (p, draftId, persistedId, offlinePayload) => {
         const post: Post = {
           ...p,
              id: persistedId ?? (online ? uid() : crypto.randomUUID()),
@@ -1105,12 +1106,12 @@ if (bookmarkError) {
           shares: 0,
           createdAt: "now",
         };
-        if (!online) {
-          if (!user?.id || !post.mediaStorageKey) {
+        if (!online || offlinePayload) {
+          if (!user?.id || (!post.mediaStorageKey && !offlinePayload)) {
             toast.error("This post needs a signed-in account and uploaded media before it can be queued safely.");
             return;
           }
-          const row = {
+          const row = offlinePayload?.row ?? {
             media_type: post.mediaType ?? "image",
             media_url: post.image ?? null,
             thumbnail_url: post.thumbnailUrl ?? null,
@@ -1127,6 +1128,7 @@ if (bookmarkError) {
             ownerId: user.id,
             kind: "post.create",
             payload: { row, draftId: draftId ?? null },
+            blobs: offlinePayload?.blobs,
           }).then(() => {
             setPosts((ps) => [post, ...ps]);
             toast.info("Post saved to the offline queue. It will publish when connected.");
