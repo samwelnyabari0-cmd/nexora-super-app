@@ -32,7 +32,9 @@ export const MAX_COMMUTE_PACK_BYTES = 150 * 1024 * 1024;
 export const MAX_COMMUTE_ITEM_BYTES = 60 * 1024 * 1024;
 export const MAX_COMMUTE_ITEMS = 15;
 
-type OfflineDB = IDBDatabase;\n\ntype OfflineSnapshot<T> = { id: string; data: T; savedAt: number; expiresAt: number };
+type OfflineDB = IDBDatabase;
+
+type OfflineSnapshot<T> = { id: string; data: T; savedAt: number; expiresAt: number };
 
 function openOfflineDB(): Promise<OfflineDB> {
   if (typeof indexedDB === "undefined") {
