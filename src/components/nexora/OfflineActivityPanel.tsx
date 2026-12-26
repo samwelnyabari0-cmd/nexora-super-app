@@ -26,9 +26,9 @@ export function OfflineActivityPanel() {
     finally { setLoading(false); }
   }, [user?.id]);
 
-  useEffect(() => { if (open) void refresh(); }, [open, refresh]);
+  useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    const update = () => { if (open) void refresh(); };
+    const update = () => { void refresh(); };
     window.addEventListener("nexora:offline-action-enqueued", update);
     window.addEventListener("nexora:offline-action-synced", update);
     window.addEventListener("online", update);
