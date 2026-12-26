@@ -245,9 +245,9 @@ function Create() {
         .select("id, caption, media_paths, media_type, content_type, tags, audience, filter, format, media_composition, updated_at")
         .order("updated_at", { ascending: false });
       if (!active) return;
-      if (loadError) {
-        setError("Your saved drafts could not be loaded. Please refresh and try again.");
-        return;
+      if (loadError && online) {
+        console.error("Cloud drafts could not be refreshed; keeping device drafts available:", loadError.message);
+        setError("Cloud drafts could not be refreshed. Device drafts remain available and will retry when connected.");
       }
       let cloudDrafts = (data ?? []).map((row: any) => ({
         id: row.id,
