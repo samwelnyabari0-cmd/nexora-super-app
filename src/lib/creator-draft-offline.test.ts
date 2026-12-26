@@ -7,12 +7,12 @@ describe("offline creator draft attachments", () => {
       ownerId: "user-1",
       draftId: "draft-1",
       mediaFiles: [new File(["photo"], "photo.jpg", { type: "image/jpeg" }), new File(["clip"], "clip.mp4", { type: "video/mp4" })],
-      createId: () => "stable-id",
+      createId: (() => { let id = 0; return () => `stable-id-${++id}`; })(),
     });
 
     expect(result.mediaPaths).toEqual([
-      "user-1/draft-1/media-0-stable-id.jpg",
-      "user-1/draft-1/media-1-stable-id.mp4",
+      "user-1/draft-1/media-0-stable-id-1.jpg",
+      "user-1/draft-1/media-1-stable-id-2.mp4",
     ]);
     expect(result.blobs).toHaveLength(2);
     expect(result.blobs.every((item) => item.ownerId === "user-1" && item.bucket === "creator-drafts")).toBe(true);
