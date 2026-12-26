@@ -143,8 +143,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     text?: string,
   ) => {
     if (!user?.id) return;
-    await enqueueOfflineSocialAction({ id: crypto.randomUUID(), ownerId: user.id, kind, postId, ...(text ? { text } : {}) });
-    toast("Saved offline — will sync when you're back online.");
+    try {
+      await enqueueOfflineSocialAction({ id: crypto.randomUUID(), ownerId: user.id, kind, postId, ...(text ? { text } : {}) });
+      toast("Saved offline — will sync when you're back online.");
+    } catch (error) {
+      console.error("Could not persist offline action:", error);
+      toast.error("This action could not be saved offline. Keep NEXORA open and retry.");
+    }
   }, [user?.id]);
 
   const flushSocialActions = useCallback(async () => {
