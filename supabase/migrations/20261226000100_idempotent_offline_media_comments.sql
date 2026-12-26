@@ -1,6 +1,6 @@
 -- Make queued media comments safe to retry after a lost response.
 alter table public.user_media_post_comments
-  add column if not exists client_request_id uuid;
+  add column if not exists p_client_request_id uuid;
 
 create unique index if not exists user_media_post_comments_client_request_uidx
   on public.user_media_post_comments (user_id, client_request_id)
@@ -9,7 +9,7 @@ create unique index if not exists user_media_post_comments_client_request_uidx
 create or replace function public.add_user_media_post_comment_idempotent(
   target_post_id uuid,
   comment_text text,
-  client_request_id uuid
+  p_client_request_id uuid
 )
 returns uuid
 language plpgsql
@@ -24,7 +24,7 @@ begin
   if current_user_id is null then
     raise exception 'Authentication required';
   end if;
-  if client_request_id is null then
+  if p_client_request_id is null then
     raise exception 'Client request ID is required';
   end if;
   if comment_text is null or char_length(btrim(comment_text)) not between 1 and 5000 then
@@ -63,7 +63,7 @@ begin
   end if;
 
   insert into public.user_media_post_comments(post_id, user_id, text, client_request_id)
-  values (target_post_id, current_user_id, btrim(comment_text), client_request_id)
+  values (target_post_id, current_user_id, btrim(comment_text), p_client_request_id)
   on conflict (user_id, client_request_id) where client_request_id is not null do nothing
   returning id into new_comment_id;
   get diagnostics inserted_rows = row_count;
@@ -71,7 +71,7 @@ begin
   if inserted_rows = 0 then
     select id into new_comment_id
     from public.user_media_post_comments
-    where user_id = current_user_id and client_request_id = add_user_media_post_comment_idempotent.client_request_id;
+    where user_id = current_user_id and client_request_id = p_client_request_id;
   else
     update public.user_media_posts
     set comment_count = coalesce(comment_count, 0) + 1
