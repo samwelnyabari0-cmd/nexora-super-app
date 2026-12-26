@@ -47,10 +47,14 @@ export async function flushOfflineActionQueue(
     await updateOfflineAction(action.id, { status: "syncing", lastError: undefined });
     try {
       const result = await handler(action);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("nexora:offline-action-synced", {
+          detail: { actionId: action.id, kind: action.kind, payload: action.payload, serverId: result?.serverId },
+        }));
+      }
       // Only a completed server mutation allows removal from the durable queue.
       await removeOfflineAction(action.id);
       summary.synced += 1;
-      void result;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const retryable = !isOnline() || /network|fetch|connection|timeout|offline|temporar/i.test(message);
