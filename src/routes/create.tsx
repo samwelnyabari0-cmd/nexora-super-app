@@ -27,6 +27,7 @@ import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
 import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
 import { buildOfflineCreatorDraftAttachments } from "@/lib/creator-draft-offline";
 import { buildOfflinePostAttachments } from "@/lib/offline-post-attachments";
+import { shouldUseR2ForCreatorPost } from "@/lib/creator-post-upload-policy";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
@@ -951,14 +952,16 @@ const previewFilter =
             if (mediaFiles.length) {
               // Keep single-file photos and videos together with their generated poster in R2.
               // Multi-file posts and unsupported image formats retain the existing Supabase Storage path.
-              const r2MediaTypes = [
-                "video/mp4", "video/webm", "video/quicktime", "video/x-matroska",
-                "image/jpeg", "image/png", "image/webp", "image/avif",
-              ];
-              const useR2 =
-                mediaFiles.length === 1 &&
-                r2MediaTypes.includes(mediaFiles[0].type) &&
-                mediaFiles[0].size <= 10 * 1024 ** 3;
+              // R2 credentials are not configured in the current production environment.
+              // Keep creator publishing on the quota-tracked Supabase path until R2 is explicitly enabled.
+              const r2Enabled = (import.meta.env as ImportMetaEnv & { VITE_R2_MEDIA_ENABLED?: string })
+                .VITE_R2_MEDIA_ENABLED === "true";
+              const useR2 = shouldUseR2ForCreatorPost({
+                enabled: r2Enabled,
+                mediaCount: mediaFiles.length,
+                mediaType: mediaFiles[0]?.type ?? "",
+                size: mediaFiles[0]?.size ?? 0,
+              });
               const uploadedPaths: string[] = [];
               const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
                 (mediaFiles.length === 1 || cover ? posterBlob?.size ?? 0 : 0);
