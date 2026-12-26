@@ -1,3 +1,4 @@
+import { validateOfflineActionBlobs } from "./offline-attachment-validation";
 export type OfflineMessageKind = "direct" | "group";
 
 export type OfflineMessage = {
@@ -325,8 +326,10 @@ export type OfflineAction = {
   nextAttemptAt: number; status: OfflineActionStatus; lastError?: string; serverId?: string;
 };
 export type OfflineActionBlob = { id: string; ownerId: string; blob: Blob; name: string; mimeType: string; size: number; bucket?: string; path?: string };
+export { validateOfflineActionBlobs } from "./offline-attachment-validation";
 
 export async function enqueueOfflineAction(input: Pick<OfflineAction, "id" | "ownerId" | "kind" | "payload"> & { blobs?: OfflineActionBlob[] }): Promise<OfflineAction> {
+  validateOfflineActionBlobs(input.ownerId, input.blobs ?? []);
   const db = await openOfflineDB();
   const now = Date.now();
   const action: OfflineAction = { id: input.id, ownerId: input.ownerId, kind: input.kind, payload: input.payload,
