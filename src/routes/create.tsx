@@ -321,10 +321,11 @@ function Create() {
       for (const item of localDrafts) {
         merged.set(item.id, {
           id: item.id, caption: item.caption, mediaType: item.mediaType,
-          mediaPaths: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaPaths ?? [],
+          mediaPaths: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.media_paths ?? [],
+          offlineOnly: !cloudDrafts.some((cloud: any) => cloud.id === item.id && cloud.updated_at && new Date(cloud.updated_at).getTime() >= item.updatedAt),
           contentType: item.contentType, tags: item.tags, audience: item.audience,
           filter: item.filter, format: item.format,
-          mediaComposition: { version: 1, coverSlideIndex: item.coverSlideIndex ?? 0, slideFrameRatios: item.slideFrameRatios ?? [], focalPoints: item.focalPoints ?? [], zooms: item.zooms ?? [], coverPath: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaComposition?.coverPath ?? null },
+          mediaComposition: { version: 1, coverSlideIndex: item.coverSlideIndex ?? 0, slideFrameRatios: item.slideFrameRatios ?? [], focalPoints: item.focalPoints ?? [], zooms: item.zooms ?? [], coverPath: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.media_composition?.coverPath ?? null },
         });
       }
       replaceDrafts(Array.from(merged.values()));
@@ -913,7 +914,7 @@ const previewFilter =
                   updatedAt: Date.now(),
                 });
                 setId(offlineDraftId);
-                saveDraft({ ...draft(offlineDraftId), contentType });
+                saveDraft({ ...draft(offlineDraftId), contentType, offlineOnly: true });
                 setNote("Saved safely on this device. NEXORA will sync the draft when you reconnect; tap Publish to upload it.");
               } catch (offlineSaveError) {
                 console.error("Offline publish draft could not be stored:", offlineSaveError);
@@ -1493,7 +1494,7 @@ Draft captions, media, tags and audience are saved privately to your account.
                 }}
               >
                 {d.caption || "Untitled draft"}
-                {pending && " · Queued locally"}
+                {d.offlineOnly ? " · Saved offline" : pending ? " · Queued locally" : ""}
               </Button>
               <Button
                 variant="ghost"
