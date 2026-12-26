@@ -1,4 +1,4 @@
-const SHELL_CACHE = "nexora-shell-v2";
+const SHELL_CACHE = "nexora-shell-v3";
 const MEDIA_CACHE = "nexora-commute-media-v1";
 const OFFLINE_PAGE = "/offline.html";
 const APP_ROOT = "/";
@@ -11,7 +11,15 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key.startsWith("nexora-shell-") && key !== SHELL_CACHE).map((key) => caches.delete(key)));
+    // Keep two prior shell generations so already-open tabs can still fetch
+    // their immutable, content-hashed chunks after a deployment.
+    const shellKeys = keys.filter((key) => /^nexora-shell-v\\d+$/.test(key)).sort((a, b) => {
+      const versionA = Number(a.match(/\\d+$/)?.[0] ?? 0);
+      const versionB = Number(b.match(/\\d+$/)?.[0] ?? 0);
+      return versionB - versionA;
+    });
+    const retained = new Set([SHELL_CACHE, ...shellKeys.filter((key) => key !== SHELL_CACHE).slice(0, 2)]);
+    await Promise.all(shellKeys.filter((key) => !retained.has(key)).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -104,13 +112,20 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith("/assets/") || url.pathname === "/manifest.webmanifest" || url.pathname.endsWith(".svg")) {
     event.respondWith((async () => {
+      // Vite assets are content-hashed and immutable. Serve a known-good local
+      // copy first; a 404 from a newer deployment must not strand an older tab.
       const cache = await caches.open(SHELL_CACHE);
+      const cached = await cache.match(request);
+      if (cached && url.pathname.startsWith("/assets/")) return cached;
       try {
         const response = await fetch(request);
-        if (response.ok) await cache.put(request, response.clone());
-        return response;
+        if (response.ok) {
+          await cache.put(request, response.clone());
+          return response;
+        }
+        return cached || response;
       } catch {
-        return (await cache.match(request)) || new Response("", { status: 504 });
+        return cached || new Response("", { status: 504 });
       }
     })());
   }
