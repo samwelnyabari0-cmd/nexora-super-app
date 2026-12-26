@@ -64,6 +64,15 @@ async function applyAction(action: OfflineAction): Promise<{ serverId?: string }
       const { data, error } = await db.from("user_media_posts")
         .insert({ ...(row as Record<string, unknown>), id: action.id, user_id: action.ownerId })
         .select("id").single();
+      if (error?.code === "23505") {
+        const { data: existing, error: lookupError } = await db.from("user_media_posts")
+          .select("id")
+          .eq("id", action.id)
+          .eq("user_id", action.ownerId)
+          .maybeSingle();
+        if (lookupError || !existing?.id) throw lookupError ?? error;
+        return { serverId: String(existing.id) };
+      }
       if (error) throw error;
       return { serverId: String(data.id) };
     }
