@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { normalizeSavedCollections, withSavedCollections } from "./saved-collections";
 import { DEFAULT_PREFERENCES, normalizePreferences } from "./preferences";
-import { enqueueOfflineAction } from "@/lib/offline-storage";
+import { enqueueOfflineAction, type OfflineActionBlob } from "@/lib/offline-storage";
 export type Draft = {
   id: string;
   caption: string;
@@ -154,7 +154,7 @@ function useWorkspaceState() {
     notices,
     preferences,
     setPreferences,
-    saveDraft: (d: Draft, options: { announce?: boolean } = {}) => {
+    saveDraft: (d: Draft, options: { announce?: boolean; blobs?: OfflineActionBlob[] } = {}) => {
       setDrafts((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.id);
       const hasDurableMedia = !d.media?.startsWith("blob:") || (d.mediaPaths?.length ?? 0) > 0;
@@ -179,6 +179,7 @@ function useWorkspaceState() {
               story_reply_permission: "everyone",
             },
           },
+          blobs: options.blobs,
         }).then(() => {
           if (options.announce !== false) toast.success("Draft saved on this device and queued for account sync");
         }).catch(() => toast.error("Draft is visible locally but could not be added to the sync queue."));

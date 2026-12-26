@@ -25,6 +25,7 @@ import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type Uplo
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syncMyR2StorageUsage } from "@/lib/r2-media.functions";
 import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
 import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
+import { buildOfflineCreatorDraftAttachments } from "@/lib/creator-draft-offline";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
@@ -1297,9 +1298,24 @@ const previewFilter =
                 console.warn("Local draft cache unavailable; attempting cloud save:", cacheError);
               }
               if (!navigator.onLine) {
+                const existing = drafts.find((item) => item.id === key);
+                const offlineAttachments = buildOfflineCreatorDraftAttachments({
+                  ownerId: user.id,
+                  draftId: key,
+                  mediaFiles,
+                  cover,
+                });
                 setId(key);
-                saveDraft({ ...draft(key), mediaPaths: drafts.find((item) => item.id === key)?.mediaPaths, contentType });
-                setNote("Draft saved on this device. It will remain available here while you are offline.");
+                saveDraft({
+                  ...draft(key),
+                  mediaPaths: offlineAttachments.mediaPaths.length ? offlineAttachments.mediaPaths : existing?.mediaPaths,
+                  contentType,
+                  mediaComposition: {
+                    ...draft(key).mediaComposition,
+                    coverPath: offlineAttachments.coverPath ?? existing?.mediaComposition?.coverPath ?? null,
+                  },
+                }, { blobs: offlineAttachments.blobs });
+                setNote("Draft and media saved on this device. They will upload to your account when you reconnect.");
                 return;
               }
               const existing = drafts.find((item) => item.id === key);

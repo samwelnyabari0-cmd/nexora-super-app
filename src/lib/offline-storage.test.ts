@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS } from "./offline-storage";
+import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds } from "./offline-storage";
 import { isLikelyNetworkFailure } from "./offline-messages";
 
 describe("NEXORA offline helpers", () => {
@@ -22,6 +22,12 @@ describe("NEXORA offline helpers", () => {
     expect(first).toBeLessThanOrEqual(1200);
     expect(capped).toBeGreaterThanOrEqual(48 * 60 * 1000);
     expect(capped).toBeLessThanOrEqual(72 * 60 * 1000);
+  });
+
+  it("preserves already-queued attachment blobs when a draft action is updated without new files", () => {
+    expect(resolveOfflineActionBlobIds(["media-1", "cover-1"], [])).toEqual(["media-1", "cover-1"]);
+    expect(resolveOfflineActionBlobIds(["old-blob"], ["new-blob"])).toEqual(["new-blob"]);
+    expect(resolveOfflineActionBlobIds(undefined, [])).toEqual([]);
   });
 
   it("recognizes dropped connections as retryable", () => {
