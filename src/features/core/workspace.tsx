@@ -187,7 +187,18 @@ function useWorkspaceState() {
       }
       if (options.announce !== false) notify("Draft saved", d.caption || "Untitled draft");
     },
-    removeDraft: (id: string) => setDrafts((ds) => ds.filter((d) => d.id !== id)),
+    removeDraft: (id: string) => {
+      setDrafts((ds) => ds.filter((d) => d.id !== id));
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+      if (user?.id && isUuid) {
+        void enqueueOfflineAction({
+          id: crypto.randomUUID(),
+          ownerId: user.id,
+          kind: "draft.delete",
+          payload: { draftId: id },
+        }).catch(() => toast.error("Draft was removed locally but its server deletion could not be queued."));
+      }
+    },
     addCollection: (name: string) => {
       const n = name.trim();
       if (n === "All saved" || Object.hasOwn(collections, n)) {
