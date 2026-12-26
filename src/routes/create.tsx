@@ -53,7 +53,7 @@ export const Route = createFileRoute("/create")({
   component: Create,
 });
 function Create() {
-  const { createPost, relay } = useApp();
+  const { createPost, relay, online } = useApp();
   const { user } = useSession();
   const { drafts, saveDraft, removeDraft, notify, preferences, replaceDrafts } = useWorkspace();
   const nav = useNavigate();
@@ -263,7 +263,7 @@ function Create() {
       }));
       const localDrafts = await listLocalCreatorDrafts(user.id).catch(() => []);
       if (!active) return;
-      if (navigator.onLine && localDrafts.length) {
+      if (online && localDrafts.length) {
         const syncedDrafts = [...cloudDrafts];
         for (const localDraft of localDrafts) {
           const cloudDraft = syncedDrafts.find((item: any) => item.id === localDraft.id) as any;
@@ -332,7 +332,7 @@ function Create() {
     return () => {
       active = false;
     };
-  }, [user?.id, replaceDrafts]);
+  }, [user?.id, replaceDrafts, online]);
 
   const queued = relay.some(
     (item) => item.kind === "post" && (item.payload as { draftId?: string }).draftId === id,
