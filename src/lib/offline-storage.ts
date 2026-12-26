@@ -345,21 +345,22 @@ export async function enqueueOfflineAction(input: Pick<OfflineAction, "id" | "ow
     existingRequest.onsuccess = () => {
       const existing = existingRequest.result as OfflineAction | undefined;
       const incomingBlobIds = (input.blobs ?? []).map((blob) => blob.id);
-      const blobIds = resolveOfflineActionBlobIds(existing?.blobIds, incomingBlobIds);
+      const existingOwned = existing?.ownerId === input.ownerId ? existing : undefined;
+      const blobIds = resolveOfflineActionBlobIds(existingOwned?.blobIds, incomingBlobIds);
       action = {
         id: input.id,
         ownerId: input.ownerId,
         kind: input.kind,
         payload: input.payload,
         blobIds,
-        createdAt: existing?.createdAt ?? now,
+        createdAt: existingOwned?.createdAt ?? now,
         updatedAt: now,
-        attempts: existing?.attempts ?? 0,
+        attempts: existingOwned?.attempts ?? 0,
         nextAttemptAt: now,
         status: "pending",
       };
       if (input.blobs?.length) {
-        for (const oldId of existing?.blobIds ?? []) {
+        for (const oldId of existingOwned?.blobIds ?? []) {
           if (!incomingBlobIds.includes(oldId)) blobStore.delete(oldId);
         }
         for (const blob of input.blobs) blobStore.put(blob);
