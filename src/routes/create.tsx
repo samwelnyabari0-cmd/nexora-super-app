@@ -861,18 +861,24 @@ const previewFilter =
               const strictContentType = contentType === "collab" || tagList.some((tag) => tag.toLowerCase() === "collab")
                 ? "collab"
                 : mediaClassification.contentType;
+              const publicMediaUrls = offlineMedia.mediaPaths.map((path) =>
+                supabase.storage.from("post-media").getPublicUrl(path).data.publicUrl,
+              );
+              const publicMediaUrl = publicMediaUrls.length > 1
+                ? JSON.stringify(publicMediaUrls)
+                : publicMediaUrls[0] ?? null;
               const thumbnailUrl = offlineMedia.thumbnailPath
                 ? supabase.storage.from("post-media").getPublicUrl(offlineMedia.thumbnailPath).data.publicUrl
                 : null;
               const row = {
                 caption: caption.trim(),
-                media_url: offlineMedia.mediaUrl,
+                media_url: publicMediaUrl,
                 media_type: mediaType ?? null,
                 thumbnail_url: thumbnailUrl,
                 media_storage_provider: "supabase",
                 media_storage_key: offlineMedia.mediaPaths[0] ?? null,
                 thumbnail_storage_provider: "supabase",
-                thumbnail_storage_key: null,
+                thumbnail_storage_key: cover ? offlineMedia.thumbnailPath : null,
                 content_type: strictContentType,
                 aspect_ratio: mediaClassification.aspectRatio,
                 framing_aspect_ratio: frameRatio,
