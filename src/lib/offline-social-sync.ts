@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { flushOfflineActionQueue } from "@/lib/offline-action-sync";
+import { getOfflineActionBlob } from "@/lib/offline-storage";
 import type { OfflineAction } from "@/lib/offline-storage";
 
 function payloadString(action: OfflineAction, key: string): string {
@@ -10,6 +11,18 @@ function payloadString(action: OfflineAction, key: string): string {
 
 async function applyAction(action: OfflineAction): Promise<{ serverId?: string } | void> {
   const db = supabase as any;
+  for (const blobId of action.blobIds) {
+    const queuedBlob = await getOfflineActionBlob(action.ownerId, blobId);
+    if (!queuedBlob?.bucket || !queuedBlob.path) {
+      throw new Error("A queued attachment is missing its storage destination.");
+    }
+    const { error: uploadError } = await supabase.storage.from(queuedBlob.bucket).upload(
+      queuedBlob.path,
+      queuedBlob.blob,
+      { contentType: queuedBlob.mimeType || "application/octet-stream", upsert: true },
+    );
+    if (uploadError) throw uploadError;
+  }
   switch (action.kind) {
     case "post.like": {
       const { error } = await db.rpc("like_user_media_post", { target_post_id: payloadString(action, "postId") });
