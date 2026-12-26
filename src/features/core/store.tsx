@@ -142,6 +142,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setConversations([]);
+    setPosts([]);
     if (!user) { setPosts([]); setPostsLoading(false); setHasMorePosts(false); feedSessionRef.current = null; feedPositionRef.current = 0; return; }
     feedSessionRef.current = null;
     feedPositionRef.current = 0;
@@ -237,6 +238,7 @@ if (ownProfile) {
         createdAt: row.created_at,
       } as unknown as Post));
       setPosts(basicPosts);
+      hasCachedHomeFeed = basicPosts.length > 0;
       void saveOfflineSnapshot(`home-feed:${user.id}`, basicPosts).catch(() => undefined);
 
       const [
