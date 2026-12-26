@@ -1,6 +1,6 @@
 -- Make queued media comments safe to retry after a lost response.
 alter table public.user_media_post_comments
-  add column if not exists p_client_request_id uuid;
+  add column if not exists client_request_id uuid;
 
 create unique index if not exists user_media_post_comments_client_request_uidx
   on public.user_media_post_comments (user_id, client_request_id)
