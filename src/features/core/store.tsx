@@ -131,6 +131,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => subscribeToNetworkStatus(window, setOnlineState), []);
 
   useEffect(() => {
+    const reconcile = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind?: string; actionId?: string; serverId?: string }>).detail;
+      if (detail?.kind !== "post.comment" || !detail.actionId || !detail.serverId) return;
+      setPosts((current) => current.map((post) => ({
+        ...post,
+        comments: post.comments.map((comment) => comment.id === "offline-" + detail.actionId
+          ? { ...comment, id: detail.serverId! }
+          : comment),
+      })));
+    };
+    window.addEventListener("nexora:offline-action-synced", reconcile);
+    return () => window.removeEventListener("nexora:offline-action-synced", reconcile);
+  }, []);
+
+  useEffect(() => {
     if (!user?.id || !online) return;
     let active = true;
     void syncNexoraOfflineActions(user.id).then((summary) => {
