@@ -3,6 +3,7 @@ import type { ChronoClip, ChronoTrack } from "./chrono-project";
 import {
   clampChronoFrame,
   getChronoClipKeyframeMarkers,
+  getChronoKeyframeTimelineFrame,
   chronoFrameToSeconds,
   chronoSecondsToFrame,
   getChronoTimelineEndFrame,
@@ -47,6 +48,12 @@ describe("Chrono frame-accurate timeline", () => {
 
   it("returns zero for an empty project", () => {
     expect(getChronoTimelineEndFrame([], 30)).toBe(0);
+  });
+
+  it("converts clip-local keyframe times to clamped absolute timeline frames", () => {
+    expect(getChronoKeyframeTimelineFrame(8.5, 1.25, 30, 600)).toBe(293);
+    expect(getChronoKeyframeTimelineFrame(19, 2, 30, 600)).toBe(600);
+    expect(getChronoKeyframeTimelineFrame(Number.NaN, Number.NaN, 30, 600)).toBe(0);
   });
 
   it("groups clip and effect keyframes into sorted timeline markers", () => {

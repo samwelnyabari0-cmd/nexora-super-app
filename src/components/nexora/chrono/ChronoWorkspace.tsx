@@ -81,7 +81,7 @@ import {
 } from "@/lib/chrono-export";
 import { readChronoHandoff, saveChronoReturn, type ChronoHandoff } from "./ChronoCreatorBridge";
 import { removeChronoClips, splitChronoClipAt } from "@/lib/chrono-editing";
-import { clampChronoFrame, chronoFrameToSeconds, chronoSecondsToFrame, getChronoTimelineEndFrame, getChronoClipKeyframeMarkers } from "@/lib/chrono-timeline";
+import { clampChronoFrame, chronoFrameToSeconds, chronoSecondsToFrame, getChronoTimelineEndFrame, getChronoClipKeyframeMarkers, getChronoKeyframeTimelineFrame } from "@/lib/chrono-timeline";
 import { applyChronoCanvasMask } from "@/lib/chrono-mask";
 
 const DEFAULT_TRACKS: ChronoTrack[] = [
@@ -2385,15 +2385,45 @@ export default function ChronoWorkspace() {
                             {clip.caption ? "CC · " : ""}
                             {clip.name || clip.type.toUpperCase()}
                           </span>
-                          {getChronoClipKeyframeMarkers(clip).map((marker) => (
-                            <span
-                              key={marker.time}
-                              aria-hidden="true"
-                              title={"Keyframes: " + marker.properties.join(", ")}
-                              className="pointer-events-none absolute bottom-1 z-[5] h-2 w-2 -translate-x-1/2 rotate-45 rounded-[1px] bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,.65)]"
-                              style={{ left: (marker.time / Math.max(clip.duration, 0.001)) * 100 + "%" }}
-                            />
-                          ))}
+                          {getChronoClipKeyframeMarkers(clip).map((marker) => {
+                            const seekToMarker = () => {
+                              const frame = getChronoKeyframeTimelineFrame(
+                                clip.start,
+                                marker.time,
+                                frameRate,
+                                timelineEndFrame,
+                              );
+                              setPlaying(false);
+                              setPlayhead(chronoFrameToSeconds(frame, frameRate));
+                              setSelectedClipId(clip.id);
+                              setSelectedClipIds([clip.id]);
+                            };
+                            return (
+                              <span
+                                key={marker.time}
+                                role="button"
+                                tabIndex={0}
+                                aria-label={"Seek to " + formatTime(clip.start + marker.time) + " · " + marker.properties.join(", ")}
+                                title={"Seek to keyframe · " + marker.properties.join(", ")}
+                                onPointerDown={(event) => event.stopPropagation()}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  seekToMarker();
+                                }}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    seekToMarker();
+                                  }
+                                }}
+                                className="absolute bottom-0.5 z-[11] grid h-4 w-4 -translate-x-1/2 cursor-pointer place-items-center rounded-full bg-slate-950/80 outline-none ring-1 ring-amber-300/60 focus-visible:ring-2 focus-visible:ring-cyan-300"
+                                style={{ left: (marker.time / Math.max(clip.duration, 0.001)) * 100 + "%" }}
+                              >
+                                <span aria-hidden="true" className="h-2 w-2 rotate-45 rounded-[1px] bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,.75)]" />
+                              </span>
+                            );
+                          })}
                           <span role="slider" aria-label="Trim clip start" aria-valuenow={clip.trim.start} onPointerDown={(event) => handleTrimPointerDown(event, clip, "start")} onPointerMove={handleTrimPointerMove} onPointerUp={handleTrimPointerUp} onPointerCancel={handleTrimPointerUp} onClick={(event) => event.stopPropagation()} className={"absolute inset-y-0 left-0 z-10 w-3 cursor-ew-resize rounded-l border-r-2 border-amber-300 bg-amber-300/25 " + (selectedClipId === clip.id ? "opacity-100" : "opacity-0")} style={{ touchAction: "none" }} />
                           <span role="slider" aria-label="Trim clip end" aria-valuenow={clip.trim.end} onPointerDown={(event) => handleTrimPointerDown(event, clip, "end")} onPointerMove={handleTrimPointerMove} onPointerUp={handleTrimPointerUp} onPointerCancel={handleTrimPointerUp} onClick={(event) => event.stopPropagation()} className={"absolute inset-y-0 right-0 z-10 w-3 cursor-ew-resize rounded-r border-l-2 border-amber-300 bg-amber-300/25 " + (selectedClipId === clip.id ? "opacity-100" : "opacity-0")} style={{ touchAction: "none" }} />
                           {clip.type === "audio" && clip.waveform?.length ? (
