@@ -9,12 +9,90 @@ function payloadString(action: OfflineAction, key: string): string {
   return value;
 }
 
+async function uploadOfflinePostAttachment(blob: NonNullable<Awaited<ReturnType<typeof getOfflineActionBlob>>>): Promise<void> {
+  if (!blob.bucket || !blob.path) throw new Error("A queued attachment is missing its storage destination.");
+  const storage = supabase.storage.from(blob.bucket);
+  const slash = blob.path.lastIndexOf("/");
+  const folder = slash >= 0 ? blob.path.slice(0, slash) : "";
+  const fileName = slash >= 0 ? blob.path.slice(slash + 1) : blob.path;
+  const { data: existingObjects, error: listError } = await storage.list(folder, { search: fileName });
+  if (listError) throw listError;
+  if ((existingObjects ?? []).some((item: { name: string }) => item.name === fileName)) return;
+
+  const isCover = blob.name === "post-cover";
+  if (!isCover) {
+    const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
+      p_object_key: blob.path,
+      p_provider: "supabase",
+    });
+    if (dailyReserveError) throw dailyReserveError;
+  }
+
+  const { error: storageReserveError } = await (supabase as any).rpc("reserve_account_storage", {
+    p_provider: "supabase",
+    p_bucket_id: blob.bucket,
+    p_object_key: blob.path,
+    p_bytes: blob.size,
+  });
+  if (storageReserveError) {
+    if (!isCover) await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
+    throw storageReserveError;
+  }
+
+  const { error: uploadError } = await storage.upload(
+    blob.path,
+    blob.blob,
+    { contentType: blob.mimeType || "application/octet-stream", upsert: false },
+  );
+  if (uploadError) {
+    await (supabase as any).rpc("release_account_storage_reservation", {
+      p_provider: "supabase", p_bucket_id: blob.bucket, p_object_key: blob.path,
+    });
+    if (!isCover) await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
+    throw uploadError;
+  }
+
+  const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
+    p_provider: "supabase",
+    p_bucket_id: blob.bucket,
+    p_object_key: blob.path,
+    p_actual_bytes: blob.size,
+  });
+  if (storageCommitError) {
+    await storage.remove([blob.path]);
+    await (supabase as any).rpc("release_account_storage_reservation", {
+      p_provider: "supabase", p_bucket_id: blob.bucket, p_object_key: blob.path,
+    });
+    if (!isCover) await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
+    throw storageCommitError;
+  }
+
+  if (!isCover) {
+    const { error: dailyCommitError } = await (supabase as any).rpc("complete_daily_media_upload", {
+      p_object_key: blob.path,
+      p_provider: "supabase",
+    });
+    if (dailyCommitError) {
+      await storage.remove([blob.path]);
+      await (supabase as any).rpc("release_account_storage_object", {
+        p_provider: "supabase", p_bucket_id: blob.bucket, p_object_key: blob.path,
+      });
+      await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
+      throw dailyCommitError;
+    }
+  }
+}
+
 export async function applyOfflineSocialAction(action: OfflineAction): Promise<{ serverId?: string } | void> {
   const db = supabase as any;
   for (const blobId of action.blobIds) {
     const queuedBlob = await getOfflineActionBlob(action.ownerId, blobId);
     if (!queuedBlob?.bucket || !queuedBlob.path) {
       throw new Error("A queued attachment is missing its storage destination.");
+    }
+    if (action.kind === "post.create" && queuedBlob.bucket === "post-media") {
+      await uploadOfflinePostAttachment(queuedBlob);
+      continue;
     }
     const { error: uploadError } = await supabase.storage.from(queuedBlob.bucket).upload(
       queuedBlob.path,
