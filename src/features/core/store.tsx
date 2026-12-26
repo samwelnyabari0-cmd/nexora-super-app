@@ -136,6 +136,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => subscribeToNetworkStatus(window, setOnlineState), []);
   const [relay, setRelay] = useState<RelayItem[]>([]);
+  const socialSyncingRef = useRef(false);
 
   const queueSocialAction = useCallback(async (
     kind: "like" | "unlike" | "comment" | "bookmark" | "unbookmark" | "repost" | "unrepost",
@@ -146,6 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await enqueueOfflineSocialAction({ id: crypto.randomUUID(), ownerId: user.id, kind, postId, ...(text ? { text } : {}) });
       toast("Saved offline — will sync when you're back online.");
+      if (typeof window !== "undefined" && navigator.onLine) window.dispatchEvent(new Event("nexora:outbox-sync"));
     } catch (error) {
       console.error("Could not persist offline action:", error);
       toast.error("This action could not be saved offline. Keep NEXORA open and retry.");
@@ -153,32 +155,42 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [user?.id]);
 
   const flushSocialActions = useCallback(async () => {
-    if (!user?.id || typeof navigator !== "undefined" && !navigator.onLine) return;
-    const pending = await getQueuedSocialActions(user.id).catch(() => []);
-    let synced = 0;
-    for (const item of pending) {
-      const { error } = await (supabase as any).rpc("apply_nexora_offline_social_action", {
-        p_request_id: item.id,
-        p_action: item.kind,
-        p_post_id: item.postId,
-        p_comment_text: item.text ?? null,
-      });
-      if (error) {
-        if (isLikelyNetworkFailure(error)) break;
-        // Keep permanent failures in the outbox so the user can review/retry them.
-        console.error("Offline social action needs attention:", item.id, error.message);
-        break;
+    if (!user?.id || (typeof navigator !== "undefined" && !navigator.onLine) || socialSyncingRef.current) return;
+    socialSyncingRef.current = true;
+    try {
+      const pending = await getQueuedSocialActions(user.id).catch(() => []);
+      let synced = 0;
+      for (const item of pending) {
+        const { error } = await (supabase as any).rpc("apply_nexora_offline_social_action", {
+          p_request_id: item.id,
+          p_action: item.kind,
+          p_post_id: item.postId,
+          p_comment_text: item.text ?? null,
+        });
+        if (error) {
+          if (isLikelyNetworkFailure(error)) break;
+          console.error("Offline social action needs attention:", item.id, error.message);
+          break;
+        }
+        await removeQueuedSocialAction(item.id);
+        synced += 1;
       }
-      await removeQueuedSocialAction(item.id);
-      synced += 1;
+      if (synced) toast.success(`Synced ${synced} offline action${synced === 1 ? "" : "s"}.`);
+    } finally {
+      socialSyncingRef.current = false;
     }
-    if (synced) toast.success(`Synced ${synced} offline action${synced === 1 ? "" : "s"}.`);
   }, [user?.id]);
 
   useEffect(() => {
     if (!online || !user?.id) return;
     void flushSocialActions();
   }, [online, user?.id, flushSocialActions]);
+
+  useEffect(() => {
+    const syncQueuedActions = () => { void flushSocialActions(); };
+    window.addEventListener("nexora:outbox-sync", syncQueuedActions);
+    return () => window.removeEventListener("nexora:outbox-sync", syncQueuedActions);
+  }, [flushSocialActions]);
 
   const [events, setEvents] = useState<AppEvent[]>([]);
   const [passport, setPassport] = useState<Passport>({
