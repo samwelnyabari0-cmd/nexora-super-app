@@ -6,7 +6,7 @@ import { CreatorPublishProgress } from "@/components/nexora/creator-studio/Creat
 import { CreatorMediaCarouselEditor } from "@/components/nexora/creator-studio/CreatorMediaCarouselEditor";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Upload, Save, Trash2, Image, FileText, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -202,31 +202,35 @@ function Create() {
     const draftId = id || crypto.randomUUID();
     if (!id) setId(draftId);
     const timeout = window.setTimeout(() => {
-      void saveLocalCreatorDraft({
-        id: draftId,
-        ownerId: user.id,
-        caption,
-        tags: tagList,
-        audience,
-        filter,
-        format,
-        mediaType,
-        contentType,
-        mediaFiles,
-        cover,
-        coverSlideIndex,
-        slideFrameRatios,
-        focalPoints: slideFocalPoints,
-        zooms: slideZooms,
-        updatedAt: Date.now(),
-      }).then(() => {
+      void (async () => {
+        const existingLocalDraft = await getLocalCreatorDraft(user.id, draftId).catch(() => null);
+        await saveLocalCreatorDraft({
+          id: draftId,
+          ownerId: user.id,
+          caption,
+          tags: tagList,
+          audience,
+          filter,
+          format,
+          mediaType,
+          contentType,
+          mediaFiles,
+          cover,
+          coverSlideIndex,
+          slideFrameRatios,
+          focalPoints: slideFocalPoints,
+          zooms: slideZooms,
+          updatedAt: Date.now(),
+          publishWhenOnline: existingLocalDraft?.publishWhenOnline,
+        });
         saveDraft({
           id: draftId, caption, media, mediaType, tags: tagList, audience,
           filter, format, contentType,
+          offlineOnly: Boolean(existingLocalDraft?.publishWhenOnline),
           mediaPaths: drafts.find((item) => item.id === draftId)?.mediaPaths,
           mediaComposition: { version: 1 as const, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms },
         }, { announce: false });
-      }).catch((cacheError) => {
+      })().catch((cacheError) => {
         console.warn("Local creator draft recovery could not be updated:", cacheError);
       });
     }, 650);
@@ -338,16 +342,12 @@ function Create() {
         });
       }
       replaceDrafts(Array.from(merged.values()));
-      const pendingPublish = online ? localDrafts.find((item) => item.publishWhenOnline) : undefined;
-      if (pendingPublish && !autoPublishDraftId) {
-        await restoreDraft(pendingPublish.id);
-        setAutoPublishDraftId(pendingPublish.id);
-      }
+
     })();
     return () => {
       active = false;
     };
-  }, [user?.id, replaceDrafts, online, autoPublishDraftId]);
+  }, [user?.id, replaceDrafts, online]);
 
   const queued = relay.some(
     (item) => item.kind === "post" && (item.payload as { draftId?: string }).draftId === id,
@@ -418,7 +418,7 @@ function Create() {
     return () => { active = false; };
   }, [online, autoPublishDraftId, id, mediaFiles.length, uploadProgress, user?.id]);
 
-  const restoreDraft = async (draftId: string) => {
+  const restoreDraft = useCallback(async (draftId: string) => {
     const saved = drafts.find((item) => item.id === draftId);
     if (!saved) return;
     setId(saved.id); setCaption(saved.caption); setTags(saved.tags.join(", "));
@@ -460,7 +460,19 @@ function Create() {
       setSlideZooms(saved.mediaComposition?.zooms ?? files.map(() => 1));
       if (saved.mediaComposition?.coverPath) { const { data: coverBlob, error: coverError } = await supabase.storage.from("creator-drafts").download(saved.mediaComposition.coverPath); if (!coverError && coverBlob) setCover(coverBlob); }
     }
-  };
+  }, [drafts, user?.id]);
+
+  useEffect(() => {
+    if (!online || !user?.id || autoPublishDraftId) return;
+    let active = true;
+    void listLocalCreatorDrafts(user.id).then(async (localDrafts) => {
+      const pending = localDrafts.find((item) => item.publishWhenOnline);
+      if (!pending || !active || !drafts.some((item) => item.id === pending.id)) return;
+      await restoreDraft(pending.id);
+      if (active) setAutoPublishDraftId(pending.id);
+    }).catch((error) => console.warn("Queued publish draft could not be restored yet:", error));
+    return () => { active = false; };
+  }, [online, user?.id, autoPublishDraftId, drafts, restoreDraft]);
 
   const uploadSelectedFiles = (picked: File[]) => {
     pickMedia(picked, {
