@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     (search as Record<string, unknown>).recipient || (search as Record<string, unknown>).group
   );
   const isMessagesInbox = path === "/messages" && !activeConversation;
-  const { online, setOnline, relay, syncRelay, passport, conversations } = useApp();
+  const { online, relay, syncRelay, passport, conversations } = useApp();
   const { notices } = useWorkspace();
   const { user } = useSession();
 
@@ -619,17 +619,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               {online ? " · Sync" : ""}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setOnline(!online)}
-            aria-label={online ? "Simulate offline" : "Reconnect demo"}
-            aria-pressed={!online}
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={online ? "Internet connection available" : "No internet connection"}
+            title={online ? "Internet connection available" : "Offline — saved content and queued actions remain available"}
             className={cn(
               "flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold",
-              online ? "text-success" : "border-destructive/40 bg-destructive/10 text-destructive",
+              online ? "border-border text-success" : "border-destructive/40 bg-destructive/10 text-destructive",
             )}
-            title="Simulate going offline"
           >
             {online ? (
               <Wifi className="h-3.5 w-3.5" aria-hidden />
@@ -637,7 +635,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <WifiOff className="h-3.5 w-3.5" aria-hidden />
             )}
             {online ? "Online" : "Offline"}
-          </Button>
+          </div>
           <Link
             to="/live"
             className="flex items-center gap-1 rounded-full bg-destructive px-2.5 py-1 text-xs font-bold text-destructive-foreground"
