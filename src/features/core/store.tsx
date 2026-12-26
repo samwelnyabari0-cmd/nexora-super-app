@@ -1225,7 +1225,7 @@ if (bookmarkError) {
                 recipient_id: conversation.creatorId,
                 body: text.trim(),
                 media_path: storagePath,
-                media_type: attachment?.type ?? null,
+                media_type: attachment ? (attachment.type.startsWith("image/") ? "image" : attachment.type.startsWith("video/") ? "video" : attachment.type.startsWith("audio/") ? "audio" : "document") : null,
                 attachment_name: attachment?.name ?? null,
                 attachment_mime_type: attachment?.type ?? null,
                 attachment_size_bytes: attachment?.size ?? null,
