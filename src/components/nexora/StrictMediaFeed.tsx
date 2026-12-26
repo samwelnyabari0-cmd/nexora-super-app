@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Film, Play, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
-import { NexoraMediaThumbnail, preloadNexoraMedia, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";\nimport { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
+import { NexoraMediaThumbnail, preloadNexoraMedia, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";
+import { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
 
 export type StrictFeedType = "post" | "reel" | "video" | "collab";
 export type StrictMediaItem = {
