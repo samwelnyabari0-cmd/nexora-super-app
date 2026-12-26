@@ -1,5 +1,5 @@
 import type { Post } from "./data";
-export type Attachment = { id: string; name: string; type: string; size: number; url: string };
+export type Attachment = { id: string; name: string; type: string; size: number; url: string; file?: Blob };
 export function canDiscover(post: Post, muted: string[]) {
   return post.audience !== "private" && !muted.includes(post.creatorId);
 }
