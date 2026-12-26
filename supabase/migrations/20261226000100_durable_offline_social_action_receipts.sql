@@ -29,6 +29,8 @@ declare
   current_user_id uuid := auth.uid();
   inserted_request integer;
   existing_result jsonb;
+  existing_action text;
+  existing_post_id uuid;
   action_result jsonb;
   comment_id uuid;
   count_result integer;
@@ -49,13 +51,21 @@ begin
   get diagnostics inserted_request = row_count;
 
   if inserted_request = 0 then
-    select result into existing_result
+    select result, action, post_id
+      into existing_result, existing_action, existing_post_id
     from public.nexora_offline_action_receipts
     where request_id = p_request_id and owner_id = current_user_id;
     if not found then
       raise exception 'Offline request ID is already in use';
     end if;
+    if existing_action <> p_action or existing_post_id <> p_post_id then
+      raise exception 'Offline request ID does not match its original action';
+    end if;
     return coalesce(existing_result, '{}'::jsonb);
+  end if;
+
+  if p_action in ('bookmark', 'comment', 'repost', 'like') and not public.can_view_user_media_post(p_post_id) then
+    raise exception 'Post not found or not available';
   end if;
 
   case p_action
