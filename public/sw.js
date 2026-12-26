@@ -13,9 +13,9 @@ self.addEventListener("activate", (event) => {
     const keys = await caches.keys();
     // Keep two prior shell generations so already-open tabs can still fetch
     // their immutable, content-hashed chunks after a deployment.
-    const shellKeys = keys.filter((key) => /^nexora-shell-v\\d+$/.test(key)).sort((a, b) => {
-      const versionA = Number(a.match(/\\d+$/)?.[0] ?? 0);
-      const versionB = Number(b.match(/\\d+$/)?.[0] ?? 0);
+    const shellKeys = keys.filter((key) => /^nexora-shell-v\d+$/.test(key)).sort((a, b) => {
+      const versionA = Number(a.match(/\d+$/)?.[0] ?? 0);
+      const versionB = Number(b.match(/\d+$/)?.[0] ?? 0);
       return versionB - versionA;
     });
     const retained = new Set([SHELL_CACHE, ...shellKeys.filter((key) => key !== SHELL_CACHE).slice(0, 2)]);
