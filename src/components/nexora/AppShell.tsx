@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { OfflinePackManager } from "./OfflinePackManager";
+import { OfflineActivityPanel } from "./OfflineActivityPanel";
 import { flushOfflineMessages } from "@/lib/offline-messages";
 import { getQueuedMessages } from "@/lib/offline-storage";
 import { applyNexoraAppearance, readNexoraAppearance } from "@/lib/nexora-appearance";
@@ -636,6 +637,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             {online ? "Online" : "Offline"}
           </div>
+          <OfflineActivityPanel />
           <Link
             to="/live"
             className="flex items-center gap-1 rounded-full bg-destructive px-2.5 py-1 text-xs font-bold text-destructive-foreground"
