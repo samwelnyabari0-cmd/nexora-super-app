@@ -15,6 +15,7 @@ export type LocalCreatorDraft = {
   focalPoints?: { x: number; y: number }[];
   zooms?: number[];
   updatedAt: number;
+  publishWhenOnline?: boolean;
 };
 
 const DB_NAME = "nexora-creator-drafts";
