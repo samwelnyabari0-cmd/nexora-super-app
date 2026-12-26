@@ -70,6 +70,9 @@ import type { OfflineAction } from "./offline-storage";
 
 const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
+  list: vi.fn(),
+  remove: vi.fn(),
+  rpc: vi.fn(),
   insert: vi.fn(),
   getBlob: vi.fn(),
   getReady: vi.fn(),
@@ -80,11 +83,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    storage: { from: vi.fn(() => ({ upload: mocks.upload })) },
+    storage: { from: vi.fn(() => ({ upload: mocks.upload, list: mocks.list, remove: mocks.remove })) },
+    rpc: mocks.rpc,
     from: vi.fn(() => ({
       insert: (row: unknown) => {
         mocks.events.push("insert");
-        return mocks.insert(row);
+        const result = mocks.insert(row);
+        return Object.assign(result, {
+          select: () => ({ single: () => result }),
+        });
       },
     })),
   },
@@ -116,12 +123,13 @@ function messageAction(): OfflineAction {
   };
 }
 
-function storedBlob(): OfflineActionBlob {
+function storedBlob(overrides: Partial<OfflineActionBlob> = {}): OfflineActionBlob {
   return blob({
     id: "blob-1",
     path: "user-1/message-1/photo.jpg",
     blob: new Blob(["image-bytes"], { type: "image/jpeg" }),
     size: 11,
+    ...overrides,
   });
 }
 
@@ -130,11 +138,14 @@ describe("offline attachment replay integration", () => {
     vi.clearAllMocks();
     mocks.events.length = 0;
     mocks.getBlob.mockResolvedValue(storedBlob());
+    mocks.list.mockResolvedValue({ data: [], error: null });
+    mocks.remove.mockResolvedValue({ error: null });
+    mocks.rpc.mockResolvedValue({ error: null });
     mocks.upload.mockImplementation(async () => {
       mocks.events.push("upload");
       return { error: null };
     });
-    mocks.insert.mockResolvedValue({ error: null });
+    mocks.insert.mockResolvedValue({ data: { id: "post-1" }, error: null });
     mocks.getReady.mockResolvedValue([messageAction()]);
     mocks.update.mockResolvedValue(undefined);
     mocks.remove.mockResolvedValue(undefined);
@@ -143,6 +154,101 @@ describe("offline attachment replay integration", () => {
   it("uploads the persisted attachment before inserting the server message", async () => {
     await applyOfflineSocialAction(messageAction());
     expect(mocks.events).toEqual(["upload", "insert"]);
+  });
+
+  it("reserves storage and daily upload allowance before uploading offline post media", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      id: "post-1",
+      kind: "post.create",
+      payload: { row: { caption: "Offline post", media_url: "user-1/posts/post-1/photo.jpg" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-1/photo.jpg",
+      name: "photo.jpg",
+      size: 11,
+    }));
+    await applyOfflineSocialAction(action);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "reserve_daily_media_upload", {
+      p_object_key: "user-1/posts/post-1/photo.jpg", p_provider: "supabase",
+    });
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "reserve_account_storage", {
+      p_provider: "supabase", p_bucket_id: "post-media", p_object_key: "user-1/posts/post-1/photo.jpg", p_bytes: 11,
+    });
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_account_storage_upload", expect.objectContaining({
+      p_bucket_id: "post-media", p_object_key: "user-1/posts/post-1/photo.jpg", p_actual_bytes: 11,
+    }));
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_daily_media_upload", {
+      p_object_key: "user-1/posts/post-1/photo.jpg", p_provider: "supabase",
+    });
+    expect(mocks.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a post uninserted and releases reservations when media upload fails", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      id: "post-failed",
+      kind: "post.create",
+      payload: { row: { caption: "Must not publish" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-failed/photo.jpg",
+      name: "photo.jpg",
+      size: 11,
+    }));
+    mocks.upload.mockResolvedValueOnce({ error: { statusCode: "503", message: "Service Unavailable" } });
+
+    await expect(applyOfflineSocialAction(action)).rejects.toMatchObject({ statusCode: "503" });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledWith("release_account_storage_reservation", expect.objectContaining({
+      p_bucket_id: "post-media", p_object_key: "user-1/posts/post-failed/photo.jpg",
+    }));
+    expect(mocks.rpc).toHaveBeenCalledWith("release_daily_media_upload", {
+      p_object_key: "user-1/posts/post-failed/photo.jpg", p_provider: "supabase",
+    });
+  });
+
+  it("does not upload or reserve quota again when the media object already exists", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      id: "post-existing",
+      kind: "post.create",
+      payload: { row: { caption: "Previously uploaded" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-existing/photo.jpg",
+      name: "photo.jpg",
+      size: 11,
+    }));
+    mocks.list.mockResolvedValueOnce({ data: [{ name: "photo.jpg" }], error: null });
+
+    await applyOfflineSocialAction(action);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalledWith("reserve_account_storage", expect.anything());
+    expect(mocks.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not consume daily upload allowance for a cover image", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      id: "post-2",
+      kind: "post.create",
+      payload: { row: { caption: "Offline video post" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-2/cover.jpg",
+      name: "post-cover",
+      size: 11,
+    }));
+    await applyOfflineSocialAction(action);
+    expect(mocks.rpc).not.toHaveBeenCalledWith("reserve_daily_media_upload", expect.anything());
+    expect(mocks.rpc).toHaveBeenCalledWith("reserve_account_storage", expect.objectContaining({ p_bucket_id: "post-media" }));
+    expect(mocks.insert).toHaveBeenCalledTimes(1);
   });
 
   it("replays group attachments through the same upload-before-insert contract", async () => {

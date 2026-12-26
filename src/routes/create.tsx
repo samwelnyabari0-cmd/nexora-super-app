@@ -26,6 +26,7 @@ import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syn
 import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
 import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
 import { buildOfflineCreatorDraftAttachments } from "@/lib/creator-draft-offline";
+import { buildOfflinePostAttachments } from "@/lib/offline-post-attachments";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
@@ -842,6 +843,83 @@ const previewFilter =
             setUploadStatus("Preparing your post...");
             let savedPostId: string | null = null;
             try {
+            if (!navigator.onLine) {
+              const postId = crypto.randomUUID();
+              const offlineMedia = buildOfflinePostAttachments({
+                ownerId: user.id,
+                postId,
+                mediaFiles,
+                cover,
+                coverSlideIndex,
+                frameRatio,
+                slideFrameRatios,
+                focalPoints: slideFocalPoints,
+                zooms: slideZooms,
+              });
+              const normalizedFraming = normalizeMediaFraming({ focalX, focalY, zoom });
+              const typedTags = [...tagList, typeTag(contentType), ...(shareToAcademicHub ? ["nx-education-content"] : [])];
+              const strictContentType = contentType === "collab" || tagList.some((tag) => tag.toLowerCase() === "collab")
+                ? "collab"
+                : mediaClassification.contentType;
+              const publicMediaUrls = offlineMedia.mediaPaths.map((path) =>
+                supabase.storage.from("post-media").getPublicUrl(path).data.publicUrl,
+              );
+              const publicMediaUrl = publicMediaUrls.length > 1
+                ? JSON.stringify(publicMediaUrls)
+                : publicMediaUrls[0] ?? null;
+              const thumbnailUrl = offlineMedia.thumbnailPath
+                ? supabase.storage.from("post-media").getPublicUrl(offlineMedia.thumbnailPath).data.publicUrl
+                : null;
+              const row = {
+                caption: caption.trim(),
+                media_url: publicMediaUrl,
+                media_type: mediaType ?? null,
+                thumbnail_url: thumbnailUrl,
+                media_storage_provider: "supabase",
+                media_storage_key: offlineMedia.mediaPaths[0] ?? null,
+                thumbnail_storage_provider: "supabase",
+                thumbnail_storage_key: cover ? offlineMedia.thumbnailPath : null,
+                content_type: strictContentType,
+                aspect_ratio: mediaClassification.aspectRatio,
+                framing_aspect_ratio: frameRatio,
+                focal_x: normalizedFraming.focalX,
+                focal_y: normalizedFraming.focalY,
+                zoom: normalizedFraming.zoom,
+                dominant_color: dominantColor,
+                duration_seconds: mediaClassification.durationSeconds,
+                audience,
+                tags: typedTags,
+                media_items: offlineMedia.mediaItems,
+              };
+              const previewUrl = media ?? URL.createObjectURL(mediaFiles[0]);
+              createPost({
+                caption: caption.trim(),
+                image: previewUrl,
+                mediaType,
+                mediaPostId: postId,
+                mediaStorageProvider: "supabase",
+                mediaStorageKey: offlineMedia.mediaPaths[0],
+                audience,
+                filter,
+                format,
+                aspectRatio: mediaClassification.aspectRatio,
+                frameRatio,
+                focalX,
+                focalY,
+                zoom,
+                dominantColor,
+                thumbnailUrl: thumbnailUrl ?? undefined,
+                kind: kindFor(contentType, !!mediaType?.startsWith("video/")),
+                tags: typedTags,
+              }, id || undefined, postId, { row, blobs: offlineMedia.blobs });
+              setUploadProgress(null);
+              setUploadStatus("");
+              setNote("Post and media are safely queued on this device. They will upload and publish when you reconnect.");
+              notify("Post queued offline", "Your media will upload before the post is published when your connection returns.");
+              setSelectedCollaboratorIds([]);
+              void nav({ to: "/" });
+              return;
+            }
             let mediaPath: string | null = null;
             let thumbnailUrl: string | null = null;
             let mediaStorageProvider: "supabase" | "r2" = "supabase";
