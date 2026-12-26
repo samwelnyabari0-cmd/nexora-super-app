@@ -374,8 +374,11 @@ export async function updateOfflineAction(id: string, patch: Partial<Pick<Offlin
   try {
     const tx = db.transaction("actions", "readwrite");
     const store = tx.objectStore("actions");
-    const current = await requestResult(store.get(id)) as OfflineAction | undefined;
-    if (current) store.put({ ...current, ...patch, updatedAt: Date.now() } satisfies OfflineAction);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const current = request.result as OfflineAction | undefined;
+      if (current) store.put({ ...current, ...patch, updatedAt: Date.now() } satisfies OfflineAction);
+    };
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
@@ -389,9 +392,12 @@ export async function removeOfflineAction(id: string): Promise<void> {
   try {
     const tx = db.transaction(["actions", "action_blobs"], "readwrite");
     const store = tx.objectStore("actions");
-    const current = await requestResult(store.get(id)) as OfflineAction | undefined;
-    store.delete(id);
-    for (const blobId of current?.blobIds ?? []) tx.objectStore("action_blobs").delete(blobId);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const current = request.result as OfflineAction | undefined;
+      store.delete(id);
+      for (const blobId of current?.blobIds ?? []) tx.objectStore("action_blobs").delete(blobId);
+    };
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
