@@ -182,6 +182,52 @@ describe("offline attachment replay integration", () => {
     expect(mocks.insert).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a post uninserted and releases reservations when media upload fails", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      id: "post-failed",
+      kind: "post.create",
+      payload: { row: { caption: "Must not publish" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-failed/photo.jpg",
+      name: "photo.jpg",
+      size: 11,
+    }));
+    mocks.upload.mockResolvedValueOnce({ error: { statusCode: "503", message: "Service Unavailable" } });
+
+    await expect(applyOfflineSocialAction(action)).rejects.toMatchObject({ statusCode: "503" });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.rpc).toHaveBeenCalledWith("release_account_storage_reservation", expect.objectContaining({
+      p_bucket_id: "post-media", p_object_key: "user-1/posts/post-failed/photo.jpg",
+    }));
+    expect(mocks.rpc).toHaveBeenCalledWith("release_daily_media_upload", {
+      p_object_key: "user-1/posts/post-failed/photo.jpg", p_provider: "supabase",
+    });
+  });
+
+  it("does not upload or reserve quota again when the media object already exists", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      id: "post-existing",
+      kind: "post.create",
+      payload: { row: { caption: "Previously uploaded" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-existing/photo.jpg",
+      name: "photo.jpg",
+      size: 11,
+    }));
+    mocks.list.mockResolvedValueOnce({ data: [{ name: "photo.jpg" }], error: null });
+
+    await applyOfflineSocialAction(action);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalledWith("reserve_account_storage", expect.anything());
+    expect(mocks.insert).toHaveBeenCalledTimes(1);
+  });
+
   it("does not consume daily upload allowance for a cover image", async () => {
     const action: OfflineAction = {
       ...messageAction(),
