@@ -89,14 +89,9 @@ export async function saveOfflineSnapshot<T>(id: string, data: T, ttlMs = 7 * 24
 export async function getOfflineSnapshot<T>(id: string): Promise<T | null> {
   const db = await openOfflineDB();
   try {
-    const transaction = db.transaction("snapshots", "readwrite");
-    const store = transaction.objectStore("snapshots");
-    const snapshot = await requestResult(store.get(id)) as OfflineSnapshot<T> | undefined;
-    if (!snapshot) return null;
-    if (snapshot.expiresAt <= Date.now()) {
-      store.delete(id);
-      return null;
-    }
+    const transaction = db.transaction("snapshots", "readonly");
+    const snapshot = await requestResult(transaction.objectStore("snapshots").get(id)) as OfflineSnapshot<T> | undefined;
+    if (!snapshot || snapshot.expiresAt <= Date.now()) return null;
     return snapshot.data;
   } finally {
     db.close();
