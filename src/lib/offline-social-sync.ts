@@ -116,8 +116,18 @@ async function applyAction(action: OfflineAction): Promise<{ serverId?: string }
   }
 }
 
-export async function syncNexoraOfflineActions(ownerId: string) {
-  return flushOfflineActionQueue(ownerId, {
+const activeSyncs = new Map<string, Promise<Awaited<ReturnType<typeof flushOfflineActionQueue>>>>();
+
+/**
+ * A reconnect event, a new enqueue event, and a foreground resume can happen
+ * together. Share one flush per account so two tabs/events do not replay the
+ * same IndexedDB records concurrently.
+ */
+export function syncNexoraOfflineActions(ownerId: string) {
+  const existing = activeSyncs.get(ownerId);
+  if (existing) return existing;
+
+  const run = flushOfflineActionQueue(ownerId, {
     "post.like": applyAction,
     "post.unlike": applyAction,
     "post.bookmark": applyAction,
@@ -128,5 +138,9 @@ export async function syncNexoraOfflineActions(ownerId: string) {
     "draft.delete": applyAction,
     "message.direct": applyAction,
     "message.group": applyAction,
+  }).finally(() => {
+    if (activeSyncs.get(ownerId) === run) activeSyncs.delete(ownerId);
   });
+  activeSyncs.set(ownerId, run);
+  return run;
 }
