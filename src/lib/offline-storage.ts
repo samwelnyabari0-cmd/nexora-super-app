@@ -220,7 +220,7 @@ export async function getQueuedMessages(
     const transaction = db.transaction("outbox", "readonly");
     const items = await requestResult(transaction.objectStore("outbox").getAll()) as OfflineMessage[];
     return items
-      .filter((item) => item.ownerId === ownerId)
+      .filter((item): item is OfflineMessage => "conversationId" in item && item.ownerId === ownerId)
       .filter((item) => !kind || item.kind === kind)
       .filter((item) => !conversationId || item.conversationId === conversationId)
       .sort((a, b) => a.createdAt - b.createdAt);
