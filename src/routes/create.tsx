@@ -843,7 +843,7 @@ const previewFilter =
             setUploadStatus("Preparing your post...");
             let savedPostId: string | null = null;
             try {
-            if (!navigator.onLine && mediaFiles.length > 0) {
+            if (!navigator.onLine) {
               const postId = crypto.randomUUID();
               const offlineMedia = buildOfflinePostAttachments({
                 ownerId: user.id,
