@@ -1051,18 +1051,7 @@ if (bookmarkError) {
           createdAt: "now",
         };
         if (!online) {
-          setRelay((r) => [
-            ...r,
-            {
-              id: post.id,
-              kind: "post",
-              label: p.caption.slice(0, 40) || "New post",
-              payload: { post, draftId },
-            },
-          ]);
-          toast("Offline — post queued locally", {
-            description: "Session-only. Reconnect and sync before refreshing.",
-          });
+          toast("You're offline. Save this composition as a device draft, then publish when connected.");
           return;
         }
         setPosts((ps) => [post, ...ps]);
