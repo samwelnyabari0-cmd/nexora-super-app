@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { normalizeSavedCollections, withSavedCollections } from "./saved-collections";
 import { DEFAULT_PREFERENCES, normalizePreferences } from "./preferences";
+import { enqueueOfflineAction } from "@/lib/offline-storage";
 export type Draft = {
   id: string;
   caption: string;
@@ -155,10 +156,36 @@ function useWorkspaceState() {
     setPreferences,
     saveDraft: (d: Draft, options: { announce?: boolean } = {}) => {
       setDrafts((ds) => [d, ...ds.filter((x) => x.id !== d.id)]);
-      if (options.announce !== false) {
-        notify("Draft saved", d.caption || "Untitled draft");
-        toast.success("Draft saved to your account");
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.id);
+      const hasDurableMedia = !d.media?.startsWith("blob:") && (d.mediaPaths?.length ?? 0) >= 0;
+      if (user?.id && isUuid && hasDurableMedia) {
+        void enqueueOfflineAction({
+          id: d.id,
+          ownerId: user.id,
+          kind: "draft.upsert",
+          payload: {
+            row: {
+              caption: d.caption,
+              media_paths: d.mediaPaths ?? [],
+              media_type: d.mediaType ?? null,
+              content_type: d.contentType ?? "post",
+              tags: d.tags,
+              audience: d.audience,
+              filter: d.filter ?? "original",
+              format: d.format ?? "square",
+              media_composition: d.mediaComposition ?? {},
+              story_editor_state: {},
+              story_audience: "everyone",
+              story_reply_permission: "everyone",
+            },
+          },
+        }).then(() => {
+          if (options.announce !== false) toast.success("Draft saved on this device and queued for account sync");
+        }).catch(() => toast.error("Draft is visible locally but could not be added to the sync queue."));
+      } else if (options.announce !== false) {
+        toast.success("Draft saved on this device");
       }
+      if (options.announce !== false) notify("Draft saved", d.caption || "Untitled draft");
     },
     removeDraft: (id: string) => setDrafts((ds) => ds.filter((d) => d.id !== id)),
     addCollection: (name: string) => {
