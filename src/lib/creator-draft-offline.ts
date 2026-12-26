@@ -1,0 +1,58 @@
+import type { OfflineActionBlob } from "./offline-storage";
+
+type OfflineCreatorDraftAttachmentInput = {
+  ownerId: string;
+  draftId: string;
+  mediaFiles: Blob[];
+  cover?: Blob | null;
+  createId?: () => string;
+};
+
+function extensionFor(blob: Blob): string {
+  const mimeExtension = blob.type.split(";")[0].split("/")[1]?.replace(/[^a-z0-9]/gi, "");
+  return mimeExtension || "bin";
+}
+
+/** Prepare IndexedDB-backed blobs for the shared offline action queue. */
+export function buildOfflineCreatorDraftAttachments({
+  ownerId,
+  draftId,
+  mediaFiles,
+  cover,
+  createId = () => crypto.randomUUID(),
+}: OfflineCreatorDraftAttachmentInput): {
+  mediaPaths: string[];
+  coverPath: string | null;
+  blobs: OfflineActionBlob[];
+} {
+  const blobs: OfflineActionBlob[] = [];
+  const mediaPaths = mediaFiles.map((file, index) => {
+    const path = `${ownerId}/${draftId}/media-${index}-${createId()}.${extensionFor(file)}`;
+    blobs.push({
+      id: createId(),
+      ownerId,
+      blob: file,
+      name: `media-${index}`,
+      mimeType: file.type || "application/octet-stream",
+      size: file.size,
+      bucket: "creator-drafts",
+      path,
+    });
+    return path;
+  });
+  let coverPath: string | null = null;
+  if (cover) {
+    coverPath = `${ownerId}/${draftId}/cover-${createId()}.${extensionFor(cover)}`;
+    blobs.push({
+      id: createId(),
+      ownerId,
+      blob: cover,
+      name: "cover",
+      mimeType: cover.type || "application/octet-stream",
+      size: cover.size,
+      bucket: "creator-drafts",
+      path: coverPath,
+    });
+  }
+  return { mediaPaths, coverPath, blobs };
+}
