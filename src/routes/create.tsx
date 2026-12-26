@@ -1322,6 +1322,13 @@ const previewFilter =
             );
 
             await deleteLocalCreatorDraft(key).catch(() => undefined);
+            const completedDraft = drafts.find((item) => item.id === key);
+            const completedDraftPaths = [
+              ...(completedDraft?.mediaPaths ?? []),
+              completedDraft?.mediaComposition?.coverPath,
+            ].filter((path): path is string => typeof path === "string" && path.length > 0);
+            await (supabase as any).from("creator_drafts").delete().eq("id", key).eq("user_id", user.id);
+            if (completedDraftPaths.length) await supabase.storage.from("creator-drafts").remove(completedDraftPaths).catch(() => undefined);
             const { data: refreshedUsage } = await (supabase as any).rpc("get_my_account_storage_usage");
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
             setUploadProgress(100);
