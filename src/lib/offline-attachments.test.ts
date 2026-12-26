@@ -36,6 +36,10 @@ describe("offline attachment enqueue integrity", () => {
       .toThrow(/account path/i);
   });
 
+  it("accepts a group storage path scoped to the same account", () => {
+    expect(() => validateOfflineActionBlobs("user-1", [blob({ path: "groups/group-1/user-1/photo.jpg" })])).not.toThrow();
+  });
+
   it("rejects duplicate blob identifiers in one action", () => {
     expect(() => validateOfflineActionBlobs("user-1", [blob(), blob()]))
       .toThrow(/duplicate/i);
@@ -138,6 +142,17 @@ describe("offline attachment replay integration", () => {
 
   it("uploads the persisted attachment before inserting the server message", async () => {
     await applyOfflineSocialAction(messageAction());
+    expect(mocks.events).toEqual(["upload", "insert"]);
+  });
+
+  it("replays group attachments through the same upload-before-insert contract", async () => {
+    const action = {
+      ...messageAction(),
+      kind: "message.group" as const,
+      payload: { row: { group_id: "group-1", body: "Hello group", media_path: "groups/group-1/user-1/photo.jpg" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({ path: "groups/group-1/user-1/photo.jpg" }));
+    await applyOfflineSocialAction(action);
     expect(mocks.events).toEqual(["upload", "insert"]);
   });
 
