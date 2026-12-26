@@ -115,7 +115,16 @@ self.addEventListener("fetch", (event) => {
       // Vite assets are content-hashed and immutable. Serve a known-good local
       // copy first; a 404 from a newer deployment must not strand an older tab.
       const cache = await caches.open(SHELL_CACHE);
-      const cached = await cache.match(request);
+      let cached = await cache.match(request);
+      if (!cached && url.pathname.startsWith("/assets/")) {
+        // An already-open tab may still request a chunk from the previous
+        // deployment. Search retained shell generations before going online.
+        const priorShells = (await caches.keys()).filter((key) => key.startsWith("nexora-shell-") && key !== SHELL_CACHE);
+        for (const priorShell of priorShells) {
+          cached = await caches.match(request, { cacheName: priorShell });
+          if (cached) break;
+        }
+      }
       if (cached && url.pathname.startsWith("/assets/")) return cached;
       try {
         const response = await fetch(request);
