@@ -1174,10 +1174,9 @@ if (bookmarkError) {
       sendMessage: (convId, text, attachments = [], replyTo) => {
         if (!preferences.allowMessages)
           throw new Error("Messaging is disabled in your privacy settings.");
-        if (!conversations.some((c) => c.id === convId) || !validMessage(text, attachments))
-          throw new Error(
-            "Message could not be saved. Check the message and attachments, then try again.",
-          );
+        const conversation = conversations.find((item) => item.id === convId);
+        if (!conversation || !validMessage(text, attachments))
+          throw new Error("Message could not be saved. Check the message and attachments, then try again.");
         const msg = {
           id: uid(),
           from: "me" as const,
@@ -1193,7 +1192,7 @@ if (bookmarkError) {
           ),
         );
         if (!online) {
-          if (!user?.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conv.creatorId)) {
+          if (!user?.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conversation.creatorId)) {
             toast.error("This conversation cannot be queued for server delivery yet.");
             setConversations((cs) => cs.map((c) => c.id === convId
               ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
@@ -1213,7 +1212,7 @@ if (bookmarkError) {
             kind: "message.direct",
             payload: {
               row: {
-                recipient_id: conv.creatorId,
+                recipient_id: conversation.creatorId,
                 body: text.trim(),
                 media_path: attachments[0]?.url ?? null,
                 media_type: attachments[0]?.type ?? null,
