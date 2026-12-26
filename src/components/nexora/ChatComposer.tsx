@@ -112,6 +112,7 @@ export function ChatComposer({
         type: file.type,
         size: file.size,
         url,
+        file,
       });
     }
     setAttachments((a) => [...a, ...next]);
@@ -176,6 +177,7 @@ export function ChatComposer({
             type: blob.type,
             size: blob.size,
             url,
+            file: blob,
           },
         ]);
       };
