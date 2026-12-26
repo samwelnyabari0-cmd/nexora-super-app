@@ -202,6 +202,10 @@ export default function ChronoWorkspace() {
   const [project, setProject] = useState<ChronoProject | null>(null);
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
   const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
+  const [selectedKeyframe, setSelectedKeyframe] = useState<{
+    clipId: string; kind: "motion" | "effect"; time: number;
+    property?: "opacity" | "scale" | "rotation" | "x" | "y"; layerId?: string;
+  } | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const [playhead, setPlayhead] = useState(0);
   const playheadRef = useRef(playhead);
@@ -1688,6 +1692,65 @@ export default function ChronoWorkspace() {
     setSelectedClipId(duplicateId);
   };
 
+
+  const selectKeyframeAtTime = (clip: ChronoClip, time: number) => {
+    const motion = (clip.keyframes ?? []).find((frame) => Math.abs(frame.time - time) < 0.001);
+    if (motion) {
+      setSelectedKeyframe({ clipId: clip.id, kind: "motion", time: motion.time, property: motion.property });
+      return;
+    }
+    const effectLayer = (clip.effectLayers ?? []).find((layer) =>
+      (layer.keyframes ?? []).some((frame) => Math.abs(frame.time - time) < 0.001),
+    );
+    const effectFrame = effectLayer?.keyframes?.find((frame) => Math.abs(frame.time - time) < 0.001);
+    if (effectLayer && effectFrame) setSelectedKeyframe({ clipId: clip.id, kind: "effect", time: effectFrame.time, layerId: effectLayer.id });
+    else setSelectedKeyframe(null);
+  };
+
+  const updateSelectedKeyframe = (patch: { time?: number; value?: number }) => {
+    if (!selectedClip || !selectedKeyframe || selectedKeyframe.clipId !== selectedClip.id) return;
+    const nextTime = Math.max(0, Math.min(selectedClip.duration, patch.time ?? selectedKeyframe.time));
+    if (selectedKeyframe.kind === "motion" && selectedKeyframe.property) {
+      const frames = [...(selectedClip.keyframes ?? [])];
+      const index = frames.findIndex((frame) => frame.property === selectedKeyframe.property && Math.abs(frame.time - selectedKeyframe.time) < 0.001);
+      if (index < 0) return;
+      const duplicate = frames.findIndex((frame, i) => i !== index && frame.property === selectedKeyframe.property && Math.abs(frame.time - nextTime) < 0.001);
+      if (duplicate >= 0) frames.splice(duplicate, 1);
+      const currentIndex = frames.findIndex((frame) => frame.property === selectedKeyframe.property && Math.abs(frame.time - selectedKeyframe.time) < 0.001);
+      if (currentIndex < 0) return;
+      frames[currentIndex] = { ...frames[currentIndex], time: nextTime, value: patch.value ?? frames[currentIndex].value };
+      frames.sort((a, b) => a.time - b.time);
+      updateClip(selectedClip.id, { keyframes: frames });
+    } else if (selectedKeyframe.layerId) {
+      const layer = selectedClip.effectLayers?.find((item) => item.id === selectedKeyframe.layerId);
+      if (!layer) return;
+      const frames = [...(layer.keyframes ?? [])];
+      const index = frames.findIndex((frame) => Math.abs(frame.time - selectedKeyframe.time) < 0.001);
+      if (index < 0) return;
+      const duplicate = frames.findIndex((frame, i) => i !== index && Math.abs(frame.time - nextTime) < 0.001);
+      if (duplicate >= 0) frames.splice(duplicate, 1);
+      const currentIndex = frames.findIndex((frame) => Math.abs(frame.time - selectedKeyframe.time) < 0.001);
+      if (currentIndex < 0) return;
+      frames[currentIndex] = { ...frames[currentIndex], time: nextTime, intensity: Math.max(0, Math.min(1, patch.value ?? frames[currentIndex].intensity)) };
+      frames.sort((a, b) => a.time - b.time);
+      updateEffectLayer(selectedKeyframe.layerId, { keyframes: frames });
+    }
+    setSelectedKeyframe({ ...selectedKeyframe, time: nextTime });
+  };
+
+  const removeSelectedKeyframe = () => {
+    if (!selectedClip || !selectedKeyframe || selectedKeyframe.clipId !== selectedClip.id) return;
+    if (selectedKeyframe.kind === "motion" && selectedKeyframe.property) {
+      updateClip(selectedClip.id, { keyframes: (selectedClip.keyframes ?? []).filter((frame) =>
+        !(frame.property === selectedKeyframe.property && Math.abs(frame.time - selectedKeyframe.time) < 0.001),
+      ) });
+    } else if (selectedKeyframe.layerId) {
+      const layer = selectedClip.effectLayers?.find((item) => item.id === selectedKeyframe.layerId);
+      if (layer) updateEffectLayer(layer.id, { keyframes: (layer.keyframes ?? []).filter((frame) => Math.abs(frame.time - selectedKeyframe.time) >= 0.001) });
+    }
+    setSelectedKeyframe(null);
+  };
+
   const setClipKeyframes = () => {
     if (!selectedClip) return;
     const time = Math.max(0, Math.min(selectedClip.duration, playhead - selectedClip.start));
@@ -2364,6 +2427,7 @@ export default function ChronoWorkspace() {
                             } else {
                               setSelectedClipId(clip.id);
                               setSelectedClipIds([clip.id]);
+                              selectKeyframeAtTime(clip, marker.time);
                             }
                           }}
                           onDoubleClick={() => { if (!selectionMode) splitClipAt(clip.id); }}
@@ -3029,6 +3093,33 @@ export default function ChronoWorkspace() {
               >
                 Set motion keyframes at playhead
               </Button>
+              {selectedKeyframe?.clipId === selectedClip.id && (
+                <div className="col-span-2 space-y-2 rounded-lg border border-amber-300/30 bg-amber-300/[0.06] p-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200">Selected {selectedKeyframe.kind} keyframe</span>
+                    <button type="button" className="text-[10px] text-slate-400 hover:text-white" onClick={() => setSelectedKeyframe(null)}>Close</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-[10px] text-slate-400">Time (seconds)
+                      <input aria-label="Selected keyframe time" type="number" min="0" max={selectedClip.duration} step="0.001" value={selectedKeyframe.time}
+                        onChange={(event) => updateSelectedKeyframe({ time: Number(event.target.value) })}
+                        className="mt-1 w-full rounded border border-white/15 bg-slate-950 px-2 py-1 text-xs text-white" />
+                    </label>
+                    <label className="text-[10px] text-slate-400">{selectedKeyframe.kind === "effect" ? "Intensity" : selectedKeyframe.property ?? "Value"}
+                      <input aria-label="Selected keyframe value" type="number"
+                        min={selectedKeyframe.kind === "effect" || selectedKeyframe.property === "opacity" ? 0 : selectedKeyframe.property === "scale" ? 0.1 : -360}
+                        max={selectedKeyframe.kind === "effect" || selectedKeyframe.property === "opacity" ? 1 : selectedKeyframe.property === "scale" ? 4 : 360}
+                        step={selectedKeyframe.kind === "effect" || selectedKeyframe.property === "opacity" || selectedKeyframe.property === "scale" ? 0.01 : 1}
+                        value={selectedKeyframe.kind === "effect"
+                          ? selectedClip.effectLayers?.find((layer) => layer.id === selectedKeyframe.layerId)?.keyframes?.find((frame) => Math.abs(frame.time - selectedKeyframe.time) < 0.001)?.intensity ?? 0
+                          : selectedClip.keyframes?.find((frame) => frame.property === selectedKeyframe.property && Math.abs(frame.time - selectedKeyframe.time) < 0.001)?.value ?? 0}
+                        onChange={(event) => updateSelectedKeyframe({ value: Number(event.target.value) })}
+                        className="mt-1 w-full rounded border border-white/15 bg-slate-950 px-2 py-1 text-xs text-white" />
+                    </label>
+                  </div>
+                  <button type="button" className="rounded border border-rose-400/30 px-2 py-1 text-[10px] text-rose-300 hover:bg-rose-400/10" onClick={removeSelectedKeyframe}>Delete keyframe</button>
+                </div>
+              )}
               <label className="block text-[10px] text-slate-400">
                 Opacity · {Math.round((selectedClip.opacity ?? 1) * 100)}%
                 <input
