@@ -9,7 +9,7 @@ export function validateOfflineActionBlobs(ownerId: string, blobs: OfflineAction
     if (item.ownerId !== ownerId) throw new Error("Offline attachment owner does not match the queued account.");
     if (!item.bucket?.trim() || !item.path?.trim()) throw new Error("Offline attachment is missing its storage destination.");
     const segments = item.path.split("/");
-    if (!item.path.startsWith(ownerId + "/") || segments.some((segment) => segment === ".." || segment === ".")) {
+    if (!segments.includes(ownerId) || segments.some((segment) => segment === ".." || segment === ".")) {
       throw new Error("Offline attachment must use an account-scoped storage path.");
     }
     if (!(item.blob instanceof Blob) || item.size !== item.blob.size) {
