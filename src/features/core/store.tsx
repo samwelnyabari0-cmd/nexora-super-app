@@ -1098,7 +1098,7 @@ if (bookmarkError) {
             createPost: (p, draftId, persistedId) => {
         const post: Post = {
           ...p,
-             id: persistedId ?? uid(),
+             id: persistedId ?? (online ? uid() : crypto.randomUUID()),
           creatorId: "me",
           likes: 0,
           comments: [],
