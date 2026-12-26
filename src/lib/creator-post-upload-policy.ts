@@ -11,7 +11,8 @@ export function shouldUseR2ForCreatorPost(input: {
   mediaType: string;
   size: number;
 }): boolean {
-  return input.mediaCount === 1 &&
+  return input.enabled &&
+    input.mediaCount === 1 &&
     R2_POST_MEDIA_TYPES.has(input.mediaType) &&
     input.size > 0 &&
     input.size <= MAX_R2_POST_MEDIA_BYTES;
