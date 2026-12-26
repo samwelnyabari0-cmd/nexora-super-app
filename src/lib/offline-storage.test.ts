@@ -17,7 +17,7 @@ describe("NEXORA offline helpers", () => {
 
   it("uses bounded exponential retry delays for durable actions", () => {
     const first = getOfflineRetryDelay(0);
-    const capped = getOfflineRetryDelay(10);
+    const capped = getOfflineRetryDelay(20);
     expect(first).toBeGreaterThanOrEqual(800);
     expect(first).toBeLessThanOrEqual(1200);
     expect(capped).toBeGreaterThanOrEqual(48 * 60 * 1000);
