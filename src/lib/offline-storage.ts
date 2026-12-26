@@ -324,7 +324,7 @@ export type OfflineAction = {
   blobIds: string[]; createdAt: number; updatedAt: number; attempts: number;
   nextAttemptAt: number; status: OfflineActionStatus; lastError?: string; serverId?: string;
 };
-export type OfflineActionBlob = { id: string; ownerId: string; blob: Blob; name: string; mimeType: string; size: number };
+export type OfflineActionBlob = { id: string; ownerId: string; blob: Blob; name: string; mimeType: string; size: number; bucket?: string; path?: string };
 
 export async function enqueueOfflineAction(input: Pick<OfflineAction, "id" | "ownerId" | "kind" | "payload"> & { blobs?: OfflineActionBlob[] }): Promise<OfflineAction> {
   const db = await openOfflineDB();
