@@ -90,7 +90,16 @@ async function applyAction(action: OfflineAction): Promise<{ serverId?: string }
       const { error } = await db.from(table).insert(
         { ...(row as Record<string, unknown>), client_request_id: action.id, sender_id: action.ownerId },
       );
-      if (error && error.code !== "23505") throw error;
+      if (error?.code === "23505") {
+        const { data: existing, error: lookupError } = await db.from(table)
+          .select("id")
+          .eq("client_request_id", action.id)
+          .eq("sender_id", action.ownerId)
+          .maybeSingle();
+        if (lookupError || !existing?.id) throw lookupError ?? error;
+      } else if (error) {
+        throw error;
+      }
       return;
     }
     default:
