@@ -10,7 +10,6 @@ function payloadString(action: OfflineAction, key: string): string {
 
 async function applyAction(action: OfflineAction): Promise<{ serverId?: string } | void> {
   const db = supabase as any;
-  const postId = action.payload.postId;
   switch (action.kind) {
     case "post.like": {
       const { error } = await db.rpc("like_user_media_post", { target_post_id: payloadString(action, "postId") });
@@ -66,7 +65,7 @@ async function applyAction(action: OfflineAction): Promise<{ serverId?: string }
       return;
     }
     case "draft.delete": {
-      const { error } = await db.from("creator_drafts").delete().eq("id", action.id).eq("user_id", action.ownerId);
+      const { error } = await db.from("creator_drafts").delete().eq("id", payloadString(action, "draftId")).eq("user_id", action.ownerId);
       if (error) throw error;
       return;
     }
@@ -75,11 +74,10 @@ async function applyAction(action: OfflineAction): Promise<{ serverId?: string }
       const table = action.kind === "message.direct" ? "direct_messages" : "chat_group_messages";
       const row = action.payload.row;
       if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("Queued message has no canonical row payload.");
-      const { error } = await db.from(table).upsert(
+      const { error } = await db.from(table).insert(
         { ...(row as Record<string, unknown>), client_request_id: action.id, sender_id: action.ownerId },
-        { onConflict: "client_request_id", ignoreDuplicates: true },
       );
-      if (error) throw error;
+      if (error && error.code !== "23505") throw error;
       return;
     }
     default:
