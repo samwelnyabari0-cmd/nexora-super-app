@@ -32,7 +32,7 @@ function cacheRequest(key: string): Request {
   return new Request(new URL(`/__nexora_media_cache__/${safe}`, window.location.origin));
 }
 
-async function loadCachedPoster(src: string, key: string): Promise<string | null> {
+async function loadCachedPoster(src: string, key: string, allowNetwork = true): Promise<string | null> {
   if (typeof window === "undefined") return null;
   const inMemory = memory.get(key);
   if (inMemory) {
@@ -50,6 +50,7 @@ async function loadCachedPoster(src: string, key: string): Promise<string | null
       remember(key, objectUrl);
       return objectUrl;
     }
+    if (!src || !allowNetwork) return null;
     const response = await fetch(src, { mode: "cors", credentials: "omit" });
     if (!response.ok || !response.type.match(/cors|basic|default/)) return null;
     await cache.put(request, response.clone());
@@ -108,14 +109,17 @@ export function NexoraMediaThumbnail({
     let active = true;
     setFailed(false);
     setResolvedSrc(null);
-    if (!src || shouldSkipBackgroundMediaPrefetch()) return () => { active = false; };
-    void loadCachedPoster(src, cacheKey).then((cached) => {
+    const allowNetwork = typeof navigator === "undefined" ||
+      (navigator.onLine && !shouldSkipBackgroundMediaPrefetch());
+    // Always check the disk cache first. Only the network fetch is skipped
+    // for offline, save-data, cellular and other constrained connections.
+    void loadCachedPoster(src ?? "", cacheKey, allowNetwork).then((cached) => {
       if (active && cached) { setFailed(false); setResolvedSrc(cached); }
     });
     return () => { active = false; };
   }, [src, cacheKey]);
 
-  if (!src || failed) {
+  if ((!src && !resolvedSrc) || failed) {
     return (
       <div aria-label={alt} role="img" className={className}
         style={{ ...style, display: "grid", placeItems: "center", background: `linear-gradient(145deg, ${fallbackColor || "#141222"}, #090b14)` }}
@@ -126,7 +130,7 @@ export function NexoraMediaThumbnail({
   }
 
   return (
-    <img src={resolvedSrc || src} alt={alt} loading={loading} decoding="async" className={className} style={style}
+    <img src={resolvedSrc || src || undefined} alt={alt} loading={loading} decoding="async" className={className} style={style}
       onLoad={onLoad} onError={() => {
         if (resolvedSrc && resolvedSrc !== src) {
           setResolvedSrc(null);
