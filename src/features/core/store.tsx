@@ -148,14 +148,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user?.id || !online) return;
     let active = true;
-    void syncNexoraOfflineActions(user.id).then((summary) => {
-      if (!active) return;
-      if (summary.synced > 0) toast.success("Synced " + summary.synced + " offline action" + (summary.synced === 1 ? "" : "s") + ".");
-      if (summary.conflicts > 0) toast.error(summary.conflicts + " offline action(s) need attention.");
-    }).catch((error) => {
-      console.error("Offline action sync failed:", error);
-    });
-    return () => { active = false; };
+    const flush = () => {
+      void syncNexoraOfflineActions(user.id).then((summary) => {
+        if (!active) return;
+        if (summary.synced > 0) toast.success("Synced " + summary.synced + " offline action" + (summary.synced === 1 ? "" : "s") + ".");
+        if (summary.conflicts > 0) toast.error(summary.conflicts + " offline action(s) need attention.");
+      }).catch((error) => {
+        console.error("Offline action sync failed:", error);
+      });
+    };
+    window.addEventListener("nexora:offline-action-enqueued", flush);
+    flush();
+    return () => {
+      active = false;
+      window.removeEventListener("nexora:offline-action-enqueued", flush);
+    };
   }, [online, user?.id]);
   const [relay, setRelay] = useState<RelayItem[]>([]);
   const [events, setEvents] = useState<AppEvent[]>([]);
