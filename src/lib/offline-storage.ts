@@ -1,5 +1,19 @@
 export type OfflineMessageKind = "direct" | "group";
 
+export type OfflineSocialActionKind =
+  | "like" | "unlike" | "comment" | "bookmark" | "unbookmark" | "repost" | "unrepost";
+
+export type OfflineSocialAction = {
+  id: string;
+  ownerId: string;
+  kind: OfflineSocialActionKind;
+  postId: string;
+  text?: string;
+  createdAt: number;
+  attempts: number;
+  lastError?: string;
+};
+
 export type OfflineMessage = {
   id: string;
   ownerId: string;
@@ -26,7 +40,7 @@ export type CommuteMediaItem = {
 };
 
 const DB_NAME = "nexora-offline-db";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 export const COMMUTE_CACHE = "nexora-commute-media-v1";
 export const MAX_COMMUTE_PACK_BYTES = 150 * 1024 * 1024;
 export const MAX_COMMUTE_ITEM_BYTES = 60 * 1024 * 1024;
@@ -106,6 +120,60 @@ export async function requestPersistentStorage(): Promise<boolean> {
     return await navigator.storage.persist();
   } catch {
     return false;
+  }
+}
+
+
+export async function enqueueOfflineSocialAction(
+  item: Omit<OfflineSocialAction, "createdAt" | "attempts">,
+): Promise<void> {
+  const db = await openOfflineDB();
+  try {
+    const transaction = db.transaction("outbox", "readwrite");
+    transaction.objectStore("outbox").put({ ...item, createdAt: Date.now(), attempts: 0 } satisfies OfflineSocialAction);
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not queue this action offline."));
+    });
+  } finally {
+    db.close();
+  }
+  if ("serviceWorker" in navigator) {
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const syncRegistration = registration as ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } };
+      await syncRegistration.sync?.register("nexora-outbox-sync");
+    } catch { /* Online event is the fallback where Background Sync is unavailable. */ }
+  }
+}
+
+export async function getQueuedSocialActions(ownerId: string): Promise<OfflineSocialAction[]> {
+  const db = await openOfflineDB();
+  try {
+    const transaction = db.transaction("outbox", "readonly");
+    const items = await requestResult(transaction.objectStore("outbox").getAll()) as Array<OfflineMessage | OfflineSocialAction>;
+    return items
+      .filter((item): item is OfflineSocialAction => "postId" in item && "kind" in item && !("conversationId" in item))
+      .filter((item) => item.ownerId === ownerId)
+      .sort((a, b) => a.createdAt - b.createdAt);
+  } finally {
+    db.close();
+  }
+}
+
+export async function removeQueuedSocialAction(id: string): Promise<void> {
+  const db = await openOfflineDB();
+  try {
+    const transaction = db.transaction("outbox", "readwrite");
+    transaction.objectStore("outbox").delete(id);
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not remove the synced action."));
+    });
+  } finally {
+    db.close();
   }
 }
 
