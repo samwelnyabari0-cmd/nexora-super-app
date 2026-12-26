@@ -10,6 +10,7 @@ type OfflineCreatorDraftAttachmentInput = {
 
 function extensionFor(blob: Blob): string {
   const mimeExtension = blob.type.split(";")[0].split("/")[1]?.replace(/[^a-z0-9]/gi, "");
+  if (mimeExtension === "jpeg") return "jpg";
   return mimeExtension || "bin";
 }
 
