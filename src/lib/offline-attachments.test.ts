@@ -33,7 +33,7 @@ describe("offline attachment enqueue integrity", () => {
 
   it("rejects paths outside the owner's storage namespace", () => {
     expect(() => validateOfflineActionBlobs("user-1", [blob({ path: "user-2/message-1/photo.jpg" })]))
-      .toThrow(/account path/i);
+      .toThrow(/account-scoped storage path/i);
   });
 
   it("accepts a group storage path scoped to the same account", () => {
