@@ -3,6 +3,7 @@ import { Film, Play, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { NexoraMediaThumbnail, preloadNexoraMedia, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";
+import { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
 
 export type StrictFeedType = "post" | "reel" | "video" | "collab";
 export type StrictMediaItem = {
@@ -157,11 +158,28 @@ export function useStrictMediaItems(
         data = [...merged.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 48);
       }
       if (!active) return;
+      if (queryError && !userId) {
+        // Only public feeds are persisted here. Account-specific/profile data
+        // is deliberately excluded from shared-device offline snapshots.
+        try {
+          const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(`public-feed:${contentType}`);
+          if (cachedRows?.length) {
+            data = cachedRows;
+            queryError = null;
+          }
+        } catch {
+          // IndexedDB may be unavailable; retain the normal network error state.
+        }
+      }
       if (queryError) {
         setError("This feed is temporarily unavailable.");
         setItems([]);
         setLoading(false);
         return;
+      }
+      // Refresh the local public-feed snapshot whenever the server responds.
+      if (!userId && Array.isArray(data)) {
+        void saveOfflineSnapshot(`public-feed:${contentType}`, data).catch(() => undefined);
       }
       // Render database rows immediately. Resolve thumbnails in small batches;
       // fetch full-resolution media only when a viewer actually opens an item.
@@ -197,7 +215,26 @@ export function useStrictMediaItems(
           return urls ? { ...item, thumbnailSrc: urls.thumbnailSrc, mediaSrc: urls.mediaSrc, poster_status: urls.poster_status } : item;
         }));
       }
-    })().catch(() => {
+    })().catch(async () => {
+      if (!active) return;
+      if (!userId) {
+        try {
+          const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(`public-feed:${contentType}`);
+          if (active && cachedRows?.length) {
+            setItems(cachedRows.map((row) => ({
+              ...row,
+              mediaSrc: undefined,
+              thumbnailSrc: undefined,
+              poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" : "missing",
+            })));
+            setError("");
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // Continue to the standard unavailable state.
+        }
+      }
       if (active) {
         setError("This feed is temporarily unavailable.");
         setLoading(false);

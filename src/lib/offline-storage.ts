@@ -26,13 +26,15 @@ export type CommuteMediaItem = {
 };
 
 const DB_NAME = "nexora-offline-db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 export const COMMUTE_CACHE = "nexora-commute-media-v1";
 export const MAX_COMMUTE_PACK_BYTES = 150 * 1024 * 1024;
 export const MAX_COMMUTE_ITEM_BYTES = 60 * 1024 * 1024;
 export const MAX_COMMUTE_ITEMS = 15;
 
 type OfflineDB = IDBDatabase;
+
+type OfflineSnapshot<T> = { id: string; data: T; savedAt: number; expiresAt: number };
 
 function openOfflineDB(): Promise<OfflineDB> {
   if (typeof indexedDB === "undefined") {
@@ -50,6 +52,10 @@ function openOfflineDB(): Promise<OfflineDB> {
         const store = db.createObjectStore("commute_pack", { keyPath: "id" });
         store.createIndex("by-savedAt", "savedAt");
       }
+      if (!db.objectStoreNames.contains("snapshots")) {
+        const store = db.createObjectStore("snapshots", { keyPath: "id" });
+        store.createIndex("by-expiresAt", "expiresAt");
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open offline storage."));
@@ -62,6 +68,36 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Offline storage request failed."));
   });
+}
+
+
+/** Persist non-sensitive, public feed metadata for a short offline window. */
+export async function saveOfflineSnapshot<T>(id: string, data: T, ttlMs = 7 * 24 * 60 * 60 * 1000): Promise<void> {
+  const db = await openOfflineDB();
+  try {
+    const now = Date.now();
+    const transaction = db.transaction("snapshots", "readwrite");
+    transaction.objectStore("snapshots").put({ id, data, savedAt: now, expiresAt: now + ttlMs } satisfies OfflineSnapshot<T>);
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not save offline content."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function getOfflineSnapshot<T>(id: string): Promise<T | null> {
+  const db = await openOfflineDB();
+  try {
+    const transaction = db.transaction("snapshots", "readonly");
+    const snapshot = await requestResult(transaction.objectStore("snapshots").get(id)) as OfflineSnapshot<T> | undefined;
+    if (!snapshot || snapshot.expiresAt <= Date.now()) return null;
+    return snapshot.data;
+  } finally {
+    db.close();
+  }
 }
 
 export async function requestPersistentStorage(): Promise<boolean> {

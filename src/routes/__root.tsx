@@ -41,9 +41,25 @@ function NotFoundComponent() {
   );
 }
 
+function isStaleAssetError(error: unknown): boolean {
+  const message = error instanceof Error ? `${error.name}: ${error.message} ${error.stack ?? ""}` : String(error ?? "");
+  return /failed to fetch dynamically imported module|loading chunk|chunkloaderror|importing a module script failed/i.test(message);
+}
+
+async function repairStaleAppAssets() {
+  // Preserve the media pack and offline outbox; only discard the cached app shell.
+  await caches.delete("nexora-shell-v3").catch(() => undefined);
+  const registration = await navigator.serviceWorker?.getRegistration("/").catch(() => undefined);
+  await registration?.update().catch(() => undefined);
+  const nextUrl = new URL(window.location.href);
+  nextUrl.searchParams.set("__nexora_asset_recovery", String(Date.now()));
+  window.location.replace(nextUrl.toString());
+}
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const staleAsset = isStaleAssetError(error);
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -52,10 +68,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          {staleAsset ? "Updating NEXORA" : "This page didn't load"}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {staleAsset
+            ? "This screen is using an older app file. Repair the app shell and retry this page."
+            : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
         <details className="mt-4 w-full rounded-lg border border-border p-3 text-left text-xs">
           <summary className="cursor-pointer font-medium">Technical error details</summary>
@@ -66,13 +84,17 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
+              if (staleAsset && navigator.onLine) {
+                void repairStaleAppAssets();
+                return;
+              }
               router.invalidate();
               reset();
               window.location.reload();
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            {staleAsset ? "Repair app & retry" : "Try again"}
           </button>
           <a
             href="/"
