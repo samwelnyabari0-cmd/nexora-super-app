@@ -310,6 +310,11 @@ function Create() {
             };
             const { error: saveError } = await (supabase as any).from("creator_drafts").upsert(draftRow, { onConflict: "id" });
             if (saveError) throw saveError;
+            const previousPaths = [
+              ...(cloudDraft?.mediaPaths ?? cloudDraft?.media_paths ?? []),
+              cloudDraft?.mediaComposition?.coverPath ?? cloudDraft?.media_composition?.coverPath,
+            ].filter((path): path is string => typeof path === "string" && path.length > 0);
+            if (previousPaths.length) await supabase.storage.from("creator-drafts").remove(previousPaths).catch(() => undefined);
             syncedDrafts.push(draftRow);
           } catch (syncError) {
             if (uploadedPaths.length) await supabase.storage.from("creator-drafts").remove(uploadedPaths).catch(() => undefined);
@@ -320,6 +325,8 @@ function Create() {
       }
       const merged = new Map<string, (typeof drafts)[number]>(cloudDrafts.map((item: any) => [item.id, item as (typeof drafts)[number]]));
       for (const item of localDrafts) {
+        const latestCloudDraft = cloudDrafts.find((cloud: any) => cloud.id === item.id) as any;
+        if (latestCloudDraft?.updated_at && new Date(latestCloudDraft.updated_at).getTime() >= item.updatedAt) continue;
         merged.set(item.id, {
           id: item.id, caption: item.caption, mediaType: item.mediaType,
           mediaPaths: cloudDrafts.find((cloud: any) => cloud.id === item.id)?.mediaPaths ?? cloudDrafts.find((cloud: any) => cloud.id === item.id)?.media_paths ?? [],
