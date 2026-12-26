@@ -88,7 +88,10 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: vi.fn(() => ({
       insert: (row: unknown) => {
         mocks.events.push("insert");
-        return mocks.insert(row);
+        const result = mocks.insert(row);
+        return Object.assign(result, {
+          select: () => ({ single: () => result }),
+        });
       },
     })),
   },
@@ -141,7 +144,7 @@ describe("offline attachment replay integration", () => {
       mocks.events.push("upload");
       return { error: null };
     });
-    mocks.insert.mockResolvedValue({ error: null });
+    mocks.insert.mockResolvedValue({ data: { id: "post-1" }, error: null });
     mocks.getReady.mockResolvedValue([messageAction()]);
     mocks.update.mockResolvedValue(undefined);
     mocks.remove.mockResolvedValue(undefined);
@@ -157,27 +160,27 @@ describe("offline attachment replay integration", () => {
       ...messageAction(),
       id: "post-1",
       kind: "post.create",
-      payload: { row: { caption: "Offline post", media_url: "user-1/post-1/photo.jpg" } },
+      payload: { row: { caption: "Offline post", media_url: "user-1/posts/post-1/photo.jpg" } },
     };
     mocks.getBlob.mockResolvedValueOnce(storedBlob({
       bucket: "post-media",
-      path: "user-1/post-1/photo.jpg",
+      path: "user-1/posts/post-1/photo.jpg",
       name: "photo.jpg",
       size: 11,
     }));
     await applyOfflineSocialAction(action);
     expect(mocks.rpc).toHaveBeenNthCalledWith(1, "reserve_daily_media_upload", {
-      p_object_key: "user-1/post-1/photo.jpg", p_provider: "supabase",
+      p_object_key: "user-1/posts/post-1/photo.jpg", p_provider: "supabase",
     });
     expect(mocks.rpc).toHaveBeenNthCalledWith(2, "reserve_account_storage", {
-      p_provider: "supabase", p_bucket_id: "post-media", p_object_key: "user-1/post-1/photo.jpg", p_bytes: 11,
+      p_provider: "supabase", p_bucket_id: "post-media", p_object_key: "user-1/posts/post-1/photo.jpg", p_bytes: 11,
     });
     expect(mocks.upload).toHaveBeenCalledTimes(1);
     expect(mocks.rpc).toHaveBeenCalledWith("complete_account_storage_upload", expect.objectContaining({
-      p_bucket_id: "post-media", p_object_key: "user-1/post-1/photo.jpg", p_actual_bytes: 11,
+      p_bucket_id: "post-media", p_object_key: "user-1/posts/post-1/photo.jpg", p_actual_bytes: 11,
     }));
     expect(mocks.rpc).toHaveBeenCalledWith("complete_daily_media_upload", {
-      p_object_key: "user-1/post-1/photo.jpg", p_provider: "supabase",
+      p_object_key: "user-1/posts/post-1/photo.jpg", p_provider: "supabase",
     });
     expect(mocks.insert).toHaveBeenCalledTimes(1);
   });
@@ -237,7 +240,7 @@ describe("offline attachment replay integration", () => {
     };
     mocks.getBlob.mockResolvedValueOnce(storedBlob({
       bucket: "post-media",
-      path: "user-1/post-2/cover.jpg",
+      path: "user-1/posts/post-2/cover.jpg",
       name: "post-cover",
       size: 11,
     }));
