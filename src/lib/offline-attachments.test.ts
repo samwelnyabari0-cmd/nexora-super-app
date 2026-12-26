@@ -58,3 +58,119 @@ describe("offline attachment retry classification", () => {
     expect(isRetryableOfflineSyncError(new Error("Permission denied"), false)).toBe(true);
   });
 });
+
+import { beforeEach, vi } from "vitest";
+import { flushOfflineActionQueue } from "./offline-action-sync";
+import { applyOfflineSocialAction } from "./offline-social-sync";
+import type { OfflineAction } from "./offline-storage";
+
+const mocks = vi.hoisted(() => ({
+  upload: vi.fn(),
+  insert: vi.fn(),
+  getBlob: vi.fn(),
+  getReady: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  events: [] as string[],
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    storage: { from: vi.fn(() => ({ upload: mocks.upload })) },
+    from: vi.fn(() => ({
+      insert: (row: unknown) => {
+        mocks.events.push("insert");
+        return mocks.insert(row);
+      },
+    })),
+  },
+}));
+
+vi.mock("./offline-storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./offline-storage")>();
+  return {
+    ...actual,
+    getOfflineActionBlob: mocks.getBlob,
+    getReadyOfflineActions: mocks.getReady,
+    updateOfflineAction: mocks.update,
+    removeOfflineAction: mocks.remove,
+  };
+});
+
+function messageAction(): OfflineAction {
+  return {
+    id: "action-1",
+    ownerId: "user-1",
+    kind: "message.direct",
+    payload: { row: { recipient_id: "user-2", body: "Hello", media_path: "user-1/message-1/photo.jpg" } },
+    blobIds: ["blob-1"],
+    createdAt: 1,
+    updatedAt: 1,
+    attempts: 0,
+    nextAttemptAt: 0,
+    status: "pending",
+  };
+}
+
+function storedBlob(): OfflineActionBlob {
+  return blob({
+    id: "blob-1",
+    path: "user-1/message-1/photo.jpg",
+    blob: new Blob(["image-bytes"], { type: "image/jpeg" }),
+    size: 11,
+  });
+}
+
+describe("offline attachment replay integration", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.events.length = 0;
+    mocks.getBlob.mockResolvedValue(storedBlob());
+    mocks.upload.mockImplementation(async () => {
+      mocks.events.push("upload");
+      return { error: null };
+    });
+    mocks.insert.mockResolvedValue({ error: null });
+    mocks.getReady.mockResolvedValue([messageAction()]);
+    mocks.update.mockResolvedValue(undefined);
+    mocks.remove.mockResolvedValue(undefined);
+  });
+
+  it("uploads the persisted attachment before inserting the server message", async () => {
+    await applyOfflineSocialAction(messageAction());
+    expect(mocks.events).toEqual(["upload", "insert"]);
+  });
+
+  it("does not insert the message when attachment upload fails", async () => {
+    mocks.upload.mockImplementation(async () => {
+      mocks.events.push("upload");
+      return { error: { statusCode: "503", message: "Service Unavailable" } };
+    });
+    await expect(applyOfflineSocialAction(messageAction())).rejects.toMatchObject({ statusCode: "503" });
+    expect(mocks.events).toEqual(["upload"]);
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(isRetryableOfflineSyncError({ statusCode: "503", message: "Service Unavailable" }, true)).toBe(true);
+  });
+
+  it("keeps an action pending after an upload failure, then removes it only after a successful replay", async () => {
+    const action = messageAction();
+    mocks.getReady.mockResolvedValueOnce([action]).mockResolvedValueOnce([action]);
+    mocks.upload.mockImplementationOnce(async () => {
+      mocks.events.push("upload");
+      return { error: { statusCode: "503", message: "Service Unavailable" } };
+    }).mockImplementationOnce(async () => {
+      mocks.events.push("upload");
+      return { error: null };
+    });
+
+    const failed = await flushOfflineActionQueue("user-1", { "message.direct": applyOfflineSocialAction }, () => true);
+    expect(failed.deferred).toBe(1);
+    expect(mocks.update).toHaveBeenCalledWith("action-1", expect.objectContaining({ status: "pending", attempts: 1 }));
+    expect(mocks.remove).not.toHaveBeenCalled();
+
+    const replayed = await flushOfflineActionQueue("user-1", { "message.direct": applyOfflineSocialAction }, () => true);
+    expect(replayed.synced).toBe(1);
+    expect(mocks.remove).toHaveBeenCalledWith("action-1");
+    expect(mocks.events).toEqual(["upload", "upload", "insert"]);
+  });
+});
