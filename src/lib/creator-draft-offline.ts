@@ -27,9 +27,10 @@ export function buildOfflineCreatorDraftAttachments({
 } {
   const blobs: OfflineActionBlob[] = [];
   const mediaPaths = mediaFiles.map((file, index) => {
-    const path = `${ownerId}/${draftId}/media-${index}-${createId()}.${extensionFor(file)}`;
+    const blobId = createId();
+    const path = `${ownerId}/${draftId}/media-${index}-${blobId}.${extensionFor(file)}`;
     blobs.push({
-      id: createId(),
+      id: blobId,
       ownerId,
       blob: file,
       name: `media-${index}`,
@@ -42,9 +43,10 @@ export function buildOfflineCreatorDraftAttachments({
   });
   let coverPath: string | null = null;
   if (cover) {
-    coverPath = `${ownerId}/${draftId}/cover-${createId()}.${extensionFor(cover)}`;
+    const blobId = createId();
+    coverPath = `${ownerId}/${draftId}/cover-${blobId}.${extensionFor(cover)}`;
     blobs.push({
-      id: createId(),
+      id: blobId,
       ownerId,
       blob: cover,
       name: "cover",
