@@ -242,14 +242,14 @@ function Create() {
     void (async () => {
       const { data, error: loadError } = await (supabase as any)
         .from("creator_drafts")
-        .select("id, caption, media_paths, media_type, content_type, tags, audience, filter, format, media_composition")
+        .select("id, caption, media_paths, media_type, content_type, tags, audience, filter, format, media_composition, updated_at")
         .order("updated_at", { ascending: false });
       if (!active) return;
       if (loadError) {
         setError("Your saved drafts could not be loaded. Please refresh and try again.");
         return;
       }
-      const cloudDrafts = (data ?? []).map((row: any) => ({
+      let cloudDrafts = (data ?? []).map((row: any) => ({
         id: row.id,
         caption: row.caption ?? "",
         mediaType: row.media_type ?? undefined,
@@ -263,6 +263,60 @@ function Create() {
       }));
       const localDrafts = await listLocalCreatorDrafts(user.id).catch(() => []);
       if (!active) return;
+      if (navigator.onLine && localDrafts.length) {
+        const syncedDrafts = [...cloudDrafts];
+        for (const localDraft of localDrafts) {
+          const cloudDraft = syncedDrafts.find((item: any) => item.id === localDraft.id) as any;
+          const cloudUpdatedAt = cloudDraft?.updated_at ? new Date(cloudDraft.updated_at).getTime() : 0;
+          if (cloudDraft && cloudUpdatedAt >= localDraft.updatedAt) continue;
+          const uploadedPaths: string[] = [];
+          let uploadedCoverPath: string | null = null;
+          try {
+            for (const file of localDraft.mediaFiles) {
+              const extension = file.type.split(";")[0].split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "bin";
+              const path = `${user.id}/${localDraft.id}/${crypto.randomUUID()}.${extension}`;
+              const { error: uploadError } = await supabase.storage.from("creator-drafts").upload(path, file, { contentType: file.type, upsert: false });
+              if (uploadError) throw uploadError;
+              uploadedPaths.push(path);
+            }
+            if (localDraft.cover) {
+              const extension = localDraft.cover.type.split("/")[1]?.replace(/[^a-z0-9]/gi, "") || "jpg";
+              uploadedCoverPath = `${user.id}/${localDraft.id}/cover-${crypto.randomUUID()}.${extension}`;
+              const { error: coverError } = await supabase.storage.from("creator-drafts").upload(uploadedCoverPath, localDraft.cover, { contentType: localDraft.cover.type || "image/jpeg", upsert: false });
+              if (coverError) throw coverError;
+              uploadedPaths.push(uploadedCoverPath);
+            }
+            const draftRow = {
+              id: localDraft.id,
+              user_id: user.id,
+              caption: localDraft.caption,
+              media_paths: uploadedPaths.filter((path) => path !== uploadedCoverPath),
+              media_type: localDraft.mediaType ?? null,
+              content_type: localDraft.contentType,
+              tags: localDraft.tags,
+              audience: localDraft.audience,
+              filter: localDraft.filter,
+              format: localDraft.format,
+              media_composition: {
+                version: 1,
+                coverSlideIndex: localDraft.coverSlideIndex ?? 0,
+                slideFrameRatios: localDraft.slideFrameRatios ?? [],
+                focalPoints: localDraft.focalPoints ?? [],
+                zooms: localDraft.zooms ?? [],
+                coverPath: uploadedCoverPath,
+              },
+              updated_at: new Date(localDraft.updatedAt).toISOString(),
+            };
+            const { error: saveError } = await (supabase as any).from("creator_drafts").upsert(draftRow, { onConflict: "id" });
+            if (saveError) throw saveError;
+            syncedDrafts.push(draftRow);
+          } catch (syncError) {
+            if (uploadedPaths.length) await supabase.storage.from("creator-drafts").remove(uploadedPaths).catch(() => undefined);
+            console.warn("A local creator draft remains queued for retry:", localDraft.id, syncError);
+          }
+        }
+        cloudDrafts = syncedDrafts;
+      }
       const merged = new Map<string, (typeof drafts)[number]>(cloudDrafts.map((item: any) => [item.id, item as (typeof drafts)[number]]));
       for (const item of localDrafts) {
         merged.set(item.id, {
@@ -837,6 +891,38 @@ const previewFilter =
             publishInFlightRef.current = true;
             setError("");
             setNote("");
+            if (!navigator.onLine) {
+              const offlineDraftId = id || crypto.randomUUID();
+              try {
+                await saveLocalCreatorDraft({
+                  id: offlineDraftId,
+                  ownerId: user.id,
+                  caption: caption.trim(),
+                  tags: tagList,
+                  audience,
+                  filter,
+                  format,
+                  mediaType,
+                  contentType,
+                  mediaFiles: [...mediaFiles],
+                  cover,
+                  coverSlideIndex,
+                  slideFrameRatios: [...slideFrameRatios],
+                  focalPoints: [...slideFocalPoints],
+                  zooms: [...slideZooms],
+                  updatedAt: Date.now(),
+                });
+                setId(offlineDraftId);
+                saveDraft({ ...draft(offlineDraftId), contentType });
+                setNote("Saved safely on this device. NEXORA will sync the draft when you reconnect; tap Publish to upload it.");
+              } catch (offlineSaveError) {
+                console.error("Offline publish draft could not be stored:", offlineSaveError);
+                setError("This post could not be saved offline. Check device storage and try again.");
+              } finally {
+                publishInFlightRef.current = false;
+              }
+              return;
+            }
             setUploadProgress(1);
             setUploadStatus("Preparing your post...");
             let savedPostId: string | null = null;
