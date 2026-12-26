@@ -8,6 +8,7 @@ describe("NexoraMediaThumbnail offline cache", () => {
 
   afterEach(() => {
     if (onlineDescriptor) Object.defineProperty(navigator, "onLine", onlineDescriptor);
+    else Reflect.deleteProperty(navigator, "onLine");
     if (cachesDescriptor) Object.defineProperty(window, "caches", cachesDescriptor);
     else Reflect.deleteProperty(window, "caches");
     vi.restoreAllMocks();
