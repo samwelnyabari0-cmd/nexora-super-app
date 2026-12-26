@@ -17,8 +17,8 @@ describe("offline post attachments", () => {
     });
 
     expect(result.mediaPaths).toEqual([
-      "user-1/post-1/media-0-blob-1.jpg",
-      "user-1/post-1/media-1-blob-2.mp4",
+      "user-1/posts/post-1/media-0-blob-1.jpg",
+      "user-1/posts/post-1/media-1-blob-2.mp4",
     ]);
     expect(result.mediaUrl).toBe(JSON.stringify(result.mediaPaths));
     expect(result.thumbnailPath).toBe(result.mediaPaths[0]);
@@ -36,7 +36,7 @@ describe("offline post attachments", () => {
       createId: (() => { let n = 0; return () => `id-${++n}`; })(),
     });
 
-    expect(result.thumbnailPath).toBe("user-1/post-2/cover-id-2.png");
+    expect(result.thumbnailPath).toBe("user-1/posts/post-2/cover-id-2.png");
     expect(result.blobs).toHaveLength(2);
     expect(result.blobs[1].path).toBe(result.thumbnailPath);
   });
