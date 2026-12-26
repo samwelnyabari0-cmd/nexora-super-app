@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { validateOfflineActionBlobs, type OfflineActionBlob } from "./offline-storage";
+import { isRetryableOfflineSyncError } from "./offline-action-sync";
+
+function blob(overrides: Partial<OfflineActionBlob> = {}): OfflineActionBlob {
+  return {
+    id: "blob-1",
+    ownerId: "user-1",
+    blob: new Blob(["attachment"], { type: "image/jpeg" }),
+    name: "photo.jpg",
+    mimeType: "image/jpeg",
+    size: 10,
+    bucket: "chat-media",
+    path: "user-1/message-1/blob-1.jpg",
+    ...overrides,
+  };
+}
+
+describe("offline attachment enqueue integrity", () => {
+  it("accepts a complete attachment owned by the queued account", () => {
+    expect(() => validateOfflineActionBlobs("user-1", [blob()])).not.toThrow();
+  });
+
+  it("rejects a blob belonging to another account", () => {
+    expect(() => validateOfflineActionBlobs("user-1", [blob({ ownerId: "user-2" })]))
+      .toThrow(/owner/i);
+  });
+
+  it("rejects missing storage destinations before persisting the action", () => {
+    expect(() => validateOfflineActionBlobs("user-1", [blob({ bucket: undefined, path: undefined })]))
+      .toThrow(/destination/i);
+  });
+
+  it("rejects paths outside the owner's storage namespace", () => {
+    expect(() => validateOfflineActionBlobs("user-1", [blob({ path: "user-2/message-1/photo.jpg" })]))
+      .toThrow(/account-scoped storage path/i);
+  });
+
+  it("accepts a group storage path scoped to the same account", () => {
+    expect(() => validateOfflineActionBlobs("user-1", [blob({ path: "groups/group-1/user-1/photo.jpg" })])).not.toThrow();
+  });
+
+  it("rejects duplicate blob identifiers in one action", () => {
+    expect(() => validateOfflineActionBlobs("user-1", [blob(), blob()]))
+      .toThrow(/duplicate/i);
+  });
+});
+
+describe("offline attachment retry classification", () => {
+  it("retries temporary storage service failures", () => {
+    expect(isRetryableOfflineSyncError({ statusCode: "503", message: "Service Unavailable" }, true)).toBe(true);
+    expect(isRetryableOfflineSyncError({ status: 429, message: "Too Many Requests" }, true)).toBe(true);
+    expect(isRetryableOfflineSyncError({ statusCode: 408, message: "Request Timeout" }, true)).toBe(true);
+  });
+
+  it("does not retry permanent authorization or validation failures while online", () => {
+    expect(isRetryableOfflineSyncError({ statusCode: "403", message: "Permission denied" }, true)).toBe(false);
+    expect(isRetryableOfflineSyncError({ statusCode: "400", message: "Invalid object path" }, true)).toBe(false);
+  });
+
+  it("retries any interrupted request after connectivity is lost", () => {
+    expect(isRetryableOfflineSyncError(new Error("Permission denied"), false)).toBe(true);
+  });
+});
+
+import { beforeEach, vi } from "vitest";
+import { flushOfflineActionQueue } from "./offline-action-sync";
+import { applyOfflineSocialAction } from "./offline-social-sync";
+import type { OfflineAction } from "./offline-storage";
+
+const mocks = vi.hoisted(() => ({
+  upload: vi.fn(),
+  insert: vi.fn(),
+  getBlob: vi.fn(),
+  getReady: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  events: [] as string[],
+}));
+
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    storage: { from: vi.fn(() => ({ upload: mocks.upload })) },
+    from: vi.fn(() => ({
+      insert: (row: unknown) => {
+        mocks.events.push("insert");
+        return mocks.insert(row);
+      },
+    })),
+  },
+}));
+
+vi.mock("./offline-storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./offline-storage")>();
+  return {
+    ...actual,
+    getOfflineActionBlob: mocks.getBlob,
+    getReadyOfflineActions: mocks.getReady,
+    updateOfflineAction: mocks.update,
+    removeOfflineAction: mocks.remove,
+  };
+});
+
+function messageAction(): OfflineAction {
+  return {
+    id: "action-1",
+    ownerId: "user-1",
+    kind: "message.direct",
+    payload: { row: { recipient_id: "user-2", body: "Hello", media_path: "user-1/message-1/photo.jpg" } },
+    blobIds: ["blob-1"],
+    createdAt: 1,
+    updatedAt: 1,
+    attempts: 0,
+    nextAttemptAt: 0,
+    status: "pending",
+  };
+}
+
+function storedBlob(): OfflineActionBlob {
+  return blob({
+    id: "blob-1",
+    path: "user-1/message-1/photo.jpg",
+    blob: new Blob(["image-bytes"], { type: "image/jpeg" }),
+    size: 11,
+  });
+}
+
+describe("offline attachment replay integration", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.events.length = 0;
+    mocks.getBlob.mockResolvedValue(storedBlob());
+    mocks.upload.mockImplementation(async () => {
+      mocks.events.push("upload");
+      return { error: null };
+    });
+    mocks.insert.mockResolvedValue({ error: null });
+    mocks.getReady.mockResolvedValue([messageAction()]);
+    mocks.update.mockResolvedValue(undefined);
+    mocks.remove.mockResolvedValue(undefined);
+  });
+
+  it("uploads the persisted attachment before inserting the server message", async () => {
+    await applyOfflineSocialAction(messageAction());
+    expect(mocks.events).toEqual(["upload", "insert"]);
+  });
+
+  it("replays group attachments through the same upload-before-insert contract", async () => {
+    const action = {
+      ...messageAction(),
+      kind: "message.group" as const,
+      payload: { row: { group_id: "group-1", body: "Hello group", media_path: "groups/group-1/user-1/photo.jpg" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({ path: "groups/group-1/user-1/photo.jpg" }));
+    await applyOfflineSocialAction(action);
+    expect(mocks.events).toEqual(["upload", "insert"]);
+  });
+
+  it("does not insert the message when attachment upload fails", async () => {
+    mocks.upload.mockImplementation(async () => {
+      mocks.events.push("upload");
+      return { error: { statusCode: "503", message: "Service Unavailable" } };
+    });
+    await expect(applyOfflineSocialAction(messageAction())).rejects.toMatchObject({ statusCode: "503" });
+    expect(mocks.events).toEqual(["upload"]);
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(isRetryableOfflineSyncError({ statusCode: "503", message: "Service Unavailable" }, true)).toBe(true);
+  });
+
+  it("keeps an action pending after an upload failure, then removes it only after a successful replay", async () => {
+    const action = messageAction();
+    mocks.getReady.mockResolvedValueOnce([action]).mockResolvedValueOnce([action]);
+    mocks.upload.mockImplementationOnce(async () => {
+      mocks.events.push("upload");
+      return { error: { statusCode: "503", message: "Service Unavailable" } };
+    }).mockImplementationOnce(async () => {
+      mocks.events.push("upload");
+      return { error: null };
+    });
+
+    const failed = await flushOfflineActionQueue("user-1", { "message.direct": applyOfflineSocialAction }, () => true);
+    expect(failed.deferred).toBe(1);
+    expect(mocks.update).toHaveBeenCalledWith("action-1", expect.objectContaining({ status: "pending", attempts: 1 }));
+    expect(mocks.remove).not.toHaveBeenCalled();
+
+    const replayed = await flushOfflineActionQueue("user-1", { "message.direct": applyOfflineSocialAction }, () => true);
+    expect(replayed.synced).toBe(1);
+    expect(mocks.remove).toHaveBeenCalledWith("action-1");
+    expect(mocks.events).toEqual(["upload", "upload", "insert"]);
+  });
+});

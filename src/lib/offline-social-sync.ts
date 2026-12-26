@@ -9,7 +9,7 @@ function payloadString(action: OfflineAction, key: string): string {
   return value;
 }
 
-async function applyAction(action: OfflineAction): Promise<{ serverId?: string } | void> {
+export async function applyOfflineSocialAction(action: OfflineAction): Promise<{ serverId?: string } | void> {
   const db = supabase as any;
   for (const blobId of action.blobIds) {
     const queuedBlob = await getOfflineActionBlob(action.ownerId, blobId);
@@ -128,16 +128,16 @@ export function syncNexoraOfflineActions(ownerId: string) {
   if (existing) return existing;
 
   const run = flushOfflineActionQueue(ownerId, {
-    "post.like": applyAction,
-    "post.unlike": applyAction,
-    "post.bookmark": applyAction,
-    "post.unbookmark": applyAction,
-    "post.comment": applyAction,
-    "post.create": applyAction,
-    "draft.upsert": applyAction,
-    "draft.delete": applyAction,
-    "message.direct": applyAction,
-    "message.group": applyAction,
+    "post.like": applyOfflineSocialAction,
+    "post.unlike": applyOfflineSocialAction,
+    "post.bookmark": applyOfflineSocialAction,
+    "post.unbookmark": applyOfflineSocialAction,
+    "post.comment": applyOfflineSocialAction,
+    "post.create": applyOfflineSocialAction,
+    "draft.upsert": applyOfflineSocialAction,
+    "draft.delete": applyOfflineSocialAction,
+    "message.direct": applyOfflineSocialAction,
+    "message.group": applyOfflineSocialAction,
   }).finally(() => {
     if (activeSyncs.get(ownerId) === run) activeSyncs.delete(ownerId);
   });

@@ -9,6 +9,23 @@ import {
 export type OfflineActionResult = { serverId?: string };
 export type OfflineActionHandler = (action: OfflineAction) => Promise<OfflineActionResult | void>;
 
+/** Classify transient transport and storage service failures without retrying permanent client errors. */
+export function isRetryableOfflineSyncError(error: unknown, isOnline: boolean): boolean {
+  if (!isOnline) return true;
+  if (error && typeof error === "object") {
+    const value = error as { status?: unknown; statusCode?: unknown; httpStatus?: unknown; code?: unknown };
+    const rawStatus = value.statusCode ?? value.status ?? value.httpStatus;
+    const status = typeof rawStatus === "number" ? rawStatus : Number(rawStatus);
+    if (Number.isFinite(status) && status > 0) {
+      return status === 408 || status === 425 || status === 429 || status >= 500;
+    }
+    const code = typeof value.code === "string" ? value.code.toUpperCase() : "";
+    if (/^(ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|NETWORK_ERROR|FETCH_ERROR)$/.test(code)) return true;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  return /network|fetch|connection|timeout|offline|temporar|service unavailable|rate limit|too many requests/i.test(message);
+}
+
 export type OfflineSyncSummary = {
   synced: number;
   deferred: number;
@@ -57,7 +74,7 @@ export async function flushOfflineActionQueue(
       summary.synced += 1;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const retryable = !isOnline() || /network|fetch|connection|timeout|offline|temporar/i.test(message);
+      const retryable = isRetryableOfflineSyncError(error, isOnline());
       if (retryable) {
         const attempts = action.attempts + 1;
         await updateOfflineAction(action.id, {
