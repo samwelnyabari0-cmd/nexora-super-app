@@ -34,6 +34,7 @@ import { ChatLockPanel } from "@/components/nexora/ChatLockPanel";
 import { hasStoredChatLock } from "@/components/nexora/chat-lock";
 import { useChatLock } from "@/hooks/useChatLock";
 import { flushOfflineMessages, isLikelyNetworkFailure, queueTextMessage } from "@/lib/offline-messages";
+import { enqueueOfflineAction, type OfflineActionBlob } from "@/lib/offline-storage";
 import { toast } from "sonner";
 import { uploadAccountStorageFile, deleteAccountStorageFile } from "@/lib/account-storage-upload";
 import { isSafeProfileReturnPath } from "@/lib/profile-navigation";
@@ -1430,6 +1431,59 @@ if (recipient === user.id) {
       return;
     }
     const clientRequestId = attachment ? null : crypto.randomUUID();
+
+    if (attachment && !navigator.onLine) {
+      if (dmConversationStatus !== "accepted") {
+        setError("Connect to the internet before sending an attachment in a new message request.");
+        setSending(false);
+        return;
+      }
+      const resolved = resolveChatAttachment(attachment);
+      if (!resolved.ok) {
+        setError(resolved.reason);
+        setSending(false);
+        return;
+      }
+      const actionId = crypto.randomUUID();
+      const mediaPath = user.id + "/" + actionId + "." + resolved.extension;
+      const blob: OfflineActionBlob = {
+        id: crypto.randomUUID(),
+        ownerId: user.id,
+        blob: attachment,
+        name: attachment.name,
+        mimeType: resolved.contentType,
+        size: attachment.size,
+        bucket: "chat-media",
+        path: mediaPath,
+      };
+      try {
+        await enqueueOfflineAction({
+          id: actionId,
+          ownerId: user.id,
+          kind: "message.direct",
+          payload: { row: {
+            recipient_id: recipient,
+            body,
+            media_path: mediaPath,
+            media_type: resolved.mediaType,
+            attachment_name: resolved.mediaType === "document" ? safeAttachmentName(attachment.name) : null,
+            attachment_mime_type: resolved.mediaType === "document" ? resolved.contentType : null,
+            attachment_size_bytes: resolved.mediaType === "document" ? attachment.size : null,
+            reply_to_message_id: replyTarget?.id ?? null,
+          } },
+          blobs: [blob],
+        });
+        setDraft("");
+        setSelectedFile(null);
+        toast.info("Attachment saved on this device. It will upload and send when you reconnect.");
+        window.dispatchEvent(new Event("nexora:outbox-updated"));
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : "Could not save the attachment offline.");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
 
     if (!attachment && !navigator.onLine) {
       if (dmConversationStatus !== "accepted") {

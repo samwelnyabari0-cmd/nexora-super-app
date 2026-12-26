@@ -1,0 +1,132 @@
+import { supabase } from "@/integrations/supabase/client";
+import { flushOfflineActionQueue } from "@/lib/offline-action-sync";
+import { getOfflineActionBlob } from "@/lib/offline-storage";
+import type { OfflineAction } from "@/lib/offline-storage";
+
+function payloadString(action: OfflineAction, key: string): string {
+  const value = action.payload[key];
+  if (typeof value !== "string" || !value) throw new Error(`Offline action is missing ${key}.`);
+  return value;
+}
+
+async function applyAction(action: OfflineAction): Promise<{ serverId?: string } | void> {
+  const db = supabase as any;
+  for (const blobId of action.blobIds) {
+    const queuedBlob = await getOfflineActionBlob(action.ownerId, blobId);
+    if (!queuedBlob?.bucket || !queuedBlob.path) {
+      throw new Error("A queued attachment is missing its storage destination.");
+    }
+    const { error: uploadError } = await supabase.storage.from(queuedBlob.bucket).upload(
+      queuedBlob.path,
+      queuedBlob.blob,
+      { contentType: queuedBlob.mimeType || "application/octet-stream", upsert: true },
+    );
+    if (uploadError) throw uploadError;
+  }
+  switch (action.kind) {
+    case "post.like": {
+      const { error } = await db.rpc("like_user_media_post", { target_post_id: payloadString(action, "postId") });
+      if (error) throw error;
+      return;
+    }
+    case "post.unlike": {
+      const { error } = await db.rpc("unlike_user_media_post", { target_post_id: payloadString(action, "postId") });
+      if (error) throw error;
+      return;
+    }
+    case "post.bookmark": {
+      const { error } = await db.from("user_media_post_bookmarks").upsert(
+        { user_id: action.ownerId, post_id: payloadString(action, "postId") },
+        { onConflict: "user_id,post_id", ignoreDuplicates: true },
+      );
+      if (error) throw error;
+      return;
+    }
+    case "post.unbookmark": {
+      const { error } = await db.from("user_media_post_bookmarks").delete()
+        .eq("user_id", action.ownerId).eq("post_id", payloadString(action, "postId"));
+      if (error) throw error;
+      return;
+    }
+    case "post.comment": {
+      const { data, error } = await db.rpc("add_user_media_post_comment_idempotent", {
+        target_post_id: payloadString(action, "postId"),
+        comment_text: payloadString(action, "text"),
+        client_request_id: action.id,
+      });
+      if (error) throw error;
+      if (!data) throw new Error("The server did not confirm the comment.");
+      return { serverId: String(data) };
+    }
+    case "post.create": {
+      const row = action.payload.row;
+      if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("Queued post has no canonical row payload.");
+      const { data, error } = await db.from("user_media_posts")
+        .insert({ ...(row as Record<string, unknown>), id: action.id, user_id: action.ownerId })
+        .select("id").single();
+      if (error?.code === "23505") {
+        const { data: existing, error: lookupError } = await db.from("user_media_posts")
+          .select("id")
+          .eq("id", action.id)
+          .eq("user_id", action.ownerId)
+          .maybeSingle();
+        if (lookupError || !existing?.id) throw lookupError ?? error;
+        return { serverId: String(existing.id) };
+      }
+      if (error) throw error;
+      return { serverId: String(data.id) };
+    }
+    case "draft.upsert": {
+      const row = action.payload.row;
+      if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("Queued draft has no canonical row payload.");
+      const { error } = await db.from("creator_drafts").upsert(
+        { ...(row as Record<string, unknown>), id: action.id, user_id: action.ownerId },
+        { onConflict: "id" },
+      );
+      if (error) throw error;
+      return;
+    }
+    case "draft.delete": {
+      const { error } = await db.from("creator_drafts").delete().eq("id", payloadString(action, "draftId")).eq("user_id", action.ownerId);
+      if (error) throw error;
+      return;
+    }
+    case "message.direct":
+    case "message.group": {
+      const table = action.kind === "message.direct" ? "direct_messages" : "chat_group_messages";
+      const row = action.payload.row;
+      if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("Queued message has no canonical row payload.");
+      const { error } = await db.from(table).insert(
+        { ...(row as Record<string, unknown>), client_request_id: action.id, sender_id: action.ownerId },
+      );
+      if (error?.code === "23505") {
+        const { data: existing, error: lookupError } = await db.from(table)
+          .select("id")
+          .eq("client_request_id", action.id)
+          .eq("sender_id", action.ownerId)
+          .maybeSingle();
+        if (lookupError || !existing?.id) throw lookupError ?? error;
+      } else if (error) {
+        throw error;
+      }
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+export async function syncNexoraOfflineActions(ownerId: string) {
+  return flushOfflineActionQueue(ownerId, {
+    "post.like": applyAction,
+    "post.unlike": applyAction,
+    "post.bookmark": applyAction,
+    "post.unbookmark": applyAction,
+    "post.comment": applyAction,
+    "post.create": applyAction,
+    "draft.upsert": applyAction,
+    "draft.delete": applyAction,
+    "message.direct": applyAction,
+    "message.group": applyAction,
+  });
+}

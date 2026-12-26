@@ -26,7 +26,7 @@ export type CommuteMediaItem = {
 };
 
 const DB_NAME = "nexora-offline-db";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 export const COMMUTE_CACHE = "nexora-commute-media-v1";
 export const MAX_COMMUTE_PACK_BYTES = 150 * 1024 * 1024;
 export const MAX_COMMUTE_ITEM_BYTES = 60 * 1024 * 1024;
@@ -55,6 +55,15 @@ function openOfflineDB(): Promise<OfflineDB> {
       if (!db.objectStoreNames.contains("snapshots")) {
         const store = db.createObjectStore("snapshots", { keyPath: "id" });
         store.createIndex("by-expiresAt", "expiresAt");
+      }
+      if (!db.objectStoreNames.contains("actions")) {
+        const store = db.createObjectStore("actions", { keyPath: "id" });
+        store.createIndex("by-owner-created", ["ownerId", "createdAt"]);
+        store.createIndex("by-owner-status", ["ownerId", "status"]);
+      }
+      if (!db.objectStoreNames.contains("action_blobs")) {
+        const store = db.createObjectStore("action_blobs", { keyPath: "id" });
+        store.createIndex("by-owner", "ownerId");
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -306,4 +315,99 @@ export function formatOfflineBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 MB";
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+export type OfflineActionKind = "post.create" | "post.like" | "post.unlike" | "post.bookmark" | "post.unbookmark" | "post.comment" | "draft.upsert" | "draft.delete" | "message.direct" | "message.group";
+export type OfflineActionStatus = "pending" | "syncing" | "conflict" | "synced";
+export type OfflineAction = {
+  id: string; ownerId: string; kind: OfflineActionKind; payload: Record<string, unknown>;
+  blobIds: string[]; createdAt: number; updatedAt: number; attempts: number;
+  nextAttemptAt: number; status: OfflineActionStatus; lastError?: string; serverId?: string;
+};
+export type OfflineActionBlob = { id: string; ownerId: string; blob: Blob; name: string; mimeType: string; size: number; bucket?: string; path?: string };
+
+export async function enqueueOfflineAction(input: Pick<OfflineAction, "id" | "ownerId" | "kind" | "payload"> & { blobs?: OfflineActionBlob[] }): Promise<OfflineAction> {
+  const db = await openOfflineDB();
+  const now = Date.now();
+  const action: OfflineAction = { id: input.id, ownerId: input.ownerId, kind: input.kind, payload: input.payload,
+    blobIds: (input.blobs ?? []).map((blob) => blob.id), createdAt: now, updatedAt: now,
+    attempts: 0, nextAttemptAt: now, status: "pending" };
+  try {
+    const stores = input.blobs?.length ? ["actions", "action_blobs"] : ["actions"];
+    const transaction = db.transaction(stores, "readwrite");
+    transaction.objectStore("actions").put(action);
+    for (const blob of input.blobs ?? []) transaction.objectStore("action_blobs").put(blob);
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error("Could not persist this offline action."));
+    });
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-action-enqueued"));
+    return action;
+  } finally { db.close(); }
+}
+
+export async function getOfflineActions(ownerId: string): Promise<OfflineAction[]> {
+  const db = await openOfflineDB();
+  try {
+    const tx = db.transaction("actions", "readonly");
+    const items = await requestResult(tx.objectStore("actions").getAll()) as OfflineAction[];
+    return items.filter((item) => item.ownerId === ownerId).sort((a, b) => a.createdAt - b.createdAt);
+  } finally { db.close(); }
+}
+
+export async function getReadyOfflineActions(ownerId: string, now = Date.now()): Promise<OfflineAction[]> {
+  return (await getOfflineActions(ownerId)).filter((item) =>
+    (item.status === "pending" || item.status === "syncing") && item.nextAttemptAt <= now);
+}
+
+export async function getOfflineActionBlob(ownerId: string, blobId: string): Promise<OfflineActionBlob | null> {
+  const db = await openOfflineDB();
+  try {
+    const tx = db.transaction("action_blobs", "readonly");
+    const blob = await requestResult(tx.objectStore("action_blobs").get(blobId)) as OfflineActionBlob | undefined;
+    return blob?.ownerId === ownerId ? blob : null;
+  } finally { db.close(); }
+}
+
+export async function updateOfflineAction(id: string, patch: Partial<Pick<OfflineAction, "status" | "attempts" | "nextAttemptAt" | "lastError" | "serverId" | "payload">>): Promise<void> {
+  const db = await openOfflineDB();
+  try {
+    const tx = db.transaction("actions", "readwrite");
+    const store = tx.objectStore("actions");
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const current = request.result as OfflineAction | undefined;
+      if (current) store.put({ ...current, ...patch, updatedAt: Date.now() } satisfies OfflineAction);
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Could not update the offline action."));
+    });
+  } finally { db.close(); }
+}
+
+export async function removeOfflineAction(id: string): Promise<void> {
+  const db = await openOfflineDB();
+  try {
+    const tx = db.transaction(["actions", "action_blobs"], "readwrite");
+    const store = tx.objectStore("actions");
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const current = request.result as OfflineAction | undefined;
+      store.delete(id);
+      for (const blobId of current?.blobIds ?? []) tx.objectStore("action_blobs").delete(blobId);
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Could not remove the completed offline action."));
+    });
+  } finally { db.close(); }
+}
+
+export function getOfflineRetryDelay(attempt: number): number {
+  const exponential = Math.min(60 * 60 * 1000, 1000 * 2 ** Math.max(0, attempt));
+  return Math.round(exponential * (0.8 + Math.random() * 0.4));
 }

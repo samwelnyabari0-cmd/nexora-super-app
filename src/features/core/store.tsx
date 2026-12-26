@@ -19,7 +19,8 @@ import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
 import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
-import { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
+import { enqueueOfflineAction, getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
+import { syncNexoraOfflineActions } from "@/lib/offline-social-sync";
 import { subscribeToNetworkStatus } from "@/lib/network-status";
 import { useSession } from "@/lib/session";
 import {
@@ -128,6 +129,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [online, setOnlineState] = useState(true);
 
   useEffect(() => subscribeToNetworkStatus(window, setOnlineState), []);
+
+  useEffect(() => {
+    const reconcile = (event: Event) => {
+      const detail = (event as CustomEvent<{ kind?: string; actionId?: string; serverId?: string }>).detail;
+      if (detail?.kind !== "post.comment" || !detail.actionId || !detail.serverId) return;
+      setPosts((current) => current.map((post) => ({
+        ...post,
+        comments: post.comments.map((comment) => comment.id === "offline-" + detail.actionId
+          ? { ...comment, id: detail.serverId! }
+          : comment),
+      })));
+    };
+    window.addEventListener("nexora:offline-action-synced", reconcile);
+    return () => window.removeEventListener("nexora:offline-action-synced", reconcile);
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id || !online) return;
+    let active = true;
+    const flush = () => {
+      void syncNexoraOfflineActions(user.id).then((summary) => {
+        if (!active) return;
+        if (summary.synced > 0) toast.success("Synced " + summary.synced + " offline action" + (summary.synced === 1 ? "" : "s") + ".");
+        if (summary.conflicts > 0) toast.error(summary.conflicts + " offline action(s) need attention.");
+      }).catch((error) => {
+        console.error("Offline action sync failed:", error);
+      });
+    };
+    window.addEventListener("nexora:offline-action-enqueued", flush);
+    flush();
+    return () => {
+      active = false;
+      window.removeEventListener("nexora:offline-action-enqueued", flush);
+    };
+  }, [online, user?.id]);
   const [relay, setRelay] = useState<RelayItem[]>([]);
   const [events, setEvents] = useState<AppEvent[]>([]);
   const [passport, setPassport] = useState<Passport>({
@@ -741,6 +777,16 @@ if (bookmarkError) {
         emit("post.like", id);
 
         if (!user) return;
+        if (!online) {
+          void enqueueOfflineAction({
+            id: crypto.randomUUID(),
+            ownerId: user.id,
+            kind: isCurrentlyLiked ? "post.unlike" : "post.like",
+            payload: { postId: id },
+          }).then(() => toast.info("Reaction saved on this device. It will sync when you reconnect."))
+            .catch(() => { toggle(setLiked, id); toast.error("Reaction could not be saved offline."); });
+          return;
+        }
 
         void (async () => {
           try {
@@ -780,6 +826,17 @@ if (bookmarkError) {
   const wasSaved = saved.has(id);
   toggle(setSaved, id);
 
+  if (!online) {
+    void enqueueOfflineAction({
+      id: crypto.randomUUID(),
+      ownerId: user.id,
+      kind: wasSaved ? "post.unbookmark" : "post.bookmark",
+      payload: { postId: id },
+    }).then(() => toast.info("Bookmark saved on this device. It will sync when you reconnect."))
+      .catch(() => { toggle(setSaved, id); toast.error("Bookmark could not be saved offline."); });
+    return;
+  }
+
   try {
     if (wasSaved) {
       const { error } = await (supabase as any)
@@ -815,6 +872,29 @@ if (bookmarkError) {
         if (!trimmed) return;
         if (!user) {
           toast.error("Sign in to comment.");
+          return;
+        }
+
+        if (!online) {
+          const requestId = crypto.randomUUID();
+          void enqueueOfflineAction({
+            id: requestId,
+            ownerId: user.id,
+            kind: "post.comment",
+            payload: { postId: id, text: trimmed },
+          }).then(() => {
+            setPosts((current) => current.map((post) => post.id === id ? {
+              ...post,
+              comments: [...post.comments, {
+                id: "offline-" + requestId,
+                author: passport.handle,
+                text: trimmed,
+                createdAt: new Date().toISOString(),
+              }],
+            } : post));
+            emit("post.comment", id);
+            toast.info("Comment saved on this device. It will sync when you reconnect.");
+          }).catch(() => toast.error("Comment could not be saved offline."));
           return;
         }
 
@@ -1018,7 +1098,7 @@ if (bookmarkError) {
             createPost: (p, draftId, persistedId) => {
         const post: Post = {
           ...p,
-             id: persistedId ?? uid(),
+             id: persistedId ?? (online ? uid() : crypto.randomUUID()),
           creatorId: "me",
           likes: 0,
           comments: [],
@@ -1026,18 +1106,31 @@ if (bookmarkError) {
           createdAt: "now",
         };
         if (!online) {
-          setRelay((r) => [
-            ...r,
-            {
-              id: post.id,
-              kind: "post",
-              label: p.caption.slice(0, 40) || "New post",
-              payload: { post, draftId },
-            },
-          ]);
-          toast("Offline — post queued locally", {
-            description: "Session-only. Reconnect and sync before refreshing.",
-          });
+          if (!user?.id || !post.mediaStorageKey) {
+            toast.error("This post needs a signed-in account and uploaded media before it can be queued safely.");
+            return;
+          }
+          const row = {
+            media_type: post.mediaType ?? "image",
+            media_url: post.image ?? null,
+            thumbnail_url: post.thumbnailUrl ?? null,
+            caption: post.caption,
+            audience: post.audience === "private" ? "private" : "public",
+            tags: post.tags,
+            content_type: post.kind === "short" ? "reel" : post.kind,
+            aspect_ratio: post.aspectRatio ?? post.frameRatio ?? null,
+            media_storage_provider: post.mediaStorageProvider ?? "supabase",
+            media_storage_key: post.mediaStorageKey,
+          };
+          void enqueueOfflineAction({
+            id: post.id,
+            ownerId: user.id,
+            kind: "post.create",
+            payload: { row, draftId: draftId ?? null },
+          }).then(() => {
+            setPosts((ps) => [post, ...ps]);
+            toast.info("Post saved to the offline queue. It will publish when connected.");
+          }).catch(() => toast.error("Post could not be saved to the offline queue."));
           return;
         }
         setPosts((ps) => [post, ...ps]);
@@ -1088,10 +1181,9 @@ if (bookmarkError) {
       sendMessage: (convId, text, attachments = [], replyTo) => {
         if (!preferences.allowMessages)
           throw new Error("Messaging is disabled in your privacy settings.");
-        if (!conversations.some((c) => c.id === convId) || !validMessage(text, attachments))
-          throw new Error(
-            "Message could not be saved. Check the message and attachments, then try again.",
-          );
+        const conversation = conversations.find((item) => item.id === convId);
+        if (!conversation || !validMessage(text, attachments))
+          throw new Error("Message could not be saved. Check the message and attachments, then try again.");
         const msg = {
           id: uid(),
           from: "me" as const,
@@ -1107,15 +1199,63 @@ if (bookmarkError) {
           ),
         );
         if (!online) {
-          setRelay((r) => [
-            ...r,
-            {
-              id: msg.id,
-              kind: "message",
-              label: text.slice(0, 40) || attachments[0]?.name || "Attachment",
-              payload: { convId },
+          if (!user?.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(conversation.creatorId)) {
+            toast.error("This conversation cannot be queued for server delivery yet.");
+            setConversations((cs) => cs.map((c) => c.id === convId
+              ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
+              : c));
+            return;
+          }
+          if (attachments.length > 1) {
+            toast.error("Send one attachment at a time while offline. The server message record supports one media attachment.");
+            setConversations((cs) => cs.map((c) => c.id === convId
+              ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
+              : c));
+            return;
+          }
+          const attachment = attachments[0];
+          const blobId = attachment?.file ? attachment.id : undefined;
+          const storagePath = blobId ? user.id + "/" + msg.id + "/" + blobId : attachment?.url ?? null;
+          if (attachment?.url.startsWith("blob:") && !attachment.file) {
+            toast.error("This attachment is no longer available for durable offline delivery.");
+            setConversations((cs) => cs.map((c) => c.id === convId
+              ? { ...c, messages: c.messages.filter((item) => item.id !== msg.id) }
+              : c));
+            return;
+          }
+          void enqueueOfflineAction({
+            id: crypto.randomUUID(),
+            ownerId: user.id,
+            kind: "message.direct",
+            payload: {
+              row: {
+                recipient_id: conversation.creatorId,
+                body: text.trim(),
+                media_path: storagePath,
+                media_type: attachment ? (attachment.type.startsWith("image/") ? "image" : attachment.type.startsWith("video/") ? "video" : attachment.type.startsWith("audio/") ? "audio" : "document") : null,
+                attachment_name: attachment?.name ?? null,
+                attachment_mime_type: attachment?.type ?? null,
+                attachment_size_bytes: attachment?.size ?? null,
+                reply_to_message_id: replyTo ?? null,
+              },
             },
-          ]);
+            blobs: attachment?.file ? [{
+              id: blobId!,
+              ownerId: user.id,
+              blob: attachment.file,
+              name: attachment.name,
+              mimeType: attachment.type,
+              size: attachment.size,
+              bucket: "chat-media",
+              path: storagePath!,
+            }] : [],
+          }).then(() => toast.info("Message saved offline. It will send when connected."))
+            .catch(() => {
+              setConversations((cs) => cs.map((c) => c.id === convId
+                ? { ...c, messages: c.messages.map((item) => item.id === msg.id ? { ...item, status: "failed" as const } : item) }
+                : c));
+              toast.error("Message could not be saved offline.");
+            });
           return;
         }
         if (user) {
@@ -1182,29 +1322,15 @@ if (bookmarkError) {
         toast(actualOnline ? "Back online" : "No internet connection");
       },
       syncRelay: () => {
-        if (!online || !relay.length) return;
-        relay.forEach((item) => {
-          if (item.kind === "post") {
-            const { post, draftId } = item.payload as { post: Post; draftId?: string };
-            setPosts((ps) => (ps.some((p) => p.id === post.id) ? ps : [post, ...ps]));
-            if (draftId) removeDraft(draftId);
-          }
-          if (item.kind === "message") {
-            setConversations((cs) =>
-              cs.map((c) => ({
-                ...c,
-                messages: c.messages.map((m) => (m.id === item.id ? { ...m, status: "sent" } : m)),
-              })),
-            );
-          }
+        if (!online || !user?.id) return;
+        void syncNexoraOfflineActions(user.id).then((summary) => {
+          if (summary.synced) toast.success("Synced " + summary.synced + " action(s) with NEXORA.");
+          if (summary.conflicts) toast.error(summary.conflicts + " queued action(s) need attention.");
+          if (!summary.synced && !summary.conflicts && !summary.deferred) toast("No server actions are waiting to sync.");
+        }).catch((error) => {
+          console.error("Offline action sync failed:", error);
+          toast.error("Offline actions could not be synchronized.");
         });
-        toast.success(`Relay synced ${relay.length} item${relay.length > 1 ? "s" : ""}`);
-        notify(
-          "Offline Relay synced locally",
-          `${relay.length} queued items saved in this session. No external delivery.`,
-        );
-        emit("relay.sync", `${relay.length}`);
-        setRelay([]);
       },
     }),
     [
