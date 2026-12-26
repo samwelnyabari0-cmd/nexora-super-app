@@ -41,12 +41,12 @@ export function buildOfflinePostAttachments({
   const blobs: OfflineActionBlob[] = [];
   const mediaPaths = mediaFiles.map((file, index) => {
     const blobId = createId();
-    const path = `${ownerId}/${postId}/media-${index}-${blobId}.${extensionFor(file)}`;
+    const path = `${ownerId}/posts/${postId}/media-${index}-${blobId}.${extensionFor(file)}`;
     blobs.push({
       id: blobId,
       ownerId,
       blob: file,
-      name: file instanceof File ? file.name : `media-${index}`,
+      name: typeof File !== "undefined" && file instanceof File ? file.name : `media-${index}`,
       mimeType: file.type || "application/octet-stream",
       size: file.size,
       bucket: "post-media",
@@ -58,7 +58,7 @@ export function buildOfflinePostAttachments({
   let coverPath: string | null = null;
   if (cover) {
     const blobId = createId();
-    coverPath = `${ownerId}/${postId}/cover-${blobId}.${extensionFor(cover)}`;
+    coverPath = `${ownerId}/posts/${postId}/cover-${blobId}.${extensionFor(cover)}`;
     blobs.push({
       id: blobId,
       ownerId,
