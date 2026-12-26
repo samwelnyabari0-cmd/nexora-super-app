@@ -19,6 +19,8 @@ import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
 import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
 import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
+import { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
+import { subscribeToNetworkStatus } from "@/lib/network-status";
 import { useSession } from "@/lib/session";
 import {
   addCommentToPost,
@@ -124,6 +126,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [balance, setBalance] = useState(24680.5);
   const [txns, setTxns] = useState(seedTxns);
   const [online, setOnlineState] = useState(true);
+
+  useEffect(() => subscribeToNetworkStatus(window, setOnlineState), []);
   const [relay, setRelay] = useState<RelayItem[]>([]);
   const [events, setEvents] = useState<AppEvent[]>([]);
   const [passport, setPassport] = useState<Passport>({
@@ -138,13 +142,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setConversations([]);
+    setPosts([]);
     if (!user) { setPosts([]); setPostsLoading(false); setHasMorePosts(false); feedSessionRef.current = null; feedPositionRef.current = 0; return; }
     feedSessionRef.current = null;
     feedPositionRef.current = 0;
     setHasMorePosts(true);
     setPostsLoading(true);
     void (async () => {
+      let hasCachedHomeFeed = false;
       try {
+        const cachedHomeFeed = await getOfflineSnapshot<Post[]>(`home-feed:${user.id}`).catch(() => null);
+        if (cachedHomeFeed?.length) {
+          setPosts(cachedHomeFeed);
+          setPostsLoading(false);
+          hasCachedHomeFeed = true;
+        }
             const { data: ownProfile, error: ownProfileError } = await (supabase as any)
   .from("profiles")
   .select("display_name, handle, bio, interests, settings, avatar_url")
@@ -226,6 +238,8 @@ if (ownProfile) {
         createdAt: row.created_at,
       } as unknown as Post));
       setPosts(basicPosts);
+      hasCachedHomeFeed = basicPosts.length > 0;
+      void saveOfflineSnapshot(`home-feed:${user.id}`, basicPosts).catch(() => undefined);
 
       const [
         { data: savedMessages },
@@ -371,6 +385,7 @@ if (bookmarkError) {
           }),
         );
         setPosts(hydratedPosts);
+        void saveOfflineSnapshot(`home-feed:${user.id}`, hydratedPosts).catch(() => undefined);
       } else {
         setPosts([]);
       }
@@ -400,7 +415,17 @@ if (bookmarkError) {
         feedPositionRef.current = 0;
         setHasMorePosts(false);
         console.error("NEXORA feed hydration failed:", error);
-        toast.error("Some feed data could not be loaded. Please refresh to retry.");
+        if (!hasCachedHomeFeed) {
+          const cachedHomeFeed = await getOfflineSnapshot<Post[]>(`home-feed:${user.id}`).catch(() => null);
+          if (cachedHomeFeed?.length) {
+            setPosts(cachedHomeFeed);
+            toast("Showing your saved Home feed offline.");
+          } else {
+            toast.error("Your Home feed is unavailable offline. Reconnect to refresh it.");
+          }
+        } else {
+          toast("You're offline. Showing your saved Home feed.");
+        }
       } finally {
         setPostsLoading(false);
       }
@@ -1152,8 +1177,9 @@ if (bookmarkError) {
       },
       updatePassport: (p) => setPassport((x) => ({ ...x, ...p })),
       setOnline: (v) => {
-        setOnlineState(v);
-        toast(v ? "Back online" : "Offline mode (simulated)");
+        const actualOnline = typeof navigator === "undefined" ? v : navigator.onLine;
+        setOnlineState(actualOnline);
+        toast(actualOnline ? "Back online" : "No internet connection");
       },
       syncRelay: () => {
         if (!online || !relay.length) return;
