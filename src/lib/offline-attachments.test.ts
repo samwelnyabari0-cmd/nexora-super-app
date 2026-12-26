@@ -123,12 +123,13 @@ function messageAction(): OfflineAction {
   };
 }
 
-function storedBlob(): OfflineActionBlob {
+function storedBlob(overrides: Partial<OfflineActionBlob> = {}): OfflineActionBlob {
   return blob({
     id: "blob-1",
     path: "user-1/message-1/photo.jpg",
     blob: new Blob(["image-bytes"], { type: "image/jpeg" }),
     size: 11,
+    ...overrides,
   });
 }
 
