@@ -119,8 +119,8 @@ export function useStrictMediaItems(
           hasOfflineSnapshot = true;
           setItems(cachedRows.map((row) => ({
             ...row,
-            mediaSrc: row.mediaSrc || (/^https?:\\/\\//i.test(row.media_url ?? "") ? row.media_url ?? undefined : undefined),
-            thumbnailSrc: row.thumbnailSrc || (/^https?:\\/\\//i.test(row.thumbnail_url ?? "") ? row.thumbnail_url ?? undefined : undefined),
+            mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
+            thumbnailSrc: row.thumbnailSrc || ((row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
             poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" as const : "missing" as const,
           })));
           setLoading(false);
@@ -240,8 +240,8 @@ export function useStrictMediaItems(
           if (active && cachedRows?.length) {
             setItems(cachedRows.map((row) => ({
               ...row,
-              mediaSrc: row.mediaSrc || (/^https?:\\/\\//i.test(row.media_url ?? "") ? row.media_url ?? undefined : undefined),
-              thumbnailSrc: row.thumbnailSrc || (/^https?:\\/\\//i.test(row.thumbnail_url ?? "") ? row.thumbnail_url ?? undefined : undefined),
+              mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
+              thumbnailSrc: row.thumbnailSrc || ((row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
               poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" : "missing",
             })));
             setError("");
