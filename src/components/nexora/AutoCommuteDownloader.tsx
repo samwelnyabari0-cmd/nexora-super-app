@@ -65,6 +65,10 @@ export function AutoCommuteDownloader({
             title: candidate.caption || (contentType === "reel" ? "NEXORA Reel" : "NEXORA Video"),
             mediaUrl,
             thumbnailUrl: candidate.thumbnailSrc ?? null,
+            mediaStorageProvider: candidate.media_storage_provider ?? null,
+            mediaStorageKey: candidate.media_storage_key ?? null,
+            thumbnailStorageProvider: candidate.thumbnail_storage_provider ?? null,
+            thumbnailStorageKey: candidate.thumbnail_storage_key ?? null,
             mediaType: "video",
             contentType,
           });
