@@ -373,7 +373,7 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
               style={{ objectFit: isVideo || contentType === "reel" || fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }}
               onError={() => {
                 if (typeof navigator !== "undefined" && navigator.onLine && preview) {
-                  const asset = item.thumbnailSrc || isVideo ? "thumbnail" : "media";
+                  const asset = (item.thumbnailSrc || isVideo) ? "thumbnail" : "media";
                   void refreshItemUrl(item, asset, preview);
                 }
               }}
