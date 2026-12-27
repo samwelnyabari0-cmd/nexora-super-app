@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type 
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft, AudioLines, Camera, Captions, Clapperboard, Cloud, Copy, Crop, Download,
-  Film, FolderOpen, ImagePlus, Lightbulb, Menu, Pause, Play, Plus, Repeat, RotateCcw, Save,
+  Film, FolderOpen, ImagePlus, Lightbulb, Menu, Pause, Play, Plus, Redo2, Repeat, RotateCcw, Save, Undo2,
   Scissors, Settings2, Share2, SkipBack, SkipForward, Sparkles, Sticker, Trash2, WandSparkles, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -35,7 +35,8 @@ type Clip = {
   effects?: AuroraEffectLayer[];
   mask?: "none" | "circle" | "diamond" | "rounded" | "oval" | "star" | "heart";
   motion?: "none" | "zoom-in" | "zoom-out" | "rotate";
-  transition?: "none" | "fade" | "flash";
+  transition?: "none" | "fade" | "flash" | "wipe" | "slide" | "zoom" | "blur";
+  transitionDuration?: number;
   frame?: "none" | "neon" | "gold" | "film" | "polaroid";
   fit?: "cover" | "contain";
   motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number; motionVectors?: MotionVector[]; sourceClipId?: string;
@@ -56,6 +57,99 @@ type EditTemplate = {
   custom?: boolean;
   createdAt?: string;
 };
+type EditProjectSnapshot = {
+  version: 1;
+  clips: Array<Omit<Clip, "assetUrl" | "thumbnail">>;
+  ratio: string;
+  slides: Slide[];
+  ideas: Array<{ title: string; note: string }>;
+  savedAt: string;
+};
+type EditHistoryCheckpoint = {
+  id: string;
+  label: string;
+  createdAt: string;
+  snapshot: EditProjectSnapshot;
+};
+type EditHistoryStore = {
+  version: 1;
+  undo: EditProjectSnapshot[];
+  redo: EditProjectSnapshot[];
+  checkpoints: EditHistoryCheckpoint[];
+};
+type EditHistoryRuntime = {
+  undo: EditProjectSnapshot[];
+  redo: EditProjectSnapshot[];
+  checkpoints: EditHistoryCheckpoint[];
+  previous: EditProjectSnapshot | null;
+  lastChangeAt: number;
+  applying: boolean;
+};
+
+const MAX_EDIT_UNDO = 14;
+const MAX_EDIT_CHECKPOINTS = 6;
+const EDIT_HISTORY_KEY = "history";
+
+function createEditProjectSnapshot(
+  clips: Clip[],
+  ratio: string,
+  slides: Slide[],
+  ideas: Array<{ title: string; note: string }>,
+): EditProjectSnapshot {
+  return {
+    version: 1,
+    clips: clips.map(({ assetUrl: _assetUrl, thumbnail: _thumbnail, ...clip }) => ({
+      ...clip,
+      keyframes: clip.keyframes?.slice(-120),
+      motionVectors: clip.motionVectors?.slice(-160),
+    })),
+    ratio,
+    slides: slides.map((slide) => ({ ...slide })),
+    ideas: ideas.map((idea) => ({ ...idea })),
+    savedAt: new Date().toISOString(),
+  };
+}
+
+function editSnapshotSignature(snapshot: EditProjectSnapshot): string {
+  return JSON.stringify({
+    clips: snapshot.clips,
+    ratio: snapshot.ratio,
+    slides: snapshot.slides,
+    ideas: snapshot.ideas,
+  });
+}
+
+type VideoTransitionPair = {
+  outgoing: Clip;
+  incoming: Clip;
+  kind: NonNullable<Clip["transition"]>;
+  progress: number;
+};
+
+function getVideoTransitionPair(videoClips: Clip[], time: number): VideoTransitionPair | null {
+  const ordered = [...videoClips]
+    .filter((clip) => clip.track === "video" && clip.assetUrl)
+    .sort((a, b) => a.start - b.start);
+  for (let index = 0; index < ordered.length - 1; index += 1) {
+    const outgoing = ordered[index];
+    const incoming = ordered[index + 1];
+    const kind = outgoing.transition ?? "none";
+    if (kind === "none") continue;
+    const duration = Math.max(0.16, Math.min(1.5, outgoing.transitionDuration ?? 0.45));
+    const outgoingEnd = outgoing.start + outgoing.duration;
+    const overlaps = incoming.start < outgoingEnd;
+    const start = overlaps ? incoming.start : outgoingEnd - duration;
+    const end = overlaps ? Math.min(outgoingEnd, incoming.start + duration) : outgoingEnd;
+    if (end <= start || time < start || time > end) continue;
+    return {
+      outgoing,
+      incoming,
+      kind,
+      progress: Math.max(0, Math.min(1, (time - start) / (end - start))),
+    };
+  }
+  return null;
+}
 
 const STORE = "nexora-edits-mini-v1";
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
