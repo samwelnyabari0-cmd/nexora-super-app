@@ -371,6 +371,12 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
               fallbackLabel={item.caption || label}
               className="h-full w-full"
               style={{ objectFit: isVideo || contentType === "reel" || fixedFrame ? "cover" : "contain", objectPosition: `${item.focal_x ?? 50}% ${item.focal_y ?? 50}%`, transform: `scale(${Math.max(1, Math.min(3, item.zoom ?? 1))})` }}
+              onError={() => {
+                if (typeof navigator !== "undefined" && navigator.onLine && preview) {
+                  const asset = item.thumbnailSrc || isVideo ? "thumbnail" : "media";
+                  void refreshItemUrl(item, asset, preview);
+                }
+              }}
             />
             {contentType === "reel" && <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white"><Film className="h-3.5 w-3.5" /></span>}
             {contentType === "video" && <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white"><Video className="h-3.5 w-3.5" /></span>}
