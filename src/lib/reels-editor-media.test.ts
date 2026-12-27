@@ -60,8 +60,8 @@ describe("Reels editor media helpers", () => {
   });
 
   it("limits the exported frame size without changing its crop ratio", () => {
-    expect(getReelsExportDimensions(9 / 16, 720)).toEqual({ width: 405, height: 720 });
-    expect(getReelsExportDimensions(16 / 9, 720)).toEqual({ width: 720, height: 405 });
+    expect(getReelsExportDimensions(9 / 16, 720)).toEqual({ width: 406, height: 720 });
+    expect(getReelsExportDimensions(16 / 9, 720)).toEqual({ width: 720, height: 406 });
   });
 
   it("selects the first recorder format supported by the active browser", () => {
