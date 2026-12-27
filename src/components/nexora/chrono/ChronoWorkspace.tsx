@@ -187,6 +187,7 @@ export default function ChronoWorkspace() {
   const voiceChunksRef = useRef<Blob[]>([]);
   const [voiceoverRecording, setVoiceoverRecording] = useState(false);
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
+  const audioPlayerGraphs = useRef<Map<string, { context: AudioContext; low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode; gain: GainNode }>>(new Map());
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewImageRef = useRef<HTMLImageElement | null>(null);
@@ -419,6 +420,31 @@ export default function ChronoWorkspace() {
           player = new Audio(clip.src);
           player.preload = "auto";
           audioPlayers.current.set(clip.id, player);
+          if (typeof window.AudioContext === "function") {
+            try {
+              const context = new AudioContext();
+              const source = context.createMediaElementSource(player);
+              const low = context.createBiquadFilter();
+              low.type = "lowshelf";
+              low.frequency.value = 180;
+              const mid = context.createBiquadFilter();
+              mid.type = "peaking";
+              mid.frequency.value = 1000;
+              mid.Q.value = 0.8;
+              const high = context.createBiquadFilter();
+              high.type = "highshelf";
+              high.frequency.value = 5000;
+              const gain = context.createGain();
+              source.connect(low);
+              low.connect(mid);
+              mid.connect(high);
+              high.connect(gain);
+              gain.connect(context.destination);
+              audioPlayerGraphs.current.set(clip.id, { context, low, mid, high, gain });
+            } catch {
+              // Keep native audio playback available when Web Audio is unavailable.
+            }
+          }
         }
         const active =
           playing &&
@@ -426,6 +452,17 @@ export default function ChronoWorkspace() {
           playhead < clip.start + clip.duration &&
           !track.muted;
         player.volume = getChronoAudioGain(clip, playhead - clip.start, track.muted);
+        const graph = audioPlayerGraphs.current.get(clip.id);
+        if (graph) {
+          const eq = getChronoAudioEqValues(clip.audioEq);
+          graph.low.gain.value = eq.low;
+          graph.mid.gain.value = eq.mid;
+          graph.high.gain.value = eq.high;
+          graph.gain.gain.value = getChronoAudioGain(clip, playhead - clip.start, track.muted);
+          if (active && graph.context.state === "suspended") {
+            void graph.context.resume().catch(() => undefined);
+          }
+        }
         if (active) {
           const target = clip.trim.start + (playhead - clip.start) * (clip.speed ?? 1);
           if (Number.isFinite(player.currentTime) && Math.abs(player.currentTime - target) > 0.45) {
@@ -446,6 +483,11 @@ export default function ChronoWorkspace() {
         player.pause();
         player.removeAttribute("src");
         audioPlayers.current.delete(id);
+        const graph = audioPlayerGraphs.current.get(id);
+        if (graph) {
+          void graph.context.close().catch(() => undefined);
+          audioPlayerGraphs.current.delete(id);
+        }
       }
     }
   }, [project, playhead, playing]);
@@ -454,6 +496,10 @@ export default function ChronoWorkspace() {
     () => () => {
       for (const player of audioPlayers.current.values()) player.pause();
       audioPlayers.current.clear();
+      for (const graph of audioPlayerGraphs.current.values()) {
+        void graph.context.close().catch(() => undefined);
+      }
+      audioPlayerGraphs.current.clear();
     },
     [],
   );
