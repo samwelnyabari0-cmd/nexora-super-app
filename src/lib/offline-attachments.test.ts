@@ -186,7 +186,7 @@ describe("offline attachment replay integration", () => {
     expect(mocks.insert).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a post uninserted and releases reservations when media upload fails", async () => {
+  it("keeps a post queued and preserves reservations after an ambiguous media upload failure", async () => {
     const action: OfflineAction = {
       ...messageAction(),
       id: "post-failed",
@@ -203,12 +203,10 @@ describe("offline attachment replay integration", () => {
 
     await expect(applyOfflineSocialAction(action)).rejects.toMatchObject({ statusCode: "503" });
     expect(mocks.insert).not.toHaveBeenCalled();
-    expect(mocks.rpc).toHaveBeenCalledWith("release_account_storage_reservation", expect.objectContaining({
-      p_bucket_id: "post-media", p_object_key: "user-1/posts/post-failed/photo.jpg",
-    }));
-    expect(mocks.rpc).toHaveBeenCalledWith("release_daily_media_upload", {
-      p_object_key: "user-1/posts/post-failed/photo.jpg", p_provider: "supabase",
-    });
+    // The server may have stored the bytes before the upload response was lost.
+    // Keep reservations so replay can discover and finalize the object safely.
+    expect(mocks.rpc).not.toHaveBeenCalledWith("release_account_storage_reservation", expect.anything());
+    expect(mocks.rpc).not.toHaveBeenCalledWith("release_daily_media_upload", expect.anything());
   });
 
   it("does not upload or reserve quota again when the media object already exists", async () => {
