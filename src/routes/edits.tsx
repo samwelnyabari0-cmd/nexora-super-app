@@ -663,6 +663,122 @@ function EditsMiniApp() {
       else toast.info("Draft saved using browser fallback storage; IndexedDB could not be updated.");
     });
   };
+
+  const persistHistoryTargetAsActiveProject = (snapshot: EditProjectSnapshot) => {
+    const activeSnapshot = {
+      version: 3,
+      frameRate: 30,
+      clips: snapshot.clips,
+      ratio: snapshot.ratio,
+      slides: snapshot.slides,
+      ideas: snapshot.ideas,
+      savedAt: new Date().toISOString(),
+    };
+    try { localStorage.setItem(STORE, JSON.stringify(activeSnapshot)); } catch { /* IndexedDB is the primary local store. */ }
+    void queueProjectSnapshot(activeSnapshot).then(() => setSavedAt(new Date().toLocaleTimeString())).catch(() => {
+      toast.error("Restored edit could not be written to local recovery storage.");
+    });
+  };
+
+  const restoreHistorySnapshot = async (snapshot: EditProjectSnapshot) => {
+    const restoredClips = await Promise.all(snapshot.clips.map(async (clip) => {
+      const existingUrl = assets.current[clip.id];
+      if (existingUrl) return { ...clip, assetUrl: existingUrl };
+      if (!clip.assetKey) return { ...clip, assetUrl: undefined };
+      try {
+        const blob = await readMedia(clip.assetKey);
+        if (!blob) return { ...clip, assetUrl: undefined };
+        const url = URL.createObjectURL(blob);
+        assets.current[clip.id] = url;
+        return { ...clip, assetUrl: url };
+      } catch {
+        return { ...clip, assetUrl: undefined };
+      }
+    }));
+    const firstVideo = restoredClips.find((clip) => clip.track === "video");
+    setPlaying(false);
+    setClips(restoredClips);
+    setRatio(snapshot.ratio);
+    setSlides(snapshot.slides.map((slide) => ({ ...slide })));
+    setIdeas(snapshot.ideas.map((idea) => ({ ...idea })));
+    setSelectedId(firstVideo?.id ?? restoredClips[0]?.id ?? null);
+    setPlayhead(firstVideo?.start ?? 0);
+    setCropMode(false);
+    setInspectorOpen(false);
+    persistHistoryTargetAsActiveProject(snapshot);
+  };
+
+  const undoEdit = async () => {
+    const history = historyRuntime.current;
+    if (historyView.busy || !history.undo.length) return;
+    const target = history.undo[history.undo.length - 1];
+    const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.undo = history.undo.slice(0, -1);
+    history.redo = [...history.redo, current].slice(-MAX_EDIT_UNDO);
+    history.previous = current;
+    history.applying = true;
+    history.lastChangeAt = Date.now();
+    refreshHistoryView(true);
+    scheduleHistoryPersistence();
+    try { await restoreHistorySnapshot(target); }
+    catch { history.applying = false; toast.error("Undo could not restore this edit."); }
+    finally { refreshHistoryView(false); }
+  };
+
+  const redoEdit = async () => {
+    const history = historyRuntime.current;
+    if (historyView.busy || !history.redo.length) return;
+    const target = history.redo[history.redo.length - 1];
+    const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.redo = history.redo.slice(0, -1);
+    history.undo = [...history.undo, current].slice(-MAX_EDIT_UNDO);
+    history.previous = current;
+    history.applying = true;
+    history.lastChangeAt = Date.now();
+    refreshHistoryView(true);
+    scheduleHistoryPersistence();
+    try { await restoreHistorySnapshot(target); }
+    catch { history.applying = false; toast.error("Redo could not restore this edit."); }
+    finally { refreshHistoryView(false); }
+  };
+
+  const createRecoveryCheckpoint = (label = "Manual checkpoint") => {
+    if (!historyReady || !projectHydrated.current) return;
+    const history = historyRuntime.current;
+    const snapshot = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.checkpoints = [...history.checkpoints, {
+      id: uid(),
+      label,
+      createdAt: new Date().toISOString(),
+      snapshot,
+    }].slice(-MAX_EDIT_CHECKPOINTS);
+    lastAutoCheckpointAt.current = Date.now();
+    refreshHistoryView();
+    scheduleHistoryPersistence();
+    toast.success("Recovery checkpoint saved on this device.");
+  };
+
+  const restoreLatestCheckpoint = async () => {
+    const history = historyRuntime.current;
+    const checkpoint = history.checkpoints[history.checkpoints.length - 1];
+    if (!checkpoint || historyView.busy) return;
+    const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.undo = [...history.undo, current].slice(-MAX_EDIT_UNDO);
+    history.redo = [];
+    history.previous = current;
+    history.applying = true;
+    history.lastChangeAt = Date.now();
+    refreshHistoryView(true);
+    scheduleHistoryPersistence();
+    try {
+      await restoreHistorySnapshot(checkpoint.snapshot);
+      toast.success("Recovered checkpoint: " + checkpoint.label);
+    } catch {
+      history.applying = false;
+      toast.error("The recovery checkpoint could not be restored.");
+    } finally { refreshHistoryView(false); }
+  };
+
   const syncCloudProject = async () => {
     if (cloudBusy) return;
     setCloudBusy(true);
@@ -1188,7 +1304,7 @@ function EditsMiniApp() {
     const next = clips.filter((clip) => clip.id !== selected.id);
     setClips(next); setSelectedId(next[0]?.id ?? null); persist(next);
     if (selected.assetKey && !next.some((clip) => clip.assetKey === selected.assetKey)) {
-      void deleteMedia(selected.assetKey).catch(() => toast.info("The removed media could not be cleared from local storage."));
+      // Keep the IndexedDB blob while undo/checkpoint history can still reference it.
       const stillUsesUrl = next.some((clip) => clip.assetUrl === selected.assetUrl);
       if (!stillUsesUrl && selected.assetUrl?.startsWith("blob:")) URL.revokeObjectURL(selected.assetUrl);
       delete assets.current[selected.id];
@@ -1368,10 +1484,9 @@ function EditsMiniApp() {
     toast.success("Timeline marker added at " + playhead.toFixed(2) + "s");
   };
   const newProject = () => {
+    createRecoveryCheckpoint("Before new project");
     setPlaying(false); setPlayhead(0); setClips([]); setSelectedId(null); setSlides([]);
-    for (const key of new Set(clips.map((clip) => clip.assetKey).filter((value): value is string => Boolean(value)))) {
-      void deleteMedia(key).catch(() => undefined);
-    }
+    // Media blobs stay in IndexedDB while recovery history may refer to them.
     for (const url of new Set(Object.values(assets.current))) URL.revokeObjectURL(url);
     assets.current = {};
     try { localStorage.removeItem(STORE); } catch { /* Clear the IndexedDB project even if localStorage is blocked. */ }
@@ -1858,7 +1973,7 @@ function EditsMiniApp() {
         {tab==="camera"&&<div className="grid gap-2"><video ref={cameraRef} autoPlay muted playsInline className="max-h-[55dvh] w-full rounded-xl bg-black object-contain"/><p className="text-xs text-slate-400">{cameraStatus}</p><div className="flex flex-wrap gap-2"><button className="nx-hbtn" onClick={enableCamera}><Camera className="h-3 w-3"/>Enable camera</button><button className="nx-hbtn" disabled={!cameraStream} onClick={recordCamera}>Record / stop</button><button className="nx-hbtn" disabled={!cameraStream} onClick={()=>{cameraStream?.getTracks().forEach(t=>t.stop());setCameraStream(null);setCameraStatus("Camera is off")}}>Turn off</button></div></div>}
         {tab==="insights"&&<div className="grid grid-cols-3 gap-2">{[{label:"Clips",value:clips.length},{label:"Slides",value:slides.length},{label:"Duration",value:DURATION+"s"}].map(item=><article key={item.label} className="rounded-xl border border-white/10 p-3"><p className="text-[9px] text-slate-500">{item.label}</p><b className="text-xl text-cyan-200">{item.value}</b></article>)}</div>}
       </section>}
-      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");for(const key of new Set(clips.map(clip=>clip.assetKey).filter((value):value is string=>Boolean(value))))void deleteMedia(key).catch(()=>undefined);for(const url of new Set(Object.values(assets.current)))URL.revokeObjectURL(url);assets.current={};void clearProjectSnapshot().catch(()=>undefined);setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);try{localStorage.removeItem(STORE)}catch{/* Project data has already been cleared from IndexedDB. */}}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
+      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");for(const url of new Set(Object.values(assets.current)))URL.revokeObjectURL(url);assets.current={};void clearProjectSnapshot().catch(()=>undefined);setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);try{localStorage.removeItem(STORE)}catch{/* Project data has already been cleared from IndexedDB. */}}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
       <nav className="nx-edit-tools" aria-label="Editing tools">
         <button onClick={splitSelected} disabled={!selected}><Scissors/><span>Split</span></button>
         <button onClick={()=>{if(selected?.track==="video"){setPlayhead(selected.start);setCropMode(v=>!v);setInspectorOpen(false)}else if(activeVideo){setCropMode(v=>!v);setInspectorOpen(false)}else toast.info("Select a photo or video clip first.")}} className={cropMode?"active":""}><Crop/><span>Crop</span></button>
