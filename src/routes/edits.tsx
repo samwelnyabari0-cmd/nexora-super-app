@@ -28,7 +28,7 @@ type Track = "video" | "adjustment" | "caption" | "audio" | "motion" | "marker";
 type Clip = {
   id: string; track: Track; title: string; start: number; duration: number;
   assetUrl?: string; assetKind?: "video" | "image" | "audio";
-  brightness?: number; contrast?: number; saturation?: number; temperature?: number; tint?: number; volume?: number; fadeIn?: number; fadeOut?: number;
+  brightness?: number; contrast?: number; saturation?: number; temperature?: number; tint?: number; volume?: number; fadeIn?: number; fadeOut?: number; muted?: boolean; solo?: boolean; previewAssetKey?: string; previewAssetUrl?: string;
   cropX?: number; cropY?: number; cropW?: number; cropH?: number;
   text?: string; scale?: number; rotation?: number; assetKey?: string; captionSize?: number; captionColor?: string; captionPosition?: "top" | "center" | "bottom"; captionBackground?: boolean;
   effect?: "none" | "mono" | "sepia" | "blur" | "vivid" | "glow" | "vintage" | "cool" | "warm" | "dream";
@@ -40,7 +40,7 @@ type Clip = {
   frame?: "none" | "neon" | "gold" | "film" | "polaroid";
   fit?: "cover" | "contain";
   motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number; motionVectors?: MotionVector[]; sourceClipId?: string;
-  keyframes?: Array<{ property: "scale" | "rotation"; time: number; value: number }>;
+  keyframes?: Array<{ property: "scale" | "rotation" | "volume" | "transitionProgress"; time: number; value: number }>;
   thumbnail?: string; templateId?: string;
 };
 type Slide = { id: string; title: string; note: string };
@@ -98,7 +98,7 @@ function createEditProjectSnapshot(
 ): EditProjectSnapshot {
   return {
     version: 1,
-    clips: clips.map(({ assetUrl: _assetUrl, thumbnail: _thumbnail, ...clip }) => ({
+    clips: clips.map(({ assetUrl: _assetUrl, previewAssetUrl: _previewUrl, thumbnail: _thumbnail, ...clip }) => ({
       ...clip,
       keyframes: clip.keyframes?.slice(-120),
       motionVectors: clip.motionVectors?.slice(-160),
@@ -145,7 +145,7 @@ function getVideoTransitionPair(videoClips: Clip[], time: number): VideoTransiti
       outgoing,
       incoming,
       kind,
-      progress: Math.max(0, Math.min(1, (time - start) / (end - start))),
+      progress: Math.max(0, Math.min(1, outgoing.keyframes?.some((key) => key.property === "transitionProgress") ? interpolateKeyframes(outgoing.keyframes.filter((key) => key.property === "transitionProgress"), Math.max(0, time - outgoing.start)) : (time - start) / (end - start))),
     };
   }
   return null;
@@ -304,6 +304,7 @@ function EditsMiniApp() {
   const timelineDrag = useRef<{ id: string; x: number; start: number; duration: number; width: number; timelineDuration: number } | null>(null);
   const timelineSeek = useRef<{ left: number; width: number; duration: number } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [proxyBusy, setProxyBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [analysisNote, setAnalysisNote] = useState<string | null>(null);
   const [motionVectors, setMotionVectors] = useState<MotionVector[]>([]);
@@ -374,7 +375,7 @@ function EditsMiniApp() {
       void queueProjectSnapshot(payload, EDIT_HISTORY_KEY).then(async () => {
         const retainedAssetKeys = new Set<string>();
         const retainSnapshotAssets = (snapshot: EditProjectSnapshot | null | undefined) => {
-          for (const clip of snapshot?.clips ?? []) if (clip.assetKey) retainedAssetKeys.add(clip.assetKey);
+          for (const clip of snapshot?.clips ?? []) { if (clip.assetKey) retainedAssetKeys.add(clip.assetKey); if (clip.previewAssetKey) retainedAssetKeys.add(clip.previewAssetKey); }
         };
         retainSnapshotAssets(history.previous);
         history.undo.forEach(retainSnapshotAssets);
@@ -461,7 +462,10 @@ function EditsMiniApp() {
           const restored = await Promise.all((normalized.clips as Clip[]).map(async (clip) => {
             if (!clip.assetKey) return { ...clip, assetUrl: undefined };
             try { const blob = await readMedia(clip.assetKey); if (!blob) return { ...clip, assetUrl: undefined };
-              const url = URL.createObjectURL(blob); assets.current[clip.id] = url; return { ...clip, assetUrl: url };
+              const url = URL.createObjectURL(blob); assets.current[clip.id] = url;
+              let previewAssetUrl: string | undefined;
+              if (clip.previewAssetKey) { const proxy = await readMedia(clip.previewAssetKey); if (proxy) { previewAssetUrl = URL.createObjectURL(proxy); assets.current[`proxy:${clip.id}`] = previewAssetUrl; } }
+              return { ...clip, assetUrl: url, previewAssetUrl };
             } catch { return { ...clip, assetUrl: undefined }; }
           }));
           setClips(restored);
@@ -687,6 +691,7 @@ function EditsMiniApp() {
 
   useEffect(() => {
     const audioClips = clips.filter((clip) => clip.track === "audio" && clip.assetUrl);
+    const hasSoloAudio = audioClips.some((clip) => clip.solo);
     const activeIds = new Set(audioClips.map((clip) => clip.id));
     for (const [id, audio] of Object.entries(audioPreview.current)) {
       if (!activeIds.has(id)) { audio.pause(); audio.removeAttribute("src"); delete audioPreview.current[id]; }
@@ -701,12 +706,13 @@ function EditsMiniApp() {
         audio.src = clip.assetUrl!;
       }
       const localTime = Math.max(0, playhead - clip.start);
-      const isActive = playing && playhead >= clip.start && playhead < clip.start + clip.duration;
+      const isActive = playing && !clip.muted && (!hasSoloAudio || clip.solo) && playhead >= clip.start && playhead < clip.start + clip.duration;
       if (isActive) {
         if (Math.abs(audio.currentTime - localTime) > 0.45) {
           try { audio.currentTime = localTime; } catch { /* wait for audio metadata */ }
         }
-        const baseVolume = Math.max(0, Math.min(1, clip.volume ?? 0.85));
+        const volumeKeys = (clip.keyframes ?? []).filter((key) => key.property === "volume");
+        const baseVolume = Math.max(0, Math.min(1, volumeKeys.length ? interpolateKeyframes(volumeKeys, localTime) : (clip.volume ?? 0.85)));
         const fadeIn = clip.fadeIn ?? 0;
         const fadeOut = clip.fadeOut ?? 0;
         const fadeInGain = fadeIn > 0 ? Math.min(1, localTime / fadeIn) : 1;
@@ -752,7 +758,7 @@ function EditsMiniApp() {
   const persist = (nextClips = clips) => {
     const snapshot = {
       version: 3, frameRate: 30,
-      clips: nextClips.map(({ assetUrl: _url, ...clip }) => clip),
+      clips: nextClips.map(({ assetUrl: _url, previewAssetUrl: _previewUrl, ...clip }) => clip),
       ratio, slides, ideas, savedAt: new Date().toISOString(),
     };
     let localFallbackSaved = false;
@@ -786,17 +792,22 @@ function EditsMiniApp() {
 
   const restoreHistorySnapshot = async (snapshot: EditProjectSnapshot) => {
     const restoredClips = await Promise.all(snapshot.clips.map(async (clip) => {
+      let previewAssetUrl = assets.current["proxy:" + clip.id];
+      if (!previewAssetUrl && clip.previewAssetKey) {
+        const proxy = await readMedia(clip.previewAssetKey).catch(() => undefined);
+        if (proxy) { previewAssetUrl = URL.createObjectURL(proxy); assets.current["proxy:" + clip.id] = previewAssetUrl; }
+      }
       const existingUrl = assets.current[clip.id];
-      if (existingUrl) return { ...clip, assetUrl: existingUrl };
-      if (!clip.assetKey) return { ...clip, assetUrl: undefined };
+      if (existingUrl) return { ...clip, assetUrl: existingUrl, previewAssetUrl };
+      if (!clip.assetKey) return { ...clip, assetUrl: undefined, previewAssetUrl };
       try {
         const blob = await readMedia(clip.assetKey);
-        if (!blob) return { ...clip, assetUrl: undefined };
+        if (!blob) return { ...clip, assetUrl: undefined, previewAssetUrl };
         const url = URL.createObjectURL(blob);
         assets.current[clip.id] = url;
-        return { ...clip, assetUrl: url };
+        return { ...clip, assetUrl: url, previewAssetUrl };
       } catch {
-        return { ...clip, assetUrl: undefined };
+        return { ...clip, assetUrl: undefined, previewAssetUrl };
       }
     }));
     const firstVideo = restoredClips.find((clip) => clip.track === "video");
@@ -1291,6 +1302,47 @@ function EditsMiniApp() {
     updateClip(selected.id, { keyframes });
     toast.success(property + " keyframe added at " + time.toFixed(2) + "s");
   };
+  const addAudioAutomationKeyframe = () => {
+    if (!selected || selected.track !== "audio") return;
+    const time = Math.max(0, Math.min(selected.duration, playhead - selected.start));
+    const keyframes = [...(selected.keyframes ?? []).filter((key) => !(key.property === "volume" && Math.abs(key.time - time) < .04)), { property: "volume" as const, time, value: Math.max(0, Math.min(1, selected.volume ?? .85)) }];
+    updateClip(selected.id, { keyframes }); toast.success(`Volume keyframe added at ${time.toFixed(2)}s.`);
+  };
+  const addTransitionKeyframe = (value: number) => {
+    if (!selected || selected.track !== "video") return;
+    const time = Math.max(0, Math.min(selected.duration, playhead - selected.start));
+    const existing = (selected.keyframes ?? []).filter((key) => key.property === "transitionProgress");
+    const defaults = existing.length ? existing : [{ property: "transitionProgress" as const, time: Math.max(0, selected.duration - (selected.transitionDuration ?? .45)), value: 0 }, { property: "transitionProgress" as const, time: selected.duration, value: 1 }];
+    const keyframes = [...(selected.keyframes ?? []).filter((key) => key.property !== "transitionProgress"), ...defaults.filter((key) => Math.abs(key.time - time) >= .04), { property: "transitionProgress" as const, time, value }];
+    updateClip(selected.id, { keyframes }); toast.success(`Transition ${Math.round(value * 100)}% keyframe added.`);
+  };
+  const generatePreviewProxy = async () => {
+    if (!selected || selected.track !== "video" || selected.assetKind !== "video" || !selected.assetUrl || !selected.assetKey || proxyBusy) return;
+    if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) return toast.error("This browser cannot create local preview proxies.");
+    setProxyBusy(true);
+    const video = document.createElement("video"); video.src = selected.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto";
+    let stream: MediaStream | null = null;
+    try {
+      await new Promise<void>((resolve, reject) => { video.onloadedmetadata = () => resolve(); video.onerror = () => reject(new Error("Could not read this source video.")); });
+      const width = Math.min(480, video.videoWidth || 480);
+      const height = Math.max(1, Math.round(width * (video.videoHeight || 270) / Math.max(1, video.videoWidth || 480)));
+      const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
+      const context = canvas.getContext("2d"); if (!context) throw new Error("Preview proxy canvas is unavailable.");
+      stream = canvas.captureStream(15);
+      const mime = ["video/webm;codecs=vp8", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+      if (!mime) throw new Error("No supported browser proxy format is available.");
+      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 550_000 }); const chunks: Blob[] = [];
+      const completed = new Promise<Blob>((resolve, reject) => { recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); }; recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); recorder.onerror = () => reject(new Error("Preview proxy recording failed.")); });
+      const draw = () => { if (!video.paused && !video.ended) { context.drawImage(video, 0, 0, width, height); requestAnimationFrame(draw); } };
+      video.onplay = () => draw(); video.onended = () => { if (recorder.state === "recording") recorder.stop(); };
+      recorder.start(500); await video.play(); if (video.ended && recorder.state === "recording") recorder.stop();
+      const blob = await completed; if (blob.size < 1024) throw new Error("The preview proxy was empty.");
+      const key = `proxy:${selected.assetKey}`; await storeMedia(key, blob); const url = URL.createObjectURL(blob);
+      assets.current[`proxy:${selected.id}`] = url; updateClip(selected.id, { previewAssetKey: key, previewAssetUrl: url });
+      toast.success("480p preview proxy cached. Original media remains reserved for full-quality export.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create preview proxy."); }
+    finally { video.pause(); video.removeAttribute("src"); stream?.getTracks().forEach((track) => track.stop()); setProxyBusy(false); }
+  };
   const beginTimelineDrag = (event: ReactPointerEvent<HTMLButtonElement>, clip: Clip) => {
     event.preventDefault(); event.stopPropagation();
     const lane = event.currentTarget.parentElement;
@@ -1749,7 +1801,7 @@ function EditsMiniApp() {
       outputStream = canvas.captureStream(30);
 
       const audioClips = clips.filter((item) =>
-        item.track === "audio" && item.assetUrl && item.start < timelineDuration && item.duration > 0,
+        item.track === "audio" && !item.muted && item.assetUrl && item.start < timelineDuration && item.duration > 0 && (!clips.some((clip) => clip.track === "audio" && clip.solo) || item.solo),
       );
       if (audioClips.length) {
         audioContext = new AudioContext();
@@ -1764,7 +1816,8 @@ function EditsMiniApp() {
           const source = audioContext.createBufferSource();
           const gain = audioContext.createGain();
           source.buffer = buffer;
-          const volume = Math.max(0, Math.min(1, audioClip.volume ?? 0.85));
+          const volumeKeys = (audioClip.keyframes ?? []).filter((key) => key.property === "volume").sort((a, b) => a.time - b.time);
+          const volume = Math.max(0, Math.min(1, volumeKeys.length ? interpolateKeyframes(volumeKeys, 0) : (audioClip.volume ?? 0.85)));
           const available = Math.max(0, Math.min(audioClip.duration, buffer.duration));
           const playDuration = Math.min(available, timelineDuration - Math.max(0, audioClip.start));
           if (playDuration <= 0) continue;
@@ -1774,6 +1827,7 @@ function EditsMiniApp() {
           const fadeOut = Math.min(Math.max(0, audioClip.fadeOut ?? 0), playDuration / 2);
           gain.gain.setValueAtTime(fadeIn > 0 ? 0 : volume, when);
           if (fadeIn > 0) gain.gain.linearRampToValueAtTime(volume, when + fadeIn);
+          for (const key of volumeKeys) if (key.time > 0 && key.time < playDuration) gain.gain.linearRampToValueAtTime(Math.max(0, Math.min(1, key.value)), when + key.time);
           if (fadeOut > 0) {
             gain.gain.setValueAtTime(volume, when + playDuration - fadeOut);
             gain.gain.linearRampToValueAtTime(0, when + playDuration);
@@ -2136,8 +2190,8 @@ function EditsMiniApp() {
           <div className="nx-monitor-head"><span className="text-[10px] font-black tracking-widest text-slate-300">{photoOnly?"PHOTO CANVAS":"PREVIEW"} · {ratio}</span><div className="nx-ratios">{["9:16","4:5","1:1","16:9"].map(v=><button key={v} className={`nx-ratio ${ratio===v?"active":""}`} onClick={()=>setRatio(v)}>{v}</button>)}</div></div>
           <div ref={stageRef} className="nx-stage" style={{filter:`brightness(${activeAdjustment?.brightness??1}) contrast(${activeAdjustment?.contrast??1}) saturate(${activeAdjustment?.saturation??1})`}}>
             <div ref={stageFrameRef} className="nx-stage-frame relative" style={{aspectRatio:ratio.replace(":"," / "),width:stageBounds.width&&stageBounds.height?Math.min(stageBounds.width,stageBounds.height*(({ "9:16":9/16,"4:5":4/5,"1:1":1,"16:9":16/9 } as Record<string,number>)[ratio]??9/16)):"100%",height:stageBounds.width&&stageBounds.height?Math.min(stageBounds.height,stageBounds.width/(({ "9:16":9/16,"4:5":4/5,"1:1":1,"16:9":16/9 } as Record<string,number>)[ratio]??9/16)):"100%",maxWidth:"100%",maxHeight:"100%",justifySelf:"center"}}>
-            {previewVideo?.assetKind==="video"&&previewVideo.assetUrl?<video ref={previewRef} src={previewVideo.assetUrl} playsInline muted className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(previewVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(previewVideo.cropH??1)}%`,left:cropMode?"0":`${-(previewVideo.cropX??0)/(previewVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(previewVideo.cropY??0)/(previewVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(previewVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(previewVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${previewVideo.brightness??1}) contrast(${previewVideo.contrast??1}) saturate(${previewVideo.saturation??1}) sepia(${Math.max(0,previewVideo.temperature??0)/100}) hue-rotate(${previewVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:previewVideo?.assetKind==="image"&&previewVideo.assetUrl?<img src={previewVideo.assetUrl} alt={previewVideo.title} className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(previewVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(previewVideo.cropH??1)}%`,left:cropMode?"0":`${-(previewVideo.cropX??0)/(previewVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(previewVideo.cropY??0)/(previewVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(previewVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(previewVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${previewVideo.brightness??1}) contrast(${previewVideo.contrast??1}) saturate(${previewVideo.saturation??1}) sepia(${Math.max(0,previewVideo.temperature??0)/100}) hue-rotate(${previewVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{previewVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
-            {transitionPair&&previewIncoming?.assetUrl&&<div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{opacity:previewIncomingOpacity}}>{previewIncoming.assetKind==="video"?<video ref={transitionPreviewRef} src={previewIncoming.assetUrl} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-cover" style={{width:`${100/(previewIncoming.cropW??1)}%`,height:`${100/(previewIncoming.cropH??1)}%`,left:`${-(previewIncoming.cropX??0)/(previewIncoming.cropW??1)*100}%`,top:`${-(previewIncoming.cropY??0)/(previewIncoming.cropH??1)*100}%`,maxWidth:"none",objectFit:previewIncoming.fit??"cover",transform:transitionOverlayTransform,filter:`brightness(${previewIncoming.brightness??1}) contrast(${previewIncoming.contrast??1}) saturate(${previewIncoming.saturation??1}) sepia(${Math.max(0,previewIncoming.temperature??0)/100}) hue-rotate(${previewIncoming.tint??0}deg) ${previewIncomingEffect} ${transitionOverlayFilter??""}`,clipPath:transitionOverlayClipPath}}/>:<img src={previewIncoming.assetUrl} alt={previewIncoming.title} className="absolute inset-0 h-full w-full object-cover" style={{width:`${100/(previewIncoming.cropW??1)}%`,height:`${100/(previewIncoming.cropH??1)}%`,left:`${-(previewIncoming.cropX??0)/(previewIncoming.cropW??1)*100}%`,top:`${-(previewIncoming.cropY??0)/(previewIncoming.cropH??1)*100}%`,maxWidth:"none",objectFit:previewIncoming.fit??"cover",transform:transitionOverlayTransform,filter:`brightness(${previewIncoming.brightness??1}) contrast(${previewIncoming.contrast??1}) saturate(${previewIncoming.saturation??1}) sepia(${Math.max(0,previewIncoming.temperature??0)/100}) hue-rotate(${previewIncoming.tint??0}deg) ${previewIncomingEffect} ${transitionOverlayFilter??""}`,clipPath:transitionOverlayClipPath}}/>}</div>}
+            {previewVideo?.assetKind==="video"&&previewVideo.assetUrl?<video ref={previewRef} src={previewVideo.previewAssetUrl??previewVideo.assetUrl} playsInline muted className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(previewVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(previewVideo.cropH??1)}%`,left:cropMode?"0":`${-(previewVideo.cropX??0)/(previewVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(previewVideo.cropY??0)/(previewVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(previewVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(previewVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${previewVideo.brightness??1}) contrast(${previewVideo.contrast??1}) saturate(${previewVideo.saturation??1}) sepia(${Math.max(0,previewVideo.temperature??0)/100}) hue-rotate(${previewVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:previewVideo?.assetKind==="image"&&previewVideo.assetUrl?<img src={previewVideo.previewAssetUrl??previewVideo.assetUrl} alt={previewVideo.title} className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(previewVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(previewVideo.cropH??1)}%`,left:cropMode?"0":`${-(previewVideo.cropX??0)/(previewVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(previewVideo.cropY??0)/(previewVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(previewVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(previewVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${previewVideo.brightness??1}) contrast(${previewVideo.contrast??1}) saturate(${previewVideo.saturation??1}) sepia(${Math.max(0,previewVideo.temperature??0)/100}) hue-rotate(${previewVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{previewVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
+            {transitionPair&&previewIncoming?.assetUrl&&<div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{opacity:previewIncomingOpacity}}>{previewIncoming.assetKind==="video"?<video ref={transitionPreviewRef} src={previewIncoming.previewAssetUrl??previewIncoming.assetUrl} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-cover" style={{width:`${100/(previewIncoming.cropW??1)}%`,height:`${100/(previewIncoming.cropH??1)}%`,left:`${-(previewIncoming.cropX??0)/(previewIncoming.cropW??1)*100}%`,top:`${-(previewIncoming.cropY??0)/(previewIncoming.cropH??1)*100}%`,maxWidth:"none",objectFit:previewIncoming.fit??"cover",transform:transitionOverlayTransform,filter:`brightness(${previewIncoming.brightness??1}) contrast(${previewIncoming.contrast??1}) saturate(${previewIncoming.saturation??1}) sepia(${Math.max(0,previewIncoming.temperature??0)/100}) hue-rotate(${previewIncoming.tint??0}deg) ${previewIncomingEffect} ${transitionOverlayFilter??""}`,clipPath:transitionOverlayClipPath}}/>:<img src={previewIncoming.previewAssetUrl??previewIncoming.assetUrl} alt={previewIncoming.title} className="absolute inset-0 h-full w-full object-cover" style={{width:`${100/(previewIncoming.cropW??1)}%`,height:`${100/(previewIncoming.cropH??1)}%`,left:`${-(previewIncoming.cropX??0)/(previewIncoming.cropW??1)*100}%`,top:`${-(previewIncoming.cropY??0)/(previewIncoming.cropH??1)*100}%`,maxWidth:"none",objectFit:previewIncoming.fit??"cover",transform:transitionOverlayTransform,filter:`brightness(${previewIncoming.brightness??1}) contrast(${previewIncoming.contrast??1}) saturate(${previewIncoming.saturation??1}) sepia(${Math.max(0,previewIncoming.temperature??0)/100}) hue-rotate(${previewIncoming.tint??0}deg) ${previewIncomingEffect} ${transitionOverlayFilter??""}`,clipPath:transitionOverlayClipPath}}/>}</div>}
             {transitionPair?.kind==="flash"&&<div className="pointer-events-none absolute inset-0 z-[6] bg-white" style={{opacity:Math.max(0,1-Math.abs(transitionProgress-.5)*2)*.34}}/>}
             {motionVectors.length>0&&activeVideo&&(activeVideo.id===selectedId||(selected?.track==="motion"&&selected.sourceClipId===activeVideo.id))&&<svg viewBox="0 0 160 90" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-[7] h-full w-full" aria-label="AI motion vector overlay">{motionVectors.filter(vector=>vector.confidence>=0.02).map((vector,index)=>{const strength=Math.max(.15,Math.min(1,(selected?.aiStrength??.8)*vector.confidence));const dx=vector.dx*(selected?.aiStrength??.8)*2;const dy=vector.dy*(selected?.aiStrength??.8)*2;return <g key={index} opacity={strength}><circle cx={vector.x} cy={vector.y} r="1.1" fill="#67e8f9"/><path d={"M "+vector.x+" "+vector.y+" l "+dx+" "+dy} stroke="#a78bfa" strokeWidth=".7" strokeLinecap="round"/><path d={"M "+(vector.x+dx)+" "+(vector.y+dy)+" l "+(-dx*.22-dy*.22)+" "+(-dy*.22+dx*.22)+" M "+(vector.x+dx)+" "+(vector.y+dy)+" l "+(-dx*.22+dy*.22)+" "+(-dy*.22-dx*.22)} stroke="#a78bfa" strokeWidth=".7"/></g>})}</svg>}
             {cropMode&&activeVideo&&selectedId===activeVideo.id&&<div className="nx-crop-box" style={{left:`${(activeVideo.cropX??0)*100}%`,top:`${(activeVideo.cropY??0)*100}%`,width:`${(activeVideo.cropW??1)*100}%`,height:`${(activeVideo.cropH??1)*100}%`}}>{["n","s","e","w","nw","ne","sw","se","move"].map(edge=><button key={edge} type="button" aria-label={edge==="move"?"Move crop area":`Adjust crop ${edge}`} data-edge={edge} className="nx-crop-handle" style={edge==="move"?{left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:28,height:28,background:"#0891b2"}:{}} onPointerDown={(event)=>beginCropDrag(event,edge)} />)}</div>}
@@ -2169,10 +2223,10 @@ function EditsMiniApp() {
           <div className="nx-panel">
             {!selected&&<p className="rounded-md border border-white/10 bg-white/[0.04] p-2 text-[10px] text-slate-300">Select a clip or import media.</p>}
             {adjustTab==="transform"&&<><div className="nx-controls-2">{(["scale","rotation"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="scale"?"Scale":"Rotation"}</span><b>{key==="scale"?(selected?.scale??1).toFixed(2)+"×":(selected?.rotation??0)+"°"}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min={key==="scale"?.5:-180} max={key==="scale"?2:180} step={key==="scale"?.01:1} value={selected?.[key]??(key==="scale"?1:0)} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div>
-              <div className="flex flex-wrap items-center gap-2"><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("scale")}>＋ Scale keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("rotation")}>＋ Rotation keyframe</button><span className="text-[9px] text-slate-500">{selected?.keyframes?.length??0} keys</span></div>
+              <div className="flex flex-wrap items-center gap-2"><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("scale")}>＋ Scale keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("rotation")}>＋ Rotation keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransitionKeyframe(0)}>＋ Transition start</button><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransitionKeyframe(1)}>＋ Transition end</button><span className="text-[9px] text-slate-500">{selected?.keyframes?.length??0} keys</span></div>
               <div className="nx-controls-2"><label className="text-[10px] text-slate-400">Motion Keyframe<select disabled={!selected||selected.track!=="video"} value={selected?.motion??"none"} onChange={e=>selected&&updateClip(selected.id,{motion:e.target.value as Clip["motion"]})}><option value="none">None</option><option value="zoom-in">Zoom In</option><option value="zoom-out">Zoom Out</option><option value="rotate">Rotate</option></select></label><label className="text-[10px] text-slate-400">Transition to next clip<select disabled={!selected||selected.track!=="video"} value={selected?.transition??"none"} onChange={e=>selected&&updateClip(selected.id,{transition:e.target.value as Clip["transition"]})}><option value="none">Hard cut</option><option value="fade">Cross dissolve</option><option value="flash">Flash burst</option><option value="wipe">Directional wipe</option><option value="slide">Slide push</option><option value="zoom">Zoom through</option><option value="blur">Motion blur</option></select></label></div>
               <label className="block text-[10px] text-slate-400"><span className="nx-control-label"><span>Transition duration</span><b>{(selected?.transitionDuration??.45).toFixed(2)}s</b></span><input disabled={!selected||selected.track!=="video"} type="range" min=".16" max="1.5" step=".05" value={selected?.transitionDuration??.45} onChange={e=>selected&&updateClip(selected.id,{transitionDuration:Number(e.target.value)})}/></label>
-              <button className="nx-hbtn w-full !h-8" disabled={!selected||selected.track!=="video"||clips.filter(clip=>clip.track==="video"&&clip.assetUrl).length<2} onClick={applyTransitionToAllCuts}>Apply selected transition to all cuts</button></>}
+              <div className="flex flex-wrap gap-2"><button className="nx-hbtn flex-1 !h-8" disabled={!selected||selected.track!=="video"||clips.filter(clip=>clip.track==="video"&&clip.assetUrl).length<2} onClick={applyTransitionToAllCuts}>Apply selected transition to all cuts</button><button className="nx-hbtn !h-8" disabled={!selected||selected.track!=="video"||selected.assetKind!=="video"||!selected.assetKey||!!selected.previewAssetKey||proxyBusy} onClick={()=>void generatePreviewProxy()}>{proxyBusy?"Building proxy…":selected?.previewAssetKey?"Proxy cached":"Build 480p proxy"}</button></div></>}
             {adjustTab==="motion"&&<div className="grid gap-2">
               <div className="flex items-center justify-between rounded-lg border border-violet-400/30 bg-violet-500/10 p-2"><div><b className="text-[10px] text-violet-100">AI Motion Vector Analysis</b><p className="text-[9px] text-slate-400">{motionAnalyzedAt?("Last analysis · "+motionAnalyzedAt):"Analyse a video to calculate movement vectors."}</p></div><button className="nx-hbtn" disabled={aiBusy||!selected||selected.track!=="video"} onClick={()=>void analyzeMotion()}>Reanalyse</button></div>
               <label><span className="nx-control-label"><span>Vector density</span><b>{selected?.motionDensity??8} × {Math.max(3,Math.round((selected?.motionDensity??8)*.62))}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="4" max="12" step="1" value={selected?.motionDensity??8} onChange={e=>selected&&updateClip(selected.id,{motionDensity:Number(e.target.value)})}/></label>
@@ -2185,7 +2239,7 @@ function EditsMiniApp() {
             {adjustTab==="color"&&<div className="grid gap-2"><div className="nx-controls-2">{([{key:"brightness",label:"Brightness"},{key:"contrast",label:"Contrast"},{key:"saturation",label:"Saturation"}] as const).map(({key,label})=><label key={key}><span className="nx-control-label"><span>{label}</span><b>{Math.round((selected?.[key]??1)*100)}%</b></span><input disabled={!selected||!(selected.track==="video"||selected.track==="adjustment")} type="range" min="0" max="2" step=".01" value={selected?.[key]??1} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><div className="nx-controls-2"><label><span className="nx-control-label"><span>Temperature</span><b>{selected?.temperature??0}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="0" max="100" value={selected?.temperature??0} onChange={e=>selected&&updateClip(selected.id,{temperature:Number(e.target.value)})}/></label><label><span className="nx-control-label"><span>Tint</span><b>{selected?.tint??0}°</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="-45" max="45" value={selected?.tint??0} onChange={e=>selected&&updateClip(selected.id,{tint:Number(e.target.value)})}/></label></div></div>}
             {adjustTab==="mask"&&<div className="grid gap-2"><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Mask Shape<select disabled={!selected||selected.track!=="video"} value={selected?.mask??"none"} onChange={e=>selected&&updateClip(selected.id,{mask:e.target.value as Clip["mask"]})}><option value="none">None</option><option value="circle">Circle</option><option value="oval">Oval / Portrait</option><option value="diamond">Diamond</option><option value="rounded">Rounded</option><option value="star">Star</option><option value="heart">Heart</option></select></label></div><div className="flex flex-wrap gap-1">{(["none","circle","oval","diamond","star","heart"] as const).map(mask=><button key={mask} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{mask})}>{mask}</button>)}</div></div>}
             {adjustTab==="caption"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Caption text<textarea rows={2} value={selected?.track==="caption"?(selected.text??captionText):captionText} onChange={e=>{setCaptionText(e.target.value);if(selected?.track==="caption")updateClip(selected.id,{text:e.target.value,title:e.target.value})}}/></label><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Text size<input type="range" min="18" max="64" value={selected?.captionSize??42} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionSize:Number(e.target.value)})}/></label><label className="text-[10px] text-slate-400">Text color<input type="color" className="block h-8 w-full" value={selected?.captionColor??"#ffffff"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionColor:e.target.value})}/></label></div><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Position<select value={selected?.captionPosition??"bottom"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionPosition:e.target.value as Clip["captionPosition"]})}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label><label className="flex items-center gap-2 text-[10px] text-slate-300"><input type="checkbox" checked={selected?.captionBackground!==false} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionBackground:e.target.checked})}/>Background plate</label></div><button className="nx-hbtn w-fit" onClick={addCaption}><Captions className="h-3.5 w-3.5"/>Add caption to timeline</button></div>}
-            {adjustTab==="audio"&&<div className="grid gap-2">{selected?.track!=="audio"&&<div className="rounded-lg border border-white/10 bg-white/[0.04] p-3"><p className="mb-2 text-[10px] text-slate-300">Import an audio track to enable volume and fade controls.</p><button className="nx-hbtn" onClick={()=>audioRef.current?.click()}><AudioLines className="h-3.5 w-3.5"/>Import audio</button></div>}<div className="nx-controls-2"><label><span className="nx-control-label"><span>Volume</span><b>{Math.round((selected?.volume??.85)*100)}%</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="1" step=".01" value={selected?.volume??.85} onChange={e=>selected&&updateClip(selected.id,{volume:Number(e.target.value)})}/></label></div><div className="nx-controls-2">{(["fadeIn","fadeOut"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="fadeIn"?"Fade in":"Fade out"}</span><b>{(selected?.[key]??0).toFixed(1)}s</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="5" step=".1" value={selected?.[key]??0} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><p className="text-[10px] text-slate-400">{selected?.track==="audio"?"Volume and fade envelopes are applied during export.":"Select an audio clip to edit volume and fade envelopes, or import audio."}</p></div>}
+            {adjustTab==="audio"&&<div className="grid gap-2">{selected?.track!=="audio"&&<div className="rounded-lg border border-white/10 bg-white/[0.04] p-3"><p className="mb-2 text-[10px] text-slate-300">Import an audio track to enable volume automation and fades.</p><button className="nx-hbtn" onClick={()=>audioRef.current?.click()}><AudioLines className="h-3.5 w-3.5"/>Import audio</button></div>}<div className="nx-controls-2"><label><span className="nx-control-label"><span>Base volume</span><b>{Math.round((selected?.volume??.85)*100)}%</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="1" step=".01" value={selected?.volume??.85} onChange={e=>selected&&updateClip(selected.id,{volume:Number(e.target.value)})}/></label></div><div className="flex flex-wrap gap-2"><button className="nx-hbtn" disabled={!selected||selected.track!=="audio"} onClick={addAudioAutomationKeyframe}>＋ Volume keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="audio"} onClick={()=>selected&&updateClip(selected.id,{muted:!selected.muted})}>{selected?.muted?"Unmute track":"Mute track"}</button><button className="nx-hbtn" disabled={!selected||selected.track!=="audio"} onClick={()=>selected&&updateClip(selected.id,{solo:!selected.solo})}>{selected?.solo?"Unsolo track":"Solo track"}</button></div><p className="text-[9px] text-slate-500">{selected?.keyframes?.filter(key=>key.property==="volume").length??0} automation points · set the playhead, adjust volume, add a keyframe.</p><div className="nx-controls-2">{(["fadeIn","fadeOut"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="fadeIn"?"Fade in":"Fade out"}</span><b>{(selected?.[key]??0).toFixed(1)}s</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="5" step=".1" value={selected?.[key]??0} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><p className="text-[10px] text-slate-400">Mute/solo and volume automation are reflected in playback and export.</p></div>}
             {adjustTab==="fx"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Base look<select disabled={!selected||selected.track!=="video"} value={selected?.effect??"none"} onChange={e=>selected&&updateClip(selected.id,{effect:e.target.value as Clip["effect"]})}><option value="none">Original</option><option value="mono">Black & White</option><option value="sepia">Sepia film</option><option value="blur">Soft focus</option><option value="vivid">Vivid</option><option value="glow">Neon glow</option><option value="vintage">Vintage film</option><option value="cool">Arctic cool</option><option value="warm">Golden hour</option><option value="dream">Dream haze</option></select></label><div className="flex flex-wrap gap-1">{(["cinematic","neon","holographic","prism","glow","light-leak","chromatic","film","vignette","grain","vivid","mono","sepia","blur"] as const).map(kind=><button key={kind} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>addAuroraEffect(kind)}>＋ {kind}</button>)}</div><div className="rounded-xl border border-white/10 bg-black/20 p-2"><div className="mb-2 flex items-center justify-between"><b className="text-[10px] tracking-widest text-cyan-200">AURORA EFFECT STACK</b><span className="text-[9px] text-slate-500">{selected?.effects?.length??0} layers</span></div>{(selected?.effects??[]).length===0?<p className="text-[10px] text-slate-500">Add a layer above. Stack order is preserved in preview and render.</p>:(selected?.effects??[]).map((layer,index)=><div key={layer.id} className="mb-2 rounded-lg border border-white/10 p-2 last:mb-0"><div className="flex items-center gap-2"><input aria-label={`Enable ${layer.name}`} type="checkbox" checked={layer.enabled} onChange={e=>updateAuroraEffect(layer.id,{enabled:e.target.checked})}/><b className="min-w-0 flex-1 truncate text-[10px]">{layer.name}</b><button className="nx-hbtn !min-h-7 !px-2" disabled={index===0} onClick={()=>moveAuroraEffect(layer.id,-1)}>↑</button><button className="nx-hbtn !min-h-7 !px-2" disabled={index===(selected?.effects?.length??0)-1} onClick={()=>moveAuroraEffect(layer.id,1)}>↓</button><button className="nx-hbtn !min-h-7 !px-2" onClick={()=>updateClip(selected!.id,{effects:(selected!.effects??[]).filter(item=>item.id!==layer.id)})}>×</button></div><div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[9px] text-slate-400">Intensity <b>{layer.intensity.toFixed(2)}</b><input className="block w-full" type="range" min="0" max="2" step=".01" value={layer.intensity} onChange={e=>updateAuroraEffect(layer.id,{intensity:Number(e.target.value)})}/></label><label className="text-[9px] text-slate-400">Opacity <b>{Math.round(layer.opacity*100)}%</b><input className="block w-full" type="range" min="0" max="1" step=".01" value={layer.opacity} onChange={e=>updateAuroraEffect(layer.id,{opacity:Number(e.target.value)})}/></label></div></div>)}</div></div>}
             {adjustTab==="decorations"&&<div className="grid gap-2"><p className="text-[10px] text-slate-400">Add a sticker to the canvas</p><div className="grid grid-cols-4 gap-2">{["✨","🌟","💫","🔥","❤️","🎉","🌈","⚡","🎄","💎","🎬","👑"].map(symbol=><button key={symbol} className="rounded-xl border border-white/10 bg-white/[0.05] p-3 text-2xl" onClick={()=>addDecoration(symbol)}>{symbol}</button>)}</div><p className="text-[10px] text-slate-500">Stickers are editable text-track layers. Select them to change size, color and position.</p><p className="pt-2 text-[10px] font-bold text-slate-300">Decorative frames</p><div className="grid grid-cols-2 gap-2">{[{label:"No frame",value:"none"},{label:"Neon glow",value:"neon"},{label:"Gold edge",value:"gold"},{label:"Film border",value:"film"},{label:"Polaroid",value:"polaroid"}].map(item=><button key={item.value} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{frame:item.value as Clip["frame"]})}>{item.label}</button>)}</div></div>}
             {adjustTab==="presets"&&<div className="grid gap-2"><p className="text-[10px] text-slate-400">Creative looks</p><div className="grid grid-cols-2 gap-1">{([{label:"Cinematic",patch:{contrast:1.18,saturation:1.08,brightness:.96,effect:"warm" as const}},{label:"Vivid",patch:{contrast:1.12,saturation:1.35,effect:"vivid" as const}},{label:"Noir",patch:{contrast:1.3,saturation:.1,effect:"mono" as const}},{label:"Dreamscape",patch:{brightness:1.08,saturation:1.18,effect:"dream" as const}},{label:"Neon night",patch:{contrast:1.2,saturation:1.3,effect:"glow" as const}},{label:"Vintage 90s",patch:{contrast:1.12,saturation:.82,effect:"vintage" as const}},{label:"Arctic",patch:{contrast:1.08,saturation:1.1,effect:"cool" as const}}]).map(p=><button key={p.label} className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>selected&&updateClip(selected.id,p.patch)}>{p.label}</button>)}</div></div>}
