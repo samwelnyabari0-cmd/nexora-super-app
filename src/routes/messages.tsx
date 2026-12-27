@@ -563,10 +563,13 @@ function Messages() {
 
     if (receivedUndelivered.length > 0) {
       const deliveredTime = new Date().toISOString();
-      await (supabase as any)
+      const { error: inboxReceiptError } = await (supabase as any)
         .from("direct_messages")
         .update({ delivered_at: deliveredTime })
         .in("id", receivedUndelivered);
+      if (inboxReceiptError) {
+        console.error("Inbox delivery receipts could not be saved:", inboxReceiptError);
+      }
     }
 
     const latestByUser = new Map<string, DirectMessage>();
@@ -913,20 +916,27 @@ if (recipient === user.id) {
           if (message.sender_id === recipient && message.recipient_id === user.id) {
             const receiptTime = new Date().toISOString();
             const isVisible = document.visibilityState === "visible";
-            const nextMessage = {
-              ...message,
-              delivered_at: message.delivered_at || receiptTime,
-              seen_at: isVisible ? (message.seen_at || receiptTime) : message.seen_at,
-            };
-            if (!message.delivered_at || (isVisible && !message.seen_at)) {
-              void (supabase as any).from("direct_messages")
+            const needsDeliveredReceipt = !message.delivered_at;
+            const needsSeenReceipt = isVisible && !message.seen_at;
+            let receiptWriteSucceeded = !needsDeliveredReceipt && !needsSeenReceipt;
+            if (needsDeliveredReceipt || needsSeenReceipt) {
+              const { error: receiptError } = await (supabase as any).from("direct_messages")
                 .update({
-                  delivered_at: nextMessage.delivered_at,
-                  ...(isVisible ? { seen_at: nextMessage.seen_at } : {}),
+                  ...(needsDeliveredReceipt ? { delivered_at: receiptTime } : {}),
+                  ...(needsSeenReceipt ? { seen_at: receiptTime } : {}),
                 })
                 .eq("id", message.id)
                 .eq("recipient_id", user.id);
+              receiptWriteSucceeded = !receiptError;
+              if (receiptError) {
+                console.error("Live message receipts could not be saved:", receiptError);
+              }
             }
+            const nextMessage = {
+              ...message,
+              delivered_at: message.delivered_at || (needsDeliveredReceipt && receiptWriteSucceeded ? receiptTime : null),
+              seen_at: message.seen_at || (needsSeenReceipt && receiptWriteSucceeded ? receiptTime : null),
+            };
             setMessages((current) => {
               if (current.some((item) => item.id === message.id)) {
                 return current.map((item) => item.id === message.id
