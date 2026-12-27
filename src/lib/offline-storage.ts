@@ -354,6 +354,15 @@ async function saveCommuteMediaInternal(
   const existing = await listCommutePack();
   const existingItem = existing.find((item) => item.id === input.id);
   const existingBytes = existing.reduce((total, item) => total + item.sizeBytes + item.thumbnailSizeBytes, 0);
+  if (existingItem?.offlineUrl) {
+    const sameStorageObject = input.mediaStorageKey
+      ? existingItem.mediaStorageKey === input.mediaStorageKey
+        && (existingItem.mediaStorageProvider ?? "storage") === (input.mediaStorageProvider ?? "storage")
+      : !existingItem.mediaStorageKey && existingItem.mediaUrl === input.mediaUrl;
+    if (sameStorageObject && await cache.match(existingItem.offlineUrl)) {
+      return { item: existingItem, totalBytes: existingBytes };
+    }
+  }
   const nextCount = existing.length + (existingItem ? 0 : 1);
   if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
   const replaceBytes = (existingItem?.sizeBytes ?? 0) + (existingItem?.thumbnailSizeBytes ?? 0);
