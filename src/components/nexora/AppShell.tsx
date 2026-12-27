@@ -166,7 +166,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         sheet.addEventListener("click", (event) => event.stopPropagation());
         backdrop.addEventListener("click", (event) => {
           if (event.target !== backdrop) return;
-          if (performance.now() - pickerOpenedAt < 180) return;
+          // Android can dispatch the synthesized tap after the overlay is mounted. Keep the
+          // first carry-over click from dismissing the sheet; the explicit close control
+          // remains available immediately.
+          if (performance.now() - pickerOpenedAt < 600) return;
           closePicker();
         });
       }
