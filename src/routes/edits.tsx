@@ -375,7 +375,7 @@ function EditsMiniApp() {
       void queueProjectSnapshot(payload, EDIT_HISTORY_KEY).then(async () => {
         const retainedAssetKeys = new Set<string>();
         const retainSnapshotAssets = (snapshot: EditProjectSnapshot | null | undefined) => {
-          for (const clip of snapshot?.clips ?? []) if (clip.assetKey) retainedAssetKeys.add(clip.assetKey);
+          for (const clip of snapshot?.clips ?? []) { if (clip.assetKey) retainedAssetKeys.add(clip.assetKey); if (clip.previewAssetKey) retainedAssetKeys.add(clip.previewAssetKey); }
         };
         retainSnapshotAssets(history.previous);
         history.undo.forEach(retainSnapshotAssets);
