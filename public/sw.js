@@ -84,16 +84,20 @@ self.addEventListener("fetch", (event) => {
     event.respondWith((async () => {
       try {
         const response = await fetch(request);
-        if (response.ok && url.pathname === APP_ROOT) {
+        if (response.ok) {
+          // Cache each successfully loaded app route. Users often open Creator
+          // Studio from a deep link, so caching only "/" leaves that route with
+          // no offline document fallback after a transient navigation failure.
           const cache = await caches.open(SHELL_CACHE);
-          await cache.put(APP_ROOT, response.clone());
+          await cache.put(request, response.clone());
         }
         return response;
       } catch {
         // The cached root document is the application shell, not cached route data.
         // Let the client router resolve the requested deep link after its JS bundles
         // load; never cache or replay authenticated API responses as route HTML.
-        const shell = await caches.match(APP_ROOT, { cacheName: SHELL_CACHE });
+        const cachedRoute = await caches.match(request, { cacheName: SHELL_CACHE });
+        const shell = cachedRoute || await caches.match(APP_ROOT, { cacheName: SHELL_CACHE });
         if (shell) {
           const headers = new Headers(shell.headers);
           headers.set("X-NEXORA-OFFLINE", "1");
