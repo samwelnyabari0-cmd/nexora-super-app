@@ -37,6 +37,8 @@ type AudioTrack = ReelsAudioTiming & {
   buffer: AudioBuffer;
 };
 
+type MotionKeyframe = { time: number; scale: number; x: number; y: number; rotation: number; opacity: number };
+
 type ExportFile = {
   blob: Blob;
   mimeType: string;
@@ -70,6 +72,19 @@ const transitions: Array<{ id: ReelsTransition; label: string }> = [
   { id: "fade", label: "Fade" },
   { id: "flash", label: "Flash" },
 ];
+const getMotionAt = (time: number, keyframes: MotionKeyframe[], fallback: Omit<MotionKeyframe, "time">) => {
+  if (!keyframes.length) return fallback;
+  const sorted = [...keyframes].sort((a, b) => a.time - b.time);
+  if (time <= sorted[0].time) return sorted[0];
+  if (time >= sorted[sorted.length - 1].time) return sorted[sorted.length - 1];
+  const rightIndex = sorted.findIndex((frame) => frame.time >= time);
+  const left = sorted[rightIndex - 1];
+  const right = sorted[rightIndex];
+  const progress = (time - left.time) / Math.max(0.001, right.time - left.time);
+  const mix = (a: number, b: number) => a + (b - a) * progress;
+  return { time, scale: mix(left.scale, right.scale), x: mix(left.x, right.x), y: mix(left.y, right.y), rotation: mix(left.rotation, right.rotation), opacity: mix(left.opacity, right.opacity) };
+};
+
 const formatTime = (value: number) => {
   if (!Number.isFinite(value)) return "0:00";
   const seconds = Math.max(0, Math.floor(value));
@@ -114,7 +129,7 @@ export default function ReelsEditorWorkspace() {
   const draggingCaptionRef = useRef(false);
 
   const [fileName, setFileName] = useState("");
-  const [activeTab, setActiveTab] = useState<"clips" | "trim" | "adjust" | "caption" | "speed" | "kit">("clips");
+  const [activeTab, setActiveTab] = useState<"clips" | "trim" | "adjust" | "caption" | "speed" | "kit" | "motion" | "fx" | "audio" | "ai">("clips");
   const [panelExpanded, setPanelExpanded] = useState(true);
   const [timelineClips, setTimelineClips] = useState<ReelsTimelineClip[]>([]);
   const [selectedClipId, setSelectedClipId] = useState("");
@@ -144,6 +159,14 @@ export default function ReelsEditorWorkspace() {
   const [blur, setBlur] = useState(0);
   const [transition, setTransition] = useState<ReelsTransition>("fade");
   const [transitionDuration, setTransitionDuration] = useState(0.6);
+  const [motionScale, setMotionScale] = useState(100);
+  const [motionX, setMotionX] = useState(0);
+  const [motionY, setMotionY] = useState(0);
+  const [motionRotation, setMotionRotation] = useState(0);
+  const [motionOpacity, setMotionOpacity] = useState(100);
+  const [motionKeyframes, setMotionKeyframes] = useState<MotionKeyframe[]>([]);
+  const [vignette, setVignette] = useState(0);
+  const [fade, setFade] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportPct, setExportPct] = useState(0);
   const [readyExport, setReadyExport] = useState<ExportFile | null>(null);
@@ -156,6 +179,7 @@ export default function ReelsEditorWorkspace() {
   );
   const filter = getReelsVideoFilter(effectPreset, { brightness, contrast, saturation, blur });
   const previewOpacity = getReelsFrameOpacity(playhead, start, end, transition, transitionDuration);
+  const previewMotion = getMotionAt(playhead, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
 
   const setMessage = useCallback((message: string) => {
     setNotice(message);
@@ -497,10 +521,25 @@ export default function ReelsEditorWorkspace() {
       }
 
       context.save();
-      context.globalAlpha = opacity;
+      context.globalAlpha = opacity * (getMotionAt(time, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity }).opacity / 100);
       context.filter = filter;
-      context.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
+      const motion = getMotionAt(time, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
+      context.translate(width / 2 + (motion.x * width) / 100, height / 2 + (motion.y * height) / 100);
+      context.rotate((motion.rotation * Math.PI) / 180);
+      context.scale(motion.scale / 100, motion.scale / 100);
+      context.drawImage(video, sx, sy, sw, sh, -width / 2, -height / 2, width, height);
       context.restore();
+      if (vignette > 0) {
+        const gradient = context.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.18, width / 2, height / 2, Math.max(width, height) * 0.72);
+        gradient.addColorStop(0, "rgba(0,0,0,0)");
+        gradient.addColorStop(1, "rgba(0,0,0," + (vignette / 100 * 0.82) + ")");
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, width, height);
+      }
+      if (fade > 0) {
+        context.fillStyle = "rgba(255,255,255," + (fade / 100 * 0.35) + ")";
+        context.fillRect(0, 0, width, height);
+      }
 
       if (!caption.trim()) return;
       const scaledFont = fontSize * (width / 360);
@@ -539,6 +578,14 @@ export default function ReelsEditorWorkspace() {
       start,
       transition,
       transitionDuration,
+      motionKeyframes,
+      motionScale,
+      motionX,
+      motionY,
+      motionRotation,
+      motionOpacity,
+      vignette,
+      fade,
     ],
   );
 
@@ -888,8 +935,9 @@ export default function ReelsEditorWorkspace() {
   const saveDraft = () => {
     try {
       localStorage.setItem("nexora_reels_editor_draft", JSON.stringify({
-        version: 1, fileName, start, end, ratio, speed, caption, captionPos, fontSize, captionColor, bold,
+        version: 2, fileName, start, end, ratio, speed, caption, captionPos, fontSize, captionColor, bold,
         muted, volume, effectPreset, brightness, contrast, saturation, blur, transition, transitionDuration,
+        motionScale, motionX, motionY, motionRotation, motionOpacity, motionKeyframes, vignette, fade,
         savedAt: new Date().toISOString(),
       }));
       setMessage("Edit settings saved on this device. Re-import the source video to resume.");
@@ -1003,13 +1051,14 @@ export default function ReelsEditorWorkspace() {
             playsInline
             preload="metadata"
             className="h-full w-full object-cover"
-            style={{ filter, opacity: previewOpacity, backgroundColor: transition === "flash" ? "#fff" : "#000" }}
+            style={{ filter, opacity: previewOpacity * (previewMotion.opacity / 100), transform: `translate(${previewMotion.x}%, ${previewMotion.y}%) scale(${previewMotion.scale / 100}) rotate(${previewMotion.rotation}deg)`, transformOrigin: "center center", backgroundColor: transition === "flash" ? "#fff" : "#000" }}
             onLoadedMetadata={onMetadata}
             onTimeUpdate={onTime}
             onPlay={() => setPlaying(true)}
             onPause={() => { setPlaying(false); stopTrackAudio(); }}
             onClick={() => void togglePlay()}
           />
+          {(vignette > 0 || fade > 0) && <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${vignette / 100 * 0.82}) 100%), rgba(255,255,255,${fade / 100 * 0.35})` }} />}
           {safeZone && <div className="pointer-events-none absolute inset-[10%] z-10 border border-dashed border-white/40"><span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold tracking-[.18em] text-white/60">SAFE ZONE</span></div>}
           {caption && (
             <div
@@ -1375,12 +1424,36 @@ export default function ReelsEditorWorkspace() {
           <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">QUICK LOOKS</div>
           <div className="flex flex-wrap gap-2">{(["clean", "editorial", "punchy"] as const).map((kit) => <button key={kit} onClick={() => applyKit(kit)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-white/75">{kit}</button>)}</div>
         </div>
+        <div hidden={activeTab !== "motion"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-2">
+          <div className="flex items-center justify-between text-[10px] font-bold text-cyan-100"><span>MOTION & KEYFRAMES</span><span className="text-white/45">{motionKeyframes.length} keys</span></div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+            {([["Scale", motionScale, setMotionScale, 50, 200, "%"], ["X position", motionX, setMotionX, -40, 40, "%"], ["Y position", motionY, setMotionY, -40, 40, "%"], ["Rotation", motionRotation, setMotionRotation, -180, 180, "°"], ["Opacity", motionOpacity, setMotionOpacity, 0, 100, "%"]] as const).map(([label, value, setter, min, max, unit]) => <label key={label} className="grid gap-1 text-[9px] text-white/55">{label} · {value}{unit}<input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => { setter(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" /></label>)}
+          </div>
+          <div className="flex items-center gap-2"><button onClick={() => { setMotionKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity }].sort((a,b) => a.time-b.time)); setReadyExport(null); setMessage("Motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-3 py-1.5 text-[10px] font-bold text-slate-950 disabled:opacity-40">＋ Keyframe at playhead</button><button onClick={() => { setMotionKeyframes([]); setReadyExport(null); }} disabled={!motionKeyframes.length} className="rounded-md border border-white/10 px-3 py-1.5 text-[10px] text-white/70 disabled:opacity-40">Clear keys</button></div>
+          <p className="text-[9px] text-white/40">Set different values at different timecodes. The editor interpolates scale, position, rotation and opacity between keyframes in preview and export.</p>
+        </div>
+        <div hidden={activeTab !== "fx"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
+          <div className="text-[10px] font-bold text-cyan-100">FINISHING FX</div>
+          <label className="grid gap-1 text-[10px] text-white/55">Vignette · {vignette}%<input aria-label="Vignette" type="range" min="0" max="100" value={vignette} onChange={(event) => { setVignette(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
+          <label className="grid gap-1 text-[10px] text-white/55">Fade / lifted whites · {fade}%<input aria-label="Fade" type="range" min="0" max="100" value={fade} onChange={(event) => { setFade(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
+          <p className="text-[9px] text-white/40">These effects are applied to both the live preview and rendered export.</p>
+        </div>
+        <div hidden={activeTab !== "audio"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
+          <div className="flex items-center justify-between"><span className="text-[10px] font-bold text-cyan-100">AUDIO LAYERS · {audioTracks.length}/4</span><button onClick={() => audioFilesRef.current?.click()} disabled={!duration || audioLoading || exporting || audioTracks.length >= 4} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1.5 text-[10px] font-bold text-cyan-100 disabled:opacity-40">{audioLoading ? "Loading…" : "+ Add audio"}</button></div>
+          <div className="flex min-h-0 gap-2 overflow-x-auto">{audioTracks.map((track) => <div key={track.id} className="flex w-[min(70vw,240px)] shrink-0 items-center gap-2 rounded-md bg-white/5 p-2"><span className="min-w-0 flex-1 truncate text-[9px]">{track.name}</span><input aria-label={track.name + " gain"} type="range" min="0" max="2" step=".05" value={track.gain} onChange={(event) => updateAudioTrack(track.id, { gain: Number(event.target.value) })} className="w-16 accent-cyan-300" /><button onClick={() => removeAudioTrack(track.id)} aria-label={"Remove " + track.name} className="text-rose-300"><Trash2 size={13}/></button></div>)}</div>
+          {!audioTracks.length && <p className="text-[9px] text-white/40">Add music, voice or sound-effect tracks. Trim and fade each layer in Adjust.</p>}
+        </div>
+        <div hidden={activeTab !== "ai"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
+          <div className="text-[10px] font-bold text-cyan-100">AI CREATOR TOOLS</div>
+          <div className="grid grid-cols-3 gap-2">{["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] p-2 text-center"><div className="text-base opacity-60">✧</div><div className="text-[9px] font-semibold text-white/55">{label}</div><div className="mt-1 text-[8px] text-amber-200/70">AI service needed</div></div>)}</div>
+          <p className="text-[9px] text-white/40">These tools are shown as integration targets, not active effects. They will only be enabled when the corresponding on-device or server AI processing is connected.</p>
+        </div>
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
       </section>
       <nav aria-label="Reels editing tools" className="flex h-[44px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t border-white/10 bg-[#0b0b0f] px-0.5 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
-          ["clips", "🎞️", "Clips"], ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["kit", "📦", "Kit"],
+          ["clips", "🎞️", "Clips"], ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["motion", "◇", "Motion"], ["fx", "✧", "FX"], ["audio", "♫", "Audio"], ["kit", "📦", "Kit"], ["ai", "✦", "AI"],
         ] as const).map(([id, icon, label]) => <button key={id} onClick={() => { setActiveTab(id); setPanelExpanded(true); }} aria-pressed={activeTab === id} className={"flex min-w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 text-[9px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-sm leading-none">{icon}</span>{label}</button>)}
       </nav>
     </main>
