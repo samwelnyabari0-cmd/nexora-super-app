@@ -472,6 +472,40 @@ export async function resumeCommuteDownload(id: string): Promise<{ item: Commute
   return saveCommuteMedia(input);
 }
 
+let interruptedResumePromise: Promise<void> | null = null;
+
+export async function resumeInterruptedCommuteDownloads(): Promise<void> {
+  if (typeof navigator === "undefined" || !navigator.onLine || interruptedResumePromise) return;
+  const task = (async () => {
+    const jobs = await listResumableDownloadJobs();
+    for (const job of jobs) {
+      if (job.status !== "paused" || job.pauseReason === "user") continue;
+      if (!navigator.onLine) break;
+      await resumeCommuteDownload(job.id).catch(() => undefined);
+    }
+  })();
+  interruptedResumePromise = task;
+  try {
+    await task;
+  } finally {
+    if (interruptedResumePromise === task) interruptedResumePromise = null;
+  }
+}
+
+if (typeof window !== "undefined") {
+  let recoveryTimer: number | undefined;
+  const scheduleRecovery = () => {
+    void resumeInterruptedCommuteDownloads();
+    if (recoveryTimer !== undefined) window.clearTimeout(recoveryTimer);
+    recoveryTimer = window.setTimeout(() => {
+      recoveryTimer = undefined;
+      void resumeInterruptedCommuteDownloads();
+    }, 31_000);
+  };
+  window.addEventListener("online", scheduleRecovery);
+  window.setTimeout(() => void resumeInterruptedCommuteDownloads(), 31_000);
+}
+
 export async function listCommutePack(): Promise<CommuteMediaItem[]> {
   const db = await openOfflineDB();
   try {
