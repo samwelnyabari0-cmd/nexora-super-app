@@ -205,8 +205,11 @@ export async function downloadResumableBlob(
   id: string,
   url: string,
   metadata: Record<string, unknown>,
+  maxBytes = MAX_RESUMABLE_DOWNLOAD_BYTES,
 ): Promise<{ blob: Blob; sha256: string; contentType: string }> {
   cancelled.delete(id);
+  const byteLimit = Math.min(MAX_RESUMABLE_DOWNLOAD_BYTES, Math.max(0, maxBytes));
+  if (!byteLimit) throw new Error("There is no remaining Commute Pack space for this download.");
   const previous = await readJob(id);
   let job: ResumableDownloadJob = previous ?? {
     id, url, metadata, status: "queued", bytesDownloaded: 0, totalBytes: null,
@@ -231,6 +234,12 @@ export async function downloadResumableBlob(
     chunks = [];
     offset = 0;
     job = { ...job, bytesDownloaded: 0, totalBytes: null, sha256: undefined, etag: undefined, lastModified: undefined };
+  }
+  if (offset > byteLimit) {
+    await clearChunks(id);
+    chunks = [];
+    offset = 0;
+    job = { ...job, bytesDownloaded: 0, etag: undefined, lastModified: undefined, sha256: undefined };
   }
   if (offset !== job.bytesDownloaded) {
     await clearChunks(id);
@@ -285,7 +294,7 @@ export async function downloadResumableBlob(
     const lastModified = response.headers.get("last-modified") || undefined;
     if (!offset) job = { ...job, etag, lastModified };
     job = { ...job, contentType: response.headers.get("content-type") || job.contentType };
-    if (job.totalBytes !== null && job.totalBytes > MAX_RESUMABLE_DOWNLOAD_BYTES) throw new Error("This file is larger than the 60 MB offline item limit.");
+    if (job.totalBytes !== null && job.totalBytes > byteLimit) throw new Error("This download would exceed the remaining Commute Pack storage limit.");
 
     const reader = response.body?.getReader();
     if (!reader) throw new Error("This browser cannot stream this download safely. Try again in a supported browser.");
@@ -300,7 +309,7 @@ export async function downloadResumableBlob(
       safeBytes.set(result.value);
       const part = new Blob([safeBytes.buffer], { type: job.contentType });
       downloaded += part.size;
-      if (downloaded > MAX_RESUMABLE_DOWNLOAD_BYTES) throw new Error("This file is larger than the 60 MB offline item limit.");
+      if (downloaded > byteLimit) throw new Error("This download would exceed the remaining Commute Pack storage limit.");
       job = { ...job, bytesDownloaded: downloaded, totalBytes: job.totalBytes, updatedAt: Date.now() };
       await persistChunk(job, index++, part);
       emitUpdate();
