@@ -183,7 +183,7 @@ export default function ReelsEditorWorkspace() {
   const startTrackAudio = useCallback(
     async (timelineStart: number, timelineEnd: number, destination?: AudioNode) => {
       stopTrackAudio();
-      if (!audioTracks.length) return;
+      if (!audioTracksRef.current.length) return;
       const context = getAudioContext();
       if (!context) throw new Error("This browser cannot mix imported audio tracks.");
       await context.resume();
@@ -342,6 +342,7 @@ export default function ReelsEditorWorkspace() {
       const lines = caption.split(/\r?\n/).slice(0, 8);
       const lineHeight = scaledFont * 1.2;
       context.save();
+      context.globalAlpha = opacity;
       context.font = (bold ? "700 " : "500 ") + scaledFont + "px system-ui, sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
@@ -381,9 +382,9 @@ export default function ReelsEditorWorkspace() {
   }, [drawFrameAt, playhead]);
 
   useEffect(() => {
-    if (videoRef.current) {
+    if (videoRef.current && !videoAudioSourceRef.current) {
       videoRef.current.volume = volume;
-      videoRef.current.muted = false;
+      videoRef.current.muted = muted;
     }
     if (videoMonitorGainRef.current) {
       videoMonitorGainRef.current.gain.value = muted ? 0 : volume;
@@ -583,7 +584,6 @@ export default function ReelsEditorWorkspace() {
         exportVideoGain.gain.value = muted ? 0 : volume;
         videoAudioSourceRef.current.connect(exportVideoGain);
         exportVideoGain.connect(audioDestination);
-        await startTrackAudio(start, end, audioDestination);
         audioTracksForExport = audioDestination.stream.getAudioTracks();
       } else if (audioTracks.length) {
         throw new Error("This browser cannot mix your imported audio layers.");
@@ -647,7 +647,22 @@ export default function ReelsEditorWorkspace() {
       video.pause();
       video.currentTime = start;
       await waitForSeek(video, start);
+      if (aborted) {
+        cleanup();
+        void restoreVideoAfterExport(video, previousTime);
+        setExporting(false);
+        cancelExportRef.current = null;
+        return;
+      }
       drawFrameAt(start, maxEdge);
+      if (audioDestination) await startTrackAudio(start, end, audioDestination);
+      if (aborted) {
+        cleanup();
+        void restoreVideoAfterExport(video, previousTime);
+        setExporting(false);
+        cancelExportRef.current = null;
+        return;
+      }
       exportRecorder.start(1000);
       await video.play();
       const tick = () => {
@@ -813,6 +828,7 @@ export default function ReelsEditorWorkspace() {
                 fontWeight: bold ? 800 : 500,
                 color: captionColor,
                 textShadow: "0 2px 8px #000",
+                opacity: previewOpacity,
                 touchAction: "none",
               }}
             >
