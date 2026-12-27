@@ -77,7 +77,6 @@ const mocks = vi.hoisted(() => ({
   getBlob: vi.fn(),
   getReady: vi.fn(),
   update: vi.fn(),
-  remove: vi.fn(),
   events: [] as string[],
 }));
 
