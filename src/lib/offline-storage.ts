@@ -293,9 +293,9 @@ async function saveCommuteMediaInternal(
     const freshThumbnailUrl = await resolvePostMediaAsset({
       postId: input.id,
       asset: "thumbnail",
-      value: input.thumbnailUrl,
+      value: input.thumbnailUrl ?? null,
       provider: input.thumbnailStorageProvider,
-      storageKey: input.thumbnailStorageKey,
+      storageKey: input.thumbnailStorageKey ?? null,
       expiresIn: 3600,
     });
     if (freshThumbnailUrl) input = { ...input, thumbnailUrl: freshThumbnailUrl };
@@ -333,7 +333,7 @@ async function saveCommuteMediaInternal(
       asset: "media",
       value: input.mediaUrl,
       provider: input.mediaStorageProvider,
-      storageKey: input.mediaStorageKey,
+      storageKey: input.mediaStorageKey ?? null,
       expiresIn: 3600,
     });
     if (!freshUrl || freshUrl === input.mediaUrl) throw reason;
