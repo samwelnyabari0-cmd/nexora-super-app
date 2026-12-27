@@ -897,6 +897,22 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const applyTransitionToAllCuts = () => {
+    const ordered = clips.filter((clip) => clip.track === "video" && clip.assetUrl).sort((a, b) => a.start - b.start);
+    if (ordered.length < 2) {
+      toast.info("Add at least two video or photo clips to create transitions.");
+      return;
+    }
+    const outgoingIds = new Set(ordered.slice(0, -1).map((clip) => clip.id));
+    const kind = selected?.track === "video" ? (selected.transition ?? "none") : "fade";
+    const duration = selected?.track === "video" ? (selected.transitionDuration ?? 0.45) : 0.45;
+    const next = clips.map((clip) => outgoingIds.has(clip.id)
+      ? { ...clip, transition: kind, transitionDuration: duration }
+      : clip);
+    setClips(next);
+    persist(next);
+    toast.success(kind === "none" ? "Transitions cleared from all cuts." : `${kind} transition applied to ${ordered.length - 1} cuts.`);
+  };
   const applyEditTemplate = (template: EditTemplate) => {
     const media = clips.filter((clip) => clip.track === "video" && clip.assetUrl);
     if (!media.length) {
@@ -2076,7 +2092,9 @@ function EditsMiniApp() {
             {!selected&&<p className="rounded-md border border-white/10 bg-white/[0.04] p-2 text-[10px] text-slate-300">Select a clip or import media.</p>}
             {adjustTab==="transform"&&<><div className="nx-controls-2">{(["scale","rotation"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="scale"?"Scale":"Rotation"}</span><b>{key==="scale"?(selected?.scale??1).toFixed(2)+"×":(selected?.rotation??0)+"°"}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min={key==="scale"?.5:-180} max={key==="scale"?2:180} step={key==="scale"?.01:1} value={selected?.[key]??(key==="scale"?1:0)} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div>
               <div className="flex flex-wrap items-center gap-2"><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("scale")}>＋ Scale keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("rotation")}>＋ Rotation keyframe</button><span className="text-[9px] text-slate-500">{selected?.keyframes?.length??0} keys</span></div>
-              <div className="nx-controls-2"><label className="text-[10px] text-slate-400">Motion Keyframe<select disabled={!selected||selected.track!=="video"} value={selected?.motion??"none"} onChange={e=>selected&&updateClip(selected.id,{motion:e.target.value as Clip["motion"]})}><option value="none">None</option><option value="zoom-in">Zoom In</option><option value="zoom-out">Zoom Out</option><option value="rotate">Rotate</option></select></label><label className="text-[10px] text-slate-400">Clip Transition<select disabled={!selected||selected.track!=="video"} value={selected?.transition??"none"} onChange={e=>selected&&updateClip(selected.id,{transition:e.target.value as Clip["transition"]})}><option value="none">None</option><option value="fade">Cross Dissolve</option><option value="flash">Flash</option></select></label></div></>}
+              <div className="nx-controls-2"><label className="text-[10px] text-slate-400">Motion Keyframe<select disabled={!selected||selected.track!=="video"} value={selected?.motion??"none"} onChange={e=>selected&&updateClip(selected.id,{motion:e.target.value as Clip["motion"]})}><option value="none">None</option><option value="zoom-in">Zoom In</option><option value="zoom-out">Zoom Out</option><option value="rotate">Rotate</option></select></label><label className="text-[10px] text-slate-400">Transition to next clip<select disabled={!selected||selected.track!=="video"} value={selected?.transition??"none"} onChange={e=>selected&&updateClip(selected.id,{transition:e.target.value as Clip["transition"]})}><option value="none">Hard cut</option><option value="fade">Cross dissolve</option><option value="flash">Flash burst</option><option value="wipe">Directional wipe</option><option value="slide">Slide push</option><option value="zoom">Zoom through</option><option value="blur">Motion blur</option></select></label></div>
+              <label className="block text-[10px] text-slate-400"><span className="nx-control-label"><span>Transition duration</span><b>{(selected?.transitionDuration??.45).toFixed(2)}s</b></span><input disabled={!selected||selected.track!=="video"} type="range" min=".16" max="1.5" step=".05" value={selected?.transitionDuration??.45} onChange={e=>selected&&updateClip(selected.id,{transitionDuration:Number(e.target.value)})}/></label>
+              <button className="nx-hbtn w-full !h-8" disabled={!clips.some(clip=>clip.track==="video"&&clip.assetUrl)} onClick={applyTransitionToAllCuts}>Apply selected transition to all cuts</button></>}
             {adjustTab==="motion"&&<div className="grid gap-2">
               <div className="flex items-center justify-between rounded-lg border border-violet-400/30 bg-violet-500/10 p-2"><div><b className="text-[10px] text-violet-100">AI Motion Vector Analysis</b><p className="text-[9px] text-slate-400">{motionAnalyzedAt?("Last analysis · "+motionAnalyzedAt):"Analyse a video to calculate movement vectors."}</p></div><button className="nx-hbtn" disabled={aiBusy||!selected||selected.track!=="video"} onClick={()=>void analyzeMotion()}>Reanalyse</button></div>
               <label><span className="nx-control-label"><span>Vector density</span><b>{selected?.motionDensity??8} × {Math.max(3,Math.round((selected?.motionDensity??8)*.62))}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="4" max="12" step="1" value={selected?.motionDensity??8} onChange={e=>selected&&updateClip(selected.id,{motionDensity:Number(e.target.value)})}/></label>
