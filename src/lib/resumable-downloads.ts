@@ -23,6 +23,11 @@ export const MAX_RESUMABLE_DOWNLOAD_BYTES = 60 * 1024 * 1024;
 const controllers = new Map<string, AbortController>();
 const cancelled = new Set<string>();
 
+export function isResumableDownloadActive(id: string): boolean {
+  return controllers.has(id);
+}
+
+
 function openDownloadDB(): Promise<IDBDatabase> {
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("Persistent downloads are not supported in this browser."));
   return new Promise((resolve, reject) => {
