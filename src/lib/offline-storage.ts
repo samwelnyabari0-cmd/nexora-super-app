@@ -25,6 +25,7 @@ export type CommuteMediaItem = {
   offlineUrl: string;
   offlineThumbnailUrl?: string;
   cacheVersion?: number;
+  pinnedAt?: number;
 };
 
 const DB_NAME = "nexora-offline-db";
@@ -204,6 +205,7 @@ export function isCommuteMediaMimeCompatible(mediaType: CommuteMediaItem["mediaT
 }
 
 const activeCommuteSaves = new Map<string, Promise<{ item: CommuteMediaItem; totalBytes: number }>>();
+let commuteSaveQueue: Promise<void> = Promise.resolve();
 
 export type CommutePackUsage = {
   packBytes: number;
@@ -373,9 +375,10 @@ export function saveCommuteMedia(
 ): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   const existing = activeCommuteSaves.get(input.id);
   if (existing) return existing;
-  const task = saveCommuteMediaInternal(input).finally(() => {
+  const task = commuteSaveQueue.then(() => saveCommuteMediaInternal(input)).finally(() => {
     if (activeCommuteSaves.get(input.id) === task) activeCommuteSaves.delete(input.id);
   });
+  commuteSaveQueue = task.then(() => undefined, () => undefined);
   activeCommuteSaves.set(input.id, task);
   return task;
 }
@@ -389,6 +392,35 @@ export async function listCommutePack(): Promise<CommuteMediaItem[]> {
   } finally {
     db.close();
   }
+}
+
+export function getEvictableCommuteItems(items: CommuteMediaItem[]): CommuteMediaItem[] {
+  return items.filter((item) => !item.pinnedAt);
+}
+
+export async function setCommuteMediaPinned(id: string, pinned: boolean): Promise<void> {
+  const db = await openOfflineDB();
+  try {
+    const tx = db.transaction("commute_pack", "readwrite");
+    const store = tx.objectStore("commute_pack");
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const item = request.result as CommuteMediaItem | undefined;
+      if (item) store.put({ ...item, pinnedAt: pinned ? Date.now() : undefined });
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Could not update the offline pin."));
+    });
+  } finally { db.close(); }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-pack-updated"));
+}
+
+export async function clearUnpinnedCommuteMedia(): Promise<number> {
+  const evictable = getEvictableCommuteItems(await listCommutePack());
+  for (const item of evictable) await removeCommuteMedia(item.id);
+  return evictable.length;
 }
 
 export async function removeCommuteMedia(id: string): Promise<void> {
