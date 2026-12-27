@@ -3,7 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ChangeEvent, type 
 import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft, AudioLines, Camera, Captions, Clapperboard, Cloud, Copy, Crop, Download,
-  Film, FolderOpen, ImagePlus, Lightbulb, Menu, Pause, Play, Plus, Repeat, RotateCcw, Save,
+  Film, FolderOpen, ImagePlus, Lightbulb, Menu, Pause, Play, Plus, Redo2, Repeat, RotateCcw, Save, Undo2,
   Scissors, Settings2, Share2, SkipBack, SkipForward, Sparkles, Sticker, Trash2, WandSparkles, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -35,7 +35,8 @@ type Clip = {
   effects?: AuroraEffectLayer[];
   mask?: "none" | "circle" | "diamond" | "rounded" | "oval" | "star" | "heart";
   motion?: "none" | "zoom-in" | "zoom-out" | "rotate";
-  transition?: "none" | "fade" | "flash";
+  transition?: "none" | "fade" | "flash" | "wipe" | "slide" | "zoom" | "blur";
+  transitionDuration?: number;
   frame?: "none" | "neon" | "gold" | "film" | "polaroid";
   fit?: "cover" | "contain";
   motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number; motionVectors?: MotionVector[]; sourceClipId?: string;
@@ -47,7 +48,7 @@ type EditTemplate = {
   id: string; name: string; category: string; description: string; gradient: string;
   effect: NonNullable<Clip["effect"]>; brightness: number; contrast: number; saturation: number;
   temperature: number; tint: number; motion: NonNullable<Clip["motion"]>;
-  transition: NonNullable<Clip["transition"]>; frame: NonNullable<Clip["frame"]>;
+  transition: NonNullable<Clip["transition"]>; transitionDuration?: number; frame: NonNullable<Clip["frame"]>;
   scale: number; rotation?: number; mask?: Clip["mask"]; fit?: Clip["fit"]; keyframes?: Clip["keyframes"];
   captionLines: string[]; captionColor: string; captionSize: number;
   captionPosition: NonNullable<Clip["captionPosition"]>; captionBackground: boolean;
@@ -56,6 +57,99 @@ type EditTemplate = {
   custom?: boolean;
   createdAt?: string;
 };
+type EditProjectSnapshot = {
+  version: 1;
+  clips: Array<Omit<Clip, "assetUrl" | "thumbnail">>;
+  ratio: string;
+  slides: Slide[];
+  ideas: Array<{ title: string; note: string }>;
+  savedAt: string;
+};
+type EditHistoryCheckpoint = {
+  id: string;
+  label: string;
+  createdAt: string;
+  snapshot: EditProjectSnapshot;
+};
+type EditHistoryStore = {
+  version: 1;
+  undo: EditProjectSnapshot[];
+  redo: EditProjectSnapshot[];
+  checkpoints: EditHistoryCheckpoint[];
+};
+type EditHistoryRuntime = {
+  undo: EditProjectSnapshot[];
+  redo: EditProjectSnapshot[];
+  checkpoints: EditHistoryCheckpoint[];
+  previous: EditProjectSnapshot | null;
+  lastChangeAt: number;
+  applying: boolean;
+};
+
+const MAX_EDIT_UNDO = 14;
+const MAX_EDIT_CHECKPOINTS = 6;
+const EDIT_HISTORY_KEY = "history";
+
+function createEditProjectSnapshot(
+  clips: Clip[],
+  ratio: string,
+  slides: Slide[],
+  ideas: Array<{ title: string; note: string }>,
+): EditProjectSnapshot {
+  return {
+    version: 1,
+    clips: clips.map(({ assetUrl: _assetUrl, thumbnail: _thumbnail, ...clip }) => ({
+      ...clip,
+      keyframes: clip.keyframes?.slice(-120),
+      motionVectors: clip.motionVectors?.slice(-160),
+    })),
+    ratio,
+    slides: slides.map((slide) => ({ ...slide })),
+    ideas: ideas.map((idea) => ({ ...idea })),
+    savedAt: new Date().toISOString(),
+  };
+}
+
+function editSnapshotSignature(snapshot: EditProjectSnapshot): string {
+  return JSON.stringify({
+    clips: snapshot.clips,
+    ratio: snapshot.ratio,
+    slides: snapshot.slides,
+    ideas: snapshot.ideas,
+  });
+}
+
+type VideoTransitionPair = {
+  outgoing: Clip;
+  incoming: Clip;
+  kind: NonNullable<Clip["transition"]>;
+  progress: number;
+};
+
+function getVideoTransitionPair(videoClips: Clip[], time: number): VideoTransitionPair | null {
+  const ordered = [...videoClips]
+    .filter((clip) => clip.track === "video" && clip.assetUrl)
+    .sort((a, b) => a.start - b.start);
+  for (let index = 0; index < ordered.length - 1; index += 1) {
+    const outgoing = ordered[index];
+    const incoming = ordered[index + 1];
+    const kind = outgoing.transition ?? "none";
+    if (kind === "none") continue;
+    const duration = Math.max(0.16, Math.min(1.5, outgoing.transitionDuration ?? 0.45));
+    const outgoingEnd = outgoing.start + outgoing.duration;
+    const overlaps = incoming.start < outgoingEnd;
+    const start = overlaps ? incoming.start : outgoingEnd - duration;
+    const end = overlaps ? Math.min(outgoingEnd, incoming.start + duration) : outgoingEnd;
+    if (end <= start || time < start || time > end) continue;
+    return {
+      outgoing,
+      incoming,
+      kind,
+      progress: Math.max(0, Math.min(1, (time - start) / (end - start))),
+    };
+  }
+  return null;
+}
 
 const STORE = "nexora-edits-mini-v1";
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
@@ -167,8 +261,16 @@ function EditsMiniApp() {
   const [tab, setTab] = useState<"edit" | "templates" | "ideas" | "inspiration" | "camera" | "insights">("edit");
   const [clips, setClips] = useState<Clip[]>(initialClips);
   const projectHydrated = useRef(false);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [historyView, setHistoryView] = useState({ undo: 0, redo: 0, checkpoints: 0, busy: false });
+  const historyRuntime = useRef<EditHistoryRuntime>({
+    undo: [], redo: [], checkpoints: [], previous: null, lastChangeAt: 0, applying: false,
+  });
+  const historyWriteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoCheckpointAt = useRef(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playhead, setPlayhead] = useState(0);
+  const [timelineZoom, setTimelineZoom] = useState(42);
   const [playing, setPlaying] = useState(false);
   const [ratio, setRatio] = useState("9:16");
   const [captionText, setCaptionText] = useState("Your story starts here");
@@ -193,6 +295,7 @@ function EditsMiniApp() {
   const [renderedPreviewUrl, setRenderedPreviewUrl] = useState<string | null>(null);
   const [renderedName, setRenderedName] = useState("nexora-edits-render.webm");
   const [stageBounds, setStageBounds] = useState({ width: 0, height: 0 });
+  const transitionPreviewRef = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (!renderedBlob) { setRenderedPreviewUrl(null); return; } const url = URL.createObjectURL(renderedBlob); setRenderedPreviewUrl(url); return () => URL.revokeObjectURL(url); }, [renderedBlob]);
   const stageRef = useRef<HTMLDivElement>(null);
   const stageFrameRef = useRef<HTMLDivElement>(null);
@@ -248,18 +351,91 @@ function EditsMiniApp() {
   const cameraRecorder = useRef<MediaRecorder | null>(null);
   const cameraChunks = useRef<Blob[]>([]);
   const assets = useRef<Record<string, string>>({});
+  const refreshHistoryView = (busy = false) => {
+    const history = historyRuntime.current;
+    setHistoryView({
+      undo: history.undo.length,
+      redo: history.redo.length,
+      checkpoints: history.checkpoints.length,
+      busy,
+    });
+  };
+  const scheduleHistoryPersistence = () => {
+    if (historyWriteTimer.current !== null) clearTimeout(historyWriteTimer.current);
+    historyWriteTimer.current = setTimeout(() => {
+      historyWriteTimer.current = null;
+      const history = historyRuntime.current;
+      const payload: EditHistoryStore = {
+        version: 1,
+        undo: history.undo.slice(-MAX_EDIT_UNDO),
+        redo: history.redo.slice(-MAX_EDIT_UNDO),
+        checkpoints: history.checkpoints.slice(-MAX_EDIT_CHECKPOINTS),
+      };
+      void queueProjectSnapshot(payload, EDIT_HISTORY_KEY).then(async () => {
+        const retainedAssetKeys = new Set<string>();
+        const retainSnapshotAssets = (snapshot: EditProjectSnapshot | null | undefined) => {
+          for (const clip of snapshot?.clips ?? []) if (clip.assetKey) retainedAssetKeys.add(clip.assetKey);
+        };
+        retainSnapshotAssets(history.previous);
+        history.undo.forEach(retainSnapshotAssets);
+        history.redo.forEach(retainSnapshotAssets);
+        history.checkpoints.forEach((checkpoint) => retainSnapshotAssets(checkpoint.snapshot));
+        const db = await mediaDb();
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const transaction = db.transaction("assets", "readwrite");
+            const store = transaction.objectStore("assets");
+            const request = store.getAllKeys();
+            request.onsuccess = () => {
+              for (const key of request.result) {
+                if (typeof key === "string" && !retainedAssetKeys.has(key)) store.delete(key);
+              }
+            };
+            request.onerror = () => reject(request.error);
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+            transaction.onabort = () => reject(transaction.error ?? new Error("Media cleanup transaction aborted."));
+          });
+        } finally {
+          db.close();
+        }
+      }).catch(() => {
+        toast.info("Undo history or media cleanup could not be refreshed. Your current draft remains saved.");
+      });
+    }, 240);
+  };
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
   const DURATION = getEditorTimelineDuration(clips, 1);
+  const timelineDurationRef = useRef(DURATION);
+  timelineDurationRef.current = DURATION;
   const photoOnly = clips.some((clip) => clip.track === "video" && clip.assetKind === "image" && clip.assetUrl) && !clips.some((clip) => clip.track === "video" && clip.assetKind === "video" && clip.assetUrl);
-  const activeVideo = useMemo(() => clips.find((clip) => clip.track === "video" && playhead >= clip.start && playhead < clip.start + clip.duration && clip.assetUrl), [clips, playhead]);
+  const videoClips = useMemo(() => clips.filter((clip) => clip.track === "video" && clip.assetUrl), [clips]);
+  const activeVideo = useMemo(() => [...videoClips].sort((a, b) => b.start - a.start).find((clip) => playhead >= clip.start && playhead < clip.start + clip.duration), [videoClips, playhead]);
+  const transitionPair = useMemo(() => getVideoTransitionPair(videoClips, playhead), [videoClips, playhead]);
+  const previewVideo = transitionPair?.outgoing ?? activeVideo;
+  const previewIncoming = transitionPair?.incoming;
+  const transitionProgress = transitionPair?.progress ?? 0;
+  const transitionOverlayClipPath = transitionPair?.kind === "wipe"
+    ? `inset(0 ${100 - transitionProgress * 100}% 0 0)`
+    : undefined;
+  const transitionOverlayTransform = transitionPair?.kind === "slide"
+    ? `translateX(${(1 - transitionProgress) * 100}%)`
+    : transitionPair?.kind === "zoom"
+      ? `scale(${1.16 - transitionProgress * .16})`
+      : undefined;
+  const transitionOverlayFilter = transitionPair?.kind === "blur"
+    ? `blur(${(1 - transitionProgress) * 12}px)`
+    : undefined;
   const activeCaption = clips.find((clip) => clip.track === "caption" && playhead >= clip.start && playhead <= clip.start + clip.duration);
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
-  const previewProgress = activeVideo ? Math.max(0, Math.min(1, (playhead - activeVideo.start) / Math.max(0.25, activeVideo.duration))) : 0;
-  const previewMotionScale = activeVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : activeVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
-  const previewKeyframedScale = activeVideo?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "scale"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.scale ?? 1);
-  const previewKeyframedRotation = activeVideo?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "rotation"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.rotation ?? 0);
-  const previewEffect = getClipFilter({ effect: activeVideo?.effect, effects: activeVideo?.effects, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 });
-  const previewMask = activeVideo?.mask === "circle" ? "circle(48%)" : activeVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : activeVideo?.mask === "rounded" ? "inset(4% round 18px)" : activeVideo?.mask === "oval" ? "ellipse(48% 38% at 50% 50%)" : activeVideo?.mask === "star" ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)" : activeVideo?.mask === "heart" ? "polygon(50% 92%,12% 56%,3% 35%,8% 15%,25% 5%,50% 25%,75% 5%,92% 15%,97% 35%,88% 56%)" : "none";
+  const previewProgress = previewVideo ? Math.max(0, Math.min(1, (playhead - previewVideo.start) / Math.max(0.25, previewVideo.duration))) : 0;
+  const previewMotionScale = previewVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : previewVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
+  const previewKeyframedScale = previewVideo?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(previewVideo.keyframes.filter(key => key.property === "scale"), Math.max(0, playhead - previewVideo.start)) : (previewVideo?.scale ?? 1);
+  const previewKeyframedRotation = previewVideo?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(previewVideo.keyframes.filter(key => key.property === "rotation"), Math.max(0, playhead - previewVideo.start)) : (previewVideo?.rotation ?? 0);
+  const previewEffect = getClipFilter({ effect: previewVideo?.effect, effects: previewVideo?.effects, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 });
+  const previewIncomingEffect = previewIncoming ? getClipFilter({ effect: previewIncoming.effect, effects: previewIncoming.effects, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 }) : "none";
+  const previewIncomingOpacity = transitionPair && (transitionPair.kind === "wipe" || transitionPair.kind === "slide" || transitionPair.kind === "zoom") ? 1 : transitionProgress;
+  const previewMask = previewVideo?.mask === "circle" ? "circle(48%)" : previewVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : previewVideo?.mask === "rounded" ? "inset(4% round 18px)" : previewVideo?.mask === "oval" ? "ellipse(48% 38% at 50% 50%)" : previewVideo?.mask === "star" ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)" : previewVideo?.mask === "heart" ? "polygon(50% 92%,12% 56%,3% 35%,8% 15%,25% 5%,50% 25%,75% 5%,92% 15%,97% 35%,88% 56%)" : "none";
 
   useEffect(() => {
     void (async () => {
@@ -295,7 +471,21 @@ function EditsMiniApp() {
         if (parsed.ideas) setIdeas(parsed.ideas);
       }
     } catch { /* keep a clean starter project */ }
-    finally { projectHydrated.current = true; }
+    finally {
+      try {
+        const storedHistory = await readProjectSnapshot<EditHistoryStore>(EDIT_HISTORY_KEY);
+        if (storedHistory?.version === 1) {
+          historyRuntime.current.undo = Array.isArray(storedHistory.undo) ? storedHistory.undo.slice(-MAX_EDIT_UNDO) : [];
+          historyRuntime.current.redo = Array.isArray(storedHistory.redo) ? storedHistory.redo.slice(-MAX_EDIT_UNDO) : [];
+          historyRuntime.current.checkpoints = Array.isArray(storedHistory.checkpoints) ? storedHistory.checkpoints.slice(-MAX_EDIT_CHECKPOINTS) : [];
+          const newestCheckpoint = historyRuntime.current.checkpoints.at(-1);
+          lastAutoCheckpointAt.current = newestCheckpoint ? Date.parse(newestCheckpoint.createdAt) || Date.now() : Date.now();
+        }
+      } catch { /* an empty history store is a valid first-run state */ }
+      projectHydrated.current = true;
+      setHistoryReady(true);
+      refreshHistoryView();
+    }
     })();
   }, []);
 
@@ -322,6 +512,48 @@ function EditsMiniApp() {
   }, [clips, ratio, slides, ideas]);
 
   useEffect(() => {
+    if (!projectHydrated.current || !historyReady) return;
+    const snapshot = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    const history = historyRuntime.current;
+    if (!history.previous) {
+      history.previous = snapshot;
+      return;
+    }
+    const changed = editSnapshotSignature(history.previous) !== editSnapshotSignature(snapshot);
+    if (!changed) {
+      if (history.applying) {
+        history.applying = false;
+        history.previous = snapshot;
+        refreshHistoryView();
+        scheduleHistoryPersistence();
+      }
+      return;
+    }
+    const now = Date.now();
+    if (history.applying) {
+      history.applying = false;
+    } else {
+      if (now - history.lastChangeAt > 650) {
+        history.undo = [...history.undo, history.previous].slice(-MAX_EDIT_UNDO);
+        history.redo = [];
+      }
+      if (!lastAutoCheckpointAt.current || now - lastAutoCheckpointAt.current >= 60_000) {
+        history.checkpoints = [...history.checkpoints, {
+          id: uid(),
+          label: "Auto recovery",
+          createdAt: new Date(now).toISOString(),
+          snapshot: history.previous,
+        }].slice(-MAX_EDIT_CHECKPOINTS);
+        lastAutoCheckpointAt.current = now;
+      }
+    }
+    history.previous = snapshot;
+    history.lastChangeAt = now;
+    refreshHistoryView();
+    scheduleHistoryPersistence();
+  }, [clips, ratio, slides, ideas, historyReady]);
+
+  useEffect(() => {
     const node = stageRef.current;
     if (!node || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => setStageBounds({ width: entry.contentRect.width, height: entry.contentRect.height }));
@@ -330,7 +562,7 @@ function EditsMiniApp() {
   }, []);
 
   useEffect(() => {
-    const move = (event: PointerEvent) => {
+    const applyMove = (event: PointerEvent) => {
       const crop = cropDrag.current;
       if (crop) {
         const dx = (event.clientX - crop.x) / Math.max(1, crop.width);
@@ -355,16 +587,48 @@ function EditsMiniApp() {
       const seeking = timelineSeek.current;
       if (seeking) { const fraction = Math.max(0, Math.min(1, (event.clientX - seeking.left) / Math.max(1, seeking.width))); setPlayhead(fraction * seeking.duration); return; }
       const drag = trimDrag.current; if (!drag) return;
-      const delta = (event.clientX - drag.x) / 560 * DURATION;
+      const delta = (event.clientX - drag.x) / 560 * timelineDurationRef.current;
       setClips((current) => current.map((clip) => {
         if (clip.id !== drag.id) return clip;
         if (drag.edge === "start") { const start = Math.max(0, Math.min(drag.start + drag.duration - 0.25, drag.start + delta)); return { ...clip, start, duration: drag.start + drag.duration - start }; }
-        return { ...clip, duration: Math.max(0.25, Math.min(DURATION - drag.start, drag.duration + delta)) };
+        return { ...clip, duration: Math.max(0.25, Math.min(timelineDurationRef.current - drag.start, drag.duration + delta)) };
       }));
     };
-    const stop = () => { trimDrag.current = null; cropDrag.current = null; timelineDrag.current = null; timelineSeek.current = null; };
-    window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
-    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
+    let pendingEvent: PointerEvent | null = null;
+    let frame = 0;
+    const move = (event: PointerEvent) => {
+      pendingEvent = event;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const latest = pendingEvent;
+        pendingEvent = null;
+        if (latest) applyMove(latest);
+      });
+    };
+    const flush = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
+      const latest = pendingEvent;
+      pendingEvent = null;
+      if (latest) applyMove(latest);
+    };
+    const stop = () => {
+      flush();
+      trimDrag.current = null;
+      cropDrag.current = null;
+      timelineDrag.current = null;
+      timelineSeek.current = null;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
   }, []);
 
   useEffect(() => {
@@ -398,14 +662,28 @@ function EditsMiniApp() {
 
   useEffect(() => {
     const video = previewRef.current;
-    if (!video || !activeVideo?.assetUrl) return;
-    const localTime = Math.max(0, playhead - activeVideo.start);
+    if (!video || !previewVideo?.assetUrl) return;
+    const localTime = Math.max(0, Math.min(previewVideo.duration, playhead - previewVideo.start));
     if (Number.isFinite(video.duration) && Math.abs(video.currentTime - localTime) > 0.45) {
       try { video.currentTime = Math.min(localTime, video.duration || localTime); } catch { /* metadata not ready */ }
     }
     if (playing) void video.play().catch(() => setPlaying(false));
     else video.pause();
-  }, [activeVideo, playhead, playing]);
+  }, [previewVideo, playhead, playing]);
+
+  useEffect(() => {
+    const video = transitionPreviewRef.current;
+    if (!video || !transitionPair || !previewIncoming?.assetUrl || previewIncoming.assetKind !== "video") {
+      video?.pause();
+      return;
+    }
+    const localTime = Math.max(0, Math.min(previewIncoming.duration, playhead - previewIncoming.start));
+    if (Number.isFinite(video.duration) && Math.abs(video.currentTime - localTime) > 0.45) {
+      try { video.currentTime = Math.min(localTime, video.duration || localTime); } catch { /* metadata not ready */ }
+    }
+    if (playing) void video.play().catch(() => undefined);
+    else video.pause();
+  }, [transitionPair, previewIncoming, playhead, playing]);
 
   useEffect(() => {
     const audioClips = clips.filter((clip) => clip.track === "audio" && clip.assetUrl);
@@ -489,6 +767,141 @@ function EditsMiniApp() {
       else toast.info("Draft saved using browser fallback storage; IndexedDB could not be updated.");
     });
   };
+
+  const persistHistoryTargetAsActiveProject = (snapshot: EditProjectSnapshot) => {
+    const activeSnapshot = {
+      version: 3,
+      frameRate: 30,
+      clips: snapshot.clips,
+      ratio: snapshot.ratio,
+      slides: snapshot.slides,
+      ideas: snapshot.ideas,
+      savedAt: new Date().toISOString(),
+    };
+    try { localStorage.setItem(STORE, JSON.stringify(activeSnapshot)); } catch { /* IndexedDB is the primary local store. */ }
+    void queueProjectSnapshot(activeSnapshot).then(() => setSavedAt(new Date().toLocaleTimeString())).catch(() => {
+      toast.error("Restored edit could not be written to local recovery storage.");
+    });
+  };
+
+  const restoreHistorySnapshot = async (snapshot: EditProjectSnapshot) => {
+    const restoredClips = await Promise.all(snapshot.clips.map(async (clip) => {
+      const existingUrl = assets.current[clip.id];
+      if (existingUrl) return { ...clip, assetUrl: existingUrl };
+      if (!clip.assetKey) return { ...clip, assetUrl: undefined };
+      try {
+        const blob = await readMedia(clip.assetKey);
+        if (!blob) return { ...clip, assetUrl: undefined };
+        const url = URL.createObjectURL(blob);
+        assets.current[clip.id] = url;
+        return { ...clip, assetUrl: url };
+      } catch {
+        return { ...clip, assetUrl: undefined };
+      }
+    }));
+    const firstVideo = restoredClips.find((clip) => clip.track === "video");
+    setPlaying(false);
+    setClips(restoredClips);
+    setRatio(snapshot.ratio);
+    setSlides(snapshot.slides.map((slide) => ({ ...slide })));
+    setIdeas(snapshot.ideas.map((idea) => ({ ...idea })));
+    setSelectedId(firstVideo?.id ?? restoredClips[0]?.id ?? null);
+    setPlayhead(firstVideo?.start ?? 0);
+    setCropMode(false);
+    setInspectorOpen(false);
+    persistHistoryTargetAsActiveProject(snapshot);
+  };
+
+  const undoEdit = async () => {
+    const history = historyRuntime.current;
+    if (history.applying || historyView.busy || !history.undo.length) return;
+    const target = history.undo[history.undo.length - 1];
+    const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.undo = history.undo.slice(0, -1);
+    history.redo = [...history.redo, current].slice(-MAX_EDIT_UNDO);
+    history.previous = current;
+    history.applying = true;
+    history.lastChangeAt = Date.now();
+    refreshHistoryView(true);
+    scheduleHistoryPersistence();
+    try { await restoreHistorySnapshot(target); }
+    catch { history.applying = false; toast.error("Undo could not restore this edit."); }
+    finally { refreshHistoryView(false); }
+  };
+
+  const redoEdit = async () => {
+    const history = historyRuntime.current;
+    if (history.applying || historyView.busy || !history.redo.length) return;
+    const target = history.redo[history.redo.length - 1];
+    const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.redo = history.redo.slice(0, -1);
+    history.undo = [...history.undo, current].slice(-MAX_EDIT_UNDO);
+    history.previous = current;
+    history.applying = true;
+    history.lastChangeAt = Date.now();
+    refreshHistoryView(true);
+    scheduleHistoryPersistence();
+    try { await restoreHistorySnapshot(target); }
+    catch { history.applying = false; toast.error("Redo could not restore this edit."); }
+    finally { refreshHistoryView(false); }
+  };
+
+  const createRecoveryCheckpoint = (label = "Manual checkpoint") => {
+    if (!historyReady || !projectHydrated.current) return;
+    const history = historyRuntime.current;
+    const snapshot = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.checkpoints = [...history.checkpoints, {
+      id: uid(),
+      label,
+      createdAt: new Date().toISOString(),
+      snapshot,
+    }].slice(-MAX_EDIT_CHECKPOINTS);
+    lastAutoCheckpointAt.current = Date.now();
+    refreshHistoryView();
+    scheduleHistoryPersistence();
+    toast.success("Recovery checkpoint saved on this device.");
+  };
+
+  const restoreLatestCheckpoint = async () => {
+    const history = historyRuntime.current;
+    const checkpoint = history.checkpoints[history.checkpoints.length - 1];
+    if (!checkpoint || history.applying || historyView.busy) return;
+    const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    history.undo = [...history.undo, current].slice(-MAX_EDIT_UNDO);
+    history.redo = [];
+    history.previous = current;
+    history.applying = true;
+    history.lastChangeAt = Date.now();
+    refreshHistoryView(true);
+    scheduleHistoryPersistence();
+    try {
+      await restoreHistorySnapshot(checkpoint.snapshot);
+      toast.success("Recovered checkpoint: " + checkpoint.label);
+    } catch {
+      history.applying = false;
+      toast.error("The recovery checkpoint could not be restored.");
+    } finally { refreshHistoryView(false); }
+  };
+
+  useEffect(() => {
+    const onHistoryShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) void redoEdit();
+        else void undoEdit();
+      } else if (key === "y") {
+        event.preventDefault();
+        void redoEdit();
+      }
+    };
+    window.addEventListener("keydown", onHistoryShortcut);
+    return () => window.removeEventListener("keydown", onHistoryShortcut);
+  }, [undoEdit, redoEdit]);
+
   const syncCloudProject = async () => {
     if (cloudBusy) return;
     setCloudBusy(true);
@@ -557,6 +970,22 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const applyTransitionToAllCuts = () => {
+    const ordered = clips.filter((clip) => clip.track === "video" && clip.assetUrl).sort((a, b) => a.start - b.start);
+    if (ordered.length < 2) {
+      toast.info("Add at least two video or photo clips to create transitions.");
+      return;
+    }
+    const outgoingIds = new Set(ordered.slice(0, -1).map((clip) => clip.id));
+    const kind = selected?.track === "video" ? (selected.transition ?? "none") : "fade";
+    const duration = selected?.track === "video" ? (selected.transitionDuration ?? 0.45) : 0.45;
+    const next = clips.map((clip) => outgoingIds.has(clip.id)
+      ? { ...clip, transition: kind, transitionDuration: duration }
+      : clip);
+    setClips(next);
+    persist(next);
+    toast.success(kind === "none" ? "Transitions cleared from all cuts." : `${kind} transition applied to ${ordered.length - 1} cuts.`);
+  };
   const applyEditTemplate = (template: EditTemplate) => {
     const media = clips.filter((clip) => clip.track === "video" && clip.assetUrl);
     if (!media.length) {
@@ -573,6 +1002,7 @@ function EditsMiniApp() {
       tint: template.tint,
       motion: template.motion,
       transition: template.transition,
+      transitionDuration: template.transitionDuration ?? clip.transitionDuration ?? 0.45,
       frame: template.frame,
       scale: template.scale,
       rotation: template.rotation ?? clip.rotation,
@@ -644,6 +1074,7 @@ function EditsMiniApp() {
       tint: source.tint ?? 0,
       motion: source.motion ?? "none",
       transition: source.transition ?? "none",
+      transitionDuration: source.transitionDuration ?? 0.45,
       frame: source.frame ?? "none",
       scale: source.scale ?? 1,
       rotation: source.rotation ?? 0,
@@ -731,7 +1162,7 @@ function EditsMiniApp() {
       choices.includes(value as T) ? value as T : fallback;
     const effects = ["none", "mono", "sepia", "blur", "vivid", "glow", "vintage", "cool", "warm", "dream"] as const;
     const motions = ["none", "zoom-in", "zoom-out", "rotate"] as const;
-    const transitions = ["none", "fade", "flash"] as const;
+    const transitions = ["none", "fade", "flash", "wipe", "slide", "zoom", "blur"] as const;
     const frames = ["none", "neon", "gold", "film", "polaroid"] as const;
     const masks = ["none", "circle", "diamond", "rounded", "oval", "star", "heart"] as const;
     const fits = ["cover", "contain"] as const;
@@ -787,6 +1218,7 @@ function EditsMiniApp() {
         tint: clamp(item.tint, 0, -100, 100),
         motion: allowed(item.motion, motions, "none"),
         transition: allowed(item.transition, transitions, "none"),
+        transitionDuration: clamp(item.transitionDuration, 0.45, 0.16, 1.5),
         frame: allowed(item.frame, frames, "none"),
         scale: clamp(item.scale, 1, 0.1, 5),
         rotation: clamp(item.rotation, 0, -360, 360),
@@ -1014,7 +1446,7 @@ function EditsMiniApp() {
     const next = clips.filter((clip) => clip.id !== selected.id);
     setClips(next); setSelectedId(next[0]?.id ?? null); persist(next);
     if (selected.assetKey && !next.some((clip) => clip.assetKey === selected.assetKey)) {
-      void deleteMedia(selected.assetKey).catch(() => toast.info("The removed media could not be cleared from local storage."));
+      // Keep the IndexedDB blob while undo/checkpoint history can still reference it.
       const stillUsesUrl = next.some((clip) => clip.assetUrl === selected.assetUrl);
       if (!stillUsesUrl && selected.assetUrl?.startsWith("blob:")) URL.revokeObjectURL(selected.assetUrl);
       delete assets.current[selected.id];
@@ -1194,10 +1626,9 @@ function EditsMiniApp() {
     toast.success("Timeline marker added at " + playhead.toFixed(2) + "s");
   };
   const newProject = () => {
+    createRecoveryCheckpoint("Before new project");
     setPlaying(false); setPlayhead(0); setClips([]); setSelectedId(null); setSlides([]);
-    for (const key of new Set(clips.map((clip) => clip.assetKey).filter((value): value is string => Boolean(value)))) {
-      void deleteMedia(key).catch(() => undefined);
-    }
+    // Media blobs stay in IndexedDB while recovery history may refer to them.
     for (const url of new Set(Object.values(assets.current))) URL.revokeObjectURL(url);
     assets.current = {};
     try { localStorage.removeItem(STORE); } catch { /* Clear the IndexedDB project even if localStorage is blocked. */ }
@@ -1405,7 +1836,9 @@ function EditsMiniApp() {
         const draw = () => {
           try {
             const time = Math.min(timelineDuration, (performance.now() - started) / 1000);
-            const clip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
+            const transitionPair = getVideoTransitionPair(videoClips, time);
+            const activeClip = [...videoClips].sort((a, b) => b.start - a.start).find((item) => time >= item.start && time < item.start + item.duration);
+            const clip = transitionPair?.outgoing ?? activeClip;
             const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
             const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
 
@@ -1448,8 +1881,8 @@ function EditsMiniApp() {
                 const cropWidth = sw * cropW;
                 const cropHeight = sh * cropH;
                 const fit = (clip.fit === "contain" ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight) : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * keyframedScale * motionScale;
-                const fade = clip.transition === "fade" ? Math.min(1, progress / 0.6) : clip.transition === "flash" && progress < 0.12 ? 0.35 : 1;
-                ctx.globalAlpha = fade;
+                const fadeIn = clip.transition === "fade" ? Math.min(1, progress / 0.6) : clip.transition === "flash" && progress < 0.12 ? 0.35 : 1;
+                ctx.globalAlpha = transitionPair ? 1 : fadeIn;
                 ctx.translate(canvas.width / 2, canvas.height / 2);
                 ctx.rotate((keyframedRotation + motionRotation) * Math.PI / 180);
                 if (clip.mask === "circle") { ctx.beginPath(); ctx.arc(0, 0, Math.min(canvas.width, canvas.height) * 0.48, 0, Math.PI * 2); ctx.clip(); }
@@ -1477,6 +1910,72 @@ function EditsMiniApp() {
               }
             }
             ctx.restore();
+
+            if (transitionPair) {
+              const incoming = transitionPair.incoming;
+              const incomingSource = sources.get(incoming.id);
+              if (incomingSource) {
+                if (incomingSource instanceof HTMLVideoElement) {
+                  const incomingLocalTime = Math.max(0, Math.min(incoming.duration, time - incoming.start));
+                  if (Math.abs(incomingSource.currentTime - incomingLocalTime) > 0.3 && incomingLocalTime < (incomingSource.duration || incomingLocalTime + 1)) {
+                    incomingSource.currentTime = incomingLocalTime;
+                  }
+                  if (incomingSource.paused) void incomingSource.play().catch(() => undefined);
+                }
+                const sw = incomingSource instanceof HTMLVideoElement ? incomingSource.videoWidth : incomingSource.naturalWidth;
+                const sh = incomingSource instanceof HTMLVideoElement ? incomingSource.videoHeight : incomingSource.naturalHeight;
+                if (sw > 0 && sh > 0) {
+                  const progress = transitionPair.progress;
+                  const cropX = Math.max(0, Math.min(0.92, incoming.cropX ?? 0));
+                  const cropY = Math.max(0, Math.min(0.92, incoming.cropY ?? 0));
+                  const cropW = Math.max(0.08, Math.min(1 - cropX, incoming.cropW ?? 1));
+                  const cropH = Math.max(0.08, Math.min(1 - cropY, incoming.cropH ?? 1));
+                  const cropWidth = sw * cropW;
+                  const cropHeight = sh * cropH;
+                  const incomingMotionScale = incoming.motion === "zoom-in" ? 1.35 : incoming.motion === "zoom-out" ? 1.35 - progress * .2 : 1;
+                  const incomingScale = incoming.keyframes?.some((key) => key.property === "scale")
+                    ? interpolateKeyframes(incoming.keyframes.filter((key) => key.property === "scale"), Math.max(0, time - incoming.start))
+                    : (incoming.scale ?? 1);
+                  const incomingRotation = incoming.keyframes?.some((key) => key.property === "rotation")
+                    ? interpolateKeyframes(incoming.keyframes.filter((key) => key.property === "rotation"), Math.max(0, time - incoming.start))
+                    : (incoming.rotation ?? 0);
+                  const fit = (incoming.fit === "contain"
+                    ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight)
+                    : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * incomingScale * incomingMotionScale;
+                  ctx.save();
+                  ctx.globalAlpha = transitionPair.kind === "wipe" || transitionPair.kind === "slide" || transitionPair.kind === "zoom" ? 1 : progress;
+                  ctx.filter = getClipFilter(incoming);
+                  if (transitionPair.kind === "blur") ctx.filter += ` blur(${(1 - progress) * 12}px)`;
+                  if (transitionPair.kind === "wipe") {
+                    ctx.beginPath();
+                    ctx.rect(0, 0, canvas.width * progress, canvas.height);
+                    ctx.clip();
+                  }
+                  if (transitionPair.kind === "slide") ctx.translate((1 - progress) * canvas.width, 0);
+                  if (transitionPair.kind === "zoom") {
+                    const z = 1.16 - progress * .16;
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.scale(z, z);
+                    ctx.translate(-canvas.width / 2, -canvas.height / 2);
+                  }
+                  ctx.translate(canvas.width / 2, canvas.height / 2);
+                  ctx.rotate(incomingRotation * Math.PI / 180);
+                  ctx.drawImage(
+                    incomingSource,
+                    sw * cropX, sh * cropY, cropWidth, cropHeight,
+                    -cropWidth * fit / 2, -cropHeight * fit / 2, cropWidth * fit, cropHeight * fit,
+                  );
+                  ctx.restore();
+                  if (transitionPair.kind === "flash") {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, 1 - Math.abs(progress - .5) * 2) * .34;
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.restore();
+                  }
+                }
+              }
+            }
 
             if (clip?.frame && clip.frame !== "none") {
               ctx.save();
@@ -1571,6 +2070,11 @@ function EditsMiniApp() {
     { key: "audio", label: "AUDIO", color: "bg-emerald-500/20 border-emerald-300/40" },
     { key: "marker", label: "MARK", color: "bg-amber-500/20 border-amber-300/40" },
   ];
+  const timelineClipsByTrack = useMemo(() => {
+    const groups: Partial<Record<Track, Clip[]>> = {};
+    for (const clip of clips) (groups[clip.track] ??= []).push(clip);
+    return groups;
+  }, [clips]);
 
   return (
     <main className={`nx-edits-shell text-slate-100 ${photoOnly ? "nx-photo-workspace" : ""}`}>
@@ -1603,6 +2107,13 @@ function EditsMiniApp() {
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void detectScenes()} title="Detect and split visual scene changes">Scenes</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void syncToBeats()} title="Align video clips to detected audio beats">Beat sync</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void analyzeMotion()} title="Analyse frame-to-frame movement and show motion vectors"><Sparkles className="h-3.5 w-3.5"/>AI Motion</button>
+          <div className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[.03] px-1 py-0.5" aria-label="Offline edit history">
+            <button className="nx-hbtn !h-7 !w-7 !px-0" aria-label="Undo" title="Undo (Ctrl/Cmd + Z)" disabled={!historyReady||historyView.busy||historyView.undo===0} onClick={()=>void undoEdit()}><Undo2 className="h-3.5 w-3.5"/></button>
+            <button className="nx-hbtn !h-7 !w-7 !px-0" aria-label="Redo" title="Redo (Ctrl/Cmd + Shift + Z)" disabled={!historyReady||historyView.busy||historyView.redo===0} onClick={()=>void redoEdit()}><Redo2 className="h-3.5 w-3.5"/></button>
+            <span className="px-1 text-[8px] tabular-nums text-slate-400">{historyView.undo}/{MAX_EDIT_UNDO}</span>
+          </div>
+          <button className="nx-hbtn !h-7 !px-2" disabled={!historyReady||historyView.busy} title="Create an offline recovery checkpoint" onClick={()=>createRecoveryCheckpoint()}><Save className="h-3 w-3"/>Checkpoint</button>
+          <button className="nx-hbtn !h-7 !px-2" disabled={!historyReady||historyView.busy||historyView.checkpoints===0} title="Restore the latest offline recovery checkpoint" onClick={()=>void restoreLatestCheckpoint()}><RotateCcw className="h-3 w-3"/>Recover</button>
           <button className="nx-hbtn !px-2" aria-label="Save draft" title="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
           <button className="nx-hbtn nx-hprimary" disabled={exporting} onClick={()=>void renderVideo()}>{exporting?(photoOnly?"Exporting…":"Rendering…"):(photoOnly?"Export photo":"Render video")}</button>
           {renderedBlob&&<><button className="nx-hbtn" onClick={()=>setExportReviewOpen(true)} title="Open save and share preview"><Save className="h-4 w-4"/>Review & save</button><button className="nx-hbtn" onClick={()=>void shareRenderedVideo()} title={photoOnly?"Share edited photo to another app":"Share rendered video to another app"}><Share2 className="h-4 w-4"/>Share</button></>}
@@ -1625,7 +2136,9 @@ function EditsMiniApp() {
           <div className="nx-monitor-head"><span className="text-[10px] font-black tracking-widest text-slate-300">{photoOnly?"PHOTO CANVAS":"PREVIEW"} · {ratio}</span><div className="nx-ratios">{["9:16","4:5","1:1","16:9"].map(v=><button key={v} className={`nx-ratio ${ratio===v?"active":""}`} onClick={()=>setRatio(v)}>{v}</button>)}</div></div>
           <div ref={stageRef} className="nx-stage" style={{filter:`brightness(${activeAdjustment?.brightness??1}) contrast(${activeAdjustment?.contrast??1}) saturate(${activeAdjustment?.saturation??1})`}}>
             <div ref={stageFrameRef} className="nx-stage-frame relative" style={{aspectRatio:ratio.replace(":"," / "),width:stageBounds.width&&stageBounds.height?Math.min(stageBounds.width,stageBounds.height*(({ "9:16":9/16,"4:5":4/5,"1:1":1,"16:9":16/9 } as Record<string,number>)[ratio]??9/16)):"100%",height:stageBounds.width&&stageBounds.height?Math.min(stageBounds.height,stageBounds.width/(({ "9:16":9/16,"4:5":4/5,"1:1":1,"16:9":16/9 } as Record<string,number>)[ratio]??9/16)):"100%",maxWidth:"100%",maxHeight:"100%",justifySelf:"center"}}>
-            {activeVideo?.assetKind==="video"&&activeVideo.assetUrl?<video ref={previewRef} src={activeVideo.assetUrl} playsInline muted className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(activeVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(activeVideo.cropH??1)}%`,left:cropMode?"0":`${-(activeVideo.cropX??0)/(activeVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(activeVideo.cropY??0)/(activeVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(activeVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) sepia(${Math.max(0,activeVideo.temperature??0)/100}) hue-rotate(${activeVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:activeVideo?.assetKind==="image"&&activeVideo.assetUrl?<img src={activeVideo.assetUrl} alt={activeVideo.title} className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(activeVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(activeVideo.cropH??1)}%`,left:cropMode?"0":`${-(activeVideo.cropX??0)/(activeVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(activeVideo.cropY??0)/(activeVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(activeVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(activeVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${activeVideo.brightness??1}) contrast(${activeVideo.contrast??1}) saturate(${activeVideo.saturation??1}) sepia(${Math.max(0,activeVideo.temperature??0)/100}) hue-rotate(${activeVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{activeVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
+            {previewVideo?.assetKind==="video"&&previewVideo.assetUrl?<video ref={previewRef} src={previewVideo.assetUrl} playsInline muted className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(previewVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(previewVideo.cropH??1)}%`,left:cropMode?"0":`${-(previewVideo.cropX??0)/(previewVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(previewVideo.cropY??0)/(previewVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(previewVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(previewVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${previewVideo.brightness??1}) contrast(${previewVideo.contrast??1}) saturate(${previewVideo.saturation??1}) sepia(${Math.max(0,previewVideo.temperature??0)/100}) hue-rotate(${previewVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:previewVideo?.assetKind==="image"&&previewVideo.assetUrl?<img src={previewVideo.assetUrl} alt={previewVideo.title} className="absolute inset-0 h-full w-full object-cover" style={{width:cropMode?"100%":`${100/(previewVideo.cropW??1)}%`,height:cropMode?"100%":`${100/(previewVideo.cropH??1)}%`,left:cropMode?"0":`${-(previewVideo.cropX??0)/(previewVideo.cropW??1)*100}%`,top:cropMode?"0":`${-(previewVideo.cropY??0)/(previewVideo.cropH??1)*100}%`,maxWidth:"none",objectFit:cropMode?"fill":(previewVideo.fit??"cover"),transform:`scale(${previewKeyframedScale*previewMotionScale}) rotate(${previewKeyframedRotation+(previewVideo.motion==="rotate"?previewProgress*360:0)}deg)`,filter:`brightness(${previewVideo.brightness??1}) contrast(${previewVideo.contrast??1}) saturate(${previewVideo.saturation??1}) sepia(${Math.max(0,previewVideo.temperature??0)/100}) hue-rotate(${previewVideo.tint??0}deg) ${previewEffect}`,clipPath:previewMask}}/>:<div className="px-4 text-center"><Film className="mx-auto mb-2 h-9 w-9 text-cyan-200"/><p className="text-xs font-bold">{previewVideo?.title??"Your preview appears here"}</p><p className="mt-1 text-[9px] text-slate-500">Import media to begin editing.</p></div>}
+            {transitionPair&&previewIncoming?.assetUrl&&<div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" style={{opacity:previewIncomingOpacity}}>{previewIncoming.assetKind==="video"?<video ref={transitionPreviewRef} src={previewIncoming.assetUrl} playsInline muted preload="auto" className="absolute inset-0 h-full w-full object-cover" style={{width:`${100/(previewIncoming.cropW??1)}%`,height:`${100/(previewIncoming.cropH??1)}%`,left:`${-(previewIncoming.cropX??0)/(previewIncoming.cropW??1)*100}%`,top:`${-(previewIncoming.cropY??0)/(previewIncoming.cropH??1)*100}%`,maxWidth:"none",objectFit:previewIncoming.fit??"cover",transform:transitionOverlayTransform,filter:`brightness(${previewIncoming.brightness??1}) contrast(${previewIncoming.contrast??1}) saturate(${previewIncoming.saturation??1}) sepia(${Math.max(0,previewIncoming.temperature??0)/100}) hue-rotate(${previewIncoming.tint??0}deg) ${previewIncomingEffect} ${transitionOverlayFilter??""}`,clipPath:transitionOverlayClipPath}}/>:<img src={previewIncoming.assetUrl} alt={previewIncoming.title} className="absolute inset-0 h-full w-full object-cover" style={{width:`${100/(previewIncoming.cropW??1)}%`,height:`${100/(previewIncoming.cropH??1)}%`,left:`${-(previewIncoming.cropX??0)/(previewIncoming.cropW??1)*100}%`,top:`${-(previewIncoming.cropY??0)/(previewIncoming.cropH??1)*100}%`,maxWidth:"none",objectFit:previewIncoming.fit??"cover",transform:transitionOverlayTransform,filter:`brightness(${previewIncoming.brightness??1}) contrast(${previewIncoming.contrast??1}) saturate(${previewIncoming.saturation??1}) sepia(${Math.max(0,previewIncoming.temperature??0)/100}) hue-rotate(${previewIncoming.tint??0}deg) ${previewIncomingEffect} ${transitionOverlayFilter??""}`,clipPath:transitionOverlayClipPath}}/>}</div>}
+            {transitionPair?.kind==="flash"&&<div className="pointer-events-none absolute inset-0 z-[6] bg-white" style={{opacity:Math.max(0,1-Math.abs(transitionProgress-.5)*2)*.34}}/>}
             {motionVectors.length>0&&activeVideo&&(activeVideo.id===selectedId||(selected?.track==="motion"&&selected.sourceClipId===activeVideo.id))&&<svg viewBox="0 0 160 90" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-[7] h-full w-full" aria-label="AI motion vector overlay">{motionVectors.filter(vector=>vector.confidence>=0.02).map((vector,index)=>{const strength=Math.max(.15,Math.min(1,(selected?.aiStrength??.8)*vector.confidence));const dx=vector.dx*(selected?.aiStrength??.8)*2;const dy=vector.dy*(selected?.aiStrength??.8)*2;return <g key={index} opacity={strength}><circle cx={vector.x} cy={vector.y} r="1.1" fill="#67e8f9"/><path d={"M "+vector.x+" "+vector.y+" l "+dx+" "+dy} stroke="#a78bfa" strokeWidth=".7" strokeLinecap="round"/><path d={"M "+(vector.x+dx)+" "+(vector.y+dy)+" l "+(-dx*.22-dy*.22)+" "+(-dy*.22+dx*.22)+" M "+(vector.x+dx)+" "+(vector.y+dy)+" l "+(-dx*.22+dy*.22)+" "+(-dy*.22-dx*.22)} stroke="#a78bfa" strokeWidth=".7"/></g>})}</svg>}
             {cropMode&&activeVideo&&selectedId===activeVideo.id&&<div className="nx-crop-box" style={{left:`${(activeVideo.cropX??0)*100}%`,top:`${(activeVideo.cropY??0)*100}%`,width:`${(activeVideo.cropW??1)*100}%`,height:`${(activeVideo.cropH??1)*100}%`}}>{["n","s","e","w","nw","ne","sw","se","move"].map(edge=><button key={edge} type="button" aria-label={edge==="move"?"Move crop area":`Adjust crop ${edge}`} data-edge={edge} className="nx-crop-handle" style={edge==="move"?{left:"50%",top:"50%",transform:"translate(-50%,-50%)",width:28,height:28,background:"#0891b2"}:{}} onPointerDown={(event)=>beginCropDrag(event,edge)} />)}</div>}
             {splitPreview&&activeVideo?.assetKind==="video"&&activeVideo.assetUrl&&<video ref={comparePreviewRef} src={activeVideo.assetUrl} playsInline muted className="pointer-events-none absolute inset-0 h-full w-full object-contain" style={{clipPath:"inset(0 0 0 50%)"}} onLoadedMetadata={(event)=>{try{event.currentTarget.currentTime=Math.max(0,playhead-activeVideo.start)}catch{}}}/>}
@@ -1645,10 +2158,10 @@ function EditsMiniApp() {
           </div></div>
         </section>
         {!photoOnly&&<section className="nx-card nx-timeline">
-          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 frames/s</span></div><div className="flex gap-1"><button className="nx-hbtn !h-7" onClick={addTimelineMarker}>＋ Marker</button><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:Math.max(.25,DURATION-playhead)};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>FX Track</button></div></div>
-          <div className="nx-track-scroller"><div className="nx-track-grid" style={{width:`${Math.max(500,DURATION*42+44)}px`}}><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
-            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onPointerDown={(event)=>{const rect=event.currentTarget.getBoundingClientRect();timelineSeek.current={left:rect.left,width:rect.width,duration:DURATION};const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Drag to scrub timeline">
-              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>{setSelectedId(clip.id);if(clip.track==="video")setMotionVectors(clip.motionVectors??[])}} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="motion"?"bg-violet-500/60 border-violet-300":track.key==="adjustment"?"bg-amber-500/40 border-amber-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":track.key==="marker"?"bg-amber-500/60 border-amber-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.track==="video"&&clip.thumbnail?<img src={clip.thumbnail} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65"/>:null}{clip.track==="video"&&clip.keyframes?.length?<span className="pointer-events-none absolute inset-0 z-[2]">{clip.keyframes.map((key,index)=><i key={index} title={key.property+" keyframe"} className="absolute top-0.5 h-2 w-2 rotate-45 border border-amber-200 bg-amber-400" style={{left:Math.max(0,Math.min(98,key.time/Math.max(.01,clip.duration)*100))+"%"}}/>)}</span>:null}{clip.track==="audio"&&clip.waveform?.length?<span className="pointer-events-none absolute inset-0 flex items-center gap-px overflow-hidden px-1 opacity-80">{clip.waveform.map((peak,index)=><i key={index} className="min-w-[2px] flex-1 rounded-sm bg-emerald-200" style={{height:Math.max(10,peak*90)+"%"}}/>)}</span>:null}<span className="relative z-[1] truncate drop-shadow-[0_1px_2px_#000]">{clip.title}</span></button>)}
+          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 6 tracks · 24 frames/s</span></div><div className="flex items-center gap-1"><button className="nx-hbtn !h-7 !w-7 !px-0" title="Zoom timeline out" aria-label="Zoom timeline out" onClick={()=>setTimelineZoom(value=>Math.max(22,value-8))}>−</button><span className="min-w-8 text-center text-[8px] tabular-nums text-slate-400">{Math.round(timelineZoom/42*100)}%</span><button className="nx-hbtn !h-7 !w-7 !px-0" title="Zoom timeline in" aria-label="Zoom timeline in" onClick={()=>setTimelineZoom(value=>Math.min(120,value+8))}>＋</button><button className="nx-hbtn !h-7" onClick={addTimelineMarker}>＋ Marker</button><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:Math.max(.25,DURATION-playhead)};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>FX Track</button></div></div>
+          <div className="nx-track-scroller"><div className="nx-track-grid" style={{width:`${Math.max(500,DURATION*timelineZoom+44)}px`}}><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
+            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onPointerDown={(event)=>{const rect=event.currentTarget.getBoundingClientRect();timelineSeek.current={left:rect.left,width:rect.width,duration:DURATION};const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Drag to scrub timeline">
+              {(timelineClipsByTrack[track.key]??[]).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>{setSelectedId(clip.id);if(clip.track==="video")setMotionVectors(clip.motionVectors??[])}} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="motion"?"bg-violet-500/60 border-violet-300":track.key==="adjustment"?"bg-amber-500/40 border-amber-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":track.key==="marker"?"bg-amber-500/60 border-amber-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.track==="video"&&clip.thumbnail?<img src={clip.thumbnail} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65"/>:null}{clip.track==="video"&&clip.keyframes?.length?<span className="pointer-events-none absolute inset-0 z-[2]">{clip.keyframes.map((key,index)=><i key={index} title={key.property+" keyframe"} className="absolute top-0.5 h-2 w-2 rotate-45 border border-amber-200 bg-amber-400" style={{left:Math.max(0,Math.min(98,key.time/Math.max(.01,clip.duration)*100))+"%"}}/>)}</span>:null}{clip.track==="audio"&&clip.waveform?.length?<span className="pointer-events-none absolute inset-0 flex items-center gap-px overflow-hidden px-1 opacity-80">{clip.waveform.map((peak,index)=><i key={index} className="min-w-[2px] flex-1 rounded-sm bg-emerald-200" style={{height:Math.max(10,peak*90)+"%"}}/>)}</span>:null}<span className="relative z-[1] truncate drop-shadow-[0_1px_2px_#000]">{clip.title}</span></button>)}
             </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>}
         {inspectorOpen&&<section className="nx-card nx-inspector">
@@ -1657,7 +2170,9 @@ function EditsMiniApp() {
             {!selected&&<p className="rounded-md border border-white/10 bg-white/[0.04] p-2 text-[10px] text-slate-300">Select a clip or import media.</p>}
             {adjustTab==="transform"&&<><div className="nx-controls-2">{(["scale","rotation"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="scale"?"Scale":"Rotation"}</span><b>{key==="scale"?(selected?.scale??1).toFixed(2)+"×":(selected?.rotation??0)+"°"}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min={key==="scale"?.5:-180} max={key==="scale"?2:180} step={key==="scale"?.01:1} value={selected?.[key]??(key==="scale"?1:0)} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div>
               <div className="flex flex-wrap items-center gap-2"><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("scale")}>＋ Scale keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="video"} onClick={()=>addTransformKeyframe("rotation")}>＋ Rotation keyframe</button><span className="text-[9px] text-slate-500">{selected?.keyframes?.length??0} keys</span></div>
-              <div className="nx-controls-2"><label className="text-[10px] text-slate-400">Motion Keyframe<select disabled={!selected||selected.track!=="video"} value={selected?.motion??"none"} onChange={e=>selected&&updateClip(selected.id,{motion:e.target.value as Clip["motion"]})}><option value="none">None</option><option value="zoom-in">Zoom In</option><option value="zoom-out">Zoom Out</option><option value="rotate">Rotate</option></select></label><label className="text-[10px] text-slate-400">Clip Transition<select disabled={!selected||selected.track!=="video"} value={selected?.transition??"none"} onChange={e=>selected&&updateClip(selected.id,{transition:e.target.value as Clip["transition"]})}><option value="none">None</option><option value="fade">Cross Dissolve</option><option value="flash">Flash</option></select></label></div></>}
+              <div className="nx-controls-2"><label className="text-[10px] text-slate-400">Motion Keyframe<select disabled={!selected||selected.track!=="video"} value={selected?.motion??"none"} onChange={e=>selected&&updateClip(selected.id,{motion:e.target.value as Clip["motion"]})}><option value="none">None</option><option value="zoom-in">Zoom In</option><option value="zoom-out">Zoom Out</option><option value="rotate">Rotate</option></select></label><label className="text-[10px] text-slate-400">Transition to next clip<select disabled={!selected||selected.track!=="video"} value={selected?.transition??"none"} onChange={e=>selected&&updateClip(selected.id,{transition:e.target.value as Clip["transition"]})}><option value="none">Hard cut</option><option value="fade">Cross dissolve</option><option value="flash">Flash burst</option><option value="wipe">Directional wipe</option><option value="slide">Slide push</option><option value="zoom">Zoom through</option><option value="blur">Motion blur</option></select></label></div>
+              <label className="block text-[10px] text-slate-400"><span className="nx-control-label"><span>Transition duration</span><b>{(selected?.transitionDuration??.45).toFixed(2)}s</b></span><input disabled={!selected||selected.track!=="video"} type="range" min=".16" max="1.5" step=".05" value={selected?.transitionDuration??.45} onChange={e=>selected&&updateClip(selected.id,{transitionDuration:Number(e.target.value)})}/></label>
+              <button className="nx-hbtn w-full !h-8" disabled={!selected||selected.track!=="video"||clips.filter(clip=>clip.track==="video"&&clip.assetUrl).length<2} onClick={applyTransitionToAllCuts}>Apply selected transition to all cuts</button></>}
             {adjustTab==="motion"&&<div className="grid gap-2">
               <div className="flex items-center justify-between rounded-lg border border-violet-400/30 bg-violet-500/10 p-2"><div><b className="text-[10px] text-violet-100">AI Motion Vector Analysis</b><p className="text-[9px] text-slate-400">{motionAnalyzedAt?("Last analysis · "+motionAnalyzedAt):"Analyse a video to calculate movement vectors."}</p></div><button className="nx-hbtn" disabled={aiBusy||!selected||selected.track!=="video"} onClick={()=>void analyzeMotion()}>Reanalyse</button></div>
               <label><span className="nx-control-label"><span>Vector density</span><b>{selected?.motionDensity??8} × {Math.max(3,Math.round((selected?.motionDensity??8)*.62))}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="4" max="12" step="1" value={selected?.motionDensity??8} onChange={e=>selected&&updateClip(selected.id,{motionDensity:Number(e.target.value)})}/></label>
@@ -1684,7 +2199,7 @@ function EditsMiniApp() {
         {tab==="camera"&&<div className="grid gap-2"><video ref={cameraRef} autoPlay muted playsInline className="max-h-[55dvh] w-full rounded-xl bg-black object-contain"/><p className="text-xs text-slate-400">{cameraStatus}</p><div className="flex flex-wrap gap-2"><button className="nx-hbtn" onClick={enableCamera}><Camera className="h-3 w-3"/>Enable camera</button><button className="nx-hbtn" disabled={!cameraStream} onClick={recordCamera}>Record / stop</button><button className="nx-hbtn" disabled={!cameraStream} onClick={()=>{cameraStream?.getTracks().forEach(t=>t.stop());setCameraStream(null);setCameraStatus("Camera is off")}}>Turn off</button></div></div>}
         {tab==="insights"&&<div className="grid grid-cols-3 gap-2">{[{label:"Clips",value:clips.length},{label:"Slides",value:slides.length},{label:"Duration",value:DURATION+"s"}].map(item=><article key={item.label} className="rounded-xl border border-white/10 p-3"><p className="text-[9px] text-slate-500">{item.label}</p><b className="text-xl text-cyan-200">{item.value}</b></article>)}</div>}
       </section>}
-      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");for(const key of new Set(clips.map(clip=>clip.assetKey).filter((value):value is string=>Boolean(value))))void deleteMedia(key).catch(()=>undefined);for(const url of new Set(Object.values(assets.current)))URL.revokeObjectURL(url);assets.current={};void clearProjectSnapshot().catch(()=>undefined);setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);try{localStorage.removeItem(STORE)}catch{/* Project data has already been cleared from IndexedDB. */}}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
+      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");for(const url of new Set(Object.values(assets.current)))URL.revokeObjectURL(url);assets.current={};void clearProjectSnapshot().catch(()=>undefined);setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);try{localStorage.removeItem(STORE)}catch{/* Project data has already been cleared from IndexedDB. */}}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
       <nav className="nx-edit-tools" aria-label="Editing tools">
         <button onClick={splitSelected} disabled={!selected}><Scissors/><span>Split</span></button>
         <button onClick={()=>{if(selected?.track==="video"){setPlayhead(selected.start);setCropMode(v=>!v);setInspectorOpen(false)}else if(activeVideo){setCropMode(v=>!v);setInspectorOpen(false)}else toast.info("Select a photo or video clip first.")}} className={cropMode?"active":""}><Crop/><span>Crop</span></button>
