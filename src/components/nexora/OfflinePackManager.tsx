@@ -227,9 +227,9 @@ export function OfflinePackManager() {
                           <span className="flex items-center gap-1">
                             {job.status === "downloading" ? (
                               <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => void pauseDownload(job.id)}><Pause className="mr-1 h-3 w-3" /> Pause</Button>
-                            ) : job.status !== "completed" ? (
-                              <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={busyId === job.id} onClick={() => void resumeDownload(job.id)}><Play className="mr-1 h-3 w-3" /> Resume</Button>
-                            ) : null}
+                            ) : (
+                              <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={busyId === job.id} onClick={() => void resumeDownload(job.id)}><Play className="mr-1 h-3 w-3" /> {job.status === "completed" ? "Finish save" : "Resume"}</Button>
+                            )}
                             <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => void cancelDownload(job.id)}><XCircle className="mr-1 h-3 w-3" /> Cancel</Button>
                           </span>
                         </div>
