@@ -37,10 +37,10 @@ describe("Reels editor media helpers", () => {
     });
     expect(getReelsAudioSchedule(audioTrack, 6, 10)).toMatchObject({
       startDelay: 0,
-      bufferOffset: 3,
-      duration: 3,
+      bufferOffset: 2,
+      duration: 4,
       fadeInDuration: 0,
-      fadeOutStart: 2,
+      fadeOutStart: 3,
       fadeOutDuration: 1,
     });
     expect(getReelsAudioSchedule(audioTrack, 10, 12)).toBeNull();
