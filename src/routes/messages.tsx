@@ -911,7 +911,7 @@ if (recipient === user.id) {
           table: "direct_messages",
           filter: `recipient_id=eq.${user.id}`,
         },
-        (payload) => {
+        async (payload) => {
           const message = payload.new as DirectMessage;
           if (message.sender_id === recipient && message.recipient_id === user.id) {
             const receiptTime = new Date().toISOString();
