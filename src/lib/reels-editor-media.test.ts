@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import {
+  getReelsAudioSchedule,
+  getReelsExportDimensions,
+  getReelsFrameOpacity,
+  getReelsMimeType,
+  getReelsRatioValue,
+  type ReelsAudioTiming,
+} from "./reels-editor-media";
+
+const audioTrack: ReelsAudioTiming = {
+  offset: 4,
+  trimStart: 1,
+  trimEnd: 6,
+  gain: 0.75,
+  fadeIn: 0.5,
+  fadeOut: 1,
+  muted: false,
+};
+
+describe("Reels editor media helpers", () => {
+  it("supports social crop ratios and resolves source ratio from media dimensions", () => {
+    expect(getReelsRatioValue("9:16")).toBeCloseTo(9 / 16);
+    expect(getReelsRatioValue("4:5")).toBeCloseTo(4 / 5);
+    expect(getReelsRatioValue("source", 1920, 1080)).toBeCloseTo(16 / 9);
+  });
+
+  it("keeps the audio offset and trim window aligned to the video export range", () => {
+    expect(getReelsAudioSchedule(audioTrack, 2, 9)).toMatchObject({
+      startDelay: 3,
+      bufferOffset: 1,
+      duration: 5,
+      gain: 0.75,
+      fadeInDuration: 0.5,
+      fadeOutStart: 4,
+      fadeOutDuration: 1,
+    });
+    expect(getReelsAudioSchedule(audioTrack, 6, 9)).toMatchObject({
+      startDelay: 0,
+      bufferOffset: 3,
+      duration: 3,
+      fadeInDuration: 0,
+      fadeOutStart: 2,
+      fadeOutDuration: 1,
+    });
+    expect(getReelsAudioSchedule(audioTrack, 10, 12)).toBeNull();
+  });
+
+  it("silences muted layers and clamps invalid gain values", () => {
+    expect(getReelsAudioSchedule({ ...audioTrack, muted: true }, 2, 9)?.gain).toBe(0);
+    expect(getReelsAudioSchedule({ ...audioTrack, gain: 8 }, 2, 9)?.gain).toBe(2);
+  });
+
+  it("calculates clip fade transitions at the start and end of the selected range", () => {
+    expect(getReelsFrameOpacity(0, 0, 8, "fade", 2)).toBe(0);
+    expect(getReelsFrameOpacity(1, 0, 8, "fade", 2)).toBeCloseTo(0.5);
+    expect(getReelsFrameOpacity(4, 0, 8, "fade", 2)).toBe(1);
+    expect(getReelsFrameOpacity(7, 0, 8, "fade", 2)).toBeCloseTo(0.5);
+    expect(getReelsFrameOpacity(4, 0, 8, "none", 2)).toBe(1);
+  });
+
+  it("limits the exported frame size without changing its crop ratio", () => {
+    expect(getReelsExportDimensions(9 / 16, 720)).toEqual({ width: 405, height: 720 });
+    expect(getReelsExportDimensions(16 / 9, 720)).toEqual({ width: 720, height: 405 });
+  });
+
+  it("selects the first recorder format supported by the active browser", () => {
+    expect(getReelsMimeType((type) => type === "video/mp4")).toBe("video/mp4");
+    expect(getReelsMimeType((type) => type === "video/webm;codecs=vp8")).toBe("video/webm;codecs=vp8");
+    expect(getReelsMimeType(() => false)).toBeNull();
+  });
+});
