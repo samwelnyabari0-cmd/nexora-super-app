@@ -261,6 +261,13 @@ function EditsMiniApp() {
   const [tab, setTab] = useState<"edit" | "templates" | "ideas" | "inspiration" | "camera" | "insights">("edit");
   const [clips, setClips] = useState<Clip[]>(initialClips);
   const projectHydrated = useRef(false);
+  const [historyReady, setHistoryReady] = useState(false);
+  const [historyView, setHistoryView] = useState({ undo: 0, redo: 0, checkpoints: 0, busy: false });
+  const historyRuntime = useRef<EditHistoryRuntime>({
+    undo: [], redo: [], checkpoints: [], previous: null, lastChangeAt: 0, applying: false,
+  });
+  const historyWriteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoCheckpointAt = useRef(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -342,6 +349,31 @@ function EditsMiniApp() {
   const cameraRecorder = useRef<MediaRecorder | null>(null);
   const cameraChunks = useRef<Blob[]>([]);
   const assets = useRef<Record<string, string>>({});
+  const refreshHistoryView = (busy = false) => {
+    const history = historyRuntime.current;
+    setHistoryView({
+      undo: history.undo.length,
+      redo: history.redo.length,
+      checkpoints: history.checkpoints.length,
+      busy,
+    });
+  };
+  const scheduleHistoryPersistence = () => {
+    if (historyWriteTimer.current !== null) clearTimeout(historyWriteTimer.current);
+    historyWriteTimer.current = setTimeout(() => {
+      historyWriteTimer.current = null;
+      const history = historyRuntime.current;
+      const payload: EditHistoryStore = {
+        version: 1,
+        undo: history.undo.slice(-MAX_EDIT_UNDO),
+        redo: history.redo.slice(-MAX_EDIT_UNDO),
+        checkpoints: history.checkpoints.slice(-MAX_EDIT_CHECKPOINTS),
+      };
+      void queueProjectSnapshot(payload, EDIT_HISTORY_KEY).catch(() => {
+        toast.info("Undo history could not be refreshed in local storage. Your current draft remains saved.");
+      });
+    }, 240);
+  };
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
   const DURATION = getEditorTimelineDuration(clips, 1);
   const photoOnly = clips.some((clip) => clip.track === "video" && clip.assetKind === "image" && clip.assetUrl) && !clips.some((clip) => clip.track === "video" && clip.assetKind === "video" && clip.assetUrl);
@@ -389,7 +421,21 @@ function EditsMiniApp() {
         if (parsed.ideas) setIdeas(parsed.ideas);
       }
     } catch { /* keep a clean starter project */ }
-    finally { projectHydrated.current = true; }
+    finally {
+      try {
+        const storedHistory = await readProjectSnapshot<EditHistoryStore>(EDIT_HISTORY_KEY);
+        if (storedHistory?.version === 1) {
+          historyRuntime.current.undo = Array.isArray(storedHistory.undo) ? storedHistory.undo.slice(-MAX_EDIT_UNDO) : [];
+          historyRuntime.current.redo = Array.isArray(storedHistory.redo) ? storedHistory.redo.slice(-MAX_EDIT_UNDO) : [];
+          historyRuntime.current.checkpoints = Array.isArray(storedHistory.checkpoints) ? storedHistory.checkpoints.slice(-MAX_EDIT_CHECKPOINTS) : [];
+          const newestCheckpoint = historyRuntime.current.checkpoints.at(-1);
+          lastAutoCheckpointAt.current = newestCheckpoint ? Date.parse(newestCheckpoint.createdAt) || Date.now() : Date.now();
+        }
+      } catch { /* an empty history store is a valid first-run state */ }
+      projectHydrated.current = true;
+      setHistoryReady(true);
+      refreshHistoryView();
+    }
     })();
   }, []);
 
@@ -414,6 +460,40 @@ function EditsMiniApp() {
     }, 900);
     return () => window.clearTimeout(timer);
   }, [clips, ratio, slides, ideas]);
+
+  useEffect(() => {
+    if (!projectHydrated.current || !historyReady) return;
+    const snapshot = createEditProjectSnapshot(clips, ratio, slides, ideas);
+    const history = historyRuntime.current;
+    if (!history.previous) {
+      history.previous = snapshot;
+      return;
+    }
+    const changed = editSnapshotSignature(history.previous) !== editSnapshotSignature(snapshot);
+    if (!changed) return;
+    const now = Date.now();
+    if (history.applying) {
+      history.applying = false;
+    } else {
+      if (now - history.lastChangeAt > 650) {
+        history.undo = [...history.undo, history.previous].slice(-MAX_EDIT_UNDO);
+        history.redo = [];
+      }
+      if (!lastAutoCheckpointAt.current || now - lastAutoCheckpointAt.current >= 60_000) {
+        history.checkpoints = [...history.checkpoints, {
+          id: uid(),
+          label: "Auto recovery",
+          createdAt: new Date(now).toISOString(),
+          snapshot: history.previous,
+        }].slice(-MAX_EDIT_CHECKPOINTS);
+        lastAutoCheckpointAt.current = now;
+      }
+    }
+    history.previous = snapshot;
+    history.lastChangeAt = now;
+    refreshHistoryView();
+    scheduleHistoryPersistence();
+  }, [clips, ratio, slides, ideas, historyReady]);
 
   useEffect(() => {
     const node = stageRef.current;
