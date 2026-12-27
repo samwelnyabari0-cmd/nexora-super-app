@@ -6,7 +6,9 @@ import {
   COMMUTE_CACHE,
   clearCommutePack,
   formatOfflineBytes,
+  getCommutePackUsage,
   listCommutePack,
+  type CommutePackUsage,
   removeCommuteMedia,
   type CommuteMediaItem,
 } from "@/lib/offline-storage";
@@ -20,6 +22,7 @@ export function OfflinePackManager() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [usage, setUsage] = useState<CommutePackUsage | null>(null);
   const totalBytes = items.reduce((sum, item) => sum + item.sizeBytes + item.thumbnailSizeBytes, 0);
 
   const refresh = useCallback(async () => {
@@ -28,6 +31,8 @@ export function OfflinePackManager() {
     const createdUrls: string[] = [];
     try {
       const stored = await listCommutePack();
+      const currentUsage = await getCommutePackUsage();
+      setUsage(currentUsage);
       const cache = await caches.open(COMMUTE_CACHE);
       const hydrated = await Promise.all(stored.map(async (item) => {
         const response = await cache.match(item.offlineUrl);
@@ -119,7 +124,7 @@ export function OfflinePackManager() {
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">Daily Commute Pack</span>
-            <span className="block text-xs text-muted-foreground">{items.length} saved · 150 MB limit</span>
+            <span className="block text-xs text-muted-foreground">{items.length} saved · {formatOfflineBytes(usage?.packLimitBytes ?? 150 * 1024 * 1024)} pack limit</span>
           </span>
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -131,7 +136,7 @@ export function OfflinePackManager() {
             <header className="flex min-w-0 flex-wrap items-center gap-2 border-b p-3 sm:gap-3 sm:p-4">
               <div className="min-w-0 flex-1 basis-36">
                 <h2 id="offline-pack-title" className="truncate font-display text-base font-bold sm:text-lg">Daily Commute Pack</h2>
-                <p className="text-xs leading-relaxed text-muted-foreground">{items.length} of 15 items · {formatOfflineBytes(totalBytes)} of 150 MB used</p>
+                <p className="text-xs leading-relaxed text-muted-foreground">{items.length} of {usage?.itemLimit ?? 15} items · {formatOfflineBytes(totalBytes)} of {formatOfflineBytes(usage?.packLimitBytes ?? 150 * 1024 * 1024)} used</p>
               </div>
               {items.length > 0 && <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => void clearAll()} disabled={busyId !== ""}><Trash2 className="mr-1 h-4 w-4" /> Clear all</Button>}
               <Button type="button" variant="ghost" size="icon" className="ml-auto shrink-0" onClick={() => setOpen(false)} aria-label="Close offline pack"><X /></Button>
@@ -139,8 +144,14 @@ export function OfflinePackManager() {
             <div className="max-h-[calc(88svh-76px)] min-w-0 space-y-3 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
               <div className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
                 <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
-                NEXORA automatically saves unwatched videos related to topics you have liked, while you are watching on Wi-Fi. It never spends your mobile data on background downloads. Your pack is capped at 15 videos and 150 MB.
+                NEXORA automatically saves a small number of unwatched videos related to topics you have liked while you watch on Wi-Fi. It never spends your mobile data on background downloads. Your pack has a fixed size and item limit.
               </div>
+              {usage?.deviceQuotaBytes ? (
+                <p className="rounded-lg border px-3 py-2 text-[11px] text-muted-foreground">
+                  Browser storage: {formatOfflineBytes(usage.deviceUsageBytes ?? 0)} used of {formatOfflineBytes(usage.deviceQuotaBytes)} available.
+                  {usage.persistent === false ? " Your browser may clear offline files when device storage is low." : usage.persistent === true ? " Persistent storage is enabled." : ""}
+                </p>
+              ) : null}
               {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
               {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading your offline items…</p> :
                 items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Your pack fills automatically as you watch on Wi-Fi. NEXORA prioritizes unwatched videos related to topics you have liked.</p> :
