@@ -316,11 +316,9 @@ async function saveCommuteMediaInternal(
     (currentJob?.bytesDownloaded ?? 0) + Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)),
   );
   if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
-  const resourceIdentity = input.mediaStorageProvider === "r2"
-    ? "r2:" + input.id
-    : input.mediaStorageProvider && input.mediaStorageKey
-      ? input.mediaStorageProvider + ":" + input.mediaStorageKey
-      : input.mediaUrl;
+  const resourceIdentity = input.mediaStorageProvider
+    ? input.mediaStorageProvider + ":" + (input.mediaStorageKey || input.id) + ":media"
+    : input.mediaUrl;
   const downloadMetadata = { ...input, resourceIdentity } as unknown as Record<string, unknown>;
   let download: Awaited<ReturnType<typeof downloadResumableBlob>>;
   try {
