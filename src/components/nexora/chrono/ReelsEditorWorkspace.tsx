@@ -1025,7 +1025,7 @@ export default function ReelsEditorWorkspace() {
       : ratio.replace(":", " / ");
 
   return (
-    <main className="flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-[#080a12] text-white">
+    <main className="flex h-[calc(100dvh-108px-env(safe-area-inset-bottom,0px))] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#080a12] text-white md:h-[calc(100dvh-44px)]">
       <header className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#121216] px-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <button onClick={() => navigate({ to: "/chrono" })} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" aria-label="Back to photo editor"><ArrowLeft size={18} /></button>
@@ -1459,7 +1459,7 @@ export default function ReelsEditorWorkspace() {
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
       </section>
-      <nav aria-label="Reels editing tools" className="flex h-[44px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t border-white/10 bg-[#0b0b0f] px-0.5 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label="Reels editing tools" className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom,0px))] z-50 flex h-[44px] items-stretch gap-0.5 overflow-x-auto overflow-y-hidden border-t border-white/10 bg-[#0b0b0f]/95 px-0.5 backdrop-blur-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:bottom-0">
         {([
           ["clips", "🎞️", "Clips"], ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["motion", "◇", "Motion"], ["fx", "✧", "FX"], ["audio", "♫", "Audio"], ["kit", "📦", "Kit"], ["ai", "✦", "AI"],
         ] as const).map(([id, icon, label]) => <button key={id} onClick={() => { setActiveTab(id); setPanelExpanded(true); }} aria-pressed={activeTab === id} className={"flex min-w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 text-[9px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-sm leading-none">{icon}</span>{label}</button>)}
