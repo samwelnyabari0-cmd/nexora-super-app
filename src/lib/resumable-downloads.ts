@@ -267,8 +267,8 @@ export async function downloadResumableBlob(
   try {
     const headers = new Headers();
     if (offset) {
-      headers.set("Range", "bytes=" + offset + "-");
-      headers.set("If-Range", job.etag || job.lastModified || "");
+      // Avoid a non-safelisted If-Range header that can trigger CDN CORS preflight.
+      // The returned 206 response is still rejected unless its validator matches.
     }
     let response = await fetch(url, { mode: "cors", credentials: "omit", headers, signal: controller.signal });
     if (!response.ok) throw new Error(response.status === 403 || response.status === 404 ? "The media link expired or is no longer available. Refresh the media and retry." : "The media file could not be downloaded.");
