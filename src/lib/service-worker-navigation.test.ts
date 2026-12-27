@@ -3,20 +3,22 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
+type NavigationEvent = { request?: { method: string; mode: string; url: string }; respondWith?: (response: Promise<Response>) => void; waitUntil?: (promise: Promise<unknown>) => void; };
+
 describe("NEXORA service-worker navigation cache", () => {
   it("caches a successful deep-link response under its own URL for offline recovery", async () => {
-    const listeners = new Map<string, (event: any) => void>();
-    const put = vi.fn(async () => undefined);
-    const cache = { put, match: vi.fn(async () => undefined) };
+    const listeners = new Map<string, (event: NavigationEvent) => void>();
+    const put = vi.fn(async (_key: unknown, _response: unknown) => undefined);
+    const cache = { put, match: vi.fn(async (_key?: unknown) => undefined) };
     const cachesMock = {
       open: vi.fn(async () => cache),
-      match: vi.fn(async () => undefined),
+      match: vi.fn(async (_key?: unknown) => undefined),
       keys: vi.fn(async () => []),
       delete: vi.fn(async () => true),
     };
     const selfMock = {
       location: { origin: "https://nexora.test" },
-      addEventListener: (type: string, listener: (event: any) => void) => listeners.set(type, listener),
+      addEventListener: (type: string, listener: (event: NavigationEvent) => void) => listeners.set(type, listener),
       skipWaiting: vi.fn(),
       clients: { claim: vi.fn(async () => undefined), matchAll: vi.fn(async () => []) },
     };
