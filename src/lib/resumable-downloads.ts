@@ -149,7 +149,7 @@ export async function listResumableDownloadJobs(): Promise<ResumableDownloadJob[
     });
     let changed = false;
     const recovered = rows.map((job) => {
-      if (job.status !== "downloading") return job;
+      if (job.status !== "downloading" || controllers.has(job.id) || Date.now() - job.updatedAt < 30_000) return job;
       changed = true;
       return { ...job, status: "paused" as const, updatedAt: Date.now() };
     });
