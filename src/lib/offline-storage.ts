@@ -194,6 +194,17 @@ function mediaCacheUrl(id: string, asset: "media" | "thumbnail", version = Date.
   return url.toString();
 }
 
+export function isCommuteMediaMimeCompatible(mediaType: CommuteMediaItem["mediaType"], mimeType: string): boolean {
+  const normalized = mimeType.toLowerCase().split(";")[0].trim();
+  if (!normalized || normalized === "application/octet-stream") return true;
+  const expectedPrefix = mediaType === "video" ? "video/"
+    : mediaType === "audio" ? "audio/"
+      : mediaType === "image" ? "image/" : "";
+  return !expectedPrefix || normalized.startsWith(expectedPrefix);
+}
+
+const activeCommuteSaves = new Map<string, Promise<{ item: CommuteMediaItem; totalBytes: number }>>();
+
 export type CommutePackUsage = {
   packBytes: number;
   itemCount: number;
@@ -235,8 +246,8 @@ export async function getCommutePackUsage(): Promise<CommutePackUsage> {
   };
 }
 
-export async function saveCommuteMedia(
-  input: Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl">,
+async function saveCommuteMediaInternal(
+  input: Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">,
 ): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   if (!("caches" in window) || !navigator.onLine) {
     throw new Error("Connect to the internet before saving content for offline use.");
@@ -261,11 +272,7 @@ export async function saveCommuteMedia(
   if (mediaBlob.size > MAX_COMMUTE_ITEM_BYTES) {
     throw new Error("This file is larger than the 60 MB offline item limit.");
   }
-  const mediaType = mediaBlob.type.toLowerCase();
-  const expectedPrefix = input.mediaType === "video" ? "video/"
-    : input.mediaType === "audio" ? "audio/"
-      : input.mediaType === "image" ? "image/" : "";
-  if (expectedPrefix && mediaType && !mediaType.startsWith(expectedPrefix)) {
+  if (!isCommuteMediaMimeCompatible(input.mediaType, mediaBlob.type)) {
     throw new Error("The downloaded file type does not match this media item.");
   }
 
@@ -361,6 +368,18 @@ export async function saveCommuteMedia(
   return { item, totalBytes: nextBytes };
 }
 
+export function saveCommuteMedia(
+  input: Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">,
+): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
+  const existing = activeCommuteSaves.get(input.id);
+  if (existing) return existing;
+  const task = saveCommuteMediaInternal(input).finally(() => {
+    if (activeCommuteSaves.get(input.id) === task) activeCommuteSaves.delete(input.id);
+  });
+  activeCommuteSaves.set(input.id, task);
+  return task;
+}
+
 export async function listCommutePack(): Promise<CommuteMediaItem[]> {
   const db = await openOfflineDB();
   try {
@@ -374,11 +393,6 @@ export async function listCommutePack(): Promise<CommuteMediaItem[]> {
 
 export async function removeCommuteMedia(id: string): Promise<void> {
   const item = (await listCommutePack()).find((entry) => entry.id === id);
-  if (item && "caches" in window) {
-    const cache = await caches.open(COMMUTE_CACHE);
-    await cache.delete(item.offlineUrl);
-    if (item.offlineThumbnailUrl) await cache.delete(item.offlineThumbnailUrl);
-  }
   const db = await openOfflineDB();
   try {
     const transaction = db.transaction("commute_pack", "readwrite");
@@ -391,10 +405,16 @@ export async function removeCommuteMedia(id: string): Promise<void> {
   } finally {
     db.close();
   }
+  // Remove the index first so a cache cleanup failure cannot leave a broken
+  // download visible in the user's offline pack.
+  if (item && "caches" in window) {
+    const cache = await caches.open(COMMUTE_CACHE);
+    await cache.delete(item.offlineUrl);
+    if (item.offlineThumbnailUrl) await cache.delete(item.offlineThumbnailUrl);
+  }
 }
 
 export async function clearCommutePack(): Promise<void> {
-  if ("caches" in window) await caches.delete(COMMUTE_CACHE);
   const db = await openOfflineDB();
   try {
     const transaction = db.transaction("commute_pack", "readwrite");
@@ -407,6 +427,7 @@ export async function clearCommutePack(): Promise<void> {
   } finally {
     db.close();
   }
+  if ("caches" in window) await caches.delete(COMMUTE_CACHE);
 }
 
 export function formatOfflineBytes(bytes: number): string {
