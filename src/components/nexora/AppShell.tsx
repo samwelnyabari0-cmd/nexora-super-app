@@ -49,7 +49,7 @@ import { useSession } from "@/lib/session";
 import { OfflinePackManager } from "./OfflinePackManager";
 import { OfflineActivityPanel } from "./OfflineActivityPanel";
 import { flushOfflineMessages } from "@/lib/offline-messages";
-import { getQueuedMessages, resumeInterruptedCommuteDownloads } from "@/lib/offline-storage";
+import { getQueuedMessages, pauseOfflineCommuteDownloads, resumeInterruptedCommuteDownloads } from "@/lib/offline-storage";
 import { applyNexoraAppearance, readNexoraAppearance } from "@/lib/nexora-appearance";
 
 const nav = [
@@ -350,12 +350,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     const recoverDownloads = () => { void resumeInterruptedCommuteDownloads(); };
+    const pauseDownloads = () => { void pauseOfflineCommuteDownloads(); };
     recoverDownloads();
     const recoveryTimer = window.setTimeout(recoverDownloads, 31_000);
     window.addEventListener("online", recoverDownloads);
+    window.addEventListener("offline", pauseDownloads);
     return () => {
       window.clearTimeout(recoveryTimer);
       window.removeEventListener("online", recoverDownloads);
+      window.removeEventListener("offline", pauseDownloads);
     };
   }, []);
 
