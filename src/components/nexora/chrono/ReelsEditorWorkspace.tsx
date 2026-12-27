@@ -10,7 +10,6 @@ import {
   Plus,
   Scissors,
   SlidersHorizontal,
-  Sparkles,
   Upload,
   Volume2,
   VolumeX,
@@ -104,7 +103,7 @@ export default function ReelsEditorWorkspace() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const videoAudioSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const videoMonitorGainRef = useRef<GainNode | null>(null);
-  const trackSourcesRef = useRef<Array<{ source: AudioBufferSourceNode; gain: GainNode }>>([]);
+  const trackSourcesRef = useRef<Array<{ source: AudioBufferSourceNode; gain: GainNode }>>([]);\n  const audioTracksRef = useRef<AudioTrack[]>([]);\n  const exportMaxEdgeRef = useRef(720);
   const cancelExportRef = useRef<(() => void) | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
   const draggingCaptionRef = useRef(false);
@@ -187,7 +186,7 @@ export default function ReelsEditorWorkspace() {
       if (!context) throw new Error("This browser cannot mix imported audio tracks.");
       await context.resume();
 
-      audioTracks.forEach((track) => {
+      audioTracksRef.current.forEach((track) => {
         const schedule = getReelsAudioSchedule(track, timelineStart, timelineEnd);
         if (!schedule || schedule.gain <= 0) return;
         const source = context.createBufferSource();
@@ -219,7 +218,7 @@ export default function ReelsEditorWorkspace() {
         source.start(when, schedule.bufferOffset, schedule.duration);
       });
     },
-    [audioTracks, getAudioContext, stopTrackAudio],
+    [getAudioContext, stopTrackAudio],
   );
 
   const loadVideo = (file?: File) => {
@@ -415,6 +414,7 @@ export default function ReelsEditorWorkspace() {
       const context = getAudioContext();
       if (!context) throw new Error("Audio layers need Web Audio support in this browser.");
       await context.resume();
+      const addedTracks: AudioTrack[] = [];
       for (const file of selected) {
         if (!file.type.startsWith("audio/")) continue;
         if (file.size > 100 * 1024 * 1024) {
@@ -422,25 +422,22 @@ export default function ReelsEditorWorkspace() {
           continue;
         }
         const buffer = await context.decodeAudioData(await file.arrayBuffer());
-        setAudioTracks((current) => {
-          if (current.length >= 4) return current;
-          return [
-            ...current,
-            {
-              id: makeId(),
-              name: file.name,
-              buffer,
-              offset: 0,
-              trimStart: 0,
-              trimEnd: buffer.duration,
-              gain: 1,
-              fadeIn: 0,
-              fadeOut: 0,
-              muted: false,
-            },
-          ];
+        addedTracks.push({
+          id: makeId(),
+          name: file.name,
+          buffer,
+          offset: 0,
+          trimStart: 0,
+          trimEnd: buffer.duration,
+          gain: 1,
+          fadeIn: 0,
+          fadeOut: 0,
+          muted: false,
         });
       }
+      const nextTracks = [...audioTracksRef.current, ...addedTracks].slice(0, 4);
+      audioTracksRef.current = nextTracks;
+      setAudioTracks(nextTracks);
       setMessage(selected.length === 1 ? "Audio layer added." : selected.length + " audio files added.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not decode the selected audio.");
@@ -450,7 +447,9 @@ export default function ReelsEditorWorkspace() {
   };
 
   const updateAudioTrack = (id: string, patch: Partial<ReelsAudioTiming>) => {
-    setAudioTracks((current) => current.map((track) => (track.id === id ? { ...track, ...patch } : track)));
+    const nextTracks = audioTracksRef.current.map((track) => (track.id === id ? { ...track, ...patch } : track));
+    audioTracksRef.current = nextTracks;
+    setAudioTracks(nextTracks);
     setReadyExport(null);
     if (!videoRef.current?.paused) {
       const video = videoRef.current;
@@ -513,7 +512,7 @@ export default function ReelsEditorWorkspace() {
     }
 
     const mobile = window.matchMedia("(max-width: 700px)").matches;
-    const maxEdge = mobile ? 540 : 720;
+    const maxEdge = mobile ? 540 : 720;\n    exportMaxEdgeRef.current = maxEdge;
     const frameRate = 24;
     const previousTime = video.currentTime;
     let canvasStream: MediaStream | null = null;
@@ -533,7 +532,7 @@ export default function ReelsEditorWorkspace() {
     const cleanup = () => {
       cancelAnimationFrame(animationFrameRef.current);
       stopTrackAudio();
-      canvasStream?.getTracks().forEach((track) => track.stop());
+      canvasStream?.getTracks().forEach((track) => track.stop());\n      exportMaxEdgeRef.current = 720;
       fallbackVideoStream?.getTracks().forEach((track) => track.stop());
       outputStream?.getTracks().forEach((track) => track.stop());
       if (exportVideoGain) {
@@ -996,7 +995,9 @@ export default function ReelsEditorWorkspace() {
                     </button>
                     <button
                       onClick={() => {
-                        setAudioTracks((current) => current.filter((item) => item.id !== track.id));
+                        const nextTracks = audioTracksRef.current.filter((item) => item.id !== track.id);
+                        audioTracksRef.current = nextTracks;
+                        setAudioTracks(nextTracks);
                         setReadyExport(null);
                         if (videoRef.current && !videoRef.current.paused) {
                           void startTrackAudio(videoRef.current.currentTime, end).catch(() => undefined);
