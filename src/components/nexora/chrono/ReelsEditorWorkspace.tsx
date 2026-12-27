@@ -103,7 +103,9 @@ export default function ReelsEditorWorkspace() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const videoAudioSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const videoMonitorGainRef = useRef<GainNode | null>(null);
-  const trackSourcesRef = useRef<Array<{ source: AudioBufferSourceNode; gain: GainNode }>>([]);\n  const audioTracksRef = useRef<AudioTrack[]>([]);\n  const exportMaxEdgeRef = useRef(720);
+  const trackSourcesRef = useRef<Array<{ source: AudioBufferSourceNode; gain: GainNode }>>([]);
+  const audioTracksRef = useRef<AudioTrack[]>([]);
+  const exportMaxEdgeRef = useRef(720);
   const cancelExportRef = useRef<(() => void) | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
   const draggingCaptionRef = useRef(false);
@@ -512,7 +514,8 @@ export default function ReelsEditorWorkspace() {
     }
 
     const mobile = window.matchMedia("(max-width: 700px)").matches;
-    const maxEdge = mobile ? 540 : 720;\n    exportMaxEdgeRef.current = maxEdge;
+    const maxEdge = mobile ? 540 : 720;
+    exportMaxEdgeRef.current = maxEdge;
     const frameRate = 24;
     const previousTime = video.currentTime;
     let canvasStream: MediaStream | null = null;
@@ -532,7 +535,8 @@ export default function ReelsEditorWorkspace() {
     const cleanup = () => {
       cancelAnimationFrame(animationFrameRef.current);
       stopTrackAudio();
-      canvasStream?.getTracks().forEach((track) => track.stop());\n      exportMaxEdgeRef.current = 720;
+      canvasStream?.getTracks().forEach((track) => track.stop());
+      exportMaxEdgeRef.current = 720;
       fallbackVideoStream?.getTracks().forEach((track) => track.stop());
       outputStream?.getTracks().forEach((track) => track.stop());
       if (exportVideoGain) {
