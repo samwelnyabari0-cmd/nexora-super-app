@@ -241,10 +241,10 @@ function EditsMiniApp() {
   useEffect(() => {
     void (async () => {
     try {
-      const snapshotShape = { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; version?: number; savedAt?: string };
-      const savedInDatabase = await readProjectSnapshot<snapshotShape>().catch(() => undefined);
+      type StoredEditsSnapshot = { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; version?: number; savedAt?: string };
+      const savedInDatabase = await readProjectSnapshot<StoredEditsSnapshot>().catch(() => undefined);
       const raw = localStorage.getItem(STORE);
-      const localSnapshot = raw ? JSON.parse(raw) as snapshotShape : undefined;
+      const localSnapshot = raw ? JSON.parse(raw) as StoredEditsSnapshot : undefined;
       const databaseTimestamp = Date.parse(savedInDatabase?.savedAt ?? "") || 0;
       const localTimestamp = Date.parse(localSnapshot?.savedAt ?? "") || 0;
       const useLocalFallback = Boolean(localSnapshot && localTimestamp > databaseTimestamp);
