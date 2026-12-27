@@ -846,11 +846,11 @@ export default function ReelsEditorWorkspace() {
         />
       </header>
 
-      <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden p-2">
+      <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden p-1.5">
         <div
           ref={stageRef}
           className="relative flex min-h-0 max-h-full w-auto max-w-full flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,.65)]"
-          style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 48dvh)" }}
+          style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 42dvh)" }}
           onPointerMove={moveCaption}
           onPointerUp={() => { draggingCaptionRef.current = false; }}
           onPointerCancel={() => { draggingCaptionRef.current = false; }}
@@ -904,11 +904,11 @@ export default function ReelsEditorWorkspace() {
           )}
         </div>
 
-        <div className="flex w-full max-w-2xl items-center justify-center gap-2">
+        <div className="flex w-full max-w-2xl shrink-0 items-center justify-center gap-1.5">
           <button
             onClick={() => void togglePlay()}
             disabled={!duration || exporting}
-            className="grid h-10 w-10 place-items-center rounded-full bg-[#ff2e93] text-white disabled:opacity-30"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#ff2e93] text-white disabled:opacity-30"
             aria-label={playing ? "Pause video" : "Play video"}
           >
             {playing ? <Pause size={18} /> : <Play size={18} />}
@@ -933,17 +933,14 @@ export default function ReelsEditorWorkspace() {
             step=".01"
             value={volume}
             onChange={(event) => setVolume(Number(event.target.value))}
-            className="w-20 accent-[#ff2e93]"
+            className="w-14 shrink-0 accent-[#ff2e93]"
           />
         </div>
       </section>
 
-      <section
-        className="shrink-0 overflow-y-auto border-t border-white/10 bg-[#101522] p-3 pb-[max(12px,env(safe-area-inset-bottom))]"
-        style={{ maxHeight: "34dvh" }}
-      >
-        <div hidden={activeTab !== "trim"}>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <section className="flex h-[25dvh] min-h-[112px] max-h-[208px] shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] p-2 pb-[max(6px,env(safe-area-inset-bottom))]">
+        <div hidden={activeTab !== "trim"} className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden">
+        <div className="flex w-[min(82vw,320px)] shrink-0 snap-start flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="flex items-center gap-1 text-xs font-bold text-white/70">
             <Scissors size={14} /> TRIM · {formatTime(start)} — {formatTime(end)}
           </div>
@@ -964,7 +961,7 @@ export default function ReelsEditorWorkspace() {
           </div>
         </div>
 
-        <div className="grid grid-cols-[42px_1fr_42px] items-center gap-2 text-[10px] text-white/55">
+        <div className="grid w-[min(72vw,260px)] shrink-0 snap-start grid-cols-[42px_1fr_42px] items-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2 text-[10px] text-white/55">
           <span>START</span>
           <input
             aria-label="Trim start"
@@ -979,7 +976,7 @@ export default function ReelsEditorWorkspace() {
           />
           <span className="text-right tabular-nums">{formatTime(start)}</span>
         </div>
-        <div className="mt-1 grid grid-cols-[42px_1fr_42px] items-center gap-2 text-[10px] text-white/55">
+        <div className="grid w-[min(72vw,260px)] shrink-0 snap-start grid-cols-[42px_1fr_42px] items-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2 text-[10px] text-white/55">
           <span>END</span>
           <input
             aria-label="Trim end"
@@ -994,7 +991,7 @@ export default function ReelsEditorWorkspace() {
           />
           <span className="text-right tabular-nums">{formatTime(end)}</span>
         </div>
-        <div className="mt-2 flex items-center gap-2">
+        <div className="flex w-[min(72vw,260px)] shrink-0 snap-start items-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <input
             aria-label="Scrub timeline"
             type="range"
@@ -1016,8 +1013,8 @@ export default function ReelsEditorWorkspace() {
         </div>
 
         </div>
-        <div hidden={activeTab !== "adjust"}>
-        <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-2">
+        <div hidden={activeTab !== "adjust"} className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden">
+        <div className="mt-1 flex w-[min(86vw,340px)] shrink-0 snap-start flex-col gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1 text-[10px] font-bold tracking-wide text-cyan-100">
               <AudioLines size={14} /> AUDIO LAYERS · {audioTracks.length}/4
@@ -1044,9 +1041,9 @@ export default function ReelsEditorWorkspace() {
           {audioTracks.length === 0 ? (
             <div className="text-[10px] text-white/40">Add up to four music, voice or sound-effect layers.</div>
           ) : (
-            <div className="max-h-36 space-y-1.5 overflow-y-auto overscroll-contain">
+            <div className="flex min-h-0 gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain">
               {audioTracks.map((track, index) => (
-                <div key={track.id} className="rounded-md border border-white/10 bg-white/[0.035] p-1.5">
+                <div key={track.id} className="w-[min(74vw,280px)] shrink-0 rounded-md border border-white/10 bg-white/[0.035] p-1.5">
                   <div className="grid grid-cols-[minmax(0,1fr)_76px_66px_auto_auto] items-center gap-1.5">
                     <div className="min-w-0">
                       <div className="truncate text-[10px] font-semibold text-white/80">
@@ -1172,7 +1169,7 @@ export default function ReelsEditorWorkspace() {
           )}
         </div>
 
-        <details className="mt-2 rounded-lg border border-white/10 bg-black/20 p-2">
+        <details className="mt-1 flex w-[min(86vw,340px)] shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-[10px] font-bold text-cyan-100">
             <SlidersHorizontal size={14} /> EFFECTS & TRANSITIONS
           </summary>
@@ -1237,8 +1234,8 @@ export default function ReelsEditorWorkspace() {
         </details>
 
         </div>
-        <div hidden={activeTab !== "caption"}>
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
+        <div hidden={activeTab !== "caption"} className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden">
+        <div className="flex w-[min(82vw,320px)] shrink-0 snap-start flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <input
             value={caption}
             onChange={(event) => { setCaption(event.target.value); setReadyExport(null); }}
@@ -1260,7 +1257,7 @@ export default function ReelsEditorWorkspace() {
             B
           </button>
         </div>
-        <div className="mt-2 flex items-center gap-2">
+        <div className="flex w-[min(72vw,260px)] shrink-0 snap-start items-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <span className="w-16 text-[10px] text-white/50">Text size</span>
           <input
             type="range"
@@ -1274,12 +1271,12 @@ export default function ReelsEditorWorkspace() {
         </div>
 
         </div>
-        <div hidden={activeTab !== "speed"} className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3">
+        <div hidden={activeTab !== "speed"} className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">PLAYBACK SPEED</div>
           <div className="flex flex-wrap gap-2">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-lg border px-3 py-2 text-xs font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
           <p className="mt-2 text-[9px] text-white/40">Speed follows through to the preview, audio layers and export.</p>
         </div>
-        <div hidden={activeTab !== "kit"} className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3">
+        <div hidden={activeTab !== "kit"} className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">QUICK LOOKS</div>
           <div className="flex flex-wrap gap-2">{(["clean", "editorial", "punchy"] as const).map((kit) => <button key={kit} onClick={() => applyKit(kit)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-white/75">{kit}</button>)}</div>
         </div>
