@@ -489,11 +489,15 @@ export async function resumeCommuteDownload(id: string): Promise<{ item: Commute
 }
 
 export async function pauseOfflineCommuteDownloads(): Promise<void> {
-  const jobs = await listResumableDownloadJobs();
-  for (const job of jobs) {
-    if (job.status === "downloading" && isResumableDownloadActive(job.id)) {
-      await pauseResumableDownload(job.id, "offline");
+  try {
+    const jobs = await listResumableDownloadJobs();
+    for (const job of jobs) {
+      if (job.status === "downloading" && isResumableDownloadActive(job.id)) {
+        await pauseResumableDownload(job.id, "offline");
+      }
     }
+  } catch (error) {
+    console.warn("NEXORA could not persist download pauses while going offline:", error);
   }
 }
 
@@ -502,11 +506,15 @@ let interruptedResumePromise: Promise<void> | null = null;
 export async function resumeInterruptedCommuteDownloads(): Promise<void> {
   if (typeof navigator === "undefined" || !navigator.onLine || interruptedResumePromise) return;
   const task = (async () => {
-    const jobs = await listResumableDownloadJobs();
-    for (const job of jobs) {
-      if (!isAutoResumeEligible(job)) continue;
-      if (!navigator.onLine) break;
-      await resumeCommuteDownload(job.id).catch(() => undefined);
+    try {
+      const jobs = await listResumableDownloadJobs();
+      for (const job of jobs) {
+        if (!isAutoResumeEligible(job)) continue;
+        if (!navigator.onLine) break;
+        await resumeCommuteDownload(job.id).catch(() => undefined);
+      }
+    } catch (error) {
+      console.warn("NEXORA could not recover interrupted downloads yet:", error);
     }
   })();
   interruptedResumePromise = task;
