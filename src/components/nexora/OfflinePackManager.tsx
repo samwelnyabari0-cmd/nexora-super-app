@@ -219,11 +219,14 @@ export function OfflinePackManager() {
                   {downloadJobs.map((job) => {
                     const percent = job.totalBytes && job.totalBytes > 0 ? Math.min(100, Math.round(job.bytesDownloaded / job.totalBytes * 100)) : 0;
                     const title = typeof job.metadata.title === "string" ? job.metadata.title : "Offline media";
+                    const statusLabel = job.status === "paused" && job.pauseReason === "offline" ? "waiting for connection"
+                      : job.status === "paused" && job.pauseReason === "interrupted" ? "recovered"
+                        : job.status === "paused" && job.pauseReason === "user" ? "paused by you" : job.status;
                     return (
                       <article key={job.id} className="min-w-0 space-y-2 rounded-lg bg-muted/30 p-2">
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
-                          <span className="shrink-0 text-[10px] capitalize text-muted-foreground">{job.status}</span>
+                          <span className="shrink-0 text-[10px] text-muted-foreground">{statusLabel}</span>
                         </div>
                         <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                           <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: percent + "%" }} />
