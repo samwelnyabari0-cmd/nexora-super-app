@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Trash2, X, WifiOff, ChevronRight } from "lucide-react";
+import { Download, Trash2, X, WifiOff, ChevronRight, Pin, PinOff, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import {
   COMMUTE_CACHE,
   clearCommutePack,
+  clearUnpinnedCommuteMedia,
   formatOfflineBytes,
   getCommutePackUsage,
   listCommutePack,
   type CommutePackUsage,
   removeCommuteMedia,
+  setCommuteMediaPinned,
   type CommuteMediaItem,
 } from "@/lib/offline-storage";
 
@@ -92,6 +94,23 @@ export function OfflinePackManager() {
     }
   }
 
+  async function cleanUnpinned() {
+    const count = items.filter((item) => !item.pinnedAt).length;
+    if (!count) return;
+    if (!(await confirm({ title: "Clean up unpinned downloads?", description: `This removes ${count} unpinned offline item(s). Pinned downloads are protected.`, confirmLabel: "Clean up" }))) return;
+    setBusyId("cleanup");
+    try { await clearUnpinnedCommuteMedia(); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not clean unpinned downloads."); }
+    finally { setBusyId(""); }
+  }
+
+  async function togglePin(item: PreviewItem) {
+    setBusyId(item.id);
+    try { await setCommuteMediaPinned(item.id, !item.pinnedAt); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not update this pin."); }
+    finally { setBusyId(""); }
+  }
+
   async function clearAll() {
     if (!(await confirm({ title: "Remove all downloaded items?", description: "This removes every downloaded item from this device. Your online content and account data remain intact.", confirmLabel: "Remove downloads" }))) return;
     setBusyId("all");
@@ -138,13 +157,14 @@ export function OfflinePackManager() {
                 <h2 id="offline-pack-title" className="truncate font-display text-base font-bold sm:text-lg">Daily Commute Pack</h2>
                 <p className="text-xs leading-relaxed text-muted-foreground">{items.length} of {usage?.itemLimit ?? 15} items · {formatOfflineBytes(totalBytes)} of {formatOfflineBytes(usage?.packLimitBytes ?? 150 * 1024 * 1024)} used</p>
               </div>
+              {items.some((item) => !item.pinnedAt) && <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => void cleanUnpinned()} disabled={busyId !== ""}><Sparkles className="mr-1 h-4 w-4" /> Clean unpinned</Button>}
               {items.length > 0 && <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => void clearAll()} disabled={busyId !== ""}><Trash2 className="mr-1 h-4 w-4" /> Clear all</Button>}
               <Button type="button" variant="ghost" size="icon" className="ml-auto shrink-0" onClick={() => setOpen(false)} aria-label="Close offline pack"><X /></Button>
             </header>
             <div className="max-h-[calc(88svh-76px)] min-w-0 space-y-3 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
               <div className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
                 <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
-                NEXORA automatically saves a small number of unwatched videos related to topics you have liked while you watch on Wi-Fi. It never spends your mobile data on background downloads. Your pack has a fixed size and item limit.
+                NEXORA automatically saves a small number of unwatched videos while you watch on Wi-Fi. Pin important downloads to protect them from the one-tap cleanup. Clear all remains an explicit full removal.
               </div>
               {usage?.deviceQuotaBytes ? (
                 <p className="rounded-lg border px-3 py-2 text-[11px] text-muted-foreground">
@@ -160,15 +180,21 @@ export function OfflinePackManager() {
                       <div className="h-32 w-full shrink-0 overflow-hidden rounded-lg bg-black sm:h-24 sm:w-32">
                         {item.mediaType === "video" && item.previewUrl
                           ? <video src={item.previewUrl} poster={item.thumbnailPreviewUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
-                          : item.previewUrl
-                            ? <a href={item.previewUrl} target="_blank" rel="noreferrer" className="grid h-full place-items-center text-xs text-white">Open saved file</a>
-                            : <div className="grid h-full place-items-center text-xs text-white">File missing</div>}
+                          : item.mediaType === "audio" && item.previewUrl
+                            ? <div className="flex h-full items-center justify-center p-2"><audio src={item.previewUrl} controls preload="metadata" className="w-full" /></div>
+                            : item.previewUrl
+                              ? <a href={item.previewUrl} target="_blank" rel="noreferrer" className="grid h-full place-items-center text-xs text-white">Open saved file</a>
+                              : <div className="grid h-full place-items-center text-xs text-white">File missing</div>}
                       </div>
                       <div className="min-w-0 flex-1">
                         <h3 className="line-clamp-2 text-sm font-semibold">{item.title || "NEXORA media"}</h3>
                         <p className="mt-1 text-xs text-muted-foreground">{item.contentType === "reel" ? "Reel" : item.contentType === "lesson" ? "Study material" : "Video"} · {formatOfflineBytes(item.sizeBytes)}</p>
                         <p className="mt-1 text-[11px] text-muted-foreground">Saved {new Date(item.savedAt).toLocaleDateString()}</p>
-                        <Button type="button" size="sm" variant="ghost" className="mt-1 h-8 px-2 text-destructive" disabled={busyId !== ""} onClick={() => void remove(item.id)}><Trash2 className="mr-1 h-3.5 w-3.5" /> Remove</Button>
+                        {item.pinnedAt && <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-primary"><ShieldCheck className="h-3 w-3" /> Protected from cleanup</p>}
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          <Button type="button" size="sm" variant="ghost" className="h-8 px-2" disabled={busyId !== ""} onClick={() => void togglePin(item)}>{item.pinnedAt ? <PinOff className="mr-1 h-3.5 w-3.5" /> : <Pin className="mr-1 h-3.5 w-3.5" />}{item.pinnedAt ? "Unpin" : "Keep offline"}</Button>
+                          <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-destructive" disabled={busyId !== ""} onClick={() => void remove(item.id)}><Trash2 className="mr-1 h-3.5 w-3.5" /> Remove</Button>
+                        </div>
                       </div>
                     </article>
                   ))}
