@@ -261,10 +261,10 @@ export async function downloadResumableBlob(
   const controller = new AbortController();
   controllers.set(id, controller);
   job = { ...job, status: "downloading", updatedAt: Date.now() };
-  await writeJob(job);
-  emitUpdate();
 
   try {
+    await writeJob(job);
+    emitUpdate();
     const headers = new Headers();
     if (offset) {
       headers.set("Range", "bytes=" + offset + "-");
