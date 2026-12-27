@@ -288,6 +288,17 @@ async function saveCommuteMediaInternal(
     .reduce((total, job) => total + job.bytesDownloaded, 0);
   const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes + otherReservedBytes + currentReservedBytes));
   let thumbnailBlob: Blob | null = null;
+  if (input.thumbnailStorageProvider || input.thumbnailStorageKey) {
+    const freshThumbnailUrl = await resolvePostMediaAsset({
+      postId: input.id,
+      asset: "thumbnail",
+      value: input.thumbnailUrl,
+      provider: input.thumbnailStorageProvider,
+      storageKey: input.thumbnailStorageKey,
+      expiresIn: 3600,
+    });
+    if (freshThumbnailUrl) input = { ...input, thumbnailUrl: freshThumbnailUrl };
+  }
   if (input.thumbnailUrl) {
     try {
       const response = await fetch(input.thumbnailUrl, { mode: "cors", credentials: "omit" });
@@ -304,9 +315,11 @@ async function saveCommuteMediaInternal(
     (currentJob?.bytesDownloaded ?? 0) + Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)),
   );
   if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
-  const resourceIdentity = input.mediaStorageProvider && input.mediaStorageKey
-    ? input.mediaStorageProvider + ":" + input.mediaStorageKey
-    : input.mediaUrl;
+  const resourceIdentity = input.mediaStorageProvider === "r2"
+    ? "r2:" + input.id
+    : input.mediaStorageProvider && input.mediaStorageKey
+      ? input.mediaStorageProvider + ":" + input.mediaStorageKey
+      : input.mediaUrl;
   const downloadMetadata = { ...input, resourceIdentity } as unknown as Record<string, unknown>;
   let download: Awaited<ReturnType<typeof downloadResumableBlob>>;
   try {
