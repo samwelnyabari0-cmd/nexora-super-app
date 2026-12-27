@@ -40,9 +40,18 @@ type Clip = {
   fit?: "cover" | "contain";
   motionDensity?: number; motionSmoothing?: number; directionFocus?: number; aiStrength?: number; motionVectors?: MotionVector[]; sourceClipId?: string;
   keyframes?: Array<{ property: "scale" | "rotation"; time: number; value: number }>;
-  thumbnail?: string;
+  thumbnail?: string; templateId?: string;
 };
 type Slide = { id: string; title: string; note: string };
+type EditTemplate = {
+  id: string; name: string; category: string; description: string; gradient: string;
+  effect: NonNullable<Clip["effect"]>; brightness: number; contrast: number; saturation: number;
+  temperature: number; tint: number; motion: NonNullable<Clip["motion"]>;
+  transition: NonNullable<Clip["transition"]>; frame: NonNullable<Clip["frame"]>;
+  scale: number; captionLines: string[]; captionColor: string; captionSize: number;
+  captionPosition: NonNullable<Clip["captionPosition"]>; captionBackground: boolean;
+  effectLayer?: AuroraEffectLayer["kind"];
+};
 
 const STORE = "nexora-edits-mini-v1";
 const uid = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
@@ -70,12 +79,32 @@ async function readMedia(key: string): Promise<Blob | undefined> {
     request.onsuccess = () => resolve(request.result as Blob | undefined); request.onerror = () => reject(request.error);
   }); db.close(); return blob;
 }
+async function deleteMedia(key: string): Promise<void> {
+  const db = await mediaDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("assets", "readwrite");
+    tx.objectStore("assets").delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("Media cleanup was interrupted."));
+  });
+  db.close();
+}
 const initialClips: Clip[] = [];
+const EDIT_TEMPLATES: EditTemplate[] = [
+  { id:"aurora-film", name:"Aurora Film", category:"CINEMATIC", description:"Warm film grade, gentle push-in and premium title cards.", gradient:"linear-gradient(135deg,#172554,#7c3aed 48%,#0e7490)", effect:"warm", brightness:.98, contrast:1.16, saturation:1.12, temperature:24, tint:-5, motion:"zoom-in", transition:"fade", frame:"film", scale:1.02, captionLines:["A STORY WORTH FEELING","EVERY FRAME HAS A PURPOSE","MADE TO BE REMEMBERED"], captionColor:"#fff2d5", captionSize:44, captionPosition:"bottom", captionBackground:true, effectLayer:"vignette" },
+  { id:"neon-pulse", name:"Neon Pulse", category:"FUTURE / NIGHT", description:"Electric color, neon edge glow and kinetic movement.", gradient:"linear-gradient(135deg,#020617,#7e22ce 52%,#0891b2)", effect:"glow", brightness:1.04, contrast:1.24, saturation:1.38, temperature:0, tint:12, motion:"rotate", transition:"flash", frame:"neon", scale:1.04, captionLines:["ENTER THE NEXT WAVE","TURN UP THE ENERGY","STAY IN THE MOMENT"], captionColor:"#a5f3fc", captionSize:46, captionPosition:"center", captionBackground:true, effectLayer:"glow" },
+  { id:"product-luxe", name:"Product Luxe", category:"PRODUCT", description:"Clean detail, confident contrast and premium product framing.", gradient:"linear-gradient(135deg,#111827,#52525b 52%,#a16207)", effect:"vivid", brightness:1.08, contrast:1.12, saturation:1.08, temperature:12, tint:0, motion:"zoom-in", transition:"fade", frame:"gold", scale:1.08, captionLines:["DESIGNED TO STAND OUT","DETAIL MAKES THE DIFFERENCE","DISCOVER YOUR NEXT FAVOURITE"], captionColor:"#fff7ed", captionSize:40, captionPosition:"bottom", captionBackground:true, effectLayer:"film" },
+  { id:"soft-editorial", name:"Soft Editorial", category:"MINIMAL", description:"Airy tones, subtle movement and refined typography.", gradient:"linear-gradient(135deg,#334155,#94a3b8 50%,#f5d0fe)", effect:"dream", brightness:1.1, contrast:.98, saturation:.88, temperature:8, tint:-4, motion:"zoom-out", transition:"fade", frame:"none", scale:1, captionLines:["A LITTLE MORE MEANING","SLOW DOWN AND NOTICE","THE BEAUTY IS IN THE DETAILS"], captionColor:"#ffffff", captionSize:42, captionPosition:"bottom", captionBackground:false },
+  { id:"velocity-cut", name:"Velocity Cut", category:"SPORT / ACTION", description:"Punchy color, fast motion accents and bold action captions.", gradient:"linear-gradient(135deg,#7f1d1d,#ea580c 48%,#facc15)", effect:"vivid", brightness:1.02, contrast:1.25, saturation:1.32, temperature:4, tint:4, motion:"zoom-out", transition:"flash", frame:"none", scale:1.06, captionLines:["NO PAUSE. ALL MOMENTUM.","PUSH PAST THE LIMIT","THIS IS YOUR MOMENT"], captionColor:"#fff7ed", captionSize:46, captionPosition:"center", captionBackground:true, effectLayer:"chromatic" },
+  { id:"noir-story", name:"Noir Story", category:"MONOCHROME", description:"Deep blacks, crisp contrast and documentary-style titles.", gradient:"linear-gradient(135deg,#020617,#27272a 55%,#71717a)", effect:"mono", brightness:.96, contrast:1.32, saturation:.08, temperature:0, tint:0, motion:"none", transition:"fade", frame:"polaroid", scale:1, captionLines:["BEHIND THE MOMENT","SOME STORIES STAY WITH YOU","THE END IS A NEW BEGINNING"], captionColor:"#ffffff", captionSize:40, captionPosition:"bottom", captionBackground:true, effectLayer:"grain" },
+  { id:"creator-intro", name:"Creator Intro", category:"CREATOR", description:"A bold personal opener, vibrant finish and reusable hook cards.", gradient:"linear-gradient(135deg,#4c1d95,#db2777 50%,#0e7490)", effect:"vivid", brightness:1.05, contrast:1.15, saturation:1.24, temperature:4, tint:6, motion:"zoom-in", transition:"fade", frame:"neon", scale:1.03, captionLines:["WELCOME TO MY WORLD","HERE IS WHAT I CREATE","FOLLOW THE JOURNEY"], captionColor:"#fdf4ff", captionSize:45, captionPosition:"center", captionBackground:true, effectLayer:"holographic" },
+];
 const button = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-[11px] font-bold text-slate-100 transition hover:border-cyan-300/40 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40";
 const primary = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 via-violet-500 to-fuchsia-500 px-3 text-[11px] font-extrabold text-white shadow-lg shadow-violet-950/30 transition hover:brightness-110 disabled:opacity-40";
 
 function EditsMiniApp() {
-  const [tab, setTab] = useState<"edit" | "ideas" | "inspiration" | "camera" | "insights">("edit");
+  const [tab, setTab] = useState<"edit" | "templates" | "ideas" | "inspiration" | "camera" | "insights">("edit");
   const [clips, setClips] = useState<Clip[]>(initialClips);
   const projectHydrated = useRef(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -119,6 +148,17 @@ function EditsMiniApp() {
   const runAiTask = useServerFn(aiTask);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
+  const [importing, setImporting] = useState(false);
+  useEffect(() => {
+    const updateConnection = () => setIsOnline(navigator.onLine);
+    window.addEventListener("online", updateConnection);
+    window.addEventListener("offline", updateConnection);
+    return () => {
+      window.removeEventListener("online", updateConnection);
+      window.removeEventListener("offline", updateConnection);
+    };
+  }, []);
   const previewRef = useRef<HTMLVideoElement>(null);
   const comparePreviewRef = useRef<HTMLVideoElement>(null);
   const audioPreview = useRef<Record<string, HTMLAudioElement>>({});
@@ -403,6 +443,55 @@ function EditsMiniApp() {
     } finally { setCloudBusy(false); }
   };
   const updateClip = (id: string, patch: Partial<Clip>) => setClips((current) => current.map((clip) => clip.id === id ? { ...clip, ...patch } : clip));
+  const applyEditTemplate = (template: EditTemplate) => {
+    const media = clips.filter((clip) => clip.track === "video" && clip.assetUrl);
+    if (!media.length) {
+      toast.error("Import at least one photo or video before applying a template.");
+      return;
+    }
+    const nextMedia = media.map((clip) => ({
+      ...clip,
+      effect: template.effect,
+      brightness: template.brightness,
+      contrast: template.contrast,
+      saturation: template.saturation,
+      temperature: template.temperature,
+      tint: template.tint,
+      motion: template.motion,
+      transition: template.transition,
+      frame: template.frame,
+      scale: template.scale,
+      effects: template.effectLayer ? [{
+        id: uid(),
+        kind: template.effectLayer,
+        name: template.effectLayer.replace("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
+        enabled: true,
+        opacity: .72,
+        intensity: .9,
+      }] : [],
+    }));
+    const mediaById = new Map(nextMedia.map((clip) => [clip.id, clip]));
+    const captions: Clip[] = media.map((clip, index) => {
+      const text = template.captionLines[Math.min(index, template.captionLines.length - 1)];
+      const start = clip.start + Math.min(.2, Math.max(0, clip.duration * .04));
+      return {
+        id: uid(), templateId: template.id, track: "caption",
+        title: template.name + " · " + text, text, start,
+        duration: Math.max(.25, Math.min(3.6, clip.duration - Math.max(0, start - clip.start))),
+        captionSize: template.captionSize, captionColor: template.captionColor,
+        captionPosition: template.captionPosition, captionBackground: template.captionBackground,
+      };
+    });
+    const next = clips.filter((clip) => !clip.templateId).map((clip) => mediaById.get(clip.id) ?? clip).concat(captions);
+    setClips(next);
+    setSelectedId(media[0].id);
+    setPlayhead(media[0].start);
+    setInspectorOpen(false);
+    setTab("edit");
+    persist(next);
+    toast.success(template.name + " applied. Your original media stays editable on the timeline.");
+  };
+
   const addAuroraEffect = (kind: AuroraEffectLayer["kind"]) => {
     if (!selected || selected.track !== "video") return;
     const name = kind.replace("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -494,19 +583,28 @@ function EditsMiniApp() {
       toast.error(error instanceof Error ? error.message : "AI editing assistant is unavailable.");
     } finally { setAiBusy(false); }
   };
-  const importFiles = (event: ChangeEvent<HTMLInputElement>) => {
+  const importFiles = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (!files.length) return;
+    setImporting(true);
     const additions: Clip[] = [];
+    let storageFailures = 0;
+    try {
     for (const file of files) {
       const url = URL.createObjectURL(file);
       const id = uid();
       assets.current[id] = url;
       const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : file.type.startsWith("audio/") ? "audio" : null;
       if (!kind) { URL.revokeObjectURL(url); delete assets.current[id]; continue; }
-      void storeMedia(id, file).catch(() => toast.error("Media is available this session, but browser storage could not save it."));
+      let assetKey: string | undefined;
+      try {
+        await storeMedia(id, file);
+        assetKey = id;
+      } catch {
+        storageFailures += 1;
+      }
       additions.push({
-        id, assetKey: id, track: kind === "audio" ? "audio" : "video", title: file.name,
+        id, assetKey, track: kind === "audio" ? "audio" : "video",
         start: playhead, duration: kind === "image" ? 5 : 8,
         assetUrl: url, assetKind: kind, volume: 0.85, brightness: 1, contrast: 1, saturation: 1, scale: 1, rotation: 0,
       });
@@ -566,11 +664,21 @@ function EditsMiniApp() {
       toast.success(`Imported ${additions.length} media item(s)`);
     } else toast.error("Choose an image, video or audio file.");
     event.target.value = "";
+    if (storageFailures) toast.error(storageFailures + " item(s) are available this session but could not be saved for offline reopening.");
+    } finally {
+      setImporting(false);
+    }
   };
   const deleteSelected = () => {
     if (!selected) return;
     const next = clips.filter((clip) => clip.id !== selected.id);
     setClips(next); setSelectedId(next[0]?.id ?? null); persist(next);
+    if (selected.assetKey && !next.some((clip) => clip.assetKey === selected.assetKey)) {
+      void deleteMedia(selected.assetKey).catch(() => toast.info("The removed media could not be cleared from local storage."));
+      const stillUsesUrl = next.some((clip) => clip.assetUrl === selected.assetUrl);
+      if (!stillUsesUrl && selected.assetUrl?.startsWith("blob:")) URL.revokeObjectURL(selected.assetUrl);
+      delete assets.current[selected.id];
+    }
     toast.success("Clip removed from timeline");
   };
   const detectScenes = async () => {
@@ -1092,8 +1200,17 @@ function EditsMiniApp() {
     recorder.onstop = () => {
       const blob = new Blob(cameraChunks.current, { type: mime });
       const url = URL.createObjectURL(blob); const id = uid(); assets.current[id] = url;
-      setClips((current) => [...current, { id, track: "video", title: "Camera recording.webm", start: playhead, duration: 8, assetUrl: url, assetKind: "video", scale: 1, rotation: 0 }]);
-      setSelectedId(id); setCameraStatus("Recording added to timeline"); toast.success("Camera recording added");
+      void (async () => {
+        let assetKey: string | undefined;
+        try {
+          await storeMedia(id, blob);
+          assetKey = id;
+        } catch {
+          toast.error("Recording is ready in this session, but it could not be saved for offline reopening.");
+        }
+        setClips((current) => [...current, { id, assetKey, track: "video", title: "Camera recording.webm", start: playhead, duration: 8, assetUrl: url, assetKind: "video", scale: 1, rotation: 0 }]);
+        setSelectedId(id); setCameraStatus("Recording added to timeline"); toast.success("Camera recording added");
+      })();
     };
     cameraRecorder.current = recorder; recorder.start(); setCameraStatus("Recording…");
   };
@@ -1131,8 +1248,10 @@ function EditsMiniApp() {
           <input ref={galleryRef} type="file" accept="image/*,video/*" multiple className="hidden" aria-label="Choose photos and videos from gallery" onChange={importFiles}/>
           <input ref={fileRef} type="file" multiple className="hidden" aria-label="Browse files to import into Nexora Edits" onChange={importFiles}/>
           <input ref={audioRef} type="file" accept="audio/*" className="hidden" aria-label="Import audio track" onChange={importFiles}/>
-          <button className="nx-hbtn" onClick={()=>galleryRef.current?.click()}><ImagePlus className="h-3.5 w-3.5"/>Gallery</button>
-          <button className="nx-hbtn" onClick={()=>fileRef.current?.click()}><Plus className="h-3.5 w-3.5"/>Files</button>
+          <span role="status" title={isOnline ? "Network available. Your project and imported media also save locally." : "Offline editing is available. Local drafts and media stay on this device; AI and cloud sync need internet."} className={`shrink-0 rounded-md border px-2 py-1 text-[8px] font-black tracking-wider ${isOnline ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200" : "border-amber-300/40 bg-amber-300/10 text-amber-200"}`}>{isOnline ? "ONLINE · LOCAL SAVE" : "OFFLINE · LOCAL MODE"}</span>
+          <button className="nx-hbtn" onClick={()=>{setTab("templates");setSecondaryOpen(false)}}><Sparkles className="h-3.5 w-3.5"/>Templates</button>
+          <button className="nx-hbtn" disabled={importing} onClick={()=>galleryRef.current?.click()}><ImagePlus className="h-3.5 w-3.5"/>{importing?"Importing…":"Gallery"}</button>
+          <button className="nx-hbtn" disabled={importing} onClick={()=>fileRef.current?.click()}><Plus className="h-3.5 w-3.5"/>Files</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void runAiAssist()}><Sparkles className="h-3.5 w-3.5"/>{aiBusy?"AI…":"AI Assist"}</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void detectScenes()} title="Detect and split visual scene changes">Scenes</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void syncToBeats()} title="Align video clips to detected audio beats">Beat sync</button>
@@ -1145,6 +1264,7 @@ function EditsMiniApp() {
         </div>
         {analysisNote&&<span className="sr-only" role="status" aria-live="polite">{analysisNote}</span>}
         {secondaryOpen&&<div className="nx-menu"><p className="px-2 py-1 text-[9px] font-black uppercase tracking-widest text-slate-500">Studio tools</p>
+          <button onClick={()=>{setTab("templates");setSecondaryOpen(false)}}><Sparkles className="h-4 w-4 text-cyan-300"/>Template deck</button>
           <button onClick={()=>{setTab("ideas");setSecondaryOpen(false)}}><Lightbulb className="h-4 w-4 text-amber-300"/>Ideas & concepts</button>
           <button onClick={()=>{setTab("inspiration");setSecondaryOpen(false)}}><Sparkles className="h-4 w-4 text-cyan-300"/>Inspiration</button>
           <button onClick={()=>{setTab("camera");setSecondaryOpen(false)}}><Camera className="h-4 w-4 text-pink-300"/>Camera studio</button>
@@ -1210,13 +1330,14 @@ function EditsMiniApp() {
             <div className="nx-panel-foot"><button onClick={()=>selected&&updateClip(selected.id,{scale:1,rotation:0,brightness:1,contrast:1,saturation:1,effect:"none",mask:"none",motion:"none",transition:"none"})}><RotateCcw className="mr-1 inline h-3 w-3"/>Reset</button><button onClick={()=>{if(selected)setClips(v=>v.map(clip=>clip.track===selected.track?{...clip,...selected}:clip))}}>Apply to All ✓</button></div>
           </div>
         </section>}
-      </>:<section className="nx-card min-h-0 overflow-auto p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black">{tab==="ideas"?"Ideas & concepts":tab==="inspiration"?"Creative inspiration":tab==="camera"?"Camera studio":"Studio insights"}</h2><p className="text-[10px] text-slate-500">Secondary studio workspace</p></div><button className="nx-hbtn" onClick={()=>setTab("edit")}><ArrowLeft className="h-3 w-3"/>Editor</button></div>
+      </>:<section className="nx-card min-h-0 overflow-auto p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black">{tab==="templates"?"Template deck":tab==="ideas"?"Ideas & concepts":tab==="inspiration"?"Creative inspiration":tab==="camera"?"Camera studio":"Studio insights"}</h2><p className="text-[10px] text-slate-500">Fast-start looks · locally applied · fully editable</p></div><button className="nx-hbtn" onClick={()=>setTab("edit")}><ArrowLeft className="h-3 w-3"/>Editor</button></div>
+        {tab==="templates"&&<div className="grid gap-3"><div className="rounded-xl border border-cyan-300/20 bg-gradient-to-r from-cyan-950/70 via-violet-950/50 to-fuchsia-950/40 p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.22em] text-cyan-200">NEXORA · CREATIVE DECK</p><h3 className="mt-1 text-base font-black">Make the first cut legendary.</h3><p className="mt-1 text-[10px] text-slate-300">One tap applies color, motion, transitions, frames and timed title cards to your imported clips.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[9px] font-bold">7 LOOKS</span></div><p className="mt-2 text-[9px] text-slate-400">{isOnline?"Templates work on this device and can be used without cloud sync.":"Offline ready · templates, local media and drafts work on this device. AI Assist and cloud sync need internet."}</p></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{EDIT_TEMPLATES.map((template,index)=><article key={template.id} className="overflow-hidden rounded-xl border border-white/10 bg-[#14141b]"><div className="relative flex h-24 items-end p-3" style={{background:template.gradient}}><span className="rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[8px] font-black tracking-[.18em]">{template.category}</span><span className="absolute right-3 top-3 text-2xl font-black text-white/45">0{index+1}</span><div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/40 to-transparent"/></div><div className="p-3"><h3 className="text-xs font-black">{template.name}</h3><p className="mt-1 min-h-8 text-[10px] leading-relaxed text-slate-400">{template.description}</p><div className="mt-2 flex flex-wrap gap-1"><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.effect}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.motion}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.transition}</span></div><button className="nx-hbtn nx-hprimary mt-3 w-full !h-9" onClick={()=>applyEditTemplate(template)}><Sparkles className="h-3.5 w-3.5"/>Apply to my clips</button></div></article>)}</div><p className="text-[9px] text-slate-500">Templates do not download stock media or require an account. Your imported footage stays on the timeline; you can change every applied setting afterwards.</p></div>}
         {tab==="ideas"&&<div className="grid gap-2">{ideas.map((idea,i)=><article key={i} className="rounded-xl border border-white/10 p-3"><b>{idea.title}</b><p className="mt-1 text-xs text-slate-400">{idea.note}</p></article>)}<button className="nx-hbtn w-fit" onClick={()=>setIdeas(v=>[{title:"New Reel concept",note:"Hook · story · payoff · call to action."},...v])}><Plus className="h-3 w-3"/>New idea</button></div>}
         {tab==="inspiration"&&<div className="grid grid-cols-2 gap-2">{["Fast-cut story opener","Split-screen comparison","Beat-synced montage","Minimal product showcase"].map(name=><button key={name} className="rounded-xl border border-white/10 p-3 text-left" onClick={()=>{setTab("edit");setCaptionText(name);setAdjustTab("caption")}}><Sparkles className="mb-2 h-4 w-4 text-cyan-300"/><b className="text-xs">{name}</b></button>)}</div>}
         {tab==="camera"&&<div className="grid gap-2"><video ref={cameraRef} autoPlay muted playsInline className="max-h-[55dvh] w-full rounded-xl bg-black object-contain"/><p className="text-xs text-slate-400">{cameraStatus}</p><div className="flex flex-wrap gap-2"><button className="nx-hbtn" onClick={enableCamera}><Camera className="h-3 w-3"/>Enable camera</button><button className="nx-hbtn" disabled={!cameraStream} onClick={recordCamera}>Record / stop</button><button className="nx-hbtn" disabled={!cameraStream} onClick={()=>{cameraStream?.getTracks().forEach(t=>t.stop());setCameraStream(null);setCameraStatus("Camera is off")}}>Turn off</button></div></div>}
         {tab==="insights"&&<div className="grid grid-cols-3 gap-2">{[{label:"Clips",value:clips.length},{label:"Slides",value:slides.length},{label:"Duration",value:DURATION+"s"}].map(item=><article key={item.label} className="rounded-xl border border-white/10 p-3"><p className="text-[9px] text-slate-500">{item.label}</p><b className="text-xl text-cyan-200">{item.value}</b></article>)}</div>}
       </section>}
-      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);localStorage.removeItem(STORE);}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
+      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");for(const key of new Set(clips.map(clip=>clip.assetKey).filter((value):value is string=>Boolean(value))))void deleteMedia(key).catch(()=>undefined);for(const url of new Set(Object.values(assets.current)))URL.revokeObjectURL(url);assets.current={};setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);localStorage.removeItem(STORE);}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
       <nav className="nx-edit-tools" aria-label="Editing tools">
         <button onClick={splitSelected} disabled={!selected}><Scissors/><span>Split</span></button>
         <button onClick={()=>{if(selected?.track==="video"){setPlayhead(selected.start);setCropMode(v=>!v);setInspectorOpen(false)}else if(activeVideo){setCropMode(v=>!v);setInspectorOpen(false)}else toast.info("Select a photo or video clip first.")}} className={cropMode?"active":""}><Crop/><span>Crop</span></button>
