@@ -29,6 +29,7 @@ describe("resumable offline downloads", () => {
     expect(isAutoResumeEligible({ status: "paused", pauseReason: "offline" })).toBe(true);
     expect(isAutoResumeEligible({ status: "paused", pauseReason: "interrupted" })).toBe(true);
     expect(isAutoResumeEligible({ status: "paused", pauseReason: "user" })).toBe(false);
+    expect(isAutoResumeEligible({ status: "paused" })).toBe(false);
     expect(isAutoResumeEligible({ status: "failed", pauseReason: "offline" })).toBe(false);
     expect(isAutoResumeEligible({ status: "downloading" })).toBe(false);
   });
