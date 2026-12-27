@@ -338,14 +338,16 @@ export default function ReelsEditorWorkspace() {
       return;
     }
     try {
-      const additions: ReelsTimelineClip[] = [];
       for (const file of selected) {
         if (file.size > 750 * 1024 * 1024) {
           throw new Error(file.name + " exceeds the 750 MB per-clip import limit.");
         }
-        const clipDuration = await readClipDuration(file);
-        additions.push({ id: makeId(), name: file.name, file, start: 0, end: clipDuration, duration: clipDuration });
       }
+      // Read metadata concurrently instead of waiting for each file in sequence.
+      const additions = await Promise.all(selected.map(async (file) => {
+        const clipDuration = await readClipDuration(file);
+        return { id: makeId(), name: file.name, file, start: 0, end: clipDuration, duration: clipDuration };
+      }));
       const currentIndex = timelineClips.findIndex((clip) => clip.id === selectedClipId);
       const next = [...timelineClips];
       if (replaceSelected && currentIndex >= 0 && additions.length === 1) next.splice(currentIndex, 1, additions[0]);
