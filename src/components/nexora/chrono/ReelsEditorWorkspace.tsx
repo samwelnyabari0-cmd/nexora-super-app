@@ -374,6 +374,24 @@ export default function ReelsEditorWorkspace() {
     void applyTimeline(next, right.id);
   };
 
+  const selectTimelineClip = (id: string) => {
+    setSelectedClipId(id);
+    const index = timelineClips.findIndex((clip) => clip.id === id);
+    if (index < 0) return;
+    const offset = timelineClips.slice(0, index).reduce((sum, clip) => sum + clip.end - clip.start, 0);
+    seek(offset);
+  };
+
+  const moveSelectedClip = (direction: -1 | 1) => {
+    const index = timelineClips.findIndex((clip) => clip.id === selectedClipId);
+    const nextIndex = index + direction;
+    if (index < 0 || nextIndex < 0 || nextIndex >= timelineClips.length) return;
+    const next = [...timelineClips];
+    const [clip] = next.splice(index, 1);
+    next.splice(nextIndex, 0, clip);
+    void applyTimeline(next, clip.id);
+  };
+
   const updateSelectedClipRange = (patch: Partial<Pick<ReelsTimelineClip, "start" | "end">>) => {
     const next = timelineClips.map((clip) => {
       if (clip.id !== selectedClipId) return clip;
@@ -1047,7 +1065,9 @@ export default function ReelsEditorWorkspace() {
           <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
             <div className="flex items-center gap-1">
-              <button onClick={splitSelectedClip} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1 text-[9px] font-bold text-cyan-100 disabled:opacity-35">Split at playhead</button>
+              <button onClick={() => moveSelectedClip(-1)} disabled={!selectedClipId || timelineClips.findIndex((clip) => clip.id === selectedClipId) <= 0 || timelineRendering || exporting} aria-label="Move clip earlier" className="rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-white/75 disabled:opacity-30">←</button>
+              <button onClick={() => moveSelectedClip(1)} disabled={!selectedClipId || timelineClips.findIndex((clip) => clip.id === selectedClipId) < 0 || timelineClips.findIndex((clip) => clip.id === selectedClipId) >= timelineClips.length - 1 || timelineRendering || exporting} aria-label="Move clip later" className="rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-white/75 disabled:opacity-30">→</button>
+              <button onClick={splitSelectedClip} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1 text-[9px] font-bold text-cyan-100 disabled:opacity-35">Split</button>
               <button onClick={deleteSelectedContent} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-rose-300/20 bg-rose-300/10 px-2 py-1 text-[9px] font-bold text-rose-200 disabled:opacity-35">Delete</button>
               <button onClick={() => videoFileRef.current?.click()} disabled={timelineRendering || exporting} className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-white/75 disabled:opacity-35">Add clips</button>
               <button onClick={() => replaceClipFileRef.current?.click()} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-white/75 disabled:opacity-35">Replace selected</button>
@@ -1055,7 +1075,7 @@ export default function ReelsEditorWorkspace() {
           </div>
           <div className="flex min-h-0 gap-1.5 overflow-x-auto overflow-y-hidden">
             {timelineClips.length ? timelineClips.map((clip, index) => (
-              <button key={clip.id} onClick={() => setSelectedClipId(clip.id)} aria-pressed={selectedClipId === clip.id} className={"flex h-10 min-w-[112px] max-w-[160px] shrink-0 flex-col justify-center rounded-md border px-2 text-left " + (selectedClipId === clip.id ? "border-cyan-300/60 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-black/20 text-white/65")}>
+              <button key={clip.id} onClick={() => selectTimelineClip(clip.id)} aria-pressed={selectedClipId === clip.id} className={"flex h-10 min-w-[112px] max-w-[160px] shrink-0 flex-col justify-center rounded-md border px-2 text-left " + (selectedClipId === clip.id ? "border-cyan-300/60 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-black/20 text-white/65")}>
                 <span className="truncate text-[9px] font-bold">{index + 1}. {clip.name}</span>
                 <span className="text-[8px] tabular-nums opacity-60">{formatTime(clip.end - clip.start)}</span>
               </button>
