@@ -371,8 +371,36 @@ function EditsMiniApp() {
         redo: history.redo.slice(-MAX_EDIT_UNDO),
         checkpoints: history.checkpoints.slice(-MAX_EDIT_CHECKPOINTS),
       };
-      void queueProjectSnapshot(payload, EDIT_HISTORY_KEY).catch(() => {
-        toast.info("Undo history could not be refreshed in local storage. Your current draft remains saved.");
+      void queueProjectSnapshot(payload, EDIT_HISTORY_KEY).then(async () => {
+        const retainedAssetKeys = new Set<string>();
+        const retainSnapshotAssets = (snapshot: EditProjectSnapshot | null | undefined) => {
+          for (const clip of snapshot?.clips ?? []) if (clip.assetKey) retainedAssetKeys.add(clip.assetKey);
+        };
+        retainSnapshotAssets(history.previous);
+        history.undo.forEach(retainSnapshotAssets);
+        history.redo.forEach(retainSnapshotAssets);
+        history.checkpoints.forEach((checkpoint) => retainSnapshotAssets(checkpoint.snapshot));
+        const db = await mediaDb();
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const transaction = db.transaction("assets", "readwrite");
+            const store = transaction.objectStore("assets");
+            const request = store.getAllKeys();
+            request.onsuccess = () => {
+              for (const key of request.result) {
+                if (typeof key === "string" && !retainedAssetKeys.has(key)) store.delete(key);
+              }
+            };
+            request.onerror = () => reject(request.error);
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error);
+            transaction.onabort = () => reject(transaction.error ?? new Error("Media cleanup transaction aborted."));
+          });
+        } finally {
+          db.close();
+        }
+      }).catch(() => {
+        toast.info("Undo history or media cleanup could not be refreshed. Your current draft remains saved.");
       });
     }, 240);
   };
@@ -778,7 +806,7 @@ function EditsMiniApp() {
 
   const undoEdit = async () => {
     const history = historyRuntime.current;
-    if (historyView.busy || !history.undo.length) return;
+    if (history.applying || historyView.busy || !history.undo.length) return;
     const target = history.undo[history.undo.length - 1];
     const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
     history.undo = history.undo.slice(0, -1);
@@ -795,7 +823,7 @@ function EditsMiniApp() {
 
   const redoEdit = async () => {
     const history = historyRuntime.current;
-    if (historyView.busy || !history.redo.length) return;
+    if (history.applying || historyView.busy || !history.redo.length) return;
     const target = history.redo[history.redo.length - 1];
     const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
     history.redo = history.redo.slice(0, -1);
@@ -829,7 +857,7 @@ function EditsMiniApp() {
   const restoreLatestCheckpoint = async () => {
     const history = historyRuntime.current;
     const checkpoint = history.checkpoints[history.checkpoints.length - 1];
-    if (!checkpoint || historyView.busy) return;
+    if (!checkpoint || history.applying || historyView.busy) return;
     const current = createEditProjectSnapshot(clips, ratio, slides, ideas);
     history.undo = [...history.undo, current].slice(-MAX_EDIT_UNDO);
     history.redo = [];
