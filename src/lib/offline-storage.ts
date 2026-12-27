@@ -282,7 +282,7 @@ async function saveCommuteMediaInternal(
       const response = await fetch(input.thumbnailUrl, { mode: "cors", credentials: "omit" });
       if (response.ok) {
         const candidate = await response.blob();
-        if (candidate.size <= 2 * 1024 * 1024) thumbnailBlob = candidate;
+        if (candidate.size <= 2 * 1024 * 1024 && candidate.size < remainingPackBytes) thumbnailBlob = candidate;
       }
     } catch {
       // A thumbnail is optional; the media itself can still be saved.
