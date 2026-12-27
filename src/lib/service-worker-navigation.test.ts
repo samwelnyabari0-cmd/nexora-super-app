@@ -1,9 +1,13 @@
-// @vitest-environment node
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
-type NavigationEvent = { request?: { method: string; mode: string; url: string }; respondWith?: (response: Promise<Response>) => void; waitUntil?: (promise: Promise<unknown>) => void; };
+type CachedResponse = { ok: boolean; clone: () => CachedResponse };
+type NavigationEvent = {
+  request?: { method: string; mode: string; url: string };
+  respondWith?: (response: Promise<CachedResponse>) => void;
+  waitUntil?: (promise: Promise<unknown>) => void;
+};
 
 describe("NEXORA service-worker navigation cache", () => {
   it("caches a successful deep-link response under its own URL for offline recovery", async () => {
@@ -22,7 +26,8 @@ describe("NEXORA service-worker navigation cache", () => {
       skipWaiting: vi.fn(),
       clients: { claim: vi.fn(async () => undefined), matchAll: vi.fn(async () => []) },
     };
-    const networkFetch = vi.fn(async () => new Response("<div id=\"root\"></div>", { status: 200 }));
+    const response: CachedResponse = { ok: true, clone: () => response };
+    const networkFetch = vi.fn(async () => response);
     const source = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
     const request = { method: "GET", mode: "navigate", url: "https://nexora.test/create" };
 
@@ -31,18 +36,16 @@ describe("NEXORA service-worker navigation cache", () => {
       caches: cachesMock,
       fetch: networkFetch,
       URL,
-      Headers,
-      Response,
       Promise,
       Set,
       Number,
       RegExp,
     });
 
-    let navigationResponse: Promise<Response> | undefined;
+    let navigationResponse: Promise<CachedResponse> | undefined;
     listeners.get("fetch")?.({
       request,
-      respondWith: (response: Promise<Response>) => { navigationResponse = response; },
+      respondWith: (nextResponse) => { navigationResponse = nextResponse; },
     });
 
     expect(navigationResponse).toBeDefined();
