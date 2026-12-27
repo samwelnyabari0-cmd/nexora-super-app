@@ -277,10 +277,11 @@ async function saveCommuteMediaInternal(
   const replaceBytes = (existingItem?.sizeBytes ?? 0) + (existingItem?.thumbnailSizeBytes ?? 0);
   const downloadJobs = await listResumableDownloadJobs();
   const currentJob = downloadJobs.find((job) => job.id === input.id);
+  const currentReservedBytes = currentJob?.bytesDownloaded ?? 0;
   const otherReservedBytes = downloadJobs
     .filter((job) => job.id !== input.id)
     .reduce((total, job) => total + job.bytesDownloaded, 0);
-  const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes + otherReservedBytes));
+  const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes + otherReservedBytes + currentReservedBytes));
   let thumbnailBlob: Blob | null = null;
   if (input.thumbnailUrl) {
     try {
