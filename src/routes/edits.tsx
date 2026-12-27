@@ -145,7 +145,7 @@ function getVideoTransitionPair(videoClips: Clip[], time: number): VideoTransiti
       outgoing,
       incoming,
       kind,
-      progress: Math.max(0, Math.min(1, outgoing.keyframes?.some((key) => key.property === "transitionProgress") ? interpolateKeyframes(outgoing.keyframes.filter((key) => key.property === "transitionProgress"), Math.max(0, time - start)) : (time - start) / (end - start))),
+      progress: Math.max(0, Math.min(1, outgoing.keyframes?.some((key) => key.property === "transitionProgress") ? interpolateKeyframes(outgoing.keyframes.filter((key) => key.property === "transitionProgress"), Math.max(0, time - outgoing.start)) : (time - start) / (end - start))),
     };
   }
   return null;
