@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canResumeDownload, getDownloadResourceIdentity, parseContentRange } from "./resumable-downloads";
+import { canResumeDownload, getDownloadResourceIdentity, isAutoResumeEligible, parseContentRange } from "./resumable-downloads";
 
 describe("resumable offline downloads", () => {
   it("parses a valid byte range and rejects malformed or impossible ranges", () => {
@@ -23,6 +23,14 @@ describe("resumable offline downloads", () => {
     expect(canResumeDownload(4096, { etag: '"media-v3"' }, { status: 206, headers })).toBe(false);
     expect(canResumeDownload(4097, { etag: '"media-v4"' }, { status: 206, headers })).toBe(false);
     expect(canResumeDownload(4096, { etag: '"media-v4"' }, { status: 200, headers })).toBe(false);
+  });
+
+  it("auto-resumes interrupted and offline jobs but respects manual pauses", () => {
+    expect(isAutoResumeEligible({ status: "paused", pauseReason: "offline" })).toBe(true);
+    expect(isAutoResumeEligible({ status: "paused", pauseReason: "interrupted" })).toBe(true);
+    expect(isAutoResumeEligible({ status: "paused", pauseReason: "user" })).toBe(false);
+    expect(isAutoResumeEligible({ status: "failed", pauseReason: "offline" })).toBe(false);
+    expect(isAutoResumeEligible({ status: "downloading" })).toBe(false);
   });
 
   it("keeps the same resource identity when a signed URL rotates", () => {
