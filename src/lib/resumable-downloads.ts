@@ -267,6 +267,7 @@ export async function downloadResumableBlob(
   try {
     const headers = new Headers();
     if (offset) {
+      headers.set("Range", "bytes=" + offset + "-");
       // Avoid a non-safelisted If-Range header that can trigger CDN CORS preflight.
       // The returned 206 response is still rejected unless its validator matches.
     }
