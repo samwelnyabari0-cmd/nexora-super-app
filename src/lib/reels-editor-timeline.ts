@@ -102,19 +102,14 @@ export async function renderReelsTimeline(
   let stopped = false;
   const draw = () => {
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth && video.videoHeight) {
-      const sourceAspect = video.videoWidth / video.videoHeight;
-      const targetAspect = canvas.width / canvas.height;
-      let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
-      if (sourceAspect > targetAspect) {
-        sw = sh * targetAspect;
-        sx = (video.videoWidth - sw) / 2;
-      } else {
-        sh = sw / targetAspect;
-        sy = (video.videoHeight - sh) / 2;
-      }
+      const scale = Math.min(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
+      const drawWidth = video.videoWidth * scale;
+      const drawHeight = video.videoHeight * scale;
+      const drawX = (canvas.width - drawWidth) / 2;
+      const drawY = (canvas.height - drawHeight) / 2;
       context2d.fillStyle = "#000";
       context2d.fillRect(0, 0, canvas.width, canvas.height);
-      context2d.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      context2d.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, drawX, drawY, drawWidth, drawHeight);
     }
     if (!stopped) animation = requestAnimationFrame(draw);
   };
@@ -129,19 +124,28 @@ export async function renderReelsTimeline(
   });
 
   try {
+    currentUrl = URL.createObjectURL(clips[0].file);
+    const firstLoaded = waitFor(video, "loadedmetadata");
+    video.src = currentUrl;
+    video.load();
+    await firstLoaded;
+    await waitForSeek(video, Math.max(0, Math.min(clips[0].start, video.duration)));
     recorder.start(500);
     animation = requestAnimationFrame(draw);
-    for (const clip of clips) {
-      if (currentUrl) URL.revokeObjectURL(currentUrl);
-      currentUrl = URL.createObjectURL(clip.file);
-      video.pause();
-      const loaded = waitFor(video, "loadedmetadata");
-      video.src = currentUrl;
-      video.load();
-      await loaded;
+    for (let index = 0; index < clips.length; index += 1) {
+      const clip = clips[index];
+      if (index > 0) {
+        if (currentUrl) URL.revokeObjectURL(currentUrl);
+        currentUrl = URL.createObjectURL(clip.file);
+        video.pause();
+        const loaded = waitFor(video, "loadedmetadata");
+        video.src = currentUrl;
+        video.load();
+        await loaded;
+        await waitForSeek(video, Math.max(0, Math.min(clip.start, video.duration)));
+      }
       const clipStart = Math.max(0, Math.min(clip.start, video.duration));
       const clipEnd = Math.max(clipStart + 0.05, Math.min(clip.end, video.duration));
-      await waitForSeek(video, clipStart);
       const remaining = new Promise<void>((resolve, reject) => {
         const ended = () => { cleanup(); resolve(); };
         const failed = () => { cleanup(); reject(new Error("Playback failed while rendering " + clip.name)); };
