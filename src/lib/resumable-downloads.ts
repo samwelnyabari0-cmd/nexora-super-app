@@ -355,8 +355,9 @@ export async function downloadResumableBlob(
     const current = await readJob(id);
     const aborted = reason instanceof DOMException && reason.name === "AbortError";
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
-    const paused = aborted || offline;
-    const pauseReason = current?.pauseReason === "user" ? "user" : offline ? "offline" : paused ? "interrupted" : undefined;
+    const networkFailure = reason instanceof TypeError;
+    const paused = aborted || offline || networkFailure;
+    const pauseReason = current?.pauseReason === "user" ? "user" : offline || networkFailure ? "offline" : paused ? "interrupted" : undefined;
     if (current) await writeJob({
       ...current,
       status: paused ? "paused" : "failed",
