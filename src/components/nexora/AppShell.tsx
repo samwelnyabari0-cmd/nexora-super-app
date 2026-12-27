@@ -352,11 +352,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     const recoverDownloads = () => { void resumeInterruptedCommuteDownloads(); };
     const pauseDownloads = () => { void pauseOfflineCommuteDownloads(); };
     recoverDownloads();
-    const recoveryTimer = window.setTimeout(recoverDownloads, 31_000);
+    const recoveryInterval = window.setInterval(recoverDownloads, 30_000);
     window.addEventListener("online", recoverDownloads);
     window.addEventListener("offline", pauseDownloads);
     return () => {
-      window.clearTimeout(recoveryTimer);
+      window.clearInterval(recoveryInterval);
       window.removeEventListener("online", recoverDownloads);
       window.removeEventListener("offline", pauseDownloads);
     };
