@@ -44,7 +44,7 @@ export type CommuteMediaItem = {
 };
 
 const DB_NAME = "nexora-offline-db";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 export const COMMUTE_CACHE = "nexora-commute-media-v1";
 export const MAX_COMMUTE_PACK_BYTES = 150 * 1024 * 1024;
 export const MAX_COMMUTE_ITEM_BYTES = 60 * 1024 * 1024;
@@ -79,6 +79,7 @@ function openOfflineDB(): Promise<OfflineDB> {
         store.createIndex("by-owner-created", ["ownerId", "createdAt"]);
         store.createIndex("by-owner-status", ["ownerId", "status"]);
       }
+      if (!db.objectStoreNames.contains("coordination_locks")) db.createObjectStore("coordination_locks", { keyPath: "name" });
       if (!db.objectStoreNames.contains("action_blobs")) {
         const store = db.createObjectStore("action_blobs", { keyPath: "id" });
         store.createIndex("by-owner", "ownerId");
@@ -88,6 +89,81 @@ function openOfflineDB(): Promise<OfflineDB> {
     request.onerror = () => reject(request.error ?? new Error("Could not open offline storage."));
     request.onblocked = () => reject(new Error("Offline storage is busy in another tab. Close other NEXORA tabs and retry."));
   });
+}
+
+type CommutePackLease = { name: string; owner: string; expiresAt: number };
+const COMMUTE_PACK_LOCK = "commute-pack-write";
+const COMMUTE_PACK_LEASE_MS = 30_000;
+const COMMUTE_PACK_RENEW_MS = 10_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function acquireCommutePackLease(owner: string): Promise<boolean> {
+  const db = await openOfflineDB();
+  try {
+    const tx = db.transaction("coordination_locks", "readwrite");
+    const store = tx.objectStore("coordination_locks");
+    const request = store.get(COMMUTE_PACK_LOCK);
+    let acquired = false;
+    request.onsuccess = () => {
+      const current = request.result as CommutePackLease | undefined;
+      if (!current || current.expiresAt <= Date.now() || current.owner === owner) {
+        store.put({ name: COMMUTE_PACK_LOCK, owner, expiresAt: Date.now() + COMMUTE_PACK_LEASE_MS } satisfies CommutePackLease);
+        acquired = true;
+      }
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("Could not coordinate offline storage."));
+      tx.onabort = () => reject(tx.error ?? new Error("Offline storage coordination was interrupted."));
+    });
+    return acquired;
+  } finally { db.close(); }
+}
+
+async function releaseCommutePackLease(owner: string): Promise<void> {
+  const db = await openOfflineDB();
+  try {
+    const tx = db.transaction("coordination_locks", "readwrite");
+    const store = tx.objectStore("coordination_locks");
+    const request = store.get(COMMUTE_PACK_LOCK);
+    request.onsuccess = () => {
+      const current = request.result as CommutePackLease | undefined;
+      if (current?.owner === owner) store.delete(COMMUTE_PACK_LOCK);
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error("Could not release offline storage coordination."));
+      tx.onabort = () => reject(tx.error ?? new Error("Could not release offline storage coordination."));
+    });
+  } finally { db.close(); }
+}
+
+/** Serialize Commute Pack mutations across tabs, with Web Locks first and an
+ * IndexedDB lease fallback for browsers that do not expose navigator.locks. */
+async function withCommutePackWriteLock<T>(work: () => Promise<T>): Promise<T> {
+  const lockManager = typeof navigator !== "undefined"
+    ? (navigator as Navigator & { locks?: { request<R>(name: string, options: { mode: "exclusive" }, callback: () => Promise<R>): Promise<R> } }).locks
+    : undefined;
+  if (lockManager?.request) {
+    return lockManager.request(COMMUTE_PACK_LOCK, { mode: "exclusive" }, work);
+  }
+
+  const owner = (typeof crypto !== "undefined" && "randomUUID" in crypto)
+    ? crypto.randomUUID()
+    : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+  while (!(await acquireCommutePackLease(owner))) await sleep(120 + Math.floor(Math.random() * 100));
+  const heartbeat = setInterval(() => {
+    void acquireCommutePackLease(owner).catch((error) => console.warn("NEXORA offline lock renewal failed:", error));
+  }, COMMUTE_PACK_RENEW_MS);
+  try {
+    return await work();
+  } finally {
+    clearInterval(heartbeat);
+    await releaseCommutePackLease(owner).catch((error) => console.warn("NEXORA offline lock release failed:", error));
+  }
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -448,7 +524,7 @@ export function saveCommuteMedia(
 ): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   const existing = activeCommuteSaves.get(input.id);
   if (existing) return existing;
-  const task = commuteSaveQueue.then(() => saveCommuteMediaInternal(input)).finally(() => {
+  const task = commuteSaveQueue.then(() => withCommutePackWriteLock(() => saveCommuteMediaInternal(input))).finally(() => {
     if (activeCommuteSaves.get(input.id) === task) activeCommuteSaves.delete(input.id);
   });
   commuteSaveQueue = task.then(() => undefined, () => undefined);
