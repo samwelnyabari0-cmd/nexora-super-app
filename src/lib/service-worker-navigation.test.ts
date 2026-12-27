@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
 
-describe("NEXORA service-worker navigation shell cache", () => {
-  it("stores a successful deep-link navigation as the offline app shell", async () => {
+describe("NEXORA service-worker navigation cache", () => {
+  it("caches a successful deep-link response under its own URL for offline recovery", async () => {
     const listeners = new Map<string, (event: any) => void>();
     const put = vi.fn(async () => undefined);
     const cache = { put, match: vi.fn(async () => undefined) };
@@ -22,6 +22,7 @@ describe("NEXORA service-worker navigation shell cache", () => {
     };
     const networkFetch = vi.fn(async () => new Response("<div id=\"root\"></div>", { status: 200 }));
     const source = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
+    const request = { method: "GET", mode: "navigate", url: "https://nexora.test/create" };
 
     runInNewContext(source, {
       self: selfMock,
@@ -38,17 +39,13 @@ describe("NEXORA service-worker navigation shell cache", () => {
 
     let navigationResponse: Promise<Response> | undefined;
     listeners.get("fetch")?.({
-      request: {
-        method: "GET",
-        mode: "navigate",
-        url: "https://nexora.test/create",
-      },
+      request,
       respondWith: (response: Promise<Response>) => { navigationResponse = response; },
     });
 
     expect(navigationResponse).toBeDefined();
     await navigationResponse;
     expect(put).toHaveBeenCalledTimes(1);
-    expect(put.mock.calls[0][0]).toBe("/");
+    expect(put.mock.calls[0][0]).toBe(request);
   });
 });
