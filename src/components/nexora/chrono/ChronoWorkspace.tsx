@@ -187,7 +187,7 @@ export default function ChronoWorkspace() {
   const voiceChunksRef = useRef<Blob[]>([]);
   const [voiceoverRecording, setVoiceoverRecording] = useState(false);
   const audioPlayers = useRef<Map<string, HTMLAudioElement>>(new Map());
-  const audioPlayerGraphs = useRef<Map<string, { context: AudioContext; low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode }>>(new Map());
+  const audioPlayerGraphs = useRef<Map<string, { context: AudioContext; low: BiquadFilterNode; mid: BiquadFilterNode; high: BiquadFilterNode; gain: GainNode }>>(new Map());
   const previewAudioRef = useRef<HTMLAudioElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewImageRef = useRef<HTMLImageElement | null>(null);
@@ -434,11 +434,13 @@ export default function ChronoWorkspace() {
               const high = context.createBiquadFilter();
               high.type = "highshelf";
               high.frequency.value = 5000;
+              const gain = context.createGain();
               source.connect(low);
               low.connect(mid);
               mid.connect(high);
-              high.connect(context.destination);
-              audioPlayerGraphs.current.set(clip.id, { context, low, mid, high });
+              high.connect(gain);
+              gain.connect(context.destination);
+              audioPlayerGraphs.current.set(clip.id, { context, low, mid, high, gain });
             } catch {
               // Keep native audio playback available when Web Audio is unavailable.
             }
@@ -456,6 +458,7 @@ export default function ChronoWorkspace() {
           graph.low.gain.value = eq.low;
           graph.mid.gain.value = eq.mid;
           graph.high.gain.value = eq.high;
+          graph.gain.gain.value = getChronoAudioGain(clip, playhead - clip.start, track.muted);
           if (active && graph.context.state === "suspended") {
             void graph.context.resume().catch(() => undefined);
           }
