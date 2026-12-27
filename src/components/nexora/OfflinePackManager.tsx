@@ -17,8 +17,8 @@ import {
   listCommuteDownloadJobs,
   pauseCommuteDownload,
   resumeCommuteDownload,
-  type ResumableDownloadJob,
 } from "@/lib/offline-storage";
+import type { ResumableDownloadJob } from "@/lib/resumable-downloads";
 
 type PreviewItem = CommuteMediaItem & { previewUrl?: string; thumbnailPreviewUrl?: string };
 
