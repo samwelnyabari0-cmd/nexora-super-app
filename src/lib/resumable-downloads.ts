@@ -273,15 +273,18 @@ export async function downloadResumableBlob(
     }
     let response = await fetch(url, { mode: "cors", credentials: "omit", headers, signal: controller.signal });
     if (!response.ok) throw new Error(response.status === 403 || response.status === 404 ? "The media link expired or is no longer available. Refresh the media and retry." : "The media file could not be downloaded.");
+    let expectedResponseBytes: number | null = null;
     if (offset) {
       if (canResumeDownload(offset, job, response)) {
         const range = parseContentRange(response.headers.get("content-range"))!;
+        expectedResponseBytes = range.end - range.start + 1;
         job = { ...job, totalBytes: range.total };
       } else if (response.status === 200) {
         await clearChunks(id);
         chunks = [];
         offset = 0;
-        job = { ...job, bytesDownloaded: 0, totalBytes: Number(response.headers.get("content-length")) || null, etag: undefined, lastModified: undefined };
+        expectedResponseBytes = Number(response.headers.get("content-length")) || null;
+        job = { ...job, bytesDownloaded: 0, totalBytes: expectedResponseBytes, etag: undefined, lastModified: undefined };
       } else {
         await clearChunks(id);
         chunks = [];
@@ -289,11 +292,16 @@ export async function downloadResumableBlob(
         job = { ...job, bytesDownloaded: 0, totalBytes: null, etag: undefined, lastModified: undefined };
         response = await fetch(url, { mode: "cors", credentials: "omit", signal: controller.signal });
         if (!response.ok) throw new Error("The media file could not be restarted safely.");
+        const restartRange = response.status === 206 ? parseContentRange(response.headers.get("content-range")) : null;
+        if (response.status === 206 && (!restartRange || restartRange.start !== 0)) throw new Error("The server returned an invalid restarted media range.");
+        expectedResponseBytes = restartRange ? restartRange.end + 1 : Number(response.headers.get("content-length")) || null;
+        job = { ...job, totalBytes: restartRange?.total ?? expectedResponseBytes };
       }
     } else {
       const range = response.status === 206 ? parseContentRange(response.headers.get("content-range")) : null;
       if (response.status === 206 && (!range || range.start !== 0)) throw new Error("The server returned an invalid media range.");
-      job = { ...job, totalBytes: range?.total ?? (Number(response.headers.get("content-length")) || null) };
+      expectedResponseBytes = range ? range.end + 1 : Number(response.headers.get("content-length")) || null;
+      job = { ...job, totalBytes: range?.total ?? expectedResponseBytes };
     }
 
     const etag = response.headers.get("etag") || undefined;
@@ -306,6 +314,7 @@ export async function downloadResumableBlob(
     if (!reader) throw new Error("This browser cannot stream this download safely. Try again in a supported browser.");
     let index = chunks.length;
     let downloaded = offset;
+    let receivedThisResponse = 0;
     while (true) {
       const result = await reader.read();
       if (result.done) break;
@@ -315,10 +324,14 @@ export async function downloadResumableBlob(
       safeBytes.set(result.value);
       const part = new Blob([safeBytes.buffer], { type: job.contentType });
       downloaded += part.size;
+      receivedThisResponse += part.size;
       if (downloaded > byteLimit) throw new Error("This download would exceed the remaining Commute Pack storage limit.");
       job = { ...job, bytesDownloaded: downloaded, totalBytes: job.totalBytes, updatedAt: Date.now() };
       await persistChunk(job, index++, part);
       emitUpdate();
+    }
+    if (expectedResponseBytes !== null && receivedThisResponse !== expectedResponseBytes) {
+      throw new Error("The server returned an incomplete or inconsistent byte range. Resume to continue safely.");
     }
     if (job.totalBytes !== null && downloaded !== job.totalBytes) {
       throw new Error("The media download ended before the full file arrived. Resume to continue safely.");
