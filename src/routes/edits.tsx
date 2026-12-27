@@ -244,7 +244,12 @@ function EditsMiniApp() {
       type StoredEditsSnapshot = { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; version?: number; savedAt?: string };
       const savedInDatabase = await readProjectSnapshot<StoredEditsSnapshot>().catch(() => undefined);
       const raw = localStorage.getItem(STORE);
-      const localSnapshot = raw ? JSON.parse(raw) as StoredEditsSnapshot : undefined;
+      let localSnapshot: StoredEditsSnapshot | undefined;
+      try {
+        localSnapshot = raw ? JSON.parse(raw) as StoredEditsSnapshot : undefined;
+      } catch {
+        try { localStorage.removeItem(STORE); } catch { /* A corrupt fallback must not block IndexedDB recovery. */ }
+      }
       const databaseTimestamp = Date.parse(savedInDatabase?.savedAt ?? "") || 0;
       const localTimestamp = Date.parse(localSnapshot?.savedAt ?? "") || 0;
       const useLocalFallback = Boolean(localSnapshot && localTimestamp > databaseTimestamp);
@@ -519,7 +524,7 @@ function EditsMiniApp() {
       if (project.ideas) setIdeas(project.ideas);
       localStorage.setItem(CLOUD_PROJECT_KEY, data.id);
       const restoredSnapshot = { version: 3, frameRate: 30, clips: restored.map(({ assetUrl: _url, ...clip }) => clip), ratio: project.ratio ?? ratio, slides: project.slides ?? slides, ideas: project.ideas ?? ideas, savedAt: data.updated_at };
-      localStorage.setItem(STORE, JSON.stringify(restoredSnapshot));
+      try { localStorage.setItem(STORE, JSON.stringify(restoredSnapshot)); } catch { /* IndexedDB is the primary recovery store. */ }
       void queueProjectSnapshot(restoredSnapshot).catch(() => toast.info("Cloud project restored, but the local recovery snapshot could not be written."));
       setCloudStatus("Restored from cloud");
       toast.success("Cloud project restored with its available source media.");
