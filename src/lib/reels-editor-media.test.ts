@@ -46,6 +46,41 @@ describe("Reels editor media helpers", () => {
     expect(getReelsAudioSchedule(audioTrack, 10, 12)).toBeNull();
   });
 
+  it("starts a trimmed audio track at its current fade-out gain without jumping back to full volume", () => {
+    expect(getReelsAudioSchedule({
+      ...audioTrack,
+      offset: 0,
+      trimStart: 0,
+      trimEnd: 6,
+      fadeIn: 0,
+      fadeOut: 2,
+      gain: 1,
+    }, 5, 6)).toMatchObject({
+      startDelay: 0,
+      bufferOffset: 5,
+      duration: 1,
+      initialGain: 0.5,
+      fadeOutStart: 0,
+      fadeOutDuration: 1,
+    });
+  });
+
+  it("shortens overlapping fades proportionally so the envelope stays chronological", () => {
+    expect(getReelsAudioSchedule({
+      ...audioTrack,
+      offset: 0,
+      trimStart: 0,
+      trimEnd: 1,
+      fadeIn: 1,
+      fadeOut: 1,
+      gain: 1,
+    }, 0, 1)).toMatchObject({
+      fadeInDuration: 0.5,
+      fadeOutStart: 0.5,
+      fadeOutDuration: 0.5,
+    });
+  });
+
   it("silences muted layers and clamps invalid gain values", () => {
     expect(getReelsAudioSchedule({ ...audioTrack, muted: true }, 2, 9)?.gain).toBe(0);
     expect(getReelsAudioSchedule({ ...audioTrack, gain: 8 }, 2, 9)?.gain).toBe(2);
