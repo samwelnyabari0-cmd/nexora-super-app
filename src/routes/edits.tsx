@@ -212,6 +212,7 @@ function EditsMiniApp() {
   const [templateName, setTemplateName] = useState("");
   const [templateBusy, setTemplateBusy] = useState(false);
   const [templatesReady, setTemplatesReady] = useState(false);
+  const templateFileRef = useRef<HTMLInputElement>(null);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
   const [importing, setImporting] = useState(false);
   useEffect(() => {
@@ -682,6 +683,150 @@ function EditsMiniApp() {
       toast.success("Personal template removed from this device.");
     } catch {
       toast.error("Could not update your offline template vault.");
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
+  const exportTemplatePack = () => {
+    if (!templatesReady || !savedTemplates.length) {
+      toast.info("Save a personal look before exporting a template pack.");
+      return;
+    }
+    const payload = {
+      app: "NEXORA Edits",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      templates: savedTemplates.map(({ id: _id, createdAt: _createdAt, ...template }) => ({
+        ...template,
+        custom: true,
+      })),
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "nexora-edits-template-pack.json";
+    anchor.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    toast.success("Personal template pack exported. Original media is not included.");
+  };
+
+  const importTemplatePack = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!templatesReady) {
+      toast.info("Your personal template vault is still loading.");
+      return;
+    }
+    if (templateBusy) return;
+    if (file.size > 512_000) {
+      toast.error("Template packs must be smaller than 500 KB.");
+      return;
+    }
+
+    const clamp = (value: unknown, fallback: number, min: number, max: number) =>
+      typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
+    const allowed = <T extends string>(value: unknown, choices: readonly T[], fallback: T): T =>
+      choices.includes(value as T) ? value as T : fallback;
+    const effects = ["none", "mono", "sepia", "blur", "vivid", "glow", "vintage", "cool", "warm", "dream"] as const;
+    const motions = ["none", "zoom-in", "zoom-out", "rotate"] as const;
+    const transitions = ["none", "fade", "flash"] as const;
+    const frames = ["none", "neon", "gold", "film", "polaroid"] as const;
+    const masks = ["none", "circle", "diamond", "rounded", "oval", "star", "heart"] as const;
+    const fits = ["cover", "contain"] as const;
+    const positions = ["top", "center", "bottom"] as const;
+    const layerKinds: AuroraEffectLayer["kind"][] = [
+      "cinematic", "neon", "holographic", "prism", "glow", "light-leak",
+      "chromatic", "film", "vignette", "grain", "vivid", "mono", "sepia", "blur",
+    ];
+    const normalize = (value: unknown): EditTemplate | null => {
+      if (!value || typeof value !== "object") return null;
+      const item = value as Record<string, unknown>;
+      if (typeof item.name !== "string" || !item.name.trim()
+        || !Array.isArray(item.captionLines) || typeof item.effect !== "string") return null;
+      const captionLines = item.captionLines.filter((line): line is string => typeof line === "string" && line.trim()).slice(0, 5);
+      if (!captionLines.length) return null;
+      const effectLayers = Array.isArray(item.effectLayers)
+        ? item.effectLayers.slice(0, 12).flatMap((rawLayer) => {
+            if (!rawLayer || typeof rawLayer !== "object") return [];
+            const layer = rawLayer as Record<string, unknown>;
+            if (!layerKinds.includes(layer.kind as AuroraEffectLayer["kind"])) return [];
+            const kind = layer.kind as AuroraEffectLayer["kind"];
+            return [{
+              id: uid(),
+              kind,
+              name: typeof layer.name === "string" ? layer.name.slice(0, 40) : kind,
+              enabled: true,
+              opacity: clamp(layer.opacity, 0.8, 0, 1),
+              intensity: clamp(layer.intensity, 1, 0, 2),
+            }];
+          })
+        : [];
+      const keyframes = Array.isArray(item.keyframes)
+        ? item.keyframes.slice(0, 120).flatMap((rawFrame) => {
+            if (!rawFrame || typeof rawFrame !== "object") return [];
+            const frame = rawFrame as Record<string, unknown>;
+            if (frame.property !== "scale" && frame.property !== "rotation") return [];
+            if (typeof frame.time !== "number" || !Number.isFinite(frame.time)) return [];
+            return [{ property: frame.property, time: clamp(frame.time, 0, 0, 86_400), value: clamp(frame.value, frame.property === "scale" ? 1 : 0, frame.property === "scale" ? 0.1 : -360, frame.property === "scale" ? 5 : 360) }];
+          })
+        : [];
+      const captionColor = typeof item.captionColor === "string" && /^#[0-9a-f]{6}$/i.test(item.captionColor) ? item.captionColor : "#ffffff";
+      return {
+        id: "imported-" + uid(),
+        name: item.name.trim().slice(0, 36),
+        category: "IMPORTED",
+        description: typeof item.description === "string" ? item.description.slice(0, 90) : "Imported NEXORA Edits look",
+        gradient: "linear-gradient(135deg,#111827,#6d28d9 52%,#0891b2)",
+        effect: allowed(item.effect, effects, "none"),
+        brightness: clamp(item.brightness, 1, 0, 2),
+        contrast: clamp(item.contrast, 1, 0, 2),
+        saturation: clamp(item.saturation, 1, 0, 2),
+        temperature: clamp(item.temperature, 0, -100, 100),
+        tint: clamp(item.tint, 0, -100, 100),
+        motion: allowed(item.motion, motions, "none"),
+        transition: allowed(item.transition, transitions, "none"),
+        frame: allowed(item.frame, frames, "none"),
+        scale: clamp(item.scale, 1, 0.1, 5),
+        rotation: clamp(item.rotation, 0, -360, 360),
+        mask: allowed(item.mask, masks, "none"),
+        fit: allowed(item.fit, fits, "cover"),
+        keyframes,
+        captionLines: captionLines.map((line) => line.slice(0, 90)),
+        captionColor,
+        captionSize: clamp(item.captionSize, 42, 12, 120),
+        captionPosition: allowed(item.captionPosition, positions, "bottom"),
+        captionBackground: typeof item.captionBackground === "boolean" ? item.captionBackground : true,
+        effectLayers,
+        custom: true,
+        createdAt: new Date().toISOString(),
+      };
+    };
+
+    setTemplateBusy(true);
+    try {
+      const parsed = JSON.parse(await file.text()) as unknown;
+      const pack = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === "object" && Array.isArray((parsed as { templates?: unknown[] }).templates)
+          ? (parsed as { templates: unknown[] }).templates
+          : [];
+      const incoming = pack.slice(0, 24).map(normalize).filter((item): item is EditTemplate => item !== null);
+      if (!incoming.length) throw new Error("No valid NEXORA Edits templates were found in this file.");
+      const seen = new Set<string>();
+      const next = [...incoming, ...savedTemplates].filter((template) => {
+        const key = template.name.trim().toLocaleLowerCase();
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, 24);
+      const importedCount = Math.max(0, next.length - savedTemplates.length);
+      await queueProjectSnapshot(next, "templates");
+      setSavedTemplates(next);
+      toast.success(importedCount + " template(s) imported into this device's offline vault.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not import this template pack.");
     } finally {
       setTemplateBusy(false);
     }
@@ -1533,7 +1678,7 @@ function EditsMiniApp() {
           </div>
         </section>}
       </>:<section className="nx-card min-h-0 overflow-auto p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black">{tab==="templates"?"Template deck":tab==="ideas"?"Ideas & concepts":tab==="inspiration"?"Creative inspiration":tab==="camera"?"Camera studio":"Studio insights"}</h2><p className="text-[10px] text-slate-500">Fast-start looks · locally applied · fully editable</p></div><button className="nx-hbtn" onClick={()=>setTab("edit")}><ArrowLeft className="h-3 w-3"/>Editor</button></div>
-        {tab==="templates"&&<div className="grid gap-3"><div className="rounded-xl border border-violet-300/20 bg-gradient-to-br from-violet-950/55 via-slate-950/60 to-cyan-950/40 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.2em] text-violet-200">MY OFFLINE TEMPLATE VAULT</p><h3 className="mt-1 text-xs font-black">Save your signature look</h3><p className="mt-1 text-[10px] text-slate-400">Save the selected clip's color, motion, frame, transitions, caption style and Aurora layers.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[8px] font-bold">{savedTemplates.length}/24</span></div><div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={templateName} onChange={(event)=>setTemplateName(event.target.value)} maxLength={36} placeholder="Name your look (optional)" aria-label="Personal template name" className="h-9 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-[11px] text-white outline-none placeholder:text-slate-500 focus:border-violet-300/60"/><button className="nx-hbtn nx-hprimary !h-9" disabled={!templatesReady||templateBusy||savedTemplates.length>=24||!clips.some(clip=>clip.track==="video"&&clip.assetUrl)} onClick={()=>void saveCurrentTemplate()}><Save className="h-3.5 w-3.5"/>{!templatesReady?"Loading vault…":templateBusy?"Saving…":"Save selected clip look"}</button></div><p className="mt-2 text-[9px] text-slate-500">{isOnline?"Saved presets stay on this device and are available offline.":"Offline vault active · personal templates save directly to this device."} {savedTemplates.length===24?"Vault full · delete a saved look to add another.":""}</p></div><div className="rounded-xl border border-cyan-300/20 bg-gradient-to-r from-cyan-950/70 via-violet-950/50 to-fuchsia-950/40 p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.22em] text-cyan-200">NEXORA · CREATIVE DECK</p><h3 className="mt-1 text-base font-black">Make the first cut legendary.</h3><p className="mt-1 text-[10px] text-slate-300">One tap applies color, motion, transitions, frames and timed title cards to your imported clips.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[9px] font-bold">{EDIT_TEMPLATES.length + savedTemplates.length} LOOKS · {savedTemplates.length} SAVED</span></div><p className="mt-2 text-[9px] text-slate-400">{isOnline?"Templates work on this device and can be used without cloud sync.":"Offline ready · templates, local media and drafts work on this device. AI Assist and cloud sync need internet."}</p></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{[...savedTemplates,...EDIT_TEMPLATES].map((template,index)=><article key={template.id} className="overflow-hidden rounded-xl border border-white/10 bg-[#14141b]"><div className="relative flex h-24 items-end p-3" style={{background:template.gradient}}><span className="rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[8px] font-black tracking-[.18em]">{template.category}</span><span className="absolute right-3 top-3 text-2xl font-black text-white/45">{String(index+1).padStart(2,"0")}</span><div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/40 to-transparent"/></div><div className="p-3"><h3 className="text-xs font-black">{template.name}</h3><p className="mt-1 min-h-8 text-[10px] leading-relaxed text-slate-400">{template.description}</p><div className="mt-2 flex flex-wrap gap-1"><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.effect}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.motion}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.transition}</span>{template.effectLayers?.length ? <span className="rounded bg-cyan-400/10 px-2 py-1 text-[8px] text-cyan-200">{template.effectLayers.length} FX LAYERS</span> : null}</div><div className="mt-3 flex gap-2"><button className="nx-hbtn nx-hprimary min-w-0 flex-1 !h-9" onClick={()=>applyEditTemplate(template)}><Sparkles className="h-3.5 w-3.5"/>Apply</button>{template.custom&&<button className="nx-hbtn !h-9" disabled={templateBusy} title="Delete saved template" aria-label={"Delete "+template.name} onClick={()=>void deleteSavedTemplate(template.id)}><Trash2 className="h-3.5 w-3.5"/></button>}</div></div></article>)}</div><p className="text-[9px] text-slate-500">Templates do not download stock media or require an account. Your imported footage stays on the timeline; you can change every applied setting afterwards. Personal presets are stored in IndexedDB on this device and are not automatically synced to other devices.</p></div>}
+        {tab==="templates"&&<div className="grid gap-3"><div className="rounded-xl border border-violet-300/20 bg-gradient-to-br from-violet-950/55 via-slate-950/60 to-cyan-950/40 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.2em] text-violet-200">MY OFFLINE TEMPLATE VAULT</p><h3 className="mt-1 text-xs font-black">Save your signature look</h3><p className="mt-1 text-[10px] text-slate-400">Save the selected clip's color, motion, frame, transitions, caption style and Aurora layers.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[8px] font-bold">{savedTemplates.length}/24</span></div><input ref={templateFileRef} type="file" accept=".json,application/json" className="hidden" onChange={(event)=>void importTemplatePack(event)}/><div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={templateName} onChange={(event)=>setTemplateName(event.target.value)} maxLength={36} placeholder="Name your look (optional)" aria-label="Personal template name" className="h-9 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-[11px] text-white outline-none placeholder:text-slate-500 focus:border-violet-300/60"/><button className="nx-hbtn nx-hprimary !h-9" disabled={!templatesReady||templateBusy||savedTemplates.length>=24||!clips.some(clip=>clip.track==="video"&&clip.assetUrl)} onClick={()=>void saveCurrentTemplate()}><Save className="h-3.5 w-3.5"/>{!templatesReady?"Loading vault…":templateBusy?"Saving…":"Save selected clip look"}</button></div><div className="mt-2 flex flex-wrap gap-2"><button className="nx-hbtn !h-8" disabled={!templatesReady||templateBusy||savedTemplates.length===0} onClick={exportTemplatePack}><Download className="h-3 w-3"/>Export pack</button><button className="nx-hbtn !h-8" disabled={!templatesReady||templateBusy||savedTemplates.length>=24} onClick={()=>templateFileRef.current?.click()}><FolderOpen className="h-3 w-3"/>Import pack</button><span className="self-center text-[9px] text-slate-500">{savedTemplates.length===24?"Vault full · delete a look before importing more.":"JSON backup · no media files included"}</span></div><p className="mt-2 text-[9px] text-slate-500">{isOnline?"Saved presets stay on this device and are available offline.":"Offline vault active · personal templates save directly to this device."} {savedTemplates.length===24?"Vault full · delete a saved look to add another.":""}</p></div><div className="rounded-xl border border-cyan-300/20 bg-gradient-to-r from-cyan-950/70 via-violet-950/50 to-fuchsia-950/40 p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.22em] text-cyan-200">NEXORA · CREATIVE DECK</p><h3 className="mt-1 text-base font-black">Make the first cut legendary.</h3><p className="mt-1 text-[10px] text-slate-300">One tap applies color, motion, transitions, frames and timed title cards to your imported clips.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[9px] font-bold">{EDIT_TEMPLATES.length + savedTemplates.length} LOOKS · {savedTemplates.length} SAVED</span></div><p className="mt-2 text-[9px] text-slate-400">{isOnline?"Templates work on this device and can be used without cloud sync.":"Offline ready · templates, local media and drafts work on this device. AI Assist and cloud sync need internet."}</p></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{[...savedTemplates,...EDIT_TEMPLATES].map((template,index)=><article key={template.id} className="overflow-hidden rounded-xl border border-white/10 bg-[#14141b]"><div className="relative flex h-24 items-end p-3" style={{background:template.gradient}}><span className="rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[8px] font-black tracking-[.18em]">{template.category}</span><span className="absolute right-3 top-3 text-2xl font-black text-white/45">{String(index+1).padStart(2,"0")}</span><div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/40 to-transparent"/></div><div className="p-3"><h3 className="text-xs font-black">{template.name}</h3><p className="mt-1 min-h-8 text-[10px] leading-relaxed text-slate-400">{template.description}</p><div className="mt-2 flex flex-wrap gap-1"><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.effect}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.motion}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.transition}</span>{template.effectLayers?.length ? <span className="rounded bg-cyan-400/10 px-2 py-1 text-[8px] text-cyan-200">{template.effectLayers.length} FX LAYERS</span> : null}</div><div className="mt-3 flex gap-2"><button className="nx-hbtn nx-hprimary min-w-0 flex-1 !h-9" onClick={()=>applyEditTemplate(template)}><Sparkles className="h-3.5 w-3.5"/>Apply</button>{template.custom&&<button className="nx-hbtn !h-9" disabled={templateBusy} title="Delete saved template" aria-label={"Delete "+template.name} onClick={()=>void deleteSavedTemplate(template.id)}><Trash2 className="h-3.5 w-3.5"/></button>}</div></div></article>)}</div><p className="text-[9px] text-slate-500">Templates do not download stock media or require an account. Your imported footage stays on the timeline; you can change every applied setting afterwards. Personal presets are stored in IndexedDB on this device and are not automatically synced to other devices.</p></div>}
         {tab==="ideas"&&<div className="grid gap-2">{ideas.map((idea,i)=><article key={i} className="rounded-xl border border-white/10 p-3"><b>{idea.title}</b><p className="mt-1 text-xs text-slate-400">{idea.note}</p></article>)}<button className="nx-hbtn w-fit" onClick={()=>setIdeas(v=>[{title:"New Reel concept",note:"Hook · story · payoff · call to action."},...v])}><Plus className="h-3 w-3"/>New idea</button></div>}
         {tab==="inspiration"&&<div className="grid grid-cols-2 gap-2">{["Fast-cut story opener","Split-screen comparison","Beat-synced montage","Minimal product showcase"].map(name=><button key={name} className="rounded-xl border border-white/10 p-3 text-left" onClick={()=>{setTab("edit");setCaptionText(name);setAdjustTab("caption")}}><Sparkles className="mb-2 h-4 w-4 text-cyan-300"/><b className="text-xs">{name}</b></button>)}</div>}
         {tab==="camera"&&<div className="grid gap-2"><video ref={cameraRef} autoPlay muted playsInline className="max-h-[55dvh] w-full rounded-xl bg-black object-contain"/><p className="text-xs text-slate-400">{cameraStatus}</p><div className="flex flex-wrap gap-2"><button className="nx-hbtn" onClick={enableCamera}><Camera className="h-3 w-3"/>Enable camera</button><button className="nx-hbtn" disabled={!cameraStream} onClick={recordCamera}>Record / stop</button><button className="nx-hbtn" disabled={!cameraStream} onClick={()=>{cameraStream?.getTracks().forEach(t=>t.stop());setCameraStream(null);setCameraStatus("Camera is off")}}>Turn off</button></div></div>}
