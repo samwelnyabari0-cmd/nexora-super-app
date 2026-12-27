@@ -309,10 +309,17 @@ export default function ReelsEditorWorkspace() {
         setMessage("Timeline is empty. Add a clip to continue.");
         return;
       }
+      if (nextClips.length > 1) {
+        // Show the first selected clip immediately while the combined preview is prepared.
+        // This avoids leaving the stage blank for the full real-time merge duration.
+        loadVideo(nextClips[0].file);
+        setFileName(nextClips[0].name + " · preparing timeline");
+      }
       const source = nextClips.length === 1
         ? nextClips[0].file
         : await renderReelsTimeline(nextClips, setTimelinePct);
-      loadVideo(source);
+      if (nextClips.length > 1) loadVideo(source);
+      else loadVideo(source);
       setFileName(nextClips.length === 1 ? nextClips[0].name : nextClips.length + " clips · merged timeline");
       setActiveTab("clips");
       setMessage(nextClips.length === 1 ? "Clip loaded into the timeline." : nextClips.length + " clips merged into one editable video.");
