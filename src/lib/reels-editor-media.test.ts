@@ -5,6 +5,7 @@ import {
   getReelsFrameOpacity,
   getReelsMimeType,
   getReelsRatioValue,
+  getReelsVideoFilter,
   type ReelsAudioTiming,
 } from "./reels-editor-media";
 
@@ -97,6 +98,25 @@ describe("Reels editor media helpers", () => {
   it("limits the exported frame size without changing its crop ratio", () => {
     expect(getReelsExportDimensions(9 / 16, 720)).toEqual({ width: 406, height: 720 });
     expect(getReelsExportDimensions(16 / 9, 720)).toEqual({ width: 720, height: 406 });
+  });
+
+  it("applies effect presets and manual colour controls to the same export filter", () => {
+    const vivid = getReelsVideoFilter("vivid", {
+      brightness: 120,
+      contrast: 110,
+      saturation: 80,
+      blur: 2,
+    });
+    expect(vivid).toContain("brightness(1.248)");
+    expect(vivid).toContain("contrast(1.276)");
+    expect(vivid).toContain("saturate(1.024)");
+    expect(vivid).toContain("blur(2.0px)");
+    expect(getReelsVideoFilter("mono", {
+      brightness: 100,
+      contrast: 100,
+      saturation: 100,
+      blur: 0,
+    })).toContain("grayscale(1.000)");
   });
 
   it("selects the first recorder format supported by the active browser", () => {
