@@ -844,115 +844,237 @@ function EditsMiniApp() {
     const videoClips = clips.filter((clip) => clip.track === "video" && clip.assetUrl);
     if (!videoClips.length) return toast.error("Import at least one video or image before rendering.");
     if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder) return toast.error("This browser does not support rendered video export.");
+
     setExporting(true);
+    let audioContext: AudioContext | null = null;
+    let outputStream: MediaStream | null = null;
+    let recorder: MediaRecorder | null = null;
+    const audioSources: AudioBufferSourceNode[] = [];
+    const videoSources: HTMLVideoElement[] = [];
+
     try {
+      const timelineDuration = DURATION;
       const [ratioWidth, ratioHeight] = ratio.split(":").map(Number);
-      const canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = Math.round(720 * (ratioHeight / ratioWidth));
-      const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Canvas rendering is unavailable.");
-      const stream = canvas.captureStream(30);
-      const audioContext = new AudioContext();
-      const audioDestination = audioContext.createMediaStreamDestination();
-      stream.addTrack(audioDestination.stream.getAudioTracks()[0]);
-      const audioSources: AudioBufferSourceNode[] = [];
-      try {
-        const audioClips = clips.filter((item) => item.track === "audio" && item.assetUrl);
+      const canvas = document.createElement("canvas");
+      canvas.width = 720;
+      canvas.height = Math.round(720 * (ratioHeight / ratioWidth));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas rendering is unavailable.");
+      outputStream = canvas.captureStream(30);
+
+      const audioClips = clips.filter((item) =>
+        item.track === "audio" && item.assetUrl && item.start < timelineDuration && item.duration > 0,
+      );
+      if (audioClips.length) {
+        audioContext = new AudioContext();
+        await audioContext.resume();
+        const audioDestination = audioContext.createMediaStreamDestination();
+        outputStream.addTrack(audioDestination.stream.getAudioTracks()[0]);
+
         for (const audioClip of audioClips) {
           const response = await fetch(audioClip.assetUrl!);
+          if (!response.ok) throw new Error("An audio clip could not be read for export.");
           const buffer = await audioContext.decodeAudioData(await response.arrayBuffer());
           const source = audioContext.createBufferSource();
           const gain = audioContext.createGain();
           source.buffer = buffer;
-          const volume=Math.max(0,Math.min(1,audioClip.volume??0.85));
-          gain.gain.value=volume;
-          source.connect(gain).connect(audioDestination);
+          const volume = Math.max(0, Math.min(1, audioClip.volume ?? 0.85));
           const available = Math.max(0, Math.min(audioClip.duration, buffer.duration));
-          if (available > 0 && audioClip.start < DURATION) { const when=audioContext.currentTime+0.12+Math.max(0,audioClip.start); const playDuration=Math.min(available,DURATION-audioClip.start); const fadeIn=Math.min(audioClip.fadeIn??0,playDuration/2); const fadeOut=Math.min(audioClip.fadeOut??0,playDuration/2); if(fadeIn>0){gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(volume,when+fadeIn);} if(fadeOut>0){gain.gain.setValueAtTime(volume,when+playDuration-fadeOut);gain.gain.linearRampToValueAtTime(0,when+playDuration);} source.start(when, 0, playDuration); audioSources.push(source); }
+          const playDuration = Math.min(available, timelineDuration - Math.max(0, audioClip.start));
+          if (playDuration <= 0) continue;
+
+          const when = audioContext.currentTime + 0.12 + Math.max(0, audioClip.start);
+          const fadeIn = Math.min(Math.max(0, audioClip.fadeIn ?? 0), playDuration / 2);
+          const fadeOut = Math.min(Math.max(0, audioClip.fadeOut ?? 0), playDuration / 2);
+          gain.gain.setValueAtTime(fadeIn > 0 ? 0 : volume, when);
+          if (fadeIn > 0) gain.gain.linearRampToValueAtTime(volume, when + fadeIn);
+          if (fadeOut > 0) {
+            gain.gain.setValueAtTime(volume, when + playDuration - fadeOut);
+            gain.gain.linearRampToValueAtTime(0, when + playDuration);
+          }
+          source.connect(gain).connect(audioDestination);
+          source.start(when, 0, playDuration);
+          audioSources.push(source);
         }
-      } catch (audioError) {
-        await audioContext.close();
-        stream.getTracks().forEach((track) => track.stop());
-        throw new Error("Could not decode one of the timeline audio clips. Try WAV, MP3 or AAC.");
       }
-      const mimeCandidates = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp9", "video/webm"];
+
+      const mimeCandidates = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp9",
+        "video/webm",
+      ];
       const mime = mimeCandidates.find((candidate) => MediaRecorder.isTypeSupported(candidate));
-      if (!mime) { await audioContext.close(); stream.getTracks().forEach((track) => track.stop()); throw new Error("This browser has no supported MP4 or WebM recording format."); }
-      const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
-      const chunks: Blob[] = []; recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-      const done = new Promise<Blob>((resolve, reject) => { recorder.onstop = () => resolve(new Blob(chunks, { type: mime })); recorder.onerror = () => reject(new Error("The browser stopped the render unexpectedly.")); });
+      if (!mime) throw new Error("This browser has no supported MP4 or WebM recording format.");
+
+      const recorderOptions: MediaRecorderOptions = { mimeType: mime, videoBitsPerSecond: 5_000_000 };
+      if (audioClips.length) recorderOptions.audioBitsPerSecond = 192_000;
+      recorder = new MediaRecorder(outputStream, recorderOptions);
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      const done = new Promise<Blob>((resolve, reject) => {
+        recorder!.onstop = () => resolve(new Blob(chunks, { type: mime }));
+        recorder!.onerror = () => reject(new Error("The browser stopped the render unexpectedly."));
+      });
+
       const sources = new Map<string, HTMLImageElement | HTMLVideoElement>();
       for (const clip of videoClips) {
         if (!clip.assetUrl) continue;
-        if (clip.assetKind === "image") { const image = new Image(); image.src = clip.assetUrl; await new Promise<void>((resolve) => { image.onload = () => resolve(); image.onerror = () => resolve(); }); sources.set(clip.id, image); }
-        else { const video = document.createElement("video"); video.src = clip.assetUrl; video.muted = true; video.playsInline = true; video.preload = "auto"; await new Promise<void>((resolve) => { video.onloadedmetadata = () => resolve(); video.onerror = () => resolve(); }); sources.set(clip.id, video); }
-      }
-      recorder.start(); const started = performance.now();
-      await new Promise<void>((resolve) => {
-        const draw = () => {
-          const time = Math.min(DURATION, (performance.now() - started) / 1000);
-          const clip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
-          const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
-          const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
-          ctx.save(); ctx.fillStyle = "#05040a"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.filter = getClipFilter({
-            ...clip,
-            brightness: (fx?.brightness ?? 1) * (clip?.brightness ?? 1),
-            contrast: (fx?.contrast ?? 1) * (clip?.contrast ?? 1),
-            saturation: (fx?.saturation ?? 1) * (clip?.saturation ?? 1),
+        if (clip.assetKind === "image") {
+          const image = new Image();
+          image.src = clip.assetUrl;
+          await new Promise<void>((resolve, reject) => {
+            image.onload = () => resolve();
+            image.onerror = () => reject(new Error("An image clip could not be loaded for export."));
           });
-          const source = clip ? sources.get(clip.id) : undefined;
-          if (source) {
-            const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
-            const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
-            if (sw > 0 && sh > 0) {
-              if (source instanceof HTMLVideoElement) { const local = Math.max(0, time - clip!.start); if (Math.abs(source.currentTime - local) > 0.3 && local < (source.duration || local + 1)) source.currentTime = local; if (source.paused) void source.play().catch(() => undefined); }
-              const progress = clip ? Math.max(0, Math.min(1, (time - clip.start) / Math.max(0.25, clip.duration))) : 0;
-              const motionScale = clip?.motion === "zoom-in" ? 1 + progress * 0.35 : clip?.motion === "zoom-out" ? 1.35 - progress * 0.35 : 1;
-              const localClipTime = Math.max(0, time - (clip?.start ?? 0));
-              const keyframedScale = clip?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(clip.keyframes.filter(key => key.property === "scale"), localClipTime) : (clip?.scale ?? 1);
-              const keyframedRotation = clip?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(clip.keyframes.filter(key => key.property === "rotation"), localClipTime) : (clip?.rotation ?? 0);
-              const motionRotation = clip?.motion === "rotate" ? progress * 360 : 0;
-              const cropX = Math.max(0, Math.min(0.92, clip?.cropX ?? 0));
-              const cropY = Math.max(0, Math.min(0.92, clip?.cropY ?? 0));
-              const cropW = Math.max(0.08, Math.min(1 - cropX, clip?.cropW ?? 1));
-              const cropH = Math.max(0.08, Math.min(1 - cropY, clip?.cropH ?? 1));
-              const cropWidth = sw * cropW, cropHeight = sh * cropH;
-              const fit = (clip?.fit === "contain" ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight) : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * keyframedScale * motionScale;
-              const fade = clip?.transition === "fade" ? Math.min(1, progress / 0.6) : clip?.transition === "flash" && progress < 0.12 ? 0.35 : 1;
-              ctx.globalAlpha = fade;
-              ctx.translate(canvas.width / 2, canvas.height / 2); ctx.rotate((keyframedRotation + motionRotation) * Math.PI / 180);
-              if (clip?.mask === "circle") { ctx.beginPath(); ctx.arc(0, 0, Math.min(canvas.width, canvas.height) * 0.48, 0, Math.PI * 2); ctx.clip(); }
-              else if (clip?.mask === "diamond") { ctx.beginPath(); ctx.moveTo(0, -canvas.height * 0.48); ctx.lineTo(canvas.width * 0.48, 0); ctx.lineTo(0, canvas.height * 0.48); ctx.lineTo(-canvas.width * 0.48, 0); ctx.closePath(); ctx.clip(); }
-              else if (clip?.mask === "rounded") { const w = canvas.width * 0.92, h = canvas.height * 0.92; ctx.beginPath(); ctx.roundRect(-w/2, -h/2, w, h, 70); ctx.clip(); }
-              else if (clip?.mask === "oval") { ctx.beginPath(); ctx.ellipse(0,0,canvas.width*.48,canvas.height*.38,0,0,Math.PI*2); ctx.clip(); }
-              else if (clip?.mask === "star") { const points=10;ctx.beginPath();for(let i=0;i<points;i++){const angle=-Math.PI/2+i*Math.PI*2/points;const radius=i%2===0?Math.min(canvas.width,canvas.height)*.48:Math.min(canvas.width,canvas.height)*.22;const x=Math.cos(angle)*radius,y=Math.sin(angle)*radius;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}ctx.closePath();ctx.clip(); }
-              else if (clip?.mask === "heart") { const w=Math.min(canvas.width,canvas.height)*.9,h=w;ctx.beginPath();ctx.moveTo(0,h*.38);ctx.bezierCurveTo(-w*.65,-h*.02,-w*.52,-h*.62,0,-h*.25);ctx.bezierCurveTo(w*.52,-h*.62,w*.65,-h*.02,0,h*.38);ctx.closePath();ctx.clip(); }
-              ctx.drawImage(source, sw * cropX, sh * cropY, cropWidth, cropHeight, -cropWidth * fit / 2, -cropHeight * fit / 2, cropWidth * fit, cropHeight * fit);
-            }
-          }
-          ctx.restore();
-          if (clip?.frame && clip.frame !== "none") {
+          sources.set(clip.id, image);
+        } else {
+          const video = document.createElement("video");
+          video.src = clip.assetUrl;
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = "auto";
+          await new Promise<void>((resolve, reject) => {
+            video.onloadedmetadata = () => resolve();
+            video.onerror = () => reject(new Error("A video clip could not be decoded for export."));
+          });
+          sources.set(clip.id, video);
+          videoSources.push(video);
+        }
+      }
+
+      recorder.start(250);
+      const started = performance.now();
+      await new Promise<void>((resolve, reject) => {
+        const draw = () => {
+          try {
+            const time = Math.min(timelineDuration, (performance.now() - started) / 1000);
+            const clip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
+            const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
+            const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
+
             ctx.save();
-            const inset = clip.frame === "polaroid" ? 14 : 9;
-            ctx.lineWidth = clip.frame === "film" ? 22 : 12;
-            ctx.strokeStyle = clip.frame === "neon" ? "#67e8f9" : clip.frame === "gold" ? "#fbbf24" : clip.frame === "polaroid" ? "#f8fafc" : "#171717";
-            ctx.shadowColor = clip.frame === "neon" ? "#22d3ee" : "transparent"; ctx.shadowBlur = clip.frame === "neon" ? 24 : 0;
-            ctx.strokeRect(inset, inset, canvas.width - inset * 2, canvas.height - inset * 2);
+            ctx.fillStyle = "#05040a";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.filter = getClipFilter({
+              ...clip,
+              brightness: (fx?.brightness ?? 1) * (clip?.brightness ?? 1),
+              contrast: (fx?.contrast ?? 1) * (clip?.contrast ?? 1),
+              saturation: (fx?.saturation ?? 1) * (clip?.saturation ?? 1),
+            });
+
+            const source = clip ? sources.get(clip.id) : undefined;
+            if (source) {
+              const sw = source instanceof HTMLVideoElement ? source.videoWidth : source.naturalWidth;
+              const sh = source instanceof HTMLVideoElement ? source.videoHeight : source.naturalHeight;
+              if (sw > 0 && sh > 0) {
+                if (source instanceof HTMLVideoElement) {
+                  const local = Math.max(0, time - clip!.start);
+                  if (Math.abs(source.currentTime - local) > 0.3 && local < (source.duration || local + 1)) {
+                    source.currentTime = local;
+                  }
+                  if (source.paused) void source.play().catch(() => undefined);
+                }
+                const progress = Math.max(0, Math.min(1, (time - clip.start) / Math.max(0.25, clip.duration)));
+                const motionScale = clip.motion === "zoom-in" ? 1 + progress * 0.35 : clip.motion === "zoom-out" ? 1.35 - progress * 0.35 : 1;
+                const localClipTime = Math.max(0, time - clip.start);
+                const keyframedScale = clip.keyframes?.some((key) => key.property === "scale")
+                  ? interpolateKeyframes(clip.keyframes.filter((key) => key.property === "scale"), localClipTime)
+                  : (clip.scale ?? 1);
+                const keyframedRotation = clip.keyframes?.some((key) => key.property === "rotation")
+                  ? interpolateKeyframes(clip.keyframes.filter((key) => key.property === "rotation"), localClipTime)
+                  : (clip.rotation ?? 0);
+                const motionRotation = clip.motion === "rotate" ? progress * 360 : 0;
+                const cropX = Math.max(0, Math.min(0.92, clip.cropX ?? 0));
+                const cropY = Math.max(0, Math.min(0.92, clip.cropY ?? 0));
+                const cropW = Math.max(0.08, Math.min(1 - cropX, clip.cropW ?? 1));
+                const cropH = Math.max(0.08, Math.min(1 - cropY, clip.cropH ?? 1));
+                const cropWidth = sw * cropW;
+                const cropHeight = sh * cropH;
+                const fit = (clip.fit === "contain" ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight) : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * keyframedScale * motionScale;
+                const fade = clip.transition === "fade" ? Math.min(1, progress / 0.6) : clip.transition === "flash" && progress < 0.12 ? 0.35 : 1;
+                ctx.globalAlpha = fade;
+                ctx.translate(canvas.width / 2, canvas.height / 2);
+                ctx.rotate((keyframedRotation + motionRotation) * Math.PI / 180);
+                if (clip.mask === "circle") { ctx.beginPath(); ctx.arc(0, 0, Math.min(canvas.width, canvas.height) * 0.48, 0, Math.PI * 2); ctx.clip(); }
+                else if (clip.mask === "diamond") { ctx.beginPath(); ctx.moveTo(0, -canvas.height * 0.48); ctx.lineTo(canvas.width * 0.48, 0); ctx.lineTo(0, canvas.height * 0.48); ctx.lineTo(-canvas.width * 0.48, 0); ctx.closePath(); ctx.clip(); }
+                else if (clip.mask === "rounded") { const w = canvas.width * 0.92, h = canvas.height * 0.92; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 70); ctx.clip(); }
+                else if (clip.mask === "oval") { ctx.beginPath(); ctx.ellipse(0, 0, canvas.width * 0.48, canvas.height * 0.38, 0, 0, Math.PI * 2); ctx.clip(); }
+                else if (clip.mask === "star") {
+                  const points = 10;
+                  ctx.beginPath();
+                  for (let i = 0; i < points; i++) {
+                    const angle = -Math.PI / 2 + i * Math.PI * 2 / points;
+                    const radius = i % 2 === 0 ? Math.min(canvas.width, canvas.height) * 0.48 : Math.min(canvas.width, canvas.height) * 0.22;
+                    const x = Math.cos(angle) * radius, y = Math.sin(angle) * radius;
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                  }
+                  ctx.closePath(); ctx.clip();
+                } else if (clip.mask === "heart") {
+                  const w = Math.min(canvas.width, canvas.height) * 0.9, h = w;
+                  ctx.beginPath(); ctx.moveTo(0, h * 0.38);
+                  ctx.bezierCurveTo(-w * 0.65, -h * 0.02, -w * 0.52, -h * 0.62, 0, -h * 0.25);
+                  ctx.bezierCurveTo(w * 0.52, -h * 0.62, w * 0.65, -h * 0.02, 0, h * 0.38);
+                  ctx.closePath(); ctx.clip();
+                }
+                ctx.drawImage(source, sw * cropX, sh * cropY, cropWidth, cropHeight, -cropWidth * fit / 2, -cropHeight * fit / 2, cropWidth * fit, cropHeight * fit);
+              }
+            }
             ctx.restore();
+
+            if (clip?.frame && clip.frame !== "none") {
+              ctx.save();
+              const inset = clip.frame === "polaroid" ? 14 : 9;
+              ctx.lineWidth = clip.frame === "film" ? 22 : 12;
+              ctx.strokeStyle = clip.frame === "neon" ? "#67e8f9" : clip.frame === "gold" ? "#fbbf24" : clip.frame === "polaroid" ? "#f8fafc" : "#171717";
+              ctx.shadowColor = clip.frame === "neon" ? "#22d3ee" : "transparent";
+              ctx.shadowBlur = clip.frame === "neon" ? 24 : 0;
+              ctx.strokeRect(inset, inset, canvas.width - inset * 2, canvas.height - inset * 2);
+              ctx.restore();
+            }
+            if (caption?.text) {
+              const size = caption.captionSize ?? 42;
+              const y = caption.captionPosition === "top" ? canvas.height * 0.16 : caption.captionPosition === "center" ? canvas.height * 0.52 : canvas.height * 0.84;
+              if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(35, y - size * 1.55, canvas.width - 70, size * 2.15); }
+              ctx.fillStyle = caption.captionColor ?? "#ffffff";
+              ctx.font = "900 " + size + "px system-ui";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.shadowColor = "#000";
+              ctx.shadowBlur = 5;
+              ctx.fillText(caption.text.slice(0, 80), canvas.width / 2, y, canvas.width - 100);
+              ctx.shadowBlur = 0;
+            }
+
+            if (time >= timelineDuration) resolve();
+            else requestAnimationFrame(draw);
+          } catch (error) {
+            reject(error instanceof Error ? error : new Error("A frame could not be rendered."));
           }
-          if (caption?.text) { const size=caption.captionSize??42; const y=caption.captionPosition==="top"?canvas.height*.16:caption.captionPosition==="center"?canvas.height*.52:canvas.height*.84; if(caption.captionBackground!==false){ctx.fillStyle="rgba(0,0,0,.68)";ctx.fillRect(35,y-size*1.55,canvas.width-70,size*2.15);}ctx.fillStyle=caption.captionColor??"#ffffff";ctx.font="900 "+size+"px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.shadowColor="#000";ctx.shadowBlur=5;ctx.fillText(caption.text.slice(0,80),canvas.width/2,y,canvas.width-100);ctx.shadowBlur=0;}
-          if (time >= DURATION) resolve(); else requestAnimationFrame(draw);
-        }; requestAnimationFrame(draw);
+        };
+        requestAnimationFrame(draw);
       });
-      recorder.stop(); const blob = await done; const url = URL.createObjectURL(blob);
+
+      recorder.stop();
+      const blob = await done;
       const extension = mime.startsWith("video/mp4") ? "mp4" : "webm";
-      const filename = `nexora-edits-render.${extension}`;
-      setRenderedBlob(blob); setRenderedName(filename); setExportReviewOpen(true);
-      window.setTimeout(() => URL.revokeObjectURL(url), 5000); stream.getTracks().forEach((track) => track.stop());
-      audioSources.forEach((source) => { try { source.stop(); } catch { /* already ended */ } });
-      await audioContext.close();
+      setRenderedBlob(blob);
+      setRenderedName(`nexora-edits-render.${extension}`);
+      setExportReviewOpen(true);
       toast.success(`Rendered video is ready to review and save (${extension.toUpperCase()}).`);
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Video render failed."); }
-    finally { setExporting(false); }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Video render failed.");
+    } finally {
+      if (recorder?.state === "recording") {
+        try { recorder.stop(); } catch { /* Recorder may already be stopping. */ }
+      }
+      audioSources.forEach((source) => { try { source.stop(); } catch { /* Source may have ended. */ } });
+      videoSources.forEach((video) => { video.pause(); video.removeAttribute("src"); video.load(); });
+      outputStream?.getTracks().forEach((track) => track.stop());
+      await audioContext?.close().catch(() => undefined);
+      setExporting(false);
+    }
   };
   const enableCamera = async () => {
     try {
