@@ -1306,7 +1306,9 @@ function EditsMiniApp() {
   const addTransitionKeyframe = (value: number) => {
     if (!selected || selected.track !== "video") return;
     const time = Math.max(0, Math.min(selected.duration, playhead - selected.start));
-    const keyframes = [...(selected.keyframes ?? []).filter((key) => !(key.property === "transitionProgress" && Math.abs(key.time - time) < .04)), { property: "transitionProgress" as const, time, value }];
+    const existing = (selected.keyframes ?? []).filter((key) => key.property === "transitionProgress");
+    const defaults = existing.length ? existing : [{ property: "transitionProgress" as const, time: Math.max(0, selected.duration - (selected.transitionDuration ?? .45)), value: 0 }, { property: "transitionProgress" as const, time: selected.duration, value: 1 }];
+    const keyframes = [...(selected.keyframes ?? []).filter((key) => key.property !== "transitionProgress"), ...defaults.filter((key) => Math.abs(key.time - time) >= .04), { property: "transitionProgress" as const, time, value }];
     updateClip(selected.id, { keyframes }); toast.success(`Transition ${Math.round(value * 100)}% keyframe added.`);
   };
   const generatePreviewProxy = async () => {
