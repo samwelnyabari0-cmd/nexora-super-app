@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds } from "./offline-storage";
+import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds, isCommuteMediaMimeCompatible } from "./offline-storage";
 import { isLikelyNetworkFailure } from "./offline-messages";
 
 describe("NEXORA offline helpers", () => {
@@ -13,6 +13,14 @@ describe("NEXORA offline helpers", () => {
     expect(MAX_COMMUTE_ITEMS).toBe(15);
     expect(MAX_COMMUTE_ITEM_BYTES).toBe(60 * 1024 * 1024);
     expect(MAX_COMMUTE_PACK_BYTES).toBe(150 * 1024 * 1024);
+  });
+
+  it("accepts matching media types and generic binary responses, but rejects mismatches", () => {
+    expect(isCommuteMediaMimeCompatible("video", "video/mp4")).toBe(true);
+    expect(isCommuteMediaMimeCompatible("audio", "audio/mpeg")).toBe(true);
+    expect(isCommuteMediaMimeCompatible("video", "application/octet-stream")).toBe(true);
+    expect(isCommuteMediaMimeCompatible("image", "video/mp4")).toBe(false);
+    expect(isCommuteMediaMimeCompatible("document", "application/pdf")).toBe(true);
   });
 
   it("uses bounded exponential retry delays for durable actions", () => {
