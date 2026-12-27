@@ -1458,27 +1458,27 @@ export default function ReelsEditorWorkspace() {
 
         </div>
         <div hidden={activeTab !== "speed"} className="mt-0 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-1.5">
-          <div className="mb-0.5 text-[9px] leading-none font-bold tracking-wider text-white/55">PLAYBACK SPEED</div>
-          <div className="flex flex-wrap gap-1">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-md border px-2 py-1 text-[10px] leading-none font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
-          <p className="mt-0.5 text-[7px] leading-[1.1] text-white/40">Speed follows through to preview, audio and export.</p>
+          <div className="mb-0.5 text-[10px] leading-none font-bold tracking-wider text-white/65">PLAYBACK SPEED</div>
+          <div className="flex flex-wrap gap-1">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-md border px-2 py-1.5 text-[11px] leading-none font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
+          <p className="mt-0.5 text-[8px] leading-tight text-white/50">Speed follows through to preview, audio and export.</p>
         </div>
         <div hidden={activeTab !== "kit"} className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
-          <div className="mb-1 text-[9px] leading-none font-bold tracking-wider text-white/55">QUICK LOOKS</div>
-          <div className="flex flex-wrap gap-1">{(["clean", "editorial", "punchy"] as const).map((kit) => <button key={kit} onClick={() => applyKit(kit)} className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-[9px] leading-none font-bold uppercase tracking-wide text-white/75">{kit}</button>)}</div>
+          <div className="mb-1 text-[10px] leading-none font-bold tracking-wider text-white/65">QUICK LOOKS</div>
+          <div className="flex flex-wrap gap-1">{(["clean", "editorial", "punchy"] as const).map((kit) => <button key={kit} onClick={() => applyKit(kit)} className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] leading-none font-bold uppercase tracking-wide text-white/80">{kit}</button>)}</div>
         </div>
         <div hidden={activeTab !== "motion"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-1.5">
           <div className="flex items-center justify-between text-[10px] font-bold text-cyan-100"><span>MOTION & KEYFRAMES</span><span className="text-white/45">{motionKeyframes.length} keys</span></div>
           <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
-            {([["Scale", motionScale, setMotionScale, 50, 200, "%"], ["X position", motionX, setMotionX, -40, 40, "%"], ["Y position", motionY, setMotionY, -40, 40, "%"], ["Rotation", motionRotation, setMotionRotation, -180, 180, "°"], ["Opacity", motionOpacity, setMotionOpacity, 0, 100, "%"]] as const).map(([label, value, setter, min, max, unit]) => <label key={label} className="grid gap-0.5 text-[8px] leading-tight text-white/55">{label} · {value}{unit}<input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => { setter(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" /></label>)}
+            {([["Scale", motionScale, setMotionScale, 50, 200, "%"], ["X position", motionX, setMotionX, -40, 40, "%"], ["Y position", motionY, setMotionY, -40, 40, "%"], ["Rotation", motionRotation, setMotionRotation, -180, 180, "°"], ["Opacity", motionOpacity, setMotionOpacity, 0, 100, "%"]] as const).map(([label, value, setter, min, max, unit]) => <label key={label} className="grid gap-0.5 text-[9px] leading-tight text-white/65">{label} · {value}{unit}<input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => { setter(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" /></label>)}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-1"><button onClick={() => { setMotionKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity }].sort((a,b) => a.time-b.time)); setReadyExport(null); setMessage("Motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[9px] font-bold text-slate-950 disabled:opacity-40">＋ Keyframe</button><button onClick={() => { setMotionKeyframes([]); setReadyExport(null); }} disabled={!motionKeyframes.length} className="rounded-md border border-white/10 px-2 py-1 text-[9px] text-white/70 disabled:opacity-40">Clear keys</button></div>
-          <p className="text-[8px] leading-tight text-white/35">Values interpolate between timecoded keyframes in preview and export.</p>
+          <p className="text-[8px] leading-tight text-white/45">Values interpolate between timecoded keyframes in preview and export.</p>
         </div>
         <div hidden={activeTab !== "fx"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="text-[9px] leading-none font-bold text-cyan-100">FINISHING FX</div>
-          <label className="grid gap-0 text-[8px] leading-tight text-white/55">Vignette · {vignette}%<input aria-label="Vignette" type="range" min="0" max="100" value={vignette} onChange={(event) => { setVignette(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
-          <label className="grid gap-0 text-[8px] leading-tight text-white/55">Fade / lifted whites · {fade}%<input aria-label="Fade" type="range" min="0" max="100" value={fade} onChange={(event) => { setFade(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
-          <p className="text-[7px] leading-[1.1] text-white/35">Applied to live preview and rendered export.</p>
+          <label className="grid gap-0 text-[9px] leading-tight text-white/65">Vignette · {vignette}%<input aria-label="Vignette" type="range" min="0" max="100" value={vignette} onChange={(event) => { setVignette(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
+          <label className="grid gap-0 text-[9px] leading-tight text-white/65">Fade / lifted whites · {fade}%<input aria-label="Fade" type="range" min="0" max="100" value={fade} onChange={(event) => { setFade(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
+          <p className="text-[8px] leading-tight text-white/45">Applied to live preview and rendered export.</p>
         </div>
         <div hidden={activeTab !== "audio"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="flex items-center justify-between leading-none"><span className="text-[9px] leading-none font-bold text-cyan-100">AUDIO LAYERS · {audioTracks.length}/4</span><button onClick={() => audioFilesRef.current?.click()} disabled={!duration || audioLoading || exporting || audioTracks.length >= 4} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1 text-[9px] font-bold text-cyan-100 disabled:opacity-40">{audioLoading ? "Loading…" : "+ Add"}</button></div>
@@ -1487,7 +1487,7 @@ export default function ReelsEditorWorkspace() {
         </div>
         <div hidden={activeTab !== "ai"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-[9px] leading-none font-bold text-cyan-100">✦ NEXORA AI DIRECTOR</div>
+            <div className="text-[10px] leading-none font-bold text-cyan-100">✦ NEXORA AI DIRECTOR</div>
             <span className="shrink-0 rounded-full border border-cyan-300/20 px-1.5 py-0.5 text-[6px] leading-none text-cyan-100/70">LOCAL MODE</span>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -1496,9 +1496,9 @@ export default function ReelsEditorWorkspace() {
           </div>
           {aiPlan ? <pre className="max-h-12 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1.5 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">Analyze your edit locally for pacing and framing guidance. Your video stays on this device.</p>}
           <div className="grid grid-cols-3 gap-1">
-            {["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-center"><div className="text-[9px] leading-none opacity-60">✧</div><div className="text-[7px] font-semibold leading-[1.05] text-white/55">{label}</div><div className="mt-0 text-[6px] leading-none text-amber-200/70">Cloud engine pending</div></div>)}
+            {["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-center"><div className="text-[9px] leading-none opacity-60">✧</div><div className="text-[8px] font-semibold leading-tight text-white/70">{label}</div><div className="mt-0 text-[7px] leading-tight text-amber-200/80">Cloud engine pending</div></div>)}
           </div>
-          <p className="text-[6px] leading-tight text-white/35">Local Director uses editing heuristics; generative AI and media-processing services are not connected. Cloud processing must require explicit consent.</p>
+          <p className="text-[7px] leading-tight text-white/45">Local Director uses editing heuristics; generative AI and media-processing services are not connected. Cloud processing requires explicit consent.</p>
         </div>
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
