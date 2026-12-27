@@ -306,7 +306,6 @@ async function saveCommuteMediaInternal(
 
   const nextBytes = existingBytes - replaceBytes + mediaBlob.size + (thumbnailBlob?.size ?? 0);
   if (nextBytes > MAX_COMMUTE_PACK_BYTES) throw new Error("This would exceed the 150 MB Commute Pack limit. Remove an item or choose a smaller file.");
-  if (nextBytes > MAX_COMMUTE_PACK_BYTES) throw new Error("This would exceed the 150 MB Commute Pack limit. Remove an item or choose a smaller file.");
 
   // Check the browser's own quota as well as the NEXORA pack budget. Estimates
   // are advisory; the Cache API write below remains the final quota authority.
