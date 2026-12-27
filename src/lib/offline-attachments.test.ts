@@ -228,7 +228,63 @@ describe("offline attachment replay integration", () => {
 
     await applyOfflineSocialAction(action);
     expect(mocks.upload).not.toHaveBeenCalled();
-    expect(mocks.rpc).not.toHaveBeenCalledWith("reserve_account_storage", expect.anything());
+    expect(mocks.rpc).toHaveBeenCalledWith("reserve_daily_media_upload", {
+      p_object_key: "user-1/posts/post-existing/photo.jpg", p_provider: "supabase",
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("reserve_account_storage", {
+      p_provider: "supabase", p_bucket_id: "post-media", p_object_key: "user-1/posts/post-existing/photo.jpg", p_bytes: 11,
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_account_storage_upload", expect.objectContaining({
+      p_bucket_id: "post-media", p_object_key: "user-1/posts/post-existing/photo.jpg", p_actual_bytes: 11,
+    }));
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_daily_media_upload", {
+      p_object_key: "user-1/posts/post-existing/photo.jpg", p_provider: "supabase",
+    });
+    expect(mocks.insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves an uploaded object and completes quota accounting on retry after a finalization interruption", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      id: "post-interrupted",
+      kind: "post.create",
+      payload: { row: { caption: "Resume interrupted upload" } },
+    };
+    mocks.getBlob.mockResolvedValueOnce(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-interrupted/photo.jpg",
+      name: "photo.jpg",
+      size: 11,
+    }));
+    mocks.getBlob.mockResolvedValue(storedBlob({
+      bucket: "post-media",
+      path: "user-1/posts/post-interrupted/photo.jpg",
+      name: "photo.jpg",
+      size: 11,
+    }));
+    mocks.list.mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [{ name: "photo.jpg" }], error: null });
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name === "complete_daily_media_upload" && mocks.rpc.mock.calls.filter(([called]) => called === name).length === 1) {
+        return { error: { message: "temporary completion interruption", statusCode: "503" } };
+      }
+      return { error: null };
+    });
+
+    await expect(applyOfflineSocialAction(action)).rejects.toMatchObject({
+      statusCode: "503",
+    });
+    expect(mocks.remove).not.toHaveBeenCalled();
+
+    mocks.rpc.mockImplementation(async () => ({ error: null }));
+    await expect(applyOfflineSocialAction(action)).resolves.toBeDefined();
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_account_storage_upload", expect.objectContaining({
+      p_bucket_id: "post-media", p_object_key: "user-1/posts/post-interrupted/photo.jpg", p_actual_bytes: 11,
+    }));
+    expect(mocks.rpc).toHaveBeenCalledWith("complete_daily_media_upload", {
+      p_object_key: "user-1/posts/post-interrupted/photo.jpg", p_provider: "supabase",
+    });
     expect(mocks.insert).toHaveBeenCalledTimes(1);
   });
 
