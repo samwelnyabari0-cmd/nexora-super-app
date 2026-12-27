@@ -71,7 +71,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     hue: fallbackCreator.hue,
     verified: post.creatorId === "me" ? false : fallbackCreator.verified,
   };
-  const { muted, toggleMute, report } = useWorkspace();
+  const { muted, toggleMute } = useWorkspace();
   const { user } = useSession();
   const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId, { includeCounts: false });
   const [safety, setSafety] = useState(false);
@@ -704,7 +704,6 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
                 toast.error("Report could not be submitted.");
                 return;
               }
-              report(post.id, reason);
               setSafety(false);
               toast.success("Report submitted to moderators.");
             }}
