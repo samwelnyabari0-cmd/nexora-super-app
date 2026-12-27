@@ -204,7 +204,7 @@ export default function ReelsEditorWorkspace() {
         }
         if (schedule.fadeOutDuration > 0) {
           const fadeOutAt = when + schedule.fadeOutStart;
-          gain.gain.setValueAtTime(schedule.gain, fadeOutAt);
+          if (schedule.fadeOutStart > 0) gain.gain.setValueAtTime(schedule.gain, fadeOutAt);
           gain.gain.linearRampToValueAtTime(0, fadeOutAt + schedule.fadeOutDuration);
         }
 
@@ -386,6 +386,9 @@ export default function ReelsEditorWorkspace() {
     if (videoRef.current && !videoAudioSourceRef.current) {
       videoRef.current.volume = volume;
       videoRef.current.muted = muted;
+    } else if (videoRef.current && videoAudioSourceRef.current) {
+      videoRef.current.volume = 1;
+      videoRef.current.muted = false;
     }
     if (videoMonitorGainRef.current) {
       videoMonitorGainRef.current.gain.value = muted ? 0 : volume;
@@ -575,6 +578,8 @@ export default function ReelsEditorWorkspace() {
         audioDestination = context.createMediaStreamDestination();
         if (!videoAudioSourceRef.current) {
           videoAudioSourceRef.current = context.createMediaElementSource(video);
+          video.volume = 1;
+          video.muted = false;
           const monitorGain = context.createGain();
           monitorGain.gain.value = muted ? 0 : volume;
           videoAudioSourceRef.current.connect(monitorGain);
