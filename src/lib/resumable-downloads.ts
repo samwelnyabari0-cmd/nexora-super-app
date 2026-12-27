@@ -113,7 +113,7 @@ async function persistChunk(job: ResumableDownloadJob, index: number, blob: Blob
 
 export function parseContentRange(value: string | null): { start: number; end: number; total: number } | null {
   if (!value) return null;
-  const match = /^bytes (\\d+)-(\\d+)\\/(\\d+)$/.exec(value.trim());
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(value.trim());
   if (!match) return null;
   const start = Number(match[1]);
   const end = Number(match[2]);
