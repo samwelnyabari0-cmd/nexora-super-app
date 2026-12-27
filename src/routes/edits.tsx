@@ -520,7 +520,15 @@ function EditsMiniApp() {
       return;
     }
     const changed = editSnapshotSignature(history.previous) !== editSnapshotSignature(snapshot);
-    if (!changed) return;
+    if (!changed) {
+      if (history.applying) {
+        history.applying = false;
+        history.previous = snapshot;
+        refreshHistoryView();
+        scheduleHistoryPersistence();
+      }
+      return;
+    }
     const now = Date.now();
     if (history.applying) {
       history.applying = false;
