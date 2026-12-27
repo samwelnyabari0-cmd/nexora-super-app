@@ -779,6 +779,25 @@ function EditsMiniApp() {
     } finally { refreshHistoryView(false); }
   };
 
+  useEffect(() => {
+    const onHistoryShortcut = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "z") {
+        event.preventDefault();
+        if (event.shiftKey) void redoEdit();
+        else void undoEdit();
+      } else if (key === "y") {
+        event.preventDefault();
+        void redoEdit();
+      }
+    };
+    window.addEventListener("keydown", onHistoryShortcut);
+    return () => window.removeEventListener("keydown", onHistoryShortcut);
+  }, [undoEdit, redoEdit]);
+
   const syncCloudProject = async () => {
     if (cloudBusy) return;
     setCloudBusy(true);
@@ -1892,6 +1911,13 @@ function EditsMiniApp() {
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void detectScenes()} title="Detect and split visual scene changes">Scenes</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void syncToBeats()} title="Align video clips to detected audio beats">Beat sync</button>
           <button className="nx-hbtn" disabled={aiBusy} onClick={()=>void analyzeMotion()} title="Analyse frame-to-frame movement and show motion vectors"><Sparkles className="h-3.5 w-3.5"/>AI Motion</button>
+          <div className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/[.03] px-1 py-0.5" aria-label="Offline edit history">
+            <button className="nx-hbtn !h-7 !w-7 !px-0" aria-label="Undo" title="Undo (Ctrl/Cmd + Z)" disabled={!historyReady||historyView.busy||historyView.undo===0} onClick={()=>void undoEdit()}><Undo2 className="h-3.5 w-3.5"/></button>
+            <button className="nx-hbtn !h-7 !w-7 !px-0" aria-label="Redo" title="Redo (Ctrl/Cmd + Shift + Z)" disabled={!historyReady||historyView.busy||historyView.redo===0} onClick={()=>void redoEdit()}><Redo2 className="h-3.5 w-3.5"/></button>
+            <span className="px-1 text-[8px] tabular-nums text-slate-400">{historyView.undo}/{MAX_EDIT_UNDO}</span>
+          </div>
+          <button className="nx-hbtn !h-7 !px-2" disabled={!historyReady||historyView.busy} title="Create an offline recovery checkpoint" onClick={()=>createRecoveryCheckpoint()}><Save className="h-3 w-3"/>Checkpoint</button>
+          <button className="nx-hbtn !h-7 !px-2" disabled={!historyReady||historyView.busy||historyView.checkpoints===0} title="Restore the latest offline recovery checkpoint" onClick={()=>void restoreLatestCheckpoint()}><RotateCcw className="h-3 w-3"/>Recover</button>
           <button className="nx-hbtn !px-2" aria-label="Save draft" title="Save draft" onClick={()=>persist()}><Save className="h-4 w-4"/></button>
           <button className="nx-hbtn nx-hprimary" disabled={exporting} onClick={()=>void renderVideo()}>{exporting?(photoOnly?"Exporting…":"Rendering…"):(photoOnly?"Export photo":"Render video")}</button>
           {renderedBlob&&<><button className="nx-hbtn" onClick={()=>setExportReviewOpen(true)} title="Open save and share preview"><Save className="h-4 w-4"/>Review & save</button><button className="nx-hbtn" onClick={()=>void shareRenderedVideo()} title={photoOnly?"Share edited photo to another app":"Share rendered video to another app"}><Share2 className="h-4 w-4"/>Share</button></>}
