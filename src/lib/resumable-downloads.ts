@@ -296,7 +296,9 @@ export async function downloadResumableBlob(
       if (result.done) break;
       if (cancelled.has(id)) throw new DOMException("Download cancelled", "AbortError");
       if (!result.value?.byteLength) continue;
-      const part = new Blob([result.value], { type: job.contentType });
+      const safeBytes = new Uint8Array(result.value.byteLength);
+      safeBytes.set(result.value);
+      const part = new Blob([safeBytes.buffer], { type: job.contentType });
       downloaded += part.size;
       if (downloaded > MAX_RESUMABLE_DOWNLOAD_BYTES) throw new Error("This file is larger than the 60 MB offline item limit.");
       job = { ...job, bytesDownloaded: downloaded, totalBytes: job.totalBytes, updatedAt: Date.now() };
