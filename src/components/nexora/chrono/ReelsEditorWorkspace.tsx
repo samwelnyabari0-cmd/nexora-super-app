@@ -8,7 +8,6 @@ import {
   Pause,
   Play,
   Plus,
-  Scissors,
   SlidersHorizontal,
   Upload,
   Volume2,
@@ -1133,6 +1132,11 @@ export default function ReelsEditorWorkspace() {
             />
           </div>
         </details>
+        <div className="flex w-[min(70vw,260px)] shrink-0 snap-start items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-3 py-2">
+          <Volume2 size={14} className="shrink-0 text-white/55" />
+          <span className="shrink-0 text-[9px] text-white/55">Preview volume</span>
+          <input aria-label="Video volume" type="range" min="0" max="1" step=".01" value={volume} onChange={(event) => setVolume(Number(event.target.value))} className="min-w-0 flex-1 accent-cyan-300" />
+        </div>
 
         </div>
         <div hidden={activeTab !== "caption"} className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden">
