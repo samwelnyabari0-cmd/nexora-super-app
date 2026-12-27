@@ -1432,8 +1432,8 @@ export default function ReelsEditorWorkspace() {
         </div>
 
         </div>
-        <div hidden={activeTab !== "speed"} className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
-          <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">PLAYBACK SPEED</div>
+        <div hidden={activeTab !== "speed"} className="mt-0 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-1.5">
+          <div className="mb-1 text-[9px] font-bold tracking-wider text-white/55">PLAYBACK SPEED</div>
           <div className="flex flex-wrap gap-1">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-md border px-2.5 py-1.5 text-[10px] font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
           <p className="mt-1 text-[8px] leading-tight text-white/40">Speed follows through to the preview, audio layers and export.</p>
         </div>
@@ -1451,19 +1451,19 @@ export default function ReelsEditorWorkspace() {
         </div>
         <div hidden={activeTab !== "fx"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="text-[10px] font-bold text-cyan-100">FINISHING FX</div>
-          <label className="grid gap-1 text-[10px] text-white/55">Vignette · {vignette}%<input aria-label="Vignette" type="range" min="0" max="100" value={vignette} onChange={(event) => { setVignette(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
-          <label className="grid gap-1 text-[10px] text-white/55">Fade / lifted whites · {fade}%<input aria-label="Fade" type="range" min="0" max="100" value={fade} onChange={(event) => { setFade(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
-          <p className="text-[9px] text-white/40">These effects are applied to both the live preview and rendered export.</p>
+          <label className="grid gap-0.5 text-[9px] text-white/55">Vignette · {vignette}%<input aria-label="Vignette" type="range" min="0" max="100" value={vignette} onChange={(event) => { setVignette(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
+          <label className="grid gap-0.5 text-[9px] text-white/55">Fade / lifted whites · {fade}%<input aria-label="Fade" type="range" min="0" max="100" value={fade} onChange={(event) => { setFade(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
+          <p className="text-[8px] leading-tight text-white/35">These effects are applied to both the live preview and rendered export.</p>
         </div>
         <div hidden={activeTab !== "audio"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
-          <div className="flex items-center justify-between"><span className="text-[10px] font-bold text-cyan-100">AUDIO LAYERS · {audioTracks.length}/4</span><button onClick={() => audioFilesRef.current?.click()} disabled={!duration || audioLoading || exporting || audioTracks.length >= 4} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1.5 text-[10px] font-bold text-cyan-100 disabled:opacity-40">{audioLoading ? "Loading…" : "+ Add audio"}</button></div>
-          <div className="flex min-h-0 gap-2 overflow-x-auto">{audioTracks.map((track) => <div key={track.id} className="flex w-[min(70vw,240px)] shrink-0 items-center gap-2 rounded-md bg-white/5 p-2"><span className="min-w-0 flex-1 truncate text-[9px]">{track.name}</span><input aria-label={track.name + " gain"} type="range" min="0" max="2" step=".05" value={track.gain} onChange={(event) => updateAudioTrack(track.id, { gain: Number(event.target.value) })} className="w-16 accent-cyan-300" /><button onClick={() => removeAudioTrack(track.id)} aria-label={"Remove " + track.name} className="text-rose-300"><Trash2 size={13}/></button></div>)}</div>
-          {!audioTracks.length && <p className="text-[9px] text-white/40">Add music, voice or sound-effect tracks. Trim and fade each layer in Adjust.</p>}
+          <div className="flex items-center justify-between"><span className="text-[10px] font-bold text-cyan-100">AUDIO LAYERS · {audioTracks.length}/4</span><button onClick={() => audioFilesRef.current?.click()} disabled={!duration || audioLoading || exporting || audioTracks.length >= 4} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1 text-[9px] font-bold text-cyan-100 disabled:opacity-40">{audioLoading ? "Loading…" : "+ Add"}</button></div>
+          <div className="flex min-h-0 gap-1 overflow-x-auto overflow-y-hidden">{audioTracks.map((track) => <div key={track.id} className="flex w-[min(58vw,210px)] shrink-0 items-center gap-1 rounded-md bg-white/5 p-1.5"><span className="min-w-0 flex-1 truncate text-[9px]">{track.name}</span><input aria-label={track.name + " gain"} type="range" min="0" max="2" step=".05" value={track.gain} onChange={(event) => updateAudioTrack(track.id, { gain: Number(event.target.value) })} className="w-16 accent-cyan-300" /><button onClick={() => removeAudioTrack(track.id)} aria-label={"Remove " + track.name} className="text-rose-300"><Trash2 size={13}/></button></div>)}</div>
+          {!audioTracks.length && <p className="text-[8px] leading-tight text-white/35">Add music, voice or sound effects. Trim and fade in Adjust.</p>}
         </div>
         <div hidden={activeTab !== "ai"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="text-[10px] font-bold text-cyan-100">AI CREATOR TOOLS</div>
-          <div className="grid grid-cols-3 gap-1">{["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] p-1 text-center"><div className="text-base opacity-60">✧</div><div className="text-[9px] font-semibold text-white/55">{label}</div><div className="mt-1 text-[8px] text-amber-200/70">AI service needed</div></div>)}</div>
-          <p className="text-[9px] text-white/40">These tools are shown as integration targets, not active effects. They will only be enabled when the corresponding on-device or server AI processing is connected.</p>
+          <div className="grid grid-cols-3 gap-1">{["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] p-1 text-center"><div className="text-xs leading-none opacity-60">✧</div><div className="text-[8px] font-semibold leading-tight text-white/55">{label}</div><div className="mt-0.5 text-[7px] text-amber-200/70">Service needed</div></div>)}</div>
+          <p className="text-[8px] leading-tight text-white/35">AI tools remain unavailable until their processing service is connected.</p>
         </div>
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
