@@ -6,6 +6,7 @@ import {
   finishResumableDownload,
   getResumableDownloadJob,
   listResumableDownloadJobs,
+  isAutoResumeEligible,
   pauseResumableDownload,
   type ResumableDownloadJob,
 } from "./resumable-downloads";
@@ -492,7 +493,7 @@ export async function resumeInterruptedCommuteDownloads(): Promise<void> {
   const task = (async () => {
     const jobs = await listResumableDownloadJobs();
     for (const job of jobs) {
-      if (job.status !== "paused" || job.pauseReason === "user") continue;
+      if (!isAutoResumeEligible(job)) continue;
       if (!navigator.onLine) break;
       await resumeCommuteDownload(job.id).catch(() => undefined);
     }
