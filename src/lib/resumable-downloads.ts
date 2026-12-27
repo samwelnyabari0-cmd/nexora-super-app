@@ -220,6 +220,18 @@ export async function downloadResumableBlob(
   }
   let chunks = await readChunks(id);
   let offset = chunks.reduce((sum, chunk) => sum + chunk.blob.size, 0);
+  if (previous?.status === "completed" && previous.sha256 && previous.url === url && offset === previous.bytesDownloaded) {
+    const completedBlob = new Blob(chunks.map((chunk) => chunk.blob), { type: previous.contentType });
+    const completedDigest = await crypto.subtle.digest("SHA-256", await completedBlob.arrayBuffer());
+    const completedHash = Array.from(new Uint8Array(completedDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (completedBlob.size > 0 && completedHash === previous.sha256) {
+      return { blob: completedBlob, sha256: completedHash, contentType: previous.contentType };
+    }
+    await clearChunks(id);
+    chunks = [];
+    offset = 0;
+    job = { ...job, bytesDownloaded: 0, totalBytes: null, sha256: undefined, etag: undefined, lastModified: undefined };
+  }
   if (offset !== job.bytesDownloaded) {
     await clearChunks(id);
     chunks = [];
