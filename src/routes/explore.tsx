@@ -21,7 +21,12 @@ import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 
 export const Route = createFileRoute("/explore")({
-  validateSearch: (search: Record<string, unknown>) => ({ post: typeof search.post === "string" ? search.post : "" }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    post: typeof search.post === "string" ? search.post : "",
+    category: typeof search.category === "string" && (categories as readonly string[]).includes(search.category)
+      ? search.category
+      : "All",
+  }),
   head: () => ({ meta: [
     { title: "Explore — NEXORA" },
     { name: "description", content: "Discover real NEXORA accounts, public posts, places and watch titles." },
@@ -33,7 +38,7 @@ export const Route = createFileRoute("/explore")({
   component: Explore,
 });
 
-const categories = ["All", "Reels", "Videos", "Entertainment", "Comedy", "Education", "News", "Creators", "Posts", "Collabs", "Places"];
+const categories = ["All", "Reels", "Videos", "Entertainment", "Comedy", "Education", "News", "Creators", "Posts", "Collabs", "Places"] as const;
 const gradients = [
   "linear-gradient(145deg,#312e81,#7c3aed 52%,#c026d3)",
   "linear-gradient(145deg,#064e3b,#0f766e 52%,#06b6d4)",
@@ -42,14 +47,19 @@ const gradients = [
 ];
 
 export function Explore() {
-  const { post: requestedPostId } = Route.useSearch();
+  const { post: requestedPostId, category: requestedCategory } = Route.useSearch();
   const navigate = useNavigate();
   const { posts, passport } = useApp();
   const { muted } = useWorkspace();
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
   const requestRef = useRef(0);
-  const [tab, setTab] = useState("All");
+  const [tab, setTab] = useState<string>(requestedCategory ?? "All");
+  useEffect(() => { setTab(requestedCategory ?? "All"); }, [requestedCategory]);
+  const changeCategory = (category: string) => {
+    setTab(category);
+    void navigate({ to: "/explore", search: { post: requestedPostId, category } });
+  };
   const [selectedPost, setSelectedPost] = useState<(typeof posts)[number] | null>(null);
   const [people, setPeople] = useState<{ id: string; display_name: string | null; handle: string | null; avatar_url: string | null; account_type: string | null; private_profile: boolean }[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(true);
@@ -134,7 +144,7 @@ export function Explore() {
     const classes = desktop
       ? "flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition " + (active ? "border-cyan-300/40 bg-gradient-to-r from-violet-500/25 to-cyan-400/10 text-white" : "border-transparent text-slate-400 hover:border-white/10 hover:bg-white/[0.045] hover:text-white")
       : "shrink-0 rounded-full border px-3.5 py-2 text-[11px] font-semibold transition " + (active ? "border-cyan-300/60 bg-gradient-to-r from-violet-500/30 to-cyan-400/20 text-white" : "border-white/10 bg-white/[0.045] text-slate-300 hover:border-white/20");
-    return <button key={category} type="button" aria-label={desktop ? `Sidebar ${category === "All" ? "For You" : category}` : category === "All" ? "For You" : category} aria-pressed={active} onClick={() => setTab(category)} className={classes}><span>{label}</span>{desktop && active && <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />}</button>;
+    return <button key={category} type="button" aria-label={desktop ? `Sidebar ${category === "All" ? "For You" : category}` : category === "All" ? "For You" : category} aria-pressed={active} onClick={() => changeCategory(category)} className={classes}><span>{label}</span>{desktop && active && <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" />}</button>;
   });
 
   return (
@@ -180,7 +190,7 @@ export function Explore() {
               </section>}
 
               {!query && tab === "All" && trendingCreators.length > 0 && <section className="space-y-2.5">
-                <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-extrabold"><TrendingUp className="h-4 w-4 text-cyan-300" />Trending creators</h2><button type="button" onClick={() => setTab("Creators")} className="text-[11px] font-bold text-cyan-300">See all</button></div>
+                <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 text-sm font-extrabold"><TrendingUp className="h-4 w-4 text-cyan-300" />Trending creators</h2><button type="button" onClick={() => changeCategory("Creators")} className="text-[11px] font-bold text-cyan-300">See all</button></div>
                 <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{trendingCreators.map((creator) => <Link key={creator.id} to="/u/$userId" reloadDocument params={{ userId: creator.id }} className="flex w-[112px] shrink-0 flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.035] p-3 text-center hover:border-cyan-300/30"><Avatar name={creator.name} src={creator.avatar} size={48} storyUserId={creator.id} /><span className="w-full truncate text-[11px] font-bold">{creator.name}</span><span className="text-[10px] text-slate-500">{creator.count} posts</span></Link>)}</div>
               </section>}
 
@@ -241,7 +251,7 @@ export function Explore() {
         <aside className="hidden h-full min-h-0 flex-col gap-3 overflow-y-auto border-l border-white/[0.08] bg-[#0b0d17]/85 p-3.5 backdrop-blur-xl lg:flex">
           <div className="flex items-center justify-between"><h2 className="text-sm font-extrabold">Explore pulse</h2><span className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />Live</span></div>
           <section className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.035] p-3"><h3 className="flex items-center gap-2 text-xs font-extrabold"><Flame className="h-4 w-4 text-orange-300" />Trending topics</h3>{trendingTopics.length ? trendingTopics.slice(0, 6).map(([topic], index) => <button key={topic} type="button" onClick={() => handleSearchChange(topic)} className="flex w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.025] px-2.5 py-2 text-left hover:border-cyan-300/30"><span><span className="block text-xs font-bold">Trending · #{topic}</span><span className="text-[9px] text-slate-500">Tap to explore</span></span><span className="text-[10px] font-bold text-cyan-300">#{index + 1}</span></button>) : <p className="text-xs text-slate-500">Topics appear as public posts are shared.</p>}</section>
-          <section className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="flex items-center justify-between"><h3 className="flex items-center gap-2 text-xs font-extrabold"><TrendingUp className="h-4 w-4 text-cyan-300" />Creators to watch</h3><button type="button" onClick={() => setTab("Creators")} className="text-[10px] font-bold text-cyan-300">All</button></div>{trendingCreators.slice(0, 5).map((creator) => <Link key={creator.id} to="/u/$userId" reloadDocument params={{ userId: creator.id }} className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-white/[0.05]"><Avatar name={creator.name} src={creator.avatar} size={34} storyUserId={creator.id} /><span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold">{creator.name}</span><span className="block text-[9px] text-slate-500">{creator.count} public posts</span></span><ChevronRight className="h-3.5 w-3.5 text-slate-500" /></Link>)}</section>
+          <section className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.035] p-3"><div className="flex items-center justify-between"><h3 className="flex items-center gap-2 text-xs font-extrabold"><TrendingUp className="h-4 w-4 text-cyan-300" />Creators to watch</h3><button type="button" onClick={() => changeCategory("Creators")} className="text-[10px] font-bold text-cyan-300">All</button></div>{trendingCreators.slice(0, 5).map((creator) => <Link key={creator.id} to="/u/$userId" reloadDocument params={{ userId: creator.id }} className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-white/[0.05]"><Avatar name={creator.name} src={creator.avatar} size={34} storyUserId={creator.id} /><span className="min-w-0 flex-1"><span className="block truncate text-[11px] font-bold">{creator.name}</span><span className="block text-[9px] text-slate-500">{creator.count} public posts</span></span><ChevronRight className="h-3.5 w-3.5 text-slate-500" /></Link>)}</section>
           <section className="rounded-2xl border border-cyan-300/15 bg-gradient-to-br from-violet-500/10 to-cyan-400/[0.06] p-3"><div className="flex items-center gap-2 text-xs font-extrabold"><Trophy className="h-4 w-4 text-cyan-300" />Nexora Arena</div><p className="mt-1.5 text-[10px] leading-relaxed text-slate-400">Catch live scores, gaming and community competition.</p><Link to="/match-center" className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold text-cyan-300">Open Arena <ChevronRight className="h-3 w-3" /></Link></section>
         </aside>
       </div>
