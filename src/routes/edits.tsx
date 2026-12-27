@@ -1747,7 +1747,9 @@ function EditsMiniApp() {
         const draw = () => {
           try {
             const time = Math.min(timelineDuration, (performance.now() - started) / 1000);
-            const clip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
+            const transitionPair = getVideoTransitionPair(videoClips, time);
+            const activeClip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
+            const clip = transitionPair?.outgoing ?? activeClip;
             const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
             const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
 
@@ -1790,8 +1792,8 @@ function EditsMiniApp() {
                 const cropWidth = sw * cropW;
                 const cropHeight = sh * cropH;
                 const fit = (clip.fit === "contain" ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight) : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * keyframedScale * motionScale;
-                const fade = clip.transition === "fade" ? Math.min(1, progress / 0.6) : clip.transition === "flash" && progress < 0.12 ? 0.35 : 1;
-                ctx.globalAlpha = fade;
+                const fadeIn = clip.transition === "fade" ? Math.min(1, progress / 0.6) : clip.transition === "flash" && progress < 0.12 ? 0.35 : 1;
+                ctx.globalAlpha = transitionPair ? 1 - transitionPair.progress : fadeIn;
                 ctx.translate(canvas.width / 2, canvas.height / 2);
                 ctx.rotate((keyframedRotation + motionRotation) * Math.PI / 180);
                 if (clip.mask === "circle") { ctx.beginPath(); ctx.arc(0, 0, Math.min(canvas.width, canvas.height) * 0.48, 0, Math.PI * 2); ctx.clip(); }
@@ -1819,6 +1821,72 @@ function EditsMiniApp() {
               }
             }
             ctx.restore();
+
+            if (transitionPair) {
+              const incoming = transitionPair.incoming;
+              const incomingSource = sources.get(incoming.id);
+              if (incomingSource) {
+                if (incomingSource instanceof HTMLVideoElement) {
+                  const incomingLocalTime = Math.max(0, Math.min(incoming.duration, time - incoming.start));
+                  if (Math.abs(incomingSource.currentTime - incomingLocalTime) > 0.3 && incomingLocalTime < (incomingSource.duration || incomingLocalTime + 1)) {
+                    incomingSource.currentTime = incomingLocalTime;
+                  }
+                  if (incomingSource.paused) void incomingSource.play().catch(() => undefined);
+                }
+                const sw = incomingSource instanceof HTMLVideoElement ? incomingSource.videoWidth : incomingSource.naturalWidth;
+                const sh = incomingSource instanceof HTMLVideoElement ? incomingSource.videoHeight : incomingSource.naturalHeight;
+                if (sw > 0 && sh > 0) {
+                  const progress = transitionPair.progress;
+                  const cropX = Math.max(0, Math.min(0.92, incoming.cropX ?? 0));
+                  const cropY = Math.max(0, Math.min(0.92, incoming.cropY ?? 0));
+                  const cropW = Math.max(0.08, Math.min(1 - cropX, incoming.cropW ?? 1));
+                  const cropH = Math.max(0.08, Math.min(1 - cropY, incoming.cropH ?? 1));
+                  const cropWidth = sw * cropW;
+                  const cropHeight = sh * cropH;
+                  const incomingMotionScale = incoming.motion === "zoom-in" ? 1.35 : incoming.motion === "zoom-out" ? 1.35 - progress * .2 : 1;
+                  const incomingScale = incoming.keyframes?.some((key) => key.property === "scale")
+                    ? interpolateKeyframes(incoming.keyframes.filter((key) => key.property === "scale"), Math.max(0, time - incoming.start))
+                    : (incoming.scale ?? 1);
+                  const incomingRotation = incoming.keyframes?.some((key) => key.property === "rotation")
+                    ? interpolateKeyframes(incoming.keyframes.filter((key) => key.property === "rotation"), Math.max(0, time - incoming.start))
+                    : (incoming.rotation ?? 0);
+                  const fit = (incoming.fit === "contain"
+                    ? Math.min(canvas.width / cropWidth, canvas.height / cropHeight)
+                    : Math.max(canvas.width / cropWidth, canvas.height / cropHeight)) * incomingScale * incomingMotionScale;
+                  ctx.save();
+                  ctx.globalAlpha = progress;
+                  ctx.filter = getClipFilter(incoming);
+                  if (transitionPair.kind === "blur") ctx.filter += ` blur(${(1 - progress) * 12}px)`;
+                  if (transitionPair.kind === "wipe") {
+                    ctx.beginPath();
+                    ctx.rect(0, 0, canvas.width * progress, canvas.height);
+                    ctx.clip();
+                  }
+                  if (transitionPair.kind === "slide") ctx.translate((1 - progress) * canvas.width, 0);
+                  if (transitionPair.kind === "zoom") {
+                    const z = 1.16 - progress * .16;
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.scale(z, z);
+                    ctx.translate(-canvas.width / 2, -canvas.height / 2);
+                  }
+                  ctx.translate(canvas.width / 2, canvas.height / 2);
+                  ctx.rotate(incomingRotation * Math.PI / 180);
+                  ctx.drawImage(
+                    incomingSource,
+                    sw * cropX, sh * cropY, cropWidth, cropHeight,
+                    -cropWidth * fit / 2, -cropHeight * fit / 2, cropWidth * fit, cropHeight * fit,
+                  );
+                  ctx.restore();
+                  if (transitionPair.kind === "flash") {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, 1 - Math.abs(progress - .5) * 2) * .34;
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    ctx.restore();
+                  }
+                }
+              }
+            }
 
             if (clip?.frame && clip.frame !== "none") {
               ctx.save();
