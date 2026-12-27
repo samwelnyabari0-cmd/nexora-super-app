@@ -702,6 +702,20 @@ export default function ReelsEditorWorkspace() {
       }
     }
 
+    const shareNavigator = navigator as Navigator & {
+      canShare?: (data: { files: File[] }) => boolean;
+      share?: (data: { files: File[]; title?: string }) => Promise<void>;
+    };
+    if (shareNavigator.share && shareNavigator.canShare?.({ files: [file] })) {
+      try {
+        await shareNavigator.share({ files: [file], title: "Save your NEXORA Reel" });
+        setMessage("Reel shared. Choose Save Video or Files in your device share sheet.");
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+
     const url = URL.createObjectURL(readyExport.blob);
     const anchor = document.createElement("a");
     anchor.href = url;
