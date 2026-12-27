@@ -54,8 +54,8 @@ export function Explore() {
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
   const requestRef = useRef(0);
-  const [tab, setTab] = useState<string>(requestedCategory);
-  useEffect(() => { setTab(requestedCategory); }, [requestedCategory]);
+  const [tab, setTab] = useState<string>(requestedCategory ?? "All");
+  useEffect(() => { setTab(requestedCategory ?? "All"); }, [requestedCategory]);
   const changeCategory = (category: string) => {
     setTab(category);
     void navigate({ to: "/explore", search: { post: requestedPostId, category } });
