@@ -18,7 +18,7 @@ import {
   pauseCommuteDownload,
   resumeCommuteDownload,
 } from "@/lib/offline-storage";
-import type { ResumableDownloadJob } from "@/lib/resumable-downloads";
+import { isResumableDownloadActive, type ResumableDownloadJob } from "@/lib/resumable-downloads";
 
 type PreviewItem = CommuteMediaItem & { previewUrl?: string; thumbnailPreviewUrl?: string };
 
@@ -233,7 +233,7 @@ export function OfflinePackManager() {
                             {formatOfflineBytes(job.bytesDownloaded)}{job.totalBytes ? " / " + formatOfflineBytes(job.totalBytes) + " · " + percent + "%" : " downloaded"}
                           </span>
                           <span className="flex items-center gap-1">
-                            {job.status === "downloading" ? (
+                            {job.status === "downloading" && isResumableDownloadActive(job.id) ? (
                               <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => void pauseDownload(job.id)}><Pause className="mr-1 h-3 w-3" /> Pause</Button>
                             ) : (
                               <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={busyId === job.id} onClick={() => void resumeDownload(job.id)}><Play className="mr-1 h-3 w-3" /> {job.status === "completed" ? "Finish save" : "Resume"}</Button>
