@@ -12,14 +12,10 @@ function payloadString(action: OfflineAction, key: string): string {
 async function uploadOfflinePostAttachment(blob: NonNullable<Awaited<ReturnType<typeof getOfflineActionBlob>>>): Promise<void> {
   if (!blob.bucket || !blob.path) throw new Error("A queued attachment is missing its storage destination.");
   const storage = supabase.storage.from(blob.bucket);
-  const slash = blob.path.lastIndexOf("/");
-  const folder = slash >= 0 ? blob.path.slice(0, slash) : "";
-  const fileName = slash >= 0 ? blob.path.slice(slash + 1) : blob.path;
-  const { data: existingObjects, error: listError } = await storage.list(folder, { search: fileName });
-  if (listError) throw listError;
-  if ((existingObjects ?? []).some((item: { name: string }) => item.name === fileName)) return;
-
   const isCover = blob.name === "post-cover";
+
+  // Both reservation RPCs are idempotent by owner/provider/object key. Keeping
+  // them active across an interrupted request lets a retry finish accounting.
   if (!isCover) {
     const { error: dailyReserveError } = await (supabase as any).rpc("reserve_daily_media_upload", {
       p_object_key: blob.path,
@@ -35,21 +31,33 @@ async function uploadOfflinePostAttachment(blob: NonNullable<Awaited<ReturnType<
     p_bytes: blob.size,
   });
   if (storageReserveError) {
-    if (!isCover) await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
+    if (!isCover) {
+      await (supabase as any).rpc("release_daily_media_upload", {
+        p_object_key: blob.path,
+        p_provider: "supabase",
+      });
+    }
     throw storageReserveError;
   }
 
-  const { error: uploadError } = await storage.upload(
-    blob.path,
-    blob.blob,
-    { contentType: blob.mimeType || "application/octet-stream", upsert: false },
-  );
-  if (uploadError) {
-    await (supabase as any).rpc("release_account_storage_reservation", {
-      p_provider: "supabase", p_bucket_id: blob.bucket, p_object_key: blob.path,
-    });
-    if (!isCover) await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
-    throw uploadError;
+  // A previous attempt may have completed the object upload but lost its
+  // response, or crashed before quota finalization. Never upload it twice.
+  const slash = blob.path.lastIndexOf("/");
+  const folder = slash >= 0 ? blob.path.slice(0, slash) : "";
+  const fileName = slash >= 0 ? blob.path.slice(slash + 1) : blob.path;
+  const { data: existingObjects, error: listError } = await storage.list(folder, { search: fileName });
+  if (listError) throw listError;
+  const objectExists = (existingObjects ?? []).some((item: { name: string }) => item.name === fileName);
+
+  if (!objectExists) {
+    const { error: uploadError } = await storage.upload(
+      blob.path,
+      blob.blob,
+      { contentType: blob.mimeType || "application/octet-stream", upsert: false },
+    );
+    // The response can be lost after storage has accepted the object. Keep
+    // reservations so the next replay can discover the object and finalize.
+    if (uploadError) throw uploadError;
   }
 
   const { error: storageCommitError } = await (supabase as any).rpc("complete_account_storage_upload", {
@@ -58,28 +66,16 @@ async function uploadOfflinePostAttachment(blob: NonNullable<Awaited<ReturnType<
     p_object_key: blob.path,
     p_actual_bytes: blob.size,
   });
-  if (storageCommitError) {
-    await storage.remove([blob.path]);
-    await (supabase as any).rpc("release_account_storage_reservation", {
-      p_provider: "supabase", p_bucket_id: blob.bucket, p_object_key: blob.path,
-    });
-    if (!isCover) await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
-    throw storageCommitError;
-  }
+  if (storageCommitError) throw storageCommitError;
 
   if (!isCover) {
     const { error: dailyCommitError } = await (supabase as any).rpc("complete_daily_media_upload", {
       p_object_key: blob.path,
       p_provider: "supabase",
     });
-    if (dailyCommitError) {
-      await storage.remove([blob.path]);
-      await (supabase as any).rpc("release_account_storage_object", {
-        p_provider: "supabase", p_bucket_id: blob.bucket, p_object_key: blob.path,
-      });
-      await (supabase as any).rpc("release_daily_media_upload", { p_object_key: blob.path, p_provider: "supabase" });
-      throw dailyCommitError;
-    }
+    // Do not delete an uploaded/committed object on a quota-finalization
+    // interruption. The idempotent completion RPCs make the next replay safe.
+    if (dailyCommitError) throw dailyCommitError;
   }
 }
 
