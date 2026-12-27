@@ -664,6 +664,14 @@ export default function ReelsEditorWorkspace() {
     }
   };
 
+  const removeAudioTrack = (id: string) => {
+    const nextTracks = audioTracksRef.current.filter((track) => track.id !== id);
+    audioTracksRef.current = nextTracks;
+    setAudioTracks(nextTracks);
+    stopTrackAudio();
+    setReadyExport(null);
+  };
+
   const updateAudioTrack = (id: string, patch: Partial<ReelsAudioTiming>) => {
     const nextTracks = audioTracksRef.current.map((track) => (track.id === id ? { ...track, ...patch } : track));
     audioTracksRef.current = nextTracks;
