@@ -187,11 +187,11 @@ export async function getResumableDownloadJob(id: string): Promise<ResumableDown
   return readJob(id);
 }
 
-export async function pauseResumableDownload(id: string): Promise<void> {
+export async function pauseResumableDownload(id: string, reason: "user" | "offline" = "user"): Promise<void> {
   controllers.get(id)?.abort();
   const job = await readJob(id);
   if (job && job.status === "downloading") {
-    await writeJob({ ...job, status: "paused", pauseReason: "user", updatedAt: Date.now() });
+    await writeJob({ ...job, status: "paused", pauseReason: reason, updatedAt: Date.now() });
     emitUpdate();
   }
 }
@@ -369,7 +369,9 @@ export async function downloadResumableBlob(
     const offline = typeof navigator !== "undefined" && !navigator.onLine;
     const networkFailure = reason instanceof TypeError;
     const paused = aborted || offline || networkFailure;
-    const pauseReason = current?.pauseReason === "user" ? "user" : offline || networkFailure ? "offline" : paused ? "interrupted" : undefined;
+    const pauseReason = current?.pauseReason === "user" || current?.pauseReason === "offline"
+      ? current.pauseReason
+      : offline || networkFailure ? "offline" : paused ? "interrupted" : undefined;
     if (current) await writeJob({
       ...current,
       status: paused ? "paused" : "failed",
