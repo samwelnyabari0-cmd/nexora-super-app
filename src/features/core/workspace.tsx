@@ -42,7 +42,6 @@ function useWorkspaceState() {
   const [collections, setCollections] = useState<Record<string, string[]>>({});
   const [collectionsReadyForUser, setCollectionsReadyForUser] = useState<string | null>(null);
   const [collectionsPersistenceAllowed, setCollectionsPersistenceAllowed] = useState(false);
-  const [following, setFollowing] = useState<string[]>([]);
   const [muted, setMuted] = useState<string[]>([]);
   const muteWriteQueue = useRef(Promise.resolve());
 
@@ -163,7 +162,6 @@ function useWorkspaceState() {
     drafts,
     replaceDrafts,
     collections,
-    following,
     muted,
     notices,
     preferences,
@@ -229,13 +227,6 @@ function useWorkspaceState() {
         ...c,
         [name]: c[name]?.includes(id) ? c[name].filter((x) => x !== id) : [...(c[name] ?? []), id],
       })),
-    toggleFollow: (id: string) => {
-      setFollowing((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
-      notify(
-        following.includes(id) ? "Creator unfollowed" : "Creator followed",
-        "Your local Following feed has been updated.",
-      );
-    },
     toggleMute: (id: string) => {
       if (!user?.id) {
         toast.error("Sign in to sync muted creators across your devices.");
