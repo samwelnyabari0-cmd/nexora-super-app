@@ -556,9 +556,12 @@ export default function ReelsEditorWorkspace() {
     cancelExportRef.current = () => {
       aborted = true;
       video.pause();
-      if (exportRecorder?.state === "recording") exportRecorder.stop();
-      else {
+      if (exportRecorder?.state === "recording") {
+        exportRecorder.stop();
+      } else {
         cleanup();
+        cancelExportRef.current = null;
+        recorderRef.current = null;
         void restoreVideoAfterExport(video, previousTime);
         setExporting(false);
       }
@@ -624,6 +627,8 @@ export default function ReelsEditorWorkspace() {
         if (completed) return;
         aborted = true;
         cleanup();
+        cancelExportRef.current = null;
+        recorderRef.current = null;
         setExporting(false);
         setMessage("The browser stopped recording unexpectedly. Your edits are preserved.");
         void restoreVideoAfterExport(video, previousTime);
@@ -658,6 +663,7 @@ export default function ReelsEditorWorkspace() {
         void restoreVideoAfterExport(video, previousTime);
         setExporting(false);
         cancelExportRef.current = null;
+        recorderRef.current = null;
         return;
       }
       drawFrameAt(start, maxEdge);
@@ -685,6 +691,18 @@ export default function ReelsEditorWorkspace() {
       };
       animationFrameRef.current = requestAnimationFrame(tick);
     } catch (error) {
+      if (aborted) {
+        if (exportRecorder?.state === "recording") {
+          exportRecorder.stop();
+        } else {
+          cleanup();
+          void restoreVideoAfterExport(video, previousTime);
+          setExporting(false);
+          cancelExportRef.current = null;
+          recorderRef.current = null;
+        }
+        return;
+      }
       aborted = true;
       if (exportRecorder?.state === "recording") {
         exportRecorder.stop();
