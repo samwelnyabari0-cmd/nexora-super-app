@@ -690,7 +690,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className={cn(
           "nx-app-page min-w-0 w-full max-w-none overflow-x-clip",
           (isCreatorForge || isChronoStudio)
-            ? "h-[100dvh] overflow-hidden p-0"
+            ? (isChronoStudio ? "h-[calc(100dvh-64px-env(safe-area-inset-bottom,0px))] overflow-hidden p-0 md:h-[100dvh]" : "h-[100dvh] overflow-hidden p-0")
             : isAuthRoute
               ? "overflow-visible p-0"
               : activeConversation
