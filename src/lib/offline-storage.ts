@@ -471,7 +471,8 @@ export async function cancelCommuteDownload(id: string): Promise<void> {
 export async function resumeCommuteDownload(id: string): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   const job = await getResumableDownloadJob(id);
   if (!job) throw new Error("This download is no longer in the queue.");
-  let input = job.metadata as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
+  const { resourceIdentity: _resourceIdentity, ...storedInput } = job.metadata;
+  let input = storedInput as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
   if (input.mediaStorageProvider || input.mediaStorageKey) {
     const freshUrl = await resolvePostMediaAsset({
       postId: input.id,
@@ -504,20 +505,6 @@ export async function resumeInterruptedCommuteDownloads(): Promise<void> {
   } finally {
     if (interruptedResumePromise === task) interruptedResumePromise = null;
   }
-}
-
-if (typeof window !== "undefined") {
-  let recoveryTimer: number | undefined;
-  const scheduleRecovery = () => {
-    void resumeInterruptedCommuteDownloads();
-    if (recoveryTimer !== undefined) window.clearTimeout(recoveryTimer);
-    recoveryTimer = window.setTimeout(() => {
-      recoveryTimer = undefined;
-      void resumeInterruptedCommuteDownloads();
-    }, 31_000);
-  };
-  window.addEventListener("online", scheduleRecovery);
-  window.setTimeout(() => void resumeInterruptedCommuteDownloads(), 31_000);
 }
 
 export async function listCommutePack(): Promise<CommuteMediaItem[]> {
