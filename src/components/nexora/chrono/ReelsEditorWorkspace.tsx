@@ -983,8 +983,8 @@ export default function ReelsEditorWorkspace() {
       ? "Keep the subject centered in the vertical safe area."
       : "Check edge framing before publishing in this aspect ratio.";
     setAiPlan("LOCAL SMART DIRECTOR · " + clipCount + (clipCount === 1 ? " clip" : " clips") +
-      " · " + formatTime(duration) + "\\n" + pacing + "\\n" + formatAdvice +
-      "\\nSuggested look: " + recommendedKit + ". This is an on-device editing heuristic, not generative AI.");
+      " · " + formatTime(duration) + "\n" + pacing + "\n" + formatAdvice +
+      "\nSuggested look: " + recommendedKit + ". This is an on-device editing heuristic, not generative AI.");
     setMessage("Smart Director analyzed the current edit locally. No media was uploaded.");
   };
 
