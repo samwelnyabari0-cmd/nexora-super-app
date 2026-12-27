@@ -69,9 +69,11 @@ export async function renderReelsTimeline(
   video.crossOrigin = "anonymous";
   video.volume = 1;
   video.muted = false;
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const canvas = document.createElement("canvas");
-  canvas.width = 720;
-  canvas.height = 1280;
+  canvas.width = mobile ? 480 : 720;
+  canvas.height = mobile ? 854 : 1280;
+  const frameRate = mobile ? 20 : 24;
   const context2d = canvas.getContext("2d");
   if (!context2d || typeof canvas.captureStream !== "function") {
     throw new Error("This browser cannot compose video frames for a multi-clip timeline.");
@@ -87,12 +89,12 @@ export async function renderReelsTimeline(
     audioSource.connect(audioDestination);
   }
 
-  const canvasStream = canvas.captureStream(24);
+  const canvasStream = canvas.captureStream(frameRate);
   const outputStream = new MediaStream([
     ...canvasStream.getVideoTracks(),
     ...(audioDestination?.stream.getAudioTracks() ?? []),
   ]);
-  const recorder = new MediaRecorder(outputStream, { mimeType, videoBitsPerSecond: 3_500_000, audioBitsPerSecond: 160_000 });
+  const recorder = new MediaRecorder(outputStream, { mimeType, videoBitsPerSecond: mobile ? 1_800_000 : 3_000_000, audioBitsPerSecond: 128_000 });
   const chunks: Blob[] = [];
   const totalDuration = clips.reduce((sum, clip) => sum + Math.max(0, clip.end - clip.start), 0);
   if (totalDuration < 0.2) throw new Error("The timeline must contain at least 0.2 seconds of video.");
