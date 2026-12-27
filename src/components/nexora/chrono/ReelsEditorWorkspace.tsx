@@ -9,6 +9,7 @@ import {
   Play,
   Plus,
   SlidersHorizontal,
+  Trash2,
   Upload,
   Volume2,
   VolumeX,
@@ -112,6 +113,7 @@ export default function ReelsEditorWorkspace() {
 
   const [fileName, setFileName] = useState("");
   const [activeTab, setActiveTab] = useState<"trim" | "adjust" | "caption" | "speed" | "kit">("trim");
+  const [panelExpanded, setPanelExpanded] = useState(true);
   const [safeZone, setSafeZone] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [duration, setDuration] = useState(0);
@@ -246,6 +248,29 @@ export default function ReelsEditorWorkspace() {
     setReadyExport(null);
     video.src = url;
     video.load();
+  };
+
+  const deleteSelectedContent = () => {
+    const video = videoRef.current;
+    if (!video || !objectUrlRef.current) return;
+    video.pause();
+    stopTrackAudio();
+    video.removeAttribute("src");
+    video.load();
+    URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    setFileName("");
+    setDuration(0);
+    setStart(0);
+    setEnd(0);
+    setPlayhead(0);
+    setPlaying(false);
+    setCaption("");
+    setAudioTracks([]);
+    audioTracksRef.current = [];
+    setReadyExport(null);
+    setExportPct(0);
+    setMessage("Selected video removed from this edit.");
   };
 
   const onMetadata = () => {
@@ -818,7 +843,8 @@ export default function ReelsEditorWorkspace() {
           <span className="shrink-0 rounded-full border border-[#ff2e93]/35 bg-[#ff2e93]/15 px-1.5 py-0.5 text-[9px] font-black text-[#ff70b3]">{ratioLabel(ratio)}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button onClick={() => videoFileRef.current?.click()} className="flex h-8 items-center gap-1 rounded-full border border-[#ff2e93]/30 bg-[#ff2e93]/10 px-2 text-[10px] font-bold text-pink-100"><Upload size={13} /> Import</button>
+          <button onClick={() => videoFileRef.current?.click()} className="flex h-8 items-center gap-1 rounded-full border border-[#ff2e93]/30 bg-[#ff2e93]/10 px-2 text-[10px] font-bold text-pink-100"><Upload size={13} /> Replace</button>
+          <button onClick={deleteSelectedContent} disabled={!duration || exporting} aria-label="Delete selected video" title="Delete selected video" className="grid h-8 w-8 place-items-center rounded-full border border-rose-400/25 bg-rose-400/10 text-rose-200 disabled:opacity-30"><Trash2 size={13} /></button>
           <button onClick={saveDraft} disabled={!duration || exporting} className="flex h-8 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 text-[10px] font-bold text-white/80 disabled:opacity-30"><Save size={12} /> Save</button>
           <button onClick={() => exporting ? cancelExport() : readyExport ? void saveExport() : void beginExport()} disabled={!duration && !readyExport && !exporting} className="flex h-8 items-center gap-1 rounded-full bg-gradient-to-r from-teal-300 to-cyan-300 px-2.5 text-[10px] font-black text-slate-950 disabled:opacity-35">
             {exporting ? <X size={12} /> : readyExport ? <Check size={12} /> : <Download size={12} />}
@@ -899,7 +925,7 @@ export default function ReelsEditorWorkspace() {
         </div>
       </section>
 
-      <section className={"flex " + (activeTab === "trim" ? "h-[92px]" : "h-[116px]") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-2 py-1.5"}>
+      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(112px,18dvh,148px)]" : "h-[clamp(148px,27dvh,208px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-2 py-1.5 transition-[height] duration-200"}>
         <div hidden={activeTab !== "trim"} className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
           <div className="flex h-6 shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {ratios.map((value) => <button key={value} onClick={() => { setRatio(value); setReadyExport(null); }} className={"h-6 shrink-0 rounded-full border px-2.5 text-[10px] font-bold " + (ratio === value ? "border-cyan-300 bg-cyan-300 text-slate-950" : "border-white/10 bg-white/5 text-white/60")} aria-pressed={ratio === value}>{value === "source" ? "Orig" : value}</button>)}
@@ -1188,10 +1214,10 @@ export default function ReelsEditorWorkspace() {
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
       </section>
-      <nav aria-label="Reels editing tools" className="grid h-[52px] shrink-0 grid-cols-5 border-t border-white/10 bg-[#0b0b0f] pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Reels editing tools" className="flex h-[52px] shrink-0 items-stretch gap-1 overflow-x-auto border-t border-white/10 bg-[#0b0b0f] px-1 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
           ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["kit", "📦", "Kit"],
-        ] as const).map(([id, icon, label]) => <button key={id} onClick={() => setActiveTab(id)} aria-pressed={activeTab === id} className={"flex flex-col items-center justify-center gap-1 text-[10px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-base leading-none">{icon}</span>{label}</button>)}
+        ] as const).map(([id, icon, label]) => <button key={id} onClick={() => { setActiveTab(id); setPanelExpanded(true); }} aria-pressed={activeTab === id} className={"flex min-w-[68px] shrink-0 flex-col items-center justify-center gap-1 text-[10px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-base leading-none">{icon}</span>{label}</button>)}
       </nav>
     </main>
   );
