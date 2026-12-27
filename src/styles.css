@@ -878,11 +878,12 @@ html[data-nx-theme] :is(
   text-wrap: balance;
 }
 .nx-picker-backdrop {
-  touch-action: none;
+  touch-action: manipulation;
   overscroll-behavior: contain;
   padding-bottom: max(14px, env(safe-area-inset-bottom));
 }
 .nx-picker-sheet {
+  touch-action: pan-y;
   max-height: min(76dvh, 680px);
   padding-bottom: max(12px, env(safe-area-inset-bottom));
   overscroll-behavior: contain;
