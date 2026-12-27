@@ -1,4 +1,13 @@
 import { validateOfflineActionBlobs } from "./offline-attachment-validation";
+import {
+  cancelResumableDownload,
+  downloadResumableBlob,
+  finishResumableDownload,
+  getResumableDownloadJob,
+  listResumableDownloadJobs,
+  pauseResumableDownload,
+  type ResumableDownloadJob,
+} from "./resumable-downloads";
 export type OfflineMessageKind = "direct" | "group";
 
 export type OfflineMessage = {
@@ -263,13 +272,11 @@ async function saveCommuteMediaInternal(
   const existing = await listCommutePack();
   const existingItem = existing.find((item) => item.id === input.id);
   const existingBytes = existing.reduce((total, item) => total + item.sizeBytes + item.thumbnailSizeBytes, 0);
-  const mediaResponse = await fetch(input.mediaUrl, { mode: "cors", credentials: "omit" });
-  if (!mediaResponse.ok) throw new Error("The media file could not be downloaded. It may have expired or be private.");
-  const declaredLength = Number(mediaResponse.headers.get("content-length") || 0);
-  if (declaredLength > MAX_COMMUTE_ITEM_BYTES) {
-    throw new Error("This file is larger than the 60 MB offline item limit.");
-  }
-  const mediaBlob = await mediaResponse.blob();
+  const { blob: mediaBlob } = await downloadResumableBlob(
+    input.id,
+    input.mediaUrl,
+    input as unknown as Record<string, unknown>,
+  );
   if (!mediaBlob.size) throw new Error("The downloaded media file is empty.");
   if (mediaBlob.size > MAX_COMMUTE_ITEM_BYTES) {
     throw new Error("This file is larger than the 60 MB offline item limit.");
@@ -366,6 +373,7 @@ async function saveCommuteMediaInternal(
   if (existingItem?.offlineThumbnailUrl && existingItem.offlineThumbnailUrl !== offlineThumbnailUrl) {
     await cache.delete(existingItem.offlineThumbnailUrl).catch(() => false);
   }
+  await finishResumableDownload(input.id);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-pack-updated"));
   return { item, totalBytes: nextBytes };
 }
@@ -381,6 +389,25 @@ export function saveCommuteMedia(
   commuteSaveQueue = task.then(() => undefined, () => undefined);
   activeCommuteSaves.set(input.id, task);
   return task;
+}
+
+export async function listCommuteDownloadJobs(): Promise<ResumableDownloadJob[]> {
+  return listResumableDownloadJobs();
+}
+
+export async function pauseCommuteDownload(id: string): Promise<void> {
+  return pauseResumableDownload(id);
+}
+
+export async function cancelCommuteDownload(id: string): Promise<void> {
+  return cancelResumableDownload(id);
+}
+
+export async function resumeCommuteDownload(id: string): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
+  const job = await getResumableDownloadJob(id);
+  if (!job) throw new Error("This download is no longer in the queue.");
+  const input = job.metadata as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
+  return saveCommuteMedia(input);
 }
 
 export async function listCommutePack(): Promise<CommuteMediaItem[]> {
