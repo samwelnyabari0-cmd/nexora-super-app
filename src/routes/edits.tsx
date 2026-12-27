@@ -51,6 +51,9 @@ type EditTemplate = {
   scale: number; captionLines: string[]; captionColor: string; captionSize: number;
   captionPosition: NonNullable<Clip["captionPosition"]>; captionBackground: boolean;
   effectLayer?: AuroraEffectLayer["kind"];
+  effectLayers?: AuroraEffectLayer[];
+  custom?: boolean;
+  createdAt?: string;
 };
 
 const STORE = "nexora-edits-mini-v1";
@@ -99,12 +102,12 @@ async function deleteMedia(key: string): Promise<void> {
 }
 
 let projectWriteQueue: Promise<void> = Promise.resolve();
-async function writeProjectSnapshot(snapshot: unknown): Promise<void> {
+async function writeProjectSnapshot(snapshot: unknown, key = "active"): Promise<void> {
   const db = await mediaDb();
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction("projects", "readwrite");
-      tx.objectStore("projects").put(snapshot, "active");
+      tx.objectStore("projects").put(snapshot, key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error ?? new Error("Project save was interrupted."));
@@ -113,11 +116,11 @@ async function writeProjectSnapshot(snapshot: unknown): Promise<void> {
     db.close();
   }
 }
-async function readProjectSnapshot<T>(): Promise<T | undefined> {
+async function readProjectSnapshot<T>(key = "active"): Promise<T | undefined> {
   const db = await mediaDb();
   try {
     return await new Promise<T | undefined>((resolve, reject) => {
-      const request = db.transaction("projects", "readonly").objectStore("projects").get("active");
+      const request = db.transaction("projects", "readonly").objectStore("projects").get(key);
       request.onsuccess = () => resolve(request.result as T | undefined);
       request.onerror = () => reject(request.error);
     });
@@ -125,8 +128,8 @@ async function readProjectSnapshot<T>(): Promise<T | undefined> {
     db.close();
   }
 }
-function queueProjectSnapshot(snapshot: unknown): Promise<void> {
-  projectWriteQueue = projectWriteQueue.catch(() => undefined).then(() => writeProjectSnapshot(snapshot));
+function queueProjectSnapshot(snapshot: unknown, key = "active"): Promise<void> {
+  projectWriteQueue = projectWriteQueue.catch(() => undefined).then(() => writeProjectSnapshot(snapshot, key));
   return projectWriteQueue;
 }
 function clearProjectSnapshot(): Promise<void> {
@@ -204,8 +207,23 @@ function EditsMiniApp() {
   const runAiTask = useServerFn(aiTask);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
+  const [savedTemplates, setSavedTemplates] = useState<EditTemplate[]>([]);
+  const [templateName, setTemplateName] = useState("");
+  const [templateBusy, setTemplateBusy] = useState(false);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
   const [importing, setImporting] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void readProjectSnapshot<EditTemplate[]>("templates").then((stored) => {
+      if (!active || !Array.isArray(stored)) return;
+      const valid = stored.filter((item) =>
+        item && typeof item.id === "string" && typeof item.name === "string"
+        && Array.isArray(item.captionLines) && typeof item.effect === "string",
+      );
+      setSavedTemplates(valid);
+    }).catch(() => toast.info("Your personal template vault could not be loaded from this device."));
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     const updateConnection = () => setIsOnline(navigator.onLine);
     window.addEventListener("online", updateConnection);
@@ -552,14 +570,16 @@ function EditsMiniApp() {
       transition: template.transition,
       frame: template.frame,
       scale: template.scale,
-      effects: template.effectLayer ? [{
-        id: uid(),
-        kind: template.effectLayer,
-        name: template.effectLayer.replace("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
-        enabled: true,
-        opacity: .72,
-        intensity: .9,
-      }] : [],
+      effects: template.effectLayers
+        ? template.effectLayers.map((layer) => ({ ...layer, id: uid(), enabled: true }))
+        : template.effectLayer ? [{
+            id: uid(),
+            kind: template.effectLayer,
+            name: template.effectLayer.replace("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
+            enabled: true,
+            opacity: .72,
+            intensity: .9,
+          }] : [],
     }));
     const mediaById = new Map(nextMedia.map((clip) => [clip.id, clip]));
     const captions: Clip[] = media.map((clip, index) => {
@@ -581,6 +601,74 @@ function EditsMiniApp() {
     setTab("edit");
     persist(next);
     toast.success(template.name + " applied. Your original media stays editable on the timeline.");
+  };
+
+  const saveCurrentTemplate = async () => {
+    const source = selected?.track === "video" && selected.assetUrl
+      ? selected
+      : activeVideo ?? clips.find((clip) => clip.track === "video" && clip.assetUrl);
+    if (!source) {
+      toast.error("Import and select a photo or video before saving a personal template.");
+      return;
+    }
+    if (templateBusy) return;
+    const name = templateName.trim().slice(0, 36) || (source.title.replace(/\.[^.]+$/, "").slice(0, 24) + " Look");
+    const caption = clips.find((clip) =>
+      clip.track === "caption" && clip.start < source.start + source.duration
+      && clip.start + clip.duration > source.start && clip.text?.trim(),
+    );
+    const template: EditTemplate = {
+      id: "custom-" + uid(),
+      name,
+      category: "MY VAULT",
+      description: "Your saved look · " + source.title.slice(0, 34),
+      gradient: "linear-gradient(135deg,#111827,#6d28d9 52%,#0891b2)",
+      effect: source.effect ?? "none",
+      brightness: source.brightness ?? 1,
+      contrast: source.contrast ?? 1,
+      saturation: source.saturation ?? 1,
+      temperature: source.temperature ?? 0,
+      tint: source.tint ?? 0,
+      motion: source.motion ?? "none",
+      transition: source.transition ?? "none",
+      frame: source.frame ?? "none",
+      scale: source.scale ?? 1,
+      captionLines: [caption?.text?.trim().slice(0, 90) || "YOUR STORY STARTS HERE"],
+      captionColor: caption?.captionColor ?? "#ffffff",
+      captionSize: caption?.captionSize ?? 42,
+      captionPosition: caption?.captionPosition ?? "bottom",
+      captionBackground: caption?.captionBackground ?? true,
+      effectLayers: (source.effects ?? []).filter((layer) => layer.enabled).map((layer) => ({ ...layer, id: uid() })),
+      custom: true,
+      createdAt: new Date().toISOString(),
+    };
+    const next = [template, ...savedTemplates].slice(0, 24);
+    setTemplateBusy(true);
+    try {
+      await queueProjectSnapshot(next, "templates");
+      setSavedTemplates(next);
+      setTemplateName("");
+      toast.success(template.name + " saved to your offline template vault.");
+    } catch {
+      toast.error("Could not save this template on the device. Your current edit is unchanged.");
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
+  const deleteSavedTemplate = async (templateId: string) => {
+    if (templateBusy) return;
+    const next = savedTemplates.filter((template) => template.id !== templateId);
+    setTemplateBusy(true);
+    try {
+      await queueProjectSnapshot(next, "templates");
+      setSavedTemplates(next);
+      toast.success("Personal template removed from this device.");
+    } catch {
+      toast.error("Could not update your offline template vault.");
+    } finally {
+      setTemplateBusy(false);
+    }
   };
 
   const addAuroraEffect = (kind: AuroraEffectLayer["kind"]) => {
@@ -1429,7 +1517,7 @@ function EditsMiniApp() {
           </div>
         </section>}
       </>:<section className="nx-card min-h-0 overflow-auto p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="text-sm font-black">{tab==="templates"?"Template deck":tab==="ideas"?"Ideas & concepts":tab==="inspiration"?"Creative inspiration":tab==="camera"?"Camera studio":"Studio insights"}</h2><p className="text-[10px] text-slate-500">Fast-start looks · locally applied · fully editable</p></div><button className="nx-hbtn" onClick={()=>setTab("edit")}><ArrowLeft className="h-3 w-3"/>Editor</button></div>
-        {tab==="templates"&&<div className="grid gap-3"><div className="rounded-xl border border-cyan-300/20 bg-gradient-to-r from-cyan-950/70 via-violet-950/50 to-fuchsia-950/40 p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.22em] text-cyan-200">NEXORA · CREATIVE DECK</p><h3 className="mt-1 text-base font-black">Make the first cut legendary.</h3><p className="mt-1 text-[10px] text-slate-300">One tap applies color, motion, transitions, frames and timed title cards to your imported clips.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[9px] font-bold">7 LOOKS</span></div><p className="mt-2 text-[9px] text-slate-400">{isOnline?"Templates work on this device and can be used without cloud sync.":"Offline ready · templates, local media and drafts work on this device. AI Assist and cloud sync need internet."}</p></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{EDIT_TEMPLATES.map((template,index)=><article key={template.id} className="overflow-hidden rounded-xl border border-white/10 bg-[#14141b]"><div className="relative flex h-24 items-end p-3" style={{background:template.gradient}}><span className="rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[8px] font-black tracking-[.18em]">{template.category}</span><span className="absolute right-3 top-3 text-2xl font-black text-white/45">0{index+1}</span><div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/40 to-transparent"/></div><div className="p-3"><h3 className="text-xs font-black">{template.name}</h3><p className="mt-1 min-h-8 text-[10px] leading-relaxed text-slate-400">{template.description}</p><div className="mt-2 flex flex-wrap gap-1"><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.effect}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.motion}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.transition}</span></div><button className="nx-hbtn nx-hprimary mt-3 w-full !h-9" onClick={()=>applyEditTemplate(template)}><Sparkles className="h-3.5 w-3.5"/>Apply to my clips</button></div></article>)}</div><p className="text-[9px] text-slate-500">Templates do not download stock media or require an account. Your imported footage stays on the timeline; you can change every applied setting afterwards.</p></div>}
+        {tab==="templates"&&<div className="grid gap-3"><div className="rounded-xl border border-violet-300/20 bg-gradient-to-br from-violet-950/55 via-slate-950/60 to-cyan-950/40 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.2em] text-violet-200">MY OFFLINE TEMPLATE VAULT</p><h3 className="mt-1 text-xs font-black">Save your signature look</h3><p className="mt-1 text-[10px] text-slate-400">Save the selected clip's color, motion, frame, transitions, caption style and Aurora layers.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[8px] font-bold">{savedTemplates.length}/24</span></div><div className="mt-3 flex flex-col gap-2 sm:flex-row"><input value={templateName} onChange={(event)=>setTemplateName(event.target.value)} maxLength={36} placeholder="Name your look (optional)" aria-label="Personal template name" className="h-9 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/30 px-3 text-[11px] text-white outline-none placeholder:text-slate-500 focus:border-violet-300/60"/><button className="nx-hbtn nx-hprimary !h-9" disabled={templateBusy||!clips.some(clip=>clip.track==="video"&&clip.assetUrl)} onClick={()=>void saveCurrentTemplate()}><Save className="h-3.5 w-3.5"/>{templateBusy?"Saving…":"Save selected clip look"}</button></div><p className="mt-2 text-[9px] text-slate-500">{isOnline?"Saved presets stay on this device and are available offline.":"Offline vault active · personal templates save directly to this device."} {savedTemplates.length===24?"Vault full · delete a saved look to add another.":""}</p></div><div className="rounded-xl border border-cyan-300/20 bg-gradient-to-r from-cyan-950/70 via-violet-950/50 to-fuchsia-950/40 p-3"><div className="flex items-center justify-between gap-2"><div><p className="text-[9px] font-black tracking-[.22em] text-cyan-200">NEXORA · CREATIVE DECK</p><h3 className="mt-1 text-base font-black">Make the first cut legendary.</h3><p className="mt-1 text-[10px] text-slate-300">One tap applies color, motion, transitions, frames and timed title cards to your imported clips.</p></div><span className="rounded-full border border-white/15 px-2 py-1 text-[9px] font-bold">{EDIT_TEMPLATES.length + savedTemplates.length} LOOKS · {savedTemplates.length} SAVED</span></div><p className="mt-2 text-[9px] text-slate-400">{isOnline?"Templates work on this device and can be used without cloud sync.":"Offline ready · templates, local media and drafts work on this device. AI Assist and cloud sync need internet."}</p></div><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{[...savedTemplates,...EDIT_TEMPLATES].map((template,index)=><article key={template.id} className="overflow-hidden rounded-xl border border-white/10 bg-[#14141b]"><div className="relative flex h-24 items-end p-3" style={{background:template.gradient}}><span className="rounded-md border border-white/25 bg-black/35 px-2 py-1 text-[8px] font-black tracking-[.18em]">{template.category}</span><span className="absolute right-3 top-3 text-2xl font-black text-white/45">{String(index+1).padStart(2,"0")}</span><div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-black/40 to-transparent"/></div><div className="p-3"><h3 className="text-xs font-black">{template.name}</h3><p className="mt-1 min-h-8 text-[10px] leading-relaxed text-slate-400">{template.description}</p><div className="mt-2 flex flex-wrap gap-1"><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.effect}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.motion}</span><span className="rounded bg-white/[.06] px-2 py-1 text-[8px] text-slate-300">{template.transition}</span>{template.effectLayers?.length ? <span className="rounded bg-cyan-400/10 px-2 py-1 text-[8px] text-cyan-200">{template.effectLayers.length} FX LAYERS</span> : null}</div><div className="mt-3 flex gap-2"><button className="nx-hbtn nx-hprimary min-w-0 flex-1 !h-9" onClick={()=>applyEditTemplate(template)}><Sparkles className="h-3.5 w-3.5"/>Apply</button>{template.custom&&<button className="nx-hbtn !h-9" disabled={templateBusy} title="Delete saved template" aria-label={"Delete "+template.name} onClick={()=>void deleteSavedTemplate(template.id)}><Trash2 className="h-3.5 w-3.5"/></button>}</div></div></article>)}</div><p className="text-[9px] text-slate-500">Templates do not download stock media or require an account. Your imported footage stays on the timeline; you can change every applied setting afterwards. Personal presets are stored in IndexedDB on this device, not synced to another device unless you export your project.</p></div>}
         {tab==="ideas"&&<div className="grid gap-2">{ideas.map((idea,i)=><article key={i} className="rounded-xl border border-white/10 p-3"><b>{idea.title}</b><p className="mt-1 text-xs text-slate-400">{idea.note}</p></article>)}<button className="nx-hbtn w-fit" onClick={()=>setIdeas(v=>[{title:"New Reel concept",note:"Hook · story · payoff · call to action."},...v])}><Plus className="h-3 w-3"/>New idea</button></div>}
         {tab==="inspiration"&&<div className="grid grid-cols-2 gap-2">{["Fast-cut story opener","Split-screen comparison","Beat-synced montage","Minimal product showcase"].map(name=><button key={name} className="rounded-xl border border-white/10 p-3 text-left" onClick={()=>{setTab("edit");setCaptionText(name);setAdjustTab("caption")}}><Sparkles className="mb-2 h-4 w-4 text-cyan-300"/><b className="text-xs">{name}</b></button>)}</div>}
         {tab==="camera"&&<div className="grid gap-2"><video ref={cameraRef} autoPlay muted playsInline className="max-h-[55dvh] w-full rounded-xl bg-black object-contain"/><p className="text-xs text-slate-400">{cameraStatus}</p><div className="flex flex-wrap gap-2"><button className="nx-hbtn" onClick={enableCamera}><Camera className="h-3 w-3"/>Enable camera</button><button className="nx-hbtn" disabled={!cameraStream} onClick={recordCamera}>Record / stop</button><button className="nx-hbtn" disabled={!cameraStream} onClick={()=>{cameraStream?.getTracks().forEach(t=>t.stop());setCameraStream(null);setCameraStatus("Camera is off")}}>Turn off</button></div></div>}
