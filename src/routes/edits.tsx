@@ -792,17 +792,22 @@ function EditsMiniApp() {
 
   const restoreHistorySnapshot = async (snapshot: EditProjectSnapshot) => {
     const restoredClips = await Promise.all(snapshot.clips.map(async (clip) => {
+      let previewAssetUrl = assets.current["proxy:" + clip.id];
+      if (!previewAssetUrl && clip.previewAssetKey) {
+        const proxy = await readMedia(clip.previewAssetKey).catch(() => undefined);
+        if (proxy) { previewAssetUrl = URL.createObjectURL(proxy); assets.current["proxy:" + clip.id] = previewAssetUrl; }
+      }
       const existingUrl = assets.current[clip.id];
-      if (existingUrl) return { ...clip, assetUrl: existingUrl };
-      if (!clip.assetKey) return { ...clip, assetUrl: undefined };
+      if (existingUrl) return { ...clip, assetUrl: existingUrl, previewAssetUrl };
+      if (!clip.assetKey) return { ...clip, assetUrl: undefined, previewAssetUrl };
       try {
         const blob = await readMedia(clip.assetKey);
-        if (!blob) return { ...clip, assetUrl: undefined };
+        if (!blob) return { ...clip, assetUrl: undefined, previewAssetUrl };
         const url = URL.createObjectURL(blob);
         assets.current[clip.id] = url;
-        return { ...clip, assetUrl: url };
+        return { ...clip, assetUrl: url, previewAssetUrl };
       } catch {
-        return { ...clip, assetUrl: undefined };
+        return { ...clip, assetUrl: undefined, previewAssetUrl };
       }
     }));
     const firstVideo = restoredClips.find((clip) => clip.track === "video");
