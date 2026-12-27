@@ -48,7 +48,7 @@ type EditTemplate = {
   id: string; name: string; category: string; description: string; gradient: string;
   effect: NonNullable<Clip["effect"]>; brightness: number; contrast: number; saturation: number;
   temperature: number; tint: number; motion: NonNullable<Clip["motion"]>;
-  transition: NonNullable<Clip["transition"]>; frame: NonNullable<Clip["frame"]>;
+  transition: NonNullable<Clip["transition"]>; transitionDuration?: number; frame: NonNullable<Clip["frame"]>;
   scale: number; rotation?: number; mask?: Clip["mask"]; fit?: Clip["fit"]; keyframes?: Clip["keyframes"];
   captionLines: string[]; captionColor: string; captionSize: number;
   captionPosition: NonNullable<Clip["captionPosition"]>; captionBackground: boolean;
@@ -294,6 +294,7 @@ function EditsMiniApp() {
   const [renderedPreviewUrl, setRenderedPreviewUrl] = useState<string | null>(null);
   const [renderedName, setRenderedName] = useState("nexora-edits-render.webm");
   const [stageBounds, setStageBounds] = useState({ width: 0, height: 0 });
+  const transitionPreviewRef = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (!renderedBlob) { setRenderedPreviewUrl(null); return; } const url = URL.createObjectURL(renderedBlob); setRenderedPreviewUrl(url); return () => URL.revokeObjectURL(url); }, [renderedBlob]);
   const stageRef = useRef<HTMLDivElement>(null);
   const stageFrameRef = useRef<HTMLDivElement>(null);
@@ -377,15 +378,31 @@ function EditsMiniApp() {
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
   const DURATION = getEditorTimelineDuration(clips, 1);
   const photoOnly = clips.some((clip) => clip.track === "video" && clip.assetKind === "image" && clip.assetUrl) && !clips.some((clip) => clip.track === "video" && clip.assetKind === "video" && clip.assetUrl);
-  const activeVideo = useMemo(() => clips.find((clip) => clip.track === "video" && playhead >= clip.start && playhead < clip.start + clip.duration && clip.assetUrl), [clips, playhead]);
+  const videoClips = useMemo(() => clips.filter((clip) => clip.track === "video" && clip.assetUrl), [clips]);
+  const activeVideo = useMemo(() => videoClips.find((clip) => playhead >= clip.start && playhead < clip.start + clip.duration), [videoClips, playhead]);
+  const transitionPair = useMemo(() => getVideoTransitionPair(videoClips, playhead), [videoClips, playhead]);
+  const previewVideo = transitionPair?.outgoing ?? activeVideo;
+  const previewIncoming = transitionPair?.incoming;
+  const transitionProgress = transitionPair?.progress ?? 0;
+  const transitionOverlayClipPath = transitionPair?.kind === "wipe"
+    ? `inset(0 ${100 - transitionProgress * 100}% 0 0)`
+    : undefined;
+  const transitionOverlayTransform = transitionPair?.kind === "slide"
+    ? `translateX(${(1 - transitionProgress) * 100}%)`
+    : transitionPair?.kind === "zoom"
+      ? `scale(${1.16 - transitionProgress * .16})`
+      : undefined;
+  const transitionOverlayFilter = transitionPair?.kind === "blur"
+    ? `blur(${(1 - transitionProgress) * 12}px)`
+    : undefined;
   const activeCaption = clips.find((clip) => clip.track === "caption" && playhead >= clip.start && playhead <= clip.start + clip.duration);
   const activeAdjustment = clips.find((clip) => clip.track === "adjustment" && playhead >= clip.start && playhead < clip.start + clip.duration);
-  const previewProgress = activeVideo ? Math.max(0, Math.min(1, (playhead - activeVideo.start) / Math.max(0.25, activeVideo.duration))) : 0;
-  const previewMotionScale = activeVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : activeVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
-  const previewKeyframedScale = activeVideo?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "scale"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.scale ?? 1);
-  const previewKeyframedRotation = activeVideo?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(activeVideo.keyframes.filter(key => key.property === "rotation"), Math.max(0, playhead - activeVideo.start)) : (activeVideo?.rotation ?? 0);
-  const previewEffect = getClipFilter({ effect: activeVideo?.effect, effects: activeVideo?.effects, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 });
-  const previewMask = activeVideo?.mask === "circle" ? "circle(48%)" : activeVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : activeVideo?.mask === "rounded" ? "inset(4% round 18px)" : activeVideo?.mask === "oval" ? "ellipse(48% 38% at 50% 50%)" : activeVideo?.mask === "star" ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)" : activeVideo?.mask === "heart" ? "polygon(50% 92%,12% 56%,3% 35%,8% 15%,25% 5%,50% 25%,75% 5%,92% 15%,97% 35%,88% 56%)" : "none";
+  const previewProgress = previewVideo ? Math.max(0, Math.min(1, (playhead - previewVideo.start) / Math.max(0.25, previewVideo.duration))) : 0;
+  const previewMotionScale = previewVideo?.motion === "zoom-in" ? 1 + previewProgress * 0.35 : previewVideo?.motion === "zoom-out" ? 1.35 - previewProgress * 0.35 : 1;
+  const previewKeyframedScale = previewVideo?.keyframes?.some(key => key.property === "scale") ? interpolateKeyframes(previewVideo.keyframes.filter(key => key.property === "scale"), Math.max(0, playhead - previewVideo.start)) : (previewVideo?.scale ?? 1);
+  const previewKeyframedRotation = previewVideo?.keyframes?.some(key => key.property === "rotation") ? interpolateKeyframes(previewVideo.keyframes.filter(key => key.property === "rotation"), Math.max(0, playhead - previewVideo.start)) : (previewVideo?.rotation ?? 0);
+  const previewEffect = getClipFilter({ effect: previewVideo?.effect, effects: previewVideo?.effects, brightness: 1, contrast: 1, saturation: 1, temperature: 0, tint: 0 });
+  const previewMask = previewVideo?.mask === "circle" ? "circle(48%)" : previewVideo?.mask === "diamond" ? "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)" : previewVideo?.mask === "rounded" ? "inset(4% round 18px)" : previewVideo?.mask === "oval" ? "ellipse(48% 38% at 50% 50%)" : previewVideo?.mask === "star" ? "polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 94%,50% 72%,21% 94%,32% 57%,2% 35%,39% 35%)" : previewVideo?.mask === "heart" ? "polygon(50% 92%,12% 56%,3% 35%,8% 15%,25% 5%,50% 25%,75% 5%,92% 15%,97% 35%,88% 56%)" : "none";
 
   useEffect(() => {
     void (async () => {
@@ -572,14 +589,28 @@ function EditsMiniApp() {
 
   useEffect(() => {
     const video = previewRef.current;
-    if (!video || !activeVideo?.assetUrl) return;
-    const localTime = Math.max(0, playhead - activeVideo.start);
+    if (!video || !previewVideo?.assetUrl) return;
+    const localTime = Math.max(0, Math.min(previewVideo.duration, playhead - previewVideo.start));
     if (Number.isFinite(video.duration) && Math.abs(video.currentTime - localTime) > 0.45) {
       try { video.currentTime = Math.min(localTime, video.duration || localTime); } catch { /* metadata not ready */ }
     }
     if (playing) void video.play().catch(() => setPlaying(false));
     else video.pause();
-  }, [activeVideo, playhead, playing]);
+  }, [previewVideo, playhead, playing]);
+
+  useEffect(() => {
+    const video = transitionPreviewRef.current;
+    if (!video || !transitionPair || !previewIncoming?.assetUrl || previewIncoming.assetKind !== "video") {
+      video?.pause();
+      return;
+    }
+    const localTime = Math.max(0, Math.min(previewIncoming.duration, playhead - previewIncoming.start));
+    if (Number.isFinite(video.duration) && Math.abs(video.currentTime - localTime) > 0.45) {
+      try { video.currentTime = Math.min(localTime, video.duration || localTime); } catch { /* metadata not ready */ }
+    }
+    if (playing) void video.play().catch(() => undefined);
+    else video.pause();
+  }, [transitionPair, previewIncoming, playhead, playing]);
 
   useEffect(() => {
     const audioClips = clips.filter((clip) => clip.track === "audio" && clip.assetUrl);
@@ -882,6 +913,7 @@ function EditsMiniApp() {
       tint: template.tint,
       motion: template.motion,
       transition: template.transition,
+      transitionDuration: template.transitionDuration ?? clip.transitionDuration ?? 0.45,
       frame: template.frame,
       scale: template.scale,
       rotation: template.rotation ?? clip.rotation,
@@ -953,6 +985,7 @@ function EditsMiniApp() {
       tint: source.tint ?? 0,
       motion: source.motion ?? "none",
       transition: source.transition ?? "none",
+      transitionDuration: source.transitionDuration ?? 0.45,
       frame: source.frame ?? "none",
       scale: source.scale ?? 1,
       rotation: source.rotation ?? 0,
@@ -1040,7 +1073,7 @@ function EditsMiniApp() {
       choices.includes(value as T) ? value as T : fallback;
     const effects = ["none", "mono", "sepia", "blur", "vivid", "glow", "vintage", "cool", "warm", "dream"] as const;
     const motions = ["none", "zoom-in", "zoom-out", "rotate"] as const;
-    const transitions = ["none", "fade", "flash"] as const;
+    const transitions = ["none", "fade", "flash", "wipe", "slide", "zoom", "blur"] as const;
     const frames = ["none", "neon", "gold", "film", "polaroid"] as const;
     const masks = ["none", "circle", "diamond", "rounded", "oval", "star", "heart"] as const;
     const fits = ["cover", "contain"] as const;
@@ -1096,6 +1129,7 @@ function EditsMiniApp() {
         tint: clamp(item.tint, 0, -100, 100),
         motion: allowed(item.motion, motions, "none"),
         transition: allowed(item.transition, transitions, "none"),
+        transitionDuration: clamp(item.transitionDuration, 0.45, 0.16, 1.5),
         frame: allowed(item.frame, frames, "none"),
         scale: clamp(item.scale, 1, 0.1, 5),
         rotation: clamp(item.rotation, 0, -360, 360),
