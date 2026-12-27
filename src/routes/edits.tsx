@@ -574,7 +574,7 @@ function EditsMiniApp() {
       rotation: template.rotation ?? clip.rotation,
       mask: template.mask ?? clip.mask,
       fit: template.fit ?? clip.fit,
-      keyframes: template.keyframes ?? clip.keyframes,
+      keyframes: template.custom ? (template.keyframes ?? []) : (template.keyframes ?? clip.keyframes),
       effects: template.effectLayers
         ? template.effectLayers.map((layer) => ({ ...layer, id: uid(), enabled: true }))
         : template.effectLayer ? [{
