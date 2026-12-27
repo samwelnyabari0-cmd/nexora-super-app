@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Trash2, X, WifiOff, ChevronRight, Pin, PinOff, ShieldCheck, Sparkles } from "lucide-react";
+import { Download, Trash2, X, WifiOff, ChevronRight, Pin, PinOff, ShieldCheck, Sparkles, Pause, Play, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
 import {
@@ -13,6 +13,11 @@ import {
   removeCommuteMedia,
   setCommuteMediaPinned,
   type CommuteMediaItem,
+  cancelCommuteDownload,
+  listCommuteDownloadJobs,
+  pauseCommuteDownload,
+  resumeCommuteDownload,
+  type ResumableDownloadJob,
 } from "@/lib/offline-storage";
 
 type PreviewItem = CommuteMediaItem & { previewUrl?: string; thumbnailPreviewUrl?: string };
@@ -25,6 +30,7 @@ export function OfflinePackManager() {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
   const [usage, setUsage] = useState<CommutePackUsage | null>(null);
+  const [downloadJobs, setDownloadJobs] = useState<ResumableDownloadJob[]>([]);
   const totalBytes = items.reduce((sum, item) => sum + item.sizeBytes + item.thumbnailSizeBytes, 0);
 
   const refresh = useCallback(async () => {
@@ -34,7 +40,9 @@ export function OfflinePackManager() {
     try {
       const stored = await listCommutePack();
       const currentUsage = await getCommutePackUsage();
+      const currentJobs = await listCommuteDownloadJobs();
       setUsage(currentUsage);
+      setDownloadJobs(currentJobs);
       const cache = await caches.open(COMMUTE_CACHE);
       const hydrated = await Promise.all(stored.map(async (item) => {
         const response = await cache.match(item.offlineUrl);
@@ -71,7 +79,11 @@ export function OfflinePackManager() {
       if (open) void refresh();
     };
     window.addEventListener("nexora:offline-pack-updated", handleUpdate);
-    return () => window.removeEventListener("nexora:offline-pack-updated", handleUpdate);
+    window.addEventListener("nexora:download-jobs-updated", handleUpdate);
+    return () => {
+      window.removeEventListener("nexora:offline-pack-updated", handleUpdate);
+      window.removeEventListener("nexora:download-jobs-updated", handleUpdate);
+    };
   }, [open, refresh]);
 
   useEffect(() => () => {
@@ -109,6 +121,23 @@ export function OfflinePackManager() {
     try { await setCommuteMediaPinned(item.id, !item.pinnedAt); await refresh(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not update this pin."); }
     finally { setBusyId(""); }
+  }
+
+  async function pauseDownload(id: string) {
+    try { await pauseCommuteDownload(id); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not pause this download."); }
+  }
+
+  async function resumeDownload(id: string) {
+    setBusyId(id);
+    try { await resumeCommuteDownload(id); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not resume this download."); }
+    finally { setBusyId(""); }
+  }
+
+  async function cancelDownload(id: string) {
+    try { await cancelCommuteDownload(id); await refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not cancel this download."); }
   }
 
   async function clearAll() {
@@ -173,6 +202,43 @@ export function OfflinePackManager() {
                 </p>
               ) : null}
               {error && <p role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+              {downloadJobs.length > 0 && (
+                <section aria-label="Offline download queue" className="space-y-2 rounded-xl border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Download queue</h3>
+                    <span className="text-[11px] text-muted-foreground">{downloadJobs.length} job(s)</span>
+                  </div>
+                  {downloadJobs.map((job) => {
+                    const percent = job.totalBytes && job.totalBytes > 0 ? Math.min(100, Math.round(job.bytesDownloaded / job.totalBytes * 100)) : 0;
+                    const title = typeof job.metadata.title === "string" ? job.metadata.title : "Offline media";
+                    return (
+                      <article key={job.id} className="min-w-0 space-y-2 rounded-lg bg-muted/30 p-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="min-w-0 flex-1 truncate text-xs font-medium">{title}</span>
+                          <span className="shrink-0 text-[10px] capitalize text-muted-foreground">{job.status}</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: percent + "%" }} />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] tabular-nums text-muted-foreground">
+                            {formatOfflineBytes(job.bytesDownloaded)}{job.totalBytes ? " / " + formatOfflineBytes(job.totalBytes) + " · " + percent + "%" : " downloaded"}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            {job.status === "downloading" ? (
+                              <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => void pauseDownload(job.id)}><Pause className="mr-1 h-3 w-3" /> Pause</Button>
+                            ) : job.status !== "completed" ? (
+                              <Button type="button" size="sm" variant="ghost" className="h-7 px-2" disabled={busyId === job.id} onClick={() => void resumeDownload(job.id)}><Play className="mr-1 h-3 w-3" /> Resume</Button>
+                            ) : null}
+                            <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => void cancelDownload(job.id)}><XCircle className="mr-1 h-3 w-3" /> Cancel</Button>
+                          </span>
+                        </div>
+                        {job.error && <p className="text-[10px] text-destructive">{job.error}</p>}
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
               {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading your offline items…</p> :
                 items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">Your pack fills automatically as you watch on Wi-Fi. NEXORA prioritizes unwatched videos related to topics you have liked.</p> :
                   items.map((item) => (
