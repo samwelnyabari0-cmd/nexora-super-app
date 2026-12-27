@@ -113,8 +113,9 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_user::text || ':' || v_day::text,0));
-  delete from private.daily_media_uploads
-   where user_id=v_user and status='reserved' and created_at <= now()-interval '2 hours';
+  -- Keep reserved object keys as durable idempotency records. Old reservations
+  -- are excluded from the daily count below, but must remain completable after
+  -- a device is offline for longer than two hours.
 
   if exists (
     select 1 from private.daily_media_uploads
