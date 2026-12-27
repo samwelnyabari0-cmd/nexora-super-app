@@ -241,11 +241,16 @@ function EditsMiniApp() {
   useEffect(() => {
     void (async () => {
     try {
-      const savedInDatabase = await readProjectSnapshot<{ clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; version?: number }>().catch(() => undefined);
+      const snapshotShape = { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; version?: number; savedAt?: string };
+      const savedInDatabase = await readProjectSnapshot<snapshotShape>().catch(() => undefined);
       const raw = localStorage.getItem(STORE);
-      const parsed = savedInDatabase ?? (raw ? JSON.parse(raw) as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; version?: number } : undefined);
+      const localSnapshot = raw ? JSON.parse(raw) as snapshotShape : undefined;
+      const databaseTimestamp = Date.parse(savedInDatabase?.savedAt ?? "") || 0;
+      const localTimestamp = Date.parse(localSnapshot?.savedAt ?? "") || 0;
+      const useLocalFallback = Boolean(localSnapshot && localTimestamp > databaseTimestamp);
+      const parsed = useLocalFallback ? localSnapshot : savedInDatabase ?? localSnapshot;
       if (parsed) {
-        if (!savedInDatabase) void queueProjectSnapshot(parsed).catch(() => undefined);
+        if (parsed === localSnapshot) void queueProjectSnapshot(parsed).catch(() => undefined);
         if (Array.isArray(parsed.clips)) {
           const normalized = normalizeProjectDocument({ ...parsed, clips: parsed.clips } as any);
           const restored = await Promise.all((normalized.clips as Clip[]).map(async (clip) => {
