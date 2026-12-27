@@ -272,10 +272,17 @@ async function saveCommuteMediaInternal(
   const existing = await listCommutePack();
   const existingItem = existing.find((item) => item.id === input.id);
   const existingBytes = existing.reduce((total, item) => total + item.sizeBytes + item.thumbnailSizeBytes, 0);
+  const nextCount = existing.length + (existingItem ? 0 : 1);
+  if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
+  const replaceBytes = (existingItem?.sizeBytes ?? 0) + (existingItem?.thumbnailSizeBytes ?? 0);
+  const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes));
+  const maxMediaBytes = Math.min(MAX_COMMUTE_ITEM_BYTES, remainingPackBytes);
+  if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
   const { blob: mediaBlob, sha256: mediaSha256 } = await downloadResumableBlob(
     input.id,
     input.mediaUrl,
     input as unknown as Record<string, unknown>,
+    maxMediaBytes,
   );
   if (!mediaBlob.size) throw new Error("The downloaded media file is empty.");
   if (mediaBlob.size > MAX_COMMUTE_ITEM_BYTES) {
@@ -295,9 +302,8 @@ async function saveCommuteMediaInternal(
     }
   }
 
-  const nextBytes = existingBytes - (existingItem?.sizeBytes ?? 0) - (existingItem?.thumbnailSizeBytes ?? 0) + mediaBlob.size + (thumbnailBlob?.size ?? 0);
-  const nextCount = existing.length + (existingItem ? 0 : 1);
-  if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
+  const nextBytes = existingBytes - replaceBytes + mediaBlob.size + (thumbnailBlob?.size ?? 0);
+  if (nextBytes > MAX_COMMUTE_PACK_BYTES) throw new Error("This would exceed the 150 MB Commute Pack limit. Remove an item or choose a smaller file.");
   if (nextBytes > MAX_COMMUTE_PACK_BYTES) throw new Error("This would exceed the 150 MB Commute Pack limit. Remove an item or choose a smaller file.");
 
   // Check the browser's own quota as well as the NEXORA pack budget. Estimates
