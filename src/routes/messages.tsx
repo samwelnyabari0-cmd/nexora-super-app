@@ -198,6 +198,9 @@ function Messages() {
   const [hiddenCreatorInquiries, setHiddenCreatorInquiries] = useState<CreatorInquiryInboxItem[]>([]);
   const [profile, setProfile] = useState<RecipientProfile | null>(null);
   const [dmConversationStatus, setDmConversationStatus] = useState<"accepted" | "pending" | "declined" | "hidden" | null>(null);
+  const [dmBlockStatus, setDmBlockStatus] = useState<"loading" | "none" | "blocked_by_me" | "blocked_you" | "unknown">("loading");
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
+  const [blockActionLoading, setBlockActionLoading] = useState(false);
   const [draft, setDraft] = useState(prompt);
   const [inquiryDeliverable, setInquiryDeliverable] = useState("");
   const [inquiryBudget, setInquiryBudget] = useState("");
@@ -221,6 +224,26 @@ function Messages() {
   useEffect(() => {
     setDmConversationStatus(null);
   }, [recipient]);
+
+  useEffect(() => {
+    if (!user?.id || !recipient) {
+      setDmBlockStatus("none");
+      return;
+    }
+    let active = true;
+    setDmBlockStatus("loading");
+    void (supabase as any).rpc("get_dm_block_status", { p_other_user_id: recipient })
+      .then(({ data, error }: { data: string | null; error: unknown }) => {
+        if (!active) return;
+        if (error) {
+          console.error("Direct-message block status could not be loaded:", error);
+          setDmBlockStatus("unknown");
+          return;
+        }
+        setDmBlockStatus(data === "blocked_by_me" || data === "blocked_you" ? data : "none");
+      });
+    return () => { active = false; };
+  }, [user?.id, recipient]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -1424,6 +1447,10 @@ if (recipient === user.id) {
     const attachment = selectedFile;
 
     if ((!body && !attachment) || !user || !recipient || sending) return;
+    if (dmBlockStatus !== "none") {
+      setError(dmBlockStatus === "blocked_you" ? "This account has blocked messaging with you." : "Messaging is blocked or its privacy status could not be verified.");
+      return;
+    }
     if (dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden") {
       setError("This request is waiting for the recipient. You cannot send another message until it is accepted.");
       return;
@@ -1720,6 +1747,42 @@ if (recipient === user.id) {
     setRefresh((value) => value + 1);
   }
 
+  async function blockCurrentConversation() {
+    if (!user?.id || !recipient || blockActionLoading) return;
+    setBlockActionLoading(true);
+    const { error: blockError } = await (supabase as any).rpc("block_dm_contact", { p_other_user_id: recipient });
+    if (blockError) {
+      toast.error(blockError.message || "Could not block this account from messaging you.");
+      setBlockActionLoading(false);
+      return;
+    }
+    setDmBlockStatus("blocked_by_me");
+    setDmConversationStatus("hidden");
+    setMessages([]);
+    setShareContentOpen(false);
+    setBlockConfirmOpen(false);
+    setRefresh((value) => value + 1);
+    toast.success("This account is blocked from messaging you.");
+    setBlockActionLoading(false);
+  }
+
+  async function unblockCurrentConversation() {
+    if (!user?.id || !recipient || blockActionLoading) return;
+    setBlockActionLoading(true);
+    const { error: unblockError } = await (supabase as any).rpc("unblock_dm_contact", { p_other_user_id: recipient });
+    if (unblockError) {
+      toast.error(unblockError.message || "Could not unblock this account.");
+      setBlockActionLoading(false);
+      return;
+    }
+    setDmBlockStatus("none");
+    // Unblocking does not silently reopen an old conversation; a fresh request is required.
+    setDmConversationStatus("hidden");
+    setRefresh((value) => value + 1);
+    toast.success("Messaging block removed. Start a new request to reopen contact.");
+    setBlockActionLoading(false);
+  }
+
   async function respondToDmRequest(conversationId: string, action: "accept" | "decline" | "hide" | "block") {
     const { data, error: responseError } = await (supabase as any).rpc("respond_to_dm_request", { p_conversation_id: conversationId, p_action: action });
     if (responseError) { toast.error(responseError.message || "Could not update this request."); return; }
@@ -1998,14 +2061,37 @@ if (recipient === user.id) {
           chatId={recipient}
           lock={chatLock}
           profileHref={recipient ? `/u/${recipient}` : undefined}
-          trailing={<Button type="button" variant="outline" size="sm" disabled={dmConversationStatus !== "accepted"} onClick={() => setShareContentOpen(true)}>Share Nexora content</Button>}
+          trailing={(
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={dmConversationStatus !== "accepted" || dmBlockStatus !== "none"} onClick={() => setShareContentOpen(true)}>Share Nexora content</Button>
+              {dmBlockStatus === "none" && (
+                <Button type="button" variant="outline" size="sm" disabled={blockActionLoading} onClick={() => setBlockConfirmOpen(true)}>Block account</Button>
+              )}
+              {dmBlockStatus === "blocked_by_me" && (
+                <Button type="button" variant="outline" size="sm" disabled={blockActionLoading} onClick={() => void unblockCurrentConversation()}>
+                  {blockActionLoading ? "Updating…" : "Unblock account"}
+                </Button>
+              )}
+              {dmBlockStatus === "blocked_you" && <span className="text-xs text-muted-foreground">This account has blocked you.</span>}
+              {(dmBlockStatus === "loading" || dmBlockStatus === "unknown") && <span className="text-xs text-muted-foreground">Checking messaging privacy…</span>}
+              <NexoraConfirmDialog
+                open={blockConfirmOpen}
+                onOpenChange={setBlockConfirmOpen}
+                title={`Block ${recipientName}?`}
+                description="They will no longer be able to send you messages or start a new conversation. This chat will move out of your active inbox. You can unblock them later, but the old conversation will not automatically reopen."
+                confirmLabel={blockActionLoading ? "Blocking…" : "Block account"}
+                confirmDisabled={blockActionLoading}
+                onConfirm={() => void blockCurrentConversation()}
+              />
+            </div>
+          )}
         />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button type="button" variant="outline" size="icon" aria-label={messagesTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleMessagesTheme}>{messagesTheme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</Button>
-          <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("audio")}>
+          <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted" || dmBlockStatus !== "none"} onClick={() => void startDirectCall("audio")}>
             <Phone className="h-4 w-4" />
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("video")}>
+          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted" || dmBlockStatus !== "none"} onClick={() => void startDirectCall("video")}>
             <Video className="h-4 w-4" />
           </Button>
         </div>
@@ -2236,12 +2322,12 @@ if (recipient === user.id) {
             value={draft}
             onValueChange={setDraft}
             placeholder="Write a message..."
-            disabled={sending || recording || dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden"}
-            canSend={dmConversationStatus !== "pending" && dmConversationStatus !== "declined" && dmConversationStatus !== "hidden" && Boolean(draft.trim() || selectedFile)}
+            disabled={sending || recording || dmBlockStatus !== "none" || dmConversationStatus === "pending" || dmConversationStatus === "declined" || dmConversationStatus === "hidden"}
+            canSend={dmBlockStatus === "none" && dmConversationStatus !== "pending" && dmConversationStatus !== "declined" && dmConversationStatus !== "hidden" && Boolean(draft.trim() || selectedFile)}
             sendLabel="Send message"
             leadingAction={
               <ChatAttachmentTray
-                disabled={sending || recording || dmConversationStatus !== "accepted"}
+                disabled={sending || recording || dmConversationStatus !== "accepted" || dmBlockStatus !== "none"}
                 actions={{
                   gallery: () => { chatLock.beginAttachmentPicker(); galleryInput.current?.click(); },
                   document: () => { chatLock.beginAttachmentPicker(); fileInput.current?.click(); },
