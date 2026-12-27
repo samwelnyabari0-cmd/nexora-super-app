@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowLeft, Check, Eye, FlipHorizontal, RotateCw, SlidersHorizontal, Sparkles, Undo2, X } from "lucide-react";
 import "./SnapEditPhotoWorkspace.css";
 type S={brightness:number;contrast:number;saturation:number;ambiance:number;warmth:number;fade:number;sharpen:number;vignette:number;grayscale:number;sepia:number;rotate:number;flipH:boolean;look:string};
-type P={key:keyof S;label:string;min:number;max:number};
+type NumericKey="brightness"|"contrast"|"saturation"|"ambiance"|"warmth"|"fade"|"sharpen"|"vignette"|"grayscale"|"sepia";
+type P={key:NumericKey;label:string;min:number;max:number};
 const initial=():S=>({brightness:0,contrast:0,saturation:0,ambiance:0,warmth:0,fade:0,sharpen:0,vignette:0,grayscale:0,sepia:0,rotate:0,flipH:false,look:"current"});
 const looks:{id:string;name:string;vals:Partial<S>}[]=[{id:"current",name:"Current",vals:{}},{id:"portrait",name:"Portrait",vals:{brightness:8,contrast:8,saturation:6,warmth:8,ambiance:10}},{id:"smooth",name:"Smooth",vals:{brightness:6,contrast:-6,fade:12,ambiance:8}},{id:"pop",name:"Pop",vals:{contrast:22,saturation:28,sharpen:30,ambiance:15}},{id:"accentuate",name:"Accentuate",vals:{contrast:15,saturation:18,warmth:-5,ambiance:20}},{id:"faded",name:"Faded Glow",vals:{fade:35,brightness:10,warmth:12,contrast:-10}},{id:"morning",name:"Morning",vals:{brightness:14,warmth:20,saturation:8,vignette:10}},{id:"fineart",name:"Fine Art",vals:{grayscale:100,contrast:30,brightness:5,vignette:35}},{id:"noir",name:"Noir",vals:{grayscale:100,contrast:45,brightness:-10,vignette:55}},{id:"vintage",name:"Vintage",vals:{sepia:45,fade:20,warmth:15,vignette:25}}];
 const tools:Record<string,{title:string;params:P[]}>={
