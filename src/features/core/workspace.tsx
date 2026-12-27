@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -44,7 +44,22 @@ function useWorkspaceState() {
   const [collectionsPersistenceAllowed, setCollectionsPersistenceAllowed] = useState(false);
   const [following, setFollowing] = useState<string[]>([]);
   const [muted, setMuted] = useState<string[]>([]);
-  const [reports, setReports] = useState<{ target: string; reason: string }[]>([]);
+  const muteWriteQueue = useRef(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) {
+      setMuted([]);
+      return () => { active = false; };
+    }
+    void (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle()
+      .then(({ data, error }: { data: { settings?: Record<string, unknown> } | null; error: unknown }) => {
+        if (!active || error) return;
+        const stored = data?.settings?.muted_profiles;
+        setMuted(Array.isArray(stored) ? stored.filter((value): value is string => typeof value === "string") : []);
+      });
+    return () => { active = false; };
+  }, [user?.id]);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [preferences, setPreferences] = useState<Preferences>(() => {
     if (typeof window === "undefined") return DEFAULT_PREFERENCES;
@@ -150,7 +165,6 @@ function useWorkspaceState() {
     collections,
     following,
     muted,
-    reports,
     notices,
     preferences,
     setPreferences,
@@ -223,12 +237,30 @@ function useWorkspaceState() {
       );
     },
     toggleMute: (id: string) => {
-      setMuted((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]));
-    },
-    report: (target: string, reason: string) => {
-      setReports((r) => [...r, { target, reason }]);
-      notify("Report saved locally", `${reason}. No moderation service is connected.`, "safety");
-      toast("Report saved locally — not submitted to moderators");
+      if (!user?.id) {
+        toast.error("Sign in to sync muted creators across your devices.");
+        return;
+      }
+      const operation = muteWriteQueue.current.then(async () => {
+        const { data: profile, error: readError } = await (supabase as any)
+          .from("profiles").select("settings").eq("id", user.id).maybeSingle();
+        if (readError || !profile) throw readError ?? new Error("Profile not found");
+        const settings = profile.settings && typeof profile.settings === "object" ? profile.settings : {};
+        const current = Array.isArray(settings.muted_profiles)
+          ? settings.muted_profiles.filter((value: unknown): value is string => typeof value === "string")
+          : [];
+        const next = current.includes(id) ? current.filter((value: string) => value !== id) : [...current, id];
+        const { error: saveError } = await (supabase as any)
+          .from("profiles").update({ settings: { ...settings, muted_profiles: next } }).eq("id", user.id);
+        if (saveError) throw saveError;
+        setMuted(next);
+        toast.success(next.includes(id) ? "Creator muted on your account" : "Creator unmuted on your account");
+      });
+      muteWriteQueue.current = operation.then(() => undefined, () => undefined);
+      void operation.catch((error) => {
+        console.error("Could not sync muted creators:", error);
+        toast.error("Your muted creators could not be synced. Please try again.");
+      });
     },
     notify,
     markRead: (id?: string) =>
