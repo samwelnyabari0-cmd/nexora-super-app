@@ -811,27 +811,39 @@ if (recipient === user.id) {
             .filter((message) => !message.seen_at)
             .map((message) => message.id);
 
+          let deliveredReceiptSaved = undeliveredIds.length === 0;
+          let seenReceiptSaved = unseenIds.length === 0;
+
           if (undeliveredIds.length > 0) {
-            await (supabase as any)
+            const { error: deliveredError } = await (supabase as any)
               .from("direct_messages")
               .update({ delivered_at: receiptTime })
               .in("id", undeliveredIds);
+            deliveredReceiptSaved = !deliveredError;
+            if (deliveredError) {
+              console.error("Message delivery receipts could not be saved:", deliveredError);
+            }
           }
           if (unseenIds.length > 0) {
-            await (supabase as any)
+            const { error: seenError } = await (supabase as any)
               .from("direct_messages")
               .update({ seen_at: receiptTime })
               .in("id", unseenIds);
+            seenReceiptSaved = !seenError;
+            if (seenError) {
+              console.error("Message read receipts could not be saved:", seenError);
+            }
           }
 
+          // Never display a delivered/seen receipt locally unless its server write succeeded.
           const incomingIds = new Set(incomingMessages.map((message) => message.id));
           setMessages(
             combined.map((message) =>
               incomingIds.has(message.id)
                 ? {
                     ...message,
-                    delivered_at: message.delivered_at || receiptTime,
-                    seen_at: message.seen_at || receiptTime,
+                    delivered_at: message.delivered_at || (deliveredReceiptSaved ? receiptTime : null),
+                    seen_at: message.seen_at || (seenReceiptSaved ? receiptTime : null),
                   }
                 : message
             )
