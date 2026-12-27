@@ -1029,16 +1029,16 @@ export default function ReelsEditorWorkspace() {
       <header className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#121216] px-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <button onClick={() => navigate({ to: "/chrono" })} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" aria-label="Back to photo editor"><ArrowLeft size={18} /></button>
-          <b className="whitespace-nowrap text-[13px] font-extrabold">Edits Lite</b>
-          <span className="shrink-0 rounded-full border border-[#ff2e93]/35 bg-[#ff2e93]/15 px-1.5 py-0.5 text-[9px] font-black text-[#ff70b3]">{ratioLabel(ratio)}</span>
+          <b className="whitespace-nowrap text-[11px] font-extrabold sm:text-[13px]">Edits Lite</b>
+          <span className="shrink-0 rounded-full border border-[#ff2e93]/35 bg-[#ff2e93]/15 px-1 py-0.5 text-[8px] font-black text-[#ff70b3]">{ratioLabel(ratio)}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button onClick={() => videoFileRef.current?.click()} disabled={timelineRendering || exporting} className="flex h-8 items-center gap-1 rounded-full border border-[#ff2e93]/30 bg-[#ff2e93]/10 px-2 text-[10px] font-bold text-pink-100 disabled:opacity-40"><Upload size={13} /> Add clips</button>
+          <button onClick={() => videoFileRef.current?.click()} disabled={timelineRendering || exporting} className="flex h-7 items-center gap-1 rounded-full border border-[#ff2e93]/30 bg-[#ff2e93]/10 px-1.5 text-[9px] font-bold text-pink-100 disabled:opacity-40"><Upload size={11} /><span className="hidden sm:inline">Add clips</span><span className="sm:hidden">Add</span></button>
           <button onClick={deleteSelectedContent} disabled={!duration || exporting} aria-label="Delete selected video" title="Delete selected video" className="grid h-8 w-8 place-items-center rounded-full border border-rose-400/25 bg-rose-400/10 text-rose-200 disabled:opacity-30"><Trash2 size={13} /></button>
-          <button onClick={saveDraft} disabled={!duration || exporting} className="flex h-8 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 text-[10px] font-bold text-white/80 disabled:opacity-30"><Save size={12} /> Save</button>
-          <button onClick={() => exporting ? cancelExport() : readyExport ? void saveExport() : void beginExport()} disabled={!duration && !readyExport && !exporting} className="flex h-8 items-center gap-1 rounded-full bg-gradient-to-r from-teal-300 to-cyan-300 px-2.5 text-[10px] font-black text-slate-950 disabled:opacity-35">
+          <button onClick={saveDraft} disabled={!duration || exporting} className="flex h-7 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-1.5 text-[9px] font-bold text-white/80 disabled:opacity-30"><Save size={11} /><span>Save</span></button>
+          <button onClick={() => exporting ? cancelExport() : readyExport ? void saveExport() : void beginExport()} disabled={!duration && !readyExport && !exporting} className="flex h-7 items-center gap-1 rounded-full bg-gradient-to-r from-teal-300 to-cyan-300 px-1.5 text-[9px] font-black text-slate-950 disabled:opacity-35">
             {exporting ? <X size={12} /> : readyExport ? <Check size={12} /> : <Download size={12} />}
-            {exporting ? Math.round(exportPct) + "%" : readyExport ? "Save file" : "Export"}
+            <span className="hidden sm:inline">{exporting ? Math.round(exportPct) + "%" : readyExport ? "Save file" : "Export"}</span><span className="sm:hidden">{exporting ? Math.round(exportPct) + "%" : readyExport ? "Save" : "Export"}</span>
           </button>
         </div>
         <input ref={videoFileRef} hidden type="file" accept="video/*" multiple onChange={(event) => { void importTimelineFiles(event.target.files); event.currentTarget.value = ""; }} />
@@ -1117,7 +1117,7 @@ export default function ReelsEditorWorkspace() {
         </div>
       </section>
 
-      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(150px,28dvh,220px)]" : activeTab === "clips" ? "h-[clamp(176px,30dvh,240px)]" : "h-[clamp(190px,34dvh,260px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1.5 py-1 transition-[height] duration-200 ease-out"}>
+      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(132px,24dvh,190px)]" : activeTab === "clips" ? "h-[clamp(150px,26dvh,208px)]" : "h-[clamp(154px,27dvh,216px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1 py-1 transition-[height] duration-200 ease-out"}>
         <div hidden={activeTab !== "clips"} className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
           <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
@@ -1387,29 +1387,29 @@ export default function ReelsEditorWorkspace() {
 
         </div>
         <div hidden={activeTab !== "caption"} className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden">
-        <div className="flex w-[min(82vw,320px)] shrink-0 snap-start flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
+        <div className="flex w-[min(66vw,250px)] shrink-0 snap-start flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1.5">
           <input
             value={caption}
             onChange={(event) => { setCaption(event.target.value); setReadyExport(null); }}
             placeholder="Add caption overlay…"
-            className="min-w-0 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs outline-none focus:border-cyan-300/50"
+            className="min-w-0 rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[10px] outline-none focus:border-cyan-300/50"
           />
           <input
             aria-label="Caption color"
             type="color"
             value={captionColor}
             onChange={(event) => { setCaptionColor(event.target.value); setReadyExport(null); }}
-            className="h-9 w-10 rounded border-0 bg-transparent"
+            className="h-7 w-8 rounded border-0 bg-transparent"
           />
           <button
             onClick={() => { setBold((value) => !value); setReadyExport(null); }}
-            className={"rounded-lg border px-3 text-xs font-black " + (bold ? "border-cyan-300/40 text-cyan-200" : "border-white/10 text-white/60")}
+            className={"h-7 rounded-md border px-2 text-[10px] font-black " + (bold ? "border-cyan-300/40 text-cyan-200" : "border-white/10 text-white/60")}
             aria-label="Toggle bold caption"
           >
             B
           </button>
         </div>
-        <div className="flex w-[min(72vw,260px)] shrink-0 snap-start items-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
+        <div className="flex w-[min(60vw,220px)] shrink-0 snap-start items-center gap-1.5 rounded-lg border border-white/10 bg-black/20 p-1.5">
           <span className="w-16 text-[10px] text-white/50">Text size</span>
           <input
             type="range"
@@ -1425,20 +1425,20 @@ export default function ReelsEditorWorkspace() {
         </div>
         <div hidden={activeTab !== "speed"} className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">PLAYBACK SPEED</div>
-          <div className="flex flex-wrap gap-2">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-lg border px-3 py-2 text-xs font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
-          <p className="mt-2 text-[9px] text-white/40">Speed follows through to the preview, audio layers and export.</p>
+          <div className="flex flex-wrap gap-1">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-md border px-2.5 py-1.5 text-[10px] font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
+          <p className="mt-1 text-[8px] leading-tight text-white/40">Speed follows through to the preview, audio layers and export.</p>
         </div>
         <div hidden={activeTab !== "kit"} className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">QUICK LOOKS</div>
           <div className="flex flex-wrap gap-2">{(["clean", "editorial", "punchy"] as const).map((kit) => <button key={kit} onClick={() => applyKit(kit)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-white/75">{kit}</button>)}</div>
         </div>
-        <div hidden={activeTab !== "motion"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-2">
+        <div hidden={activeTab !== "motion"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-1.5">
           <div className="flex items-center justify-between text-[10px] font-bold text-cyan-100"><span>MOTION & KEYFRAMES</span><span className="text-white/45">{motionKeyframes.length} keys</span></div>
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-            {([["Scale", motionScale, setMotionScale, 50, 200, "%"], ["X position", motionX, setMotionX, -40, 40, "%"], ["Y position", motionY, setMotionY, -40, 40, "%"], ["Rotation", motionRotation, setMotionRotation, -180, 180, "°"], ["Opacity", motionOpacity, setMotionOpacity, 0, 100, "%"]] as const).map(([label, value, setter, min, max, unit]) => <label key={label} className="grid gap-1 text-[9px] text-white/55">{label} · {value}{unit}<input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => { setter(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" /></label>)}
+          <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
+            {([["Scale", motionScale, setMotionScale, 50, 200, "%"], ["X position", motionX, setMotionX, -40, 40, "%"], ["Y position", motionY, setMotionY, -40, 40, "%"], ["Rotation", motionRotation, setMotionRotation, -180, 180, "°"], ["Opacity", motionOpacity, setMotionOpacity, 0, 100, "%"]] as const).map(([label, value, setter, min, max, unit]) => <label key={label} className="grid gap-0.5 text-[8px] leading-tight text-white/55">{label} · {value}{unit}<input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => { setter(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" /></label>)}
           </div>
-          <div className="flex items-center gap-2"><button onClick={() => { setMotionKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity }].sort((a,b) => a.time-b.time)); setReadyExport(null); setMessage("Motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-3 py-1.5 text-[10px] font-bold text-slate-950 disabled:opacity-40">＋ Keyframe at playhead</button><button onClick={() => { setMotionKeyframes([]); setReadyExport(null); }} disabled={!motionKeyframes.length} className="rounded-md border border-white/10 px-3 py-1.5 text-[10px] text-white/70 disabled:opacity-40">Clear keys</button></div>
-          <p className="text-[9px] text-white/40">Set different values at different timecodes. The editor interpolates scale, position, rotation and opacity between keyframes in preview and export.</p>
+          <div className="flex min-w-0 flex-wrap items-center gap-1"><button onClick={() => { setMotionKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity }].sort((a,b) => a.time-b.time)); setReadyExport(null); setMessage("Motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[9px] font-bold text-slate-950 disabled:opacity-40">＋ Keyframe</button><button onClick={() => { setMotionKeyframes([]); setReadyExport(null); }} disabled={!motionKeyframes.length} className="rounded-md border border-white/10 px-2 py-1 text-[9px] text-white/70 disabled:opacity-40">Clear keys</button></div>
+          <p className="text-[8px] leading-tight text-white/35">Values interpolate between timecoded keyframes in preview and export.</p>
         </div>
         <div hidden={activeTab !== "fx"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="text-[10px] font-bold text-cyan-100">FINISHING FX</div>
@@ -1453,7 +1453,7 @@ export default function ReelsEditorWorkspace() {
         </div>
         <div hidden={activeTab !== "ai"} className="flex min-h-0 flex-1 flex-col justify-center gap-2 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="text-[10px] font-bold text-cyan-100">AI CREATOR TOOLS</div>
-          <div className="grid grid-cols-3 gap-2">{["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] p-2 text-center"><div className="text-base opacity-60">✧</div><div className="text-[9px] font-semibold text-white/55">{label}</div><div className="mt-1 text-[8px] text-amber-200/70">AI service needed</div></div>)}</div>
+          <div className="grid grid-cols-3 gap-1">{["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] p-1 text-center"><div className="text-base opacity-60">✧</div><div className="text-[9px] font-semibold text-white/55">{label}</div><div className="mt-1 text-[8px] text-amber-200/70">AI service needed</div></div>)}</div>
           <p className="text-[9px] text-white/40">These tools are shown as integration targets, not active effects. They will only be enabled when the corresponding on-device or server AI processing is connected.</p>
         </div>
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
