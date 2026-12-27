@@ -28,7 +28,7 @@ describe("NEXORA service-worker navigation cache", () => {
     };
     const response: CachedResponse = { ok: true, clone: () => response };
     const networkFetch = vi.fn(async () => response);
-    const source = readFileSync(new URL("../../public/sw.js", import.meta.url), "utf8");
+    const source = readFileSync("public/sw.js", "utf8");
     const request = { method: "GET", mode: "navigate", url: "https://nexora.test/create" };
 
     runInNewContext(source, {
