@@ -14,6 +14,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Save,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -111,6 +112,9 @@ export default function ReelsEditorWorkspace() {
   const draggingCaptionRef = useRef(false);
 
   const [fileName, setFileName] = useState("");
+  const [activeTab, setActiveTab] = useState<"trim" | "adjust" | "caption" | "speed" | "kit">("trim");
+  const [safeZone, setSafeZone] = useState(false);
+  const [speed, setSpeed] = useState(1);
   const [duration, setDuration] = useState(0);
   const [start, setStart] = useState(0);
   const [end, setEnd] = useState(0);
@@ -197,15 +201,16 @@ export default function ReelsEditorWorkspace() {
         source.connect(gain);
         gain.connect(destination ?? context.destination);
 
-        const when = context.currentTime + schedule.startDelay;
+        source.playbackRate.value = speed;
+        const when = context.currentTime + schedule.startDelay / speed;
         gain.gain.setValueAtTime(schedule.initialGain, when);
         if (schedule.fadeInDuration > 0) {
-          gain.gain.linearRampToValueAtTime(schedule.gain, when + schedule.fadeInDuration);
+          gain.gain.linearRampToValueAtTime(schedule.gain, when + schedule.fadeInDuration / speed);
         }
         if (schedule.fadeOutDuration > 0) {
-          const fadeOutAt = when + schedule.fadeOutStart;
+          const fadeOutAt = when + schedule.fadeOutStart / speed;
           if (schedule.fadeOutStart > 0) gain.gain.setValueAtTime(schedule.gain, fadeOutAt);
-          gain.gain.linearRampToValueAtTime(0, fadeOutAt + schedule.fadeOutDuration);
+          gain.gain.linearRampToValueAtTime(0, fadeOutAt + schedule.fadeOutDuration / speed);
         }
 
         source.onended = () => {
@@ -220,7 +225,7 @@ export default function ReelsEditorWorkspace() {
         source.start(when, schedule.bufferOffset, schedule.duration);
       });
     },
-    [getAudioContext, stopTrackAudio],
+    [getAudioContext, speed, stopTrackAudio],
   );
 
   const loadVideo = (file?: File) => {
@@ -292,6 +297,7 @@ export default function ReelsEditorWorkspace() {
       }
       try {
         if (audioTracks.length) await startTrackAudio(video.currentTime, end);
+        video.playbackRate = speed;
         await video.play();
       } catch (error) {
         stopTrackAudio();
@@ -497,6 +503,7 @@ export default function ReelsEditorWorkspace() {
     } catch {
       // The preview remains usable if a browser declines a seek after recording.
     }
+    video.playbackRate = speed;
     setPlayhead(restoredTime);
   };
 
@@ -656,6 +663,7 @@ export default function ReelsEditorWorkspace() {
       };
 
       video.pause();
+      video.playbackRate = speed;
       video.currentTime = start;
       await waitForSeek(video, start);
       if (aborted) {
@@ -719,6 +727,30 @@ export default function ReelsEditorWorkspace() {
 
   const cancelExport = () => cancelExportRef.current?.();
 
+  const saveDraft = () => {
+    try {
+      localStorage.setItem("nexora_reels_editor_draft", JSON.stringify({
+        version: 1, fileName, start, end, ratio, speed, caption, captionPos, fontSize, captionColor, bold,
+        muted, volume, effectPreset, brightness, contrast, saturation, blur, transition, transitionDuration,
+        savedAt: new Date().toISOString(),
+      }));
+      setMessage("Edit settings saved on this device. Re-import the source video to resume.");
+    } catch {
+      setMessage("Could not save this draft on the device.");
+    }
+  };
+
+  const applyKit = (kit: "clean" | "editorial" | "punchy") => {
+    const presets = {
+      clean: { effectPreset: "none" as ReelsEffectPreset, brightness: 100, contrast: 105, saturation: 105, blur: 0 },
+      editorial: { effectPreset: "cinematic" as ReelsEffectPreset, brightness: 106, contrast: 114, saturation: 88, blur: 0 },
+      punchy: { effectPreset: "vivid" as ReelsEffectPreset, brightness: 104, contrast: 124, saturation: 130, blur: 0 },
+    };
+    const preset = presets[kit];
+    setEffectPreset(preset.effectPreset); setBrightness(preset.brightness); setContrast(preset.contrast);
+    setSaturation(preset.saturation); setBlur(preset.blur); setReadyExport(null); setMessage("Applied " + kit + " look.");
+  };
+
   const saveExport = async () => {
     if (!readyExport) return;
     const file = new File([readyExport.blob], readyExport.fileName, { type: readyExport.mimeType });
@@ -780,7 +812,7 @@ export default function ReelsEditorWorkspace() {
 
   return (
     <main className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#080a12] text-white">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#101522] px-3">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#121216] px-3">
         <div className="flex min-w-0 items-center gap-2">
           <button
             onClick={() => navigate({ to: "/chrono" })}
@@ -789,18 +821,19 @@ export default function ReelsEditorWorkspace() {
           >
             <ArrowLeft size={18} />
           </button>
-          <Film className="shrink-0 text-cyan-300" size={19} />
+          <Film className="shrink-0 text-[#ff2e93]" size={19} />
           <div className="min-w-0">
-            <b className="text-sm">Reels Editor</b>
-            <div className="max-w-40 truncate text-[10px] text-white/45">{fileName || "Video studio"}</div>
+            <div className="flex items-center gap-1.5"><b className="text-sm">Edits Lite</b><span className="rounded-full border border-[#ff2e93]/35 bg-[#ff2e93]/15 px-1.5 py-0.5 text-[9px] font-black text-[#ff70b3]">9:16</span></div>
+            <div className="max-w-32 truncate text-[10px] text-white/40">{fileName || "NEXORA Reels Studio"}</div>
           </div>
         </div>
         <button
           onClick={() => videoFileRef.current?.click()}
-          className="flex shrink-0 items-center gap-1 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-xs font-bold text-cyan-100"
+          className="flex shrink-0 items-center gap-1 rounded-lg border border-[#ff2e93]/30 bg-[#ff2e93]/10 px-2.5 py-2 text-[11px] font-bold text-pink-100"
         >
           <Upload size={14} /> Import
         </button>
+        <button onClick={saveDraft} disabled={!duration || exporting} className="ml-1 flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 text-[11px] font-bold text-white/80 disabled:opacity-30"><Save size={13} /> Save</button>
         <input
           ref={videoFileRef}
           hidden
@@ -816,7 +849,7 @@ export default function ReelsEditorWorkspace() {
       <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden p-2">
         <div
           ref={stageRef}
-          className="relative flex min-h-0 max-h-full w-auto max-w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black"
+          className="relative flex min-h-0 max-h-full w-auto max-w-full flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,.65)]"
           style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 48dvh)" }}
           onPointerMove={moveCaption}
           onPointerUp={() => { draggingCaptionRef.current = false; }}
@@ -834,6 +867,7 @@ export default function ReelsEditorWorkspace() {
             onPause={() => { setPlaying(false); stopTrackAudio(); }}
             onClick={() => void togglePlay()}
           />
+          {safeZone && <div className="pointer-events-none absolute inset-[10%] z-10 border border-dashed border-white/40"><span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold tracking-[.18em] text-white/60">SAFE ZONE</span></div>}
           {caption && (
             <div
               onPointerDown={(event) => {
@@ -874,7 +908,7 @@ export default function ReelsEditorWorkspace() {
           <button
             onClick={() => void togglePlay()}
             disabled={!duration || exporting}
-            className="grid h-10 w-10 place-items-center rounded-full bg-cyan-300 text-slate-950 disabled:opacity-30"
+            className="grid h-10 w-10 place-items-center rounded-full bg-[#ff2e93] text-white disabled:opacity-30"
             aria-label={playing ? "Pause video" : "Play video"}
           >
             {playing ? <Pause size={18} /> : <Play size={18} />}
@@ -890,6 +924,7 @@ export default function ReelsEditorWorkspace() {
           >
             {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
           </button>
+          <button onClick={() => setSafeZone((value) => !value)} disabled={!duration} className={"rounded-lg border px-2.5 py-2 text-[10px] font-bold " + (safeZone ? "border-[#ff2e93]/50 bg-[#ff2e93]/15 text-pink-200" : "border-white/10 text-white/60")}>Safe Zone</button>
           <input
             aria-label="Video volume"
             type="range"
@@ -898,15 +933,16 @@ export default function ReelsEditorWorkspace() {
             step=".01"
             value={volume}
             onChange={(event) => setVolume(Number(event.target.value))}
-            className="w-24 accent-cyan-300"
+            className="w-20 accent-[#ff2e93]"
           />
         </div>
       </section>
 
       <section
         className="shrink-0 overflow-y-auto border-t border-white/10 bg-[#101522] p-3 pb-[max(12px,env(safe-area-inset-bottom))]"
-        style={{ maxHeight: "53dvh" }}
+        style={{ maxHeight: "34dvh" }}
       >
+        <div hidden={activeTab !== "trim"}>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1 text-xs font-bold text-white/70">
             <Scissors size={14} /> TRIM · {formatTime(start)} — {formatTime(end)}
@@ -979,6 +1015,8 @@ export default function ReelsEditorWorkspace() {
           </button>
         </div>
 
+        </div>
+        <div hidden={activeTab !== "adjust"}>
         <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1 text-[10px] font-bold tracking-wide text-cyan-100">
@@ -1198,6 +1236,8 @@ export default function ReelsEditorWorkspace() {
           </div>
         </details>
 
+        </div>
+        <div hidden={activeTab !== "caption"}>
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2">
           <input
             value={caption}
@@ -1233,6 +1273,16 @@ export default function ReelsEditorWorkspace() {
           <span className="w-7 text-right text-[10px]">{fontSize}</span>
         </div>
 
+        </div>
+        <div hidden={activeTab !== "speed"} className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3">
+          <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">PLAYBACK SPEED</div>
+          <div className="flex flex-wrap gap-2">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-lg border px-3 py-2 text-xs font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
+          <p className="mt-2 text-[9px] text-white/40">Speed follows through to the preview, audio layers and export.</p>
+        </div>
+        <div hidden={activeTab !== "kit"} className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3">
+          <div className="mb-2 text-[10px] font-bold tracking-wider text-white/55">QUICK LOOKS</div>
+          <div className="flex flex-wrap gap-2">{(["clean", "editorial", "punchy"] as const).map((kit) => <button key={kit} onClick={() => applyKit(kit)} className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-white/75">{kit}</button>)}</div>
+        </div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <span className="min-w-0 truncate text-[10px] text-white/40" aria-live="polite">
             {exporting ? "Rendering " + Math.round(exportPct) + "%" : notice}
@@ -1276,6 +1326,11 @@ export default function ReelsEditorWorkspace() {
         )}
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
       </section>
+      <nav aria-label="Reels editing tools" className="grid h-[58px] shrink-0 grid-cols-5 border-t border-white/10 bg-[#0b0b0f] pb-[env(safe-area-inset-bottom)]">
+        {([
+          ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["kit", "📦", "Kit"],
+        ] as const).map(([id, icon, label]) => <button key={id} onClick={() => setActiveTab(id)} aria-pressed={activeTab === id} className={"flex flex-col items-center justify-center gap-1 text-[10px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-base leading-none">{icon}</span>{label}</button>)}
+      </nav>
     </main>
   );
 }
