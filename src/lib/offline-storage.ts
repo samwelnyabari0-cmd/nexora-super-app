@@ -275,7 +275,12 @@ async function saveCommuteMediaInternal(
   const nextCount = existing.length + (existingItem ? 0 : 1);
   if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
   const replaceBytes = (existingItem?.sizeBytes ?? 0) + (existingItem?.thumbnailSizeBytes ?? 0);
-  const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes));
+  const downloadJobs = await listResumableDownloadJobs();
+  const currentJob = downloadJobs.find((job) => job.id === input.id);
+  const otherReservedBytes = downloadJobs
+    .filter((job) => job.id !== input.id)
+    .reduce((total, job) => total + job.bytesDownloaded, 0);
+  const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes + otherReservedBytes));
   let thumbnailBlob: Blob | null = null;
   if (input.thumbnailUrl) {
     try {
@@ -288,7 +293,10 @@ async function saveCommuteMediaInternal(
       // A thumbnail is optional; the media itself can still be saved.
     }
   }
-  const maxMediaBytes = Math.min(MAX_COMMUTE_ITEM_BYTES, Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)));
+  const maxMediaBytes = Math.min(
+    MAX_COMMUTE_ITEM_BYTES,
+    (currentJob?.bytesDownloaded ?? 0) + Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)),
+  );
   if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
   const { blob: mediaBlob, sha256: mediaSha256 } = await downloadResumableBlob(
     input.id,
