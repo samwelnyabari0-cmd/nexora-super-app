@@ -8,7 +8,9 @@ const warmedImages = new Set<string>();
 const warmedVideos = new Map<string, HTMLVideoElement>();
 const MAX_WARM_VIDEOS = 1;
 const MAX_WARM_IMAGES = 160;
-const MAX_DISK_POSTERS = 200;
+const MAX_DISK_POSTERS = 500;
+const MAX_DISK_POSTER_BYTES = 80 * 1024 * 1024;
+const MAX_SINGLE_POSTER_BYTES = 8 * 1024 * 1024;
 export function shouldSkipBackgroundMediaPrefetch() {
   if (typeof navigator === "undefined") return false;
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string; type?: string } }).connection;
@@ -32,6 +34,27 @@ function cacheRequest(key: string): Request {
   return new Request(new URL(`/__nexora_media_cache__/${safe}`, window.location.origin));
 }
 
+async function trimPosterCache(cache: Cache, protectedRequest?: Request) {
+  const entries = await Promise.all((await cache.keys()).map(async (request) => {
+    const response = await cache.match(request);
+    if (!response) return { request, size: 0, lastAccess: 0 };
+    const size = Number(response.headers.get("content-length") || 0) || (await response.clone().blob()).size;
+    return { request, size, lastAccess: Number(response.headers.get("x-nexora-cached-at") || 0) };
+  }));
+  let totalBytes = entries.reduce((sum, entry) => sum + entry.size, 0);
+  let remaining = entries.length;
+  const oldestFirst = entries
+    .filter((entry) => !protectedRequest || entry.request.url !== protectedRequest.url)
+    .sort((a, b) => a.lastAccess - b.lastAccess);
+  while ((remaining > MAX_DISK_POSTERS || totalBytes > MAX_DISK_POSTER_BYTES) && oldestFirst.length) {
+    const oldest = oldestFirst.shift()!;
+    if (await cache.delete(oldest.request)) {
+      remaining -= 1;
+      totalBytes -= oldest.size;
+    }
+  }
+}
+
 async function loadCachedPoster(src: string, key: string, allowNetwork = true): Promise<string | null> {
   if (typeof window === "undefined") return null;
   const inMemory = memory.get(key);
@@ -46,20 +69,37 @@ async function loadCachedPoster(src: string, key: string, allowNetwork = true): 
     const request = cacheRequest(key);
     const cached = await cache.match(request);
     if (cached) {
-      const objectUrl = URL.createObjectURL(await cached.blob());
+      const blob = await cached.blob();
+      // Touch the entry so eviction is least-recently-used, not first-in.
+      await cache.put(request, new Response(blob.slice(), {
+        headers: {
+          "Content-Type": blob.type || "image/jpeg",
+          "Content-Length": String(blob.size),
+          "X-Nexora-Cached-At": String(Date.now()),
+        },
+      }));
+      const objectUrl = URL.createObjectURL(blob);
       remember(key, objectUrl);
       return objectUrl;
     }
     if (!src || !allowNetwork) return null;
     const response = await fetch(src, { mode: "cors", credentials: "omit" });
     if (!response.ok || !response.type.match(/cors|basic|default/)) return null;
-    await cache.put(request, response.clone());
-    const diskEntries = await cache.keys();
-    while (diskEntries.length > MAX_DISK_POSTERS) {
-      const oldest = diskEntries.shift();
-      if (oldest) await cache.delete(oldest);
+    const blob = await response.blob();
+    if (!blob.type.startsWith("image/")) return null;
+    // Oversized posters remain viewable in-session but do not consume the
+    // persistent offline cache budget.
+    if (blob.size <= MAX_SINGLE_POSTER_BYTES) {
+      await cache.put(request, new Response(blob.slice(), {
+        headers: {
+          "Content-Type": blob.type || "image/jpeg",
+          "Content-Length": String(blob.size),
+          "X-Nexora-Cached-At": String(Date.now()),
+        },
+      }));
+      await trimPosterCache(cache, request);
     }
-    const objectUrl = URL.createObjectURL(await response.blob());
+    const objectUrl = URL.createObjectURL(blob);
     remember(key, objectUrl);
     return objectUrl;
   } catch {
