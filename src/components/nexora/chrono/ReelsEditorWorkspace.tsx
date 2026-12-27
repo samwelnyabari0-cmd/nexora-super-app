@@ -970,7 +970,7 @@ export default function ReelsEditorWorkspace() {
 
   return (
     <main className="flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-[#080a12] text-white">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#121216] px-2.5">
+      <header className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#121216] px-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <button onClick={() => navigate({ to: "/chrono" })} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" aria-label="Back to photo editor"><ArrowLeft size={18} /></button>
           <b className="whitespace-nowrap text-[13px] font-extrabold">Edits Lite</b>
@@ -993,7 +993,7 @@ export default function ReelsEditorWorkspace() {
         <div
           ref={stageRef}
           className="relative flex min-h-0 max-h-full w-auto max-w-full flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,.65)]"
-          style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 42dvh)" }}
+          style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 52dvh)" }}
           onPointerMove={moveCaption}
           onPointerUp={() => { draggingCaptionRef.current = false; }}
           onPointerCancel={() => { draggingCaptionRef.current = false; }}
@@ -1047,7 +1047,7 @@ export default function ReelsEditorWorkspace() {
           )}
         </div>
 
-        <div className="flex h-9 w-full shrink-0 items-center gap-1.5 px-1">
+        <div className="flex h-8 w-full shrink-0 items-center gap-1 px-1">
           <button onClick={() => void togglePlay()} disabled={!duration || exporting} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#ff2e93] text-white disabled:opacity-30" aria-label={playing ? "Pause video" : "Play video"}>
             {playing ? <Pause size={16} /> : <Play size={16} />}
           </button>
@@ -1060,7 +1060,7 @@ export default function ReelsEditorWorkspace() {
         </div>
       </section>
 
-      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(112px,18dvh,148px)]" : activeTab === "clips" ? "h-[clamp(168px,30dvh,236px)]" : "h-[clamp(148px,27dvh,208px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-2 py-1.5 transition-[height] duration-200"}>
+      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(88px,14dvh,112px)]" : activeTab === "clips" ? "h-[clamp(132px,22dvh,176px)]" : "h-[clamp(116px,20dvh,156px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1.5 py-1 transition-[height] duration-200"}>
         <div hidden={activeTab !== "clips"} className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
           <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
@@ -1075,7 +1075,7 @@ export default function ReelsEditorWorkspace() {
           </div>
           <div className="flex min-h-0 gap-1.5 overflow-x-auto overflow-y-hidden">
             {timelineClips.length ? timelineClips.map((clip, index) => (
-              <button key={clip.id} onClick={() => selectTimelineClip(clip.id)} aria-pressed={selectedClipId === clip.id} className={"flex h-10 min-w-[112px] max-w-[160px] shrink-0 flex-col justify-center rounded-md border px-2 text-left " + (selectedClipId === clip.id ? "border-cyan-300/60 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-black/20 text-white/65")}>
+              <button key={clip.id} onClick={() => selectTimelineClip(clip.id)} aria-pressed={selectedClipId === clip.id} className={"flex h-8 min-w-[96px] max-w-[140px] shrink-0 flex-col justify-center rounded-md border px-2 text-left " + (selectedClipId === clip.id ? "border-cyan-300/60 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-black/20 text-white/65")}>
                 <span className="truncate text-[9px] font-bold">{index + 1}. {clip.name}</span>
                 <span className="text-[8px] tabular-nums opacity-60">{formatTime(clip.end - clip.start)}</span>
               </button>
@@ -1378,10 +1378,10 @@ export default function ReelsEditorWorkspace() {
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
       </section>
-      <nav aria-label="Reels editing tools" className="flex h-[52px] shrink-0 items-stretch gap-1 overflow-x-auto border-t border-white/10 bg-[#0b0b0f] px-1 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label="Reels editing tools" className="flex h-[44px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t border-white/10 bg-[#0b0b0f] px-0.5 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
           ["clips", "🎞️", "Clips"], ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["kit", "📦", "Kit"],
-        ] as const).map(([id, icon, label]) => <button key={id} onClick={() => { setActiveTab(id); setPanelExpanded(true); }} aria-pressed={activeTab === id} className={"flex min-w-[68px] shrink-0 flex-col items-center justify-center gap-1 text-[10px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-base leading-none">{icon}</span>{label}</button>)}
+        ] as const).map(([id, icon, label]) => <button key={id} onClick={() => { setActiveTab(id); setPanelExpanded(true); }} aria-pressed={activeTab === id} className={"flex min-w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 text-[9px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-sm leading-none">{icon}</span>{label}</button>)}
       </nav>
     </main>
   );
