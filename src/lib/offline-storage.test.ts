@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds, isCommuteMediaMimeCompatible } from "./offline-storage";
+import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds, isCommuteMediaMimeCompatible, getEvictableCommuteItems, type CommuteMediaItem } from "./offline-storage";
 import { isLikelyNetworkFailure } from "./offline-messages";
 
 describe("NEXORA offline helpers", () => {
@@ -21,6 +21,15 @@ describe("NEXORA offline helpers", () => {
     expect(isCommuteMediaMimeCompatible("video", "application/octet-stream")).toBe(true);
     expect(isCommuteMediaMimeCompatible("image", "video/mp4")).toBe(false);
     expect(isCommuteMediaMimeCompatible("document", "application/pdf")).toBe(true);
+  });
+
+  it("never includes pinned media in automatic cleanup candidates", () => {
+    const items = [
+      { id: "saved-1", pinnedAt: undefined },
+      { id: "saved-2", pinnedAt: 123 },
+      { id: "saved-3", pinnedAt: undefined },
+    ] as CommuteMediaItem[];
+    expect(getEvictableCommuteItems(items).map((item) => item.id)).toEqual(["saved-1", "saved-3"]);
   });
 
   it("uses bounded exponential retry delays for durable actions", () => {
