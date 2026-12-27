@@ -2,9 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { NexoraMark } from "@/components/nexora/NexoraMark";
 import {
-  Bell, Clapperboard, Compass, Home, LayoutGrid, MessageCircle, PlusSquare,
-  Radio, UserRound, Video, MapPin, Settings, BarChart3, GraduationCap, Bookmark,
-  Sparkles, Wallet, Phone, Users, PlayCircle, Server, CircleHelp, ArrowLeft,
+  Bell, Radio, LayoutGrid, ArrowLeft, Sparkles, MapPin, PlayCircle, Wallet,
+  Phone, Users, Server, BarChart3, GraduationCap, Bookmark, Settings, CircleHelp,
 } from "lucide-react";
 
 export type ProfileCommandTab = "grid" | "insights" | "network" | "saved" | "settings";
@@ -123,21 +122,6 @@ export function ProfileCommandHub({
       </main>
       </div>
 
-      <nav aria-label="Primary navigation" className="z-30 grid h-[68px] shrink-0 grid-cols-7 items-center border-t border-white/[0.07] bg-[rgba(12,9,24,.96)] px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
-        {([
-          { to: "/", label: "Home", Icon: Home },
-          { to: "/explore", label: "Explore", Icon: Compass },
-          { to: "/reels", label: "Reels", Icon: Clapperboard },
-          { to: "/create", label: "Create", Icon: PlusSquare },
-          { to: "/videos", label: "Videos", Icon: Video },
-          { to: "/messages", label: "Messages", Icon: MessageCircle },
-          { to: "/profile", label: "Profile", Icon: UserRound },
-        ] as const).map(({ to, label, Icon }) => <Link key={to} to={to as never} aria-current={to === "/profile" ? "page" : undefined}
-          className={`flex min-w-0 flex-col items-center justify-center gap-1 text-[9px] font-semibold ${to === "/profile" ? "text-teal-300" : "text-slate-400"}`}>
-          <Icon className={`h-4 w-4 ${to === "/create" ? "h-7 w-7 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-1.5 text-white shadow-[0_0_16px_rgba(139,92,246,.5)]" : ""}`} />
-          {label}
-        </Link>)}
-      </nav>
     </div>
   );
 }

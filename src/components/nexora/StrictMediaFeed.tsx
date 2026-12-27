@@ -108,7 +108,27 @@ export function useStrictMediaItems(
     }
     setLoading(true);
     setError("");
+    const snapshotKey = userId ? `profile-feed:${userId}:${contentType}` : `public-feed:${contentType}`;
+    let hasOfflineSnapshot = false;
     void (async () => {
+      // Hydrate the last successful feed immediately. Profile snapshots are
+      // account-scoped so another signed-in user on this device cannot see them.
+      try {
+        const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
+        if (active && cachedRows?.length) {
+          hasOfflineSnapshot = true;
+          setItems(cachedRows.map((row) => ({
+            ...row,
+            mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
+            thumbnailSrc: row.thumbnailSrc || ((row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
+            poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" as const : "missing" as const,
+          })));
+          setLoading(false);
+        }
+      } catch {
+        // IndexedDB may be unavailable; the network request can still succeed.
+      }
+      if (!active) return;
       let data: any[] | null = null;
       let queryError: any = null;
 
@@ -158,11 +178,9 @@ export function useStrictMediaItems(
         data = [...merged.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 48);
       }
       if (!active) return;
-      if (queryError && !userId) {
-        // Only public feeds are persisted here. Account-specific/profile data
-        // is deliberately excluded from shared-device offline snapshots.
+      if (queryError && !hasOfflineSnapshot) {
         try {
-          const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(`public-feed:${contentType}`);
+          const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
           if (cachedRows?.length) {
             data = cachedRows;
             queryError = null;
@@ -172,14 +190,13 @@ export function useStrictMediaItems(
         }
       }
       if (queryError) {
-        setError("This feed is temporarily unavailable.");
-        setItems([]);
+        if (!hasOfflineSnapshot) setError("This feed is temporarily unavailable. Open it online once to save it for offline viewing.");
         setLoading(false);
         return;
       }
-      // Refresh the local public-feed snapshot whenever the server responds.
-      if (!userId && Array.isArray(data)) {
-        void saveOfflineSnapshot(`public-feed:${contentType}`, data).catch(() => undefined);
+      // Persist public feeds and account-scoped profile grids independently.
+      if (Array.isArray(data)) {
+        void saveOfflineSnapshot(snapshotKey, data).catch(() => undefined);
       }
       // Render database rows immediately. Resolve thumbnails in small batches;
       // fetch full-resolution media only when a viewer actually opens an item.
@@ -217,14 +234,14 @@ export function useStrictMediaItems(
       }
     })().catch(async () => {
       if (!active) return;
-      if (!userId) {
+      if (!hasOfflineSnapshot) {
         try {
-          const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(`public-feed:${contentType}`);
+          const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
           if (active && cachedRows?.length) {
             setItems(cachedRows.map((row) => ({
               ...row,
-              mediaSrc: undefined,
-              thumbnailSrc: undefined,
+              mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
+              thumbnailSrc: row.thumbnailSrc || ((row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
               poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" : "missing",
             })));
             setError("");
@@ -236,7 +253,7 @@ export function useStrictMediaItems(
         }
       }
       if (active) {
-        setError("This feed is temporarily unavailable.");
+        if (!hasOfflineSnapshot) setError("This feed is temporarily unavailable. Open it online once to save it for offline viewing.");
         setLoading(false);
       }
     });
