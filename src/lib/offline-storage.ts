@@ -616,7 +616,7 @@ export function getEvictableCommuteItems(items: CommuteMediaItem[]): CommuteMedi
   return items.filter((item) => !item.pinnedAt);
 }
 
-export async function setCommuteMediaPinned(id: string, pinned: boolean): Promise<void> {
+async function setCommuteMediaPinnedInternal(id: string, pinned: boolean): Promise<void> {
   const db = await openOfflineDB();
   try {
     const tx = db.transaction("commute_pack", "readwrite");
@@ -635,13 +635,21 @@ export async function setCommuteMediaPinned(id: string, pinned: boolean): Promis
   if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-pack-updated"));
 }
 
-export async function clearUnpinnedCommuteMedia(): Promise<number> {
+export function setCommuteMediaPinned(id: string, pinned: boolean): Promise<void> {
+  return withCommutePackWriteLock(() => setCommuteMediaPinnedInternal(id, pinned));
+}
+
+async function clearUnpinnedCommuteMediaInternal(): Promise<number> {
   const evictable = getEvictableCommuteItems(await listCommutePack());
-  for (const item of evictable) await removeCommuteMedia(item.id);
+  for (const item of evictable) await removeCommuteMediaInternal(item.id);
   return evictable.length;
 }
 
-export async function removeCommuteMedia(id: string): Promise<void> {
+export function clearUnpinnedCommuteMedia(): Promise<number> {
+  return withCommutePackWriteLock(clearUnpinnedCommuteMediaInternal);
+}
+
+async function removeCommuteMediaInternal(id: string): Promise<void> {
   const item = (await listCommutePack()).find((entry) => entry.id === id);
   const db = await openOfflineDB();
   try {
@@ -664,7 +672,11 @@ export async function removeCommuteMedia(id: string): Promise<void> {
   }
 }
 
-export async function clearCommutePack(): Promise<void> {
+export function removeCommuteMedia(id: string): Promise<void> {
+  return withCommutePackWriteLock(() => removeCommuteMediaInternal(id));
+}
+
+async function clearCommutePackInternal(): Promise<void> {
   const db = await openOfflineDB();
   try {
     const transaction = db.transaction("commute_pack", "readwrite");
@@ -678,6 +690,10 @@ export async function clearCommutePack(): Promise<void> {
     db.close();
   }
   if ("caches" in window) await caches.delete(COMMUTE_CACHE);
+}
+
+export function clearCommutePack(): Promise<void> {
+  return withCommutePackWriteLock(clearCommutePackInternal);
 }
 
 export function formatOfflineBytes(bytes: number): string {
