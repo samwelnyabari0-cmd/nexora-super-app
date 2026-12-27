@@ -1,10 +1,12 @@
 import { validateOfflineActionBlobs } from "./offline-attachment-validation";
+import { resolvePostMediaAsset } from "./post-media-resolver";
 import {
   cancelResumableDownload,
   downloadResumableBlob,
   finishResumableDownload,
   getResumableDownloadJob,
   listResumableDownloadJobs,
+  isAutoResumeEligible,
   pauseResumableDownload,
   type ResumableDownloadJob,
 } from "./resumable-downloads";
@@ -26,6 +28,10 @@ export type CommuteMediaItem = {
   title: string;
   mediaUrl: string;
   thumbnailUrl?: string | null;
+  mediaStorageProvider?: "supabase" | "r2" | null;
+  mediaStorageKey?: string | null;
+  thumbnailStorageProvider?: "supabase" | "r2" | null;
+  thumbnailStorageKey?: string | null;
   mediaType: "video" | "audio" | "image" | "document";
   contentType: "reel" | "video" | "lesson";
   savedAt: number;
@@ -283,6 +289,17 @@ async function saveCommuteMediaInternal(
     .reduce((total, job) => total + job.bytesDownloaded, 0);
   const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes + otherReservedBytes + currentReservedBytes));
   let thumbnailBlob: Blob | null = null;
+  if (input.thumbnailStorageProvider || input.thumbnailStorageKey) {
+    const freshThumbnailUrl = await resolvePostMediaAsset({
+      postId: input.id,
+      asset: "thumbnail",
+      value: input.thumbnailUrl ?? null,
+      provider: input.thumbnailStorageProvider,
+      storageKey: input.thumbnailStorageKey ?? null,
+      expiresIn: 3600,
+    });
+    if (freshThumbnailUrl) input = { ...input, thumbnailUrl: freshThumbnailUrl };
+  }
   if (input.thumbnailUrl) {
     try {
       const response = await fetch(input.thumbnailUrl, { mode: "cors", credentials: "omit" });
@@ -299,12 +316,36 @@ async function saveCommuteMediaInternal(
     (currentJob?.bytesDownloaded ?? 0) + Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)),
   );
   if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
-  const { blob: mediaBlob, sha256: mediaSha256 } = await downloadResumableBlob(
-    input.id,
-    input.mediaUrl,
-    input as unknown as Record<string, unknown>,
-    maxMediaBytes,
-  );
+  const resourceIdentity = input.mediaStorageKey
+    ? (input.mediaStorageProvider || "storage") + ":" + input.mediaStorageKey + ":media"
+    : input.mediaStorageProvider
+      ? input.mediaStorageProvider + ":" + input.id + ":media"
+      : input.mediaUrl;
+  const downloadMetadata = { ...input, resourceIdentity } as unknown as Record<string, unknown>;
+  let download: Awaited<ReturnType<typeof downloadResumableBlob>>;
+  try {
+    download = await downloadResumableBlob(input.id, input.mediaUrl, downloadMetadata, maxMediaBytes);
+  } catch (reason) {
+    const expired = reason instanceof Error && /expired|no longer available/i.test(reason.message);
+    if (!expired || (!input.mediaStorageProvider && !input.mediaStorageKey)) throw reason;
+    const freshUrl = await resolvePostMediaAsset({
+      postId: input.id,
+      asset: "media",
+      value: input.mediaUrl,
+      provider: input.mediaStorageProvider,
+      storageKey: input.mediaStorageKey ?? null,
+      expiresIn: 3600,
+    });
+    if (!freshUrl || freshUrl === input.mediaUrl) throw reason;
+    input = { ...input, mediaUrl: freshUrl };
+    download = await downloadResumableBlob(
+      input.id,
+      input.mediaUrl,
+      { ...input, resourceIdentity } as unknown as Record<string, unknown>,
+      maxMediaBytes,
+    );
+  }
+  const { blob: mediaBlob, sha256: mediaSha256 } = download;
   if (!mediaBlob.size) throw new Error("The downloaded media file is empty.");
   if (mediaBlob.size > MAX_COMMUTE_ITEM_BYTES) {
     throw new Error("This file is larger than the 60 MB offline item limit.");
@@ -430,8 +471,58 @@ export async function cancelCommuteDownload(id: string): Promise<void> {
 export async function resumeCommuteDownload(id: string): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   const job = await getResumableDownloadJob(id);
   if (!job) throw new Error("This download is no longer in the queue.");
-  const input = job.metadata as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
+  const storedInput = { ...job.metadata };
+  delete storedInput.resourceIdentity;
+  let input = storedInput as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
+  if (input.mediaStorageProvider || input.mediaStorageKey) {
+    const freshUrl = await resolvePostMediaAsset({
+      postId: input.id,
+      asset: "media",
+      value: input.mediaUrl,
+      provider: input.mediaStorageProvider,
+      storageKey: input.mediaStorageKey,
+      expiresIn: 3600,
+    });
+    if (freshUrl) input = { ...input, mediaUrl: freshUrl };
+  }
   return saveCommuteMedia(input);
+}
+
+export async function pauseOfflineCommuteDownloads(): Promise<void> {
+  try {
+    const jobs = await listResumableDownloadJobs();
+    for (const job of jobs) {
+      if (job.status === "downloading" && isResumableDownloadActive(job.id)) {
+        await pauseResumableDownload(job.id, "offline");
+      }
+    }
+  } catch (error) {
+    console.warn("NEXORA could not persist download pauses while going offline:", error);
+  }
+}
+
+let interruptedResumePromise: Promise<void> | null = null;
+
+export async function resumeInterruptedCommuteDownloads(): Promise<void> {
+  if (typeof navigator === "undefined" || !navigator.onLine || interruptedResumePromise) return;
+  const task = (async () => {
+    try {
+      const jobs = await listResumableDownloadJobs();
+      for (const job of jobs) {
+        if (!isAutoResumeEligible(job)) continue;
+        if (!navigator.onLine) break;
+        await resumeCommuteDownload(job.id).catch(() => undefined);
+      }
+    } catch (error) {
+      console.warn("NEXORA could not recover interrupted downloads yet:", error);
+    }
+  })();
+  interruptedResumePromise = task;
+  try {
+    await task;
+  } finally {
+    if (interruptedResumePromise === task) interruptedResumePromise = null;
+  }
 }
 
 export async function listCommutePack(): Promise<CommuteMediaItem[]> {
