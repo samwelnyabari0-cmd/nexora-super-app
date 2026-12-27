@@ -1048,7 +1048,7 @@ export default function ReelsEditorWorkspace() {
       <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden p-1.5">
         <div
           ref={stageRef}
-          className="relative flex min-h-0 max-h-full w-auto max-w-full flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,.65)]"
+          className="relative flex min-h-0 max-h-full w-auto max-w-full flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,.65)] transition-[width,height,transform] duration-200 ease-out"
           style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 52dvh)" }}
           onPointerMove={moveCaption}
           onPointerUp={() => { draggingCaptionRef.current = false; }}
@@ -1117,7 +1117,7 @@ export default function ReelsEditorWorkspace() {
         </div>
       </section>
 
-      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(88px,14dvh,112px)]" : activeTab === "clips" ? "h-[clamp(132px,22dvh,176px)]" : "h-[clamp(116px,20dvh,156px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1.5 py-1 transition-[height] duration-200"}>
+      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(150px,28dvh,220px)]" : activeTab === "clips" ? "h-[clamp(176px,30dvh,240px)]" : "h-[clamp(190px,34dvh,260px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1.5 py-1 transition-[height] duration-200 ease-out"}>
         <div hidden={activeTab !== "clips"} className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
           <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
