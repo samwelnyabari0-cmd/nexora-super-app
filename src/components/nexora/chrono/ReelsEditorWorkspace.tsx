@@ -1034,7 +1034,7 @@ export default function ReelsEditorWorkspace() {
       : ratio.replace(":", " / ");
 
   return (
-    <main className="flex h-[calc(100dvh-108px-env(safe-area-inset-bottom,0px))] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#080a12] text-white md:h-[calc(100dvh-44px)]">
+    <main className="flex h-[calc(100dvh-108px-env(safe-area-inset-bottom,0px))] min-h-0 w-full flex-col overflow-hidden overscroll-none bg-[#080a12] pb-11 text-white md:h-[calc(100dvh-44px)] md:pb-0">
       <header className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#121216] px-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <button onClick={() => navigate({ to: "/chrono" })} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" aria-label="Back to photo editor"><ArrowLeft size={18} /></button>
