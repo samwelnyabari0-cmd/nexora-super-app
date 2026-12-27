@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canResumeDownload, parseContentRange } from "./resumable-downloads";
+import { canResumeDownload, getDownloadResourceIdentity, parseContentRange } from "./resumable-downloads";
 
 describe("resumable offline downloads", () => {
   it("parses a valid byte range and rejects malformed or impossible ranges", () => {
@@ -23,6 +23,14 @@ describe("resumable offline downloads", () => {
     expect(canResumeDownload(4096, { etag: '"media-v3"' }, { status: 206, headers })).toBe(false);
     expect(canResumeDownload(4097, { etag: '"media-v4"' }, { status: 206, headers })).toBe(false);
     expect(canResumeDownload(4096, { etag: '"media-v4"' }, { status: 200, headers })).toBe(false);
+  });
+
+  it("keeps the same resource identity when a signed URL rotates", () => {
+    const metadata = { resourceIdentity: "r2:post-123" };
+    expect(getDownloadResourceIdentity("https://cdn.example/old?sig=old", metadata))
+      .toBe(getDownloadResourceIdentity("https://cdn.example/new?sig=new", metadata));
+    expect(getDownloadResourceIdentity("https://cdn.example/file?sig=one", {}))
+      .not.toBe(getDownloadResourceIdentity("https://cdn.example/file?sig=two", {}));
   });
 
   it("supports Last-Modified validation when no ETag is available", () => {
