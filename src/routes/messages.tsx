@@ -2091,7 +2091,7 @@ if (recipient === user.id) {
           <Button type="button" variant="outline" size="icon" aria-label="Start voice call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted" || dmBlockStatus !== "none"} onClick={() => void startDirectCall("audio")}>
             <Phone className="h-4 w-4" />
           </Button>
-          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted"} onClick={() => void startDirectCall("video")}>
+          <Button type="button" variant="outline" size="icon" aria-label="Start video call" disabled={!user?.id || !recipient || startingCall || dmConversationStatus !== "accepted" || dmBlockStatus !== "none"} onClick={() => void startDirectCall("video")}>
             <Video className="h-4 w-4" />
           </Button>
         </div>
