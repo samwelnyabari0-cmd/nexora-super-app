@@ -71,13 +71,17 @@ async function loadCachedPoster(src: string, key: string, allowNetwork = true): 
     if (cached) {
       const blob = await cached.blob();
       // Touch the entry so eviction is least-recently-used, not first-in.
-      await cache.put(request, new Response(blob.slice(), {
-        headers: {
-          "Content-Type": blob.type || "image/jpeg",
-          "Content-Length": String(blob.size),
-          "X-Nexora-Cached-At": String(Date.now()),
-        },
-      }));
+      try {
+        await cache.put(request, new Response(blob.slice(), {
+          headers: {
+            "Content-Type": blob.type || "image/jpeg",
+            "Content-Length": String(blob.size),
+            "X-Nexora-Cached-At": String(Date.now()),
+          },
+        }));
+      } catch {
+        // A full device cache must never prevent an already-saved poster from displaying.
+      }
       const objectUrl = URL.createObjectURL(blob);
       remember(key, objectUrl);
       return objectUrl;
