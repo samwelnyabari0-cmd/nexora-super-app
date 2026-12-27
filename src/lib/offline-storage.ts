@@ -1,4 +1,5 @@
 import { validateOfflineActionBlobs } from "./offline-attachment-validation";
+import { resolvePostMediaAsset } from "./post-media-resolver";
 import {
   cancelResumableDownload,
   downloadResumableBlob,
@@ -26,6 +27,10 @@ export type CommuteMediaItem = {
   title: string;
   mediaUrl: string;
   thumbnailUrl?: string | null;
+  mediaStorageProvider?: "supabase" | "r2" | null;
+  mediaStorageKey?: string | null;
+  thumbnailStorageProvider?: "supabase" | "r2" | null;
+  thumbnailStorageKey?: string | null;
   mediaType: "video" | "audio" | "image" | "document";
   contentType: "reel" | "video" | "lesson";
   savedAt: number;
@@ -299,12 +304,34 @@ async function saveCommuteMediaInternal(
     (currentJob?.bytesDownloaded ?? 0) + Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)),
   );
   if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
-  const { blob: mediaBlob, sha256: mediaSha256 } = await downloadResumableBlob(
-    input.id,
-    input.mediaUrl,
-    input as unknown as Record<string, unknown>,
-    maxMediaBytes,
-  );
+  const resourceIdentity = input.mediaStorageProvider && input.mediaStorageKey
+    ? input.mediaStorageProvider + ":" + input.mediaStorageKey
+    : input.mediaUrl;
+  const downloadMetadata = { ...input, resourceIdentity } as unknown as Record<string, unknown>;
+  let download: Awaited<ReturnType<typeof downloadResumableBlob>>;
+  try {
+    download = await downloadResumableBlob(input.id, input.mediaUrl, downloadMetadata, maxMediaBytes);
+  } catch (reason) {
+    const expired = reason instanceof Error && /expired|no longer available/i.test(reason.message);
+    if (!expired || (!input.mediaStorageProvider && !input.mediaStorageKey)) throw reason;
+    const freshUrl = await resolvePostMediaAsset({
+      postId: input.id,
+      asset: "media",
+      value: input.mediaUrl,
+      provider: input.mediaStorageProvider,
+      storageKey: input.mediaStorageKey,
+      expiresIn: 3600,
+    });
+    if (!freshUrl || freshUrl === input.mediaUrl) throw reason;
+    input = { ...input, mediaUrl: freshUrl };
+    download = await downloadResumableBlob(
+      input.id,
+      input.mediaUrl,
+      { ...input, resourceIdentity } as unknown as Record<string, unknown>,
+      maxMediaBytes,
+    );
+  }
+  const { blob: mediaBlob, sha256: mediaSha256 } = download;
   if (!mediaBlob.size) throw new Error("The downloaded media file is empty.");
   if (mediaBlob.size > MAX_COMMUTE_ITEM_BYTES) {
     throw new Error("This file is larger than the 60 MB offline item limit.");
@@ -430,7 +457,18 @@ export async function cancelCommuteDownload(id: string): Promise<void> {
 export async function resumeCommuteDownload(id: string): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   const job = await getResumableDownloadJob(id);
   if (!job) throw new Error("This download is no longer in the queue.");
-  const input = job.metadata as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
+  let input = job.metadata as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
+  if (input.mediaStorageProvider || input.mediaStorageKey) {
+    const freshUrl = await resolvePostMediaAsset({
+      postId: input.id,
+      asset: "media",
+      value: input.mediaUrl,
+      provider: input.mediaStorageProvider,
+      storageKey: input.mediaStorageKey,
+      expiresIn: 3600,
+    });
+    if (freshUrl) input = { ...input, mediaUrl: freshUrl };
+  }
   return saveCommuteMedia(input);
 }
 
