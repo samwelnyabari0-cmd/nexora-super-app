@@ -26,7 +26,7 @@ describe("Reels editor media helpers", () => {
   });
 
   it("keeps the audio offset and trim window aligned to the video export range", () => {
-    expect(getReelsAudioSchedule(audioTrack, 2, 9)).toMatchObject({
+    expect(getReelsAudioSchedule(audioTrack, 2, 12)).toMatchObject({
       startDelay: 3,
       bufferOffset: 1,
       duration: 5,
@@ -35,7 +35,7 @@ describe("Reels editor media helpers", () => {
       fadeOutStart: 4,
       fadeOutDuration: 1,
     });
-    expect(getReelsAudioSchedule(audioTrack, 6, 9)).toMatchObject({
+    expect(getReelsAudioSchedule(audioTrack, 6, 10)).toMatchObject({
       startDelay: 0,
       bufferOffset: 3,
       duration: 3,
