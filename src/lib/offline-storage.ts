@@ -24,6 +24,7 @@ export type CommuteMediaItem = {
   thumbnailSizeBytes: number;
   offlineUrl: string;
   offlineThumbnailUrl?: string;
+  cacheVersion?: number;
 };
 
 const DB_NAME = "nexora-offline-db";
@@ -186,13 +187,67 @@ export async function removeQueuedMessage(id: string): Promise<void> {
   }
 }
 
-function mediaCacheUrl(id: string, asset: "media" | "thumbnail"): string {
+function mediaCacheUrl(id: string, asset: "media" | "thumbnail", version = Date.now()): string {
   const safeId = encodeURIComponent(id);
-  return new URL("/__nexora_offline__/" + safeId + "/" + asset, window.location.origin).toString();
+  const url = new URL("/__nexora_offline__/" + safeId + "/" + asset, window.location.origin);
+  url.searchParams.set("v", String(version));
+  return url.toString();
 }
 
-export async function saveCommuteMedia(
-  input: Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl">,
+export function isCommuteMediaMimeCompatible(mediaType: CommuteMediaItem["mediaType"], mimeType: string): boolean {
+  const normalized = mimeType.toLowerCase().split(";")[0].trim();
+  if (!normalized || normalized === "application/octet-stream") return true;
+  const expectedPrefix = mediaType === "video" ? "video/"
+    : mediaType === "audio" ? "audio/"
+      : mediaType === "image" ? "image/" : "";
+  return !expectedPrefix || normalized.startsWith(expectedPrefix);
+}
+
+const activeCommuteSaves = new Map<string, Promise<{ item: CommuteMediaItem; totalBytes: number }>>();
+
+export type CommutePackUsage = {
+  packBytes: number;
+  itemCount: number;
+  packLimitBytes: number;
+  itemLimit: number;
+  deviceUsageBytes: number | null;
+  deviceQuotaBytes: number | null;
+  persistent: boolean | null;
+};
+
+export async function getCommutePackUsage(): Promise<CommutePackUsage> {
+  const items = await listCommutePack();
+  const packBytes = items.reduce((sum, item) => sum + item.sizeBytes + item.thumbnailSizeBytes, 0);
+  let deviceUsageBytes: number | null = null;
+  let deviceQuotaBytes: number | null = null;
+  let persistent: boolean | null = null;
+  if (typeof navigator !== "undefined" && navigator.storage) {
+    try {
+      const estimate = await navigator.storage.estimate();
+      deviceUsageBytes = typeof estimate.usage === "number" ? estimate.usage : null;
+      deviceQuotaBytes = typeof estimate.quota === "number" ? estimate.quota : null;
+    } catch {
+      // Storage estimates are advisory and must not block offline playback or downloads.
+    }
+    try {
+      if (navigator.storage.persisted) persistent = await navigator.storage.persisted();
+    } catch {
+      // Persistence status is not supported consistently across browsers.
+    }
+  }
+  return {
+    packBytes,
+    itemCount: items.length,
+    packLimitBytes: MAX_COMMUTE_PACK_BYTES,
+    itemLimit: MAX_COMMUTE_ITEMS,
+    deviceUsageBytes,
+    deviceQuotaBytes,
+    persistent,
+  };
+}
+
+async function saveCommuteMediaInternal(
+  input: Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">,
 ): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   if (!("caches" in window) || !navigator.onLine) {
     throw new Error("Connect to the internet before saving content for offline use.");
@@ -208,9 +263,17 @@ export async function saveCommuteMedia(
   const existingBytes = existing.reduce((total, item) => total + item.sizeBytes + item.thumbnailSizeBytes, 0);
   const mediaResponse = await fetch(input.mediaUrl, { mode: "cors", credentials: "omit" });
   if (!mediaResponse.ok) throw new Error("The media file could not be downloaded. It may have expired or be private.");
+  const declaredLength = Number(mediaResponse.headers.get("content-length") || 0);
+  if (declaredLength > MAX_COMMUTE_ITEM_BYTES) {
+    throw new Error("This file is larger than the 60 MB offline item limit.");
+  }
   const mediaBlob = await mediaResponse.blob();
+  if (!mediaBlob.size) throw new Error("The downloaded media file is empty.");
   if (mediaBlob.size > MAX_COMMUTE_ITEM_BYTES) {
     throw new Error("This file is larger than the 60 MB offline item limit.");
+  }
+  if (!isCommuteMediaMimeCompatible(input.mediaType, mediaBlob.type)) {
+    throw new Error("The downloaded file type does not match this media item.");
   }
 
   let thumbnailBlob: Blob | null = null;
@@ -228,40 +291,93 @@ export async function saveCommuteMedia(
   if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
   if (nextBytes > MAX_COMMUTE_PACK_BYTES) throw new Error("This would exceed the 150 MB Commute Pack limit. Remove an item or choose a smaller file.");
 
-  const offlineUrl = mediaCacheUrl(input.id, "media");
-  const offlineThumbnailUrl = thumbnailBlob ? mediaCacheUrl(input.id, "thumbnail") : undefined;
-  await cache.put(offlineUrl, new Response(mediaBlob, {
-    headers: { "Content-Type": mediaBlob.type || "application/octet-stream" },
-  }));
-  if (offlineThumbnailUrl && thumbnailBlob) {
-    await cache.put(offlineThumbnailUrl, new Response(thumbnailBlob, {
-      headers: { "Content-Type": thumbnailBlob.type || "image/jpeg" },
-    }));
+  // Check the browser's own quota as well as the NEXORA pack budget. Estimates
+  // are advisory; the Cache API write below remains the final quota authority.
+  if (typeof navigator !== "undefined" && navigator.storage?.estimate) {
+    try {
+      const estimate = await navigator.storage.estimate();
+      if (typeof estimate.quota === "number" && typeof estimate.usage === "number") {
+        const freeBytes = Math.max(0, estimate.quota - estimate.usage);
+        const requiredBytes = mediaBlob.size + (thumbnailBlob?.size ?? 0);
+        if (freeBytes < requiredBytes) {
+          throw new Error("This device does not have enough available browser storage. Remove an offline download or free device space.");
+        }
+      }
+    } catch (reason) {
+      if (reason instanceof Error && reason.message.includes("not have enough")) throw reason;
+      // Unsupported storage estimates must not block a download.
+    }
   }
 
+  const cacheVersion = Date.now();
+  const offlineUrl = mediaCacheUrl(input.id, "media", cacheVersion);
+  const offlineThumbnailUrl = thumbnailBlob ? mediaCacheUrl(input.id, "thumbnail", cacheVersion) : undefined;
   const item: CommuteMediaItem = {
     ...input,
-    savedAt: Date.now(),
+    savedAt: cacheVersion,
     sizeBytes: mediaBlob.size,
     thumbnailSizeBytes: thumbnailBlob?.size ?? 0,
     offlineUrl,
     offlineThumbnailUrl,
+    cacheVersion,
   };
 
-  const db = await openOfflineDB();
+  // Write to versioned cache keys first, then atomically switch the IndexedDB
+  // manifest. If either write or the manifest commit fails, retain the old
+  // download and remove only the new cache entries.
+  let mediaWritten = false;
+  let thumbnailWritten = false;
   try {
-    const transaction = db.transaction("commute_pack", "readwrite");
-    transaction.objectStore("commute_pack").put(item);
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error);
-      transaction.onabort = () => reject(transaction.error ?? new Error("Could not save this item."));
-    });
-  } finally {
-    db.close();
+    await cache.put(offlineUrl, new Response(mediaBlob, {
+      headers: { "Content-Type": mediaBlob.type || "application/octet-stream" },
+    }));
+    mediaWritten = true;
+    if (offlineThumbnailUrl && thumbnailBlob) {
+      await cache.put(offlineThumbnailUrl, new Response(thumbnailBlob, {
+        headers: { "Content-Type": thumbnailBlob.type || "image/jpeg" },
+      }));
+      thumbnailWritten = true;
+    }
+
+    const db = await openOfflineDB();
+    try {
+      const transaction = db.transaction("commute_pack", "readwrite");
+      transaction.objectStore("commute_pack").put(item);
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => reject(transaction.error);
+        transaction.onabort = () => reject(transaction.error ?? new Error("Could not save this item."));
+      });
+    } finally {
+      db.close();
+    }
+  } catch (reason) {
+    if (mediaWritten) await cache.delete(offlineUrl).catch(() => false);
+    if (thumbnailWritten && offlineThumbnailUrl) await cache.delete(offlineThumbnailUrl).catch(() => false);
+    throw reason;
   }
 
+  // The new manifest is now durable. Only now release the replaced version.
+  if (existingItem?.offlineUrl && existingItem.offlineUrl !== offlineUrl) {
+    await cache.delete(existingItem.offlineUrl).catch(() => false);
+  }
+  if (existingItem?.offlineThumbnailUrl && existingItem.offlineThumbnailUrl !== offlineThumbnailUrl) {
+    await cache.delete(existingItem.offlineThumbnailUrl).catch(() => false);
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-pack-updated"));
   return { item, totalBytes: nextBytes };
+}
+
+export function saveCommuteMedia(
+  input: Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">,
+): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
+  const existing = activeCommuteSaves.get(input.id);
+  if (existing) return existing;
+  const task = saveCommuteMediaInternal(input).finally(() => {
+    if (activeCommuteSaves.get(input.id) === task) activeCommuteSaves.delete(input.id);
+  });
+  activeCommuteSaves.set(input.id, task);
+  return task;
 }
 
 export async function listCommutePack(): Promise<CommuteMediaItem[]> {
@@ -277,11 +393,6 @@ export async function listCommutePack(): Promise<CommuteMediaItem[]> {
 
 export async function removeCommuteMedia(id: string): Promise<void> {
   const item = (await listCommutePack()).find((entry) => entry.id === id);
-  if (item && "caches" in window) {
-    const cache = await caches.open(COMMUTE_CACHE);
-    await cache.delete(item.offlineUrl);
-    if (item.offlineThumbnailUrl) await cache.delete(item.offlineThumbnailUrl);
-  }
   const db = await openOfflineDB();
   try {
     const transaction = db.transaction("commute_pack", "readwrite");
@@ -294,10 +405,16 @@ export async function removeCommuteMedia(id: string): Promise<void> {
   } finally {
     db.close();
   }
+  // Remove the index first so a cache cleanup failure cannot leave a broken
+  // download visible in the user's offline pack.
+  if (item && "caches" in window) {
+    const cache = await caches.open(COMMUTE_CACHE);
+    await cache.delete(item.offlineUrl);
+    if (item.offlineThumbnailUrl) await cache.delete(item.offlineThumbnailUrl);
+  }
 }
 
 export async function clearCommutePack(): Promise<void> {
-  if ("caches" in window) await caches.delete(COMMUTE_CACHE);
   const db = await openOfflineDB();
   try {
     const transaction = db.transaction("commute_pack", "readwrite");
@@ -310,6 +427,7 @@ export async function clearCommutePack(): Promise<void> {
   } finally {
     db.close();
   }
+  if ("caches" in window) await caches.delete(COMMUTE_CACHE);
 }
 
 export function formatOfflineBytes(bytes: number): string {
