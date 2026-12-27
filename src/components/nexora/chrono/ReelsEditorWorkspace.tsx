@@ -171,6 +171,8 @@ export default function ReelsEditorWorkspace() {
   const [exportPct, setExportPct] = useState(0);
   const [readyExport, setReadyExport] = useState<ExportFile | null>(null);
   const [notice, setNotice] = useState("");
+  const [aiPlan, setAiPlan] = useState("");
+  const [aiRecommendedKit, setAiRecommendedKit] = useState<"clean" | "editorial" | "punchy">("clean");
 
   const aspect = getReelsRatioValue(
     ratio,
@@ -963,6 +965,29 @@ export default function ReelsEditorWorkspace() {
     }
   };
 
+  const runSmartDirector = () => {
+    if (!duration) {
+      setAiPlan("Import a video first. Smart Director analyzes the active clip duration and project format locally.");
+      return;
+    }
+    const clipCount = Math.max(1, timelineClips.length);
+    const recommendedKit: "clean" | "editorial" | "punchy" =
+      duration < 12 ? "punchy" : duration > 45 ? "editorial" : "clean";
+    setAiRecommendedKit(recommendedKit);
+    const pacing = duration < 12
+      ? "Keep cuts energetic and the opening hook immediate."
+      : duration > 45
+        ? "Use a calmer cinematic pace and give each scene room to breathe."
+        : "Use a clean, balanced rhythm with a strong opening moment.";
+    const formatAdvice = ratio === "9:16"
+      ? "Keep the subject centered in the vertical safe area."
+      : "Check edge framing before publishing in this aspect ratio.";
+    setAiPlan("LOCAL SMART DIRECTOR · " + clipCount + (clipCount === 1 ? " clip" : " clips") +
+      " · " + formatTime(duration) + "\\n" + pacing + "\\n" + formatAdvice +
+      "\\nSuggested look: " + recommendedKit + ". This is an on-device editing heuristic, not generative AI.");
+    setMessage("Smart Director analyzed the current edit locally. No media was uploaded.");
+  };
+
   const applyKit = (kit: "clean" | "editorial" | "punchy") => {
     const presets = {
       clean: { effectPreset: "none" as ReelsEffectPreset, brightness: 100, contrast: 105, saturation: 105, blur: 0 },
@@ -1460,10 +1485,20 @@ export default function ReelsEditorWorkspace() {
           <div className="flex min-h-0 gap-1 overflow-x-auto overflow-y-hidden">{audioTracks.map((track) => <div key={track.id} className="flex w-[min(58vw,210px)] shrink-0 items-center gap-1 rounded-md bg-white/5 p-1"><span className="min-w-0 flex-1 truncate text-[8px] leading-tight">{track.name}</span><input aria-label={track.name + " gain"} type="range" min="0" max="2" step=".05" value={track.gain} onChange={(event) => updateAudioTrack(track.id, { gain: Number(event.target.value) })} className="w-16 accent-cyan-300" /><button onClick={() => removeAudioTrack(track.id)} aria-label={"Remove " + track.name} className="text-rose-300"><Trash2 size={13}/></button></div>)}</div>
           {!audioTracks.length && <p className="text-[7px] leading-[1.1] text-white/35">Add music, voice or sound effects. Trim and fade in Adjust.</p>}
         </div>
-        <div hidden={activeTab !== "ai"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
-          <div className="text-[9px] leading-none font-bold text-cyan-100">AI CREATOR TOOLS</div>
-          <div className="grid grid-cols-3 gap-1">{["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-center"><div className="text-[10px] leading-none opacity-60">✧</div><div className="text-[7px] font-semibold leading-[1.05] text-white/55">{label}</div><div className="mt-0 text-[6px] leading-none text-amber-200/70">Service needed</div></div>)}</div>
-          <p className="text-[7px] leading-[1.1] text-white/35">AI processing service is not connected yet.</p>
+        <div hidden={activeTab !== "ai"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[9px] leading-none font-bold text-cyan-100">✦ NEXORA AI DIRECTOR</div>
+            <span className="shrink-0 rounded-full border border-cyan-300/20 px-1.5 py-0.5 text-[6px] leading-none text-cyan-100/70">LOCAL MODE</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <button onClick={runSmartDirector} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-bold text-slate-950 disabled:opacity-40">Analyze edit</button>
+            <button onClick={() => applyKit(aiRecommendedKit)} disabled={!aiPlan || !duration} className="rounded-md border border-cyan-300/30 px-2 py-1 text-[8px] font-bold text-cyan-100 disabled:opacity-40">Apply suggested look · {aiRecommendedKit}</button>
+          </div>
+          {aiPlan ? <pre className="max-h-12 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1.5 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">Analyze your edit locally for pacing and framing guidance. Your video stays on this device.</p>}
+          <div className="grid grid-cols-3 gap-1">
+            {["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-center"><div className="text-[9px] leading-none opacity-60">✧</div><div className="text-[7px] font-semibold leading-[1.05] text-white/55">{label}</div><div className="mt-0 text-[6px] leading-none text-amber-200/70">Cloud engine pending</div></div>)}
+          </div>
+          <p className="text-[6px] leading-tight text-white/35">Local Director uses editing heuristics; generative AI and media-processing services are not connected. Cloud processing must require explicit consent.</p>
         </div>
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
