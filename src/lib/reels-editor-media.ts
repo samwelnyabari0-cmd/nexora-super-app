@@ -66,9 +66,10 @@ export function getReelsAudioSchedule(
   const elapsed = activeStart - audioStart;
   const requestedFadeIn = clamp(track.fadeIn, 0, 10);
   const requestedFadeOut = clamp(track.fadeOut, 0, 10);
+  const clipDuration = audioEnd - audioStart;
   const fadeScale =
-    requestedFadeIn + requestedFadeOut > duration
-      ? duration / (requestedFadeIn + requestedFadeOut)
+    requestedFadeIn + requestedFadeOut > clipDuration
+      ? clipDuration / (requestedFadeIn + requestedFadeOut)
       : 1;
   const fadeIn = requestedFadeIn * fadeScale;
   const fadeOut = requestedFadeOut * fadeScale;
