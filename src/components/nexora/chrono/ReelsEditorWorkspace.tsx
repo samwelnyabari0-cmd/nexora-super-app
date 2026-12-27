@@ -237,6 +237,7 @@ export default function ReelsEditorWorkspace() {
     setEnd(0);
     setPlayhead(0);
     setDuration(0);
+    audioTracksRef.current = [];
     setAudioTracks([]);
     setReadyExport(null);
     video.src = url;
@@ -378,8 +379,8 @@ export default function ReelsEditorWorkspace() {
   );
 
   useEffect(() => {
-    drawFrameAt(playhead);
-  }, [drawFrameAt, playhead]);
+    drawFrameAt(playhead, exporting ? exportMaxEdgeRef.current : 720);
+  }, [drawFrameAt, exporting, playhead]);
 
   useEffect(() => {
     if (videoRef.current && !videoAudioSourceRef.current) {
