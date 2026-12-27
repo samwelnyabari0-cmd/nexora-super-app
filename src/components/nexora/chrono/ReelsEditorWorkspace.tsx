@@ -17,6 +17,7 @@ import {
   Save,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
+import { readClipDuration, renderReelsTimeline, type ReelsTimelineClip } from "@/lib/reels-editor-timeline";
 import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
@@ -97,6 +98,7 @@ export default function ReelsEditorWorkspace() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoFileRef = useRef<HTMLInputElement>(null);
+  const replaceClipFileRef = useRef<HTMLInputElement>(null);
   const audioFilesRef = useRef<HTMLInputElement>(null);
   const objectUrlRef = useRef<string | null>(null);
   const animationFrameRef = useRef<number>(0);
@@ -112,8 +114,12 @@ export default function ReelsEditorWorkspace() {
   const draggingCaptionRef = useRef(false);
 
   const [fileName, setFileName] = useState("");
-  const [activeTab, setActiveTab] = useState<"trim" | "adjust" | "caption" | "speed" | "kit">("trim");
+  const [activeTab, setActiveTab] = useState<"clips" | "trim" | "adjust" | "caption" | "speed" | "kit">("clips");
   const [panelExpanded, setPanelExpanded] = useState(true);
+  const [timelineClips, setTimelineClips] = useState<ReelsTimelineClip[]>([]);
+  const [selectedClipId, setSelectedClipId] = useState("");
+  const [timelineRendering, setTimelineRendering] = useState(false);
+  const [timelinePct, setTimelinePct] = useState(0);
   const [safeZone, setSafeZone] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [duration, setDuration] = useState(0);
@@ -250,7 +256,82 @@ export default function ReelsEditorWorkspace() {
     video.load();
   };
 
+  const applyTimeline = async (nextClips: ReelsTimelineClip[], preferredId?: string) => {
+    if (exporting || timelineRendering) return;
+    setTimelineClips(nextClips);
+    setSelectedClipId((current) => preferredId && nextClips.some((clip) => clip.id === preferredId) ? preferredId : nextClips.some((clip) => clip.id === current) ? current : (nextClips[0]?.id ?? ""));
+    setTimelineRendering(true);
+    setTimelinePct(0);
+    try {
+      if (!nextClips.length) {
+        const video = videoRef.current;
+        if (video) {
+          video.pause();
+          video.removeAttribute("src");
+          video.load();
+        }
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+        setFileName("");
+        stopTrackAudio();
+        audioTracksRef.current = [];
+        setAudioTracks([]);
+        setDuration(0);
+        setStart(0);
+        setEnd(0);
+        setPlayhead(0);
+        setPlaying(false);
+        setReadyExport(null);
+        setMessage("Timeline is empty. Add a clip to continue.");
+        return;
+      }
+      const source = nextClips.length === 1
+        ? nextClips[0].file
+        : await renderReelsTimeline(nextClips, setTimelinePct);
+      loadVideo(source);
+      setFileName(nextClips.length === 1 ? nextClips[0].name : nextClips.length + " clips · merged timeline");
+      setActiveTab("clips");
+      setMessage(nextClips.length === 1 ? "Clip loaded into the timeline." : nextClips.length + " clips merged into one editable video.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not rebuild the multi-clip timeline. Your existing edit remains available.");
+    } finally {
+      setTimelineRendering(false);
+    }
+  };
+
+  const importTimelineFiles = async (files: FileList | null, replaceSelected = false) => {
+    if (!files?.length || timelineRendering || exporting) return;
+    const selected = Array.from(files).filter((file) => file.type.startsWith("video/"));
+    if (!selected.length) {
+      setMessage("Choose video files to add to the timeline.");
+      return;
+    }
+    try {
+      const additions: ReelsTimelineClip[] = [];
+      for (const file of selected) {
+        if (file.size > 750 * 1024 * 1024) {
+          throw new Error(file.name + " exceeds the 750 MB per-clip import limit.");
+        }
+        const clipDuration = await readClipDuration(file);
+        additions.push({ id: makeId(), name: file.name, file, start: 0, end: clipDuration, duration: clipDuration });
+      }
+      const currentIndex = timelineClips.findIndex((clip) => clip.id === selectedClipId);
+      const next = [...timelineClips];
+      if (replaceSelected && currentIndex >= 0 && additions.length === 1) next.splice(currentIndex, 1, additions[0]);
+      else next.push(...additions);
+      await applyTimeline(next);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not read the selected video files.");
+    }
+  };
+
   const deleteSelectedContent = () => {
+    if (timelineClips.length) {
+      const index = timelineClips.findIndex((clip) => clip.id === selectedClipId);
+      const removeIndex = index >= 0 ? index : timelineClips.length - 1;
+      void applyTimeline(timelineClips.filter((_, clipIndex) => clipIndex !== removeIndex));
+      return;
+    }
     const video = videoRef.current;
     if (!video || !objectUrlRef.current) return;
     video.pause();
@@ -260,6 +341,8 @@ export default function ReelsEditorWorkspace() {
     URL.revokeObjectURL(objectUrlRef.current);
     objectUrlRef.current = null;
     setFileName("");
+    setTimelineClips([]);
+    setSelectedClipId("");
     setDuration(0);
     setStart(0);
     setEnd(0);
@@ -271,6 +354,57 @@ export default function ReelsEditorWorkspace() {
     setReadyExport(null);
     setExportPct(0);
     setMessage("Selected video removed from this edit.");
+  };
+
+  const splitSelectedClip = () => {
+    const index = timelineClips.findIndex((clip) => clip.id === selectedClipId);
+    if (index < 0) return;
+    const clip = timelineClips[index];
+    const before = timelineClips.slice(0, index).reduce((sum, item) => sum + item.end - item.start, 0);
+    const localTime = playhead - before;
+    const splitAt = clip.start + localTime;
+    if (splitAt < clip.start + 0.15 || splitAt > clip.end - 0.15) {
+      setMessage("Move the playhead inside the selected clip before splitting.");
+      return;
+    }
+    const left = { ...clip, id: makeId(), name: clip.name + " · A", end: splitAt };
+    const right = { ...clip, id: makeId(), name: clip.name + " · B", start: splitAt };
+    const next = [...timelineClips];
+    next.splice(index, 1, left, right);
+    void applyTimeline(next, right.id);
+  };
+
+  const selectTimelineClip = (id: string) => {
+    setSelectedClipId(id);
+    const index = timelineClips.findIndex((clip) => clip.id === id);
+    if (index < 0) return;
+    const offset = timelineClips.slice(0, index).reduce((sum, clip) => sum + clip.end - clip.start, 0);
+    seek(offset);
+  };
+
+  const moveSelectedClip = (direction: -1 | 1) => {
+    const index = timelineClips.findIndex((clip) => clip.id === selectedClipId);
+    const nextIndex = index + direction;
+    if (index < 0 || nextIndex < 0 || nextIndex >= timelineClips.length) return;
+    const next = [...timelineClips];
+    const [clip] = next.splice(index, 1);
+    next.splice(nextIndex, 0, clip);
+    void applyTimeline(next, clip.id);
+  };
+
+  const updateSelectedClipRange = (patch: Partial<Pick<ReelsTimelineClip, "start" | "end">>) => {
+    const next = timelineClips.map((clip) => {
+      if (clip.id !== selectedClipId) return clip;
+      const startValue = patch.start ?? clip.start;
+      const endValue = patch.end ?? clip.end;
+      return { ...clip, start: Math.max(0, Math.min(startValue, endValue - 0.15)), end: Math.min(clip.duration, Math.max(endValue, startValue + 0.15)) };
+    });
+    setTimelineClips(next);
+    setReadyExport(null);
+  };
+
+  const commitSelectedClipRange = () => {
+    if (timelineClips.length) void applyTimeline(timelineClips);
   };
 
   const onMetadata = () => {
@@ -836,14 +970,14 @@ export default function ReelsEditorWorkspace() {
 
   return (
     <main className="flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-[#080a12] text-white">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-white/10 bg-[#121216] px-2.5">
+      <header className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#121216] px-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <button onClick={() => navigate({ to: "/chrono" })} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" aria-label="Back to photo editor"><ArrowLeft size={18} /></button>
           <b className="whitespace-nowrap text-[13px] font-extrabold">Edits Lite</b>
           <span className="shrink-0 rounded-full border border-[#ff2e93]/35 bg-[#ff2e93]/15 px-1.5 py-0.5 text-[9px] font-black text-[#ff70b3]">{ratioLabel(ratio)}</span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <button onClick={() => videoFileRef.current?.click()} className="flex h-8 items-center gap-1 rounded-full border border-[#ff2e93]/30 bg-[#ff2e93]/10 px-2 text-[10px] font-bold text-pink-100"><Upload size={13} /> Replace</button>
+          <button onClick={() => videoFileRef.current?.click()} disabled={timelineRendering || exporting} className="flex h-8 items-center gap-1 rounded-full border border-[#ff2e93]/30 bg-[#ff2e93]/10 px-2 text-[10px] font-bold text-pink-100 disabled:opacity-40"><Upload size={13} /> Add clips</button>
           <button onClick={deleteSelectedContent} disabled={!duration || exporting} aria-label="Delete selected video" title="Delete selected video" className="grid h-8 w-8 place-items-center rounded-full border border-rose-400/25 bg-rose-400/10 text-rose-200 disabled:opacity-30"><Trash2 size={13} /></button>
           <button onClick={saveDraft} disabled={!duration || exporting} className="flex h-8 items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 text-[10px] font-bold text-white/80 disabled:opacity-30"><Save size={12} /> Save</button>
           <button onClick={() => exporting ? cancelExport() : readyExport ? void saveExport() : void beginExport()} disabled={!duration && !readyExport && !exporting} className="flex h-8 items-center gap-1 rounded-full bg-gradient-to-r from-teal-300 to-cyan-300 px-2.5 text-[10px] font-black text-slate-950 disabled:opacity-35">
@@ -851,14 +985,15 @@ export default function ReelsEditorWorkspace() {
             {exporting ? Math.round(exportPct) + "%" : readyExport ? "Save file" : "Export"}
           </button>
         </div>
-        <input ref={videoFileRef} hidden type="file" accept="video/*" onChange={(event) => { loadVideo(event.target.files?.[0]); event.currentTarget.value = ""; }} />
+        <input ref={videoFileRef} hidden type="file" accept="video/*" multiple onChange={(event) => { void importTimelineFiles(event.target.files); event.currentTarget.value = ""; }} />
+        <input ref={replaceClipFileRef} hidden type="file" accept="video/*" onChange={(event) => { void importTimelineFiles(event.target.files, true); event.currentTarget.value = ""; }} />
       </header>
 
       <section className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden p-1.5">
         <div
           ref={stageRef}
           className="relative flex min-h-0 max-h-full w-auto max-w-full flex-1 items-center justify-center overflow-hidden rounded-[14px] border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,.65)]"
-          style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 42dvh)" }}
+          style={{ aspectRatio: currentStageRatio, maxWidth: "min(100%, 52dvh)" }}
           onPointerMove={moveCaption}
           onPointerUp={() => { draggingCaptionRef.current = false; }}
           onPointerCancel={() => { draggingCaptionRef.current = false; }}
@@ -912,7 +1047,7 @@ export default function ReelsEditorWorkspace() {
           )}
         </div>
 
-        <div className="flex h-9 w-full shrink-0 items-center gap-1.5 px-1">
+        <div className="flex h-8 w-full shrink-0 items-center gap-1 px-1">
           <button onClick={() => void togglePlay()} disabled={!duration || exporting} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#ff2e93] text-white disabled:opacity-30" aria-label={playing ? "Pause video" : "Play video"}>
             {playing ? <Pause size={16} /> : <Play size={16} />}
           </button>
@@ -925,7 +1060,36 @@ export default function ReelsEditorWorkspace() {
         </div>
       </section>
 
-      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(112px,18dvh,148px)]" : "h-[clamp(148px,27dvh,208px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-2 py-1.5 transition-[height] duration-200"}>
+      <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(88px,14dvh,112px)]" : activeTab === "clips" ? "h-[clamp(132px,22dvh,176px)]" : "h-[clamp(116px,20dvh,156px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1.5 py-1 transition-[height] duration-200"}>
+        <div hidden={activeTab !== "clips"} className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+          <div className="flex shrink-0 items-center justify-between gap-2">
+            <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
+            <div className="flex items-center gap-1">
+              <button onClick={() => moveSelectedClip(-1)} disabled={!selectedClipId || timelineClips.findIndex((clip) => clip.id === selectedClipId) <= 0 || timelineRendering || exporting} aria-label="Move clip earlier" className="rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-white/75 disabled:opacity-30">←</button>
+              <button onClick={() => moveSelectedClip(1)} disabled={!selectedClipId || timelineClips.findIndex((clip) => clip.id === selectedClipId) < 0 || timelineClips.findIndex((clip) => clip.id === selectedClipId) >= timelineClips.length - 1 || timelineRendering || exporting} aria-label="Move clip later" className="rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-white/75 disabled:opacity-30">→</button>
+              <button onClick={splitSelectedClip} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1 text-[9px] font-bold text-cyan-100 disabled:opacity-35">Split</button>
+              <button onClick={deleteSelectedContent} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-rose-300/20 bg-rose-300/10 px-2 py-1 text-[9px] font-bold text-rose-200 disabled:opacity-35">Delete</button>
+              <button onClick={() => videoFileRef.current?.click()} disabled={timelineRendering || exporting} className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-white/75 disabled:opacity-35">Add clips</button>
+              <button onClick={() => replaceClipFileRef.current?.click()} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-white/75 disabled:opacity-35">Replace selected</button>
+            </div>
+          </div>
+          <div className="flex min-h-0 gap-1.5 overflow-x-auto overflow-y-hidden">
+            {timelineClips.length ? timelineClips.map((clip, index) => (
+              <button key={clip.id} onClick={() => selectTimelineClip(clip.id)} aria-pressed={selectedClipId === clip.id} className={"flex h-8 min-w-[96px] max-w-[140px] shrink-0 flex-col justify-center rounded-md border px-2 text-left " + (selectedClipId === clip.id ? "border-cyan-300/60 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-black/20 text-white/65")}>
+                <span className="truncate text-[9px] font-bold">{index + 1}. {clip.name}</span>
+                <span className="text-[8px] tabular-nums opacity-60">{formatTime(clip.end - clip.start)}</span>
+              </button>
+            )) : <button onClick={() => videoFileRef.current?.click()} className="h-10 shrink-0 rounded-md border border-dashed border-white/15 px-3 text-[9px] text-white/55">+ Add videos</button>}
+          </div>
+          {selectedClipId ? <div className="grid min-h-0 grid-cols-[38px_minmax(0,1fr)_42px] grid-rows-2 items-center gap-x-2 text-[9px] text-white/55">
+            <span>IN EDGE</span>
+            <input aria-label="Selected clip in edge" type="range" min="0" max={Math.max(0, (timelineClips.find((clip) => clip.id === selectedClipId)?.end ?? 0) - 0.15)} step=".05" value={timelineClips.find((clip) => clip.id === selectedClipId)?.start ?? 0} disabled={timelineRendering || exporting} onChange={(event) => updateSelectedClipRange({ start: Number(event.target.value) })} onPointerUp={commitSelectedClipRange} onKeyUp={commitSelectedClipRange} className="w-full accent-cyan-300" />
+            <span className="text-right">OUT EDGE</span>
+            <span className="col-start-2 text-[8px] text-white/35">Drag the clip edges to trim its source range. Changes rebuild the combined timeline.</span>
+            <input aria-label="Selected clip out edge" type="range" min={(timelineClips.find((clip) => clip.id === selectedClipId)?.start ?? 0) + 0.15} max={Math.max(0.15, timelineClips.find((clip) => clip.id === selectedClipId)?.duration ?? 0)} step=".05" value={timelineClips.find((clip) => clip.id === selectedClipId)?.end ?? 0} disabled={timelineRendering || exporting} onChange={(event) => updateSelectedClipRange({ end: Number(event.target.value) })} onPointerUp={commitSelectedClipRange} onKeyUp={commitSelectedClipRange} className="w-full accent-cyan-300" />
+          </div> : null}
+          {timelineRendering && <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: timelinePct + "%" }} /></div>}
+        </div>
         <div hidden={activeTab !== "trim"} className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
           <div className="flex h-6 shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {ratios.map((value) => <button key={value} onClick={() => { setRatio(value); setReadyExport(null); }} className={"h-6 shrink-0 rounded-full border px-2.5 text-[10px] font-bold " + (ratio === value ? "border-cyan-300 bg-cyan-300 text-slate-950" : "border-white/10 bg-white/5 text-white/60")} aria-pressed={ratio === value}>{value === "source" ? "Orig" : value}</button>)}
@@ -1214,10 +1378,10 @@ export default function ReelsEditorWorkspace() {
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
       </section>
-      <nav aria-label="Reels editing tools" className="flex h-[52px] shrink-0 items-stretch gap-1 overflow-x-auto border-t border-white/10 bg-[#0b0b0f] px-1 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav aria-label="Reels editing tools" className="flex h-[44px] shrink-0 items-stretch gap-0.5 overflow-x-auto border-t border-white/10 bg-[#0b0b0f] px-0.5 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {([
-          ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["kit", "📦", "Kit"],
-        ] as const).map(([id, icon, label]) => <button key={id} onClick={() => { setActiveTab(id); setPanelExpanded(true); }} aria-pressed={activeTab === id} className={"flex min-w-[68px] shrink-0 flex-col items-center justify-center gap-1 text-[10px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-base leading-none">{icon}</span>{label}</button>)}
+          ["clips", "🎞️", "Clips"], ["trim", "✂️", "Trim"], ["adjust", "🎛️", "Adjust"], ["caption", "🔤", "Caption"], ["speed", "⚡", "Speed"], ["kit", "📦", "Kit"],
+        ] as const).map(([id, icon, label]) => <button key={id} onClick={() => { setActiveTab(id); setPanelExpanded(true); }} aria-pressed={activeTab === id} className={"flex min-w-[58px] shrink-0 flex-col items-center justify-center gap-0.5 text-[9px] font-extrabold " + (activeTab === id ? "text-[#ff2e93]" : "text-white/45")}><span className="text-sm leading-none">{icon}</span>{label}</button>)}
       </nav>
     </main>
   );
