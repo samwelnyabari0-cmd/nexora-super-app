@@ -130,7 +130,7 @@ export function parseContentRange(value: string | null): { start: number; end: n
 }
 
 export function isAutoResumeEligible(job: Pick<ResumableDownloadJob, "status" | "pauseReason">): boolean {
-  return job.status === "paused" && job.pauseReason !== "user";
+  return job.status === "paused" && (job.pauseReason === "offline" || job.pauseReason === "interrupted");
 }
 
 export function getDownloadResourceIdentity(url: string, metadata: Record<string, unknown>): string {
