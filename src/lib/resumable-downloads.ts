@@ -129,6 +129,12 @@ export function parseContentRange(value: string | null): { start: number; end: n
     : null;
 }
 
+export function getDownloadResourceIdentity(url: string, metadata: Record<string, unknown>): string {
+  return typeof metadata.resourceIdentity === "string" && metadata.resourceIdentity
+    ? metadata.resourceIdentity
+    : url;
+}
+
 export function canResumeDownload(
   offset: number,
   saved: Pick<ResumableDownloadJob, "etag" | "lastModified">,
@@ -217,10 +223,8 @@ export async function downloadResumableBlob(
   const byteLimit = Math.min(MAX_RESUMABLE_DOWNLOAD_BYTES, Math.max(0, maxBytes));
   if (!byteLimit) throw new Error("There is no remaining Commute Pack space for this download.");
   const previous = await readJob(id);
-  const previousIdentity = typeof previous?.metadata.resourceIdentity === "string"
-    ? previous.metadata.resourceIdentity
-    : previous?.url;
-  const nextIdentity = typeof metadata.resourceIdentity === "string" ? metadata.resourceIdentity : url;
+  const previousIdentity = previous ? getDownloadResourceIdentity(previous.url, previous.metadata) : undefined;
+  const nextIdentity = getDownloadResourceIdentity(url, metadata);
   let job: ResumableDownloadJob = previous ?? {
     id, url, metadata, status: "queued", bytesDownloaded: 0, totalBytes: null,
     contentType: "application/octet-stream", createdAt: Date.now(), updatedAt: Date.now(),
