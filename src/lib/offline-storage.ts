@@ -471,7 +471,8 @@ export async function cancelCommuteDownload(id: string): Promise<void> {
 export async function resumeCommuteDownload(id: string): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
   const job = await getResumableDownloadJob(id);
   if (!job) throw new Error("This download is no longer in the queue.");
-  const { resourceIdentity: _resourceIdentity, ...storedInput } = job.metadata;
+  const storedInput = { ...job.metadata };
+  delete storedInput.resourceIdentity;
   let input = storedInput as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
   if (input.mediaStorageProvider || input.mediaStorageKey) {
     const freshUrl = await resolvePostMediaAsset({
