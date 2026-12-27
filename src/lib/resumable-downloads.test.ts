@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { canResumeDownload, parseContentRange } from "./resumable-downloads";
+
+describe("resumable offline downloads", () => {
+  it("parses a valid byte range and rejects malformed or impossible ranges", () => {
+    expect(parseContentRange("bytes 1048576-2097151/4194304")).toEqual({
+      start: 1048576,
+      end: 2097151,
+      total: 4194304,
+    });
+    expect(parseContentRange(null)).toBeNull();
+    expect(parseContentRange("bytes 10-9/20")).toBeNull();
+    expect(parseContentRange("bytes 0-20/20")).toBeNull();
+    expect(parseContentRange("items 0-9/10")).toBeNull();
+  });
+
+  it("resumes only when the server confirms the exact offset and matching ETag", () => {
+    const headers = new Headers({
+      "content-range": "bytes 4096-8191/16384",
+      etag: '"media-v4"',
+    });
+    expect(canResumeDownload(4096, { etag: '"media-v4"' }, { status: 206, headers })).toBe(true);
+    expect(canResumeDownload(4096, { etag: '"media-v3"' }, { status: 206, headers })).toBe(false);
+    expect(canResumeDownload(4097, { etag: '"media-v4"' }, { status: 206, headers })).toBe(false);
+    expect(canResumeDownload(4096, { etag: '"media-v4"' }, { status: 200, headers })).toBe(false);
+  });
+
+  it("supports Last-Modified validation when no ETag is available", () => {
+    const headers = new Headers({
+      "content-range": "bytes 2048-4095/8192",
+      "last-modified": "Sat, 27 Dec 2026 08:00:00 GMT",
+    });
+    expect(canResumeDownload(2048, { lastModified: "Sat, 27 Dec 2026 08:00:00 GMT" }, { status: 206, headers })).toBe(true);
+    expect(canResumeDownload(2048, { lastModified: "Fri, 26 Dec 2026 08:00:00 GMT" }, { status: 206, headers })).toBe(false);
+    expect(canResumeDownload(2048, {}, { status: 206, headers })).toBe(false);
+  });
+});
