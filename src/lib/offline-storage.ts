@@ -488,6 +488,15 @@ export async function resumeCommuteDownload(id: string): Promise<{ item: Commute
   return saveCommuteMedia(input);
 }
 
+export async function pauseOfflineCommuteDownloads(): Promise<void> {
+  const jobs = await listResumableDownloadJobs();
+  for (const job of jobs) {
+    if (job.status === "downloading" && isResumableDownloadActive(job.id)) {
+      await pauseResumableDownload(job.id, "offline");
+    }
+  }
+}
+
 let interruptedResumePromise: Promise<void> | null = null;
 
 export async function resumeInterruptedCommuteDownloads(): Promise<void> {
