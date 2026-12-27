@@ -5,6 +5,7 @@ export type ResumableDownloadJob = {
   url: string;
   metadata: Record<string, unknown>;
   status: ResumableDownloadStatus;
+  pauseReason?: "user" | "offline" | "interrupted";
   bytesDownloaded: number;
   totalBytes: number | null;
   contentType: string;
@@ -156,7 +157,7 @@ export async function listResumableDownloadJobs(): Promise<ResumableDownloadJob[
     const recovered = rows.map((job) => {
       if (job.status !== "downloading" || controllers.has(job.id) || Date.now() - job.updatedAt < 30_000) return job;
       changed = true;
-      return { ...job, status: "paused" as const, updatedAt: Date.now() };
+      return { ...job, status: "paused" as const, pauseReason: "interrupted" as const, updatedAt: Date.now() };
     });
     if (changed) {
       const write = db.transaction("jobs", "readwrite");
@@ -176,7 +177,7 @@ export async function pauseResumableDownload(id: string): Promise<void> {
   controllers.get(id)?.abort();
   const job = await readJob(id);
   if (job && job.status === "downloading") {
-    await writeJob({ ...job, status: "paused", updatedAt: Date.now() });
+    await writeJob({ ...job, status: "paused", pauseReason: "user", updatedAt: Date.now() });
     emitUpdate();
   }
 }
@@ -216,19 +217,23 @@ export async function downloadResumableBlob(
   const byteLimit = Math.min(MAX_RESUMABLE_DOWNLOAD_BYTES, Math.max(0, maxBytes));
   if (!byteLimit) throw new Error("There is no remaining Commute Pack space for this download.");
   const previous = await readJob(id);
+  const previousIdentity = typeof previous?.metadata.resourceIdentity === "string"
+    ? previous.metadata.resourceIdentity
+    : previous?.url;
+  const nextIdentity = typeof metadata.resourceIdentity === "string" ? metadata.resourceIdentity : url;
   let job: ResumableDownloadJob = previous ?? {
     id, url, metadata, status: "queued", bytesDownloaded: 0, totalBytes: null,
     contentType: "application/octet-stream", createdAt: Date.now(), updatedAt: Date.now(),
   };
-  if (job.url !== url) {
+  if (previous && previousIdentity !== nextIdentity) {
     await clearChunks(id);
-    job = { ...job, url, metadata, status: "queued", bytesDownloaded: 0, totalBytes: null, etag: undefined, lastModified: undefined, sha256: undefined, error: undefined, updatedAt: Date.now() };
+    job = { ...job, url, metadata, status: "queued", pauseReason: undefined, bytesDownloaded: 0, totalBytes: null, etag: undefined, lastModified: undefined, sha256: undefined, error: undefined, updatedAt: Date.now() };
   } else {
-    job = { ...job, metadata, status: "queued", error: undefined, updatedAt: Date.now() };
+    job = { ...job, url, metadata, status: "queued", pauseReason: undefined, error: undefined, updatedAt: Date.now() };
   }
   let chunks = await readChunks(id);
   let offset = chunks.reduce((sum, chunk) => sum + chunk.blob.size, 0);
-  if (previous?.status === "completed" && previous.sha256 && previous.url === url && offset === previous.bytesDownloaded) {
+  if (previous?.status === "completed" && previous.sha256 && previousIdentity === nextIdentity && offset === previous.bytesDownloaded) {
     const completedBlob = new Blob(chunks.map((chunk) => chunk.blob), { type: previous.contentType });
     const completedDigest = await crypto.subtle.digest("SHA-256", await completedBlob.arrayBuffer());
     const completedHash = Array.from(new Uint8Array(completedDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -341,15 +346,24 @@ export async function downloadResumableBlob(
     if (!blob.size) throw new Error("The downloaded media file is empty.");
     const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
     const sha256 = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    job = { ...job, status: "completed", bytesDownloaded: blob.size, totalBytes: blob.size, sha256, updatedAt: Date.now(), error: undefined };
+    job = { ...job, status: "completed", pauseReason: undefined, bytesDownloaded: blob.size, totalBytes: blob.size, sha256, updatedAt: Date.now(), error: undefined };
     await writeJob(job);
     emitUpdate();
     return { blob, sha256, contentType: job.contentType };
   } catch (reason) {
     if (cancelled.has(id)) throw new DOMException("Download cancelled", "AbortError");
     const current = await readJob(id);
-    const paused = reason instanceof DOMException && reason.name === "AbortError";
-    if (current) await writeJob({ ...current, status: paused ? "paused" : "failed", error: paused ? undefined : reason instanceof Error ? reason.message : "Download failed.", updatedAt: Date.now() });
+    const aborted = reason instanceof DOMException && reason.name === "AbortError";
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const paused = aborted || offline;
+    const pauseReason = current?.pauseReason === "user" ? "user" : offline ? "offline" : paused ? "interrupted" : undefined;
+    if (current) await writeJob({
+      ...current,
+      status: paused ? "paused" : "failed",
+      pauseReason,
+      error: paused ? undefined : reason instanceof Error ? reason.message : "Download failed.",
+      updatedAt: Date.now(),
+    });
     emitUpdate();
     throw reason;
   } finally {
