@@ -272,7 +272,7 @@ async function saveCommuteMediaInternal(
   const existing = await listCommutePack();
   const existingItem = existing.find((item) => item.id === input.id);
   const existingBytes = existing.reduce((total, item) => total + item.sizeBytes + item.thumbnailSizeBytes, 0);
-  const { blob: mediaBlob } = await downloadResumableBlob(
+  const { blob: mediaBlob, sha256: mediaSha256 } = await downloadResumableBlob(
     input.id,
     input.mediaUrl,
     input as unknown as Record<string, unknown>,
@@ -341,6 +341,14 @@ async function saveCommuteMediaInternal(
       headers: { "Content-Type": mediaBlob.type || "application/octet-stream" },
     }));
     mediaWritten = true;
+    const cachedMedia = await cache.match(offlineUrl);
+    if (!cachedMedia) throw new Error("The downloaded file could not be verified in offline storage.");
+    const cachedBlob = await cachedMedia.blob();
+    const cachedDigest = await crypto.subtle.digest("SHA-256", await cachedBlob.arrayBuffer());
+    const cachedSha256 = Array.from(new Uint8Array(cachedDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (cachedBlob.size !== mediaBlob.size || cachedSha256 !== mediaSha256) {
+      throw new Error("Offline storage integrity verification failed. The previous saved version was preserved.");
+    }
     if (offlineThumbnailUrl && thumbnailBlob) {
       await cache.put(offlineThumbnailUrl, new Response(thumbnailBlob, {
         headers: { "Content-Type": thumbnailBlob.type || "image/jpeg" },
