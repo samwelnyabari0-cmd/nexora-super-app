@@ -33,6 +33,11 @@ export function OfflinePackManager() {
   const [downloadJobs, setDownloadJobs] = useState<ResumableDownloadJob[]>([]);
   const totalBytes = items.reduce((sum, item) => sum + item.sizeBytes + item.thumbnailSizeBytes, 0);
 
+  const refreshJobs = useCallback(async () => {
+    try { setDownloadJobs(await listCommuteDownloadJobs()); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load the download queue."); }
+  }, []);
+
   const refresh = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -75,16 +80,19 @@ export function OfflinePackManager() {
   }, [open, refresh]);
 
   useEffect(() => {
-    const handleUpdate = () => {
+    const handlePackUpdate = () => {
       if (open) void refresh();
     };
-    window.addEventListener("nexora:offline-pack-updated", handleUpdate);
-    window.addEventListener("nexora:download-jobs-updated", handleUpdate);
-    return () => {
-      window.removeEventListener("nexora:offline-pack-updated", handleUpdate);
-      window.removeEventListener("nexora:download-jobs-updated", handleUpdate);
+    const handleJobsUpdate = () => {
+      if (open) void refreshJobs();
     };
-  }, [open, refresh]);
+    window.addEventListener("nexora:offline-pack-updated", handlePackUpdate);
+    window.addEventListener("nexora:download-jobs-updated", handleJobsUpdate);
+    return () => {
+      window.removeEventListener("nexora:offline-pack-updated", handlePackUpdate);
+      window.removeEventListener("nexora:download-jobs-updated", handleJobsUpdate);
+    };
+  }, [open, refresh, refreshJobs]);
 
   useEffect(() => () => {
     items.forEach((item) => {
