@@ -270,6 +270,7 @@ function EditsMiniApp() {
   const lastAutoCheckpointAt = useRef(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playhead, setPlayhead] = useState(0);
+  const [timelineZoom, setTimelineZoom] = useState(42);
   const [playing, setPlaying] = useState(false);
   const [ratio, setRatio] = useState("9:16");
   const [captionText, setCaptionText] = useState("Your story starts here");
@@ -377,9 +378,11 @@ function EditsMiniApp() {
   };
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
   const DURATION = getEditorTimelineDuration(clips, 1);
+  const timelineDurationRef = useRef(DURATION);
+  timelineDurationRef.current = DURATION;
   const photoOnly = clips.some((clip) => clip.track === "video" && clip.assetKind === "image" && clip.assetUrl) && !clips.some((clip) => clip.track === "video" && clip.assetKind === "video" && clip.assetUrl);
   const videoClips = useMemo(() => clips.filter((clip) => clip.track === "video" && clip.assetUrl), [clips]);
-  const activeVideo = useMemo(() => videoClips.find((clip) => playhead >= clip.start && playhead < clip.start + clip.duration), [videoClips, playhead]);
+  const activeVideo = useMemo(() => [...videoClips].sort((a, b) => b.start - a.start).find((clip) => playhead >= clip.start && playhead < clip.start + clip.duration), [videoClips, playhead]);
   const transitionPair = useMemo(() => getVideoTransitionPair(videoClips, playhead), [videoClips, playhead]);
   const previewVideo = transitionPair?.outgoing ?? activeVideo;
   const previewIncoming = transitionPair?.incoming;
@@ -521,7 +524,7 @@ function EditsMiniApp() {
   }, []);
 
   useEffect(() => {
-    const move = (event: PointerEvent) => {
+    const applyMove = (event: PointerEvent) => {
       const crop = cropDrag.current;
       if (crop) {
         const dx = (event.clientX - crop.x) / Math.max(1, crop.width);
@@ -546,16 +549,48 @@ function EditsMiniApp() {
       const seeking = timelineSeek.current;
       if (seeking) { const fraction = Math.max(0, Math.min(1, (event.clientX - seeking.left) / Math.max(1, seeking.width))); setPlayhead(fraction * seeking.duration); return; }
       const drag = trimDrag.current; if (!drag) return;
-      const delta = (event.clientX - drag.x) / 560 * DURATION;
+      const delta = (event.clientX - drag.x) / 560 * timelineDurationRef.current;
       setClips((current) => current.map((clip) => {
         if (clip.id !== drag.id) return clip;
         if (drag.edge === "start") { const start = Math.max(0, Math.min(drag.start + drag.duration - 0.25, drag.start + delta)); return { ...clip, start, duration: drag.start + drag.duration - start }; }
-        return { ...clip, duration: Math.max(0.25, Math.min(DURATION - drag.start, drag.duration + delta)) };
+        return { ...clip, duration: Math.max(0.25, Math.min(timelineDurationRef.current - drag.start, drag.duration + delta)) };
       }));
     };
-    const stop = () => { trimDrag.current = null; cropDrag.current = null; timelineDrag.current = null; timelineSeek.current = null; };
-    window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
-    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); window.removeEventListener("pointercancel", stop); };
+    let pendingEvent: PointerEvent | null = null;
+    let frame = 0;
+    const move = (event: PointerEvent) => {
+      pendingEvent = event;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const latest = pendingEvent;
+        pendingEvent = null;
+        if (latest) applyMove(latest);
+      });
+    };
+    const flush = () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
+      const latest = pendingEvent;
+      pendingEvent = null;
+      if (latest) applyMove(latest);
+    };
+    const stop = () => {
+      flush();
+      trimDrag.current = null;
+      cropDrag.current = null;
+      timelineDrag.current = null;
+      timelineSeek.current = null;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
   }, []);
 
   useEffect(() => {
@@ -1764,7 +1799,7 @@ function EditsMiniApp() {
           try {
             const time = Math.min(timelineDuration, (performance.now() - started) / 1000);
             const transitionPair = getVideoTransitionPair(videoClips, time);
-            const activeClip = videoClips.find((item) => time >= item.start && time < item.start + item.duration);
+            const activeClip = [...videoClips].sort((a, b) => b.start - a.start).find((item) => time >= item.start && time < item.start + item.duration);
             const clip = transitionPair?.outgoing ?? activeClip;
             const fx = clips.find((item) => item.track === "adjustment" && time >= item.start && time < item.start + item.duration);
             const caption = clips.find((item) => item.track === "caption" && time >= item.start && time < item.start + item.duration);
@@ -1997,6 +2032,11 @@ function EditsMiniApp() {
     { key: "audio", label: "AUDIO", color: "bg-emerald-500/20 border-emerald-300/40" },
     { key: "marker", label: "MARK", color: "bg-amber-500/20 border-amber-300/40" },
   ];
+  const timelineClipsByTrack = useMemo(() => {
+    const groups: Partial<Record<Track, Clip[]>> = {};
+    for (const clip of clips) (groups[clip.track] ??= []).push(clip);
+    return groups;
+  }, [clips]);
 
   return (
     <main className={`nx-edits-shell text-slate-100 ${photoOnly ? "nx-photo-workspace" : ""}`}>
@@ -2080,10 +2120,10 @@ function EditsMiniApp() {
           </div></div>
         </section>
         {!photoOnly&&<section className="nx-card nx-timeline">
-          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 4 tracks · 24 frames/s</span></div><div className="flex gap-1"><button className="nx-hbtn !h-7" onClick={addTimelineMarker}>＋ Marker</button><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:Math.max(.25,DURATION-playhead)};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>FX Track</button></div></div>
-          <div className="nx-track-scroller"><div className="nx-track-grid" style={{width:`${Math.max(500,DURATION*42+44)}px`}}><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
-            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onPointerDown={(event)=>{const rect=event.currentTarget.getBoundingClientRect();timelineSeek.current={left:rect.left,width:rect.width,duration:DURATION};const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} onClick={(event)=>{const rect=event.currentTarget.getBoundingClientRect();const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Drag to scrub timeline">
-              {clips.filter(clip=>clip.track===track.key).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>{setSelectedId(clip.id);if(clip.track==="video")setMotionVectors(clip.motionVectors??[])}} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="motion"?"bg-violet-500/60 border-violet-300":track.key==="adjustment"?"bg-amber-500/40 border-amber-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":track.key==="marker"?"bg-amber-500/60 border-amber-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.track==="video"&&clip.thumbnail?<img src={clip.thumbnail} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65"/>:null}{clip.track==="video"&&clip.keyframes?.length?<span className="pointer-events-none absolute inset-0 z-[2]">{clip.keyframes.map((key,index)=><i key={index} title={key.property+" keyframe"} className="absolute top-0.5 h-2 w-2 rotate-45 border border-amber-200 bg-amber-400" style={{left:Math.max(0,Math.min(98,key.time/Math.max(.01,clip.duration)*100))+"%"}}/>)}</span>:null}{clip.track==="audio"&&clip.waveform?.length?<span className="pointer-events-none absolute inset-0 flex items-center gap-px overflow-hidden px-1 opacity-80">{clip.waveform.map((peak,index)=><i key={index} className="min-w-[2px] flex-1 rounded-sm bg-emerald-200" style={{height:Math.max(10,peak*90)+"%"}}/>)}</span>:null}<span className="relative z-[1] truncate drop-shadow-[0_1px_2px_#000]">{clip.title}</span></button>)}
+          <div className="nx-timeline-head"><div className="text-[10px] font-black tracking-widest">TIMELINE <span className="font-medium tracking-normal text-slate-400">· 6 tracks · 24 frames/s</span></div><div className="flex items-center gap-1"><button className="nx-hbtn !h-7 !w-7 !px-0" title="Zoom timeline out" aria-label="Zoom timeline out" onClick={()=>setTimelineZoom(value=>Math.max(22,value-8))}>−</button><span className="min-w-8 text-center text-[8px] tabular-nums text-slate-400">{Math.round(timelineZoom/42*100)}%</span><button className="nx-hbtn !h-7 !w-7 !px-0" title="Zoom timeline in" aria-label="Zoom timeline in" onClick={()=>setTimelineZoom(value=>Math.min(120,value+8))}>＋</button><button className="nx-hbtn !h-7" onClick={addTimelineMarker}>＋ Marker</button><button className="nx-hbtn !h-7" onClick={()=>{const clip:Clip={id:uid(),track:"adjustment",title:"FX layer",start:playhead,duration:Math.max(.25,DURATION-playhead)};setClips(v=>[...v,clip]);setSelectedId(clip.id)}}><Plus className="h-3 w-3"/>FX Track</button></div></div>
+          <div className="nx-track-scroller"><div className="nx-track-grid" style={{width:`${Math.max(500,DURATION*timelineZoom+44)}px`}}><div className="nx-ruler">{[0,0.25,0.5,0.75,1].map(f=>Math.round(DURATION*f)).filter((n,i,a)=>a.indexOf(n)===i).map(n=><button key={n} onClick={()=>setPlayhead(n)}>{n}s</button>)}</div>
+            {tracks.map(track=><Fragment key={track.key}><div className="nx-track-label">{track.key==="adjustment"?"FX":track.key==="caption"?"TEXT":track.label.toUpperCase()}</div><div className="nx-track-lane" onPointerDown={(event)=>{const rect=event.currentTarget.getBoundingClientRect();timelineSeek.current={left:rect.left,width:rect.width,duration:DURATION};const fraction=Math.max(0,Math.min(1,(event.clientX-rect.left)/Math.max(1,rect.width)));setPlayhead(fraction*DURATION)}} title="Drag to scrub timeline">
+              {(timelineClipsByTrack[track.key]??[]).map(clip=><button key={clip.id} onPointerDown={(event)=>beginTimelineDrag(event,clip)} onClick={()=>{setSelectedId(clip.id);if(clip.track==="video")setMotionVectors(clip.motionVectors??[])}} title={`${clip.title} · drag to move`} className={`nx-track-clip text-left ${selectedId===clip.id?"ring-2 ring-white":""} ${track.key==="video"?"bg-slate-500/40 border-cyan-200/70":track.key==="motion"?"bg-violet-500/60 border-violet-300":track.key==="adjustment"?"bg-amber-500/40 border-amber-300":track.key==="caption"?"bg-cyan-700/70 border-cyan-300":track.key==="marker"?"bg-amber-500/60 border-amber-300":"bg-emerald-700/60 border-emerald-300"}`} style={{left:`${clip.start/DURATION*100}%`,width:`${Math.max(1,clip.duration/DURATION*100)}%`}}>{clip.track==="video"&&clip.thumbnail?<img src={clip.thumbnail} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-65"/>:null}{clip.track==="video"&&clip.keyframes?.length?<span className="pointer-events-none absolute inset-0 z-[2]">{clip.keyframes.map((key,index)=><i key={index} title={key.property+" keyframe"} className="absolute top-0.5 h-2 w-2 rotate-45 border border-amber-200 bg-amber-400" style={{left:Math.max(0,Math.min(98,key.time/Math.max(.01,clip.duration)*100))+"%"}}/>)}</span>:null}{clip.track==="audio"&&clip.waveform?.length?<span className="pointer-events-none absolute inset-0 flex items-center gap-px overflow-hidden px-1 opacity-80">{clip.waveform.map((peak,index)=><i key={index} className="min-w-[2px] flex-1 rounded-sm bg-emerald-200" style={{height:Math.max(10,peak*90)+"%"}}/>)}</span>:null}<span className="relative z-[1] truncate drop-shadow-[0_1px_2px_#000]">{clip.title}</span></button>)}
             </div></Fragment>)}<div className="nx-playhead" style={{left:`calc(49px + (100% - 49px) * ${playhead/DURATION})`}}/></div></div>
         </section>}
         {inspectorOpen&&<section className="nx-card nx-inspector">
