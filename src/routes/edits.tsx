@@ -59,8 +59,12 @@ const MEDIA_DB = "nexora-edits-media-v1";
 const CLOUD_PROJECT_KEY = "nexora-edits-cloud-project-id";
 function mediaDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(MEDIA_DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("assets");
+    const request = indexedDB.open(MEDIA_DB, 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("assets")) db.createObjectStore("assets");
+      if (!db.objectStoreNames.contains("projects")) db.createObjectStore("projects");
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -81,14 +85,66 @@ async function readMedia(key: string): Promise<Blob | undefined> {
 }
 async function deleteMedia(key: string): Promise<void> {
   const db = await mediaDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("assets", "readwrite");
-    tx.objectStore("assets").delete(key);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error("Media cleanup was interrupted."));
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("assets", "readwrite");
+      tx.objectStore("assets").delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Media cleanup was interrupted."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+let projectWriteQueue: Promise<void> = Promise.resolve();
+async function writeProjectSnapshot(snapshot: unknown): Promise<void> {
+  const db = await mediaDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction("projects", "readwrite");
+      tx.objectStore("projects").put(snapshot, "active");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error ?? new Error("Project save was interrupted."));
+    });
+  } finally {
+    db.close();
+  }
+}
+async function readProjectSnapshot<T>(): Promise<T | undefined> {
+  const db = await mediaDb();
+  try {
+    return await new Promise<T | undefined>((resolve, reject) => {
+      const request = db.transaction("projects", "readonly").objectStore("projects").get("active");
+      request.onsuccess = () => resolve(request.result as T | undefined);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+function queueProjectSnapshot(snapshot: unknown): Promise<void> {
+  projectWriteQueue = projectWriteQueue.catch(() => undefined).then(() => writeProjectSnapshot(snapshot));
+  return projectWriteQueue;
+}
+function clearProjectSnapshot(): Promise<void> {
+  projectWriteQueue = projectWriteQueue.catch(() => undefined).then(async () => {
+    const db = await mediaDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("projects", "readwrite");
+        tx.objectStore("projects").delete("active");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error("Project cleanup was interrupted."));
+      });
+    } finally {
+      db.close();
+    }
   });
-  db.close();
+  return projectWriteQueue;
 }
 const initialClips: Clip[] = [];
 const EDIT_TEMPLATES: EditTemplate[] = [
@@ -185,9 +241,22 @@ function EditsMiniApp() {
   useEffect(() => {
     void (async () => {
     try {
-      const raw = localStorage.getItem(STORE);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas };
+      type StoredEditsSnapshot = { clips?: Clip[]; ratio?: string; slides?: Slide[]; ideas?: typeof ideas; version?: number; savedAt?: string };
+      const savedInDatabase = await readProjectSnapshot<StoredEditsSnapshot>().catch(() => undefined);
+      let raw: string | null = null;
+      try { raw = localStorage.getItem(STORE); } catch { /* IndexedDB recovery remains available without localStorage. */ }
+      let localSnapshot: StoredEditsSnapshot | undefined;
+      try {
+        localSnapshot = raw ? JSON.parse(raw) as StoredEditsSnapshot : undefined;
+      } catch {
+        try { localStorage.removeItem(STORE); } catch { /* A corrupt fallback must not block IndexedDB recovery. */ }
+      }
+      const databaseTimestamp = Date.parse(savedInDatabase?.savedAt ?? "") || 0;
+      const localTimestamp = Date.parse(localSnapshot?.savedAt ?? "") || 0;
+      const useLocalFallback = Boolean(localSnapshot && localTimestamp > databaseTimestamp);
+      const parsed = useLocalFallback ? localSnapshot : savedInDatabase ?? localSnapshot;
+      if (parsed) {
+        if (parsed === localSnapshot) void queueProjectSnapshot(parsed).catch(() => undefined);
         if (Array.isArray(parsed.clips)) {
           const normalized = normalizeProjectDocument({ ...parsed, clips: parsed.clips } as any);
           const restored = await Promise.all((normalized.clips as Clip[]).map(async (clip) => {
@@ -210,13 +279,21 @@ function EditsMiniApp() {
   useEffect(() => {
     if (!projectHydrated.current) return;
     const timer = window.setTimeout(() => {
+      const snapshot = {
+        version: 3, frameRate: 30, clips: clips.map(({ assetUrl: _url, ...clip }) => clip),
+        ratio, slides, ideas, savedAt: new Date().toISOString(),
+      };
+      let localFallbackSaved = false;
       try {
-        localStorage.setItem(STORE, JSON.stringify({
-          version: 2, frameRate: 30, clips: clips.map(({ assetUrl: _url, ...clip }) => clip),
-          ratio, slides, ideas, savedAt: new Date().toISOString(),
-        }));
+        localStorage.setItem(STORE, JSON.stringify(snapshot));
+        localFallbackSaved = true;
+      } catch { /* IndexedDB remains the primary project store. */ }
+      void queueProjectSnapshot(snapshot).then(() => {
         setSavedAt(new Date().toLocaleTimeString());
-      } catch { toast.error("Autosave storage is full. Export or remove unused media."); }
+      }).catch(() => {
+        if (!localFallbackSaved) toast.error("Project autosave failed. Export a backup before leaving this editor.");
+        else toast.info("Draft saved to browser fallback storage; IndexedDB could not be updated.");
+      });
     }, 900);
     return () => window.clearTimeout(timer);
   }, [clips, ratio, slides, ideas]);
@@ -372,10 +449,22 @@ function EditsMiniApp() {
   }, [cameraStream]);
 
   const persist = (nextClips = clips) => {
+    const snapshot = {
+      version: 3, frameRate: 30,
+      clips: nextClips.map(({ assetUrl: _url, ...clip }) => clip),
+      ratio, slides, ideas, savedAt: new Date().toISOString(),
+    };
+    let localFallbackSaved = false;
     try {
-      localStorage.setItem(STORE, JSON.stringify({ clips: nextClips.map(({ assetUrl: _url, ...clip }) => clip), ratio, slides, ideas, savedAt: new Date().toISOString() }));
+      localStorage.setItem(STORE, JSON.stringify(snapshot));
+      localFallbackSaved = true;
+    } catch { /* IndexedDB is the primary project store. */ }
+    void queueProjectSnapshot(snapshot).then(() => {
       setSavedAt(new Date().toLocaleTimeString());
-    } catch { toast.error("Could not save this draft on the device."); }
+    }).catch(() => {
+      if (!localFallbackSaved) toast.error("Could not save this draft. Export a project backup before leaving.");
+      else toast.info("Draft saved using browser fallback storage; IndexedDB could not be updated.");
+    });
   };
   const syncCloudProject = async () => {
     if (cloudBusy) return;
@@ -434,8 +523,10 @@ function EditsMiniApp() {
       if (project.ratio) setRatio(project.ratio);
       if (project.slides) setSlides(project.slides);
       if (project.ideas) setIdeas(project.ideas);
-      localStorage.setItem(CLOUD_PROJECT_KEY, data.id);
-      localStorage.setItem(STORE, JSON.stringify({ clips: restored.map(({ assetUrl: _url, ...clip }) => clip), ratio: project.ratio ?? ratio, slides: project.slides ?? slides, ideas: project.ideas ?? ideas, savedAt: data.updated_at }));
+      try { localStorage.setItem(CLOUD_PROJECT_KEY, data.id); } catch { /* The private cloud project still restores to IndexedDB. */ }
+      const restoredSnapshot = { version: 3, frameRate: 30, clips: restored.map(({ assetUrl: _url, ...clip }) => clip), ratio: project.ratio ?? ratio, slides: project.slides ?? slides, ideas: project.ideas ?? ideas, savedAt: data.updated_at };
+      try { localStorage.setItem(STORE, JSON.stringify(restoredSnapshot)); } catch { /* IndexedDB is the primary recovery store. */ }
+      void queueProjectSnapshot(restoredSnapshot).catch(() => toast.info("Cloud project restored, but the local recovery snapshot could not be written."));
       setCloudStatus("Restored from cloud");
       toast.success("Cloud project restored with its available source media.");
     } catch (error) {
@@ -855,7 +946,14 @@ function EditsMiniApp() {
   };
   const newProject = () => {
     setPlaying(false); setPlayhead(0); setClips([]); setSelectedId(null); setSlides([]);
-    localStorage.removeItem(STORE); setSavedAt(null); toast.success("New empty project created");
+    for (const key of new Set(clips.map((clip) => clip.assetKey).filter((value): value is string => Boolean(value)))) {
+      void deleteMedia(key).catch(() => undefined);
+    }
+    for (const url of new Set(Object.values(assets.current))) URL.revokeObjectURL(url);
+    assets.current = {};
+    try { localStorage.removeItem(STORE); } catch { /* Clear the IndexedDB project even if localStorage is blocked. */ }
+    void clearProjectSnapshot().catch(() => toast.info("The previous local recovery snapshot could not be cleared."));
+    setSavedAt(null); toast.success("New empty project created");
   };
   const addCaption = () => {
     const text = captionText.trim() || "Your caption";
@@ -1337,7 +1435,7 @@ function EditsMiniApp() {
         {tab==="camera"&&<div className="grid gap-2"><video ref={cameraRef} autoPlay muted playsInline className="max-h-[55dvh] w-full rounded-xl bg-black object-contain"/><p className="text-xs text-slate-400">{cameraStatus}</p><div className="flex flex-wrap gap-2"><button className="nx-hbtn" onClick={enableCamera}><Camera className="h-3 w-3"/>Enable camera</button><button className="nx-hbtn" disabled={!cameraStream} onClick={recordCamera}>Record / stop</button><button className="nx-hbtn" disabled={!cameraStream} onClick={()=>{cameraStream?.getTracks().forEach(t=>t.stop());setCameraStream(null);setCameraStatus("Camera is off")}}>Turn off</button></div></div>}
         {tab==="insights"&&<div className="grid grid-cols-3 gap-2">{[{label:"Clips",value:clips.length},{label:"Slides",value:slides.length},{label:"Duration",value:DURATION+"s"}].map(item=><article key={item.label} className="rounded-xl border border-white/10 p-3"><p className="text-[9px] text-slate-500">{item.label}</p><b className="text-xl text-cyan-200">{item.value}</b></article>)}</div>}
       </section>}
-      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");for(const key of new Set(clips.map(clip=>clip.assetKey).filter((value):value is string=>Boolean(value))))void deleteMedia(key).catch(()=>undefined);for(const url of new Set(Object.values(assets.current)))URL.revokeObjectURL(url);assets.current={};setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);localStorage.removeItem(STORE);}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
+      {exportReviewOpen&&renderedBlob&&<section className="fixed inset-0 z-[120] flex flex-col bg-[#07070b] p-4 text-white" aria-label="Save rendered content"><header className="flex items-center justify-between border-b border-white/10 pb-3"><button className="nx-hbtn" onClick={()=>setExportReviewOpen(false)}><ArrowLeft className="h-4 w-4"/>Back to editor</button><div className="text-right"><b className="text-sm">Save your creation</b><p className="text-[10px] text-slate-400">{ratio} · {renderedName}</p></div></header><div className="flex min-h-0 flex-1 items-center justify-center py-3"><div className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden rounded-2xl border-2 border-cyan-300/70 bg-black p-2" style={{aspectRatio:ratio.replace(":"," / ")}}>{renderedBlob.type.startsWith("image/")?<img src={renderedPreviewUrl??undefined} alt="Rendered photo preview" className="max-h-full max-w-full object-contain"/>:<video src={renderedPreviewUrl??undefined} controls playsInline className="max-h-full max-w-full object-contain"/>}</div></div><div className="grid w-full max-w-md grid-cols-2 gap-2 self-center pb-[env(safe-area-inset-bottom)]"><button className="nx-hbtn !h-12" onClick={()=>void shareRenderedVideo()}><Share2 className="h-4 w-4"/>Share to apps</button><button className="nx-hbtn nx-hprimary !h-12" onClick={()=>{saveRenderedToDevice();setExportReviewOpen(false);setRenderedBlob(null);setRenderedName("nexora-edits-render.webm");for(const key of new Set(clips.map(clip=>clip.assetKey).filter((value):value is string=>Boolean(value))))void deleteMedia(key).catch(()=>undefined);for(const url of new Set(Object.values(assets.current)))URL.revokeObjectURL(url);assets.current={};void clearProjectSnapshot().catch(()=>undefined);setClips([]);setSelectedId(null);setPlayhead(0);setPlaying(false);setCropMode(false);setInspectorOpen(false);try{localStorage.removeItem(STORE)}catch{/* Project data has already been cleared from IndexedDB. */}}}><Download className="h-4 w-4"/>Save to device</button></div><p className="mt-2 text-center text-[10px] text-slate-500">Share opens your device share sheet for compatible apps including WhatsApp, TikTok, Instagram, Facebook, YouTube and email.</p></section>}
       <nav className="nx-edit-tools" aria-label="Editing tools">
         <button onClick={splitSelected} disabled={!selected}><Scissors/><span>Split</span></button>
         <button onClick={()=>{if(selected?.track==="video"){setPlayhead(selected.start);setCropMode(v=>!v);setInspectorOpen(false)}else if(activeVideo){setCropMode(v=>!v);setInspectorOpen(false)}else toast.info("Select a photo or video clip first.")}} className={cropMode?"active":""}><Crop/><span>Crop</span></button>
