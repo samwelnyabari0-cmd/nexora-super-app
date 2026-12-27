@@ -1,4 +1,13 @@
 import { validateOfflineActionBlobs } from "./offline-attachment-validation";
+import {
+  cancelResumableDownload,
+  downloadResumableBlob,
+  finishResumableDownload,
+  getResumableDownloadJob,
+  listResumableDownloadJobs,
+  pauseResumableDownload,
+  type ResumableDownloadJob,
+} from "./resumable-downloads";
 export type OfflineMessageKind = "direct" | "group";
 
 export type OfflineMessage = {
@@ -263,13 +272,39 @@ async function saveCommuteMediaInternal(
   const existing = await listCommutePack();
   const existingItem = existing.find((item) => item.id === input.id);
   const existingBytes = existing.reduce((total, item) => total + item.sizeBytes + item.thumbnailSizeBytes, 0);
-  const mediaResponse = await fetch(input.mediaUrl, { mode: "cors", credentials: "omit" });
-  if (!mediaResponse.ok) throw new Error("The media file could not be downloaded. It may have expired or be private.");
-  const declaredLength = Number(mediaResponse.headers.get("content-length") || 0);
-  if (declaredLength > MAX_COMMUTE_ITEM_BYTES) {
-    throw new Error("This file is larger than the 60 MB offline item limit.");
+  const nextCount = existing.length + (existingItem ? 0 : 1);
+  if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
+  const replaceBytes = (existingItem?.sizeBytes ?? 0) + (existingItem?.thumbnailSizeBytes ?? 0);
+  const downloadJobs = await listResumableDownloadJobs();
+  const currentJob = downloadJobs.find((job) => job.id === input.id);
+  const currentReservedBytes = currentJob?.bytesDownloaded ?? 0;
+  const otherReservedBytes = downloadJobs
+    .filter((job) => job.id !== input.id)
+    .reduce((total, job) => total + job.bytesDownloaded, 0);
+  const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes + otherReservedBytes + currentReservedBytes));
+  let thumbnailBlob: Blob | null = null;
+  if (input.thumbnailUrl) {
+    try {
+      const response = await fetch(input.thumbnailUrl, { mode: "cors", credentials: "omit" });
+      if (response.ok) {
+        const candidate = await response.blob();
+        if (candidate.size <= 2 * 1024 * 1024 && candidate.size < remainingPackBytes) thumbnailBlob = candidate;
+      }
+    } catch {
+      // A thumbnail is optional; the media itself can still be saved.
+    }
   }
-  const mediaBlob = await mediaResponse.blob();
+  const maxMediaBytes = Math.min(
+    MAX_COMMUTE_ITEM_BYTES,
+    (currentJob?.bytesDownloaded ?? 0) + Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)),
+  );
+  if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
+  const { blob: mediaBlob, sha256: mediaSha256 } = await downloadResumableBlob(
+    input.id,
+    input.mediaUrl,
+    input as unknown as Record<string, unknown>,
+    maxMediaBytes,
+  );
   if (!mediaBlob.size) throw new Error("The downloaded media file is empty.");
   if (mediaBlob.size > MAX_COMMUTE_ITEM_BYTES) {
     throw new Error("This file is larger than the 60 MB offline item limit.");
@@ -278,19 +313,7 @@ async function saveCommuteMediaInternal(
     throw new Error("The downloaded file type does not match this media item.");
   }
 
-  let thumbnailBlob: Blob | null = null;
-  if (input.thumbnailUrl) {
-    try {
-      const response = await fetch(input.thumbnailUrl, { mode: "cors", credentials: "omit" });
-      if (response.ok) thumbnailBlob = await response.blob();
-    } catch {
-      // A thumbnail is optional; the media itself can still be saved.
-    }
-  }
-
-  const nextBytes = existingBytes - (existingItem?.sizeBytes ?? 0) - (existingItem?.thumbnailSizeBytes ?? 0) + mediaBlob.size + (thumbnailBlob?.size ?? 0);
-  const nextCount = existing.length + (existingItem ? 0 : 1);
-  if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
+  const nextBytes = existingBytes - replaceBytes + mediaBlob.size + (thumbnailBlob?.size ?? 0);
   if (nextBytes > MAX_COMMUTE_PACK_BYTES) throw new Error("This would exceed the 150 MB Commute Pack limit. Remove an item or choose a smaller file.");
 
   // Check the browser's own quota as well as the NEXORA pack budget. Estimates
@@ -334,6 +357,14 @@ async function saveCommuteMediaInternal(
       headers: { "Content-Type": mediaBlob.type || "application/octet-stream" },
     }));
     mediaWritten = true;
+    const cachedMedia = await cache.match(offlineUrl);
+    if (!cachedMedia) throw new Error("The downloaded file could not be verified in offline storage.");
+    const cachedBlob = await cachedMedia.blob();
+    const cachedDigest = await crypto.subtle.digest("SHA-256", await cachedBlob.arrayBuffer());
+    const cachedSha256 = Array.from(new Uint8Array(cachedDigest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    if (cachedBlob.size !== mediaBlob.size || cachedSha256 !== mediaSha256) {
+      throw new Error("Offline storage integrity verification failed. The previous saved version was preserved.");
+    }
     if (offlineThumbnailUrl && thumbnailBlob) {
       await cache.put(offlineThumbnailUrl, new Response(thumbnailBlob, {
         headers: { "Content-Type": thumbnailBlob.type || "image/jpeg" },
@@ -366,6 +397,7 @@ async function saveCommuteMediaInternal(
   if (existingItem?.offlineThumbnailUrl && existingItem.offlineThumbnailUrl !== offlineThumbnailUrl) {
     await cache.delete(existingItem.offlineThumbnailUrl).catch(() => false);
   }
+  await finishResumableDownload(input.id);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("nexora:offline-pack-updated"));
   return { item, totalBytes: nextBytes };
 }
@@ -381,6 +413,25 @@ export function saveCommuteMedia(
   commuteSaveQueue = task.then(() => undefined, () => undefined);
   activeCommuteSaves.set(input.id, task);
   return task;
+}
+
+export async function listCommuteDownloadJobs(): Promise<ResumableDownloadJob[]> {
+  return listResumableDownloadJobs();
+}
+
+export async function pauseCommuteDownload(id: string): Promise<void> {
+  return pauseResumableDownload(id);
+}
+
+export async function cancelCommuteDownload(id: string): Promise<void> {
+  return cancelResumableDownload(id);
+}
+
+export async function resumeCommuteDownload(id: string): Promise<{ item: CommuteMediaItem; totalBytes: number }> {
+  const job = await getResumableDownloadJob(id);
+  if (!job) throw new Error("This download is no longer in the queue.");
+  const input = job.metadata as unknown as Omit<CommuteMediaItem, "savedAt" | "sizeBytes" | "thumbnailSizeBytes" | "offlineUrl" | "offlineThumbnailUrl" | "cacheVersion">;
+  return saveCommuteMedia(input);
 }
 
 export async function listCommutePack(): Promise<CommuteMediaItem[]> {
