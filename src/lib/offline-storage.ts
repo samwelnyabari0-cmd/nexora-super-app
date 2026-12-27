@@ -276,7 +276,19 @@ async function saveCommuteMediaInternal(
   if (nextCount > MAX_COMMUTE_ITEMS) throw new Error("Your Commute Pack is full. Remove an item before adding another.");
   const replaceBytes = (existingItem?.sizeBytes ?? 0) + (existingItem?.thumbnailSizeBytes ?? 0);
   const remainingPackBytes = Math.max(0, MAX_COMMUTE_PACK_BYTES - (existingBytes - replaceBytes));
-  const maxMediaBytes = Math.min(MAX_COMMUTE_ITEM_BYTES, remainingPackBytes);
+  let thumbnailBlob: Blob | null = null;
+  if (input.thumbnailUrl) {
+    try {
+      const response = await fetch(input.thumbnailUrl, { mode: "cors", credentials: "omit" });
+      if (response.ok) {
+        const candidate = await response.blob();
+        if (candidate.size <= 2 * 1024 * 1024) thumbnailBlob = candidate;
+      }
+    } catch {
+      // A thumbnail is optional; the media itself can still be saved.
+    }
+  }
+  const maxMediaBytes = Math.min(MAX_COMMUTE_ITEM_BYTES, Math.max(0, remainingPackBytes - (thumbnailBlob?.size ?? 0)));
   if (!maxMediaBytes) throw new Error("Your Commute Pack has no remaining storage. Remove an item or choose a smaller file.");
   const { blob: mediaBlob, sha256: mediaSha256 } = await downloadResumableBlob(
     input.id,
@@ -290,16 +302,6 @@ async function saveCommuteMediaInternal(
   }
   if (!isCommuteMediaMimeCompatible(input.mediaType, mediaBlob.type)) {
     throw new Error("The downloaded file type does not match this media item.");
-  }
-
-  let thumbnailBlob: Blob | null = null;
-  if (input.thumbnailUrl) {
-    try {
-      const response = await fetch(input.thumbnailUrl, { mode: "cors", credentials: "omit" });
-      if (response.ok) thumbnailBlob = await response.blob();
-    } catch {
-      // A thumbnail is optional; the media itself can still be saved.
-    }
   }
 
   const nextBytes = existingBytes - replaceBytes + mediaBlob.size + (thumbnailBlob?.size ?? 0);
