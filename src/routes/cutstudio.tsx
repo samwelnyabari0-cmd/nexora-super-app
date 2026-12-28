@@ -214,7 +214,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
           else ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
           if (effect === "glitch" && Math.floor(t * 10) % 2 === 0) {
             ctx.globalAlpha = .22;
-            ctx.drawImage(video, (w - dw) / 2 + 10, (h - dh) / 2, dw, dh);
+            ctx.drawImage(isPhoto && imageRef.current ? imageRef.current : video, (w - dw) / 2 + 10, (h - dh) / 2, dw, dh);
             ctx.fillStyle = "rgba(0,229,255,.2)";
             ctx.fillRect(0, (t * 240) % h, w, 24);
           }
@@ -271,7 +271,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
-    setFileName(file.name); setLoaded(false); setIsPhoto(true);
+    setFileName(file.name); setLoaded(false); setIsPhoto(true); setCaptionStart(0); setCaptionEnd(0);
     videoRef.current?.pause(); setPlaying(false);
     const image = new Image();
     image.onload = () => { imageRef.current = image; setDuration(0); setPlayhead(0); setLoaded(true); toast.success("Photo imported"); };
@@ -313,7 +313,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
         if (!blob) { toast.error("Photo export failed. Your source image is unchanged."); return; }
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = (fileName.replace(/\\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
+        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
         anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 30000);
         toast.success("Photo export prepared");
       }, "image/jpeg", .92);
@@ -389,7 +389,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
       <section className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050509] p-2">
         <div className="relative flex h-full max-h-full max-w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black shadow-2xl" style={{ aspectRatio: ratio.replace(":", " / "), width: ratio === "16:9" ? "min(100%, 680px)" : ratio === "1:1" ? "min(100%, 420px)" : undefined, height: ratio === "9:16" ? "100%" : ratio === "1:1" ? "min(100%, 420px)" : undefined }}>
           <canvas ref={canvasRef} className="block h-full w-full object-contain" aria-label="Video preview"/>
-          {!loaded && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#12131a] px-5 text-center"><Film className="h-9 w-9 text-cyan-200"/><b className="text-sm">Start a new project</b><p className="max-w-xs text-xs text-slate-400">Import a clip to trim, add timed captions, adjust speed, apply effects and export.</p><label className="cursor-pointer rounded-xl bg-cyan-300 px-5 py-3 text-xs font-black text-black">+ New project<input className="hidden" type="file" accept="video/*" onChange={(e) => { importVideo(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label></div>}
+          {!loaded && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#12131a] px-5 text-center"><Film className="h-9 w-9 text-cyan-200"/><b className="text-sm">Start a new project</b><p className="max-w-xs text-xs text-slate-400">Import a clip to trim, add timed captions, adjust speed, apply effects and export.</p><label className="cursor-pointer rounded-xl bg-cyan-300 px-5 py-3 text-xs font-black text-black">+ New project<input className="hidden" type="file" accept="video/*,image/*" onChange={(e) => { importMedia(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label></div>}
           {exporting && <span className="absolute bottom-3 rounded-full border border-cyan-300/20 bg-black/75 px-3 py-1 text-[10px] font-bold text-cyan-100">Rendering video…</span>}
         </div>
       </section>
