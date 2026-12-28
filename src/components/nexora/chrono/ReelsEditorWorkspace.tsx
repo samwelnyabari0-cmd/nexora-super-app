@@ -295,7 +295,7 @@ export default function ReelsEditorWorkspace() {
   const stopTrackAudio = useCallback(() => {
     const active = trackSourcesRef.current;
     trackSourcesRef.current = [];
-    active.forEach(({ source, gain }) => {
+    active.forEach(({ source, nodes }) => {
       try {
         source.onended = null;
         source.stop();
