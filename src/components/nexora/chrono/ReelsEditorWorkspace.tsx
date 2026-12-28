@@ -1771,7 +1771,7 @@ export default function ReelsEditorWorkspace() {
       </section>
 
       <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(132px,24dvh,190px)]" : activeTab === "clips" ? "h-[clamp(150px,26dvh,208px)]" : "h-[clamp(154px,27dvh,216px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1 py-1 transition-[height] duration-200 ease-out"}>
-        <div hidden={activeTab !== "clips"} className="flex min-h-0 flex-1 flex-col gap-1 overflow-hidden">
+        <div hidden={activeTab !== "clips"} tabIndex={0} aria-label="Clips controls" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
           <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
             <div className="flex items-center gap-1">
@@ -1800,7 +1800,7 @@ export default function ReelsEditorWorkspace() {
           </div> : null}
           {timelineRendering && <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: timelinePct + "%" }} /></div>}
         </div>
-        <div hidden={activeTab !== "trim"} className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+        <div hidden={activeTab !== "trim"} tabIndex={0} aria-label="Trim controls" className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
           <div className="flex h-6 shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {ratios.map((value) => <button key={value} onClick={() => { setRatio(value); setReadyExport(null); }} className={"h-6 shrink-0 rounded-full border px-2.5 text-[10px] font-bold " + (ratio === value ? "border-cyan-300 bg-cyan-300 text-slate-950" : "border-white/10 bg-white/5 text-white/60")} aria-pressed={ratio === value}>{value === "source" ? "Orig" : value}</button>)}
           </div>
@@ -1813,7 +1813,7 @@ export default function ReelsEditorWorkspace() {
             <button onClick={() => seek(start)} disabled={!duration || exporting} className="rounded-md bg-white/5 px-1.5 py-1 text-[9px] text-white/75 disabled:opacity-30">Reset</button>
           </div>
         </div>
-        <div hidden={activeTab !== "adjust"} className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden">
+        <div hidden={activeTab !== "adjust"} tabIndex={0} aria-label="Adjustment controls" className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
         <div className="mt-1 flex w-[min(86vw,340px)] shrink-0 snap-start flex-col gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1 text-[10px] font-bold tracking-wide text-cyan-100">
@@ -2039,7 +2039,7 @@ export default function ReelsEditorWorkspace() {
         </div>
 
         </div>
-        <div hidden={activeTab !== "caption"} className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-hidden">
+        <div hidden={activeTab !== "caption"} tabIndex={0} aria-label="Caption controls" className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
         <div className="flex w-[min(66vw,250px)] shrink-0 snap-start flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1.5">
           <input
             value={caption}
@@ -2076,16 +2076,16 @@ export default function ReelsEditorWorkspace() {
         </div>
 
         </div>
-        <div hidden={activeTab !== "speed"} className="mt-0 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-1.5">
+        <div hidden={activeTab !== "speed"} tabIndex={0} aria-label="Speed controls" className="mt-0 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-start overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin] rounded-lg border border-white/10 bg-black/20 p-1.5">
           <div className="mb-0.5 text-[10px] leading-none font-bold tracking-wider text-white/65">PLAYBACK SPEED</div>
           <div className="flex flex-wrap gap-1">{[0.5, 0.75, 1, 1.25, 1.5, 2].map((value) => <button key={value} onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; setReadyExport(null); }} className={"rounded-md border px-2 py-1.5 text-[11px] leading-none font-bold " + (speed === value ? "border-[#ff2e93] bg-[#ff2e93] text-white" : "border-white/10 bg-white/5 text-white/65")}>{value}x</button>)}</div>
           <p className="mt-0.5 text-[8px] leading-tight text-white/50">Speed follows through to preview, audio and export.</p>
         </div>
-        <div hidden={activeTab !== "kit"} className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-center rounded-lg border border-white/10 bg-black/20 p-2">
+        <div hidden={activeTab !== "kit"} tabIndex={0} aria-label="Kit controls" className="mt-1 flex min-h-0 flex-1 shrink-0 snap-start flex-col justify-start overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin] rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-1 text-[10px] leading-none font-bold tracking-wider text-white/65">QUICK LOOKS</div>
           <div className="flex flex-wrap gap-1">{(["clean", "editorial", "punchy"] as const).map((kit) => <button key={kit} onClick={() => applyKit(kit)} className="rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-[10px] leading-none font-bold uppercase tracking-wide text-white/80">{kit}</button>)}</div>
         </div>
-        <div hidden={activeTab !== "motion"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-1.5">
+        <div hidden={activeTab !== "motion"} tabIndex={0} aria-label="Motion controls" className="flex min-h-0 flex-1 flex-col justify-start gap-1 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin] rounded-lg border border-white/10 bg-black/20 p-1.5">
           <div className="flex items-center justify-between text-[10px] font-bold text-cyan-100"><span>MOTION & KEYFRAMES</span><span className="text-white/45">{motionKeyframes.length} keys</span></div>
           <div className="grid grid-cols-2 gap-x-2 gap-y-0.5">
             {([["Scale", motionScale, setMotionScale, 50, 200, "%"], ["X position", motionX, setMotionX, -40, 40, "%"], ["Y position", motionY, setMotionY, -40, 40, "%"], ["Rotation", motionRotation, setMotionRotation, -180, 180, "°"], ["Opacity", motionOpacity, setMotionOpacity, 0, 100, "%"]] as const).map(([label, value, setter, min, max, unit]) => <label key={label} className="grid gap-0.5 text-[9px] leading-tight text-white/65">{label} · {value}{unit}<input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => { setter(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" /></label>)}
@@ -2093,18 +2093,18 @@ export default function ReelsEditorWorkspace() {
           <div className="flex min-w-0 flex-wrap items-center gap-1"><button onClick={() => { setMotionKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity }].sort((a,b) => a.time-b.time)); setReadyExport(null); setMessage("Motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[9px] font-bold text-slate-950 disabled:opacity-40">＋ Keyframe</button><button onClick={() => { setMotionKeyframes([]); setReadyExport(null); }} disabled={!motionKeyframes.length} className="rounded-md border border-white/10 px-2 py-1 text-[9px] text-white/70 disabled:opacity-40">Clear keys</button></div>
           <p className="text-[8px] leading-tight text-white/45">Values interpolate between timecoded keyframes in preview and export.</p>
         </div>
-        <div hidden={activeTab !== "fx"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
+        <div hidden={activeTab !== "fx"} tabIndex={0} aria-label="FX controls" className="flex min-h-0 flex-1 flex-col justify-start gap-1 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin] rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="text-[9px] leading-none font-bold text-cyan-100">FINISHING FX</div>
           <label className="grid gap-0 text-[9px] leading-tight text-white/65">Vignette · {vignette}%<input aria-label="Vignette" type="range" min="0" max="100" value={vignette} onChange={(event) => { setVignette(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
           <label className="grid gap-0 text-[9px] leading-tight text-white/65">Fade / lifted whites · {fade}%<input aria-label="Fade" type="range" min="0" max="100" value={fade} onChange={(event) => { setFade(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" /></label>
           <p className="text-[8px] leading-tight text-white/45">Applied to live preview and rendered export.</p>
         </div>
-        <div hidden={activeTab !== "audio"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
+        <div hidden={activeTab !== "audio"} tabIndex={0} aria-label="Audio controls" className="flex min-h-0 flex-1 flex-col justify-start gap-1 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin] rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="flex items-center justify-between leading-none"><span className="text-[9px] leading-none font-bold text-cyan-100">AUDIO LAYERS · {audioTracks.length}/4</span><button onClick={() => audioFilesRef.current?.click()} disabled={!duration || audioLoading || exporting || audioTracks.length >= 4} className="rounded-md border border-cyan-300/20 bg-cyan-300/10 px-2 py-1 text-[9px] font-bold text-cyan-100 disabled:opacity-40">{audioLoading ? "Loading…" : "+ Add"}</button></div>
           <div className="flex min-h-0 gap-1 overflow-x-auto overflow-y-hidden">{audioTracks.map((track) => <div key={track.id} className="flex w-[min(58vw,210px)] shrink-0 items-center gap-1 rounded-md bg-white/5 p-1"><span className="min-w-0 flex-1 truncate text-[8px] leading-tight">{track.name}</span><input aria-label={track.name + " gain"} type="range" min="0" max="2" step=".05" value={track.gain} onChange={(event) => updateAudioTrack(track.id, { gain: Number(event.target.value) })} className="w-16 accent-cyan-300" /><button onClick={() => removeAudioTrack(track.id)} aria-label={"Remove " + track.name} className="text-rose-300"><Trash2 size={13}/></button></div>)}</div>
           {!audioTracks.length && <p className="text-[7px] leading-[1.1] text-white/35">Add music, voice or sound effects. Trim and fade in Adjust.</p>}
         </div>
-        <div hidden={activeTab !== "ai"} className="relative flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-2">
+        <div hidden={activeTab !== "ai"} tabIndex={0} aria-label="AI tools and controls" className="relative flex min-h-0 flex-1 flex-col justify-start gap-1 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin] rounded-lg border border-white/10 bg-black/20 p-2 [&>*]:shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[10px] leading-none font-bold text-cyan-100">✦ NEXORA AI DIRECTOR</div>
             <span className="shrink-0 rounded-full border border-cyan-300/20 px-1.5 py-0.5 text-[7px] leading-none text-cyan-100/80">HYBRID MODE</span>
