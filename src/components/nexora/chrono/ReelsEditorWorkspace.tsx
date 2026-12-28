@@ -23,6 +23,7 @@ import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
   getReelsFrameOpacity,
+  getReelsPreviewOpacity,
   getReelsMimeType,
   getReelsRatioValue,
   getReelsVideoFilter,
@@ -309,7 +310,7 @@ export default function ReelsEditorWorkspace() {
     videoRef.current?.videoHeight ?? 16,
   );
   const filter = getReelsVideoFilter(effectPreset, { brightness, contrast, saturation, blur });
-  // Keep the first frame visible while paused. A fade transition evaluates to zero at its exact start time, which otherwise makes every newly imported clip look like a blank stage until playback begins. During playback the authored fade remains intact.\n  const previewOpacity = !playing && Math.abs(playhead - start) < 0.05\n    ? 1\n    : getReelsFrameOpacity(playhead, start, end, transition, transitionDuration);
+  const previewOpacity = getReelsPreviewOpacity(playhead, start, end, transition, transitionDuration, playing);
   const previewMotion = getMotionAt(playhead, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
 
   const setMessage = useCallback((message: string) => {
