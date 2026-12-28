@@ -13,6 +13,7 @@ type Props = {
   onPublish: () => void;
   onSaveDraft: () => void;
   onBack: () => void;
+  onLive: () => void;
   error?: string;
   note?: string;
 };
@@ -28,7 +29,7 @@ const filters = [
 
 export function InstagramCreateUploadFlow({
   media, mediaType, caption, onCaptionChange, mode, onModeChange, onFiles,
-  onPublish, onSaveDraft, onBack, error, note,
+  onPublish, onSaveDraft, onBack, onLive, error, note,
 }: Props) {
   const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
   const [filter, setFilter] = useState(filters[0]);
@@ -116,7 +117,7 @@ export function InstagramCreateUploadFlow({
         </div>
         <nav className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-4 rounded-full border border-white/10 bg-[#181818]/95 px-4 py-2.5 shadow-xl backdrop-blur-xl">
           {(["post", "story", "reel"] as const).map((item) => <button key={item} type="button" onClick={() => chooseMode(item)} className={`text-[11px] font-extrabold tracking-wide ${mode === item ? "text-white" : "text-white/45"}`}>{item.toUpperCase()}</button>)}
-          <button type="button" onClick={onBack} className="text-[11px] font-extrabold tracking-wide text-white/45">LIVE</button>
+          <button type="button" onClick={onLive} className="text-[11px] font-extrabold tracking-wide text-white/45">LIVE</button>
         </nav>
       </>}
 
