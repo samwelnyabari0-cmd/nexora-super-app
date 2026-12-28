@@ -348,3 +348,37 @@ describe("offline attachment replay integration", () => {
     expect(mocks.events).toEqual(["upload", "upload", "insert"]);
   });
 });
+
+
+describe("offline repost replay", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.rpc.mockResolvedValue({ error: null });
+  });
+
+  it("replays a queued repost through the authenticated repost RPC", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      kind: "post.repost",
+      payload: { postId: "post-1" },
+      blobIds: [],
+    };
+    await applyOfflineSocialAction(action);
+    expect(mocks.rpc).toHaveBeenCalledWith("repost_user_media_post", {
+      target_post_id: "post-1",
+    });
+  });
+
+  it("replays a queued repost removal through the authenticated unrepost RPC", async () => {
+    const action: OfflineAction = {
+      ...messageAction(),
+      kind: "post.unrepost",
+      payload: { postId: "post-1" },
+      blobIds: [],
+    };
+    await applyOfflineSocialAction(action);
+    expect(mocks.rpc).toHaveBeenCalledWith("unrepost_user_media_post", {
+      target_post_id: "post-1",
+    });
+  });
+});
