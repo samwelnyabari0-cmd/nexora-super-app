@@ -1436,7 +1436,7 @@ export default function ReelsEditorWorkspace() {
             ref={videoRef}
             playsInline
             preload="metadata"
-            className="h-full w-full object-cover"
+            className={greenScreenEnabled ? "hidden" : "h-full w-full object-cover"}
             style={{ filter, opacity: previewOpacity * (previewMotion.opacity / 100), transform: `translate(${previewMotion.x}%, ${previewMotion.y}%) scale(${previewMotion.scale / 100}) rotate(${previewMotion.rotation}deg)`, transformOrigin: "center center", backgroundColor: transition === "flash" ? "#fff" : "#000" }}
             onLoadedMetadata={onMetadata}
             onTimeUpdate={onTime}
@@ -1444,9 +1444,10 @@ export default function ReelsEditorWorkspace() {
             onPause={() => { setPlaying(false); stopTrackAudio(); }}
             onClick={() => void togglePlay()}
           />
-          {(vignette > 0 || fade > 0) && <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${vignette / 100 * 0.82}) 100%), rgba(255,255,255,${fade / 100 * 0.35})` }} />}
+          <canvas ref={canvasRef} className={greenScreenEnabled ? "pointer-events-none absolute inset-0 z-[2] h-full w-full object-contain" : "hidden"} aria-hidden="true" />
+          {!greenScreenEnabled && (vignette > 0 || fade > 0) && <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${vignette / 100 * 0.82}) 100%), rgba(255,255,255,${fade / 100 * 0.35})` }} />}
           {safeZone && <div className="pointer-events-none absolute inset-[10%] z-10 border border-dashed border-white/40"><span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold tracking-[.18em] text-white/60">SAFE ZONE</span></div>}
-          {caption && (
+          {caption && !greenScreenEnabled && (
             <div
               onPointerDown={(event) => {
                 event.preventDefault();
@@ -1874,7 +1875,6 @@ export default function ReelsEditorWorkspace() {
           </div>}
         </div>
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
-        <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
       </section>
       <nav aria-label="Reels editing tools" className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom,0px))] z-50 flex h-[44px] items-stretch gap-0.5 overflow-x-auto overflow-y-hidden border-t border-white/10 bg-[#0b0b0f]/95 px-0.5 backdrop-blur-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:bottom-0">
         {([
