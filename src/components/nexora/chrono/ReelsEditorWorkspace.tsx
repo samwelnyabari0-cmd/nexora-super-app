@@ -24,6 +24,8 @@ import {
   getReelsExportDimensions,
   getReelsFrameOpacity,
   getReelsPreviewOpacity,
+  getReelsCropAt,
+  type ReelsCropKeyframe,
   getReelsMimeType,
   getReelsRatioValue,
   getReelsVideoFilter,
@@ -245,6 +247,10 @@ export default function ReelsEditorWorkspace() {
   const [caption, setCaption] = useState("");
   const [captionPos, setCaptionPos] = useState({ x: 50, y: 72 });
   const [ratio, setRatio] = useState<ReelsRatio>("9:16");
+  const [cropX, setCropX] = useState(50);
+  const [cropY, setCropY] = useState(50);
+  const [cropZoom, setCropZoom] = useState(100);
+  const [cropKeyframes, setCropKeyframes] = useState<ReelsCropKeyframe[]>([]);
   const [fontSize, setFontSize] = useState(28);
   const [captionColor, setCaptionColor] = useState("#ffffff");
   const [bold, setBold] = useState(true);
@@ -312,6 +318,7 @@ export default function ReelsEditorWorkspace() {
   const filter = getReelsVideoFilter(effectPreset, { brightness, contrast, saturation, blur });
   const previewOpacity = getReelsPreviewOpacity(playhead, start, end, transition, transitionDuration, playing);
   const previewMotion = getMotionAt(playhead, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
+  const previewCrop = getReelsCropAt(playhead, cropKeyframes, { x: cropX, y: cropY, zoom: cropZoom });
 
   const setMessage = useCallback((message: string) => {
     setNotice(message);
@@ -599,19 +606,21 @@ export default function ReelsEditorWorkspace() {
   const onTime = () => {
     const video = videoRef.current;
     if (!video) return;
-    const time = Math.min(end, video.currentTime);
-    setPlayhead(time);
-    if (video.currentTime >= end - 0.025 && playing) {
+    const finalFrameTime = Math.max(start, end - 1 / 30);
+    if (playing && video.currentTime >= finalFrameTime) {
       video.pause();
-      video.currentTime = end;
+      video.currentTime = finalFrameTime;
       setPlayhead(end);
+      return;
     }
+    setPlayhead(Math.min(end, video.currentTime));
   };
 
   const seek = (time: number) => {
     const video = videoRef.current;
     if (!video) return;
-    const target = Math.max(start, Math.min(end, time));
+    const finalFrameTime = Math.max(start, end - 1 / 30);
+    const target = Math.max(start, Math.min(finalFrameTime, time));
     video.currentTime = target;
     setPlayhead(target);
     setReadyExport(null);
@@ -665,17 +674,19 @@ export default function ReelsEditorWorkspace() {
       }
 
       const sourceAspect = video.videoWidth / video.videoHeight;
-      let sx = 0;
-      let sy = 0;
+      const crop = getReelsCropAt(time, cropKeyframes, { x: cropX, y: cropY, zoom: cropZoom });
       let sw = video.videoWidth;
       let sh = video.videoHeight;
       if (sourceAspect > aspect) {
         sw = sh * aspect;
-        sx = (video.videoWidth - sw) / 2;
       } else {
         sh = sw / aspect;
-        sy = (video.videoHeight - sh) / 2;
       }
+      const cropScale = Math.max(1, crop.zoom / 100);
+      sw = Math.max(1, sw / cropScale);
+      sh = Math.max(1, sh / cropScale);
+      const sx = (video.videoWidth - sw) * (crop.x / 100);
+      const sy = (video.videoHeight - sh) * (crop.y / 100);
 
       context.save();
       context.globalAlpha = opacity * (getMotionAt(time, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity }).opacity / 100);
@@ -780,6 +791,10 @@ export default function ReelsEditorWorkspace() {
       motionY,
       motionRotation,
       motionOpacity,
+      cropX,
+      cropY,
+      cropZoom,
+      cropKeyframes,
       vignette,
       fade,
       greenScreenEnabled,
@@ -1071,7 +1086,17 @@ export default function ReelsEditorWorkspace() {
         completed = true;
         setReadyExport({ blob, mimeType, extension, fileName });
         setExportPct(100);
-        setMessage("Export ready. Tap Save file to store it on your device.");
+        const downloadUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = downloadUrl;
+        downloadLink.download = fileName;
+        downloadLink.rel = "noopener";
+        downloadLink.style.display = "none";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+        setMessage("Export complete — your Reel was automatically sent to device downloads. You can save it again if needed.");
         void restoreVideoAfterExport(video, previousTime);
       };
 
@@ -1098,14 +1123,24 @@ export default function ReelsEditorWorkspace() {
       }
       exportRecorder.start(1000);
       await video.play();
+      const finalFrameTime = Math.max(start, end - 1 / frameRate);
+      let finishing = false;
       const tick = () => {
-        drawFrameAt(video.currentTime, maxEdge);
+        if (finishing) return;
+        drawFrameAt(Math.min(video.currentTime, finalFrameTime), maxEdge);
         const progress = Math.max(0, Math.min(100, ((video.currentTime - start) / (end - start)) * 100));
         setExportPct(progress);
-        if (video.currentTime >= end - 0.025 || video.ended) {
-          video.pause();
-          if (exportRecorder?.state === "recording") exportRecorder.stop();
+        if (video.currentTime >= finalFrameTime || video.ended) {
+          finishing = true;
           cancelAnimationFrame(animationFrameRef.current);
+          video.pause();
+          video.currentTime = finalFrameTime;
+          void waitForSeek(video, finalFrameTime).finally(() => {
+            if (aborted) return;
+            drawFrameAt(finalFrameTime, maxEdge);
+            setExportPct(100);
+            if (exportRecorder?.state === "recording") exportRecorder.stop();
+          });
           return;
         }
         animationFrameRef.current = requestAnimationFrame(tick);
@@ -1145,7 +1180,8 @@ export default function ReelsEditorWorkspace() {
       localStorage.setItem("nexora_reels_editor_draft", JSON.stringify({
         version: 2, fileName, start, end, ratio, speed, caption, captionPos, fontSize, captionColor, bold,
         muted, volume, effectPreset, brightness, contrast, saturation, blur, transition, transitionDuration,
-        motionScale, motionX, motionY, motionRotation, motionOpacity, motionKeyframes, vignette, fade,
+        motionScale, motionX, motionY, motionRotation, motionOpacity, motionKeyframes,
+        cropX, cropY, cropZoom, cropKeyframes, vignette, fade,
         greenScreenEnabled, greenScreenKeyColor, greenScreenThreshold, greenScreenSoftness,
         savedAt: new Date().toISOString(),
       }));
@@ -1712,7 +1748,7 @@ export default function ReelsEditorWorkspace() {
             playsInline
             preload="metadata"
             className={greenScreenEnabled ? "hidden" : "h-full w-full object-cover"}
-            style={{ filter, opacity: previewOpacity * (previewMotion.opacity / 100), transform: `translate(${previewMotion.x}%, ${previewMotion.y}%) scale(${previewMotion.scale / 100}) rotate(${previewMotion.rotation}deg)`, transformOrigin: "center center", backgroundColor: transition === "flash" ? "#fff" : "#000" }}
+            style={{ filter, opacity: previewOpacity * (previewMotion.opacity / 100), objectPosition: `${previewCrop.x}% ${previewCrop.y}%`, transform: `translate(${previewMotion.x}%, ${previewMotion.y}%) scale(${previewMotion.scale * previewCrop.zoom / 10000}) rotate(${previewMotion.rotation}deg)`, transformOrigin: "center center", backgroundColor: transition === "flash" ? "#fff" : "#000" }}
             onLoadedMetadata={onMetadata}
             onTimeUpdate={onTime}
             onPlay={() => setPlaying(true)}
@@ -1720,6 +1756,7 @@ export default function ReelsEditorWorkspace() {
             onClick={() => void togglePlay()}
           />
           <canvas ref={canvasRef} className={greenScreenEnabled ? "pointer-events-none absolute inset-0 z-[2] h-full w-full object-contain" : "hidden"} aria-hidden="true" />
+          {activeTab === "trim" && <div className="pointer-events-none absolute inset-3 z-[4] rounded-[8px] border border-cyan-200/50 shadow-[inset_0_0_0_1px_rgba(0,0,0,.35)]"><div className="absolute inset-x-0 top-1/3 border-t border-dashed border-white/25" /><div className="absolute inset-x-0 top-2/3 border-t border-dashed border-white/25" /><div className="absolute inset-y-0 left-1/3 border-l border-dashed border-white/25" /><div className="absolute inset-y-0 left-2/3 border-l border-dashed border-white/25" /><span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[8px] font-bold tracking-wider text-cyan-100">CROP GUIDE</span></div>}
           {!greenScreenEnabled && (vignette > 0 || fade > 0) && <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${vignette / 100 * 0.82}) 100%), rgba(255,255,255,${fade / 100 * 0.35})` }} />}
           {safeZone && <div className="pointer-events-none absolute inset-[10%] z-10 border border-dashed border-white/40"><span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold tracking-[.18em] text-white/60">SAFE ZONE</span></div>}
           {caption && !greenScreenEnabled && (
@@ -1809,6 +1846,29 @@ export default function ReelsEditorWorkspace() {
         <div hidden={activeTab !== "trim"} tabIndex={0} aria-label="Trim controls" className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
           <div className="flex h-6 shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {ratios.map((value) => <button key={value} onClick={() => { setRatio(value); setReadyExport(null); }} className={"h-6 shrink-0 rounded-full border px-2.5 text-[10px] font-bold " + (ratio === value ? "border-cyan-300 bg-cyan-300 text-slate-950" : "border-white/10 bg-white/5 text-white/60")} aria-pressed={ratio === value}>{value === "source" ? "Orig" : value}</button>)}
+          </div>
+          <div className="shrink-0 rounded-lg border border-cyan-300/20 bg-cyan-300/[0.06] p-2">
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-[9px] font-black tracking-[0.16em] text-cyan-100">DYNAMIC CROP PATH</span>
+              <span className="text-[8px] tabular-nums text-white/45">{cropKeyframes.length} keyframes</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="grid gap-0.5 text-[8px] text-white/55">Horizontal · {Math.round(previewCrop.x)}%
+                <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={cropX} onChange={(event) => { setCropX(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" />
+              </label>
+              <label className="grid gap-0.5 text-[8px] text-white/55">Vertical · {Math.round(previewCrop.y)}%
+                <input aria-label="Crop vertical position" type="range" min="0" max="100" value={cropY} onChange={(event) => { setCropY(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" />
+              </label>
+              <label className="grid gap-0.5 text-[8px] text-white/55">Zoom · {Math.round(previewCrop.zoom)}%
+                <input aria-label="Crop zoom" type="range" min="100" max="250" value={cropZoom} onChange={(event) => { setCropZoom(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" />
+              </label>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              <button onClick={() => { setCropX(50); setCropY(50); setCropZoom(100); setCropKeyframes([]); setReadyExport(null); }} className="rounded-md border border-white/10 px-2 py-1 text-[8px] font-bold text-white/70">Center / reset</button>
+              <button onClick={() => { setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: cropX, y: cropY, zoom: cropZoom }].sort((a, b) => a.time - b.time)); setReadyExport(null); setMessage("Crop motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950 disabled:opacity-40">＋ Animate crop</button>
+              <button onClick={() => { setCropKeyframes([]); setReadyExport(null); }} disabled={!cropKeyframes.length} className="rounded-md border border-white/10 px-2 py-1 text-[8px] text-white/65 disabled:opacity-40">Clear path</button>
+            </div>
+            <p className="mt-1 text-[8px] leading-tight text-white/40">Set a frame at different moments to create smooth moving crops. The same crop path is rendered in export.</p>
           </div>
           <div className="grid min-h-0 flex-1 grid-cols-[42px_minmax(0,1fr)_48px] grid-rows-2 items-center gap-x-2 gap-y-0 text-[9px] font-bold text-white/55">
             <span>START</span>
