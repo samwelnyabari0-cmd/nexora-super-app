@@ -551,6 +551,7 @@ export default function ReelsEditorWorkspace() {
     setPlayhead(0);
     setPlaying(false);
     setCaption("");
+    setCaptionSegments([]);
     setAudioTracks([]);
     audioTracksRef.current = [];
     setReadyExport(null);
@@ -1952,8 +1953,8 @@ export default function ReelsEditorWorkspace() {
               }}
               onPointerMove={moveCaption}
               onPointerUp={() => { draggingCaptionRef.current = false; }}
-              className="absolute z-[8] max-w-[88%] cursor-move select-none whitespace-pre-wrap rounded-md px-2 py-1 text-center leading-tight shadow-[0_2px_10px_rgba(0,0,0,.8)]"
-              style={{ left: captionPos.x + "%", top: captionPos.y + "%", transform: "translate(-50%,-50%)", fontSize: fontSize + "px", fontFamily: captionFontFamilies[captionFont], fontWeight: bold ? 800 : 500, color: captionColor, backgroundColor: captionBackground ? "rgba(0,0,0,.58)" : "transparent", textShadow: "0 2px 8px #000", opacity: previewOpacity, touchAction: "none" }}
+              className="absolute z-[8] max-w-[88%] cursor-move select-none overflow-hidden rounded-md px-2 py-1 text-center leading-tight shadow-[0_2px_10px_rgba(0,0,0,.8)]"
+              style={{ left: captionPos.x + "%", top: captionPos.y + "%", transform: "translate(-50%,-50%)", fontSize: fontSize + "px", fontFamily: captionFontFamilies[captionFont], fontWeight: bold ? 800 : 500, color: captionColor, backgroundColor: captionBackground ? "rgba(0,0,0,.58)" : "transparent", textShadow: "0 2px 8px #000", opacity: previewOpacity, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", touchAction: "none" }}
             >
               {captionSegments.length ? captionSegments.find((segment) => playhead >= segment.start && playhead < segment.end)?.text : caption}
             </div>
