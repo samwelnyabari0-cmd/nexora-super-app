@@ -25,6 +25,7 @@ import {
   getReelsFrameOpacity,
   getReelsPreviewOpacity,
   getReelsCropAt,
+  getReelsFinalFrameTime,
   type ReelsCropKeyframe,
   getReelsMimeType,
   getReelsRatioValue,
@@ -606,7 +607,7 @@ export default function ReelsEditorWorkspace() {
   const onTime = () => {
     const video = videoRef.current;
     if (!video) return;
-    const finalFrameTime = Math.max(start, end - 1 / 30);
+    const finalFrameTime = getReelsFinalFrameTime(start, end, 30);
     if (playing && video.currentTime >= finalFrameTime) {
       video.pause();
       video.currentTime = finalFrameTime;
@@ -1123,7 +1124,7 @@ export default function ReelsEditorWorkspace() {
       }
       exportRecorder.start(1000);
       await video.play();
-      const finalFrameTime = Math.max(start, end - 1 / frameRate);
+      const finalFrameTime = getReelsFinalFrameTime(start, end, frameRate);
       let finishing = false;
       const tick = () => {
         if (finishing) return;
@@ -1865,7 +1866,7 @@ export default function ReelsEditorWorkspace() {
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               <button onClick={() => { setCropX(50); setCropY(50); setCropZoom(100); setCropKeyframes([]); setReadyExport(null); }} className="rounded-md border border-white/10 px-2 py-1 text-[8px] font-bold text-white/70">Center / reset</button>
-              <button onClick={() => { setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: cropX, y: cropY, zoom: cropZoom }].sort((a, b) => a.time - b.time)); setReadyExport(null); setMessage("Crop motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950 disabled:opacity-40">＋ Animate crop</button>
+              <button onClick={() => { setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: previewCrop.x, y: previewCrop.y, zoom: previewCrop.zoom }].sort((a, b) => a.time - b.time)); setReadyExport(null); setMessage("Crop motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950 disabled:opacity-40">＋ Animate crop</button>
               <button onClick={() => { setCropKeyframes([]); setReadyExport(null); }} disabled={!cropKeyframes.length} className="rounded-md border border-white/10 px-2 py-1 text-[8px] text-white/65 disabled:opacity-40">Clear path</button>
             </div>
             <p className="mt-1 text-[8px] leading-tight text-white/40">Set a frame at different moments to create smooth moving crops. The same crop path is rendered in export.</p>
