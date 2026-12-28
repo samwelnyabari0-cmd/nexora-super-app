@@ -110,22 +110,6 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     return ()=>{cancelledRef.current=true;sources.forEach(s=>{if(s instanceof HTMLVideoElement)s.pause()});urls.forEach(URL.revokeObjectURL)};
   },[files]);
   const updateScene=(patch:Partial<SceneEdit>)=>setSceneEdits(current=>current.map((item,index)=>index===selectedIndex?{...item,...patch}:item));
-  useEffect(()=>{
-    if(!allReady||busy)return;
-    const source=sourcesRef.current[selectedIndex];if(!source)return;
-    const edit=sceneEdits[selectedIndex]??freshSceneEdit();
-    if(source instanceof HTMLVideoElement){
-      source.pause();
-      const target=Math.max(0,edit.trimStart);
-      if(Math.abs(source.currentTime-target)>.03){
-        const draw=()=>cover(source,1,selectedIndex);
-        source.addEventListener("seeked",draw,{once:true});
-        source.currentTime=target;
-        return ()=>source.removeEventListener("seeked",draw);
-      }
-    }
-    cover(source,1,selectedIndex);
-  },[allReady,busy,selectedIndex,sceneEdits,ratio]);
   const cover=(source:Source,zoom=1,index=selectedIndex)=>{
     const canvas=canvasRef.current,ctx=canvas?.getContext("2d"); if(!canvas||!ctx)return;
     const sw=source instanceof HTMLVideoElement?source.videoWidth:source.naturalWidth;
@@ -142,10 +126,27 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     ctx.drawImage(source,-w/2,-h/2,w,h);ctx.filter="none";
     if(edit.text.trim()){
       ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 "+edit.fontSize+"px system-ui";ctx.lineWidth=Math.max(3,edit.fontSize*.09);ctx.strokeStyle="rgba(0,0,0,.8)";ctx.fillStyle="#fff";
-      const lines=edit.text.split("\\n").slice(0,3);lines.forEach((line,lineIndex)=>{const y=canvas.height*(edit.textY/100)+(lineIndex-(lines.length-1)/2)*edit.fontSize*1.2;ctx.strokeText(line,canvas.width/2,y);ctx.fillText(line,canvas.width/2,y)});
+      const lines=edit.text.split(/\r?\n/).slice(0,3);lines.forEach((line,lineIndex)=>{const y=canvas.height*(edit.textY/100)+(lineIndex-(lines.length-1)/2)*edit.fontSize*1.2;ctx.strokeText(line,canvas.width/2,y);ctx.fillText(line,canvas.width/2,y)});
     }
     ctx.restore();
   };
+  useEffect(()=>{
+    if(!allReady||busy)return;
+    const source=sourcesRef.current[selectedIndex];if(!source)return;
+    const edit=sceneEdits[selectedIndex]??freshSceneEdit();
+    if(source instanceof HTMLVideoElement){
+      source.pause();
+      const target=Math.max(0,edit.trimStart);
+      if(Math.abs(source.currentTime-target)>.03){
+        const draw=()=>cover(source,1,selectedIndex);
+        source.addEventListener("seeked",draw,{once:true});
+        source.currentTime=target;
+        return ()=>source.removeEventListener("seeked",draw);
+      }
+    }
+    cover(source,1,selectedIndex);
+  },[allReady,busy,selectedIndex,sceneEdits,ratio]);
+
   const skullFrame=(p:number)=>{
     const c=canvasRef.current,ctx=c?.getContext("2d");if(!c||!ctx)return;
     const w=c.width,h=c.height,scale=.82+.18*Math.sin(p*Math.PI);
