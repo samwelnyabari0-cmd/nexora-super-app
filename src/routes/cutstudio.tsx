@@ -275,7 +275,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
           const dw = vw * scale, dh = vh * scale;
           const t = isPhoto ? 0 : (video.currentTime || 0);
           ctx.save();
-          ctx.filter = FILTERS[filter] + " brightness("+advancedAdjust.brightness+"%) contrast("+advancedAdjust.contrast+"%) saturate("+advancedAdjust.saturation+"%) hue-rotate("+advancedAdjust.hue+"deg)";
+          ctx.filter = FILTERS[filter] + " brightness("+advancedAdjust.brightness+"%) contrast("+(advancedAdjust.contrast+advancedAdjust.sharpen/5)+"%) saturate("+advancedAdjust.saturation+"%) hue-rotate("+(advancedAdjust.hue+(advancedAdjust.temperature<0?advancedAdjust.temperature/5:0))+"deg) sepia("+(Math.max(0,advancedAdjust.temperature)/500)+")";
           if(advancedRotation!==0){ctx.translate(w/2,h/2);ctx.rotate(advancedRotation*Math.PI/180);ctx.translate(-w/2,-h/2);}
           if (effect === "zoom") {
             const pulse = 1 + .08 * (.5 + .5 * Math.sin(t * 4));
@@ -294,6 +294,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
           ctx.restore();
           if(advancedAdjust.fade>0){ctx.fillStyle="rgba(245,235,220,"+(advancedAdjust.fade/500)+")";ctx.fillRect(0,0,w,h);}
           if(advancedAdjust.vignette>0){const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.18,w/2,h/2,Math.max(w,h)*.72);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,"+(advancedAdjust.vignette/240)+")");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+          if(advancedAdjust.grain>0){ctx.save();ctx.globalAlpha=advancedAdjust.grain/900;for(let n=0;n<180;n++){ctx.fillStyle=n%2?"#fff":"#000";ctx.fillRect(Math.random()*w,Math.random()*h,2,2);}ctx.restore();}
           if (caption.trim() && t >= captionStart && t <= captionEnd) {
             ctx.save();
             const fontSize = Math.round(w * .052);
