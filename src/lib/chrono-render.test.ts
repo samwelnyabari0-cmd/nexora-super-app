@@ -229,7 +229,7 @@ describe("advanced Chrono effects", () => {
       const clipPath = getChronoMaskClipPath({ shape });
       expect(clipPath).toBe("polygon(" + cssPoints + ")");
       const maskImage = getChronoMaskImage({ shape, feather: 0 });
-      const encodedSvg = maskImage?.match(/data:image\\/svg\\+xml,([^"]+)/)?.[1] ?? "";
+      const encodedSvg = maskImage?.split("data:image/svg+xml,")[1]?.split('"')[0] ?? "";
       expect(decodeURIComponent(encodedSvg)).toContain('<polygon points="' + svgPoints + '"/>');
     }
   });
