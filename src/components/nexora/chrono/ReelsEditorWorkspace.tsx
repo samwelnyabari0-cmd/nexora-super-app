@@ -333,6 +333,13 @@ export default function ReelsEditorWorkspace() {
   const previewOpacity = getReelsPreviewOpacity(playhead, start, end, transition, transitionDuration, playing);
   const previewMotion = getMotionAt(playhead, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
   const previewCrop = getReelsCropAt(playhead, cropKeyframes, { x: cropX, y: cropY, zoom: cropZoom });
+  const activeCaptionSegment = captionSegments.find((segment) => playhead >= segment.start && playhead < segment.end);
+  const displayedCaption = activeCaptionSegment?.text ?? (captionSegments.length ? "" : caption);
+  const updateDisplayedCaption = (value: string) => {
+    if (captionSegments.length) setCaptionSegments((segments) => segments.map((segment) => playhead >= segment.start && playhead < segment.end ? { ...segment, text: value } : segment));
+    else setCaption(value);
+    setReadyExport(null);
+  };
 
   const setMessage = useCallback((message: string) => {
     setNotice(message);
@@ -1268,7 +1275,7 @@ export default function ReelsEditorWorkspace() {
       setCaptionSegments(timedSegments);
       setCaptionPos((position) => ({ ...position, x: 50, y: 86 }));
       setReadyExport(null);
-      setAiPlan("AUTO CAPTIONS · " + timedSegments.length + " timed phrases\\nCaptions appear one phrase at a time near the bottom of the video. Edit their shared style in Caption.");
+      setAiPlan("AUTO CAPTIONS · " + timedSegments.length + " timed phrases\nCaptions appear one phrase at a time near the bottom of the video. Edit their shared style in Caption.");
       setAiProgress(100);
       setMessage("Auto captions generated. Review and edit the caption before publishing.");
     } finally {
@@ -1944,7 +1951,7 @@ export default function ReelsEditorWorkspace() {
           {activeTab === "trim" && <div className="pointer-events-none absolute inset-3 z-[4] rounded-[8px] border border-cyan-200/50 shadow-[inset_0_0_0_1px_rgba(0,0,0,.35)]"><div className="absolute inset-x-0 top-1/3 border-t border-dashed border-white/25" /><div className="absolute inset-x-0 top-2/3 border-t border-dashed border-white/25" /><div className="absolute inset-y-0 left-1/3 border-l border-dashed border-white/25" /><div className="absolute inset-y-0 left-2/3 border-l border-dashed border-white/25" /><span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[8px] font-bold tracking-wider text-cyan-100">CROP GUIDE</span></div>}
           {!greenScreenEnabled && (vignette > 0 || fade > 0) && <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${vignette / 100 * 0.82}) 100%), rgba(255,255,255,${fade / 100 * 0.35})` }} />}
           {safeZone && <div className="pointer-events-none absolute inset-[10%] z-10 border border-dashed border-white/40"><span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold tracking-[.18em] text-white/60">SAFE ZONE</span></div>}
-          {(captionSegments.length ? captionSegments.find((segment) => playhead >= segment.start && playhead < segment.end)?.text : caption) && !greenScreenEnabled && (
+          {displayedCaption && !greenScreenEnabled && (
             <div
               onPointerDown={(event) => {
                 event.preventDefault();
@@ -1956,7 +1963,7 @@ export default function ReelsEditorWorkspace() {
               className="absolute z-[8] max-w-[88%] cursor-move select-none overflow-hidden rounded-md px-2 py-1 text-center leading-tight shadow-[0_2px_10px_rgba(0,0,0,.8)]"
               style={{ left: captionPos.x + "%", top: captionPos.y + "%", transform: "translate(-50%,-50%)", fontSize: fontSize + "px", fontFamily: captionFontFamilies[captionFont], fontWeight: bold ? 800 : 500, color: captionColor, backgroundColor: captionBackground ? "rgba(0,0,0,.58)" : "transparent", textShadow: "0 2px 8px #000", opacity: previewOpacity, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", touchAction: "none" }}
             >
-              {captionSegments.length ? captionSegments.find((segment) => playhead >= segment.start && playhead < segment.end)?.text : caption}
+              {displayedCaption}
             </div>
           )}
           {!duration && (
@@ -2287,8 +2294,8 @@ export default function ReelsEditorWorkspace() {
         <div hidden={activeTab !== "caption"} tabIndex={0} aria-label="Caption controls" className="flex w-full min-w-0 min-h-0 flex-1 snap-x snap-mandatory flex-nowrap items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
         <div className="flex w-[min(66vw,250px)] shrink-0 snap-start flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1.5">
           <input
-            value={caption}
-            onChange={(event) => { setCaption(event.target.value); setReadyExport(null); }}
+            value={displayedCaption}
+            onChange={(event) => updateDisplayedCaption(event.target.value)}
             placeholder="Add caption overlay…"
             className="min-w-0 rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[10px] outline-none focus:border-cyan-300/50"
           />
