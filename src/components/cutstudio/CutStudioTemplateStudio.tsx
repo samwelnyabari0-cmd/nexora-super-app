@@ -139,8 +139,31 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
       if(cancelledRef.current)return;
       const source=sources[i];setStatus("Scene "+(i+1)+" of "+sources.length);setProgress(Math.round(i/sources.length*90));
       if(source instanceof HTMLVideoElement){
-        source.currentTime=0;try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
-        await animate(template.clipSeconds,p=>cover(source,1+.035*p));source.pause();
+        source.pause();
+        if(source.currentTime!==0){
+          await new Promise<void>((resolve,reject)=>{
+            const done=()=>{source.removeEventListener("error",fail);resolve()};
+            const fail=()=>{source.removeEventListener("seeked",done);reject(new Error("A selected video could not be positioned for export."))};
+            source.addEventListener("seeked",done,{once:true});source.addEventListener("error",fail,{once:true});source.currentTime=0;
+          });
+        }
+        const clipLength=Math.max(.1,Math.min(template.clipSeconds,Number.isFinite(source.duration)?source.duration:template.clipSeconds));
+        try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
+        const startedAt=source.currentTime;
+        await new Promise<void>((resolve,reject)=>{
+          let raf=0;let settled=false;let watchdog=0;
+          const finish=(error?:Error)=>{if(settled)return;settled=true;window.clearTimeout(watchdog);cancelAnimationFrame(raf);source.pause();if(error)reject(error);else resolve()};
+          const draw=()=>{
+            if(cancelledRef.current){finish();return}
+            const elapsed=Math.max(0,source.currentTime-startedAt);
+            cover(source,1+.035*Math.min(1,elapsed/clipLength));
+            if(source.ended||elapsed>=clipLength-.015){finish();return}
+            if(source.error){finish(new Error("A selected video stopped decoding during export."));return}
+            raf=requestAnimationFrame(draw);
+          };
+          raf=requestAnimationFrame(draw);
+          watchdog=window.setTimeout(()=>{if(!settled&&!source.ended&&source.currentTime-startedAt<clipLength-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength*3000+10000));
+        });
       }else await animate(template.clipSeconds,p=>cover(source,1+.075*p));
       if(i<sources.length-1){
         setStatus(template.transition==="skull"?"Skull transition":"Transition");
@@ -156,12 +179,12 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     const canvas=canvasRef.current;if(!canvas||!allReady||busy)return;
     if(!("MediaRecorder" in window)||!canvas.captureStream){toast.error("Video export is not supported by this browser.");return}
     cancelledRef.current=false;setBusy(true);setProgress(0);setStatus("Rendering video");
-    const stream=canvas.captureStream(30);const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";
-    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});const chunks:BlobPart[]=[];
+    const stream=canvas.captureStream(30);const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp8")?"video/webm;codecs=vp8":MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";
+    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000});const chunks:BlobPart[]=[];
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     const stopped=new Promise<void>(resolve=>{recorder.onstop=()=>resolve()});
-    recorder.start(250);
-    try{await renderSequence();if(cancelledRef.current)throw new Error("Export cancelled");recorder.stop();await stopped;const blob=new Blob(chunks,{type:"video/webm"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="nexora-"+template.id+".webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast.success("Your template video is exported.");}
+    recorder.start(1000);
+    try{await renderSequence();if(cancelledRef.current)throw new Error("Export cancelled");recorder.stop();await stopped;const blob=new Blob(chunks,{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="nexora-"+template.id+".webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast.success("Your template video is exported.");}
     catch(e){if(recorder.state!=="inactive")recorder.stop();await stopped;toast.error(e instanceof Error?e.message:"Export failed")}
     finally{stream.getTracks().forEach(t=>t.stop());setBusy(false);setStatus("Ready")}
   };
