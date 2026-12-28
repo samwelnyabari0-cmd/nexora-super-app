@@ -143,7 +143,7 @@ const TASKS = {
 
 export const aiTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-   .validator((d: { task: keyof typeof TASKS; text: string; language?: string }) => {
+  .validator((d: { task: keyof typeof TASKS; text: string; language?: string }) => {
     if (!(d?.task in TASKS)) throw new Error("Unknown task");
     const text = String(d.text ?? "")
       .trim()
