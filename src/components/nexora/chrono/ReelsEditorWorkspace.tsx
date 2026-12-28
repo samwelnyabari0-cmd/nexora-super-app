@@ -282,6 +282,11 @@ export default function ReelsEditorWorkspace() {
   const [aiLanguage, setAiLanguage] = useState("Swahili");
   const [portraitCutoutBusy, setPortraitCutoutBusy] = useState(false);
   const [videoCutoutBusy, setVideoCutoutBusy] = useState(false);
+  const [videoCutoutBackground, setVideoCutoutBackground] = useState<string>("");
+  const [videoCutoutBackgroundName, setVideoCutoutBackgroundName] = useState("");
+  const videoCutoutBackgroundRef = useRef<HTMLImageElement | null>(null);
+  const videoCutoutBackgroundUrlRef = useRef<string | null>(null);
+  const videoCutoutBackgroundInputRef = useRef<HTMLInputElement | null>(null);
   const [videoCutoutProgress, setVideoCutoutProgress] = useState(0);
   const [videoCutoutQuality, setVideoCutoutQuality] = useState<"draft" | "standard" | "high">(() => {
     if (typeof navigator === "undefined") return "draft";
@@ -1358,10 +1363,42 @@ export default function ReelsEditorWorkspace() {
     inputCanvas.height = height;
     const inputContext = inputCanvas.getContext("2d");
     if (!outputContext || !inputContext) { setMessage("This device could not allocate the video-processing canvas."); return; }
-    const stream = outputCanvas.captureStream(profile.fps);
+    const canvasStream = outputCanvas.captureStream(profile.fps);
+    let audioDestination: MediaStreamAudioDestinationNode | null = null;
+    let audioSourceGain: GainNode | null = null;
+    let outputStream: MediaStream;
+    try {
+      const audioContext = getAudioContext();
+      const audioTracksForExport: MediaStreamTrack[] = [];
+      if (audioContext) {
+        await audioContext.resume();
+        audioDestination = audioContext.createMediaStreamDestination();
+        if (!videoAudioSourceRef.current) {
+          videoAudioSourceRef.current = audioContext.createMediaElementSource(video);
+          const monitorGain = audioContext.createGain();
+          monitorGain.gain.value = muted ? 0 : volume;
+          videoAudioSourceRef.current.connect(monitorGain);
+          monitorGain.connect(audioContext.destination);
+          videoMonitorGainRef.current = monitorGain;
+        }
+        audioSourceGain = audioContext.createGain();
+        audioSourceGain.gain.value = muted ? 0 : volume;
+        videoAudioSourceRef.current.connect(audioSourceGain);
+        audioSourceGain.connect(audioDestination);
+        await startTrackAudio(from, to, audioDestination);
+        audioTracksForExport.push(...audioDestination.stream.getAudioTracks());
+      } else if (audioTracks.length) {
+        throw new Error("This browser cannot mix imported audio layers into the AI cutout export.");
+      }
+      outputStream = new MediaStream([...canvasStream.getVideoTracks(), ...audioTracksForExport]);
+    } catch (error) {
+      canvasStream.getTracks().forEach((track) => track.stop());
+      if (audioSourceGain) audioSourceGain.disconnect();
+      throw error;
+    }
     let recorder: MediaRecorder;
-    try { recorder = new MediaRecorder(stream, { mimeType }); }
-    catch { stream.getTracks().forEach((track) => track.stop()); setMessage("The selected recording codec is unavailable on this device."); return; }
+    try { recorder = new MediaRecorder(outputStream, { mimeType, audioBitsPerSecond: 160000 }); }
+    catch { canvasStream.getTracks().forEach((track) => track.stop()); outputStream.getTracks().forEach((track) => track.stop()); audioSourceGain?.disconnect(); stopTrackAudio(); setMessage("The selected recording codec is unavailable on this device."); return; }
     const controller = new AbortController();
     videoCutoutAbortRef.current = controller;
     setVideoCutoutBusy(true);
@@ -1375,7 +1412,7 @@ export default function ReelsEditorWorkspace() {
     video.pause();
     const abortError = () => new DOMException("Video cutout cancelled.", "AbortError");
     const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
-    const stopTracks = () => stream.getTracks().forEach((track) => track.stop());
+    const stopTracks = () => { canvasStream.getTracks().forEach((track) => track.stop()); outputStream.getTracks().forEach((track) => track.stop()); audioSourceGain?.disconnect(); stopTrackAudio(); };
     try {
       await new Promise<void>((resolve, reject) => {
         recorder.addEventListener("dataavailable", (event) => { if (event.data.size) chunks.push(event.data); });
@@ -1397,6 +1434,13 @@ export default function ReelsEditorWorkspace() {
               if (controller.signal.aborted) throw abortError();
               const bitmap = await createImageBitmap(cutoutBlob);
               outputContext.clearRect(0, 0, width, height);
+              const backgroundImage = videoCutoutBackgroundRef.current;
+              if (backgroundImage?.complete && backgroundImage.naturalWidth) {
+                outputContext.drawImage(backgroundImage, 0, 0, width, height);
+              } else {
+                outputContext.fillStyle = "#080a12";
+                outputContext.fillRect(0, 0, width, height);
+              }
               outputContext.drawImage(bitmap, 0, 0, width, height);
               bitmap.close();
               const pixels = outputContext.getImageData(0, 0, width, height);
@@ -1444,7 +1488,7 @@ export default function ReelsEditorWorkspace() {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       setAiStage("Video cutout export ready");
-      setMessage("On-device cutout exported as a silent WebM with a dark matte. The original clip was not changed; add or replace audio separately.");
+      setMessage("On-device cutout exported as WebM with source audio and imported audio layers when supported. The original clip was not changed.");
     } catch (error) {
       setAiStage(controller.signal.aborted ? "Video cutout cancelled" : "Video cutout failed");
       setMessage(error instanceof Error ? error.message : "Video cutout could not finish. Your original clip is unchanged.");
@@ -2045,9 +2089,10 @@ export default function ReelsEditorWorkspace() {
             </div>
           )}
           {(portraitCutoutBusy || videoCutoutBusy) && <div className="flex items-center justify-between rounded-md border border-violet-300/20 bg-violet-300/[0.06] px-2 py-1 text-[8px] text-violet-100"><span className="min-w-0 truncate">{videoCutoutBusy ? "Video segmentation · " + videoCutoutProgress + "% · on this device" : "First run downloads the portrait model; inference stays on this device."}</span><button onClick={videoCutoutBusy ? cancelVideoCutout : cancelPortraitCutout} className="shrink-0 rounded border border-white/20 px-2 py-1">{videoCutoutBusy ? "Cancel" : "Discard"}</button></div>}
+          <div className="flex items-center gap-2 rounded-md border border-violet-300/15 bg-violet-300/[0.04] px-2 py-1"><button onClick={() => videoCutoutBackgroundInputRef.current?.click()} disabled={videoCutoutBusy} className="rounded border border-violet-300/25 px-2 py-1 text-[8px] text-violet-100">Choose background</button><span className="min-w-0 flex-1 truncate text-[8px] text-white/55">{videoCutoutBackgroundName || "Default dark matte"}</span>{videoCutoutBackground && <button onClick={() => { if (videoCutoutBackgroundUrlRef.current) URL.revokeObjectURL(videoCutoutBackgroundUrlRef.current); videoCutoutBackgroundUrlRef.current = null; setVideoCutoutBackground(""); setVideoCutoutBackgroundName(""); videoCutoutBackgroundRef.current = null; }} disabled={videoCutoutBusy} className="text-[8px] text-rose-200">Clear</button>}<input ref={videoCutoutBackgroundInputRef} hidden type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; if (videoCutoutBackgroundUrlRef.current) URL.revokeObjectURL(videoCutoutBackgroundUrlRef.current); const url = URL.createObjectURL(file); const image = new Image(); image.onload = () => { videoCutoutBackgroundUrlRef.current = url; videoCutoutBackgroundRef.current = image; setVideoCutoutBackground(url); setVideoCutoutBackgroundName(file.name); }; image.onerror = () => { URL.revokeObjectURL(url); setMessage("That background image could not be loaded."); }; image.src = url; event.currentTarget.value = ""; }} /></div>
           <div className="flex items-center gap-2 rounded-md border border-violet-300/15 bg-violet-300/[0.04] px-2 py-1"><span className="text-[8px] text-violet-100/75">Video quality</span><select aria-label="Video cutout quality" value={videoCutoutQuality} onChange={(event) => setVideoCutoutQuality(event.target.value as "draft" | "standard" | "high")} disabled={videoCutoutBusy} className="min-w-0 flex-1 rounded border border-white/10 bg-[#080a12] px-1.5 py-1 text-[8px] text-white/80"><option value="draft">Draft · 360p · 4 fps</option><option value="standard">Standard · 540p · 8 fps</option><option value="high">High · 720p · 12 fps</option></select></div>
           {aiBusy ? <div className="flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1"><div className="min-w-0 flex-1"><div className="flex justify-between gap-2 text-[7px] text-cyan-100"><span className="truncate">{aiStage}</span><span className="tabular-nums">{Math.round(aiProgress)}%</span></div><div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-[width]" style={{ width: aiProgress + "%" }} /></div></div><button onClick={cancelCloudAi} className="rounded-md border border-rose-300/30 px-2 py-1 text-[8px] font-bold text-rose-200">Cancel</button></div> : null}
-          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Portrait and video cutout run locally. Video cutout processes up to 15 seconds per pass, exports silent WebM on a dark matte, and does not modify the source.</p>}
+          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Portrait and video cutout run locally. Video cutout processes up to 15 seconds per pass, can replace the background with an image, and mixes available source and timeline audio when supported. The source remains unchanged.</p>}
           {aiConsentAction && <div className="absolute inset-0 z-30 grid place-items-center rounded-lg bg-[#05070d]/95 p-2 backdrop-blur-xl">
             <div role="dialog" aria-modal="true" aria-labelledby="nexora-ai-consent-title" className="w-full rounded-lg border border-cyan-300/25 bg-[#101522] p-2 shadow-2xl">
               <div id="nexora-ai-consent-title" className="text-[10px] font-bold text-cyan-100">Allow cloud AI processing?</div>
