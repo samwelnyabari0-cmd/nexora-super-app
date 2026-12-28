@@ -247,7 +247,8 @@ export default function ReelsEditorWorkspace() {
   const [fontSize, setFontSize] = useState(28);
   const [captionColor, setCaptionColor] = useState("#ffffff");
   const [bold, setBold] = useState(true);
-  const [muted, setMuted] = useState(false);  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
   const [voiceEnhanced, setVoiceEnhanced] = useState(false);
   const [audioTracks, setAudioTracks] = useState<AudioTrack[]>([]);
   const [audioLoading, setAudioLoading] = useState(false);
@@ -496,7 +497,8 @@ export default function ReelsEditorWorkspace() {
       else next.push(...additions);
       await applyTimeline(next);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not read the selected video files.");    }
+      setMessage(error instanceof Error ? error.message : "Could not read the selected video files.");
+    }
   };
 
   const deleteSelectedContent = () => {
@@ -745,7 +747,8 @@ export default function ReelsEditorWorkspace() {
       context.textBaseline = "middle";
       context.fillStyle = captionColor;
       context.strokeStyle = "rgba(0,0,0,.72)";
-      context.lineWidth = Math.max(2, scaledFont * 0.12);      context.lineJoin = "round";
+      context.lineWidth = Math.max(2, scaledFont * 0.12);
+      context.lineJoin = "round";
       context.shadowColor = "rgba(0,0,0,.72)";
       context.shadowBlur = scaledFont * 0.24;
       lines.forEach((line, index) => {
@@ -994,7 +997,8 @@ export default function ReelsEditorWorkspace() {
       const context = getAudioContext();
       if (context) {
         await context.resume();
-        audioDestination = context.createMediaStreamDestination();        if (!videoAudioSourceRef.current) {
+        audioDestination = context.createMediaStreamDestination();
+        if (!videoAudioSourceRef.current) {
           videoAudioSourceRef.current = context.createMediaElementSource(video);
           video.volume = 1;
           video.muted = false;
@@ -1243,7 +1247,8 @@ export default function ReelsEditorWorkspace() {
     if (result.error) throw new Error(result.error);
     if (!result.text.trim()) throw new Error("The translation service returned no text.");
     setCaption(result.text);
-    setAiPlan("DUAL-LANGUAGE · " + aiLanguage + "\nTranslation completed by Groq. Original meaning and formatting were requested; review the result before publishing.");    setAiProgress(100);
+    setAiPlan("DUAL-LANGUAGE · " + aiLanguage + "\nTranslation completed by Groq. Original meaning and formatting were requested; review the result before publishing.");
+    setAiProgress(100);
     setMessage("Caption translated into " + aiLanguage + ".");
   };
 
@@ -1492,7 +1497,8 @@ export default function ReelsEditorWorkspace() {
                 const drawHeight = backgroundVideo.videoHeight * coverScale;
                 outputContext.drawImage(backgroundVideo, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
               } else {
-                const backgroundImage = videoCutoutBackgroundRef.current;                if (backgroundImage?.complete && backgroundImage.naturalWidth) {
+                const backgroundImage = videoCutoutBackgroundRef.current;
+                if (backgroundImage?.complete && backgroundImage.naturalWidth) {
                   const coverScale = Math.max(width / backgroundImage.naturalWidth, height / backgroundImage.naturalHeight);
                   const drawWidth = backgroundImage.naturalWidth * coverScale;
                   const drawHeight = backgroundImage.naturalHeight * coverScale;
@@ -1741,7 +1747,8 @@ export default function ReelsEditorWorkspace() {
             </div>
           )}
           {!duration && (
-            <div className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center">              <div>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center">
+              <div>
                 <Film className="mx-auto mb-2 text-white/30" size={34} />
                 <b className="text-sm">Import a video to start</b>
                 <p className="mt-1 text-xs text-white/45">Trim, layer audio, add transitions and export a Reel.</p>
@@ -1990,7 +1997,8 @@ export default function ReelsEditorWorkspace() {
               <label className="grid gap-1 text-[9px] text-white/50">
                 Contrast · {contrast}%
                 <input type="range" min="50" max="150" value={contrast} onChange={(event) => { setContrast(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" />
-              </label>              <label className="grid gap-1 text-[9px] text-white/50">
+              </label>
+              <label className="grid gap-1 text-[9px] text-white/50">
                 Saturation · {saturation}%
                 <input type="range" min="0" max="200" value={saturation} onChange={(event) => { setSaturation(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-violet-300" />
               </label>
