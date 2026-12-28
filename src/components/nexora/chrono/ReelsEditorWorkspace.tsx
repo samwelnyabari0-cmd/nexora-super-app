@@ -112,7 +112,7 @@ const makeId = () =>
   globalThis.crypto?.randomUUID?.() ?? "audio-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
 
 function waitForSeek(video: HTMLVideoElement, target: number): Promise<void> {
-  if (Math.abs(video.currentTime - target) < 0.05 && !video.seeking) return Promise.resolve();
+  if (Math.abs(video.currentTime - target) < 0.005 && !video.seeking) return Promise.resolve();
   return new Promise((resolve) => {
     let timer = 0;
     const finish = () => {
@@ -636,7 +636,7 @@ export default function ReelsEditorWorkspace() {
     const video = videoRef.current;
     if (!video || !duration || exporting) return;
     if (video.paused) {
-      if (video.currentTime < start || video.currentTime >= end) {
+      if (video.currentTime < start || video.currentTime >= end || playhead >= end - 1 / 30) {
         video.currentTime = start;
         setPlayhead(start);
       }
@@ -925,7 +925,7 @@ export default function ReelsEditorWorkspace() {
 
   const restoreVideoAfterExport = async (video: HTMLVideoElement, previousTime: number) => {
     video.pause();
-    const restoredTime = Math.max(0, Math.min(duration, previousTime));
+    const restoredTime = Math.max(0, Math.min(getReelsFinalFrameTime(0, duration, 30), previousTime));
     try {
       video.currentTime = restoredTime;
       await waitForSeek(video, restoredTime);
