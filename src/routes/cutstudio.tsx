@@ -65,7 +65,7 @@ function CutStudioHome() {
   const [templateFiles, setTemplateFiles] = useState<File[]>([]);
   const [templateComposerOpen, setTemplateComposerOpen] = useState(false);
   const [editorSeed, setEditorSeed] = useState<File | null>(null);
-  const openPicker = () => { setPickerSelected([]); setPickerOpen(true); };
+  const openPicker = () => { setPickerPurpose("editor"); setPickerSelected([]); setPickerOpen(true); };
   const addPickerFiles = (files: FileList | null) => {
     if (!files?.length) return;
     const incoming = Array.from(files).filter((file) => file.type.startsWith("video/") || file.type.startsWith("image/"));
@@ -85,7 +85,7 @@ function CutStudioHome() {
     current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
   );
   const confirmPicker = () => {
-    const chosen = pickerItems.filter((item) => pickerSelected.includes(item.id));
+    const chosen = pickerSelected.map((id) => pickerItems.find((item) => item.id === id)).filter((item): item is (typeof pickerItems)[number] => Boolean(item));
     if (!chosen.length) return;
     if (pickerPurpose === "template") {
       const template = activeTemplate;
