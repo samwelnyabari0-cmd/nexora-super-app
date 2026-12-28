@@ -23,6 +23,7 @@ import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
   getReelsFrameOpacity,
+  getReelsPreviewOpacity,
   getReelsMimeType,
   getReelsRatioValue,
   getReelsVideoFilter,
@@ -309,7 +310,7 @@ export default function ReelsEditorWorkspace() {
     videoRef.current?.videoHeight ?? 16,
   );
   const filter = getReelsVideoFilter(effectPreset, { brightness, contrast, saturation, blur });
-  const previewOpacity = getReelsFrameOpacity(playhead, start, end, transition, transitionDuration);
+  const previewOpacity = getReelsPreviewOpacity(playhead, start, end, transition, transitionDuration, playing);
   const previewMotion = getMotionAt(playhead, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
 
   const setMessage = useCallback((message: string) => {

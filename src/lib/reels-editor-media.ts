@@ -99,6 +99,20 @@ export function getReelsAudioSchedule(
   };
 }
 
+export function getReelsPreviewOpacity(
+  time: number,
+  start: number,
+  end: number,
+  transition: ReelsTransition,
+  transitionDuration: number,
+  playing: boolean,
+): number {
+  // A paused clip at its in-point must show its first frame. The transition
+  // fade is still applied as soon as playback starts.
+  if (!playing && Math.abs(time - start) < 0.05) return 1;
+  return getReelsFrameOpacity(time, start, end, transition, transitionDuration);
+}
+
 export function getReelsFrameOpacity(
   time: number,
   start: number,

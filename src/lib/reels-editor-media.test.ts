@@ -3,6 +3,7 @@ import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
   getReelsFrameOpacity,
+  getReelsPreviewOpacity,
   getReelsMimeType,
   getReelsRatioValue,
   getReelsVideoFilter,
@@ -93,6 +94,13 @@ describe("Reels editor media helpers", () => {
     expect(getReelsFrameOpacity(4, 0, 8, "fade", 2)).toBe(1);
     expect(getReelsFrameOpacity(7, 0, 8, "fade", 2)).toBeCloseTo(0.5);
     expect(getReelsFrameOpacity(4, 0, 8, "none", 2)).toBe(1);
+  });
+
+  it("keeps the first frame visible while paused but preserves the fade during playback", () => {
+    expect(getReelsPreviewOpacity(0, 0, 8, "fade", 2, false)).toBe(1);
+    expect(getReelsPreviewOpacity(0, 0, 8, "fade", 2, true)).toBe(0);
+    expect(getReelsPreviewOpacity(1, 0, 8, "fade", 2, false)).toBeCloseTo(0.5);
+    expect(getReelsPreviewOpacity(4, 0, 8, "fade", 2, false)).toBe(1);
   });
 
   it("limits the exported frame size without changing its crop ratio", () => {
