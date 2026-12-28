@@ -1692,9 +1692,11 @@ export default function ReelsEditorWorkspace() {
         const time = sampleTimes[index];
         video.currentTime = time;
         await waitForSeek(video, time);
+        if (subjectTrackingWorkerRef.current !== worker) throw new DOMException("AI subject tracking cancelled.", "AbortError");
         sampleContext.clearRect(0, 0, sampleCanvas.width, sampleCanvas.height);
         sampleContext.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
         const bitmap = await createImageBitmap(sampleCanvas);
+        if (subjectTrackingWorkerRef.current !== worker) { bitmap.close(); throw new DOMException("AI subject tracking cancelled.", "AbortError"); }
         setAiStage("Tracking subject · frame " + (index + 1) + " of " + sampleTimes.length);
         const detections = await requestFrame(bitmap, index);
         const subject = chooseReelsSubjectDetection(detections, previousCenter, previousLabel);
@@ -1719,11 +1721,11 @@ export default function ReelsEditorWorkspace() {
       }
       if (!keyframes.length) throw new Error("No clear subject was detected. Try a brighter clip with the person or object fully visible.");
       if (keyframes.length === 1) {
-        keyframes.push({ ...keyframes[0], time: to });
         keyframes[0] = { ...keyframes[0], time: from };
+        keyframes.push({ ...keyframes[0], time: to });
       } else {
-        keyframes.unshift({ ...keyframes[0], time: from });
-        keyframes.push({ ...keyframes[keyframes.length - 1], time: to });
+        if (keyframes[0].time > from + 0.04) keyframes.unshift({ ...keyframes[0], time: from });
+        if (keyframes[keyframes.length - 1].time < to - 0.04) keyframes.push({ ...keyframes[keyframes.length - 1], time: to });
       }
       const compact = keyframes.filter((frame, index) => index === 0 || index === keyframes.length - 1 || Math.abs(frame.time - keyframes[index - 1].time) > 0.04);
       setCropKeyframes(compact);
