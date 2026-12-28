@@ -87,7 +87,7 @@ function SearchPage() {
           : <div className="grid grid-cols-3 auto-rows-[116px] gap-1 sm:auto-rows-[160px] sm:gap-1.5">
             {media.map((item, index) => {
               const isReel = item.content_type === "reel";
-              const validThumbnail = item.thumbnailSrc && !/\\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(item.thumbnailSrc)
+              const validThumbnail = item.thumbnailSrc && !/\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(item.thumbnailSrc)
                 ? item.thumbnailSrc : undefined;
               const preview = validThumbnail || (item.media_type?.startsWith("video/") ? "" : item.mediaSrc);
               const tall = index % 7 === 1 || isReel;
