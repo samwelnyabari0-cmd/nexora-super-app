@@ -41,7 +41,7 @@ describe("NexoraBible Sanctuary", () => {
   it("exposes playback speed and a sleep timer without leaving the audio dock", () => {
     render(<NexoraBible />);
     fireEvent.click(screen.getByRole("button", { name: /playback speed/i }));
-    fireEvent.click(screen.getByRole("button", { name: /playback speed/i }));
+    fireEvent.click(screen.getByRole("button", { name: "1.5x" }));
     expect(screen.getByRole("button", { name: "2x" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /15 minute sleep timer/i }));
     expect(screen.getByText(/Sleep timer · 15m/)).toBeInTheDocument();
