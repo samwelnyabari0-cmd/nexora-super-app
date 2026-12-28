@@ -4,7 +4,7 @@ import { ArrowUpRight, Film, Search, Video, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useStrictMediaItems, type StrictMediaItem } from "@/components/nexora/StrictMediaFeed";
 import { Avatar } from "@/components/nexora/ui";
-import { NexoraMediaThumbnail, preloadNexoraMedia, shouldSkipBackgroundMediaPrefetch, stableMediaCacheKey } from "@/components/nexora/NexoraMediaThumbnail";
+import { NexoraMediaThumbnail, stableMediaCacheKey } from "@/components/nexora/NexoraMediaThumbnail";
 
 export const Route = createFileRoute("/search")({
   head: () => ({ meta: [{ title: "Search — NEXORA" }, { name: "description", content: "Discover videos, Reels and creators on NEXORA." }] }),
@@ -17,8 +17,8 @@ function SearchPage() {
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
   const [tab, setTab] = useState<"all" | "reels" | "videos">("all");
-  const { items: reels, loading: reelsLoading, error: reelsError, loadMediaUrl: loadReelUrl } = useStrictMediaItems("reel", undefined, true, { prefetchVideos: false, preloadImages: false });
-  const { items: videos, loading: videosLoading, error: videosError, loadMediaUrl: loadVideoUrl } = useStrictMediaItems("video", undefined, true, { prefetchVideos: false, preloadImages: false });
+  const { items: reels, loading: reelsLoading, error: reelsError } = useStrictMediaItems("reel", undefined, true, { prefetchVideos: false, preloadImages: false });
+  const { items: videos, loading: videosLoading, error: videosError } = useStrictMediaItems("video", undefined, true, { prefetchVideos: false, preloadImages: false });
   const [creators, setCreators] = useState<Creator[]>([]);
   const [creatorsLoading, setCreatorsLoading] = useState(false);
 
@@ -91,7 +91,7 @@ function SearchPage() {
                 ? item.thumbnailSrc : undefined;
               const preview = validThumbnail || (item.media_type?.startsWith("video/") ? "" : item.mediaSrc);
               const tall = index % 7 === 1 || isReel;
-              return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`} onPointerDown={() => { if (shouldSkipBackgroundMediaPrefetch()) return; }}>
+              return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`}>
                 <NexoraMediaThumbnail src={preview || undefined} cacheKey={`media-poster:${stableMediaCacheKey(preview || item.id)}`} alt={item.caption || "NEXORA video"} fallbackLabel={item.caption || "NEXORA video"} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                 <span className="absolute right-1.5 top-1.5 rounded-md bg-black/60 p-1 text-white">{isReel ? <Film className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}</span>
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2 pb-1.5 pt-7 text-[9px] font-semibold text-white"><span className="block line-clamp-2">{item.caption || "NEXORA video"}</span><span className="mt-0.5 block text-white/70">{Number(item.view_count ?? 0).toLocaleString()} views</span></span>
