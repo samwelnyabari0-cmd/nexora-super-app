@@ -283,7 +283,11 @@ export default function ReelsEditorWorkspace() {
   const [portraitCutoutBusy, setPortraitCutoutBusy] = useState(false);
   const [videoCutoutBusy, setVideoCutoutBusy] = useState(false);
   const [videoCutoutProgress, setVideoCutoutProgress] = useState(0);
-  const [videoCutoutQuality, setVideoCutoutQuality] = useState<"draft" | "standard" | "high">("draft");
+  const [videoCutoutQuality, setVideoCutoutQuality] = useState<"draft" | "standard" | "high">(() => {
+    if (typeof navigator === "undefined") return "draft";
+    const device = navigator as Navigator & { deviceMemory?: number };
+    return (device.deviceMemory ?? 4) <= 4 || (navigator.hardwareConcurrency ?? 4) <= 4 ? "draft" : "standard";
+  });
   const videoCutoutAbortRef = useRef<AbortController | null>(null);
   const [greenScreenEnabled, setGreenScreenEnabled] = useState(false);
   const [greenScreenKeyColor, setGreenScreenKeyColor] = useState("#00ff00");
@@ -1337,7 +1341,11 @@ export default function ReelsEditorWorkspace() {
       standard: { edge: 540, fps: 8 },
       high: { edge: 720, fps: 12 },
     } as const;
-    const profile = profiles[videoCutoutQuality];
+    const device = navigator as Navigator & { deviceMemory?: number };
+    const constrainedDevice = (device.deviceMemory ?? 4) <= 4 || (navigator.hardwareConcurrency ?? 4) <= 4;
+    const effectiveQuality = constrainedDevice && videoCutoutQuality === "high" ? "standard" : videoCutoutQuality;
+    const profile = profiles[effectiveQuality];
+    if (effectiveQuality !== videoCutoutQuality) setMessage("High quality was reduced to Standard because this device reports limited memory or CPU capacity.");
     const scale = Math.min(1, profile.edge / Math.max(video.videoWidth, video.videoHeight));
     const width = Math.max(2, Math.round(video.videoWidth * scale / 2) * 2);
     const height = Math.max(2, Math.round(video.videoHeight * scale / 2) * 2);
