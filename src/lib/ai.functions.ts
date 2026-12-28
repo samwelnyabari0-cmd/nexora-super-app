@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/integrations/supabase/types";
 
 // Free AI via Groq (OpenAI-compatible API). Add GROQ_API_KEY in Vercel -> Settings -> Environment Variables.
 // Optional: set GROQ_MODEL to force one specific model. Otherwise the best available model is picked automatically.
@@ -14,6 +16,48 @@ const CHAT_PREFERENCE = [
 const STT_PREFERENCE = ["whisper-large-v3-turbo", "whisper-large-v3"];
 
 type Msg = { role: "user" | "assistant"; content: string };
+
+type AiOperation = "auto_captions" | "translate_captions" | "edit_plan" | "transcription" | "caption_generation" | "summarization";
+type AiJobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
+type AiJobContext = { supabase: SupabaseClient<Database>; userId: string };
+
+async function createAiJob(context: AiJobContext, operation: AiOperation, metadata: Json): Promise<string> {
+  const { data, error } = await context.supabase
+    .from("ai_processing_jobs")
+    .insert({
+      owner_id: context.userId,
+      operation,
+      status: "processing",
+      progress: 5,
+      stage: "Preparing approved request",
+      metadata,
+    })
+    .select("id")
+    .single();
+  if (error || !data) {
+    console.error("[AI] Could not create processing job", error);
+    throw new Error("AI processing could not be safely started. Please try again.");
+  }
+  return data.id;
+}
+
+async function updateAiJob(
+  context: AiJobContext,
+  id: string,
+  patch: { status?: AiJobStatus; progress?: number; stage?: string; error_code?: string | null },
+): Promise<void> {
+  const terminal = patch.status === "completed" || patch.status === "failed" || patch.status === "cancelled";
+  const { error } = await context.supabase
+    .from("ai_processing_jobs")
+    .update({
+      ...patch,
+      updated_at: new Date().toISOString(),
+      ...(terminal ? { completed_at: new Date().toISOString() } : {}),
+    })
+    .eq("id", id)
+    .eq("owner_id", context.userId);
+  if (error) console.error("[AI] Could not update processing job", error);
+}
 
 class AiError extends Error {
   constructor(
@@ -156,16 +200,37 @@ export const aiTask = createServerFn({ method: "POST" })
     }
     return { task: d.task, text, language };
   })
-  .handler(async ({ data, signal }) => {
+  .handler(async ({ data, signal, context }) => {
+    const jobContext = context as unknown as AiJobContext;
+    let jobId: string | null = null;
     try {
+      const operation: AiOperation | null =
+        data.task === "translate" ? "translate_captions" :
+        data.task === "edit" ? "edit_plan" :
+        data.task === "caption" ? "caption_generation" :
+        data.task === "summarize" ? "summarization" : null;
+      if (operation) {
+        const metadata: Json = {
+          input_chars: data.text.length,
+          ...(data.task === "translate" ? { target_language: data.language } : {}),
+        };
+        jobId = await createAiJob(jobContext, operation, metadata);
+        await updateAiJob(jobContext, jobId, { progress: 28, stage: "Sending approved text to AI" });
+      }
       const instructions = data.task === "translate"
         ? TASKS.translate.replace("{language}", data.language)
         : TASKS[data.task];
-      return {
-        text: await run(instructions, [{ role: "user", content: data.text }], signal),
-        error: null as string | null,
-      };
+      const text = await run(instructions, [{ role: "user", content: data.text }], signal);
+      if (jobId) await updateAiJob(jobContext, jobId, { status: "completed", progress: 100, stage: "Completed" });
+      return { text, error: null as string | null };
     } catch (e) {
+      if (jobId) {
+        await updateAiJob(jobContext, jobId, {
+          status: signal?.aborted ? "cancelled" : "failed",
+          stage: signal?.aborted ? "Cancelled" : "Failed",
+          error_code: signal?.aborted ? "cancelled" : e instanceof AiError ? e.kind : "failed",
+        });
+      }
       return { text: "", error: friendly(e) };
     }
   });
@@ -180,8 +245,17 @@ export const aiTranscribe = createServerFn({ method: "POST" })
     const includeSummary = d.get("includeSummary") !== "false";
     return { file: f, includeSummary };
   })
-  .handler(async ({ data, signal }) => {
+  .handler(async ({ data, signal, context }) => {
+    const jobContext = context as unknown as AiJobContext;
+    let jobId: string | null = null;
     try {
+      // Audio is streamed through this request only. We persist job metadata, never the audio or transcript.
+      jobId = await createAiJob(
+        jobContext,
+        data.includeSummary ? "transcription" : "auto_captions",
+        { audio_bytes: data.file.size, include_summary: data.includeSummary },
+      );
+      await updateAiJob(jobContext, jobId, { progress: 18, stage: "Preparing temporary audio" });
       const blob = data.file as Blob;
       const file =
         blob instanceof File
@@ -193,14 +267,27 @@ export const aiTranscribe = createServerFn({ method: "POST" })
       const sttModel = STT_PREFERENCE.find((id) => ids.includes(id)) ?? ids.find((id) => /whisper/i.test(id));
       if (!sttModel) throw new AiError("no_model", "No speech model available");
       form.append("model", sttModel);
+      await updateAiJob(jobContext, jobId, { progress: 42, stage: "Transcribing approved audio" });
       const res = await groqFetch("/audio/transcriptions", { method: "POST", body: form, signal });
       const transcript = ((await res.json()) as { text?: string }).text ?? "";
-      if (!transcript.trim()) return { transcript: "", summary: "", error: "No speech detected." };
+      if (!transcript.trim()) {
+        await updateAiJob(jobContext, jobId, { status: "completed", progress: 100, stage: "No speech detected" });
+        return { transcript: "", summary: "", error: "No speech detected." };
+      }
+      if (data.includeSummary) await updateAiJob(jobContext, jobId, { progress: 82, stage: "Summarizing transcript" });
       const summary = data.includeSummary
         ? await run(TASKS.summarize, [{ role: "user", content: transcript }], signal)
         : "";
+      await updateAiJob(jobContext, jobId, { status: "completed", progress: 100, stage: "Completed" });
       return { transcript, summary, error: null as string | null };
     } catch (e) {
+      if (jobId) {
+        await updateAiJob(jobContext, jobId, {
+          status: signal?.aborted ? "cancelled" : "failed",
+          stage: signal?.aborted ? "Cancelled" : "Failed",
+          error_code: signal?.aborted ? "cancelled" : e instanceof AiError ? e.kind : "failed",
+        });
+      }
       return { transcript: "", summary: "", error: friendly(e) };
     }
   });
