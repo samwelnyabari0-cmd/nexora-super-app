@@ -3,6 +3,7 @@ import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
   getReelsFrameOpacity,
+  getReelsFinalFrameTime,
   getReelsCropAt,
   getReelsPreviewOpacity,
   getReelsMimeType,
@@ -87,6 +88,12 @@ describe("Reels editor media helpers", () => {
   it("silences muted layers and clamps invalid gain values", () => {
     expect(getReelsAudioSchedule({ ...audioTrack, muted: true }, 2, 9)?.gain).toBe(0);
     expect(getReelsAudioSchedule({ ...audioTrack, gain: 8 }, 2, 9)?.gain).toBe(2);
+  });
+
+  it("clamps playback and export to the last real frame before the out point", () => {
+    expect(getReelsFinalFrameTime(0, 8, 24)).toBeCloseTo(8 - 1 / 24);
+    expect(getReelsFinalFrameTime(2, 2.01, 30)).toBe(2);
+    expect(getReelsFinalFrameTime(2, 8, 0)).toBeCloseTo(8 - 1);
   });
 
   it("interpolates animated crop framing and clamps crop bounds", () => {
