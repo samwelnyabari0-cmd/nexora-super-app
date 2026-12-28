@@ -46,7 +46,7 @@ export type StrictMediaItem = {
 };
 
 function isVideoAssetUrl(value: string | null | undefined): boolean {
-  return Boolean(value && /\\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(value));
+  return Boolean(value && /\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(value));
 }
 
 async function resolveStorageUrl(
