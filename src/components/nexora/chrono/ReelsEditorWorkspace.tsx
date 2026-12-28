@@ -44,6 +44,9 @@ type AudioTrack = ReelsAudioTiming & {
 };
 
 type MotionKeyframe = { time: number; scale: number; x: number; y: number; rotation: number; opacity: number };
+type CaptionSegment = { start: number; end: number; text: string };
+type CaptionFont = "sans" | "serif" | "rounded" | "mono" | "condensed";
+const captionFontFamilies: Record<CaptionFont, string> = { sans: "Arial, sans-serif", serif: "Georgia, serif", rounded: "Trebuchet MS, sans-serif", mono: "ui-monospace, monospace", condensed: "Impact, sans-serif" };
 
 type ExportFile = {
   blob: Blob;
@@ -247,7 +250,8 @@ export default function ReelsEditorWorkspace() {
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [caption, setCaption] = useState("");
-  const [captionPos, setCaptionPos] = useState({ x: 50, y: 72 });
+  const [captionSegments, setCaptionSegments] = useState<CaptionSegment[]>([]);
+  const [captionPos, setCaptionPos] = useState({ x: 50, y: 86 });
   const [ratio, setRatio] = useState<ReelsRatio>("9:16");
   const [cropX, setCropX] = useState(50);
   const [cropY, setCropY] = useState(50);
@@ -255,6 +259,8 @@ export default function ReelsEditorWorkspace() {
   const [cropKeyframes, setCropKeyframes] = useState<ReelsCropKeyframe[]>([]);
   const [fontSize, setFontSize] = useState(28);
   const [captionColor, setCaptionColor] = useState("#ffffff");
+  const [captionFont, setCaptionFont] = useState<CaptionFont>("sans");
+  const [captionBackground, setCaptionBackground] = useState(true);
   const [bold, setBold] = useState(true);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
@@ -327,6 +333,13 @@ export default function ReelsEditorWorkspace() {
   const previewOpacity = getReelsPreviewOpacity(playhead, start, end, transition, transitionDuration, playing);
   const previewMotion = getMotionAt(playhead, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
   const previewCrop = getReelsCropAt(playhead, cropKeyframes, { x: cropX, y: cropY, zoom: cropZoom });
+  const activeCaptionSegment = captionSegments.find((segment) => playhead >= segment.start && playhead < segment.end);
+  const displayedCaption = activeCaptionSegment?.text ?? (captionSegments.length ? "" : caption);
+  const updateDisplayedCaption = (value: string) => {
+    if (captionSegments.length) setCaptionSegments((segments) => segments.map((segment) => playhead >= segment.start && playhead < segment.end ? { ...segment, text: value } : segment));
+    else setCaption(value);
+    setReadyExport(null);
+  };
 
   const setMessage = useCallback((message: string) => {
     setNotice(message);
@@ -545,6 +558,7 @@ export default function ReelsEditorWorkspace() {
     setPlayhead(0);
     setPlaying(false);
     setCaption("");
+    setCaptionSegments([]);
     setAudioTracks([]);
     audioTracksRef.current = [];
     setReadyExport(null);
@@ -760,25 +774,45 @@ export default function ReelsEditorWorkspace() {
         context.fillRect(0, 0, width, height);
       }
 
-      if (!caption.trim()) return;
+      const activeCaption = captionSegments.find((segment) => time >= segment.start && time < segment.end)?.text ?? (captionSegments.length ? "" : caption);
+      if (!activeCaption.trim()) return;
       const scaledFont = fontSize * (width / 360);
-      const lines = caption.split(/\r?\n/).slice(0, 8);
-      const lineHeight = scaledFont * 1.2;
+      const maxTextWidth = width * 0.86;
       context.save();
       context.globalAlpha = opacity;
-      context.font = (bold ? "700 " : "500 ") + scaledFont + "px system-ui, sans-serif";
+      context.font = (bold ? "700 " : "500 ") + scaledFont + "px " + captionFontFamilies[captionFont];
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillStyle = captionColor;
-      context.strokeStyle = "rgba(0,0,0,.72)";
+      context.strokeStyle = "rgba(0,0,0,.78)";
       context.lineWidth = Math.max(2, scaledFont * 0.12);
       context.lineJoin = "round";
       context.shadowColor = "rgba(0,0,0,.72)";
       context.shadowBlur = scaledFont * 0.24;
-      lines.forEach((line, index) => {
-        const y = (height * captionPos.y) / 100 + index * lineHeight;
-        context.strokeText(line, (width * captionPos.x) / 100, y, width * 0.88);
-        context.fillText(line, (width * captionPos.x) / 100, y, width * 0.88);
+      const words = activeCaption.replace(/\s+/g, " ").trim().split(" ");
+      const lines: string[] = [];
+      let line = "";
+      for (const word of words) {
+        const candidate = line ? line + " " + word : word;
+        if (line && context.measureText(candidate).width > maxTextWidth) { lines.push(line); line = word; }
+        else line = candidate;
+      }
+      if (line) lines.push(line);
+      const visibleLines = lines.slice(0, 2);
+      const lineHeight = scaledFont * 1.18;
+      const centerY = (height * captionPos.y) / 100;
+      const blockHeight = visibleLines.length * lineHeight;
+      const textWidth = Math.min(maxTextWidth, Math.max(...visibleLines.map((item) => context.measureText(item).width), 0));
+      if (captionBackground) {
+        context.shadowBlur = 0;
+        context.fillStyle = "rgba(0,0,0,.58)";
+        context.fillRect((width * captionPos.x) / 100 - textWidth / 2 - scaledFont * 0.42, centerY - blockHeight / 2 - scaledFont * 0.2, textWidth + scaledFont * 0.84, blockHeight + scaledFont * 0.4);
+        context.fillStyle = captionColor;
+      }
+      visibleLines.forEach((textLine, index) => {
+        const y = centerY - blockHeight / 2 + lineHeight * (index + 0.5);
+        context.strokeText(textLine, (width * captionPos.x) / 100, y, maxTextWidth);
+        context.fillText(textLine, (width * captionPos.x) / 100, y, maxTextWidth);
       });
       context.restore();
     },
@@ -787,7 +821,10 @@ export default function ReelsEditorWorkspace() {
       bold,
       brightness,
       caption,
+      captionSegments,
       captionColor,
+      captionFont,
+      captionBackground,
       captionPos,
       contrast,
       end,
@@ -1190,7 +1227,7 @@ export default function ReelsEditorWorkspace() {
   const saveDraft = () => {
     try {
       localStorage.setItem("nexora_reels_editor_draft", JSON.stringify({
-        version: 2, fileName, start, end, ratio, speed, caption, captionPos, fontSize, captionColor, bold,
+        version: 3, fileName, start, end, ratio, speed, caption, captionSegments, captionPos, fontSize, captionColor, captionFont, captionBackground, bold,
         muted, volume, effectPreset, brightness, contrast, saturation, blur, transition, transitionDuration,
         motionScale, motionX, motionY, motionRotation, motionOpacity, motionKeyframes,
         cropX, cropY, cropZoom, cropKeyframes, vignette, fade,
@@ -1233,8 +1270,48 @@ export default function ReelsEditorWorkspace() {
       if (signal.aborted) throw new DOMException("AI processing cancelled.", "AbortError");
       if (result.error) throw new Error(result.error);
       if (!result.transcript.trim()) throw new Error("No speech was detected in this video.");
+      const providerSegments = Array.isArray(result.segments) ? result.segments.filter((segment) => typeof segment.start === "number" && typeof segment.end === "number" && typeof segment.text === "string" && segment.text.trim()).map((segment) => ({ start: Math.max(0, segment.start), end: Math.max(segment.start + 0.18, segment.end), text: segment.text.trim() })) : [];
+      const transcriptWords = result.transcript.trim().split(/\\s+/);
+      const fallbackGroups: string[] = [];
+      let fallbackLine = "";
+      for (const word of transcriptWords) {
+        const candidate = fallbackLine ? fallbackLine + " " + word : word;
+        if (fallbackLine && (candidate.length > 42 || fallbackLine.split(" ").length >= 7)) { fallbackGroups.push(fallbackLine); fallbackLine = word; }
+        else fallbackLine = candidate;
+      }
+      if (fallbackLine) fallbackGroups.push(fallbackLine);
+      const clipSpan = Math.max(0.25, (end || duration) - start);
+      const fallbackSegments = fallbackGroups.map((text, index) => {
+        const wordsBefore = fallbackGroups.slice(0, index).reduce((total, group) => total + group.split(" ").length, 0);
+        const wordsInGroup = text.split(" ").length;
+        return { start: clipSpan * wordsBefore / transcriptWords.length, end: clipSpan * (wordsBefore + wordsInGroup) / transcriptWords.length, text };
+      });
+      const sourceSegments = providerSegments.length ? providerSegments : fallbackSegments;
+      const timedSegments = sourceSegments.flatMap((segment) => {
+        const words = segment.text.split(/\\s+/);
+        const groups: string[] = [];
+        let current = "";
+        for (const word of words) {
+          const candidate = current ? current + " " + word : word;
+          if (current && (candidate.length > 42 || current.split(" ").length >= 7)) { groups.push(current); current = word; }
+          else current = candidate;
+        }
+        if (current) groups.push(current);
+        const totalWords = Math.max(1, words.length);
+        let elapsedWords = 0;
+        const span = Math.max(0.18, segment.end - segment.start);
+        return groups.map((text) => {
+          const count = text.split(" ").length;
+          const timed = { start: start + segment.start + span * elapsedWords / totalWords, end: start + segment.start + span * (elapsedWords + count) / totalWords, text };
+          elapsedWords += count;
+          return timed;
+        });
+      });
       setCaption(result.transcript);
-      setAiPlan("AUTO CAPTIONS · " + formatTime(duration) + "\nTranscript generated from the extracted audio track. Review names, punctuation and timing before publishing.");
+      setCaptionSegments(timedSegments);
+      setCaptionPos((position) => ({ ...position, x: 50, y: 86 }));
+      setReadyExport(null);
+      setAiPlan("AUTO CAPTIONS · " + timedSegments.length + " timed phrases\nCaptions appear one phrase at a time near the bottom of the video. Edit their shared style in Caption.");
       setAiProgress(100);
       setMessage("Auto captions generated. Review and edit the caption before publishing.");
     } finally {
@@ -1280,7 +1357,7 @@ export default function ReelsEditorWorkspace() {
         { time: Math.max(start + 0.1, end || duration), scale: plan.motion === "zoom-out" ? 100 : finalScale, x: 0, y: -2, rotation: plan.motion === "rotate" ? Math.max(-8, Math.min(8, plan.rotation ?? 2)) : 0, opacity: 100 },
       ]);
     }
-    if (typeof plan.caption === "string" && plan.caption.trim()) setCaption(plan.caption.trim().slice(0, 180));
+    if (typeof plan.caption === "string" && plan.caption.trim()) { setCaption(plan.caption.trim().slice(0, 180)); setCaptionSegments([]); }
     setAiPlan("AI EDIT PLAN · " + (plan.rationale || "Recommended settings applied from project metadata.") + "\nNo media frames or audio were sent for this edit plan.");
     setReadyExport(null);
     setAiProgress(100);
@@ -1296,7 +1373,9 @@ export default function ReelsEditorWorkspace() {
     if (result.error) throw new Error(result.error);
     if (!result.text.trim()) throw new Error("The translation service returned no text.");
     setCaption(result.text);
-    setAiPlan("DUAL-LANGUAGE · " + aiLanguage + "\nTranslation completed by Groq. Original meaning and formatting were requested; review the result before publishing.");
+    setCaptionSegments([]);
+    setReadyExport(null);
+    setAiPlan("DUAL-LANGUAGE · " + aiLanguage + "\nTranslation completed by Groq. Review the result before publishing.");
     setAiProgress(100);
     setMessage("Caption translated into " + aiLanguage + ".");
   };
@@ -1908,7 +1987,7 @@ export default function ReelsEditorWorkspace() {
           {activeTab === "trim" && <div className="pointer-events-none absolute inset-3 z-[4] rounded-[8px] border border-cyan-200/50 shadow-[inset_0_0_0_1px_rgba(0,0,0,.35)]"><div className="absolute inset-x-0 top-1/3 border-t border-dashed border-white/25" /><div className="absolute inset-x-0 top-2/3 border-t border-dashed border-white/25" /><div className="absolute inset-y-0 left-1/3 border-l border-dashed border-white/25" /><div className="absolute inset-y-0 left-2/3 border-l border-dashed border-white/25" /><span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[8px] font-bold tracking-wider text-cyan-100">CROP GUIDE</span></div>}
           {!greenScreenEnabled && (vignette > 0 || fade > 0) && <div className="pointer-events-none absolute inset-0 z-[5]" style={{ background: `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${vignette / 100 * 0.82}) 100%), rgba(255,255,255,${fade / 100 * 0.35})` }} />}
           {safeZone && <div className="pointer-events-none absolute inset-[10%] z-10 border border-dashed border-white/40"><span className="absolute -top-4 left-1/2 -translate-x-1/2 text-[9px] font-bold tracking-[.18em] text-white/60">SAFE ZONE</span></div>}
-          {caption && !greenScreenEnabled && (
+          {displayedCaption && !greenScreenEnabled && (
             <div
               onPointerDown={(event) => {
                 event.preventDefault();
@@ -1917,20 +1996,10 @@ export default function ReelsEditorWorkspace() {
               }}
               onPointerMove={moveCaption}
               onPointerUp={() => { draggingCaptionRef.current = false; }}
-              className="absolute max-w-[88%] cursor-move select-none whitespace-pre-wrap text-center drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]"
-              style={{
-                left: captionPos.x + "%",
-                top: captionPos.y + "%",
-                transform: "translate(-50%,-50%)",
-                fontSize: fontSize + "px",
-                fontWeight: bold ? 800 : 500,
-                color: captionColor,
-                textShadow: "0 2px 8px #000",
-                opacity: previewOpacity,
-                touchAction: "none",
-              }}
+              className="absolute z-[8] max-w-[88%] cursor-move select-none overflow-hidden rounded-md px-2 py-1 text-center leading-tight shadow-[0_2px_10px_rgba(0,0,0,.8)]"
+              style={{ left: captionPos.x + "%", top: captionPos.y + "%", transform: "translate(-50%,-50%)", fontSize: fontSize + "px", fontFamily: captionFontFamilies[captionFont], fontWeight: bold ? 800 : 500, color: captionColor, backgroundColor: captionBackground ? "rgba(0,0,0,.58)" : "transparent", textShadow: "0 2px 8px #000", opacity: previewOpacity, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", touchAction: "none" }}
             >
-              {caption}
+              {displayedCaption}
             </div>
           )}
           {!duration && (
@@ -2261,8 +2330,8 @@ export default function ReelsEditorWorkspace() {
         <div hidden={activeTab !== "caption"} tabIndex={0} aria-label="Caption controls" className="flex w-full min-w-0 min-h-0 flex-1 snap-x snap-mandatory flex-nowrap items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
         <div className="flex w-[min(66vw,250px)] shrink-0 snap-start flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1.5">
           <input
-            value={caption}
-            onChange={(event) => { setCaption(event.target.value); setReadyExport(null); }}
+            value={displayedCaption}
+            onChange={(event) => updateDisplayedCaption(event.target.value)}
             placeholder="Add caption overlay…"
             className="min-w-0 rounded-md border border-white/10 bg-black/30 px-2 py-1.5 text-[10px] outline-none focus:border-cyan-300/50"
           />
@@ -2292,6 +2361,11 @@ export default function ReelsEditorWorkspace() {
             className="flex-1 accent-cyan-300"
           />
           <span className="w-7 text-right text-[10px]">{fontSize}</span>
+        </div>
+        <div className="flex w-[min(72vw,280px)] shrink-0 snap-start flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
+          <label className="flex items-center justify-between gap-2 text-[9px] text-white/60">Typeface<select aria-label="Caption typeface" value={captionFont} onChange={(event) => { setCaptionFont(event.target.value as CaptionFont); setReadyExport(null); }} className="min-w-0 flex-1 rounded border border-white/10 bg-[#080a12] px-2 py-1 text-[10px] text-white"><option value="sans">Modern Sans</option><option value="rounded">Rounded</option><option value="serif">Editorial Serif</option><option value="condensed">Impact</option><option value="mono">Mono</option></select></label>
+          <div className="flex flex-wrap items-center gap-1"><button onClick={() => { setCaptionBackground((value) => !value); setReadyExport(null); }} aria-pressed={captionBackground} className={"rounded-md border px-2 py-1 text-[9px] font-bold " + (captionBackground ? "border-cyan-300/40 bg-cyan-300/10 text-cyan-100" : "border-white/10 text-white/60")}>Caption plate</button><button onClick={() => { setCaptionPos({ x: 50, y: 86 }); setReadyExport(null); }} className="rounded-md border border-white/10 px-2 py-1 text-[9px] text-white/70">Bottom center</button></div>
+          <span className="text-[8px] leading-tight text-white/40">Drag the caption in the preview for fine positioning. Timed captions show one phrase at a time.</span>
         </div>
 
         </div>

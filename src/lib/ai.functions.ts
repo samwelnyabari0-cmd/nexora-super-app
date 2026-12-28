@@ -267,19 +267,23 @@ export const aiTranscribe = createServerFn({ method: "POST" })
       const sttModel = STT_PREFERENCE.find((id) => ids.includes(id)) ?? ids.find((id) => /whisper/i.test(id));
       if (!sttModel) throw new AiError("no_model", "No speech model available");
       form.append("model", sttModel);
-      await updateAiJob(jobContext, jobId, { progress: 42, stage: "Transcribing approved audio" });
+      form.append("response_format", "verbose_json");
+      form.append("timestamp_granularities[]", "segment");
+      await updateAiJob(jobContext, jobId, { progress: 42, stage: "Transcribing approved audio with phrase timing" });
       const res = await groqFetch("/audio/transcriptions", { method: "POST", body: form, signal });
-      const transcript = ((await res.json()) as { text?: string }).text ?? "";
+      const payload = (await res.json()) as { text?: string; segments?: Array<{ start?: number; end?: number; text?: string }> };
+      const transcript = payload.text ?? "";
+      const segments = (payload.segments ?? []).filter((segment) => typeof segment.start === "number" && typeof segment.end === "number" && typeof segment.text === "string").map((segment) => ({ start: segment.start as number, end: segment.end as number, text: (segment.text ?? "").trim() })).filter((segment) => segment.text.length > 0);
       if (!transcript.trim()) {
         await updateAiJob(jobContext, jobId, { status: "completed", progress: 100, stage: "No speech detected" });
-        return { transcript: "", summary: "", error: "No speech detected." };
+        return { transcript: "", segments: [], summary: "", error: "No speech detected." };
       }
       if (data.includeSummary) await updateAiJob(jobContext, jobId, { progress: 82, stage: "Summarizing transcript" });
       const summary = data.includeSummary
         ? await run(TASKS.summarize, [{ role: "user", content: transcript }], signal)
         : "";
       await updateAiJob(jobContext, jobId, { status: "completed", progress: 100, stage: "Completed" });
-      return { transcript, summary, error: null as string | null };
+      return { transcript, segments, summary, error: null as string | null };
     } catch (e) {
       if (jobId) {
         await updateAiJob(jobContext, jobId, {
@@ -288,6 +292,6 @@ export const aiTranscribe = createServerFn({ method: "POST" })
           error_code: signal?.aborted ? "cancelled" : e instanceof AiError ? e.kind : "failed",
         });
       }
-      return { transcript: "", summary: "", error: friendly(e) };
+      return { transcript: "", segments: [], summary: "", error: friendly(e) };
     }
   });
