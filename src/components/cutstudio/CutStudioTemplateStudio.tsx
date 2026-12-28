@@ -75,8 +75,8 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
 }
 
 type Source = HTMLVideoElement | HTMLImageElement;
-type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; fontSize:number; trimStart:number; trimEnd:number; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
-const freshSceneEdit = ():SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",fontSize:42,trimStart:0,trimEnd:0,filter:"none"});
+type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; fontSize:number; textY:number; trimStart:number; trimEnd:number; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
+const freshSceneEdit = ():SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",fontSize:42,textY:78,trimStart:0,trimEnd:0,filter:"none"});
 export function CutStudioTemplateComposer({ template, files, onExit }: { template: CutStudioTemplate; files: File[]; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sourcesRef = useRef<Source[]>([]);
@@ -142,7 +142,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     ctx.drawImage(source,-w/2,-h/2,w,h);ctx.filter="none";
     if(edit.text.trim()){
       ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 "+edit.fontSize+"px system-ui";ctx.lineWidth=Math.max(3,edit.fontSize*.09);ctx.strokeStyle="rgba(0,0,0,.8)";ctx.fillStyle="#fff";
-      const lines=edit.text.split("\\n").slice(0,3);lines.forEach((line,lineIndex)=>{const y=canvas.height*.78+(lineIndex-(lines.length-1)/2)*edit.fontSize*1.2;ctx.strokeText(line,canvas.width/2,y);ctx.fillText(line,canvas.width/2,y)});
+      const lines=edit.text.split("\\n").slice(0,3);lines.forEach((line,lineIndex)=>{const y=canvas.height*(edit.textY/100)+(lineIndex-(lines.length-1)/2)*edit.fontSize*1.2;ctx.strokeText(line,canvas.width/2,y);ctx.fillText(line,canvas.width/2,y)});
     }
     ctx.restore();
   };
@@ -237,7 +237,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{files.length} media assets · {template.transition} transitions</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">TEMPLATE STUDIO</span></header>
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
-      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} className="block aspect-[9/16] w-full"/>{!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-center text-xs text-slate-300">Loading media {ready}/{files.length}…</div>}</div>
+      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-center text-xs text-slate-300">Loading media {ready}/{files.length}…</div>}</div>
       <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 flex gap-1.5 overflow-x-auto">{files.map((f,i)=><div key={f.name+i} className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-2 text-center"><span className="block text-[9px] font-bold">#{i+1}</span><span className="block truncate text-[8px] text-slate-500">{f.name}</span></div>)}</div></div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
         <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
@@ -254,7 +254,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
           </>}
           {panel==="text"&&<>
             <label className="block text-[10px] text-slate-400">On-frame title / caption<textarea value={sceneEdits[selectedIndex]?.text??""} onChange={e=>updateScene({text:e.target.value})} maxLength={90} rows={2} placeholder="Type text for this scene…" className="mt-1 w-full resize-none rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white outline-none"/></label>
-            <label className="block text-[10px] text-slate-400">Text size · {sceneEdits[selectedIndex]?.fontSize??42}<input type="range" min={20} max={84} value={sceneEdits[selectedIndex]?.fontSize??42} onChange={e=>updateScene({fontSize:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>
+            <label className="block text-[10px] text-slate-400">Text size · {sceneEdits[selectedIndex]?.fontSize??42}<input type="range" min={20} max={84} value={sceneEdits[selectedIndex]?.fontSize??42} onChange={e=>updateScene({fontSize:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label><label className="block text-[10px] text-slate-400">Text vertical position · {sceneEdits[selectedIndex]?.textY??78}%<input type="range" min={10} max={95} value={sceneEdits[selectedIndex]?.textY??78} onChange={e=>updateScene({textY:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>
             <button type="button" onClick={()=>updateScene({text:""})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Remove text</button>
           </>}
           {panel==="clip"&&<>
