@@ -46,6 +46,10 @@ export type StrictMediaItem = {
   thumbnailSrc?: string;
 };
 
+function isVideoAssetUrl(value: string | null | undefined): boolean {
+  return Boolean(value && /\\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(value));
+}
+
 async function resolveStorageUrl(
   value: string | null,
   postId: string,
@@ -89,7 +93,7 @@ export function useStrictMediaItems(
     );
     // If a thumbnail was removed or its object is unavailable, use the
     // canonical media asset rather than leaving a blank tile.
-    if (!freshUrl && asset === "thumbnail") {
+if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/") && !isVideoAssetUrl(item.media_url)) {
       freshUrl = await resolveStorageUrl(item.media_url, item.id, "media", item.media_storage_provider, item.media_storage_key);
     }
     if (!freshUrl || freshUrl === failedUrl) return;
@@ -120,7 +124,7 @@ export function useStrictMediaItems(
           setItems(cachedRows.map((row) => ({
             ...row,
             mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
-            thumbnailSrc: row.thumbnailSrc || ((row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
+            thumbnailSrc: row.thumbnailSrc || (!isVideoAssetUrl(row.thumbnail_url) && (row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
             poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" as const : "missing" as const,
           })));
           setLoading(false);
@@ -206,7 +210,7 @@ export function useStrictMediaItems(
         poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" as const : "missing" as const,
         mediaSrc: row.media_storage_provider !== "r2" && /^https?:\/\//i.test(row.media_url ?? "")
           ? row.media_url ?? undefined : undefined,
-        thumbnailSrc: row.thumbnail_storage_provider !== "r2" && /^https?:\/\//i.test(row.thumbnail_url ?? "")
+        thumbnailSrc: row.thumbnail_storage_provider !== "r2" && !isVideoAssetUrl(row.thumbnail_url) && /^https?:\\/\\//i.test(row.thumbnail_url ?? "")
           ? row.thumbnail_url ?? undefined : undefined,
       }));
       if (!active) return;
@@ -216,7 +220,7 @@ export function useStrictMediaItems(
       for (let offset = 0; offset < initialItems.length; offset += 8) {
         const batch = initialItems.slice(offset, offset + 8);
         const resolved = await Promise.all(batch.map(async (item) => {
-          const thumbnailSrc = item.thumbnailSrc || (item.thumbnail_url || item.thumbnail_storage_key
+          const thumbnailSrc = item.thumbnailSrc || (!isVideoAssetUrl(item.thumbnail_url) && (item.thumbnail_url || item.thumbnail_storage_key)
             ? await resolveStorageUrl(item.thumbnail_url, item.id, "thumbnail", item.thumbnail_storage_provider, item.thumbnail_storage_key)
             : undefined);
           const needsMediaFallback = !thumbnailSrc && !item.media_type?.startsWith("video/") && (item.media_url || item.media_storage_key);
@@ -241,7 +245,7 @@ export function useStrictMediaItems(
             setItems(cachedRows.map((row) => ({
               ...row,
               mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
-              thumbnailSrc: row.thumbnailSrc || ((row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
+              thumbnailSrc: row.thumbnailSrc || (!isVideoAssetUrl(row.thumbnail_url) && (row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
               poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" : "missing",
             })));
             setError("");
