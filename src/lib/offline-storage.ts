@@ -711,7 +711,7 @@ export function formatOfflineBytes(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-export type OfflineActionKind = "post.create" | "post.like" | "post.unlike" | "post.bookmark" | "post.unbookmark" | "post.comment" | "draft.upsert" | "draft.delete" | "message.direct" | "message.group";
+export type OfflineActionKind = "post.create" | "post.like" | "post.unlike" | "post.bookmark" | "post.unbookmark" | "post.comment" | "post.repost" | "post.unrepost" | "draft.upsert" | "draft.delete" | "message.direct" | "message.group";
 export type OfflineActionStatus = "pending" | "syncing" | "conflict" | "synced";
 export type OfflineAction = {
   id: string; ownerId: string; kind: OfflineActionKind; payload: Record<string, unknown>;
