@@ -104,6 +104,7 @@ async function run(instructions: string, input: Msg[], signal?: AbortSignal) {
     try {
       return await chat(model, instructions, input, signal);
     } catch (e) {
+      if (signal?.aborted) throw e;
       lastError = e;
       // A missing or rejected key will fail on every model, so stop right away.
       if (e instanceof AiError && (e.kind === "missing_key" || e.kind === "auth")) throw e;
@@ -174,7 +175,7 @@ export const aiTranscribe = createServerFn({ method: "POST" })
   .validator((d: FormData) => {
     if (!(d instanceof FormData)) throw new Error("Expected form data");
     const f = d.get("file");
-    if (!(f instanceof Blob) || f.size === 0) throw new Error("No audio");
+    if (!(f instanceof Blob) || f.size === 0 || !f.type.startsWith("audio/")) throw new Error("Choose an audio recording to transcribe.");
     if (f.size > 20 * 1024 * 1024) throw new Error("Audio too large (max 20 MB)");
     const includeSummary = d.get("includeSummary") !== "false";
     return { file: f, includeSummary };
