@@ -75,6 +75,8 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
 }
 
 type Source = HTMLVideoElement | HTMLImageElement;
+type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; fontSize:number; trimStart:number; trimEnd:number; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
+const freshSceneEdit = ():SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",fontSize:42,trimStart:0,trimEnd:0,filter:"none"});
 export function CutStudioTemplateComposer({ template, files, onExit }: { template: CutStudioTemplate; files: File[]; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sourcesRef = useRef<Source[]>([]);
@@ -84,9 +86,15 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
   const [busy,setBusy] = useState(false);
   const [progress,setProgress] = useState(0);
   const [status,setStatus] = useState("Preparing your media");
+  const [selectedIndex,setSelectedIndex] = useState(0);
+  const [panel,setPanel] = useState<"frame"|"adjust"|"text"|"clip">("frame");
+  const [ratio,setRatio] = useState<"9:16"|"4:5"|"1:1"|"16:9">("9:16");
+  const [sceneEdits,setSceneEdits] = useState<SceneEdit[]>(() => files.map(()=>freshSceneEdit()));
   const allReady = ready === files.length && files.length > 0;
+  useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const sizes={"9:16":[720,1280],"4:5":[864,1080],"1:1":[1080,1080],"16:9":[1280,720]} as const;canvas.width=sizes[ratio][0];canvas.height=sizes[ratio][1];},[ratio]);
   useEffect(()=>{
     cancelledRef.current=false;
+    setSceneEdits(files.map(()=>freshSceneEdit())); setSelectedIndex(0);
     const urls:string[]=[]; const sources:Source[]=[];
     files.forEach(file=>{
       const url=URL.createObjectURL(file); urls.push(url);
@@ -101,13 +109,26 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     urlsRef.current=urls; sourcesRef.current=sources;
     return ()=>{cancelledRef.current=true;sources.forEach(s=>{if(s instanceof HTMLVideoElement)s.pause()});urls.forEach(URL.revokeObjectURL)};
   },[files]);
-  const cover=(source:Source,zoom=1)=>{
+  const updateScene=(patch:Partial<SceneEdit>)=>setSceneEdits(current=>current.map((item,index)=>index===selectedIndex?{...item,...patch}:item));
+  const cover=(source:Source,zoom=1,index=selectedIndex)=>{
     const canvas=canvasRef.current,ctx=canvas?.getContext("2d"); if(!canvas||!ctx)return;
     const sw=source instanceof HTMLVideoElement?source.videoWidth:source.naturalWidth;
     const sh=source instanceof HTMLVideoElement?source.videoHeight:source.naturalHeight;
     if(!sw||!sh)return;
-    const scale=Math.max(canvas.width/sw,canvas.height/sh)*zoom, w=sw*scale,h=sh*scale;
-    ctx.fillStyle="#05060b";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+    const edit=sceneEdits[index]??freshSceneEdit();
+    const fitScale=edit.fit==="contain"?Math.min(canvas.width/sw,canvas.height/sh):Math.max(canvas.width/sw,canvas.height/sh);
+    const scale=fitScale*edit.zoom*zoom,w=sw*scale,h=sh*scale;
+    const filters:{[key:string]:string}={none:"none",cinema:"contrast(1.18) saturate(.86) sepia(.12)",vivid:"contrast(1.15) saturate(1.35)",mono:"grayscale(1) contrast(1.12)",warm:"sepia(.25) saturate(1.15)"};
+    ctx.save();ctx.fillStyle="#05060b";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.translate(canvas.width/2+edit.x*canvas.width/100,canvas.height/2+edit.y*canvas.height/100);
+    ctx.rotate(edit.rotation*Math.PI/180);
+    ctx.filter=filters[edit.filter]+" brightness("+edit.brightness+"%) contrast("+edit.contrast+"%) saturate("+edit.saturation+"%)";
+    ctx.drawImage(source,-w/2,-h/2,w,h);ctx.filter="none";
+    if(edit.text.trim()){
+      ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 "+edit.fontSize+"px system-ui";ctx.lineWidth=Math.max(3,edit.fontSize*.09);ctx.strokeStyle="rgba(0,0,0,.8)";ctx.fillStyle="#fff";
+      const lines=edit.text.split("\\n").slice(0,3);lines.forEach((line,lineIndex)=>{const y=canvas.height*.78+(lineIndex-(lines.length-1)/2)*edit.fontSize*1.2;ctx.strokeText(line,canvas.width/2,y);ctx.fillText(line,canvas.width/2,y)});
+    }
+    ctx.restore();
   };
   const skullFrame=(p:number)=>{
     const c=canvasRef.current,ctx=c?.getContext("2d");if(!c||!ctx)return;
@@ -140,14 +161,17 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
       const source=sources[i];setStatus("Scene "+(i+1)+" of "+sources.length);setProgress(Math.round(i/sources.length*90));
       if(source instanceof HTMLVideoElement){
         source.pause();
-        if(source.currentTime!==0){
+        const edit=sceneEdits[i]??freshSceneEdit();
+        const startAt=Math.max(0,edit.trimStart);
+        if(Math.abs(source.currentTime-startAt)>.02){
           await new Promise<void>((resolve,reject)=>{
             const done=()=>{source.removeEventListener("error",fail);resolve()};
             const fail=()=>{source.removeEventListener("seeked",done);reject(new Error("A selected video could not be positioned for export."))};
-            source.addEventListener("seeked",done,{once:true});source.addEventListener("error",fail,{once:true});source.currentTime=0;
+            source.addEventListener("seeked",done,{once:true});source.addEventListener("error",fail,{once:true});source.currentTime=startAt;
           });
         }
-        const clipLength=Math.max(.1,Math.min(template.clipSeconds,Number.isFinite(source.duration)?source.duration:template.clipSeconds));
+        const sourceEnd=Number.isFinite(source.duration)?source.duration:template.clipSeconds;
+        const clipLength=Math.max(.1,Math.min(template.clipSeconds,Math.max(.1,(edit.trimEnd>startAt?edit.trimEnd:sourceEnd)-startAt)));
         try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
         const startedAt=source.currentTime;
         await new Promise<void>((resolve,reject)=>{
@@ -156,7 +180,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
           const draw=()=>{
             if(cancelledRef.current){finish();return}
             const elapsed=Math.max(0,source.currentTime-startedAt);
-            cover(source,1+.035*Math.min(1,elapsed/clipLength));
+            cover(source,1+.035*Math.min(1,elapsed/clipLength),i);
             if(source.ended||elapsed>=clipLength-.015){finish();return}
             if(source.error){finish(new Error("A selected video stopped decoding during export."));return}
             raf=requestAnimationFrame(draw);
@@ -164,7 +188,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
           raf=requestAnimationFrame(draw);
           watchdog=window.setTimeout(()=>{if(!settled&&!source.ended&&source.currentTime-startedAt<clipLength-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength*3000+10000));
         });
-      }else await animate(template.clipSeconds,p=>cover(source,1+.075*p));
+      }else await animate(template.clipSeconds,p=>cover(source,1+.075*p,i));
       if(i<sources.length-1){
         setStatus(template.transition==="skull"?"Skull transition":"Transition");
         if(template.transition==="skull")await animate(.62,skullFrame);
@@ -175,6 +199,12 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     setStatus("Outro");await animate(1.8,outroFrame);setProgress(100);
   };
   const preview=async()=>{if(!allReady||busy)return;cancelledRef.current=false;setBusy(true);try{await renderSequence()}catch(e){toast.error(e instanceof Error?e.message:"Preview failed")}finally{setBusy(false);setStatus("Preview ready")}};
+  const saveProject=()=>{
+    try{const project={version:1,templateId:template.id,templateTitle:template.title,savedAt:new Date().toISOString(),ratio,assets:files.map(file=>({name:file.name,type:file.type,size:file.size})),sceneEdits};
+      const key="nexora_cutstudio_template_projects_v1";const existing=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([project,...(Array.isArray(existing)?existing:[])].slice(0,30)));
+      const blob=new Blob([JSON.stringify(project,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="nexora-"+template.id+"-project.json";a.click();URL.revokeObjectURL(url);toast.success("Project settings saved. Export the video when ready.");
+    }catch{toast.error("Could not save this project on this device.");}
+  };
   const exportVideo=async()=>{
     const canvas=canvasRef.current;if(!canvas||!allReady||busy)return;
     if(!("MediaRecorder" in window)||!canvas.captureStream){toast.error("Video export is not supported by this browser.");return}
@@ -190,11 +220,37 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
   };
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{files.length} media assets · {template.transition} transitions</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">TEMPLATE STUDIO</span></header>
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-3">
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
       <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} className="block aspect-[9/16] w-full"/>{!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-center text-xs text-slate-300">Loading media {ready}/{files.length}…</div>}</div>
       <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 flex gap-1.5 overflow-x-auto">{files.map((f,i)=><div key={f.name+i} className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-2 text-center"><span className="block text-[9px] font-bold">#{i+1}</span><span className="block truncate text-[8px] text-slate-500">{f.name}</span></div>)}</div></div>
-      <p className="max-w-md text-center text-[9px] leading-relaxed text-slate-500">Exports a vertical WebM visual montage with animated transitions and an outro. Add licensed music in the editor after export. Your source files are not modified.</p>
+      <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
+        <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
+        <div className="space-y-3 p-3">
+          {panel==="frame"&&<>
+            <label className="block text-[10px] font-bold text-slate-300">Selected scene</label><div className="flex gap-1.5 overflow-x-auto pb-1">{files.map((file,index)=><button key={file.name+index} type="button" onClick={()=>setSelectedIndex(index)} className={"min-w-12 rounded-lg border px-3 py-2 text-[10px] font-bold "+(selectedIndex===index?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 text-slate-400")}>#{index+1}</button>)}</div>
+            <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-slate-400">Frame fit<select value={sceneEdits[selectedIndex]?.fit??"cover"} onChange={e=>updateScene({fit:e.target.value as SceneEdit["fit"]})} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option value="cover">Fill / Crop</option><option value="contain">Fit / Letterbox</option></select></label><label className="text-[10px] text-slate-400">Aspect ratio<select value={ratio} onChange={e=>setRatio(e.target.value as typeof ratio)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option>9:16</option><option>4:5</option><option>1:1</option><option>16:9</option></select></label></div>
+            {([["Zoom","zoom",.5,3,.05],["Horizontal position","x",-50,50,1],["Vertical position","y",-50,50,1],["Rotate","rotation",-180,180,1]] as const).map(([label,key,min,max,step])=><label key={key} className="block text-[10px] text-slate-400">{label}<input type="range" min={min} max={max} step={step} value={sceneEdits[selectedIndex]?.[key]??(key==="zoom"?1:0)} onChange={e=>updateScene({[key]:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>)}
+          </>}
+          {panel==="adjust"&&<>
+            <label className="block text-[10px] text-slate-400">Color look<select value={sceneEdits[selectedIndex]?.filter??"none"} onChange={e=>updateScene({filter:e.target.value as SceneEdit["filter"]})} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option value="none">Original</option><option value="cinema">Cinema</option><option value="vivid">Vivid</option><option value="mono">Black & white</option><option value="warm">Warm</option></select></label>
+            {([["Brightness","brightness",0,200],["Contrast","contrast",0,200],["Saturation","saturation",0,200]] as const).map(([label,key,min,max])=><label key={key} className="block text-[10px] text-slate-400">{label} · {sceneEdits[selectedIndex]?.[key]??100}<input type="range" min={min} max={max} value={sceneEdits[selectedIndex]?.[key]??100} onChange={e=>updateScene({[key]:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>)}
+            <button type="button" onClick={()=>updateScene({brightness:100,contrast:100,saturation:100,filter:"none"})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Reset adjustments</button>
+          </>}
+          {panel==="text"&&<>
+            <label className="block text-[10px] text-slate-400">On-frame title / caption<textarea value={sceneEdits[selectedIndex]?.text??""} onChange={e=>updateScene({text:e.target.value})} maxLength={90} rows={2} placeholder="Type text for this scene…" className="mt-1 w-full resize-none rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white outline-none"/></label>
+            <label className="block text-[10px] text-slate-400">Text size · {sceneEdits[selectedIndex]?.fontSize??42}<input type="range" min={20} max={84} value={sceneEdits[selectedIndex]?.fontSize??42} onChange={e=>updateScene({fontSize:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>
+            <button type="button" onClick={()=>updateScene({text:""})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Remove text</button>
+          </>}
+          {panel==="clip"&&<>
+            <p className="text-[10px] text-slate-400">Trim the selected video scene. Photos use the template duration.</p>
+            {sourcesRef.current[selectedIndex] instanceof HTMLVideoElement? <><label className="block text-[10px] text-slate-400">Trim start · {(sceneEdits[selectedIndex]?.trimStart??0).toFixed(1)}s<input type="range" min={0} max={Math.max(1,(sourcesRef.current[selectedIndex] as HTMLVideoElement).duration||30)} step={.1} value={sceneEdits[selectedIndex]?.trimStart??0} onChange={e=>updateScene({trimStart:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label><label className="block text-[10px] text-slate-400">Trim end · {(sceneEdits[selectedIndex]?.trimEnd??0).toFixed(1)}s (0 = source end)<input type="range" min={0} max={Math.max(1,(sourcesRef.current[selectedIndex] as HTMLVideoElement).duration||30)} step={.1} value={sceneEdits[selectedIndex]?.trimEnd??0} onChange={e=>updateScene({trimEnd:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label></>:<p className="text-[10px] text-slate-500">This asset is a photo; clip duration is controlled by the template.</p>}
+            <button type="button" onClick={()=>setSceneEdits(current=>current.map((item,index)=>index===selectedIndex?freshSceneEdit():item))} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Reset this scene</button>
+          </>}
+          <p className="text-[9px] text-slate-500">Adjustments are applied to the live preview and baked into the exported video.</p>
+        </div>
+      </div>
+      <p className="max-w-md text-center text-[9px] leading-relaxed text-slate-500">Exports a vertical or landscape WebM montage with per-scene crop, position, rotation, color, text, trim, transitions and outro. Original media stays unchanged.</p>
     </div>
-    <footer className="flex shrink-0 gap-2 border-t border-white/10 bg-[#10131b] p-3"><button type="button" disabled={!allReady||busy} onClick={preview} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.06] py-3 text-xs font-bold disabled:opacity-40"><Play size={15}/> Preview</button><button type="button" disabled={!allReady||busy} onClick={exportVideo} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 disabled:opacity-40"><Clapperboard size={15}/>{busy?"Rendering…":"Export WebM"}</button></footer>
+    <footer className="flex shrink-0 gap-2 border-t border-white/10 bg-[#10131b] p-3"><button type="button" onClick={saveProject} disabled={!allReady||busy} className="rounded-xl border border-white/15 bg-white/[.06] px-3 py-3 text-[10px] font-bold disabled:opacity-40">Save project</button><button type="button" disabled={!allReady||busy} onClick={preview} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.06] py-3 text-xs font-bold disabled:opacity-40"><Play size={15}/> Preview</button><button type="button" disabled={!allReady||busy} onClick={exportVideo} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 disabled:opacity-40"><Clapperboard size={15}/>{busy?"Rendering…":"Export video"}</button></footer>
   </div>;
 }
