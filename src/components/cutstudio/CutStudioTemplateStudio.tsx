@@ -1,0 +1,177 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Check, Clapperboard, Film, Image as ImageIcon, Play, Search, Sparkles, Skull, Video, X } from "lucide-react";
+import { toast } from "sonner";
+
+export type CutStudioTemplate = {
+  id: string; title: string; category: string; description: string; media: "video" | "photo" | "mixed";
+  minItems: number; maxItems: number; clipSeconds: number; transition: "skull" | "flash" | "zoom" | "soft";
+  outro: string; gradient: string; tag: string;
+};
+
+export const CUTSTUDIO_TEMPLATES: CutStudioTemplate[] = [
+  {id:"velocity-4",title:"Velocity Four",category:"Video Edits",description:"Four fast cuts, speed ramps and a clean hero finish.",media:"video",minItems:4,maxItems:4,clipSeconds:1.4,transition:"flash",outro:"YOUR MOMENT",gradient:"from-cyan-950 via-blue-900 to-fuchsia-700",tag:"4 CLIPS"},
+  {id:"velocity-5",title:"Velocity Five",category:"Video Edits",description:"Five-shot velocity montage with punchy beat-style cuts.",media:"video",minItems:5,maxItems:5,clipSeconds:1.25,transition:"zoom",outro:"NO LIMITS",gradient:"from-violet-950 via-indigo-800 to-cyan-500",tag:"5 CLIPS"},
+  {id:"velocity-6",title:"Velocity Six",category:"Video Edits",description:"Six moments, escalating motion and a cinematic end card.",media:"video",minItems:6,maxItems:6,clipSeconds:1.15,transition:"flash",outro:"STAY IN MOTION",gradient:"from-slate-950 via-sky-900 to-blue-500",tag:"6 CLIPS"},
+  {id:"velocity-7",title:"Velocity Seven",category:"Video Edits",description:"Seven rapid cuts designed for energetic reels and shorts.",media:"video",minItems:7,maxItems:7,clipSeconds:1.05,transition:"zoom",outro:"REPLAY THE FEELING",gradient:"from-red-950 via-orange-800 to-amber-400",tag:"7 CLIPS"},
+  {id:"skull-4",title:"Skull Pulse 04",category:"Skull & Dark",description:"Four video moments separated by a bold animated skull flash.",media:"video",minItems:4,maxItems:4,clipSeconds:1.5,transition:"skull",outro:"FEARLESS",gradient:"from-zinc-950 via-slate-800 to-cyan-300",tag:"SKULL CUT"},
+  {id:"skull-5",title:"Skull Sequence 05",category:"Skull & Dark",description:"Five shots with neon skull interstitials and a dark outro.",media:"video",minItems:5,maxItems:5,clipSeconds:1.35,transition:"skull",outro:"THE END IS A START",gradient:"from-black via-violet-950 to-fuchsia-500",tag:"5 + SKULL"},
+  {id:"skull-6",title:"Six Souls",category:"Skull & Dark",description:"Six clips, pulsing skull transitions and a high-contrast finale.",media:"video",minItems:6,maxItems:6,clipSeconds:1.2,transition:"skull",outro:"OWN YOUR STORY",gradient:"from-neutral-950 via-red-950 to-rose-500",tag:"6 + SKULL"},
+  {id:"skull-7",title:"Seven Lives",category:"Skull & Dark",description:"Seven cuts with skull cards between every moment and a signature outro.",media:"video",minItems:7,maxItems:7,clipSeconds:1.1,transition:"skull",outro:"REBORN",gradient:"from-black via-slate-900 to-purple-500",tag:"7 + SKULL"},
+  {id:"skull-outro",title:"Skull End Transmission",category:"Outros",description:"A standalone animated skull end card for your final scene.",media:"mixed",minItems:1,maxItems:1,clipSeconds:2,transition:"skull",outro:"TRANSMISSION ENDED",gradient:"from-black via-zinc-900 to-red-500",tag:"OUTRO"},
+  {id:"dark-reveal",title:"Dark Matter Reveal",category:"Skull & Dark",description:"A dark reveal, skull flash and bold title ending.",media:"mixed",minItems:3,maxItems:5,clipSeconds:1.6,transition:"skull",outro:"ENTER THE UNKNOWN",gradient:"from-black via-indigo-950 to-cyan-500",tag:"DARK EDIT"},
+  {id:"photo-dump-6",title:"Life in Six Frames",category:"Photo Edits",description:"Six photos with smooth push-ins, clean cuts and a memory outro.",media:"photo",minItems:6,maxItems:6,clipSeconds:1.8,transition:"soft",outro:"LIFE LATELY",gradient:"from-amber-950 via-rose-900 to-pink-400",tag:"6 PHOTOS"},
+  {id:"photo-dump-8",title:"The Photo Story",category:"Photo Edits",description:"Eight-photo story with gentle motion and a polished end slate.",media:"photo",minItems:8,maxItems:8,clipSeconds:1.6,transition:"soft",outro:"COLLECT MOMENTS",gradient:"from-emerald-950 via-teal-900 to-lime-300",tag:"8 PHOTOS"},
+  {id:"photo-grid",title:"Editorial Photo Grid",category:"Photo Edits",description:"A gallery-like photo sequence with subtle cinematic zoom.",media:"photo",minItems:4,maxItems:7,clipSeconds:2,transition:"zoom",outro:"THE EDITION",gradient:"from-stone-950 via-neutral-800 to-orange-300",tag:"PHOTO STORY"},
+  {id:"photo-polaroid",title:"Polaroid Memories",category:"Photo Edits",description:"Warm memory sequence with soft transitions and a scrapbook finish.",media:"photo",minItems:5,maxItems:9,clipSeconds:1.9,transition:"soft",outro:"KEEP THESE DAYS",gradient:"from-orange-950 via-amber-800 to-yellow-300",tag:"MEMORIES"},
+  {id:"photo-3d",title:"Depth & Dimension",category:"Photo Edits",description:"Dynamic zoom motion and elegant transitions for still images.",media:"photo",minItems:3,maxItems:8,clipSeconds:2,transition:"zoom",outro:"A WORLD IN FRAMES",gradient:"from-blue-950 via-indigo-800 to-violet-400",tag:"3D MOTION"},
+  {id:"photo-flash",title:"Flashback Carousel",category:"Photo Edits",description:"Fast photo cuts with a flash transition and bold closing frame.",media:"photo",minItems:4,maxItems:8,clipSeconds:1.3,transition:"flash",outro:"FLASHBACK COMPLETE",gradient:"from-fuchsia-950 via-pink-800 to-orange-300",tag:"FLASH CUT"},
+  {id:"join-3",title:"Three Scene Join",category:"Join Videos",description:"Join three clips into one continuous vertical story.",media:"video",minItems:3,maxItems:3,clipSeconds:2.3,transition:"soft",outro:"ONE STORY",gradient:"from-slate-950 via-cyan-950 to-teal-400",tag:"3 VIDEOS"},
+  {id:"join-4",title:"Four Clip Film",category:"Join Videos",description:"Four clips joined with smooth transitions and a final title.",media:"video",minItems:4,maxItems:4,clipSeconds:2,transition:"soft",outro:"CUT TO THE FUTURE",gradient:"from-slate-950 via-blue-950 to-sky-400",tag:"4 VIDEOS"},
+  {id:"join-7",title:"Seven Clip Storyline",category:"Join Videos",description:"Seven video moments arranged into one fast-moving sequence.",media:"video",minItems:7,maxItems:7,clipSeconds:1.6,transition:"flash",outro:"STORY COMPLETE",gradient:"from-indigo-950 via-violet-900 to-pink-400",tag:"7 VIDEOS"},
+  {id:"join-mix",title:"Mixed Media Flow",category:"Join Videos",description:"Blend photos and video clips into a single montage.",media:"mixed",minItems:3,maxItems:8,clipSeconds:1.8,transition:"zoom",outro:"MADE OF MOMENTS",gradient:"from-cyan-950 via-slate-900 to-purple-500",tag:"MIXED"},
+  {id:"cinema-trailer",title:"Cinematic Trailer",category:"Cinematic",description:"Slow, dramatic shots with a premium title ending.",media:"mixed",minItems:3,maxItems:6,clipSeconds:2.8,transition:"soft",outro:"COMING INTO FOCUS",gradient:"from-neutral-950 via-slate-800 to-amber-500",tag:"FILM LOOK"},
+  {id:"travel-film",title:"Wanderlust Film",category:"Cinematic",description:"Travel memories with soft motion and a location-style outro.",media:"mixed",minItems:4,maxItems:8,clipSeconds:2.1,transition:"soft",outro:"GO WHERE YOU FEEL ALIVE",gradient:"from-emerald-950 via-slate-800 to-sky-400",tag:"TRAVEL"},
+  {id:"glow-up",title:"Glow Up Reveal",category:"Video Edits",description:"Before-to-after reveal with a flash cut and confident finish.",media:"video",minItems:2,maxItems:4,clipSeconds:1.8,transition:"flash",outro:"NEW ERA",gradient:"from-rose-950 via-fuchsia-900 to-amber-300",tag:"TRANSFORM"},
+  {id:"freeze-beat",title:"Beat Freeze Hero",category:"Video Edits",description:"Freeze-frame style pacing, bold movement and a hero ending.",media:"video",minItems:3,maxItems:6,clipSeconds:1.7,transition:"zoom",outro:"MAIN CHARACTER",gradient:"from-zinc-950 via-slate-800 to-cyan-400",tag:"BEAT CUT"},
+  {id:"sports-hype",title:"Sports Hype Reel",category:"Video Edits",description:"High-energy sports highlights with punchy cuts and a score-style outro.",media:"video",minItems:4,maxItems:7,clipSeconds:1.25,transition:"flash",outro:"PLAY TO WIN",gradient:"from-green-950 via-emerald-800 to-lime-300",tag:"HYPE"},
+  {id:"fashion-runway",title:"Runway Motion",category:"Video Edits",description:"Fashion and outfit cuts with elegant zooms and a clean end slate.",media:"video",minItems:3,maxItems:6,clipSeconds:1.6,transition:"zoom",outro:"OWN THE LOOK",gradient:"from-neutral-950 via-stone-800 to-rose-300",tag:"STYLE"},
+  {id:"creator-intro",title:"Creator Signature Intro",category:"Outros",description:"A clean branded opener/outro sequence for your creator identity.",media:"mixed",minItems:1,maxItems:3,clipSeconds:2,transition:"zoom",outro:"FOLLOW THE JOURNEY",gradient:"from-slate-950 via-cyan-950 to-violet-500",tag:"BRAND"},
+  {id:"subscribe-end",title:"Follow & Subscribe Endcard",category:"Outros",description:"A bold closing card that leaves space for your channel call-to-action.",media:"mixed",minItems:1,maxItems:2,clipSeconds:2,transition:"flash",outro:"FOLLOW FOR MORE",gradient:"from-violet-950 via-indigo-900 to-cyan-400",tag:"CTA"},
+  {id:"minimal-end",title:"Minimal Fade Out",category:"Outros",description:"A refined fade-to-black ending for cinematic or professional edits.",media:"mixed",minItems:1,maxItems:1,clipSeconds:2,transition:"soft",outro:"THANK YOU FOR WATCHING",gradient:"from-neutral-950 via-slate-900 to-slate-500",tag:"CLEAN OUTRO"},
+  {id:"meme-punch",title:"Meme Punchline",category:"Social",description:"Quick reaction sequence with a punchy final caption.",media:"mixed",minItems:2,maxItems:5,clipSeconds:1.35,transition:"flash",outro:"YOU HAD TO BE THERE",gradient:"from-orange-950 via-red-900 to-yellow-300",tag:"MEME"},
+  {id:"lyric-flow",title:"Lyric Moodboard",category:"Social",description:"A visual mood sequence with a closing lyric-style title.",media:"mixed",minItems:3,maxItems:7,clipSeconds:1.8,transition:"soft",outro:"ON REPEAT",gradient:"from-fuchsia-950 via-violet-900 to-indigo-400",tag:"MOOD"},
+  {id:"product-showcase",title:"Product Spotlight",category:"Social",description:"A clean product showcase with a premium brand ending.",media:"mixed",minItems:3,maxItems:6,clipSeconds:2,transition:"zoom",outro:"MADE TO STAND OUT",gradient:"from-slate-950 via-blue-950 to-amber-400",tag:"BRAND FILM"},
+];
+
+const categories = ["For You","Video Edits","Join Videos","Join Photos","Photo Edits","Skull & Dark","Cinematic","Social","Outros"];
+const kindLabel = (kind: CutStudioTemplate["media"]) => kind === "video" ? "VIDEO" : kind === "photo" ? "PHOTO" : "MIXED";
+
+export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudioTemplate) => void }) {
+  const [category,setCategory] = useState("For You");
+  const [query,setQuery] = useState("");
+  const [selected,setSelected] = useState<CutStudioTemplate | null>(null);
+  const items = useMemo(() => CUTSTUDIO_TEMPLATES.filter(t => (category === "For You" || (category === "Join Photos" ? t.category === "Photo Edits" : t.category === category)) && (!query.trim() || (t.title+" "+t.description+" "+t.category+" "+t.tag).toLowerCase().includes(query.toLowerCase()))),[category,query]);
+  return <section className="px-3 pb-24 pt-3">
+    <div className="mb-3 flex items-end justify-between"><div><p className="text-[9px] font-black uppercase tracking-[.24em] text-cyan-200">NEXORA creator collection</p><h1 className="mt-1 text-2xl font-black tracking-tight">Edit templates</h1><p className="mt-1 text-[10px] text-slate-400">Reusable video, photo, transition and outro blueprints.</p></div><span className="rounded-full border border-cyan-200/20 bg-cyan-200/10 px-2.5 py-1 text-[9px] font-bold text-cyan-100">{CUTSTUDIO_TEMPLATES.length} DESIGNS</span></div>
+    <div className="mb-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.05] px-3 py-2"><Search size={15} className="text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search edits, skull, 4 clips, photo…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-500"/><button type="button" onClick={()=>setQuery("")} className="text-[10px] text-slate-400">Clear</button></div>
+    <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{categories.map(c=><button key={c} type="button" onClick={()=>setCategory(c)} className={"shrink-0 rounded-full border px-3 py-1.5 text-[9px] font-bold "+(category===c?"border-cyan-200 bg-cyan-200 text-slate-950":"border-white/10 bg-white/[.04] text-slate-300")}>{c}</button>)}</div>
+    <div className="mb-3 grid grid-cols-3 gap-2">{[{label:"Video joins",icon:Video,cat:"Join Videos"},{label:"Photo joins",icon:ImageIcon,cat:"Join Photos"},{label:"Skull edits",icon:Skull,cat:"Skull & Dark"}].map(x=><button key={x.cat} type="button" onClick={()=>setCategory(x.cat)} className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#111722] px-2 py-2 text-left text-[9px] font-bold text-slate-200"><x.icon size={14} className="text-cyan-200"/>{x.label}</button>)}</div>
+    <div className="grid grid-cols-2 gap-2.5">{items.map(t=><button key={t.id} type="button" onClick={()=>setSelected(t)} className="overflow-hidden rounded-xl border border-white/10 bg-[#121620] text-left transition active:scale-[.98]">
+      <div className={"relative flex h-[118px] flex-col justify-between overflow-hidden bg-gradient-to-br "+t.gradient+" p-2.5"}>
+        <div className="flex items-start justify-between"><span className="rounded-md bg-black/40 px-1.5 py-1 text-[8px] font-black tracking-wide text-white">{t.tag}</span><span className="rounded-full border border-white/25 bg-black/30 px-1.5 py-1 text-[8px] font-bold">{kindLabel(t.media)}</span></div>
+        <div className="flex items-end justify-between"><span className="max-w-[80%] text-[13px] font-black leading-tight text-white drop-shadow">{t.title}</span><span className="grid h-7 w-7 place-items-center rounded-full bg-white/15"><Play size={12} fill="currentColor"/></span></div>
+        <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full border border-white/15"/><div className="absolute -right-1 -top-2 h-12 w-12 rounded-full border border-white/10"/>
+      </div>
+      <div className="p-2"><b className="block truncate text-[10px]">{t.title}</b><div className="mt-1 flex items-center justify-between gap-1"><span className="text-[9px] text-slate-500">{t.minItems===t.maxItems?t.minItems+" assets":t.minItems+"–"+t.maxItems+" assets"}</span><span className="text-[8px] font-bold text-cyan-200">{t.category}</span></div></div>
+    </button>)}</div>
+    {!items.length&&<p className="py-10 text-center text-xs text-slate-500">No templates match this search.</p>}
+    {selected&&<div className="fixed inset-0 z-[96] flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={selected.title}>
+      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#10151f] shadow-2xl">
+        <div className={"relative flex h-36 items-end bg-gradient-to-br "+selected.gradient+" p-4"}><button type="button" onClick={()=>setSelected(null)} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/40"><X size={16}/></button><div><span className="rounded bg-black/40 px-2 py-1 text-[9px] font-black">{selected.tag}</span><h2 className="mt-2 text-xl font-black">{selected.title}</h2></div></div>
+        <div className="space-y-3 p-4"><p className="text-xs leading-relaxed text-slate-300">{selected.description}</p><div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.minItems===selected.maxItems?selected.minItems:selected.minItems+"–"+selected.maxItems}</b><span className="text-[8px] text-slate-500">MEDIA SLOTS</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.clipSeconds}s</b><span className="text-[8px] text-slate-500">PER CLIP</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm capitalize">{selected.transition}</b><span className="text-[8px] text-slate-500">TRANSITION</span></div></div><p className="text-[9px] text-slate-500">Includes animated transitions and a custom closing card. Your original files remain unchanged.</p><button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950"><Check size={15}/> Use this template</button></div>
+      </div>
+    </div>}
+  </section>;
+}
+
+type Source = HTMLVideoElement | HTMLImageElement;
+export function CutStudioTemplateComposer({ template, files, onExit }: { template: CutStudioTemplate; files: File[]; onExit: () => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sourcesRef = useRef<Source[]>([]);
+  const urlsRef = useRef<string[]>([]);
+  const cancelledRef = useRef(false);
+  const [ready,setReady] = useState(0);
+  const [busy,setBusy] = useState(false);
+  const [progress,setProgress] = useState(0);
+  const [status,setStatus] = useState("Preparing your media");
+  const allReady = ready === files.length && files.length > 0;
+  useEffect(()=>{
+    cancelledRef.current=false;
+    const urls:string[]=[]; const sources:Source[]=[];
+    files.forEach(file=>{
+      const url=URL.createObjectURL(file); urls.push(url);
+      if(file.type.startsWith("video/")){
+        const v=document.createElement("video"); v.src=url; v.muted=true; v.playsInline=true; v.preload="auto";
+        v.addEventListener("loadeddata",()=>setReady(n=>n+1),{once:true});
+        v.addEventListener("error",()=>toast.error("A video could not be decoded."),{once:true}); sources.push(v);
+      }else{
+        const img=new Image(); img.onload=()=>setReady(n=>n+1); img.onerror=()=>toast.error("A photo could not be decoded."); img.src=url; sources.push(img);
+      }
+    });
+    urlsRef.current=urls; sourcesRef.current=sources;
+    return ()=>{cancelledRef.current=true;sources.forEach(s=>{if(s instanceof HTMLVideoElement)s.pause()});urls.forEach(URL.revokeObjectURL)};
+  },[files]);
+  const cover=(source:Source,zoom=1)=>{
+    const canvas=canvasRef.current,ctx=canvas?.getContext("2d"); if(!canvas||!ctx)return;
+    const sw=source instanceof HTMLVideoElement?source.videoWidth:source.naturalWidth;
+    const sh=source instanceof HTMLVideoElement?source.videoHeight:source.naturalHeight;
+    if(!sw||!sh)return;
+    const scale=Math.max(canvas.width/sw,canvas.height/sh)*zoom, w=sw*scale,h=sh*scale;
+    ctx.fillStyle="#05060b";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+  };
+  const skullFrame=(p:number)=>{
+    const c=canvasRef.current,ctx=c?.getContext("2d");if(!c||!ctx)return;
+    const w=c.width,h=c.height,scale=.82+.18*Math.sin(p*Math.PI);
+    ctx.fillStyle="#03040a";ctx.fillRect(0,0,w,h);
+    const glow=ctx.createRadialGradient(w/2,h*.48,10,w/2,h*.48,w*.55);glow.addColorStop(0,"rgba(0,229,255,.34)");glow.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+    ctx.save();ctx.translate(w/2,h*.47);ctx.scale(scale,scale);ctx.rotate(Math.sin(p*Math.PI*2)*.08);
+    ctx.fillStyle="#e8f5ff";ctx.strokeStyle="#65eaff";ctx.lineWidth=10;
+    ctx.beginPath();ctx.moveTo(0,-190);ctx.bezierCurveTo(145,-190,170,-65,140,35);ctx.lineTo(95,135);ctx.lineTo(70,165);ctx.lineTo(-70,165);ctx.lineTo(-95,135);ctx.lineTo(-140,35);ctx.bezierCurveTo(-170,-65,-145,-190,0,-190);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle="#05060b";ctx.beginPath();ctx.ellipse(-68,-35,43,54,-.18,0,Math.PI*2);ctx.ellipse(68,-35,43,54,.18,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.moveTo(0,10);ctx.lineTo(-22,53);ctx.lineTo(22,53);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#05060b";ctx.lineWidth=8;for(let x=-54;x<=54;x+=27){ctx.beginPath();ctx.moveTo(x,110);ctx.lineTo(x,158);ctx.stroke()}
+    ctx.restore();
+    ctx.fillStyle="#9eefff";ctx.font="900 28px system-ui";ctx.textAlign="center";ctx.fillText("NEXORA • SKULL CUT",w/2,h*.84);
+  };
+  const outroFrame=(p:number)=>{
+    const c=canvasRef.current,ctx=c?.getContext("2d");if(!c||!ctx)return;
+    const w=c.width,h=c.height;ctx.fillStyle="#05060b";ctx.fillRect(0,0,w,h);
+    const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,"rgba(0,229,255,.32)");g.addColorStop(.55,"rgba(103,80,255,.22)");g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    ctx.globalAlpha=Math.min(1,p*3);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="900 62px system-ui";ctx.fillText(template.outro.toUpperCase(),w/2,h*.48);
+    ctx.fillStyle="#8eeeff";ctx.font="700 24px system-ui";ctx.fillText("MADE WITH NEXORA CUTSTUDIO",w/2,h*.55);ctx.globalAlpha=1;
+  };
+  const animate=(seconds:number,draw:(p:number)=>void)=>new Promise<void>(resolve=>{
+    const start=performance.now();const frame=(now:number)=>{if(cancelledRef.current){resolve();return}const p=Math.min(1,(now-start)/(seconds*1000));draw(p);if(p<1)requestAnimationFrame(frame);else resolve()};requestAnimationFrame(frame);
+  });
+  const renderSequence=async()=>{
+    const sources=sourcesRef.current;if(!sources.length)throw new Error("No media selected");
+    for(let i=0;i<sources.length;i++){
+      if(cancelledRef.current)return;
+      const source=sources[i];setStatus("Scene "+(i+1)+" of "+sources.length);setProgress(Math.round(i/sources.length*90));
+      if(source instanceof HTMLVideoElement){
+        source.currentTime=0;try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
+        await animate(template.clipSeconds,p=>cover(source,1+.035*p));source.pause();
+      }else await animate(template.clipSeconds,p=>cover(source,1+.075*p));
+      if(i<sources.length-1){
+        setStatus(template.transition==="skull"?"Skull transition":"Transition");
+        if(template.transition==="skull")await animate(.62,skullFrame);
+        else if(template.transition==="flash")await animate(.24,p=>{const c=canvasRef.current,ctx=c?.getContext("2d");if(c&&ctx){ctx.fillStyle=p<.5?"#f4fbff":"#05060b";ctx.fillRect(0,0,c.width,c.height)}});
+        else await animate(.42,p=>{const c=canvasRef.current,ctx=c?.getContext("2d");if(c&&ctx){ctx.fillStyle="rgba(4,6,14,"+(1-p)+")";ctx.fillRect(0,0,c.width,c.height)}});
+      }
+    }
+    setStatus("Outro");await animate(1.8,outroFrame);setProgress(100);
+  };
+  const preview=async()=>{if(!allReady||busy)return;cancelledRef.current=false;setBusy(true);try{await renderSequence()}catch(e){toast.error(e instanceof Error?e.message:"Preview failed")}finally{setBusy(false);setStatus("Preview ready")}};
+  const exportVideo=async()=>{
+    const canvas=canvasRef.current;if(!canvas||!allReady||busy)return;
+    if(!("MediaRecorder" in window)||!canvas.captureStream){toast.error("Video export is not supported by this browser.");return}
+    cancelledRef.current=false;setBusy(true);setProgress(0);setStatus("Rendering video");
+    const stream=canvas.captureStream(30);const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";
+    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});const chunks:BlobPart[]=[];
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    const stopped=new Promise<void>(resolve=>{recorder.onstop=()=>resolve()});
+    recorder.start(250);
+    try{await renderSequence();if(cancelledRef.current)throw new Error("Export cancelled");recorder.stop();await stopped;const blob=new Blob(chunks,{type:"video/webm"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="nexora-"+template.id+".webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast.success("Your template video is exported.");}
+    catch(e){if(recorder.state!=="inactive")recorder.stop();await stopped;toast.error(e instanceof Error?e.message:"Export failed")}
+    finally{stream.getTracks().forEach(t=>t.stop());setBusy(false);setStatus("Ready")}
+  };
+  return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
+    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{files.length} media assets · {template.transition} transitions</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">TEMPLATE STUDIO</span></header>
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-3">
+      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} className="block aspect-[9/16] w-full"/>{!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-center text-xs text-slate-300">Loading media {ready}/{files.length}…</div>}</div>
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 flex gap-1.5 overflow-x-auto">{files.map((f,i)=><div key={f.name+i} className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-2 text-center"><span className="block text-[9px] font-bold">#{i+1}</span><span className="block truncate text-[8px] text-slate-500">{f.name}</span></div>)}</div></div>
+      <p className="max-w-md text-center text-[9px] leading-relaxed text-slate-500">Exports a vertical WebM visual montage with animated transitions and an outro. Add licensed music in the editor after export. Your source files are not modified.</p>
+    </div>
+    <footer className="flex shrink-0 gap-2 border-t border-white/10 bg-[#10131b] p-3"><button type="button" disabled={!allReady||busy} onClick={preview} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.06] py-3 text-xs font-bold disabled:opacity-40"><Play size={15}/> Preview</button><button type="button" disabled={!allReady||busy} onClick={exportVideo} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 disabled:opacity-40"><Clapperboard size={15}/>{busy?"Rendering…":"Export WebM"}</button></footer>
+  </div>;
+}
