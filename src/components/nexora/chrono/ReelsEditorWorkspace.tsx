@@ -425,6 +425,10 @@ export default function ReelsEditorWorkspace() {
     setEnd(0);
     setPlayhead(0);
     setDuration(0);
+    setCropX(50);
+    setCropY(50);
+    setCropZoom(100);
+    setCropKeyframes([]);
     audioTracksRef.current = [];
     setAudioTracks([]);
     setReadyExport(null);
@@ -1866,6 +1870,7 @@ export default function ReelsEditorWorkspace() {
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               <button onClick={() => { setCropX(50); setCropY(50); setCropZoom(100); setCropKeyframes([]); setReadyExport(null); }} className="rounded-md border border-white/10 px-2 py-1 text-[8px] font-bold text-white/70">Center / reset</button>
+              <button onClick={() => { setRatio("source"); setCropX(50); setCropY(50); setCropZoom(100); setCropKeyframes([]); setReadyExport(null); }} className="rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1 text-[8px] font-bold text-cyan-100">Auto fit source</button>
               <button onClick={() => { setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: previewCrop.x, y: previewCrop.y, zoom: previewCrop.zoom }].sort((a, b) => a.time - b.time)); setReadyExport(null); setMessage("Crop motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950 disabled:opacity-40">＋ Animate crop</button>
               <button onClick={() => { setCropKeyframes([]); setReadyExport(null); }} disabled={!cropKeyframes.length} className="rounded-md border border-white/10 px-2 py-1 text-[8px] text-white/65 disabled:opacity-40">Clear path</button>
             </div>
