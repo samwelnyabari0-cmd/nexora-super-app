@@ -1,0 +1,164 @@
+import { useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ImagePlus, Layers, MapPin, Music2, Plus, Send, SlidersHorizontal, Sparkles, Tag, Users, X } from "lucide-react";
+
+type Mode = "post" | "story" | "reel";
+type Props = {
+  media?: string;
+  mediaType?: string;
+  caption: string;
+  onCaptionChange: (value: string) => void;
+  mode: Mode;
+  onModeChange: (mode: Mode) => void;
+  onFiles: (files: File[]) => void;
+  onPublish: () => void;
+  onSaveDraft: () => void;
+  onBack: () => void;
+  error?: string;
+  note?: string;
+};
+
+const filters = [
+  { name: "Normal", css: "none" },
+  { name: "Clarendon", css: "contrast(1.2) saturate(1.3)" },
+  { name: "Gingham", css: "brightness(1.06) hue-rotate(-10deg) saturate(.88)" },
+  { name: "Moon", css: "grayscale(1) contrast(1.12) brightness(1.08)" },
+  { name: "Lark", css: "brightness(1.1) contrast(.95) saturate(1.2)" },
+  { name: "Reyes", css: "sepia(.24) brightness(1.08) contrast(.9)" },
+];
+
+export function InstagramCreateUploadFlow({
+  media, mediaType, caption, onCaptionChange, mode, onModeChange, onFiles,
+  onPublish, onSaveDraft, onBack, error, note,
+}: Props) {
+  const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
+  const [filter, setFilter] = useState(filters[0]);
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [brightness, setBrightness] = useState(0);
+  const [contrast, setContrast] = useState(0);
+  const [saturation, setSaturation] = useState(0);
+  const [ratio, setRatio] = useState<"square" | "portrait" | "reel">("square");
+  const [audience, setAudience] = useState<"Everyone" | "Close Friends">("Everyone");
+  const [allowComments, setAllowComments] = useState(true);
+  const [crosspost, setCrosspost] = useState(false);
+  const [location, setLocation] = useState("");
+  const [tag, setTag] = useState("");
+  const [music, setMusic] = useState("");
+  const [modal, setModal] = useState<"location" | "tag" | "music" | null>(null);
+  const [modalValue, setModalValue] = useState("");
+  const [multi, setMulti] = useState(false);
+  const [overlayText, setOverlayText] = useState("");
+  const [showTextInput, setShowTextInput] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const isVideo = !!mediaType?.startsWith("video/");
+  const filterCss = useMemo(() => {
+    return [filter.css, `brightness(${1 + brightness / 100})`, `contrast(${1 + contrast / 100})`, `saturate(${1 + saturation / 100})`].filter((v) => v !== "none").join(" ");
+  }, [filter, brightness, contrast, saturation]);
+
+  const pickFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    onFiles(Array.from(files));
+    if (fileRef.current) fileRef.current.value = "";
+  };
+  const chooseMode = (next: Mode) => {
+    onModeChange(next);
+    setRatio(next === "reel" || next === "story" ? "reel" : "square");
+  };
+  const openModal = (kind: "location" | "tag" | "music") => {
+    setModal(kind);
+    setModalValue(kind === "location" ? location : kind === "tag" ? tag : music);
+  };
+  const saveModal = () => {
+    if (modal === "location") setLocation(modalValue);
+    if (modal === "tag") setTag(modalValue);
+    if (modal === "music") setMusic(modalValue);
+    setModal(null);
+  };
+  const goPublish = () => {
+    onPublish();
+  };
+
+  return (
+    <main data-testid="nexora-instagram-create-flow" className="relative mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[560px] flex-col overflow-hidden border-x border-white/10 bg-black text-white">
+      <header className="z-10 flex h-[50px] shrink-0 items-center justify-between border-b border-white/10 bg-black px-3.5">
+        {step === "picker" ? (
+          <button type="button" onClick={onBack} aria-label="Close create" className="grid h-9 w-8 place-items-center text-lg"><X size={19}/></button>
+        ) : (
+          <button type="button" onClick={() => setStep(step === "share" ? "edit" : "picker")} aria-label="Go back" className="grid h-9 w-8 place-items-center"><ArrowLeft size={20}/></button>
+        )}
+        <b className="text-[15px] font-bold">{step === "picker" ? mode === "reel" ? "New reel" : mode === "story" ? "Add to story" : "New post" : step === "edit" ? mode === "story" ? "Story" : "Edit" : mode === "reel" ? "New reel" : "New post"}</b>
+        {step === "picker" ? (
+          <button type="button" onClick={() => setStep("edit")} disabled={!media} className="px-1 text-sm font-bold text-sky-400 disabled:opacity-40">Next</button>
+        ) : step === "edit" ? (
+          <button type="button" onClick={() => setStep("share")} disabled={!media || mode === "story"} className="px-1 text-sm font-bold text-sky-400 disabled:opacity-40">Next</button>
+        ) : <span className="w-7"/>}
+      </header>
+
+      {step === "picker" && <>
+        <div className={`relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-[#0c0c0c] ${ratio === "reel" ? "aspect-[9/13] max-h-[47dvh]" : ratio === "portrait" ? "aspect-[4/5] max-h-[48dvh]" : "aspect-square"}`}>
+          {media ? isVideo ? <video src={media} muted playsInline loop autoPlay className="h-full w-full object-cover"/> : <img src={media} alt="Selected upload preview" className="h-full w-full object-cover"/> : <div className="flex flex-col items-center gap-3 text-white/45"><ImagePlus size={38}/><span className="text-xs">Select photos or videos to get started</span><button type="button" onClick={() => fileRef.current?.click()} className="rounded-full bg-sky-500 px-4 py-2 text-xs font-bold text-white">＋ Upload</button></div>}
+          <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+            <button type="button" onClick={() => setRatio(ratio === "square" ? "portrait" : ratio === "portrait" ? "reel" : "square")} className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/65 text-sm">⤢</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="rounded-full border border-white/15 bg-black/65 px-3 py-2 text-[11px] font-bold">＋ Add media</button>
+          </div>
+          {overlayText && <span className="absolute left-1/2 top-1/2 max-w-[80%] -translate-x-1/2 -translate-y-1/2 text-center text-2xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]">{overlayText}</span>}
+        </div>
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/10 px-3">
+          <button type="button" className="flex items-center gap-1 text-sm font-bold">Recents <ChevronDown size={14}/></button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => fileRef.current?.click()} className="rounded-full bg-[#262626] px-3 py-1.5 text-[11px] font-semibold">＋ Upload</button>
+            <button type="button" onClick={() => setMulti(!multi)} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${multi ? "bg-sky-500" : "bg-[#262626]"}`}><Layers size={12} className="mr-1 inline"/> Select multiple</button>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-black px-6 text-center">
+          {media ? <><p className="text-xs text-white/55">{multi ? "Multiple selection enabled · add more files to create a carousel" : "Your selected media is ready"}</p><button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg border border-white/15 bg-white/[.06] px-4 py-2 text-xs font-bold">＋ Add another photo or video</button></> : <p className="text-xs text-white/35">Your recent photos and videos will appear here after you choose Upload.</p>}
+          {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+          {note && !error && <p className="text-xs text-white/45">{note}</p>}
+        </div>
+        <nav className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-4 rounded-full border border-white/10 bg-[#181818]/95 px-4 py-2.5 shadow-xl backdrop-blur-xl">
+          {(["post", "story", "reel"] as const).map((item) => <button key={item} type="button" onClick={() => chooseMode(item)} className={`text-[11px] font-extrabold tracking-wide ${mode === item ? "text-white" : "text-white/45"}`}>{item.toUpperCase()}</button>)}
+          <button type="button" onClick={onBack} className="text-[11px] font-extrabold tracking-wide text-white/45">LIVE</button>
+        </nav>
+      </>}
+
+      {step === "edit" && <>
+        <section className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
+          {media ? isVideo ? <video src={media} controls playsInline className="h-full w-full object-contain" style={{ filter: filterCss }}/> : <img src={media} alt="Edit preview" className="h-full w-full object-contain" style={{ filter: filterCss }}/> : <div className="text-xs text-white/45">Choose media first</div>}
+          {overlayText && <span className="pointer-events-none absolute left-1/2 top-1/2 max-w-[80%] -translate-x-1/2 -translate-y-1/2 text-center text-2xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]">{overlayText}</span>}
+          {(mode === "reel" || mode === "story") && <div className="absolute right-3 top-4 flex flex-col gap-3">
+            <button type="button" onClick={() => setShowTextInput(!showTextInput)} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60 text-sm font-bold">Aa</button>
+            <button type="button" onClick={() => openModal("music")} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60"><Music2 size={17}/></button>
+            <button type="button" onClick={() => setAdjustOpen(!adjustOpen)} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60"><SlidersHorizontal size={17}/></button>
+          </div>}
+          {showTextInput && <div className="absolute bottom-4 left-3 right-14 flex gap-2"><input value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="Type overlay text" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-xs"/><button type="button" onClick={() => setShowTextInput(false)} className="rounded-lg bg-sky-500 px-3 text-xs font-bold">Done</button></div>}
+        </section>
+        <div className="flex shrink-0 gap-3 overflow-x-auto border-t border-white/10 bg-black px-3 py-3 [scrollbar-width:none]">
+          {filters.map((item) => <button type="button" key={item.name} onClick={() => setFilter(item)} className={`flex shrink-0 flex-col items-center gap-1.5 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[62px] w-[62px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: item.css }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: item.css }}/>)}</span>{item.name}</button>)}
+        </div>
+        {adjustOpen && <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#121212] px-4 py-3">
+          {([{ label: "Brightness", value: brightness, set: setBrightness }, { label: "Contrast", value: contrast, set: setContrast }, { label: "Saturation", value: saturation, set: setSaturation }] as const).map((item) => <label key={item.label} className="flex items-center gap-2 text-[11px] text-white/65"><span className="w-[76px]">{item.label}</span><input type="range" min={-50} max={50} value={item.value} onChange={(e) => item.set(Number(e.target.value))} className="min-w-0 flex-1 accent-white"/><span className="w-7 text-right tabular-nums">{item.value}</span></label>)}
+        </div>}
+        {mode === "story" ? <div className="flex h-[68px] shrink-0 items-center gap-2 border-t border-white/10 px-3"><button type="button" onClick={goPublish} className="h-11 flex-1 rounded-full bg-[#262626] text-xs font-bold">Your story</button><button type="button" onClick={() => { setAudience("Close Friends"); goPublish(); }} className="h-11 flex-1 rounded-full border border-green-700 bg-green-950 text-xs font-bold text-green-300">★ Close Friends</button><button type="button" onClick={goPublish} className="grid h-11 w-11 place-items-center rounded-full bg-white text-black"><Send size={17}/></button></div> : <div className="flex h-12 shrink-0 items-center justify-center gap-10 border-t border-white/10"><button type="button" onClick={() => setAdjustOpen(false)} className="text-xs font-bold">Filter</button><button type="button" onClick={() => setAdjustOpen(true)} className="text-xs font-bold">Edit</button></div>}
+      </>}
+
+      {step === "share" && <>
+        <div className="min-h-0 flex-1 overflow-y-auto pb-24">
+          <div className="flex gap-3 border-b border-white/10 p-3.5">
+            <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-md bg-[#222]">{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover"/> : <img src={media} alt="Share thumbnail" className="h-full w-full object-cover"/>)}</div>
+            <textarea value={caption} onChange={(e) => onCaptionChange(e.target.value)} placeholder="Write a caption or add a poll..." className="min-h-[76px] min-w-0 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-white/40"/>
+          </div>
+          <button type="button" onClick={() => openModal("tag")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Tag people</span><span className="text-xs text-white/45">{tag || "›"}</span></button>
+          <button type="button" onClick={() => openModal("location")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><MapPin size={17}/>Add location</span><span className="text-xs text-white/45">{location || "›"}</span></button>
+          <button type="button" onClick={() => openModal("music")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Music2 size={17}/>Add music</span><span className="text-xs text-white/45">{music || "›"}</span></button>
+          <button type="button" onClick={() => setAudience(audience === "Everyone" ? "Close Friends" : "Everyone")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Audience</span><span className="text-xs text-white/45">{audience} ›</span></button>
+          <button type="button" onClick={() => setAllowComments(!allowComments)} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3">💬 Allow comments</span><span className={`relative h-[26px] w-11 rounded-full ${allowComments ? "bg-sky-500" : "bg-[#333]"}`}><i className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-all ${allowComments ? "left-[23px]" : "left-[3px]"}`}/></span></button>
+          <button type="button" onClick={() => setCrosspost(!crosspost)} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3">⇄ Also share to Threads & Facebook</span><span className={`relative h-[26px] w-11 rounded-full ${crosspost ? "bg-sky-500" : "bg-[#333]"}`}><i className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-all ${crosspost ? "left-[23px]" : "left-[3px]"}`}/></span></button>
+          {error && <p role="alert" className="px-4 py-3 text-xs text-red-400">{error}</p>}
+        </div>
+        <footer className="absolute bottom-0 left-0 right-0 flex gap-2 border-t border-white/10 bg-black/95 p-3"><button type="button" onClick={onSaveDraft} className="h-11 rounded-lg border border-white/15 bg-[#1e1e1e] px-4 text-xs font-bold">Save draft</button><button type="button" onClick={goPublish} disabled={!media || !caption.trim()} className="h-11 flex-1 rounded-lg bg-sky-500 text-sm font-bold disabled:opacity-40">Share</button></footer>
+      </>}
+
+      <input ref={fileRef} type="file" multiple accept="image/*,video/*" className="hidden" onChange={(e) => pickFiles(e.target.files)}/>
+      {modal && <div className="absolute inset-0 z-30 flex items-end justify-center bg-black/75" onClick={() => setModal(null)}><div className="w-full rounded-t-[18px] bg-[#1c1c1e] p-4" onClick={(e) => e.stopPropagation()}><div className="mb-3 flex items-center justify-between"><b className="text-sm">{modal === "location" ? "Add location" : modal === "tag" ? "Tag people" : "Add music"}</b><button type="button" onClick={saveModal} className="text-sm font-bold text-sky-400">Done</button></div><input value={modalValue} onChange={(e) => setModalValue(e.target.value)} placeholder={modal === "location" ? "e.g. Nairobi, Kenya" : modal === "tag" ? "e.g. @alex" : "Track name"} className="w-full rounded-lg border border-white/10 bg-[#2c2c2e] px-3 py-3 text-sm outline-none"/></div></div>}
+    </main>
+  );
+}
