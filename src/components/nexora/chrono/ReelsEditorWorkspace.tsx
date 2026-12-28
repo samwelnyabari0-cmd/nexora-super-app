@@ -673,15 +673,19 @@ export default function ReelsEditorWorkspace() {
         const frame = context.getImageData(0, 0, width, height);
         const pixels = frame.data;
         const softness = Math.max(1, greenScreenSoftness);
+        // Parse the selected colour once per frame, not once per pixel.
+        const keyRed = Number.parseInt(greenScreenKeyColor.slice(1, 3), 16);
+        const keyGreen = Number.parseInt(greenScreenKeyColor.slice(3, 5), 16);
+        const keyBlue = Number.parseInt(greenScreenKeyColor.slice(5, 7), 16);
+        const tolerance = Math.max(0, greenScreenThreshold);
+        const inverseSoftness = 1 / softness;
         for (let pixel = 0; pixel < pixels.length; pixel += 4) {
-          const red = pixels[pixel];
-          const green = pixels[pixel + 1];
-          const blue = pixels[pixel + 2];
-          const keyRed = Number.parseInt(greenScreenKeyColor.slice(1, 3), 16);
-          const keyGreen = Number.parseInt(greenScreenKeyColor.slice(3, 5), 16);
-          const keyBlue = Number.parseInt(greenScreenKeyColor.slice(5, 7), 16);
-          const colorDistance = Math.sqrt((red - keyRed) ** 2 + (green - keyGreen) ** 2 + (blue - keyBlue) ** 2);
-          const alpha = Math.max(0, Math.min(1, (colorDistance - greenScreenThreshold) / softness));
+          if (pixels[pixel + 3] === 0) continue;
+          const redDelta = pixels[pixel] - keyRed;
+          const greenDelta = pixels[pixel + 1] - keyGreen;
+          const blueDelta = pixels[pixel + 2] - keyBlue;
+          const colorDistance = Math.hypot(redDelta, greenDelta, blueDelta);
+          const alpha = Math.max(0, Math.min(1, (colorDistance - tolerance) * inverseSoftness));
           pixels[pixel + 3] = Math.round(pixels[pixel + 3] * alpha);
         }
         context.putImageData(frame, 0, 0);
