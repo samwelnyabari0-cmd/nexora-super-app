@@ -229,7 +229,7 @@ function CutStudio() {
   const activePill = "border-cyan-300/50 bg-cyan-300 text-slate-950";
 
   return (
-    <main data-testid="nexora-cutstudio" className="mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:rounded-2xl sm:border sm:border-white/10">
+    <main data-testid="nexora-cutstudio" className="mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] pb-[58px] text-white sm:rounded-2xl sm:border sm:border-white/10">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#12131b] px-3">
         <div className="flex min-w-0 items-center gap-2">
           <Link to="/editor" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[.06]" aria-label="Back to NEXORA Editor"><ArrowLeft size={17}/></Link>
@@ -271,9 +271,9 @@ function CutStudio() {
         </div>
       </section>
 
-      {activeTool && <section className="shrink-0 border-t border-white/10 bg-[#14151e] px-3 py-2.5">
+      {activeTool && <section className="shrink-0 overflow-hidden border-t border-white/10 bg-[#14151e] px-3 py-1.5">
         <div className="mb-2 flex items-center justify-between"><b className="text-[11px]">{tools.find((tool) => tool.id === activeTool)?.label}</b><button type="button" onClick={() => setActiveTool(null)} className="rounded-lg p-1 text-cyan-200" aria-label="Close tool panel"><X size={16}/></button></div>
-        <div className="max-h-28 space-y-2 overflow-y-auto">
+        <div className="space-y-2 overflow-hidden">
           {activeTool === "trim" && <><label className="flex items-center gap-2 text-[10px] text-slate-400">Start <input type="range" min={0} max={Math.max(0, trimEnd-.2)} step={.1} value={trimStart} onChange={(e) => { const value = Number(e.target.value); setTrimStart(value); if (videoRef.current) videoRef.current.currentTime = value; }} className="min-w-0 flex-1 accent-cyan-300"/><span className="w-10 text-right">{trimStart.toFixed(1)}s</span></label><label className="flex items-center gap-2 text-[10px] text-slate-400">End <input type="range" min={Math.min(duration, trimStart+.2)} max={duration} step={.1} value={trimEnd} onChange={(e) => setTrimEnd(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/><span className="w-10 text-right">{trimEnd.toFixed(1)}s</span></label></>}
           {activeTool === "speed" && <div className="flex gap-2 overflow-x-auto">{[.25,.5,1,1.5,2,3].map((value) => <button key={value} type="button" onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; }} className={pill + (speed === value ? " " + activePill : "")}>{value}×</button>)}</div>}
           {activeTool === "captions" && <div className="space-y-2"><input aria-label="Caption text" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Type your caption…" className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs outline-none focus:border-cyan-300/50"/><div className="flex gap-2 overflow-x-auto">{(["pop","box","clean"] as const).map((style) => <button key={style} type="button" onClick={() => setCaptionStyle(style)} className={pill + (captionStyle === style ? " " + activePill : "")}>{style === "pop" ? "Pop yellow" : style === "box" ? "Cyan box" : "Clean white"}</button>)}</div><label className="flex items-center gap-2 text-[10px] text-slate-400">From <input type="range" min={0} max={Math.max(0,duration)} value={captionStart} onChange={(e) => setCaptionStart(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/>{captionStart.toFixed(1)}s</label><label className="flex items-center gap-2 text-[10px] text-slate-400">To <input type="range" min={Math.min(duration,captionStart)} max={duration} value={captionEnd} onChange={(e) => setCaptionEnd(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/>{captionEnd.toFixed(1)}s</label></div>}
@@ -283,7 +283,7 @@ function CutStudio() {
         </div>
       </section>}
 
-      <nav aria-label="Editing tools" className="flex h-[62px] shrink-0 items-center justify-around gap-1 overflow-x-auto border-t border-white/10 bg-[#101117] px-1">
+      <nav aria-label="Editing tools" className="fixed inset-x-0 bottom-16 z-50 mx-auto flex h-[58px] w-full max-w-6xl items-center justify-around gap-1 overflow-x-auto border-t border-white/10 bg-[#101117]/95 px-1 shadow-[0_-12px_30px_rgba(0,0,0,.35)] backdrop-blur-xl">
         {tools.map(({ id, label, Icon }) => <button key={id} type="button" disabled={!loaded} aria-pressed={activeTool === id} onClick={() => setActiveTool(activeTool === id ? null : id)} className={"flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-[9px] font-bold disabled:opacity-30 " + (activeTool === id ? "text-cyan-200" : "text-slate-200")}><Icon size={18}/>{label}</button>)}
       </nav>
     </main>
