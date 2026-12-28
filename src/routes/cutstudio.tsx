@@ -538,7 +538,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         </div>
       </section>
 
-      <video ref={videoRef} className="pointer-events-none absolute h-px w-px opacity-0" playsInline onLoadedMetadata={onMetadata} onEnded={() => setPlaying(false)} />
+      <video ref={videoRef} className="pointer-events-none absolute h-px w-px opacity-0" preload="auto" playsInline onLoadedMetadata={onMetadata} onEnded={() => setPlaying(false)} />
       <section className="flex h-10 shrink-0 items-center justify-between border-y border-white/10 bg-[#12131b] px-3">
         <span className="text-[10px] font-semibold tabular-nums text-slate-400"><b className="text-white">{fmt(playhead)}</b> / {fmt(duration)}</span>
         <button type="button" disabled={!loaded || isPhoto} onClick={() => void togglePlayback()} className="grid h-7 w-9 place-items-center rounded-lg bg-white/[.08] disabled:opacity-40" aria-label={playing ? "Pause" : "Play"}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>
