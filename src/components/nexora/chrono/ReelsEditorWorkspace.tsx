@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { readClipDuration, renderReelsTimeline, type ReelsTimelineClip } from "@/lib/reels-editor-timeline";
+import { aiTask, aiTranscribe } from "@/lib/ai.functions";
 import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
@@ -107,6 +108,91 @@ function waitForSeek(video: HTMLVideoElement, target: number): Promise<void> {
   });
 }
 
+
+async function captureVideoAudio(
+  video: HTMLVideoElement,
+  from: number,
+  to: number,
+  signal: AbortSignal,
+  onProgress: (progress: number) => void,
+): Promise<Blob> {
+  const mediaVideo = video as HTMLVideoElement & {
+    captureStream?: () => MediaStream;
+    mozCaptureStream?: () => MediaStream;
+  };
+  const capture = mediaVideo.captureStream ?? mediaVideo.mozCaptureStream;
+  if (!capture) throw new Error("This browser cannot extract audio from the preview. Try Chrome on Android or desktop.");
+  if (typeof MediaRecorder === "undefined") throw new Error("Audio capture is not supported by this browser.");
+  const sourceStream = capture.call(video);
+  const audioTracks = sourceStream.getAudioTracks();
+  if (!audioTracks.length) {
+    sourceStream.getTracks().forEach((track) => track.stop());
+    throw new Error("No audio track was found in this video.");
+  }
+  const audioStream = new MediaStream(audioTracks);
+  const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type));
+  const recorder = new MediaRecorder(audioStream, mimeType ? { mimeType } : undefined);
+  const chunks: Blob[] = [];
+
+  return new Promise<Blob>((resolve, reject) => {
+    let settled = false;
+    const cleanup = () => {
+      video.removeEventListener("timeupdate", onTimeUpdate);
+      video.removeEventListener("ended", stopRecorder);
+      signal.removeEventListener("abort", abortRecording);
+      sourceStream.getTracks().forEach((track) => track.stop());
+    };
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) { reject(error); return; }
+      const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || "audio/webm" });
+      if (!blob.size) reject(new Error("The video did not produce an audio recording."));
+      else resolve(blob);
+    };
+    const stopRecorder = () => {
+      if (recorder.state !== "inactive") recorder.stop();
+    };
+    const onTimeUpdate = () => {
+      const ratio = Math.max(0, Math.min(1, (video.currentTime - from) / Math.max(0.1, to - from)));
+      onProgress(8 + ratio * 48);
+      if (video.currentTime >= to - 0.04) {
+        video.pause();
+        stopRecorder();
+      }
+    };
+    const abortRecording = () => {
+      video.pause();
+      if (recorder.state === "inactive") finish(new DOMException("AI processing cancelled.", "AbortError"));
+      else stopRecorder();
+    };
+
+    recorder.addEventListener("dataavailable", (event) => {
+      if (event.data.size) chunks.push(event.data);
+    });
+    recorder.addEventListener("stop", () => {
+      if (signal.aborted) finish(new DOMException("AI processing cancelled.", "AbortError"));
+      else finish();
+    }, { once: true });
+    recorder.addEventListener("error", () => finish(new Error("The browser could not capture the video audio.")), { once: true });
+    video.addEventListener("timeupdate", onTimeUpdate);
+    video.addEventListener("ended", stopRecorder, { once: true });
+    signal.addEventListener("abort", abortRecording, { once: true });
+    if (signal.aborted) { abortRecording(); return; }
+
+    recorder.start(300);
+    video.currentTime = from;
+    void waitForSeek(video, from).then(() => {
+      if (!signal.aborted) return video.play();
+      return undefined;
+    }).catch((error: unknown) => {
+      stopRecorder();
+      finish(error instanceof Error ? error : new Error("Could not start audio capture."));
+    });
+  });
+}
+
 export default function ReelsEditorWorkspace() {
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -121,7 +207,7 @@ export default function ReelsEditorWorkspace() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const videoAudioSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const videoMonitorGainRef = useRef<GainNode | null>(null);
-  const trackSourcesRef = useRef<Array<{ source: AudioBufferSourceNode; gain: GainNode }>>([]);
+  const trackSourcesRef = useRef<Array<{ source: AudioBufferSourceNode; gain: GainNode; nodes: AudioNode[] }>>([]);
   const audioTracksRef = useRef<AudioTrack[]>([]);
   const exportMaxEdgeRef = useRef(720);
   const cancelExportRef = useRef<(() => void) | null>(null);
@@ -150,6 +236,7 @@ export default function ReelsEditorWorkspace() {
   const [bold, setBold] = useState(true);
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
+  const [voiceEnhanced, setVoiceEnhanced] = useState(false);
   const [audioTracks, setAudioTracks] = useState<AudioTrack[]>([]);
   const [audioLoading, setAudioLoading] = useState(false);
   const [effectPreset, setEffectPreset] = useState<ReelsEffectPreset>("none");
@@ -173,6 +260,13 @@ export default function ReelsEditorWorkspace() {
   const [notice, setNotice] = useState("");
   const [aiPlan, setAiPlan] = useState("");
   const [aiRecommendedKit, setAiRecommendedKit] = useState<"clean" | "editorial" | "punchy">("clean");
+  const aiAbortRef = useRef<AbortController | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiStage, setAiStage] = useState("");
+  const [aiProgress, setAiProgress] = useState(0);
+  const [aiConsentAction, setAiConsentAction] = useState<"captions" | "translate" | null>(null);
+  const [aiConsentChecked, setAiConsentChecked] = useState(false);
+  const [aiLanguage, setAiLanguage] = useState("Swahili");
 
   const aspect = getReelsRatioValue(
     ratio,
@@ -208,11 +302,8 @@ export default function ReelsEditorWorkspace() {
       } catch {
         // A source that has already ended does not need another stop call.
       }
-      try {
-        source.disconnect();
-        gain.disconnect();
-      } catch {
-        // Disconnecting a released audio node is harmless.
+      for (const node of nodes) {
+        try { node.disconnect(); } catch { /* A released audio node is harmless. */ }
       }
     });
   }, []);
@@ -231,7 +322,24 @@ export default function ReelsEditorWorkspace() {
         const source = context.createBufferSource();
         const gain = context.createGain();
         source.buffer = track.buffer;
-        source.connect(gain);
+        const nodes: AudioNode[] = [source, gain];
+        if (voiceEnhanced) {
+          const highPass = context.createBiquadFilter();
+          highPass.type = "highpass";
+          highPass.frequency.value = 85;
+          const compressor = context.createDynamicsCompressor();
+          compressor.threshold.value = -26;
+          compressor.knee.value = 20;
+          compressor.ratio.value = 3;
+          compressor.attack.value = 0.004;
+          compressor.release.value = 0.22;
+          source.connect(highPass);
+          highPass.connect(compressor);
+          compressor.connect(gain);
+          nodes.splice(1, 0, highPass, compressor);
+        } else {
+          source.connect(gain);
+        }
         gain.connect(destination ?? context.destination);
 
         source.playbackRate.value = speed;
@@ -254,11 +362,11 @@ export default function ReelsEditorWorkspace() {
             // Nodes may already be disconnected during pause or export cleanup.
           }
         };
-        trackSourcesRef.current.push({ source, gain });
+        trackSourcesRef.current.push({ source, gain, nodes });
         source.start(when, schedule.bufferOffset, schedule.duration);
       });
     },
-    [getAudioContext, speed, stopTrackAudio],
+    [getAudioContext, speed, stopTrackAudio, voiceEnhanced],
   );
 
   const loadVideo = (file?: File) => {
@@ -965,6 +1073,114 @@ export default function ReelsEditorWorkspace() {
     }
   };
 
+
+  const requestCloudAi = (action: "captions" | "translate") => {
+    if (aiBusy) return;
+    if (action === "captions" && !duration) { setMessage("Import a video before generating captions."); return; }
+    if (action === "translate" && !caption.trim()) { setMessage("Add or generate a caption before translating it."); return; }
+    setAiConsentAction(action);
+    setAiConsentChecked(false);
+  };
+
+  const runAutoCaptions = async (signal: AbortSignal) => {
+    const video = videoRef.current;
+    if (!video || !duration) throw new Error("Import a video before generating captions.");
+    const originalTime = video.currentTime;
+    const originalRate = video.playbackRate;
+    const wasPlaying = !video.paused;
+    video.pause();
+    try {
+      setAiStage("Extracting audio locally…");
+      setAiProgress(5);
+      const audio = await captureVideoAudio(video, start, end || duration, signal, setAiProgress);
+      if (signal.aborted) throw new DOMException("AI processing cancelled.", "AbortError");
+      setAiStage("Transcribing audio securely with Groq…");
+      setAiProgress(68);
+      const form = new FormData();
+      form.append("file", new File([audio], "nexora-audio.webm", { type: audio.type || "audio/webm" }));
+      form.append("includeSummary", "false");
+      const result = await aiTranscribe({ data: form, signal });
+      if (signal.aborted) throw new DOMException("AI processing cancelled.", "AbortError");
+      if (result.error) throw new Error(result.error);
+      if (!result.transcript.trim()) throw new Error("No speech was detected in this video.");
+      setCaption(result.transcript);
+      setAiPlan("AUTO CAPTIONS · " + formatTime(duration) + "\nTranscript generated from the extracted audio track. Review names, punctuation and timing before publishing.");
+      setAiProgress(100);
+      setMessage("Auto captions generated. Review and edit the caption before publishing.");
+    } finally {
+      video.pause();
+      video.playbackRate = originalRate;
+      video.currentTime = originalTime;
+      await waitForSeek(video, originalTime);
+      if (wasPlaying && !signal.aborted) void video.play().catch(() => undefined);
+    }
+  };
+
+  const runTranslation = async (signal: AbortSignal) => {
+    if (!caption.trim()) throw new Error("Add or generate a caption before translating it.");
+    setAiStage("Translating caption into " + aiLanguage + "…");
+    setAiProgress(25);
+    const result = await aiTask({ data: { task: "translate", text: caption, language: aiLanguage }, signal });
+    if (signal.aborted) throw new DOMException("AI processing cancelled.", "AbortError");
+    if (result.error) throw new Error(result.error);
+    if (!result.text.trim()) throw new Error("The translation service returned no text.");
+    setCaption(result.text);
+    setAiPlan("DUAL-LANGUAGE · " + aiLanguage + "\nTranslation completed by Groq. Original meaning and formatting were requested; review the result before publishing.");
+    setAiProgress(100);
+    setMessage("Caption translated into " + aiLanguage + ".");
+  };
+
+  const confirmCloudAiConsent = async () => {
+    const action = aiConsentAction;
+    if (!action || !aiConsentChecked || aiBusy) return;
+    setAiConsentAction(null);
+    setAiConsentChecked(false);
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+    setAiBusy(true);
+    setAiProgress(2);
+    setAiStage(action === "captions" ? "Preparing audio…" : "Preparing translation…");
+    try {
+      if (action === "captions") await runAutoCaptions(controller.signal);
+      else await runTranslation(controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+        setAiStage("Cancelled");
+        setMessage("AI processing cancelled. Your original media remains on this device.");
+      } else {
+        const message = error instanceof Error ? error.message : "AI processing failed. Please try again.";
+        setAiStage("Failed");
+        setMessage(message);
+      }
+    } finally {
+      aiAbortRef.current = null;
+      setAiBusy(false);
+    }
+  };
+
+  const cancelCloudAi = () => {
+    aiAbortRef.current?.abort();
+    setAiStage("Cancelling…");
+  };
+
+  const applyPhotoMotion = () => {
+    if (!duration) { setMessage("Import a video or photo-based clip first."); return; }
+    const motionEnd = Math.max(start + 0.1, end || duration);
+    setMotionKeyframes([
+      { time: start, scale: 100, x: 0, y: 0, rotation: 0, opacity: 100 },
+      { time: motionEnd, scale: 114, x: 0, y: -3, rotation: 0, opacity: 100 },
+    ]);
+    setMotionScale(100); setMotionX(0); setMotionY(0); setMotionRotation(0); setMotionOpacity(100);
+    setReadyExport(null);
+    setMessage("Applied a local Ken Burns motion path. No media was uploaded.");
+  };
+
+  const toggleVoiceEnhance = () => {
+    setVoiceEnhanced((value) => !value);
+    setReadyExport(null);
+    setMessage(voiceEnhanced ? "Local voice cleanup disabled." : "Local voice cleanup enabled: high-pass EQ and dynamics compression on audio layers.");
+  };
+
   const runSmartDirector = () => {
     if (!duration) {
       setAiPlan("Import a video first. Smart Director analyzes the active clip duration and project format locally.");
@@ -1485,20 +1701,36 @@ export default function ReelsEditorWorkspace() {
           <div className="flex min-h-0 gap-1 overflow-x-auto overflow-y-hidden">{audioTracks.map((track) => <div key={track.id} className="flex w-[min(58vw,210px)] shrink-0 items-center gap-1 rounded-md bg-white/5 p-1"><span className="min-w-0 flex-1 truncate text-[8px] leading-tight">{track.name}</span><input aria-label={track.name + " gain"} type="range" min="0" max="2" step=".05" value={track.gain} onChange={(event) => updateAudioTrack(track.id, { gain: Number(event.target.value) })} className="w-16 accent-cyan-300" /><button onClick={() => removeAudioTrack(track.id)} aria-label={"Remove " + track.name} className="text-rose-300"><Trash2 size={13}/></button></div>)}</div>
           {!audioTracks.length && <p className="text-[7px] leading-[1.1] text-white/35">Add music, voice or sound effects. Trim and fade in Adjust.</p>}
         </div>
-        <div hidden={activeTab !== "ai"} className="flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-2">
+        <div hidden={activeTab !== "ai"} className="relative flex min-h-0 flex-1 flex-col justify-center gap-1 overflow-hidden rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="flex items-center justify-between gap-2">
             <div className="text-[10px] leading-none font-bold text-cyan-100">✦ NEXORA AI DIRECTOR</div>
-            <span className="shrink-0 rounded-full border border-cyan-300/20 px-1.5 py-0.5 text-[6px] leading-none text-cyan-100/70">LOCAL MODE</span>
+            <span className="shrink-0 rounded-full border border-cyan-300/20 px-1.5 py-0.5 text-[7px] leading-none text-cyan-100/80">HYBRID MODE</span>
           </div>
           <div className="flex flex-wrap gap-1">
-            <button onClick={runSmartDirector} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-bold text-slate-950 disabled:opacity-40">Analyze edit</button>
-            <button onClick={() => applyKit(aiRecommendedKit)} disabled={!aiPlan || !duration} className="rounded-md border border-cyan-300/30 px-2 py-1 text-[8px] font-bold text-cyan-100 disabled:opacity-40">Apply suggested look · {aiRecommendedKit}</button>
+            <button onClick={runSmartDirector} disabled={!duration || aiBusy} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-bold text-slate-950 disabled:opacity-40">Local analyze</button>
+            <button onClick={() => applyKit(aiRecommendedKit)} disabled={!aiPlan || !duration || aiBusy} className="rounded-md border border-cyan-300/30 px-2 py-1 text-[8px] font-bold text-cyan-100 disabled:opacity-40">Apply look · {aiRecommendedKit}</button>
+            <select aria-label="Translation language" value={aiLanguage} onChange={(event) => setAiLanguage(event.target.value)} disabled={aiBusy} className="min-w-0 rounded-md border border-white/10 bg-[#080a12] px-1.5 py-1 text-[8px] text-white/80">
+              {["Swahili", "English", "French", "Arabic", "Spanish", "German", "Portuguese", "Hindi"].map((language) => <option key={language} value={language}>{language}</option>)}
+            </select>
           </div>
-          {aiPlan ? <pre className="max-h-12 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1.5 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">Analyze your edit locally for pacing and framing guidance. Your video stays on this device.</p>}
           <div className="grid grid-cols-3 gap-1">
-            {["Subject cutout", "Auto captions", "Voice enhance", "Green screen", "Photo motion", "Dual-language"].map((label) => <div key={label} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-0.5 text-center"><div className="text-[9px] leading-none opacity-60">✧</div><div className="text-[8px] font-semibold leading-tight text-white/70">{label}</div><div className="mt-0 text-[7px] leading-tight text-amber-200/80">Cloud engine pending</div></div>)}
+            <button onClick={() => setMessage("Subject cutout needs a dedicated segmentation model; no fake cutout is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Subject cutout</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
+            <button onClick={() => requestCloudAi("captions")} disabled={!duration || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Auto captions</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
+            <button onClick={toggleVoiceEnhance} disabled={aiBusy} className={"rounded-md border px-1 py-1 text-center disabled:opacity-40 " + (voiceEnhanced ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 bg-white/[0.03]")}><div className="text-[8px] font-semibold leading-tight text-white/75">Voice enhance</div><div className="text-[6px] leading-tight text-emerald-200/80">{voiceEnhanced ? "Local DSP · ON" : "Local DSP"}</div></button>
+            <button onClick={() => setMessage("Green screen removal needs a dedicated segmentation model; no destructive key is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Green screen</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
+            <button onClick={applyPhotoMotion} disabled={!duration || aiBusy} className="rounded-md border border-violet-300/30 bg-violet-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-violet-100">Photo motion</div><div className="text-[6px] leading-tight text-violet-100/70">Ken Burns · local</div></button>
+            <button onClick={() => requestCloudAi("translate")} disabled={!caption.trim() || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Dual-language</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
           </div>
-          <p className="text-[7px] leading-tight text-white/45">Local Director uses editing heuristics; generative AI and media-processing services are not connected. Cloud processing requires explicit consent.</p>
+          {aiBusy ? <div className="flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1"><div className="min-w-0 flex-1"><div className="flex justify-between gap-2 text-[7px] text-cyan-100"><span className="truncate">{aiStage}</span><span className="tabular-nums">{Math.round(aiProgress)}%</span></div><div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-[width]" style={{ width: aiProgress + "%" }} /></div></div><button onClick={cancelCloudAi} className="rounded-md border border-rose-300/30 px-2 py-1 text-[8px] font-bold text-rose-200">Cancel</button></div> : null}
+          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">Cloud captions and translation use Groq after one-time consent. Voice cleanup and motion remain on-device. Segmentation tools are not enabled until their model is installed.</p>}
+          {aiConsentAction && <div className="absolute inset-0 z-30 grid place-items-center rounded-lg bg-[#05070d]/95 p-2 backdrop-blur-xl">
+            <div role="dialog" aria-modal="true" aria-labelledby="nexora-ai-consent-title" className="w-full rounded-lg border border-cyan-300/25 bg-[#101522] p-2 shadow-2xl">
+              <div id="nexora-ai-consent-title" className="text-[10px] font-bold text-cyan-100">Allow cloud AI processing?</div>
+              <p className="mt-1 text-[8px] leading-tight text-white/65">{aiConsentAction === "captions" ? "NEXORA will extract only the video's audio on this device and send that audio to Groq to generate a transcript. The video frames are not uploaded." : "NEXORA will send the caption text shown in this editor to Groq for translation into " + aiLanguage + ". No media file is uploaded for translation."} This request is sent only after you approve it.</p>
+              <label className="mt-2 flex items-start gap-1.5 text-[8px] leading-tight text-white/80"><input type="checkbox" checked={aiConsentChecked} onChange={(event) => setAiConsentChecked(event.target.checked)} className="mt-0.5 accent-cyan-300" /> I consent to send {aiConsentAction === "captions" ? "the extracted audio" : "this caption text"} to Groq for this request.</label>
+              <div className="mt-2 flex justify-end gap-1.5"><button onClick={() => { setAiConsentAction(null); setAiConsentChecked(false); }} className="rounded-md border border-white/15 px-2 py-1 text-[8px] text-white/70">Not now</button><button onClick={() => void confirmCloudAiConsent()} disabled={!aiConsentChecked} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-bold text-slate-950 disabled:opacity-40">Continue</button></div>
+            </div>
+          </div>}
         </div>
         <div className="sr-only" aria-live="polite">{exporting ? "Rendering " + Math.round(exportPct) + "%" : notice || (readyExport ? "Export ready: " + readyExport.fileName : "")}</div>
         <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
