@@ -7,9 +7,10 @@ import {
   ScanFace, Camera, AudioLines, ChevronRight, Crown, Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CutStudioAdvancedTools } from "../components/cutstudio/CutStudioAdvancedTools";
 
 type Tool = "trim" | "speed" | "captions" | "effects" | "filters" | "ratio";
-type Ratio = "9:16" | "1:1" | "16:9";
+type Ratio = "9:16" | "4:5" | "1:1" | "16:9";
 type Effect = "none" | "zoom" | "glitch" | "shake" | "blur";
 type Filter = "none" | "vivid" | "cinema" | "bw" | "retro" | "cool";
 const FILTERS: Record<Filter, string> = {
@@ -21,7 +22,7 @@ const FILTERS: Record<Filter, string> = {
   cool: "saturate(1.1) hue-rotate(-14deg) contrast(1.08)",
 };
 const ratioSize: Record<Ratio, [number, number]> = {
-  "9:16": [720, 1280], "1:1": [1080, 1080], "16:9": [1280, 720],
+  "9:16": [720, 1280], "4:5": [864, 1080], "1:1": [1080, 1080], "16:9": [1280, 720],
 };
 const fmt = (value: number) => {
   const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
@@ -231,6 +232,11 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
   const [playhead, setPlayhead] = useState(0);
   const [activeTool, setActiveTool] = useState<Tool | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [advancedOpen,setAdvancedOpen]=useState(false);
+  const [advancedAdjust,setAdvancedAdjust]=useState({brightness:100,contrast:100,saturation:100,sharpen:0,temperature:0,hue:0,fade:0,vignette:0,grain:0});
+  const [advancedRotation,setAdvancedRotation]=useState(0);
+  const [clipCopies,setClipCopies]=useState(1);
+  const [layerOn,setLayerOn]=useState(false);
 
   const updateCanvasRatio = useCallback((next: Ratio) => {
     const canvas = canvasRef.current;
@@ -269,7 +275,8 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
           const dw = vw * scale, dh = vh * scale;
           const t = isPhoto ? 0 : (video.currentTime || 0);
           ctx.save();
-          ctx.filter = FILTERS[filter];
+          ctx.filter = FILTERS[filter] + " brightness("+advancedAdjust.brightness+"%) contrast("+(advancedAdjust.contrast+advancedAdjust.sharpen/5)+"%) saturate("+advancedAdjust.saturation+"%) hue-rotate("+(advancedAdjust.hue+(advancedAdjust.temperature<0?advancedAdjust.temperature/5:0))+"deg) sepia("+(Math.max(0,advancedAdjust.temperature)/500)+")";
+          if(advancedRotation!==0){ctx.translate(w/2,h/2);ctx.rotate(advancedRotation*Math.PI/180);ctx.translate(-w/2,-h/2);}
           if (effect === "zoom") {
             const pulse = 1 + .08 * (.5 + .5 * Math.sin(t * 4));
             ctx.translate(w / 2, h / 2); ctx.scale(pulse, pulse); ctx.translate(-w / 2, -h / 2);
@@ -285,6 +292,9 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
             ctx.fillRect(0, (t * 240) % h, w, 24);
           }
           ctx.restore();
+          if(advancedAdjust.fade>0){ctx.fillStyle="rgba(245,235,220,"+(advancedAdjust.fade/500)+")";ctx.fillRect(0,0,w,h);}
+          if(advancedAdjust.vignette>0){const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.18,w/2,h/2,Math.max(w,h)*.72);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,"+(advancedAdjust.vignette/240)+")");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+          if(advancedAdjust.grain>0){ctx.save();ctx.globalAlpha=advancedAdjust.grain/900;for(let n=0;n<180;n++){ctx.fillStyle=n%2?"#fff":"#000";ctx.fillRect(Math.random()*w,Math.random()*h,2,2);}ctx.restore();}
           if (caption.trim() && t >= captionStart && t <= captionEnd) {
             ctx.save();
             const fontSize = Math.round(w * .052);
@@ -315,7 +325,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [loaded, isPhoto, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio]);
+  }, [loaded, isPhoto, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio, advancedAdjust, advancedRotation]);
 
   const importVideo = (file?: File) => {
     if (!file) return;
@@ -487,6 +497,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         </div>
       </section>
 
+      {advancedOpen && <CutStudioAdvancedTools disabled={!loaded} onFilter={setFilter} onEffect={setEffect} onAdjust={setAdvancedAdjust} onRatio={(v)=>{setRatio(v);updateCanvasRatio(v)}} onRotate={setAdvancedRotation} onCaption={(v)=>{setCaption(v);setCaptionStart(0);setCaptionEnd(duration)}} onClipAction={(action)=>{if(action==="split"){if(isPhoto){toast.info("Split is available for video clips only.");return;}setTrimEnd(Math.max(trimStart+.2,playhead));toast.success("Timeline split point set.");}if(action==="duplicate"){setClipCopies(v=>v+1);toast.success("Duplicate added to edit sequence.");}if(action==="layer"){setLayerOn(v=>!v);toast.success(layerOn?"Overlay layer hidden":"Overlay layer enabled.");}if(action==="delete"){if(window.confirm("Remove this source from the editor? The original device file remains untouched.")){setLoaded(false);setCaption("");setFileName("");videoRef.current?.pause();setPlaying(false);}}if(action==="stabilize")toast.info("Stabilization requires motion-analysis processing; source unchanged.");if(action==="isolate")toast.info("Voice isolation requires an audio-separation service; source audio preserved.");}}/>}
       {activeTool && <section className="shrink-0 overflow-hidden border-t border-white/10 bg-[#14151e] px-3 py-1.5">
         <div className="mb-2 flex items-center justify-between"><b className="text-[11px]">{tools.find((tool) => tool.id === activeTool)?.label}</b><button type="button" onClick={() => setActiveTool(null)} className="rounded-lg p-1 text-cyan-200" aria-label="Close tool panel"><X size={16}/></button></div>
         <div className="space-y-2 overflow-hidden">
@@ -499,6 +510,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         </div>
       </section>}
 
+      <div className="shrink-0 flex items-center gap-2 overflow-x-auto border-t border-white/10 bg-[#0e0f16] px-2 py-1.5"><button type="button" disabled={!loaded} onClick={()=>{setActiveTool(null);setAdvancedOpen(v=>!v)}} className={"shrink-0 rounded-lg px-3 py-2 text-[10px] font-black "+(advancedOpen?"bg-cyan-300 text-black":"bg-white/[.07] text-white disabled:opacity-30")}>✦ More tools</button><span className="shrink-0 text-[9px] text-slate-500">{clipCopies} clip · {layerOn?"Layer on":"Single layer"}</span></div>
       <nav aria-label="Editing tools" className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[58px] w-full max-w-6xl items-center justify-around gap-1 overflow-x-auto border-t border-white/10 bg-[#101117]/95 px-1 shadow-[0_-12px_30px_rgba(0,0,0,.35)] backdrop-blur-xl">
         {tools.map(({ id, label, Icon }) => <button key={id} type="button" disabled={!loaded || (isPhoto && (id === "trim" || id === "speed"))} aria-pressed={activeTool === id} onClick={() => setActiveTool(activeTool === id ? null : id)} className={"flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-[9px] font-bold disabled:opacity-30 " + (activeTool === id ? "text-cyan-200" : "text-slate-200")}><Icon size={18}/>{label}</button>)}
       </nav>
