@@ -140,7 +140,8 @@ export function getReelsCropAt(
   const rightIndex = sorted.findIndex((frame) => frame.time >= time);
   const left = sorted[rightIndex - 1];
   const right = sorted[rightIndex];
-  const progress = (time - left.time) / Math.max(0.001, right.time - left.time);
+  const linearProgress = (time - left.time) / Math.max(0.001, right.time - left.time);
+  const progress = linearProgress * linearProgress * (3 - 2 * linearProgress);
   const mix = (a: number, b: number) => a + (b - a) * progress;
   return clampCrop({
     x: mix(left.x, right.x),
