@@ -21,6 +21,7 @@ import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, sho
 import { resolveMediaPostId } from "@/lib/media-post-id";
 import { enqueueOfflineAction, getOfflineSnapshot, saveOfflineSnapshot, type OfflineActionBlob } from "@/lib/offline-storage";
 import { syncNexoraOfflineActions } from "@/lib/offline-social-sync";
+import { isRetryableOfflineSyncError } from "@/lib/offline-action-sync";
 import { subscribeToNetworkStatus } from "@/lib/network-status";
 import { useSession } from "@/lib/session";
 import {
@@ -968,12 +969,37 @@ if (bookmarkError) {
         }
 
         const wasReposted = reposted.has(id);
+        const actionId = crypto.randomUUID();
+        const actionKind = wasReposted ? "post.unrepost" : "post.repost";
         setReposted((current) => {
           const next = new Set(current);
           if (wasReposted) next.delete(id);
           else next.add(id);
           return next;
         });
+
+        const queueRepost = async () => {
+          await enqueueOfflineAction({
+            id: actionId,
+            ownerId: user.id,
+            kind: actionKind,
+            payload: { postId: id },
+          });
+          toast.info("Repost saved on this device. It will sync when you reconnect.");
+        };
+
+        if (!online) {
+          void queueRepost().catch(() => {
+            setReposted((current) => {
+              const next = new Set(current);
+              if (wasReposted) next.add(id);
+              else next.delete(id);
+              return next;
+            });
+            toast.error("Repost could not be saved offline.");
+          });
+          return;
+        }
 
         try {
           const updatedCount = wasReposted ? await unrepostPost(id) : await repostPost(id);
@@ -984,7 +1010,19 @@ if (bookmarkError) {
           );
           toast.success(wasReposted ? "Repost removed" : "Reposted to your followers");
           emit(wasReposted ? "post.unrepost" : "post.repost", id);
-        } catch {
+        } catch (error) {
+          if (isRetryableOfflineSyncError(error, online)) {
+            void queueRepost().catch(() => {
+              setReposted((current) => {
+                const next = new Set(current);
+                if (wasReposted) next.add(id);
+                else next.delete(id);
+                return next;
+              });
+              toast.error("Repost could not be saved for retry.");
+            });
+            return;
+          }
           setReposted((current) => {
             const next = new Set(current);
             if (wasReposted) next.add(id);
