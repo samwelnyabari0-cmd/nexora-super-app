@@ -83,7 +83,7 @@ export function useStrictMediaItems(
     const attemptKey = `${item.id}:${asset}:${failedUrl}`;
     if (attemptedRefresh.current.has(attemptKey)) return;
     attemptedRefresh.current.add(attemptKey);
-    let freshUrl = await resolveStorageUrl(
+    const freshUrl = await resolveStorageUrl(
       asset === "media" ? item.media_url : item.thumbnail_url,
       item.id,
       asset,
@@ -203,7 +203,7 @@ export function useStrictMediaItems(
       }
     });
     return () => { active = false; };
-  }, [contentType, userId, enabled]);
+  }, [contentType, userId, enabled, resolveMediaUrls]);
 
   useEffect(() => {
     if (!enabled) return;
