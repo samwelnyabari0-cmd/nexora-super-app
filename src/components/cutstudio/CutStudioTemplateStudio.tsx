@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, Clapperboard, Film, Image as ImageIcon, Play, Search, Sparkles, Skull, Video, X } from "lucide-react";
+import { ArrowLeft, Check, Clapperboard, Image as ImageIcon, Play, Search, Skull, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 export type CutStudioTemplate = {
