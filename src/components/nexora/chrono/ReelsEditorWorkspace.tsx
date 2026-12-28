@@ -321,7 +321,9 @@ export default function ReelsEditorWorkspace() {
     videoRef.current?.videoWidth ?? 9,
     videoRef.current?.videoHeight ?? 16,
   );
-  const filter = getReelsVideoFilter(effectPreset, { brightness, contrast, saturation, blur });
+  const filter = effectPreset === "none" && brightness === 100 && contrast === 100 && saturation === 100 && blur === 0
+    ? "none"
+    : getReelsVideoFilter(effectPreset, { brightness, contrast, saturation, blur });
   const previewOpacity = getReelsPreviewOpacity(playhead, start, end, transition, transitionDuration, playing);
   const previewMotion = getMotionAt(playhead, motionKeyframes, { scale: motionScale, x: motionX, y: motionY, rotation: motionRotation, opacity: motionOpacity });
   const previewCrop = getReelsCropAt(playhead, cropKeyframes, { x: cropX, y: cropY, zoom: cropZoom });
@@ -1893,9 +1895,9 @@ export default function ReelsEditorWorkspace() {
           <video
             ref={videoRef}
             playsInline
-            preload="metadata"
+            preload="auto"
             className={greenScreenEnabled ? "hidden" : "h-full w-full object-cover"}
-            style={{ filter, opacity: previewOpacity * (previewMotion.opacity / 100), objectPosition: `${previewCrop.x}% ${previewCrop.y}%`, transform: `translate(${previewMotion.x}%, ${previewMotion.y}%) scale(${previewMotion.scale * previewCrop.zoom / 10000}) rotate(${previewMotion.rotation}deg)`, transformOrigin: "center center", backgroundColor: transition === "flash" ? "#fff" : "#000" }}
+            style={{ filter, opacity: previewOpacity * (previewMotion.opacity / 100), objectPosition: `${previewCrop.x}% ${previewCrop.y}%`, transform: previewMotion.scale === 100 && previewMotion.x === 0 && previewMotion.y === 0 && previewMotion.rotation === 0 && previewCrop.zoom === 100 ? "none" : `translate(${previewMotion.x}%, ${previewMotion.y}%) scale(${previewMotion.scale * previewCrop.zoom / 10000}) rotate(${previewMotion.rotation}deg)`, transformOrigin: "center center", backgroundColor: transition === "flash" ? "#fff" : "#000" }}
             onLoadedMetadata={onMetadata}
             onTimeUpdate={onTime}
             onPlay={() => setPlaying(true)}
@@ -1961,8 +1963,8 @@ export default function ReelsEditorWorkspace() {
             <X size={13} />
           </button>
         </div>}
-        <div hidden={activeTab !== "clips"} tabIndex={0} aria-label="Clips controls" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
-          <div className="flex shrink-0 items-center justify-between gap-2">
+        <div hidden={activeTab !== "clips"} tabIndex={0} aria-label="Clips controls" className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto overscroll-contain [touch-action:pan-x_pan-y] [scrollbar-width:thin] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-cyan-300/40">
+          <div className="flex min-w-[560px] shrink-0 items-center justify-between gap-2">
             <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
             <div className="flex items-center gap-1">
               <button onClick={() => moveSelectedClip(-1)} disabled={!selectedClipId || timelineClips.findIndex((clip) => clip.id === selectedClipId) <= 0 || timelineRendering || exporting} aria-label="Move clip earlier" className="rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-white/75 disabled:opacity-30">←</button>
@@ -1973,7 +1975,7 @@ export default function ReelsEditorWorkspace() {
               <button onClick={() => replaceClipFileRef.current?.click()} disabled={!selectedClipId || timelineRendering || exporting} className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-[9px] font-bold text-white/75 disabled:opacity-35">Replace selected</button>
             </div>
           </div>
-          <div className="flex min-h-0 gap-1.5 overflow-x-auto overflow-y-hidden">
+          <div className="flex min-h-0 min-w-[560px] gap-1.5 overflow-x-auto overflow-y-hidden">
             {timelineClips.length ? timelineClips.map((clip, index) => (
               <button key={clip.id} onClick={() => selectTimelineClip(clip.id)} aria-pressed={selectedClipId === clip.id} className={"flex h-8 min-w-[96px] max-w-[140px] shrink-0 flex-col justify-center rounded-md border px-2 text-left " + (selectedClipId === clip.id ? "border-cyan-300/60 bg-cyan-300/10 text-cyan-100" : "border-white/10 bg-black/20 text-white/65")}>
                 <span className="truncate text-[9px] font-bold">{index + 1}. {clip.name}</span>
@@ -1981,14 +1983,14 @@ export default function ReelsEditorWorkspace() {
               </button>
             )) : <button onClick={() => videoFileRef.current?.click()} className="h-10 shrink-0 rounded-md border border-dashed border-white/15 px-3 text-[9px] text-white/55">+ Add videos</button>}
           </div>
-          {selectedClipId ? <div className="grid min-h-0 grid-cols-[38px_minmax(0,1fr)_42px] grid-rows-2 items-center gap-x-2 text-[9px] text-white/55">
+          {selectedClipId ? <div className="grid min-h-0 min-w-[560px] grid-cols-[38px_minmax(0,1fr)_42px] grid-rows-2 items-center gap-x-2 text-[9px] text-white/55">
             <span>IN EDGE</span>
             <input aria-label="Selected clip in edge" type="range" min="0" max={Math.max(0, (timelineClips.find((clip) => clip.id === selectedClipId)?.end ?? 0) - 0.15)} step=".05" value={timelineClips.find((clip) => clip.id === selectedClipId)?.start ?? 0} disabled={timelineRendering || exporting} onChange={(event) => updateSelectedClipRange({ start: Number(event.target.value) })} onPointerUp={commitSelectedClipRange} onKeyUp={commitSelectedClipRange} className="w-full accent-cyan-300" />
             <span className="text-right">OUT EDGE</span>
             <span className="col-start-2 text-[8px] text-white/35">Drag the clip edges to trim its source range. Changes rebuild the combined timeline.</span>
             <input aria-label="Selected clip out edge" type="range" min={(timelineClips.find((clip) => clip.id === selectedClipId)?.start ?? 0) + 0.15} max={Math.max(0.15, timelineClips.find((clip) => clip.id === selectedClipId)?.duration ?? 0)} step=".05" value={timelineClips.find((clip) => clip.id === selectedClipId)?.end ?? 0} disabled={timelineRendering || exporting} onChange={(event) => updateSelectedClipRange({ end: Number(event.target.value) })} onPointerUp={commitSelectedClipRange} onKeyUp={commitSelectedClipRange} className="w-full accent-cyan-300" />
           </div> : null}
-          {timelineRendering && <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: timelinePct + "%" }} /></div>}
+          {timelineRendering && <div className="h-1.5 min-w-[560px] overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{ width: timelinePct + "%" }} /></div>}
         </div>
         <div hidden={activeTab !== "trim"} tabIndex={0} aria-label="Trim controls" className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
           <div className="flex h-6 shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
