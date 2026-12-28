@@ -19,6 +19,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { readClipDuration, renderReelsTimeline, type ReelsTimelineClip } from "@/lib/reels-editor-timeline";
 import { aiTask, aiTranscribe } from "@/lib/ai.functions";
+import { chooseReelsSubjectDetection, getReelsSubjectCrop } from "@/lib/reels-subject-tracking";
 import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
@@ -290,6 +291,10 @@ export default function ReelsEditorWorkspace() {
   const [aiLanguage, setAiLanguage] = useState("Swahili");
   const [portraitCutoutBusy, setPortraitCutoutBusy] = useState(false);
   const [videoCutoutBusy, setVideoCutoutBusy] = useState(false);
+  const [subjectTrackingBusy, setSubjectTrackingBusy] = useState(false);
+  const [subjectTrackingProgress, setSubjectTrackingProgress] = useState(0);
+  const subjectTrackingWorkerRef = useRef<Worker | null>(null);
+  const subjectTrackingRejectRef = useRef<((error: Error) => void) | null>(null);
   const [videoCutoutBackground, setVideoCutoutBackground] = useState<string>("");
   const [videoCutoutBackgroundName, setVideoCutoutBackgroundName] = useState("");
   const videoCutoutBackgroundRef = useRef<HTMLImageElement | null>(null);
@@ -1607,6 +1612,150 @@ export default function ReelsEditorWorkspace() {
     setMessage("Cutout result discarded. Current model inference may finish in the background, but no output will be saved.");
   };
 
+  const cancelSubjectTracking = () => {
+    subjectTrackingWorkerRef.current?.terminate();
+    subjectTrackingWorkerRef.current = null;
+    subjectTrackingRejectRef.current?.(new DOMException("AI subject tracking cancelled.", "AbortError"));
+    subjectTrackingRejectRef.current = null;
+    setSubjectTrackingBusy(false);
+    setAiStage("Subject tracking cancelled");
+    setMessage("AI subject tracking cancelled. Your source video and existing crop path are unchanged.");
+  };
+
+  const runSubjectTracking = async () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight || subjectTrackingBusy || exporting) {
+      setMessage("Import a video before running AI subject tracking.");
+      return;
+    }
+    const from = Math.max(0, start);
+    const to = Math.min(end || duration, duration);
+    const span = to - from;
+    if (span < 0.5) {
+      setMessage("Select at least half a second of video for subject tracking.");
+      return;
+    }
+    const sampleCount = Math.min(24, Math.max(2, Math.ceil(span / 1.25) + 1));
+    const sampleTimes = Array.from({ length: sampleCount }, (_, index) => from + span * index / (sampleCount - 1));
+    const originalTime = video.currentTime;
+    const wasPlaying = !video.paused;
+    const originalRate = video.playbackRate;
+    const sampleCanvas = document.createElement("canvas");
+    const sampleScale = Math.min(1, 256 / Math.max(video.videoWidth, video.videoHeight));
+    sampleCanvas.width = Math.max(1, Math.round(video.videoWidth * sampleScale));
+    sampleCanvas.height = Math.max(1, Math.round(video.videoHeight * sampleScale));
+    const sampleContext = sampleCanvas.getContext("2d");
+    if (!sampleContext) {
+      setMessage("This device could not prepare video frames for subject tracking.");
+      return;
+    }
+
+    const worker = new Worker(new URL("../../../lib/reels-subject-tracking.worker.ts", import.meta.url), { type: "module" });
+    subjectTrackingWorkerRef.current = worker;
+    setSubjectTrackingBusy(true);
+    setSubjectTrackingProgress(0);
+    setAiStage("Preparing on-device subject detector…");
+    video.pause();
+    let pendingReject: ((error: Error) => void) | null = null;
+    let cancelled = false;
+    let trackingSucceeded = false;
+    const requestFrame = (bitmap: ImageBitmap, id: number) => new Promise<Array<{ box: { xmin: number; ymin: number; xmax: number; ymax: number }; label: string; score: number }>>((resolve, reject) => {
+      pendingReject = reject;
+      subjectTrackingRejectRef.current = reject;
+      worker.onmessage = (event: MessageEvent<{ type: "progress" | "result" | "error"; id?: number; value?: number; label?: string; detections?: Array<{ box: { xmin: number; ymin: number; xmax: number; ymax: number }; label: string; score: number }>; message?: string }>) => {
+        if (event.data.type === "progress") {
+          setAiStage(event.data.label || "Loading local subject model…");
+          setSubjectTrackingProgress(Math.min(18, Math.round((event.data.value ?? 0) * 0.18)));
+          return;
+        }
+        if (event.data.id !== id) return;
+        pendingReject = null;
+        subjectTrackingRejectRef.current = null;
+        worker.onmessage = null;
+        if (event.data.type === "error") reject(new Error(event.data.message || "Subject detection failed."));
+        else resolve(event.data.detections ?? []);
+      };
+      worker.onerror = () => {
+        pendingReject = null;
+        subjectTrackingRejectRef.current = null;
+        reject(new Error("The on-device subject model could not run in this browser."));
+      };
+      worker.postMessage({ type: "frame", id, bitmap }, [bitmap]);
+    });
+
+    try {
+      const keyframes: Array<{ time: number; x: number; y: number; zoom: number }> = [];
+      let previousCenter: { x: number; y: number } | undefined;
+      let previousLabel: string | undefined;
+      for (let index = 0; index < sampleTimes.length; index += 1) {
+        if (cancelled || subjectTrackingWorkerRef.current !== worker) throw new DOMException("AI subject tracking cancelled.", "AbortError");
+        const time = sampleTimes[index];
+        video.currentTime = time;
+        await waitForSeek(video, time);
+        sampleContext.clearRect(0, 0, sampleCanvas.width, sampleCanvas.height);
+        sampleContext.drawImage(video, 0, 0, sampleCanvas.width, sampleCanvas.height);
+        const bitmap = await createImageBitmap(sampleCanvas);
+        setAiStage("Tracking subject · frame " + (index + 1) + " of " + sampleTimes.length);
+        const detections = await requestFrame(bitmap, index);
+        const subject = chooseReelsSubjectDetection(detections, previousCenter, previousLabel);
+        if (subject) {
+          const crop = getReelsSubjectCrop(
+            subject,
+            sampleCanvas.width,
+            sampleCanvas.height,
+            video.videoWidth,
+            video.videoHeight,
+            aspect,
+            time,
+          );
+          keyframes.push(crop);
+          previousCenter = {
+            x: (subject.box.xmin + subject.box.xmax) / (2 * sampleCanvas.width),
+            y: (subject.box.ymin + subject.box.ymax) / (2 * sampleCanvas.height),
+          };
+          previousLabel = subject.label;
+        }
+        setSubjectTrackingProgress(18 + Math.round(((index + 1) / sampleTimes.length) * 82));
+      }
+      if (!keyframes.length) throw new Error("No clear subject was detected. Try a brighter clip with the person or object fully visible.");
+      if (keyframes.length === 1) {
+        keyframes.push({ ...keyframes[0], time: to });
+        keyframes[0] = { ...keyframes[0], time: from };
+      } else {
+        keyframes.unshift({ ...keyframes[0], time: from });
+        keyframes.push({ ...keyframes[keyframes.length - 1], time: to });
+      }
+      const compact = keyframes.filter((frame, index) => index === 0 || index === keyframes.length - 1 || Math.abs(frame.time - keyframes[index - 1].time) > 0.04);
+      setCropKeyframes(compact);
+      setReadyExport(null);
+      setSubjectTrackingProgress(100);
+      setAiStage("Subject tracking complete");
+      trackingSucceeded = true;
+      setMessage("AI tracked the subject across " + (compact.length - 2 > 0 ? compact.length - 2 : compact.length) + " sampled moments. Smooth crop keyframes are ready for preview and export.");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        setAiStage("Subject tracking cancelled");
+      } else {
+        const message = error instanceof Error ? error.message : "AI subject tracking failed.";
+        setAiStage("Subject tracking failed");
+        setMessage(message + " Your previous crop path was preserved.");
+      }
+    } finally {
+      cancelled = true;
+      pendingReject = null;
+      subjectTrackingRejectRef.current = null;
+      if (subjectTrackingWorkerRef.current === worker) subjectTrackingWorkerRef.current = null;
+      worker.terminate();
+      video.pause();
+      video.playbackRate = originalRate;
+      const restoreTime = Math.max(0, Math.min(getReelsFinalFrameTime(0, duration, 30), originalTime));
+      video.currentTime = restoreTime;
+      await waitForSeek(video, restoreTime);
+      if (wasPlaying && trackingSucceeded) void video.play().catch(() => undefined);
+      setSubjectTrackingBusy(false);
+    }
+  };
+
   const applyPhotoMotion = () => {
     if (!duration) { setMessage("Import a video or photo-based clip first."); return; }
     const motionEnd = Math.max(start + 0.1, end || duration);
@@ -1872,8 +2021,11 @@ export default function ReelsEditorWorkspace() {
               <button onClick={() => { setCropX(50); setCropY(50); setCropZoom(100); setCropKeyframes([]); setReadyExport(null); }} className="rounded-md border border-white/10 px-2 py-1 text-[8px] font-bold text-white/70">Center / reset</button>
               <button onClick={() => { setRatio("source"); setCropX(50); setCropY(50); setCropZoom(100); setCropKeyframes([]); setReadyExport(null); }} className="rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1 text-[8px] font-bold text-cyan-100">Auto fit source</button>
               <button onClick={() => { setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: previewCrop.x, y: previewCrop.y, zoom: previewCrop.zoom }].sort((a, b) => a.time - b.time)); setReadyExport(null); setMessage("Crop motion keyframe added at " + formatTime(playhead) + "."); }} disabled={!duration} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-black text-slate-950 disabled:opacity-40">＋ Animate crop</button>
+              <button onClick={() => void runSubjectTracking()} disabled={!duration || subjectTrackingBusy || exporting} className="rounded-md border border-fuchsia-300/30 bg-fuchsia-300/10 px-2 py-1 text-[8px] font-black text-fuchsia-100 disabled:opacity-40">{subjectTrackingBusy ? "AI tracking…" : "✦ AI Track subject"}</button>
+              {subjectTrackingBusy && <button onClick={cancelSubjectTracking} className="rounded-md border border-rose-300/30 px-2 py-1 text-[8px] font-bold text-rose-200">Cancel</button>}
               <button onClick={() => { setCropKeyframes([]); setReadyExport(null); }} disabled={!cropKeyframes.length} className="rounded-md border border-white/10 px-2 py-1 text-[8px] text-white/65 disabled:opacity-40">Clear path</button>
             </div>
+            {subjectTrackingBusy && <div className="mt-1"><div className="flex justify-between text-[8px] text-fuchsia-100/80"><span>{aiStage}</span><span>{subjectTrackingProgress}%</span></div><div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-fuchsia-300 transition-[width]" style={{ width: subjectTrackingProgress + "%" }} /></div></div>}
             <p className="mt-1 text-[8px] leading-tight text-white/40">Set a frame at different moments to create smooth moving crops. The same crop path is rendered in export.</p>
           </div>
           <div className="grid min-h-0 flex-1 grid-cols-[42px_minmax(0,1fr)_48px] grid-rows-2 items-center gap-x-2 gap-y-0 text-[9px] font-bold text-white/55">
