@@ -134,7 +134,9 @@ export async function createMediaPoster(
       const posterContext = canvas.getContext("2d");
       if (!posterContext) return null;
       posterContext.drawImage(source, 0, 0, posterWidth, posterHeight);
-      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", qualities[attempt]));
+      blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/webp", qualities[attempt]),
+      );
       if (blob && blob.type === "image/webp" && blob.size <= 40 * 1024) break;
       if (attempt >= 1 && posterWidth > 240) {
         posterWidth = Math.max(240, Math.round(posterWidth * 0.82));
@@ -142,7 +144,13 @@ export async function createMediaPoster(
       }
     }
     if (!blob || blob.type !== "image/webp" || blob.size > 40 * 1024) return null;
-    return { blob, width: posterWidth, height: posterHeight, aspectRatio: posterWidth / posterHeight, dominantColor };
+    return {
+      blob,
+      width: posterWidth,
+      height: posterHeight,
+      aspectRatio: posterWidth / posterHeight,
+      dominantColor,
+    };
   } finally {
     cleanup();
   }
