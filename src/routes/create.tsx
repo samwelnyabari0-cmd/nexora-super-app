@@ -426,7 +426,7 @@ function Create() {
         setSlideFrameRatios((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => "original" as MediaFrameRatio)]);
         setSlideFocalPoints((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => ({ x: 50, y: 50 }))]);
         setSlideZooms((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => 1)]);
-        if (type.startsWith("video/") && contentType !== "collab") setContentType(classification.contentType);
+        if (type.startsWith("video/") && contentType === "post") setContentType(classification.contentType);
       },
     });
   };
@@ -649,6 +649,7 @@ const previewFilter =
       onFilterChange={setFilter}
       onRatioChange={(ratio) => changeFrameRatio(ratio === "reel" ? "9:16" : ratio === "portrait" ? "4:5" : "1:1")}
       onFiles={handleInstagramFlowFiles}
+      onAppendFiles={appendSelectedFiles}
       onPublish={() => publishFormRef.current?.requestSubmit()}
       onSaveDraft={() => saveDraftButtonRef.current?.click()}
       onBack={() => void nav({ to: "/" })}
