@@ -1771,6 +1771,11 @@ export default function ReelsEditorWorkspace() {
       </section>
 
       <section className={"flex " + (panelExpanded ? (activeTab === "trim" ? "h-[clamp(132px,24dvh,190px)]" : activeTab === "clips" ? "h-[clamp(150px,26dvh,208px)]" : "h-[clamp(154px,27dvh,216px)]") : "h-0") + " min-h-0 shrink-0 flex-col overflow-hidden border-t border-white/10 bg-[#101522] px-1 py-1 transition-[height] duration-200 ease-out"}>
+        {panelExpanded && <div className="flex h-6 shrink-0 items-center justify-end border-b border-white/[0.06] px-0.5">
+          <button type="button" onClick={() => setPanelExpanded(false)} aria-label={"Close " + activeTab + " editing panel"} title="Close editing panel" className="grid h-6 w-6 place-items-center rounded-md border border-white/10 bg-white/[0.04] text-white/65 transition-colors hover:bg-rose-400/15 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+            <X size={13} />
+          </button>
+        </div>}
         <div hidden={activeTab !== "clips"} tabIndex={0} aria-label="Clips controls" className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
           <div className="flex shrink-0 items-center justify-between gap-2">
             <div className="text-[10px] font-bold tracking-wide text-cyan-100">CLIP TIMELINE · {timelineClips.length} ITEMS</div>
