@@ -142,11 +142,13 @@ function CutStudioHome() {
 
 function CutStudioEditor({ onExit }: { onExit: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const objectUrlRef = useRef<string | null>(null);
   const exportTimerRef = useRef<number | null>(null);
   const [fileName, setFileName] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [isPhoto, setIsPhoto] = useState(false);
   const [duration, setDuration] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
@@ -194,11 +196,12 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
         ctx.clearRect(0, 0, w, h);
         ctx.fillStyle = "#050509";
         ctx.fillRect(0, 0, w, h);
-        if (loaded && video.readyState >= 2) {
-          const vw = video.videoWidth || 16, vh = video.videoHeight || 9;
+        if (loaded && (isPhoto ? !!imageRef.current : video.readyState >= 2)) {
+          const vw = isPhoto ? (imageRef.current?.naturalWidth || 16) : (video.videoWidth || 16);
+          const vh = isPhoto ? (imageRef.current?.naturalHeight || 9) : (video.videoHeight || 9);
           const scale = Math.max(w / vw, h / vh);
           const dw = vw * scale, dh = vh * scale;
-          const t = video.currentTime || 0;
+          const t = isPhoto ? 0 : (video.currentTime || 0);
           ctx.save();
           ctx.filter = FILTERS[filter];
           if (effect === "zoom") {
@@ -207,7 +210,8 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
           } else if (effect === "shake") {
             ctx.translate(Math.sin(t * 40) * 6, Math.cos(t * 35) * 6);
           } else if (effect === "blur") ctx.filter += " blur(4px)";
-          ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          if (isPhoto && imageRef.current) ctx.drawImage(imageRef.current, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          else ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
           if (effect === "glitch" && Math.floor(t * 10) % 2 === 0) {
             ctx.globalAlpha = .22;
             ctx.drawImage(video, (w - dw) / 2 + 10, (h - dh) / 2, dw, dh);
@@ -234,18 +238,18 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
             ctx.fillText(text, x, y);
             ctx.restore();
           }
-          if (!video.paused && video.currentTime >= trimEnd - .04) {
+          if (!isPhoto && !video.paused && video.currentTime >= trimEnd - .04) {
             video.pause(); video.currentTime = trimStart; setPlaying(false);
           }
           const now = performance.now();
-          if (now - lastUiUpdate > 100) { lastUiUpdate = now; setPlayhead(video.currentTime || 0); }
+          if (!isPhoto && now - lastUiUpdate > 100) { lastUiUpdate = now; setPlayhead(video.currentTime || 0); }
         }
       }
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [loaded, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio]);
+  }, [loaded, isPhoto, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio]);
 
   const importVideo = (file?: File) => {
     if (!file) return;
@@ -255,14 +259,37 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
     objectUrlRef.current = url;
     setFileName(file.name);
     setLoaded(false);
+    setIsPhoto(false);
+    imageRef.current = null;
     const video = videoRef.current;
     if (video) { video.src = url; video.load(); }
+  };
+
+  const importPhoto = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { toast.error("Choose an image file."); return; }
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    const url = URL.createObjectURL(file);
+    objectUrlRef.current = url;
+    setFileName(file.name); setLoaded(false); setIsPhoto(true);
+    videoRef.current?.pause(); setPlaying(false);
+    const image = new Image();
+    image.onload = () => { imageRef.current = image; setDuration(0); setPlayhead(0); setLoaded(true); toast.success("Photo imported"); };
+    image.onerror = () => toast.error("This image could not be opened.");
+    image.src = url;
+  };
+  const importMedia = (file?: File) => {
+    if (!file) return;
+    if (file.type.startsWith("video/")) importVideo(file);
+    else if (file.type.startsWith("image/")) importPhoto(file);
+    else toast.error("Choose a video or image file.");
   };
 
   const onMetadata = () => {
     const video = videoRef.current;
     if (!video) return;
     const length = Number.isFinite(video.duration) ? video.duration : 0;
+    setIsPhoto(false);
     setDuration(length); setTrimStart(0); setTrimEnd(length);
     setCaptionStart(0); setCaptionEnd(length); setPlayhead(0); setLoaded(length > 0);
     toast.success("Video imported");
@@ -270,7 +297,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
 
   const togglePlayback = async () => {
     const video = videoRef.current;
-    if (!video || !loaded) return;
+    if (!video || !loaded || isPhoto) return;
     if (video.paused) {
       if (video.currentTime < trimStart || video.currentTime >= trimEnd) video.currentTime = trimStart;
       video.playbackRate = speed;
@@ -281,6 +308,17 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
   const exportVideo = async () => {
     const video = videoRef.current, canvas = canvasRef.current;
     if (!video || !canvas || !loaded || exporting) return;
+    if (isPhoto) {
+      canvas.toBlob((blob) => {
+        if (!blob) { toast.error("Photo export failed. Your source image is unchanged."); return; }
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url; anchor.download = (fileName.replace(/\\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
+        anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        toast.success("Photo export prepared");
+      }, "image/jpeg", .92);
+      return;
+    }
     if (!("MediaRecorder" in window) || !canvas.captureStream) {
       toast.error("Video export is not supported by this browser."); return;
     }
@@ -343,7 +381,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
           <div className="min-w-0"><b className="block text-xs font-black">NEXORA CutStudio</b><span className="block truncate text-[9px] text-slate-500">{fileName || "Video editing workspace"}</span></div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <label className="cursor-pointer rounded-lg border border-white/10 bg-white/[.06] px-2.5 py-1.5 text-[10px] font-bold">+ Media<input className="hidden" type="file" accept="video/*" onChange={(e) => { importVideo(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label>
+          <label className="cursor-pointer rounded-lg border border-white/10 bg-white/[.06] px-2.5 py-1.5 text-[10px] font-bold">+ Media<input className="hidden" type="file" accept="video/*,image/*" onChange={(e) => { importMedia(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label>
           <button type="button" disabled={!loaded || exporting} onClick={() => void exportVideo()} className="inline-flex items-center gap-1 rounded-lg bg-cyan-300 px-3 py-1.5 text-[10px] font-black text-black disabled:opacity-40"><Download size={13}/>{exporting ? "Exporting" : "Export"}</button>
         </div>
       </header>
@@ -359,8 +397,8 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
       <video ref={videoRef} className="pointer-events-none absolute h-px w-px opacity-0" playsInline onLoadedMetadata={onMetadata} onEnded={() => setPlaying(false)} />
       <section className="flex h-10 shrink-0 items-center justify-between border-y border-white/10 bg-[#12131b] px-3">
         <span className="text-[10px] font-semibold tabular-nums text-slate-400"><b className="text-white">{fmt(playhead)}</b> / {fmt(duration)}</span>
-        <button type="button" disabled={!loaded} onClick={() => void togglePlayback()} className="grid h-7 w-9 place-items-center rounded-lg bg-white/[.08] disabled:opacity-40" aria-label={playing ? "Pause" : "Play"}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>
-        <button type="button" disabled={!loaded} onClick={() => { const next = !muted; setMuted(next); if (videoRef.current) videoRef.current.muted = next; }} className="inline-flex items-center gap-1 rounded-lg bg-white/[.06] px-2 py-1 text-[10px] disabled:opacity-40">{muted ? <VolumeX size={13}/> : <Volume2 size={13}/>} {muted ? "Muted" : "Sound on"}</button>
+        <button type="button" disabled={!loaded || isPhoto} onClick={() => void togglePlayback()} className="grid h-7 w-9 place-items-center rounded-lg bg-white/[.08] disabled:opacity-40" aria-label={playing ? "Pause" : "Play"}>{playing ? <Pause size={15}/> : <Play size={15}/>}</button>
+        <button type="button" disabled={!loaded || isPhoto} onClick={() => { const next = !muted; setMuted(next); if (videoRef.current) videoRef.current.muted = next; }} className="inline-flex items-center gap-1 rounded-lg bg-white/[.06] px-2 py-1 text-[10px] disabled:opacity-40">{muted ? <VolumeX size={13}/> : <Volume2 size={13}/>} {muted ? "Muted" : "Sound on"}</button>
       </section>
 
       <section className="shrink-0 border-t border-white/10 bg-[#0e0f16] px-3 py-2">
@@ -372,7 +410,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
           <div className="relative h-7 overflow-hidden rounded-md border border-orange-300/20 bg-[#1a1718]">
             {caption ? <div className="absolute inset-y-0 truncate rounded border border-orange-300 bg-orange-900/60 px-2 text-[9px] font-bold leading-6" style={{ left: duration ? captionStart / duration * 100 + "%" : 0, width: duration ? Math.max(4, (captionEnd-captionStart) / duration * 100) + "%" : "100%" }}>{caption}</div> : <span className="px-2 text-[9px] leading-7 text-slate-500">Caption / overlay track</span>}
           </div>
-          <input aria-label="Timeline playhead" disabled={!loaded} type="range" min={0} max={Math.max(duration, .1)} step={.05} value={Math.min(playhead, duration || 0)} onChange={(e) => { const t = Number(e.target.value); if (videoRef.current) videoRef.current.currentTime = t; setPlayhead(t); }} className="w-full accent-cyan-300 disabled:opacity-30"/>
+          <input aria-label="Timeline playhead" disabled={!loaded || isPhoto} type="range" min={0} max={Math.max(duration, .1)} step={.05} value={Math.min(playhead, duration || 0)} onChange={(e) => { const t = Number(e.target.value); if (videoRef.current) videoRef.current.currentTime = t; setPlayhead(t); }} className="w-full accent-cyan-300 disabled:opacity-30"/>
           <div className="pointer-events-none absolute top-0 h-[68px] w-px bg-white/80" style={{ left: timePct + "%" }}/>
         </div>
       </section>
@@ -390,7 +428,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
       </section>}
 
       <nav aria-label="Editing tools" className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[58px] w-full max-w-6xl items-center justify-around gap-1 overflow-x-auto border-t border-white/10 bg-[#101117]/95 px-1 shadow-[0_-12px_30px_rgba(0,0,0,.35)] backdrop-blur-xl">
-        {tools.map(({ id, label, Icon }) => <button key={id} type="button" disabled={!loaded} aria-pressed={activeTool === id} onClick={() => setActiveTool(activeTool === id ? null : id)} className={"flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-[9px] font-bold disabled:opacity-30 " + (activeTool === id ? "text-cyan-200" : "text-slate-200")}><Icon size={18}/>{label}</button>)}
+        {tools.map(({ id, label, Icon }) => <button key={id} type="button" disabled={!loaded || (isPhoto && (id === "trim" || id === "speed"))} aria-pressed={activeTool === id} onClick={() => setActiveTool(activeTool === id ? null : id)} className={"flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-[9px] font-bold disabled:opacity-30 " + (activeTool === id ? "text-cyan-200" : "text-slate-200")}><Icon size={18}/>{label}</button>)}
       </nav>
     </main>
   );
