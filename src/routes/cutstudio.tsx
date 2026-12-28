@@ -427,6 +427,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
     const chunks: BlobPart[] = [];
     let recorder: MediaRecorder | null = null;
     let stopRequested = false;
+    let exportStalled = false;
     let endCheckFrame = 0;
     const durationMs = Math.max(0, ((trimEnd - trimStart) / Math.max(.25, speed)) * 1000);
     const stopTimer = () => {
@@ -465,6 +466,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         audioStream?.getTracks().forEach((track) => track.stop());
         setExporting(false); setPlaying(false);
         if (!blob.size) { toast.error("The export produced no playable frames. Please try again."); return; }
+        if (exportStalled) { toast.error("Export stopped because the source video stalled. Your original file is unchanged."); return; }
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
         anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-export.webm";
@@ -491,7 +493,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
       video.addEventListener("timeupdate", checkEnd);
       endCheckFrame = requestAnimationFrame(checkEnd);
       exportTimerRef.current = window.setTimeout(() => {
-        if (video.currentTime < trimEnd - .1) toast.error("Playback stalled before the export finished. The partial file was stopped safely.");
+        if (video.currentTime < trimEnd - .1) exportStalled = true;
         finish();
       }, Math.max(15000, durationMs * 2 + 10000));
     } catch (error) {
