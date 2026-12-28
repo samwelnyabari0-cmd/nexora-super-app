@@ -1270,7 +1270,43 @@ export default function ReelsEditorWorkspace() {
       if (signal.aborted) throw new DOMException("AI processing cancelled.", "AbortError");
       if (result.error) throw new Error(result.error);
       if (!result.transcript.trim()) throw new Error("No speech was detected in this video.");
-      const timedSegments = Array.isArray(result.segments) ? result.segments.filter((segment) => typeof segment.start === "number" && typeof segment.end === "number" && typeof segment.text === "string" && segment.text.trim()).map((segment) => ({ start: start + Math.max(0, segment.start), end: start + Math.max(segment.start + 0.18, segment.end), text: segment.text.trim() })) : [];
+      const providerSegments = Array.isArray(result.segments) ? result.segments.filter((segment) => typeof segment.start === "number" && typeof segment.end === "number" && typeof segment.text === "string" && segment.text.trim()).map((segment) => ({ start: Math.max(0, segment.start), end: Math.max(segment.start + 0.18, segment.end), text: segment.text.trim() })) : [];
+      const transcriptWords = result.transcript.trim().split(/\\s+/);
+      const fallbackGroups: string[] = [];
+      let fallbackLine = "";
+      for (const word of transcriptWords) {
+        const candidate = fallbackLine ? fallbackLine + " " + word : word;
+        if (fallbackLine && (candidate.length > 42 || fallbackLine.split(" ").length >= 7)) { fallbackGroups.push(fallbackLine); fallbackLine = word; }
+        else fallbackLine = candidate;
+      }
+      if (fallbackLine) fallbackGroups.push(fallbackLine);
+      const clipSpan = Math.max(0.25, (end || duration) - start);
+      const fallbackSegments = fallbackGroups.map((text, index) => {
+        const wordsBefore = fallbackGroups.slice(0, index).reduce((total, group) => total + group.split(" ").length, 0);
+        const wordsInGroup = text.split(" ").length;
+        return { start: clipSpan * wordsBefore / transcriptWords.length, end: clipSpan * (wordsBefore + wordsInGroup) / transcriptWords.length, text };
+      });
+      const sourceSegments = providerSegments.length ? providerSegments : fallbackSegments;
+      const timedSegments = sourceSegments.flatMap((segment) => {
+        const words = segment.text.split(/\\s+/);
+        const groups: string[] = [];
+        let current = "";
+        for (const word of words) {
+          const candidate = current ? current + " " + word : word;
+          if (current && (candidate.length > 42 || current.split(" ").length >= 7)) { groups.push(current); current = word; }
+          else current = candidate;
+        }
+        if (current) groups.push(current);
+        const totalWords = Math.max(1, words.length);
+        let elapsedWords = 0;
+        const span = Math.max(0.18, segment.end - segment.start);
+        return groups.map((text) => {
+          const count = text.split(" ").length;
+          const timed = { start: start + segment.start + span * elapsedWords / totalWords, end: start + segment.start + span * (elapsedWords + count) / totalWords, text };
+          elapsedWords += count;
+          return timed;
+        });
+      });
       setCaption(result.transcript);
       setCaptionSegments(timedSegments);
       setCaptionPos((position) => ({ ...position, x: 50, y: 86 }));
