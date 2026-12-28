@@ -21,6 +21,7 @@ function formatDuration(seconds: number): string {
 
 export function VoiceNotePlayer({ src, mine = false }: VoiceNotePlayerProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const transcriptionAbortRef = useRef<AbortController | null>(null);
   const runTranscription = useServerFn(aiTranscribe);
   const [playing, setPlaying] = useState(false);
   const [speedIndex, setSpeedIndex] = useState(0);
@@ -28,6 +29,7 @@ export function VoiceNotePlayer({ src, mine = false }: VoiceNotePlayerProps) {
   const [currentTime, setCurrentTime] = useState(0);
   const [playError, setPlayError] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [consentPending, setConsentPending] = useState(false);
   const [transcript, setTranscript] = useState("");
   const [summary, setSummary] = useState("");
   const [transcribeError, setTranscribeError] = useState("");
@@ -39,6 +41,8 @@ export function VoiceNotePlayer({ src, mine = false }: VoiceNotePlayerProps) {
     if (!audio) return;
     audio.playbackRate = SPEEDS[speedIndex];
   }, [speedIndex]);
+
+  useEffect(() => () => transcriptionAbortRef.current?.abort(), []);
 
   async function togglePlayback() {
     const audio = audioRef.current;
@@ -60,10 +64,13 @@ export function VoiceNotePlayer({ src, mine = false }: VoiceNotePlayerProps) {
 
   async function transcribeVoiceNote() {
     if (transcribing) return;
+    setConsentPending(false);
     setTranscribing(true);
     setTranscribeError("");
+    const controller = new AbortController();
+    transcriptionAbortRef.current = controller;
     try {
-      const response = await fetch(src);
+      const response = await fetch(src, { signal: controller.signal });
       if (!response.ok) throw new Error("The voice message could not be downloaded for transcription.");
       const blob = await response.blob();
       const mimeType = blob.type || "audio/webm";
@@ -72,13 +79,16 @@ export function VoiceNotePlayer({ src, mine = false }: VoiceNotePlayerProps) {
       const extension = mimeType.includes("mp4") ? "m4a" : mimeType.includes("ogg") ? "ogg" : mimeType.includes("mpeg") ? "mp3" : "webm";
       const formData = new FormData();
       formData.append("file", new File([blob], `voice-message.${extension}`, { type: mimeType }));
-      const result = await runTranscription({ data: formData });
+      const result = await runTranscription({ data: formData, signal: controller.signal });
       if (result.error) throw new Error(result.error);
       setTranscript(result.transcript);
       setSummary(result.summary);
     } catch (caught) {
-      setTranscribeError(caught instanceof Error ? caught.message : "Voice transcription is unavailable.");
+      if (!controller.signal.aborted) {
+        setTranscribeError(caught instanceof Error ? caught.message : "Voice transcription is unavailable.");
+      }
     } finally {
+      transcriptionAbortRef.current = null;
       setTranscribing(false);
     }
   }
@@ -130,9 +140,9 @@ export function VoiceNotePlayer({ src, mine = false }: VoiceNotePlayerProps) {
       </div>
       <button
         type="button"
-        onClick={() => void transcribeVoiceNote()}
+        onClick={() => setConsentPending(true)}
         disabled={transcribing}
-        aria-label="Transcribe and summarize voice message"
+        aria-label="Review consent before transcribing voice message"
         className="flex shrink-0 items-center gap-1 rounded-md bg-background/20 px-1.5 py-1 text-[10px] font-semibold disabled:opacity-50"
       >
         {transcribing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Captions className="h-3 w-3" />}
@@ -147,7 +157,22 @@ export function VoiceNotePlayer({ src, mine = false }: VoiceNotePlayerProps) {
         {SPEEDS[speedIndex]}x
       </button>
     </div>
-    <p className="max-w-[320px] text-[10px] text-muted-foreground">Transcribing sends this audio to the configured AI provider.</p>
+    {consentPending && !transcribing && (
+      <div role="dialog" aria-label="Voice transcription consent" className="mt-2 max-w-[320px] rounded-lg border border-primary/25 bg-background/90 p-3 text-xs shadow-lg">
+        <p className="font-semibold">Send voice note for AI transcription?</p>
+        <p className="mt-1 text-muted-foreground">If you continue, this voice audio is sent to NEXORA's configured AI provider (Groq) to create a transcript and summary. Do not continue if you do not consent to sharing this audio with that provider.</p>
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={() => void transcribeVoiceNote()} className="rounded-md bg-primary px-3 py-1.5 font-semibold text-primary-foreground">I agree — transcribe</button>
+          <button type="button" onClick={() => setConsentPending(false)} className="rounded-md border border-current/15 px-3 py-1.5">Not now</button>
+        </div>
+      </div>
+    )}
+    {transcribing && (
+      <div className="mt-2 flex max-w-[320px] items-center justify-between text-[10px] text-muted-foreground">
+        <span>Transcribing securely…</span>
+        <button type="button" onClick={() => transcriptionAbortRef.current?.abort()} className="rounded-md border border-current/20 px-2 py-1 font-semibold">Cancel</button>
+      </div>
+    )}
     {transcribeError && <p role="alert" className="max-w-[320px] text-[10px] text-destructive">{transcribeError}</p>}
     {transcript && (
       <details className="max-w-[280px] rounded-lg border border-current/10 p-2 text-xs">
