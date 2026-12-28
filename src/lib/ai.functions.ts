@@ -57,17 +57,17 @@ async function groqFetch(path: string, init: RequestInit): Promise<Response> {
 let modelCache: { at: number; ids: string[] } | null = null;
 
 /** Asks Groq which models this key can use right now (cached for 10 minutes). */
-async function availableModels(): Promise<string[]> {
+async function availableModels(signal?: AbortSignal): Promise<string[]> {
   if (modelCache && Date.now() - modelCache.at < 10 * 60 * 1000) return modelCache.ids;
-  const res = await groqFetch("/models", { method: "GET" });
+  const res = await groqFetch("/models", { method: "GET", signal });
   const json = (await res.json()) as { data?: Array<{ id: string; active?: boolean }> };
   const ids = (json.data ?? []).filter((m) => m.active !== false).map((m) => m.id);
   modelCache = { at: Date.now(), ids };
   return ids;
 }
 
-async function chatCandidates(): Promise<string[]> {
-  const ids = await availableModels();
+async function chatCandidates(signal?: AbortSignal): Promise<string[]> {
+  const ids = await availableModels(signal);
   const usable = ids.filter((id) => !/whisper|tts|guard|safeguard|orpheus|embed|compound/i.test(id));
   const override = process.env["GROQ_MODEL"];
   const ordered = [
@@ -78,7 +78,7 @@ async function chatCandidates(): Promise<string[]> {
   return [...new Set(ordered)].slice(0, 4);
 }
 
-async function chat(model: string, instructions: string, input: Msg[]): Promise<string> {
+async function chat(model: string, instructions: string, input: Msg[], signal?: AbortSignal): Promise<string> {
   const res = await groqFetch("/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -88,6 +88,7 @@ async function chat(model: string, instructions: string, input: Msg[]): Promise<
       max_tokens: 2000,
       messages: [{ role: "system", content: instructions }, ...input],
     }),
+    signal,
   });
   const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
   const text = json.choices?.[0]?.message?.content?.trim();
@@ -95,13 +96,13 @@ async function chat(model: string, instructions: string, input: Msg[]): Promise<
   return text;
 }
 
-async function run(instructions: string, input: Msg[]) {
-  const models = await chatCandidates();
+async function run(instructions: string, input: Msg[], signal?: AbortSignal) {
+  const models = await chatCandidates(signal);
   if (!models.length) throw new AiError("no_model", "No chat models available");
   let lastError: unknown;
   for (const model of models) {
     try {
-      return await chat(model, instructions, input);
+      return await chat(model, instructions, input, signal);
     } catch (e) {
       lastError = e;
       // A missing or rejected key will fail on every model, so stop right away.
@@ -137,22 +138,30 @@ const TASKS = {
   summarize: `Summarize the user's content. Return markdown with sections: **Summary** (2-4 sentences), **Action items** (bullets), **Tags** (5-8 #hashtags on one line). If the content is only a URL, say you cannot open links and ask them to paste the text.`,
   caption: `You are a creator copilot. From the user's idea, return markdown with: **3 titles**, **Caption** (under 150 words), **Hashtags** (8-12), **Hook ideas** (3 one-line opening hooks for a short video).`,
   edit: `You are NEXORA Edits AI, an expert short-form video editor. The user supplies timeline metadata only, not actual pixels or audio. Recommend a tasteful edit based only on the supplied filenames, durations, aspect ratio and track metadata. Return ONLY one valid JSON object with keys: effect (none|mono|sepia|blur|vivid), brightness (0.7-1.3), contrast (0.7-1.4), saturation (0.6-1.5), scale (0.9-1.35), rotation (-8 to 8), motion (none|zoom-in|zoom-out|rotate), mask (none|circle|diamond|rounded), caption (short optional overlay text), rationale (one concise sentence). Never invent scene contents, spoken words, or claim to have analyzed the media. Keep the look suitable for the requested aspect ratio.`,
+  translate: `Translate the supplied text into {language}. Preserve meaning, names, numbers, tone and formatting. Return only the translation; do not add explanations or invented context.`,
 } as const;
 
 export const aiTask = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { task: keyof typeof TASKS; text: string }) => {
+   .validator((d: { task: keyof typeof TASKS; text: string; language?: string }) => {
     if (!(d?.task in TASKS)) throw new Error("Unknown task");
     const text = String(d.text ?? "")
       .trim()
       .slice(0, 20000);
     if (!text) throw new Error("Nothing to process");
-    return { task: d.task, text };
+    const language = String(d.language ?? "Swahili").trim().slice(0, 40);
+    if (d.task === "translate" && !/^[\p{L}\p{M}][\p{L}\p{M}\s-]{1,39}$/u.test(language)) {
+      throw new Error("Choose a valid target language");
+    }
+    return { task: d.task, text, language };
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, signal }) => {
     try {
+      const instructions = data.task === "translate"
+        ? TASKS.translate.replace("{language}", data.language)
+        : TASKS[data.task];
       return {
-        text: await run(TASKS[data.task], [{ role: "user", content: data.text }]),
+        text: await run(instructions, [{ role: "user", content: data.text }], signal),
         error: null as string | null,
       };
     } catch (e) {
@@ -167,9 +176,10 @@ export const aiTranscribe = createServerFn({ method: "POST" })
     const f = d.get("file");
     if (!(f instanceof Blob) || f.size === 0) throw new Error("No audio");
     if (f.size > 20 * 1024 * 1024) throw new Error("Audio too large (max 20 MB)");
-    return { file: f };
+    const includeSummary = d.get("includeSummary") !== "false";
+    return { file: f, includeSummary };
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, signal }) => {
     try {
       const blob = data.file as Blob;
       const file =
@@ -178,14 +188,16 @@ export const aiTranscribe = createServerFn({ method: "POST" })
           : new File([blob], "voice.webm", { type: blob.type || "audio/webm" });
       const form = new FormData();
       form.append("file", file);
-      const ids = await availableModels();
+      const ids = await availableModels(signal);
       const sttModel = STT_PREFERENCE.find((id) => ids.includes(id)) ?? ids.find((id) => /whisper/i.test(id));
       if (!sttModel) throw new AiError("no_model", "No speech model available");
       form.append("model", sttModel);
-      const res = await groqFetch("/audio/transcriptions", { method: "POST", body: form });
+      const res = await groqFetch("/audio/transcriptions", { method: "POST", body: form, signal });
       const transcript = ((await res.json()) as { text?: string }).text ?? "";
       if (!transcript.trim()) return { transcript: "", summary: "", error: "No speech detected." };
-      const summary = await run(TASKS.summarize, [{ role: "user", content: transcript }]);
+      const summary = data.includeSummary
+        ? await run(TASKS.summarize, [{ role: "user", content: transcript }], signal)
+        : "";
       return { transcript, summary, error: null as string | null };
     } catch (e) {
       return { transcript: "", summary: "", error: friendly(e) };
