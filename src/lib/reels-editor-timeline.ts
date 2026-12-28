@@ -102,7 +102,7 @@ export async function renderReelsTimeline(
   let animation = 0;
   let currentUrl: string | null = null;
   let stopped = false;
-  const draw = () => {
+  const drawCurrentFrame = () => {
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth && video.videoHeight) {
       const scale = Math.min(canvas.width / video.videoWidth, canvas.height / video.videoHeight);
       const drawWidth = video.videoWidth * scale;
@@ -113,6 +113,9 @@ export async function renderReelsTimeline(
       context2d.fillRect(0, 0, canvas.width, canvas.height);
       context2d.drawImage(video, 0, 0, video.videoWidth, video.videoHeight, drawX, drawY, drawWidth, drawHeight);
     }
+  };
+  const draw = () => {
+    drawCurrentFrame();
     if (!stopped) animation = requestAnimationFrame(draw);
   };
   const recordingDone = new Promise<Blob>((resolve, reject) => {
@@ -149,21 +152,28 @@ export async function renderReelsTimeline(
       const clipStart = Math.max(0, Math.min(clip.start, video.duration));
       const clipEnd = Math.max(clipStart + 0.05, Math.min(clip.end, video.duration));
       const remaining = new Promise<void>((resolve, reject) => {
-        const ended = () => { cleanup(); resolve(); };
-        const failed = () => { cleanup(); reject(new Error("Playback failed while rendering " + clip.name)); };
+        let finishingClip = false;
         const cleanup = () => {
-          video.removeEventListener("ended", ended);
+          video.removeEventListener("ended", finishClip);
           video.removeEventListener("error", failed);
           video.removeEventListener("timeupdate", checkEnd);
         };
-        const checkEnd = () => {
-          if (video.currentTime >= clipEnd - 0.025) {
-            video.pause();
-            cleanup();
+        const finishClip = () => {
+          if (finishingClip) return;
+          finishingClip = true;
+          video.pause();
+          cleanup();
+          const finalFrameTime = Math.max(clipStart, clipEnd - 1 / frameRate);
+          void waitForSeek(video, finalFrameTime).then(() => {
+            drawCurrentFrame();
             resolve();
-          }
+          }).catch(() => reject(new Error("Could not finalize the last frame of " + clip.name)));
         };
-        video.addEventListener("ended", ended, { once: true });
+        const failed = () => { cleanup(); reject(new Error("Playback failed while rendering " + clip.name)); };
+        const checkEnd = () => {
+          if (video.currentTime >= clipEnd - 1 / frameRate) finishClip();
+        };
+        video.addEventListener("ended", finishClip);
         video.addEventListener("error", failed, { once: true });
         video.addEventListener("timeupdate", checkEnd);
       });
@@ -175,6 +185,7 @@ export async function renderReelsTimeline(
     stopped = true;
     cancelAnimationFrame(animation);
     video.pause();
+    drawCurrentFrame();
     recorder.stop();
     const blob = await recordingDone;
     const extension = mimeType.includes("mp4") ? "mp4" : "webm";
