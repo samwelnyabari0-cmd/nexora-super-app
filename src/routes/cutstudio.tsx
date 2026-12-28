@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CutStudioAdvancedTools } from "../components/cutstudio/CutStudioAdvancedTools";
+import { CutStudioTemplateComposer, CutStudioTemplateLibrary, type CutStudioTemplate } from "../components/cutstudio/CutStudioTemplateStudio";
 
 type Tool = "trim" | "speed" | "captions" | "effects" | "filters" | "ratio";
 type Ratio = "9:16" | "4:5" | "1:1" | "16:9";
@@ -50,14 +51,6 @@ const STUDIO_TOOLS = [
   { Icon: Mic, name: "Record voice", tab: "editor" }, { Icon: UserRound, name: "Avatar tools", tab: "ai" },
   { Icon: ImagePlus, name: "Generate media", tab: "ai" }, { Icon: Film, name: "Pro editor", tab: "editor" },
 ];
-const STUDIO_TEMPLATES = [
-  { title: "AI Velocity Edit", author: "Creator Lab", uses: "592K", category: "AI", color: "from-fuchsia-900 to-indigo-500", ai: true },
-  { title: "Football Matchday", author: "Sports Studio", uses: "32K", category: "Sports", color: "from-slate-900 to-sky-500", ai: false },
-  { title: "2026 Recap Flow", author: "NEXORA Picks", uses: "121K", category: "For You", color: "from-violet-950 to-purple-500", ai: true },
-  { title: "Supercar Motion", author: "Motion House", uses: "148K", category: "Sports", color: "from-red-950 to-orange-500", ai: false },
-  { title: "Lyrics in Motion", author: "Studio Mix", uses: "22K", category: "Lyrics", color: "from-zinc-900 to-slate-500", ai: false },
-  { title: "Travel Memories", author: "Creator Lab", uses: "98K", category: "Travel", color: "from-emerald-950 to-teal-400", ai: true },
-];
 function CutStudioHome() {
   const [tab, setTab] = useState<StudioTab>("edit");
   const [editorOpen, setEditorOpen] = useState(false);
@@ -67,6 +60,10 @@ function CutStudioHome() {
   const [pickerItems, setPickerItems] = useState<Array<{ id: string; file: File; url: string }>>([]);
   const pickerUrlsRef = useRef<string[]>([]);
   const [pickerSelected, setPickerSelected] = useState<string[]>([]);
+  const [pickerPurpose, setPickerPurpose] = useState<"editor" | "template">("editor");
+  const [activeTemplate, setActiveTemplate] = useState<CutStudioTemplate | null>(null);
+  const [templateFiles, setTemplateFiles] = useState<File[]>([]);
+  const [templateComposerOpen, setTemplateComposerOpen] = useState(false);
   const [editorSeed, setEditorSeed] = useState<File | null>(null);
   const openPicker = () => { setPickerSelected([]); setPickerOpen(true); };
   const addPickerFiles = (files: FileList | null) => {
@@ -88,17 +85,37 @@ function CutStudioHome() {
     current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
   );
   const confirmPicker = () => {
-    const chosen = pickerItems.find((item) => item.id === pickerSelected[0]);
-    if (!chosen) return;
-    setEditorSeed(chosen.file);
+    const chosen = pickerItems.filter((item) => pickerSelected.includes(item.id));
+    if (!chosen.length) return;
+    if (pickerPurpose === "template") {
+      const template = activeTemplate;
+      if (!template) return;
+      if (chosen.length < template.minItems || chosen.length > template.maxItems) {
+        toast.error("Choose " + (template.minItems === template.maxItems ? template.minItems : template.minItems + "–" + template.maxItems) + " media items for this template.");
+        return;
+      }
+      const valid = chosen.every(({ file }) =>
+        template.media === "mixed" ||
+        (template.media === "video" ? file.type.startsWith("video/") : file.type.startsWith("image/"))
+      );
+      if (!valid) {
+        toast.error(template.media === "video" ? "This template requires video clips only." : "This template requires photos only.");
+        return;
+      }
+      setTemplateFiles(chosen.map((item) => item.file));
+      setPickerOpen(false);
+      setTemplateComposerOpen(true);
+      setPickerPurpose("editor");
+      return;
+    }
+    const first = chosen[0];
+    setEditorSeed(first.file);
     setPickerOpen(false);
     setEditorOpen(true);
-    if (pickerSelected.length > 1) toast.info("The current editor opens one source clip at a time. You can add another overlay from inside the editor.");
+    if (chosen.length > 1) toast.info("The single-clip editor opens the first selected file. Use a multi-media template to join clips and photos.");
   };
   useEffect(() => () => pickerUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const [showAllTools, setShowAllTools] = useState(false);
-  const [category, setCategory] = useState("For You");
-  const [query, setQuery] = useState("");
   const [prompt, setPrompt] = useState("");
   const [projects, setProjects] = useState<StudioProject[]>([]);
   const [libraryTab, setLibraryTab] = useState("Projects");
@@ -110,17 +127,18 @@ function CutStudioHome() {
     setPrompt("");
     toast.success("Concept saved to your Library");
   };
-  const categories = ["For You", "Following", "AI", "Sports", "Lyrics", "Travel", "Selfie", "Meme"];
-  const filteredTemplates = STUDIO_TEMPLATES.filter((item) =>
-    (category === "For You" || category === "Following" || item.category === category) &&
-    (!query.trim() || (item.title + " " + item.author + " " + item.category).toLowerCase().includes(query.toLowerCase()))
-  );
   const navItems: Array<{ id: StudioTab; label: string; Icon: typeof Film }> = [
     { id: "edit", label: "Edit", Icon: Scissors }, { id: "templates", label: "Templates", Icon: Layers },
     { id: "ai", label: "AI Lab", Icon: Sparkles }, { id: "library", label: "Library", Icon: FolderOpen },
     { id: "me", label: "Me", Icon: UserRound },
   ];
-  const startFromTemplate = (title: string) => { toast.info(title + " selected. Import your clip in the editor."); openEditor(); };
+  const startFromTemplate = (template: CutStudioTemplate) => {
+    setActiveTemplate(template);
+    setPickerPurpose("template");
+    setPickerType(template.media === "photo" ? "photo" : "video");
+    setPickerSelected([]);
+    setPickerOpen(true);
+  };
   return (
     <>
       <main data-testid="nexora-cutstudio-home" className="relative mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:border-x sm:border-white/10">
@@ -145,12 +163,7 @@ function CutStudioHome() {
               <div className="grid grid-cols-4 gap-1.5">{STUDIO_TOOLS.slice(0, showAllTools ? STUDIO_TOOLS.length : 9).map(({Icon,name,tab:target}) => <button type="button" key={name} onClick={() => target === "editor" ? openEditor() : setTab(target as StudioTab)} className="flex min-h-[62px] flex-col items-center justify-center gap-1 rounded-lg border border-white/[.06] bg-white/[.035] px-1 py-1.5 text-center transition active:scale-95 hover:border-cyan-200/20 hover:bg-white/[.07]"><span className="grid h-7 w-7 place-items-center rounded-lg border border-white/10 bg-[#1a202c] text-cyan-100"><Icon size={14}/></span><span className="text-[9px] font-semibold leading-tight text-slate-200">{name}</span></button>)}</div>
             </section>
           </section>}
-          {tab === "templates" && <section className="px-4 pb-6 pt-4"><div className="mb-4"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Discover</p><h1 className="mt-1 text-2xl font-black">Templates</h1></div>
-            <div className="mb-3 flex gap-2 rounded-xl border border-white/10 bg-white/[.05] p-2"><Search size={16} className="mt-0.5 shrink-0 text-slate-400"/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search templates, AI, sports…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-500"/><button type="button" onClick={openEditor} className="rounded-lg bg-cyan-300 px-3 py-1.5 text-[10px] font-black text-slate-950">AutoCut</button></div>
-            <div className="mb-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={"shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold " + (category === item ? "border-cyan-200 bg-cyan-200 text-slate-950" : "border-white/10 bg-white/[.04] text-slate-300")}>{item}</button>)}</div>
-            <div className="grid grid-cols-2 gap-3">{filteredTemplates.map((item) => <button key={item.title} type="button" onClick={() => startFromTemplate(item.title)} className="overflow-hidden rounded-xl border border-white/10 bg-[#131722] text-left"><div className={"relative flex h-40 items-end bg-gradient-to-br " + item.color + " p-2"}><span className="rounded-full bg-black/50 px-2 py-1 text-[9px] font-bold">✂ {item.uses}</span>{item.ai && <span className="absolute right-2 top-2 rounded-full bg-violet-500 px-2 py-1 text-[8px] font-black">AI</span>}</div><div className="p-2.5"><b className="block truncate text-xs">{item.title}</b><span className="text-[10px] text-slate-500">{item.author}</span></div></button>)}</div>
-            {filteredTemplates.length === 0 && <p className="py-12 text-center text-xs text-slate-500">No templates match this search.</p>}
-          </section>}
+          {tab === "templates" && <CutStudioTemplateLibrary onUse={startFromTemplate} />}
           {tab === "ai" && <section className="bg-[radial-gradient(ellipse_at_50%_0%,rgba(34,211,238,.14),transparent_55%)] px-4 pb-6 pt-5"><div className="mb-5 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Creative intelligence</p><h1 className="mt-1 text-2xl font-black">AI Lab <span className="text-cyan-200">✦</span></h1></div><span className="rounded-full border border-white/10 bg-white/[.05] px-3 py-2 text-[10px] font-bold text-slate-300">AI tools</span></div>
             <div className="mb-4 flex gap-2 overflow-x-auto">{["Cinematic story","Viral recap","Product spotlight","Anime world"].map((label,index) => <button key={label} type="button" onClick={() => setPrompt("Create a " + label.toLowerCase() + " video with a strong opening hook, cinematic transitions and a memorable ending.")} className={"flex h-28 w-[96px] shrink-0 items-end rounded-xl bg-gradient-to-br " + ["from-indigo-950 to-fuchsia-600","from-slate-900 to-cyan-500","from-amber-950 to-orange-500","from-violet-950 to-pink-500"][index] + " p-2 text-left text-[10px] font-bold"}>{label}</button>)}</div>
             <button type="button" onClick={openEditor} className="mb-2 flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[.05] p-3 text-left"><span className="grid h-9 w-9 place-items-center rounded-lg bg-cyan-200/10 text-cyan-200"><ImagePlus size={18}/></span><span><b className="block text-xs">Quick media edit</b><small className="text-[10px] text-slate-500">Open the existing CutStudio editor</small></span><ChevronRight className="ml-auto" size={15}/></button>
@@ -202,6 +215,7 @@ function CutStudioHome() {
           <button type="button" disabled={!pickerSelected.length} onClick={confirmPicker} className="shrink-0 rounded-lg bg-cyan-300 px-5 py-2.5 text-xs font-black text-black disabled:opacity-40">Add ({pickerSelected.length})</button>
         </div>
       </div>}
+      {templateComposerOpen && activeTemplate && <CutStudioTemplateComposer template={activeTemplate} files={templateFiles} onExit={() => setTemplateComposerOpen(false)} />}
       {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed}/></div>}
     </>
   );
