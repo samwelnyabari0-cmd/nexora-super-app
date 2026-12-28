@@ -330,7 +330,7 @@ function Create() {
         setFocalX(50);
         setFocalY(50);
         setZoom(1);
-        if (type.startsWith("video/") && contentType !== "collab") setContentType(classification.contentType);
+        if (type.startsWith("video/") && contentType === "post") setContentType(classification.contentType);
       },
     });
   };
@@ -646,6 +646,8 @@ const previewFilter =
         setContentType(mode);
         setMediaClassification({ contentType: mode === "reel" ? "reel" : "post", aspectRatio: null, durationSeconds: null });
       }}
+      onFilterChange={setFilter}
+      onRatioChange={(ratio) => changeFrameRatio(ratio === "reel" ? "9:16" : ratio === "portrait" ? "4:5" : "1:1")}
       onFiles={handleInstagramFlowFiles}
       onPublish={() => publishFormRef.current?.requestSubmit()}
       onSaveDraft={() => saveDraftButtonRef.current?.click()}
