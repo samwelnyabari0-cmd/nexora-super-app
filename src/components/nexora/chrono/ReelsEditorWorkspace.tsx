@@ -1656,11 +1656,7 @@ export default function ReelsEditorWorkspace() {
     setSubjectTrackingProgress(0);
     setAiStage("Preparing on-device subject detector…");
     video.pause();
-    let pendingReject: ((error: Error) => void) | null = null;
-    let cancelled = false;
-    let trackingSucceeded = false;
     const requestFrame = (bitmap: ImageBitmap, id: number) => new Promise<Array<{ box: { xmin: number; ymin: number; xmax: number; ymax: number }; label: string; score: number }>>((resolve, reject) => {
-      pendingReject = reject;
       subjectTrackingRejectRef.current = reject;
       worker.onmessage = (event: MessageEvent<{ type: "progress" | "result" | "error"; id?: number; value?: number; label?: string; detections?: Array<{ box: { xmin: number; ymin: number; xmax: number; ymax: number }; label: string; score: number }>; message?: string }>) => {
         if (event.data.type === "progress") {
@@ -1669,14 +1665,12 @@ export default function ReelsEditorWorkspace() {
           return;
         }
         if (event.data.id !== id) return;
-        pendingReject = null;
         subjectTrackingRejectRef.current = null;
         worker.onmessage = null;
         if (event.data.type === "error") reject(new Error(event.data.message || "Subject detection failed."));
         else resolve(event.data.detections ?? []);
       };
       worker.onerror = () => {
-        pendingReject = null;
         subjectTrackingRejectRef.current = null;
         reject(new Error("The on-device subject model could not run in this browser."));
       };
@@ -1688,7 +1682,7 @@ export default function ReelsEditorWorkspace() {
       let previousCenter: { x: number; y: number } | undefined;
       let previousLabel: string | undefined;
       for (let index = 0; index < sampleTimes.length; index += 1) {
-        if (cancelled || subjectTrackingWorkerRef.current !== worker) throw new DOMException("AI subject tracking cancelled.", "AbortError");
+        if (subjectTrackingWorkerRef.current !== worker) throw new DOMException("AI subject tracking cancelled.", "AbortError");
         const time = sampleTimes[index];
         video.currentTime = time;
         await waitForSeek(video, time);
@@ -1732,7 +1726,6 @@ export default function ReelsEditorWorkspace() {
       setReadyExport(null);
       setSubjectTrackingProgress(100);
       setAiStage("Subject tracking complete");
-      trackingSucceeded = true;
       setMessage("AI tracked the subject across " + (compact.length - 2 > 0 ? compact.length - 2 : compact.length) + " sampled moments. Smooth crop keyframes are ready for preview and export.");
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
@@ -1743,8 +1736,6 @@ export default function ReelsEditorWorkspace() {
         setMessage(message + " Your previous crop path was preserved.");
       }
     } finally {
-      cancelled = true;
-      pendingReject = null;
       subjectTrackingRejectRef.current = null;
       if (subjectTrackingWorkerRef.current === worker) subjectTrackingWorkerRef.current = null;
       worker.terminate();
@@ -1753,7 +1744,7 @@ export default function ReelsEditorWorkspace() {
       const restoreTime = Math.max(0, Math.min(getReelsFinalFrameTime(0, duration, 30), originalTime));
       video.currentTime = restoreTime;
       await waitForSeek(video, restoreTime);
-      if (wasPlaying && trackingSucceeded) void video.play().catch(() => undefined);
+      if (wasPlaying) void video.play().catch(() => undefined);
       setSubjectTrackingBusy(false);
     }
   };
