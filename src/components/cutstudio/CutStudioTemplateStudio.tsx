@@ -151,8 +151,8 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
         try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
         const startedAt=source.currentTime;
         await new Promise<void>((resolve,reject)=>{
-          let raf=0;let settled=false;
-          const finish=(error?:Error)=>{if(settled)return;settled=true;cancelAnimationFrame(raf);source.pause();if(error)reject(error);else resolve()};
+          let raf=0;let settled=false;let watchdog=0;
+          const finish=(error?:Error)=>{if(settled)return;settled=true;window.clearTimeout(watchdog);cancelAnimationFrame(raf);source.pause();if(error)reject(error);else resolve()};
           const draw=()=>{
             if(cancelledRef.current){finish();return}
             const elapsed=Math.max(0,source.currentTime-startedAt);
@@ -162,7 +162,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
             raf=requestAnimationFrame(draw);
           };
           raf=requestAnimationFrame(draw);
-          window.setTimeout(()=>{if(!settled&&!source.ended&&source.currentTime-startedAt<clipLength-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength*3000+10000));
+          watchdog=window.setTimeout(()=>{if(!settled&&!source.ended&&source.currentTime-startedAt<clipLength-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength*3000+10000));
         });
       }else await animate(template.clipSeconds,p=>cover(source,1+.075*p));
       if(i<sources.length-1){
