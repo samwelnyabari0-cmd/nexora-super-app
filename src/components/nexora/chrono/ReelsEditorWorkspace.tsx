@@ -264,7 +264,7 @@ export default function ReelsEditorWorkspace() {
   const [aiBusy, setAiBusy] = useState(false);
   const [aiStage, setAiStage] = useState("");
   const [aiProgress, setAiProgress] = useState(0);
-  const [aiConsentAction, setAiConsentAction] = useState<"captions" | "translate" | null>(null);
+  const [aiConsentAction, setAiConsentAction] = useState<"captions" | "translate" | "edit" | null>(null);
   const [aiConsentChecked, setAiConsentChecked] = useState(false);
   const [aiLanguage, setAiLanguage] = useState("Swahili");
 
@@ -1074,9 +1074,9 @@ export default function ReelsEditorWorkspace() {
   };
 
 
-  const requestCloudAi = (action: "captions" | "translate") => {
+  const requestCloudAi = (action: "captions" | "translate" | "edit") => {
     if (aiBusy) return;
-    if (action === "captions" && !duration) { setMessage("Import a video before generating captions."); return; }
+    if ((action === "captions" || action === "edit") && !duration) { setMessage("Import a video before running this AI tool."); return; }
     if (action === "translate" && !caption.trim()) { setMessage("Add or generate a caption before translating it."); return; }
     setAiConsentAction(action);
     setAiConsentChecked(false);
@@ -1116,6 +1116,44 @@ export default function ReelsEditorWorkspace() {
     }
   };
 
+  const runAiEditPlan = async (signal: AbortSignal) => {
+    const metadata = {
+      clips: timelineClips.map((clip) => ({ name: clip.name.slice(0, 100), durationSeconds: Number((clip.end - clip.start).toFixed(2)) })),
+      totalDurationSeconds: Number(duration.toFixed(2)),
+      aspectRatio: ratio,
+      audioLayerCount: audioTracks.length,
+      hasCaption: Boolean(caption.trim()),
+    };
+    setAiStage("Building an edit plan from project metadata…");
+    setAiProgress(28);
+    const result = await aiTask({ data: { task: "edit", text: JSON.stringify(metadata) }, signal });
+    if (signal.aborted) throw new DOMException("AI processing cancelled.", "AbortError");
+    if (result.error) throw new Error(result.error);
+    const jsonText = result.text.match(/\{[\s\S]*\}/)?.[0];
+    if (!jsonText) throw new Error("The AI editor returned an invalid plan.");
+    const plan = JSON.parse(jsonText) as { effect?: string; brightness?: number; contrast?: number; saturation?: number; scale?: number; rotation?: number; motion?: string; caption?: string; rationale?: string };
+    const effectMap: Record<string, ReelsEffectPreset> = { none: "none", mono: "mono", sepia: "warm", blur: "cinematic", vivid: "vivid" };
+    if (plan.effect && effectMap[plan.effect]) setEffectPreset(effectMap[plan.effect]);
+    if (typeof plan.brightness === "number") setBrightness(Math.round(Math.max(0.7, Math.min(1.3, plan.brightness)) * 100));
+    if (typeof plan.contrast === "number") setContrast(Math.round(Math.max(0.7, Math.min(1.4, plan.contrast)) * 100));
+    if (typeof plan.saturation === "number") setSaturation(Math.round(Math.max(0.6, Math.min(1.5, plan.saturation)) * 100));
+    if (typeof plan.scale === "number") setMotionScale(Math.round(Math.max(0.9, Math.min(1.35, plan.scale)) * 100));
+    if (typeof plan.rotation === "number") setMotionRotation(Math.round(Math.max(-8, Math.min(8, plan.rotation))));
+    if (plan.motion === "zoom-in" || plan.motion === "zoom-out" || plan.motion === "rotate") {
+      const baseScale = typeof plan.scale === "number" ? Math.max(90, Math.min(135, plan.scale * 100)) : 100;
+      const finalScale = plan.motion === "zoom-out" ? Math.min(135, baseScale + 8) : plan.motion === "zoom-in" ? Math.max(90, baseScale - 8) : baseScale;
+      setMotionKeyframes([
+        { time: start, scale: plan.motion === "zoom-out" ? finalScale : 100, x: 0, y: 0, rotation: 0, opacity: 100 },
+        { time: Math.max(start + 0.1, end || duration), scale: plan.motion === "zoom-out" ? 100 : finalScale, x: 0, y: -2, rotation: plan.motion === "rotate" ? Math.max(-8, Math.min(8, plan.rotation ?? 2)) : 0, opacity: 100 },
+      ]);
+    }
+    if (typeof plan.caption === "string" && plan.caption.trim()) setCaption(plan.caption.trim().slice(0, 180));
+    setAiPlan("AI EDIT PLAN · " + (plan.rationale || "Recommended settings applied from project metadata.") + "\nNo media frames or audio were sent for this edit plan.");
+    setReadyExport(null);
+    setAiProgress(100);
+    setMessage("AI edit plan applied. Review the look and motion before export.");
+  };
+
   const runTranslation = async (signal: AbortSignal) => {
     if (!caption.trim()) throw new Error("Add or generate a caption before translating it.");
     setAiStage("Translating caption into " + aiLanguage + "…");
@@ -1142,7 +1180,8 @@ export default function ReelsEditorWorkspace() {
     setAiStage(action === "captions" ? "Preparing audio…" : "Preparing translation…");
     try {
       if (action === "captions") await runAutoCaptions(controller.signal);
-      else await runTranslation(controller.signal);
+      else if (action === "translate") await runTranslation(controller.signal);
+      else await runAiEditPlan(controller.signal);
     } catch (error) {
       if (controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
         setAiStage("Cancelled");
@@ -1708,6 +1747,7 @@ export default function ReelsEditorWorkspace() {
           </div>
           <div className="flex flex-wrap gap-1">
             <button onClick={runSmartDirector} disabled={!duration || aiBusy} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-bold text-slate-950 disabled:opacity-40">Local analyze</button>
+            <button onClick={() => requestCloudAi("edit")} disabled={!duration || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-2 py-1 text-[8px] font-bold text-cyan-100 disabled:opacity-40">AI edit plan</button>
             <button onClick={() => applyKit(aiRecommendedKit)} disabled={!aiPlan || !duration || aiBusy} className="rounded-md border border-cyan-300/30 px-2 py-1 text-[8px] font-bold text-cyan-100 disabled:opacity-40">Apply look · {aiRecommendedKit}</button>
             <select aria-label="Translation language" value={aiLanguage} onChange={(event) => setAiLanguage(event.target.value)} disabled={aiBusy} className="min-w-0 rounded-md border border-white/10 bg-[#080a12] px-1.5 py-1 text-[8px] text-white/80">
               {["Swahili", "English", "French", "Arabic", "Spanish", "German", "Portuguese", "Hindi"].map((language) => <option key={language} value={language}>{language}</option>)}
@@ -1716,18 +1756,18 @@ export default function ReelsEditorWorkspace() {
           <div className="grid grid-cols-3 gap-1">
             <button onClick={() => setMessage("Subject cutout needs a dedicated segmentation model; no fake cutout is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Subject cutout</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
             <button onClick={() => requestCloudAi("captions")} disabled={!duration || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Auto captions</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
-            <button onClick={toggleVoiceEnhance} disabled={aiBusy} className={"rounded-md border px-1 py-1 text-center disabled:opacity-40 " + (voiceEnhanced ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 bg-white/[0.03]")}><div className="text-[8px] font-semibold leading-tight text-white/75">Voice enhance</div><div className="text-[6px] leading-tight text-emerald-200/80">{voiceEnhanced ? "Local DSP · ON" : "Local DSP"}</div></button>
+            <button onClick={toggleVoiceEnhance} disabled={aiBusy} className={"rounded-md border px-1 py-1 text-center disabled:opacity-40 " + (voiceEnhanced ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 bg-white/[0.03]")}><div className="text-[8px] font-semibold leading-tight text-white/75">Voice enhance</div><div className="text-[6px] leading-tight text-emerald-200/80">{voiceEnhanced ? "Layer DSP · ON" : "Layer DSP"}</div></button>
             <button onClick={() => setMessage("Green screen removal needs a dedicated segmentation model; no destructive key is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Green screen</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
             <button onClick={applyPhotoMotion} disabled={!duration || aiBusy} className="rounded-md border border-violet-300/30 bg-violet-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-violet-100">Photo motion</div><div className="text-[6px] leading-tight text-violet-100/70">Ken Burns · local</div></button>
             <button onClick={() => requestCloudAi("translate")} disabled={!caption.trim() || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Dual-language</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
           </div>
           {aiBusy ? <div className="flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1"><div className="min-w-0 flex-1"><div className="flex justify-between gap-2 text-[7px] text-cyan-100"><span className="truncate">{aiStage}</span><span className="tabular-nums">{Math.round(aiProgress)}%</span></div><div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-[width]" style={{ width: aiProgress + "%" }} /></div></div><button onClick={cancelCloudAi} className="rounded-md border border-rose-300/30 px-2 py-1 text-[8px] font-bold text-rose-200">Cancel</button></div> : null}
-          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">Cloud captions and translation use Groq after one-time consent. Voice cleanup and motion remain on-device. Segmentation tools are not enabled until their model is installed.</p>}
+          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Edit plans send metadata, not media. Voice cleanup and motion remain on-device; segmentation models are still pending.</p>}
           {aiConsentAction && <div className="absolute inset-0 z-30 grid place-items-center rounded-lg bg-[#05070d]/95 p-2 backdrop-blur-xl">
             <div role="dialog" aria-modal="true" aria-labelledby="nexora-ai-consent-title" className="w-full rounded-lg border border-cyan-300/25 bg-[#101522] p-2 shadow-2xl">
               <div id="nexora-ai-consent-title" className="text-[10px] font-bold text-cyan-100">Allow cloud AI processing?</div>
-              <p className="mt-1 text-[8px] leading-tight text-white/65">{aiConsentAction === "captions" ? "NEXORA will extract only the video's audio on this device and send that audio to Groq to generate a transcript. The video frames are not uploaded." : "NEXORA will send the caption text shown in this editor to Groq for translation into " + aiLanguage + ". No media file is uploaded for translation."} This request is sent only after you approve it.</p>
-              <label className="mt-2 flex items-start gap-1.5 text-[8px] leading-tight text-white/80"><input type="checkbox" checked={aiConsentChecked} onChange={(event) => setAiConsentChecked(event.target.checked)} className="mt-0.5 accent-cyan-300" /> I consent to send {aiConsentAction === "captions" ? "the extracted audio" : "this caption text"} to Groq for this request.</label>
+              <p className="mt-1 text-[8px] leading-tight text-white/65">{aiConsentAction === "captions" ? "NEXORA will extract only the video's audio on this device and send that audio to Groq to generate a transcript. The video frames are not uploaded." : aiConsentAction === "translate" ? "NEXORA will send the caption text shown in this editor to Groq for translation into " + aiLanguage + ". No media file is uploaded for translation." : "NEXORA will send only clip names, durations, aspect ratio and audio-layer count to Groq for an edit recommendation. No media frames or audio are uploaded."} This request is sent only after you approve it.</p>
+              <label className="mt-2 flex items-start gap-1.5 text-[8px] leading-tight text-white/80"><input type="checkbox" checked={aiConsentChecked} onChange={(event) => setAiConsentChecked(event.target.checked)} className="mt-0.5 accent-cyan-300" /> I consent to send {aiConsentAction === "captions" ? "the extracted audio" : aiConsentAction === "translate" ? "this caption text" : "project metadata only"} to Groq for this request.</label>
               <div className="mt-2 flex justify-end gap-1.5"><button onClick={() => { setAiConsentAction(null); setAiConsentChecked(false); }} className="rounded-md border border-white/15 px-2 py-1 text-[8px] text-white/70">Not now</button><button onClick={() => void confirmCloudAiConsent()} disabled={!aiConsentChecked} className="rounded-md bg-cyan-300 px-2 py-1 text-[8px] font-bold text-slate-950 disabled:opacity-40">Continue</button></div>
             </div>
           </div>}
