@@ -679,14 +679,32 @@ export default function ReelsEditorWorkspace() {
         const keyBlue = Number.parseInt(greenScreenKeyColor.slice(5, 7), 16);
         const tolerance = Math.max(0, greenScreenThreshold);
         const inverseSoftness = 1 / softness;
+        const keyMean = (keyRed + keyGreen + keyBlue) / 3;
+        const keyChromaRed = keyRed - keyMean;
+        const keyChromaGreen = keyGreen - keyMean;
+        const keyChromaBlue = keyBlue - keyMean;
         for (let pixel = 0; pixel < pixels.length; pixel += 4) {
-          if (pixels[pixel + 3] === 0) continue;
-          const redDelta = pixels[pixel] - keyRed;
-          const greenDelta = pixels[pixel + 1] - keyGreen;
-          const blueDelta = pixels[pixel + 2] - keyBlue;
+          const sourceAlpha = pixels[pixel + 3];
+          if (sourceAlpha === 0) continue;
+          const red = pixels[pixel];
+          const green = pixels[pixel + 1];
+          const blue = pixels[pixel + 2];
+          const redDelta = red - keyRed;
+          const greenDelta = green - keyGreen;
+          const blueDelta = blue - keyBlue;
           const colorDistance = Math.hypot(redDelta, greenDelta, blueDelta);
           const alpha = Math.max(0, Math.min(1, (colorDistance - tolerance) * inverseSoftness));
-          pixels[pixel + 3] = Math.round(pixels[pixel + 3] * alpha);
+          pixels[pixel + 3] = Math.round(sourceAlpha * alpha);
+
+          // Reduce key-colour spill only on semi-transparent edge pixels.
+          // This keeps the subject's opaque colours intact while making keyed edges
+          // look less green/blue against a replacement background.
+          if (alpha > 0 && alpha < 1) {
+            const spill = (1 - alpha) * 0.65;
+            pixels[pixel] = Math.max(0, Math.min(255, Math.round(red - keyChromaRed * spill)));
+            pixels[pixel + 1] = Math.max(0, Math.min(255, Math.round(green - keyChromaGreen * spill)));
+            pixels[pixel + 2] = Math.max(0, Math.min(255, Math.round(blue - keyChromaBlue * spill)));
+          }
         }
         context.putImageData(frame, 0, 0);
       }
