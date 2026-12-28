@@ -104,6 +104,9 @@ describe("Reels editor media helpers", () => {
     expect(getReelsCropAt(2, keys, { x: 50, y: 50, zoom: 100 })).toEqual({
       x: 65, y: 35, zoom: 150,
     });
+    expect(getReelsCropAt(1, keys, { x: 50, y: 50, zoom: 100 })).toMatchObject({
+      x: 54.6875, y: 45.3125, zoom: 115.625,
+    });
     expect(getReelsCropAt(0, [], { x: 140, y: -10, zoom: 350 })).toEqual({
       x: 100, y: 0, zoom: 300,
     });
