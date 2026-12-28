@@ -282,6 +282,7 @@ export default function ReelsEditorWorkspace() {
   const [aiLanguage, setAiLanguage] = useState("Swahili");
   const [portraitCutoutBusy, setPortraitCutoutBusy] = useState(false);
   const [greenScreenEnabled, setGreenScreenEnabled] = useState(false);
+  const [greenScreenKeyColor, setGreenScreenKeyColor] = useState("#00ff00");
   const [greenScreenThreshold, setGreenScreenThreshold] = useState(48);
   const [greenScreenSoftness, setGreenScreenSoftness] = useState(36);
   const cutoutRunRef = useRef(0);
@@ -676,10 +677,11 @@ export default function ReelsEditorWorkspace() {
           const red = pixels[pixel];
           const green = pixels[pixel + 1];
           const blue = pixels[pixel + 2];
-          const dominance = green - Math.max(red, blue);
-          const chroma = green - (red + blue) * 0.5;
-          const keyStrength = Math.max(dominance, chroma * 0.72);
-          const alpha = Math.max(0, Math.min(1, (greenScreenThreshold + softness - keyStrength) / softness));
+          const keyRed = Number.parseInt(greenScreenKeyColor.slice(1, 3), 16);
+          const keyGreen = Number.parseInt(greenScreenKeyColor.slice(3, 5), 16);
+          const keyBlue = Number.parseInt(greenScreenKeyColor.slice(5, 7), 16);
+          const colorDistance = Math.sqrt((red - keyRed) ** 2 + (green - keyGreen) ** 2 + (blue - keyBlue) ** 2);
+          const alpha = Math.max(0, Math.min(1, (colorDistance - greenScreenThreshold) / softness));
           pixels[pixel + 3] = Math.round(pixels[pixel + 3] * alpha);
         }
         context.putImageData(frame, 0, 0);
@@ -742,6 +744,7 @@ export default function ReelsEditorWorkspace() {
       vignette,
       fade,
       greenScreenEnabled,
+      greenScreenKeyColor,
       greenScreenThreshold,
       greenScreenSoftness,
     ],
@@ -1104,6 +1107,7 @@ export default function ReelsEditorWorkspace() {
         version: 2, fileName, start, end, ratio, speed, caption, captionPos, fontSize, captionColor, bold,
         muted, volume, effectPreset, brightness, contrast, saturation, blur, transition, transitionDuration,
         motionScale, motionX, motionY, motionRotation, motionOpacity, motionKeyframes, vignette, fade,
+        greenScreenEnabled, greenScreenKeyColor, greenScreenThreshold, greenScreenSoftness,
         savedAt: new Date().toISOString(),
       }));
       setMessage("Edit settings saved on this device. Re-import the source video to resume.");
@@ -1857,18 +1861,21 @@ export default function ReelsEditorWorkspace() {
           </div>
           {greenScreenEnabled && (
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-md border border-emerald-300/20 bg-emerald-300/[0.05] p-2">
-              <label className="grid gap-1 text-[8px] text-emerald-100/80">Key tolerance · {greenScreenThreshold}
+              <label className="col-span-2 flex items-center justify-between gap-2 text-[8px] text-emerald-100/80">Key colour
+                <span className="flex items-center gap-2"><span className="text-white/45">{greenScreenKeyColor.toUpperCase()}</span><input aria-label="Green screen key colour" type="color" value={greenScreenKeyColor} onChange={(event) => { setGreenScreenKeyColor(event.target.value); setReadyExport(null); }} className="h-7 w-10 cursor-pointer rounded border border-white/15 bg-transparent p-0.5" /></span>
+              </label>
+              <label className="grid gap-1 text-[8px] text-emerald-100/80">Colour tolerance · {greenScreenThreshold}
                 <input type="range" min="10" max="120" value={greenScreenThreshold} onChange={(event) => { setGreenScreenThreshold(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-emerald-300" />
               </label>
               <label className="grid gap-1 text-[8px] text-emerald-100/80">Edge softness · {greenScreenSoftness}
                 <input type="range" min="1" max="100" value={greenScreenSoftness} onChange={(event) => { setGreenScreenSoftness(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-emerald-300" />
               </label>
-              <p className="col-span-2 text-[7px] leading-tight text-white/45">Local chroma key works best with evenly lit green backdrops. Transparent output is preserved in supported exports.</p>
+              <p className="col-span-2 text-[7px] leading-tight text-white/45">Choose the backdrop colour with the picker. Lower tolerance preserves more similar shades; higher softness creates a gentler edge. Keying runs locally.</p>
             </div>
           )}
           {portraitCutoutBusy && <div className="flex items-center justify-between rounded-md border border-violet-300/20 bg-violet-300/[0.06] px-2 py-1 text-[8px] text-violet-100"><span className="truncate">First run downloads the portrait model; inference stays on this device.</span><button onClick={cancelPortraitCutout} className="shrink-0 rounded border border-white/20 px-2 py-1">Discard result</button></div>}
           {aiBusy ? <div className="flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1"><div className="min-w-0 flex-1"><div className="flex justify-between gap-2 text-[7px] text-cyan-100"><span className="truncate">{aiStage}</span><span className="tabular-nums">{Math.round(aiProgress)}%</span></div><div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-[width]" style={{ width: aiProgress + "%" }} /></div></div><button onClick={cancelCloudAi} className="rounded-md border border-rose-300/30 px-2 py-1 text-[8px] font-bold text-rose-200">Cancel</button></div> : null}
-          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Edit plans send metadata, not media. Voice cleanup and motion remain on-device; segmentation models are still pending.</p>}
+          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Edit plans send metadata, not media. Portrait cutout and colour keying run locally; full-motion AI segmentation is still pending.</p>}
           {aiConsentAction && <div className="absolute inset-0 z-30 grid place-items-center rounded-lg bg-[#05070d]/95 p-2 backdrop-blur-xl">
             <div role="dialog" aria-modal="true" aria-labelledby="nexora-ai-consent-title" className="w-full rounded-lg border border-cyan-300/25 bg-[#101522] p-2 shadow-2xl">
               <div id="nexora-ai-consent-title" className="text-[10px] font-bold text-cyan-100">Allow cloud AI processing?</div>
