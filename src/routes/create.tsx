@@ -5,9 +5,9 @@ import { triggerCreatorPublish } from "@/components/nexora/creator-studio/trigge
 import { CreatorPublishProgress } from "@/components/nexora/creator-studio/CreatorPublishProgress";
 import { CreatorMediaCarouselEditor } from "@/components/nexora/creator-studio/CreatorMediaCarouselEditor";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Upload, Save, Trash2, Image, FileText, ShieldCheck, Sparkles } from "lucide-react";
+import { Upload, Save, Trash2, Image, FileText, ShieldCheck, Sparkles, Film } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { useApp } from "@/features/core/store";
@@ -615,7 +615,12 @@ const previewFilter =
       />
       <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <div className="space-y-6">
-      <PageHeader title="Creator Studio Plus" subtitle={user ? "Publish to your account" : "Sign in to publish"} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader title="Creator Studio Plus" subtitle={user ? "Publish to your account" : "Sign in to publish"} />
+        <Link to="/chrono" className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-cyan-300/25 bg-cyan-300/[.08] px-3 py-2 text-[11px] font-extrabold text-cyan-100 transition hover:border-cyan-200/50 hover:bg-cyan-300/[.14]">
+          <Film className="h-4 w-4" /> Open CHRONO
+        </Link>
+      </div>
       <ContentTypePicker
         value={contentType}
         onSelect={(t) => (t === "live" ? void nav({ to: "/live" }) : setContentType(t))}

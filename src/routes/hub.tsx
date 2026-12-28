@@ -120,7 +120,7 @@ function HubPage() {
   const filteredServices = allServices.filter((item) =>
     (!query || `${item.label} ${item.description}`.toLowerCase().includes(query)) &&
     (activeCategory === "All" ||
-      (activeCategory === "Create & Discover" && ["/create", "/edits", "/reels", "/videos", "/watch", "/explore", "/live"].includes(item.to)) ||
+      (activeCategory === "Create & Discover" && ["/create", "/editor", "/reels", "/videos", "/watch", "/explore", "/live"].includes(item.to)) ||
       (activeCategory === "Connect" && ["/messages", "/calls", "/clubs", "/maps"].includes(item.to)) ||
       (activeCategory === "Workspace" && ["/ai", "/wallet", "/learn", "/dashboard", "/saved", "/platform", "/settings", "/notifications", "/help"].includes(item.to)))
   );
