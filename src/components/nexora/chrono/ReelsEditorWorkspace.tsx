@@ -1813,7 +1813,7 @@ export default function ReelsEditorWorkspace() {
             <button onClick={() => seek(start)} disabled={!duration || exporting} className="rounded-md bg-white/5 px-1.5 py-1 text-[9px] text-white/75 disabled:opacity-30">Reset</button>
           </div>
         </div>
-        <div hidden={activeTab !== "adjust"} tabIndex={0} aria-label="Adjustment controls" className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
+        <div hidden={activeTab !== "adjust"} tabIndex={0} aria-label="Adjustment controls" className="flex w-full min-w-0 min-h-0 flex-1 snap-x snap-mandatory flex-nowrap items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
         <div className="mt-1 flex w-[min(86vw,340px)] shrink-0 snap-start flex-col gap-1 rounded-lg border border-white/10 bg-black/20 p-2">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1 text-[10px] font-bold tracking-wide text-cyan-100">
@@ -2039,7 +2039,7 @@ export default function ReelsEditorWorkspace() {
         </div>
 
         </div>
-        <div hidden={activeTab !== "caption"} tabIndex={0} aria-label="Caption controls" className="flex min-h-0 flex-1 snap-x snap-mandatory items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-y-contain [touch-action:pan-y] [scrollbar-width:thin]">
+        <div hidden={activeTab !== "caption"} tabIndex={0} aria-label="Caption controls" className="flex w-full min-w-0 min-h-0 flex-1 snap-x snap-mandatory flex-nowrap items-stretch gap-2 overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [scrollbar-width:thin] [-webkit-overflow-scrolling:touch]">
         <div className="flex w-[min(66vw,250px)] shrink-0 snap-start flex-col justify-center gap-1 rounded-lg border border-white/10 bg-black/20 p-1.5">
           <input
             value={caption}
