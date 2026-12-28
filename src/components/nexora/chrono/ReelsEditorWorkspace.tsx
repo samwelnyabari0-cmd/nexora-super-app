@@ -1854,13 +1854,13 @@ export default function ReelsEditorWorkspace() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               <label className="grid gap-0.5 text-[8px] text-white/55">Horizontal · {Math.round(previewCrop.x)}%
-                <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={cropX} onChange={(event) => { setCropX(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" />
+                <input aria-label="Crop horizontal position" type="range" min="0" max="100" value={previewCrop.x} onChange={(event) => { const value = Number(event.target.value); if (cropKeyframes.length) setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: value, y: previewCrop.y, zoom: previewCrop.zoom }].sort((a, b) => a.time - b.time)); else setCropX(value); setReadyExport(null); }} className="w-full accent-cyan-300" />
               </label>
               <label className="grid gap-0.5 text-[8px] text-white/55">Vertical · {Math.round(previewCrop.y)}%
-                <input aria-label="Crop vertical position" type="range" min="0" max="100" value={cropY} onChange={(event) => { setCropY(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" />
+                <input aria-label="Crop vertical position" type="range" min="0" max="100" value={previewCrop.y} onChange={(event) => { const value = Number(event.target.value); if (cropKeyframes.length) setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: previewCrop.x, y: value, zoom: previewCrop.zoom }].sort((a, b) => a.time - b.time)); else setCropY(value); setReadyExport(null); }} className="w-full accent-cyan-300" />
               </label>
               <label className="grid gap-0.5 text-[8px] text-white/55">Zoom · {Math.round(previewCrop.zoom)}%
-                <input aria-label="Crop zoom" type="range" min="100" max="250" value={cropZoom} onChange={(event) => { setCropZoom(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-cyan-300" />
+                <input aria-label="Crop zoom" type="range" min="100" max="250" value={previewCrop.zoom} onChange={(event) => { const value = Number(event.target.value); if (cropKeyframes.length) setCropKeyframes((items) => [...items.filter((item) => Math.abs(item.time - playhead) > 0.04), { time: playhead, x: previewCrop.x, y: previewCrop.y, zoom: value }].sort((a, b) => a.time - b.time)); else setCropZoom(value); setReadyExport(null); }} className="w-full accent-cyan-300" />
               </label>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
