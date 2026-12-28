@@ -213,4 +213,24 @@ describe("advanced Chrono effects", () => {
     expect(getChronoMaskImage({ shape: "circle", inverted: true, feather: 20 })).toContain("data:image/svg+xml");
     expect(getChronoMaskImage({ shape: "diamond", inverted: false, feather: 0 })).toContain("polygon");
   });
+
+  it("keeps CSS preview and SVG mask polygons on the canvas renderer's normalized vertices", async () => {
+    const { getChronoMaskClipPath, getChronoMaskImage } = await import("./chrono-render");
+    const shapes = [
+      ["diamond", "50,2 98,50 50,98 2,50", "50% 2%,98% 50%,50% 98%,2% 50%"],
+      ["triangle", "50,2 98,98 2,98", "50% 2%,98% 98%,2% 98%"],
+      ["hexagon", "25,2 75,2 98,50 75,98 25,98 2,50", "25% 2%,75% 2%,98% 50%,75% 98%,25% 98%,2% 50%"],
+      ["pentagon", "50,2 98,38 80,98 20,98 2,38", "50% 2%,98% 38%,80% 98%,20% 98%,2% 38%"],
+      ["star", "50,2 61,35 98,35 68,57 79,98 50,73 21,98 32,57 2,35 39,35", "50% 2%,61% 35%,98% 35%,68% 57%,79% 98%,50% 73%,21% 98%,32% 57%,2% 35%,39% 35%"],
+      ["heart", "50,94 8,54 2,38 6,18 22,8 38,14 50,31 62,14 78,8 94,18 98,38 92,54", "50% 94%,8% 54%,2% 38%,6% 18%,22% 8%,38% 14%,50% 31%,62% 14%,78% 8%,94% 18%,98% 38%,92% 54%"],
+    ] as const;
+
+    for (const [shape, svgPoints, cssPoints] of shapes) {
+      const clipPath = getChronoMaskClipPath({ shape });
+      expect(clipPath).toBe("polygon(" + cssPoints + ")");
+      const maskImage = getChronoMaskImage({ shape, feather: 0 });
+      const encodedSvg = maskImage?.split("data:image/svg+xml,")[1]?.split('"')[0] ?? "";
+      expect(decodeURIComponent(encodedSvg)).toContain('<polygon points="' + svgPoints + '"/>');
+    }
+  });
 });
