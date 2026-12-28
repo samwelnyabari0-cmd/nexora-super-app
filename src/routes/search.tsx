@@ -87,9 +87,11 @@ function SearchPage() {
           : <div className="grid grid-cols-3 auto-rows-[116px] gap-1 sm:auto-rows-[160px] sm:gap-1.5">
             {media.map((item, index) => {
               const isReel = item.content_type === "reel";
-              const preview = item.thumbnailSrc || (item.media_type?.startsWith("video/") ? "" : item.mediaSrc);
+              const validThumbnail = item.thumbnailSrc && !/\\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(item.thumbnailSrc)
+                ? item.thumbnailSrc : undefined;
+              const preview = validThumbnail || (item.media_type?.startsWith("video/") ? "" : item.mediaSrc);
               const tall = index % 7 === 1 || isReel;
-              return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`} onPointerDown={() => { if (shouldSkipBackgroundMediaPrefetch()) return; const loader = isReel ? loadReelUrl : loadVideoUrl; if (item.mediaSrc) preloadNexoraMedia([item]); else void loader(item).then((mediaSrc) => { if (mediaSrc) preloadNexoraMedia([{ ...item, mediaSrc }]); }); }}>
+              return <Link key={item.id} to={isReel ? "/reels" : "/videos"} search={{ post: item.id } as any} className={`group relative min-h-0 overflow-hidden rounded-md border border-white/[0.07] bg-[#171827] ${tall ? "row-span-2" : ""}`} aria-label={`Open ${isReel ? "Reel" : "video"}: ${item.caption || "NEXORA media"}`} onPointerDown={() => { if (shouldSkipBackgroundMediaPrefetch()) return; }}>
                 <NexoraMediaThumbnail src={preview || undefined} cacheKey={`media-poster:${stableMediaCacheKey(preview || item.id)}`} alt={item.caption || "NEXORA video"} fallbackLabel={item.caption || "NEXORA video"} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
                 <span className="absolute right-1.5 top-1.5 rounded-md bg-black/60 p-1 text-white">{isReel ? <Film className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}</span>
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2 pb-1.5 pt-7 text-[9px] font-semibold text-white"><span className="block line-clamp-2">{item.caption || "NEXORA video"}</span><span className="mt-0.5 block text-white/70">{Number(item.view_count ?? 0).toLocaleString()} views</span></span>
