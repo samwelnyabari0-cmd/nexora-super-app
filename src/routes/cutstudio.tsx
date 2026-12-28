@@ -328,7 +328,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
             ctx.fillText(text, x, y);
             ctx.restore();
           }
-          if (!isPhoto && !video.paused && video.currentTime >= trimEnd - .04) {
+          if (!exporting && !isPhoto && !video.paused && video.currentTime >= trimEnd - .04) {
             video.pause(); video.currentTime = trimStart; setPlaying(false);
           }
           const now = performance.now();
@@ -339,7 +339,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [loaded, isPhoto, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio, advancedAdjust, advancedRotation]);
+  }, [loaded, isPhoto, exporting, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio, advancedAdjust, advancedRotation]);
 
   const importVideo = (file?: File) => {
     if (!file) return;
@@ -409,7 +409,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         if (!blob) { toast.error("Photo export failed. Your source image is unchanged."); return; }
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
+        anchor.href = url; anchor.download = (fileName.replace(/\\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
         anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 30000);
         toast.success("Photo export prepared");
       }, "image/jpeg", .92);
@@ -418,7 +418,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
     if (!("MediaRecorder" in window) || !canvas.captureStream) {
       toast.error("Video export is not supported by this browser."); return;
     }
-    const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
+    const mime = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm"].find((type) => MediaRecorder.isTypeSupported(type));
     if (!mime) { toast.error("No supported export format was found on this device."); return; }
     setExporting(true);
     const canvasStream = canvas.captureStream(30);
@@ -426,36 +426,84 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
     const stream = new MediaStream([...canvasStream.getVideoTracks(), ...(audioStream?.getAudioTracks() ?? [])]);
     const chunks: BlobPart[] = [];
     let recorder: MediaRecorder;
+    let stopRequested = false;
+    let endCheckFrame = 0;
+    const durationMs = Math.max(0, ((trimEnd - trimStart) / Math.max(.25, speed)) * 1000);
+    const stopTimer = () => {
+      if (exportTimerRef.current) window.clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = null;
+      if (endCheckFrame) cancelAnimationFrame(endCheckFrame);
+      video.removeEventListener("timeupdate", checkEnd);
+    };
+    const finish = () => {
+      if (stopRequested) return;
+      stopRequested = true;
+      stopTimer();
+      video.pause();
+      setPlaying(false);
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+    };
+    const checkEnd = () => {
+      if (video.currentTime >= trimEnd - .025) { finish(); return; }
+      endCheckFrame = requestAnimationFrame(checkEnd);
+    };
     try {
-      recorder = new MediaRecorder(stream, { mimeType: mime });
+      recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4500000 });
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-      recorder.onerror = () => { setExporting(false); toast.error("Export failed. Your source video is unchanged."); };
-      recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: mime });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-export.webm";
-        anchor.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      recorder.onerror = () => {
+        stopTimer();
+        video.pause();
         canvasStream.getTracks().forEach((track) => track.stop());
         audioStream?.getTracks().forEach((track) => track.stop());
-        setExporting(false); setPlaying(false); toast.success("Export file prepared");
+        setExporting(false);
+        toast.error("Export failed. Your source video is unchanged.");
       };
-      video.pause(); video.currentTime = trimStart; video.playbackRate = speed; video.muted = muted;
-      await new Promise<void>((resolve) => {
-        if (Math.abs(video.currentTime - trimStart) < .03) resolve();
-        else video.addEventListener("seeked", () => resolve(), { once: true });
+      recorder.onstop = () => {
+        stopTimer();
+        const blob = new Blob(chunks, { type: mime });
+        canvasStream.getTracks().forEach((track) => track.stop());
+        audioStream?.getTracks().forEach((track) => track.stop());
+        setExporting(false); setPlaying(false);
+        if (!blob.size) { toast.error("The export produced no playable frames. Please try again."); return; }
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url; anchor.download = (fileName.replace(/\\.[^.]+$/, "") || "nexora-cutstudio") + "-export.webm";
+        anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        toast.success("Export file prepared");
+      };
+      video.pause();
+      video.currentTime = trimStart;
+      video.playbackRate = speed;
+      video.muted = muted;
+      await new Promise<void>((resolve, reject) => {
+        if (Math.abs(video.currentTime - trimStart) < .03 && video.readyState >= 2) { resolve(); return; }
+        const onSeeked = () => { cleanup(); resolve(); };
+        const onError = () => { cleanup(); reject(new Error("The source video could not seek to the export start.")); };
+        const timeout = window.setTimeout(() => { cleanup(); reject(new Error("The source video took too long to prepare for export.")); }, 10000);
+        const cleanup = () => { window.clearTimeout(timeout); video.removeEventListener("seeked", onSeeked); video.removeEventListener("error", onError); };
+        video.addEventListener("seeked", onSeeked, { once: true });
+        video.addEventListener("error", onError, { once: true });
       });
       await video.play();
-      recorder.start(200);
+      recorder.start(1000);
+      setPlaying(true);
+      video.addEventListener("timeupdate", checkEnd);
+      endCheckFrame = requestAnimationFrame(checkEnd);
       exportTimerRef.current = window.setTimeout(() => {
-        if (recorder.state !== "inactive") recorder.stop();
-        video.pause(); setPlaying(false);
-      }, Math.max(100, ((trimEnd - trimStart) / speed) * 1000));
-    } catch {
-      canvasStream.getTracks().forEach((track) => track.stop());
-      audioStream?.getTracks().forEach((track) => track.stop());
-      setExporting(false); toast.error("Could not start export on this device.");
+        if (video.currentTime < trimEnd - .1) toast.error("Playback stalled before the export finished. The partial file was stopped safely.");
+        finish();
+      }, Math.max(15000, durationMs * 2 + 10000));
+    } catch (error) {
+      stopTimer();
+      if (recorder! && recorder.state !== "inactive") recorder.stop();
+      else {
+        canvasStream.getTracks().forEach((track) => track.stop());
+        audioStream?.getTracks().forEach((track) => track.stop());
+        setExporting(false);
+      }
+      if (error instanceof Error) toast.error(error.message);
+      else toast.error("Could not start export on this device.");
     }
   };
 
