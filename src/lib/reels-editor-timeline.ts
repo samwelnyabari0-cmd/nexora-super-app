@@ -22,7 +22,7 @@ const waitFor = (video: HTMLVideoElement, event: "loadedmetadata" | "seeked" | "
   });
 
 const waitForSeek = async (video: HTMLVideoElement, time: number) => {
-  if (Math.abs(video.currentTime - time) < 0.04 && !video.seeking) return;
+  if (Math.abs(video.currentTime - time) < 0.005 && !video.seeking) return;
   const pending = waitFor(video, "seeked");
   video.currentTime = time;
   await pending;
