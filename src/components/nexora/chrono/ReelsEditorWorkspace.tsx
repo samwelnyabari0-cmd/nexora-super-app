@@ -73,6 +73,19 @@ const transitions: Array<{ id: ReelsTransition; label: string }> = [
   { id: "fade", label: "Fade" },
   { id: "flash", label: "Flash" },
 ];
+let portraitMattingPipeline: Promise<(input: HTMLCanvasElement) => Promise<Array<{ toBlob: () => Promise<Blob> }>>> | null = null;
+
+async function createPortraitCutout(input: HTMLCanvasElement): Promise<Blob> {
+  const { pipeline } = await import("@huggingface/transformers");
+  if (!portraitMattingPipeline) {
+    portraitMattingPipeline = pipeline("background-removal", "Xenova/modnet") as unknown as NonNullable<typeof portraitMattingPipeline>;
+  }
+  const segmenter = await portraitMattingPipeline;
+  const output = await segmenter(input);
+  if (!output[0]) throw new Error("The portrait model did not return a cutout.");
+  return output[0].toBlob();
+}
+
 const getMotionAt = (time: number, keyframes: MotionKeyframe[], fallback: Omit<MotionKeyframe, "time">) => {
   if (!keyframes.length) return fallback;
   const sorted = [...keyframes].sort((a, b) => a.time - b.time);
@@ -267,6 +280,11 @@ export default function ReelsEditorWorkspace() {
   const [aiConsentAction, setAiConsentAction] = useState<"captions" | "translate" | "edit" | null>(null);
   const [aiConsentChecked, setAiConsentChecked] = useState(false);
   const [aiLanguage, setAiLanguage] = useState("Swahili");
+  const [portraitCutoutBusy, setPortraitCutoutBusy] = useState(false);
+  const [greenScreenEnabled, setGreenScreenEnabled] = useState(false);
+  const [greenScreenThreshold, setGreenScreenThreshold] = useState(48);
+  const [greenScreenSoftness, setGreenScreenSoftness] = useState(36);
+  const cutoutRunRef = useRef(0);
 
   const aspect = getReelsRatioValue(
     ratio,
@@ -621,8 +639,12 @@ export default function ReelsEditorWorkspace() {
       const width = canvas.width;
       const height = canvas.height;
       const opacity = getReelsFrameOpacity(time, start, end, transition, transitionDuration);
-      context.fillStyle = transition === "flash" ? "#ffffff" : "#000000";
-      context.fillRect(0, 0, width, height);
+      if (greenScreenEnabled) {
+        context.clearRect(0, 0, width, height);
+      } else {
+        context.fillStyle = transition === "flash" ? "#ffffff" : "#000000";
+        context.fillRect(0, 0, width, height);
+      }
 
       const sourceAspect = video.videoWidth / video.videoHeight;
       let sx = 0;
@@ -646,14 +668,30 @@ export default function ReelsEditorWorkspace() {
       context.scale(motion.scale / 100, motion.scale / 100);
       context.drawImage(video, sx, sy, sw, sh, -width / 2, -height / 2, width, height);
       context.restore();
-      if (vignette > 0) {
+      if (greenScreenEnabled) {
+        const frame = context.getImageData(0, 0, width, height);
+        const pixels = frame.data;
+        const softness = Math.max(1, greenScreenSoftness);
+        for (let pixel = 0; pixel < pixels.length; pixel += 4) {
+          const red = pixels[pixel];
+          const green = pixels[pixel + 1];
+          const blue = pixels[pixel + 2];
+          const dominance = green - Math.max(red, blue);
+          const chroma = green - (red + blue) * 0.5;
+          const keyStrength = Math.max(dominance, chroma * 0.72);
+          const alpha = Math.max(0, Math.min(1, (greenScreenThreshold + softness - keyStrength) / softness));
+          pixels[pixel + 3] = Math.round(pixels[pixel + 3] * alpha);
+        }
+        context.putImageData(frame, 0, 0);
+      }
+      if (!greenScreenEnabled && vignette > 0) {
         const gradient = context.createRadialGradient(width / 2, height / 2, Math.min(width, height) * 0.18, width / 2, height / 2, Math.max(width, height) * 0.72);
         gradient.addColorStop(0, "rgba(0,0,0,0)");
         gradient.addColorStop(1, "rgba(0,0,0," + (vignette / 100 * 0.82) + ")");
         context.fillStyle = gradient;
         context.fillRect(0, 0, width, height);
       }
-      if (fade > 0) {
+      if (!greenScreenEnabled && fade > 0) {
         context.fillStyle = "rgba(255,255,255," + (fade / 100 * 0.35) + ")";
         context.fillRect(0, 0, width, height);
       }
@@ -703,6 +741,9 @@ export default function ReelsEditorWorkspace() {
       motionOpacity,
       vignette,
       fade,
+      greenScreenEnabled,
+      greenScreenThreshold,
+      greenScreenSoftness,
     ],
   );
 
@@ -1201,6 +1242,53 @@ export default function ReelsEditorWorkspace() {
   const cancelCloudAi = () => {
     aiAbortRef.current?.abort();
     setAiStage("Cancelling…");
+  };
+
+  const applyPortraitCutout = async () => {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight || portraitCutoutBusy) {
+      setMessage("Import a video and pause on the frame you want to cut out.");
+      return;
+    }
+    const runId = ++cutoutRunRef.current;
+    setPortraitCutoutBusy(true);
+    setAiStage("Loading on-device portrait model…");
+    try {
+      const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+      const input = document.createElement("canvas");
+      input.width = Math.max(1, Math.round(video.videoWidth * scale));
+      input.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const inputContext = input.getContext("2d");
+      if (!inputContext) throw new Error("This browser could not prepare the frame for portrait cutout.");
+      inputContext.drawImage(video, 0, 0, input.width, input.height);
+      setAiStage("Running portrait cutout locally…");
+      const output = await createPortraitCutout(input);
+      if (runId !== cutoutRunRef.current) return;
+      const url = URL.createObjectURL(output);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = (fileName.split(".").slice(0, -1).join(".") || "nexora-frame") + "-portrait-cutout.png";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 15000);
+      setAiStage("Portrait cutout ready");
+      setMessage("Transparent PNG created on this device. Only the model files were downloaded; your frame was not uploaded.");
+    } catch (error) {
+      if (runId === cutoutRunRef.current) {
+        setAiStage("Cutout failed");
+        setMessage(error instanceof Error ? error.message : "Portrait cutout failed on this device.");
+      }
+    } finally {
+      if (runId === cutoutRunRef.current) setPortraitCutoutBusy(false);
+    }
+  };
+
+  const cancelPortraitCutout = () => {
+    cutoutRunRef.current += 1;
+    setPortraitCutoutBusy(false);
+    setAiStage("Cutout cancelled");
+    setMessage("Cutout result discarded. Current model inference may finish in the background, but no output will be saved.");
   };
 
   const applyPhotoMotion = () => {
@@ -1755,13 +1843,25 @@ export default function ReelsEditorWorkspace() {
             </select>
           </div>
           <div className="grid grid-cols-3 gap-1">
-            <button onClick={() => setMessage("Subject cutout needs a dedicated segmentation model; no fake cutout is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Subject cutout</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
+            <button onClick={() => void applyPortraitCutout()} disabled={aiBusy || portraitCutoutBusy || !duration} className="rounded-md border border-violet-300/30 bg-violet-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-violet-100">{portraitCutoutBusy ? "Cutting out…" : "Portrait cutout"}</div><div className="text-[6px] leading-tight text-violet-100/70">On-device · PNG</div></button>
             <button onClick={() => requestCloudAi("captions")} disabled={!duration || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Auto captions</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
             <button onClick={toggleVoiceEnhance} disabled={aiBusy} className={"rounded-md border px-1 py-1 text-center disabled:opacity-40 " + (voiceEnhanced ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 bg-white/[0.03]")}><div className="text-[8px] font-semibold leading-tight text-white/75">Voice enhance</div><div className="text-[6px] leading-tight text-emerald-200/80">{voiceEnhanced ? "Added layers · ON" : "Added layers"}</div></button>
-            <button onClick={() => setMessage("Green screen removal needs a dedicated segmentation model; no destructive key is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Green screen</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
+            <button onClick={() => { setGreenScreenEnabled((value) => !value); setReadyExport(null); setMessage(greenScreenEnabled ? "Green screen key disabled." : "Local green-screen key enabled. Adjust tolerance and softness below."); }} disabled={aiBusy} aria-pressed={greenScreenEnabled} className={"rounded-md border px-1 py-1 text-center disabled:opacity-40 " + (greenScreenEnabled ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 bg-white/[0.03]")}><div className="text-[8px] font-semibold leading-tight text-white/75">Green screen</div><div className="text-[6px] leading-tight text-emerald-200/80">{greenScreenEnabled ? "Local key · ON" : "Chroma key · local"}</div></button>
             <button onClick={applyPhotoMotion} disabled={!duration || aiBusy} className="rounded-md border border-violet-300/30 bg-violet-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-violet-100">Photo motion</div><div className="text-[6px] leading-tight text-violet-100/70">Ken Burns · local</div></button>
             <button onClick={() => requestCloudAi("translate")} disabled={!caption.trim() || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Dual-language</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
           </div>
+          {greenScreenEnabled && (
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-md border border-emerald-300/20 bg-emerald-300/[0.05] p-2">
+              <label className="grid gap-1 text-[8px] text-emerald-100/80">Key tolerance · {greenScreenThreshold}
+                <input type="range" min="10" max="120" value={greenScreenThreshold} onChange={(event) => { setGreenScreenThreshold(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-emerald-300" />
+              </label>
+              <label className="grid gap-1 text-[8px] text-emerald-100/80">Edge softness · {greenScreenSoftness}
+                <input type="range" min="1" max="100" value={greenScreenSoftness} onChange={(event) => { setGreenScreenSoftness(Number(event.target.value)); setReadyExport(null); }} className="w-full accent-emerald-300" />
+              </label>
+              <p className="col-span-2 text-[7px] leading-tight text-white/45">Local chroma key works best with evenly lit green backdrops. Transparent output is preserved in supported exports.</p>
+            </div>
+          )}
+          {portraitCutoutBusy && <div className="flex items-center justify-between rounded-md border border-violet-300/20 bg-violet-300/[0.06] px-2 py-1 text-[8px] text-violet-100"><span className="truncate">First run downloads the portrait model; inference stays on this device.</span><button onClick={cancelPortraitCutout} className="shrink-0 rounded border border-white/20 px-2 py-1">Discard result</button></div>}
           {aiBusy ? <div className="flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1"><div className="min-w-0 flex-1"><div className="flex justify-between gap-2 text-[7px] text-cyan-100"><span className="truncate">{aiStage}</span><span className="tabular-nums">{Math.round(aiProgress)}%</span></div><div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-[width]" style={{ width: aiProgress + "%" }} /></div></div><button onClick={cancelCloudAi} className="rounded-md border border-rose-300/30 px-2 py-1 text-[8px] font-bold text-rose-200">Cancel</button></div> : null}
           {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Edit plans send metadata, not media. Voice cleanup and motion remain on-device; segmentation models are still pending.</p>}
           {aiConsentAction && <div className="absolute inset-0 z-30 grid place-items-center rounded-lg bg-[#05070d]/95 p-2 backdrop-blur-xl">
