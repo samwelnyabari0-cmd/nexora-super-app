@@ -3,6 +3,8 @@ import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
   getReelsFrameOpacity,
+  getReelsFinalFrameTime,
+  getReelsCropAt,
   getReelsPreviewOpacity,
   getReelsMimeType,
   getReelsRatioValue,
@@ -86,6 +88,28 @@ describe("Reels editor media helpers", () => {
   it("silences muted layers and clamps invalid gain values", () => {
     expect(getReelsAudioSchedule({ ...audioTrack, muted: true }, 2, 9)?.gain).toBe(0);
     expect(getReelsAudioSchedule({ ...audioTrack, gain: 8 }, 2, 9)?.gain).toBe(2);
+  });
+
+  it("clamps playback and export to the last real frame before the out point", () => {
+    expect(getReelsFinalFrameTime(0, 8, 24)).toBeCloseTo(8 - 1 / 24);
+    expect(getReelsFinalFrameTime(2, 2.01, 30)).toBe(2);
+    expect(getReelsFinalFrameTime(2, 8, 0)).toBeCloseTo(8 - 1);
+  });
+
+  it("interpolates animated crop framing and clamps crop bounds", () => {
+    const keys = [
+      { time: 0, x: 50, y: 50, zoom: 100 },
+      { time: 4, x: 80, y: 20, zoom: 200 },
+    ];
+    expect(getReelsCropAt(2, keys, { x: 50, y: 50, zoom: 100 })).toEqual({
+      x: 65, y: 35, zoom: 150,
+    });
+    expect(getReelsCropAt(1, keys, { x: 50, y: 50, zoom: 100 })).toMatchObject({
+      x: 54.6875, y: 45.3125, zoom: 115.625,
+    });
+    expect(getReelsCropAt(0, [], { x: 140, y: -10, zoom: 350 })).toEqual({
+      x: 100, y: 0, zoom: 300,
+    });
   });
 
   it("calculates clip fade transitions at the start and end of the selected range", () => {
