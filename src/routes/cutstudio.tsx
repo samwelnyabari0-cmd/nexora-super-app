@@ -409,7 +409,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         if (!blob) { toast.error("Photo export failed. Your source image is unchanged."); return; }
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = (fileName.replace(/\\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
+        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
         anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 30000);
         toast.success("Photo export prepared");
       }, "image/jpeg", .92);
@@ -467,7 +467,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         if (!blob.size) { toast.error("The export produced no playable frames. Please try again."); return; }
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = (fileName.replace(/\\.[^.]+$/, "") || "nexora-cutstudio") + "-export.webm";
+        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-export.webm";
         anchor.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 30000);
         toast.success("Export file prepared");
