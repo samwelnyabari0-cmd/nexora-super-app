@@ -650,6 +650,7 @@ const previewFilter =
       onPublish={() => publishFormRef.current?.requestSubmit()}
       onSaveDraft={() => saveDraftButtonRef.current?.click()}
       onBack={() => void nav({ to: "/" })}
+      onLive={() => void nav({ to: "/live" })}
       error={error}
       note={note}
     />
@@ -867,7 +868,7 @@ const previewFilter =
           className="fixed left-[-10000px] top-0 h-px w-px overflow-hidden opacity-0 lg:static lg:h-auto lg:w-auto lg:overflow-visible lg:opacity-100 lg:space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!caption.trim() || queued) return;
+            if ((!caption.trim() && contentType !== "story") || queued) return;
             if (mediaFiles.length === 0) { setError("Select at least one photo or video from Launch Matrix before publishing."); return; }
             if (!isCaptionWithinLimit(caption)) { setError("Captions can contain up to 2,200 characters."); return; }
             if (!isCaptionWithinHashtagLimit(caption)) { setError("Use no more than 5 hashtags in a caption."); return; }
@@ -1398,7 +1399,7 @@ const previewFilter =
             </select>
           </label>
           {uploadProgress !== null && <CreatorPublishProgress progress={uploadProgress} status={uploadStatus || "Publishing content..."} />}
-          <Button ref={publishSubmitButtonRef} type="submit" className="w-full bg-brand" disabled={!caption.trim() || queued || uploadProgress !== null}>
+          <Button ref={publishSubmitButtonRef} type="submit" className="w-full bg-brand" disabled={(!caption.trim() && contentType !== "story") || queued || uploadProgress !== null}>
             {queued ? "Already queued" : user ? "Publish" : "Sign in to publish"}
           </Button>
           <Button
