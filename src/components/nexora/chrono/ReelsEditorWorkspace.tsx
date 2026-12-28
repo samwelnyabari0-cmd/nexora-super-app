@@ -285,6 +285,9 @@ export default function ReelsEditorWorkspace() {
   const [videoCutoutBackground, setVideoCutoutBackground] = useState<string>("");
   const [videoCutoutBackgroundName, setVideoCutoutBackgroundName] = useState("");
   const videoCutoutBackgroundRef = useRef<HTMLImageElement | null>(null);
+  const videoCutoutBackgroundVideoRef = useRef<HTMLVideoElement | null>(null);
+  const videoCutoutWorkerRef = useRef<Worker | null>(null);
+  const videoCutoutFrameRejectRef = useRef<((error: Error) => void) | null>(null);
   const videoCutoutBackgroundUrlRef = useRef<string | null>(null);
   const videoCutoutBackgroundInputRef = useRef<HTMLInputElement | null>(null);
   const [videoCutoutProgress, setVideoCutoutProgress] = useState(0);
@@ -1335,6 +1338,7 @@ export default function ReelsEditorWorkspace() {
     const clipDuration = Math.max(0, to - from);
     if (clipDuration < 0.5) { setMessage("Select at least half a second of video to segment."); return; }
     if (clipDuration > 15) { setMessage("On-device AI cutout is currently limited to 15 seconds per pass to protect phone memory and battery. Trim the clip and process it in sections."); return; }
+    if (typeof Worker === "undefined") { setMessage("This browser does not support background workers. Video cutout is disabled to protect the editor from freezing."); return; }
     if (typeof MediaRecorder === "undefined" || typeof HTMLCanvasElement.prototype.captureStream !== "function") {
       setMessage("This browser cannot record a processed canvas. Try a current Chrome browser; your source clip is unchanged.");
       return;
@@ -1411,6 +1415,40 @@ export default function ReelsEditorWorkspace() {
     const wasPlaying = !video.paused;
     video.pause();
     const abortError = () => new DOMException("Video cutout cancelled.", "AbortError");
+    let pendingFrame: { resolve: (blob: Blob) => void; reject: (error: Error) => void } | null = null;
+    const cutoutWorker = new Worker(new URL("../../../lib/chrono-video-cutout.worker.ts", import.meta.url), { type: "module" });
+    videoCutoutWorkerRef.current = cutoutWorker;
+    cutoutWorker.onmessage = (event: MessageEvent<{ type: "progress" | "result" | "error"; id?: number; value?: number; label?: string; blob?: Blob; message?: string }>) => {
+      if (event.data.type === "progress") {
+        setAiStage(event.data.label || "Preparing segmentation model…");
+        return;
+      }
+      if (event.data.type === "result" && pendingFrame) {
+        const current = pendingFrame;
+        pendingFrame = null;
+        videoCutoutFrameRejectRef.current = null;
+        if (event.data.blob) current.resolve(event.data.blob);
+        else current.reject(new Error("The segmentation worker returned an empty frame."));
+      }
+      if (event.data.type === "error" && pendingFrame) {
+        const current = pendingFrame;
+        pendingFrame = null;
+        videoCutoutFrameRejectRef.current = null;
+        current.reject(new Error(event.data.message || "Video segmentation failed."));
+      }
+    };
+    cutoutWorker.onerror = () => {
+      const current = pendingFrame;
+      pendingFrame = null;
+      videoCutoutFrameRejectRef.current = null;
+      current?.reject(new Error("The segmentation worker stopped unexpectedly. Your original clip is unchanged."));
+    };
+    const segmentFrame = (bitmap: ImageBitmap) => new Promise<Blob>((resolve, reject) => {
+      if (controller.signal.aborted) { bitmap.close(); reject(abortError()); return; }
+      pendingFrame = { resolve, reject };
+      videoCutoutFrameRejectRef.current = reject;
+      cutoutWorker.postMessage({ type: "frame", bitmap }, [bitmap]);
+    });
     const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
     const stopTracks = () => { canvasStream.getTracks().forEach((track) => track.stop()); outputStream.getTracks().forEach((track) => track.stop()); audioSourceGain?.disconnect(); stopTrackAudio(); };
     try {
@@ -1430,7 +1468,8 @@ export default function ReelsEditorWorkspace() {
               if (controller.signal.aborted) throw abortError();
               inputContext.drawImage(video, 0, 0, width, height);
               setAiStage(frame === 0 ? "Loading model and segmenting locally…" : "Segmenting frame " + (frame + 1) + " of " + totalFrames);
-              const cutoutBlob = await createPortraitCutout(inputCanvas);
+              const frameBitmap = await createImageBitmap(inputCanvas);
+              const cutoutBlob = await segmentFrame(frameBitmap);
               if (controller.signal.aborted) throw abortError();
               const bitmap = await createImageBitmap(cutoutBlob);
               // Smooth the model's alpha channel before drawing any opaque background.
@@ -1448,12 +1487,26 @@ export default function ReelsEditorWorkspace() {
               inputContext.putImageData(pixels, 0, 0);
               // Browser-safe opaque composition: selected image or dark matte.
               outputContext.clearRect(0, 0, width, height);
-              const backgroundImage = videoCutoutBackgroundRef.current;
-              if (backgroundImage?.complete && backgroundImage.naturalWidth) {
-                outputContext.drawImage(backgroundImage, 0, 0, width, height);
+              const backgroundVideo = videoCutoutBackgroundVideoRef.current;
+              if (backgroundVideo && backgroundVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && backgroundVideo.videoWidth) {
+                const backgroundTime = backgroundVideo.duration > 0 ? ((time - from) % backgroundVideo.duration) : 0;
+                backgroundVideo.currentTime = backgroundTime;
+                await waitForSeek(backgroundVideo, backgroundTime);
+                const coverScale = Math.max(width / backgroundVideo.videoWidth, height / backgroundVideo.videoHeight);
+                const drawWidth = backgroundVideo.videoWidth * coverScale;
+                const drawHeight = backgroundVideo.videoHeight * coverScale;
+                outputContext.drawImage(backgroundVideo, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
               } else {
+                const backgroundImage = videoCutoutBackgroundRef.current;
+                if (backgroundImage?.complete && backgroundImage.naturalWidth) {
+                  const coverScale = Math.max(width / backgroundImage.naturalWidth, height / backgroundImage.naturalHeight);
+                  const drawWidth = backgroundImage.naturalWidth * coverScale;
+                  const drawHeight = backgroundImage.naturalHeight * coverScale;
+                  outputContext.drawImage(backgroundImage, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+                } else {
                 outputContext.fillStyle = "#080a12";
                 outputContext.fillRect(0, 0, width, height);
+                }
               }
               outputContext.drawImage(inputCanvas, 0, 0, width, height);
               setVideoCutoutProgress(Math.round(((frame + 1) / totalFrames) * 100));
@@ -1483,6 +1536,11 @@ export default function ReelsEditorWorkspace() {
       setAiStage(controller.signal.aborted ? "Video cutout cancelled" : "Video cutout failed");
       setMessage(error instanceof Error ? error.message : "Video cutout could not finish. Your original clip is unchanged.");
     } finally {
+      pendingFrame?.reject(abortError());
+      pendingFrame = null;
+      cutoutWorker.terminate();
+      if (videoCutoutWorkerRef.current === cutoutWorker) videoCutoutWorkerRef.current = null;
+      videoCutoutFrameRejectRef.current = null;
       stopTracks();
       video.currentTime = originalTime;
       if (wasPlaying && !controller.signal.aborted) void video.play().catch(() => undefined);
@@ -1493,7 +1551,11 @@ export default function ReelsEditorWorkspace() {
 
   const cancelVideoCutout = () => {
     videoCutoutAbortRef.current?.abort();
-    setAiStage("Cancelling after current model frame…");
+    videoCutoutWorkerRef.current?.terminate();
+    videoCutoutWorkerRef.current = null;
+    videoCutoutFrameRejectRef.current?.(new DOMException("Video cutout cancelled.", "AbortError"));
+    videoCutoutFrameRejectRef.current = null;
+    setAiStage("Cancelling…");
   };
 
   const cancelPortraitCutout = () => {
@@ -2079,10 +2141,10 @@ export default function ReelsEditorWorkspace() {
             </div>
           )}
           {(portraitCutoutBusy || videoCutoutBusy) && <div className="flex items-center justify-between rounded-md border border-violet-300/20 bg-violet-300/[0.06] px-2 py-1 text-[8px] text-violet-100"><span className="min-w-0 truncate">{videoCutoutBusy ? "Video segmentation · " + videoCutoutProgress + "% · on this device" : "First run downloads the portrait model; inference stays on this device."}</span><button onClick={videoCutoutBusy ? cancelVideoCutout : cancelPortraitCutout} className="shrink-0 rounded border border-white/20 px-2 py-1">{videoCutoutBusy ? "Cancel" : "Discard"}</button></div>}
-          <div className="flex items-center gap-2 rounded-md border border-violet-300/15 bg-violet-300/[0.04] px-2 py-1"><button onClick={() => videoCutoutBackgroundInputRef.current?.click()} disabled={videoCutoutBusy} className="rounded border border-violet-300/25 px-2 py-1 text-[8px] text-violet-100">Choose background</button><span className="min-w-0 flex-1 truncate text-[8px] text-white/55">{videoCutoutBackgroundName || "Default dark matte"}</span>{videoCutoutBackground && <button onClick={() => { if (videoCutoutBackgroundUrlRef.current) URL.revokeObjectURL(videoCutoutBackgroundUrlRef.current); videoCutoutBackgroundUrlRef.current = null; setVideoCutoutBackground(""); setVideoCutoutBackgroundName(""); videoCutoutBackgroundRef.current = null; }} disabled={videoCutoutBusy} className="text-[8px] text-rose-200">Clear</button>}<input ref={videoCutoutBackgroundInputRef} hidden type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; if (videoCutoutBackgroundUrlRef.current) URL.revokeObjectURL(videoCutoutBackgroundUrlRef.current); const url = URL.createObjectURL(file); const image = new Image(); image.onload = () => { videoCutoutBackgroundUrlRef.current = url; videoCutoutBackgroundRef.current = image; setVideoCutoutBackground(url); setVideoCutoutBackgroundName(file.name); }; image.onerror = () => { URL.revokeObjectURL(url); setMessage("That background image could not be loaded."); }; image.src = url; event.currentTarget.value = ""; }} /></div>
+          <div className="flex items-center gap-2 rounded-md border border-violet-300/15 bg-violet-300/[0.04] px-2 py-1"><button onClick={() => videoCutoutBackgroundInputRef.current?.click()} disabled={videoCutoutBusy} className="rounded border border-violet-300/25 px-2 py-1 text-[8px] text-violet-100">Choose image / video</button><span className="min-w-0 flex-1 truncate text-[8px] text-white/55">{videoCutoutBackgroundName || "Default dark matte"}</span>{(videoCutoutBackground || videoCutoutBackgroundVideoRef.current) && <button onClick={() => { if (videoCutoutBackgroundUrlRef.current) URL.revokeObjectURL(videoCutoutBackgroundUrlRef.current); videoCutoutBackgroundUrlRef.current = null; videoCutoutBackgroundVideoRef.current?.pause(); videoCutoutBackgroundVideoRef.current = null; setVideoCutoutBackground(""); setVideoCutoutBackgroundName(""); videoCutoutBackgroundRef.current = null; }} disabled={videoCutoutBusy} className="text-[8px] text-rose-200">Clear</button>}<input ref={videoCutoutBackgroundInputRef} hidden type="file" accept="image/*,video/*" onChange={(event) => { const file = event.target.files?.[0]; if (!file) return; if (videoCutoutBackgroundUrlRef.current) URL.revokeObjectURL(videoCutoutBackgroundUrlRef.current); videoCutoutBackgroundRef.current = null; videoCutoutBackgroundVideoRef.current?.pause(); videoCutoutBackgroundVideoRef.current = null; const url = URL.createObjectURL(file); if (file.type.startsWith("video/")) { const backgroundVideo = document.createElement("video"); backgroundVideo.muted = true; backgroundVideo.loop = true; backgroundVideo.playsInline = true; backgroundVideo.preload = "auto"; backgroundVideo.onloadeddata = () => { videoCutoutBackgroundUrlRef.current = url; videoCutoutBackgroundVideoRef.current = backgroundVideo; setVideoCutoutBackground(url); setVideoCutoutBackgroundName(file.name + " · moving"); }; backgroundVideo.onerror = () => { URL.revokeObjectURL(url); setMessage("That background video could not be loaded."); }; backgroundVideo.src = url; backgroundVideo.load(); } else { const image = new Image(); image.onload = () => { videoCutoutBackgroundUrlRef.current = url; videoCutoutBackgroundRef.current = image; setVideoCutoutBackground(url); setVideoCutoutBackgroundName(file.name + " · still"); }; image.onerror = () => { URL.revokeObjectURL(url); setMessage("That background image could not be loaded."); }; image.src = url; } event.currentTarget.value = ""; }} /></div>
           <div className="flex items-center gap-2 rounded-md border border-violet-300/15 bg-violet-300/[0.04] px-2 py-1"><span className="text-[8px] text-violet-100/75">Video quality</span><select aria-label="Video cutout quality" value={videoCutoutQuality} onChange={(event) => setVideoCutoutQuality(event.target.value as "draft" | "standard" | "high")} disabled={videoCutoutBusy} className="min-w-0 flex-1 rounded border border-white/10 bg-[#080a12] px-1.5 py-1 text-[8px] text-white/80"><option value="draft">Draft · 360p · 4 fps</option><option value="standard">Standard · 540p · 8 fps</option><option value="high">High · 720p · 12 fps</option></select></div>
           {aiBusy ? <div className="flex items-center gap-2 rounded-md border border-cyan-300/20 bg-cyan-300/[0.06] px-2 py-1"><div className="min-w-0 flex-1"><div className="flex justify-between gap-2 text-[7px] text-cyan-100"><span className="truncate">{aiStage}</span><span className="tabular-nums">{Math.round(aiProgress)}%</span></div><div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-[width]" style={{ width: aiProgress + "%" }} /></div></div><button onClick={cancelCloudAi} className="rounded-md border border-rose-300/30 px-2 py-1 text-[8px] font-bold text-rose-200">Cancel</button></div> : null}
-          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Portrait and video cutout run locally. Video cutout processes up to 15 seconds per pass, can replace the background with an image, and mixes available source and timeline audio when supported. The source remains unchanged.</p>}
+          {aiPlan ? <pre className="max-h-8 overflow-auto whitespace-pre-wrap rounded-md bg-white/[0.04] p-1 text-[7px] leading-tight text-white/65">{aiPlan}</pre> : <p className="text-[7px] leading-tight text-white/40">AI captions, translation and edit plans use Groq only after consent. Portrait and video cutout run locally. Video cutout processes up to 15 seconds per pass, can replace the background with a still image or looping video. Segmentation runs in a dedicated worker. Audio export remains browser-dependent. The source remains unchanged.</p>}
           {aiConsentAction && <div className="absolute inset-0 z-30 grid place-items-center rounded-lg bg-[#05070d]/95 p-2 backdrop-blur-xl">
             <div role="dialog" aria-modal="true" aria-labelledby="nexora-ai-consent-title" className="w-full rounded-lg border border-cyan-300/25 bg-[#101522] p-2 shadow-2xl">
               <div id="nexora-ai-consent-title" className="text-[10px] font-bold text-cyan-100">Allow cloud AI processing?</div>
