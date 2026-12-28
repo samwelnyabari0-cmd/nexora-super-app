@@ -276,7 +276,7 @@ export const aiTranscribe = createServerFn({ method: "POST" })
       const segments = (payload.segments ?? []).filter((segment) => typeof segment.start === "number" && typeof segment.end === "number" && typeof segment.text === "string").map((segment) => ({ start: segment.start as number, end: segment.end as number, text: (segment.text ?? "").trim() })).filter((segment) => segment.text.length > 0);
       if (!transcript.trim()) {
         await updateAiJob(jobContext, jobId, { status: "completed", progress: 100, stage: "No speech detected" });
-        return { transcript: "", summary: "", error: "No speech detected." };
+        return { transcript: "", segments: [], summary: "", error: "No speech detected." };
       }
       if (data.includeSummary) await updateAiJob(jobContext, jobId, { progress: 82, stage: "Summarizing transcript" });
       const summary = data.includeSummary
