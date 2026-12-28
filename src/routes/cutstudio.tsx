@@ -335,7 +335,7 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
   const activePill = "border-cyan-300/50 bg-cyan-300 text-slate-950";
 
   return (
-    <main data-testid="nexora-cutstudio" className="mx-auto flex h-[100dvh] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] pb-0 text-white sm:rounded-2xl sm:border sm:border-white/10">
+    <main data-testid="nexora-cutstudio" className="mx-auto flex h-[100dvh] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] pb-[58px] text-white sm:rounded-2xl sm:border sm:border-white/10">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#12131b] px-3">
         <div className="flex min-w-0 items-center gap-2">
           <button type="button" onClick={onExit} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[.06]" aria-label="Back to CutStudio"><ArrowLeft size={17}/></button>
