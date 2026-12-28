@@ -49,6 +49,51 @@ export type Database = {
           },
         ]
       }
+      ai_processing_jobs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          error_code: string | null
+          expires_at: string
+          id: string
+          metadata: Json
+          operation: string
+          owner_id: string
+          progress: number
+          stage: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          expires_at?: string
+          id?: string
+          metadata?: Json
+          operation: string
+          owner_id: string
+          progress?: number
+          stage?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          error_code?: string | null
+          expires_at?: string
+          id?: string
+          metadata?: Json
+          operation?: string
+          owner_id?: string
+          progress?: number
+          stage?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ai_studio_history: {
         Row: {
           created_at: string
