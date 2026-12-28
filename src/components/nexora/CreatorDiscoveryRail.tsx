@@ -1,6 +1,6 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Plus, Sparkles } from "lucide-react";
-import { Avatar } from "@/components/nexora/ui";
 
 export type CreatorRailPerson = {
   id: string;
@@ -9,6 +9,72 @@ export type CreatorRailPerson = {
   avatar_url: string | null;
   account_type: string | null;
 };
+
+const ORBIT_SIZE = 64;
+const RING_WIDTH = 2.5;
+const ORBIT_GAP = 3;
+const ORBIT_COLUMN_WIDTH = ORBIT_SIZE + 12;
+const AVATAR_SIZE = ORBIT_SIZE - (RING_WIDTH + ORBIT_GAP) * 2;
+
+function OrbitAvatarFace({ name, imageUrl, isAdd = false }: {
+  name: string;
+  imageUrl?: string | null;
+  isAdd?: boolean;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const initials = name.split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+
+  return (
+    <span
+      data-testid="creator-orbit-face"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#25203b] text-[#f3f0ff]"
+      style={{ width: AVATAR_SIZE, height: AVATAR_SIZE, fontSize: 20, fontWeight: 700, lineHeight: 1 }}
+    >
+      {imageUrl && !imageFailed ? (
+        <img
+          src={imageUrl}
+          alt={name}
+          loading="lazy"
+          onError={() => setImageFailed(true)}
+          className="block h-full w-full rounded-full object-cover"
+        />
+      ) : (
+        <span aria-hidden>{isAdd ? "+" : initials}</span>
+      )}
+    </span>
+  );
+}
+
+function CreatorOrbitItem({ person }: { person: CreatorRailPerson }) {
+  const name = person.display_name || person.handle;
+
+  return (
+    <Link
+      to="/u/$userId"
+      params={{ userId: person.id }}
+      className="group flex w-[76px] shrink-0 flex-col items-center gap-2"
+      aria-label={`View ${name} profile`}
+      data-testid="creator-orbit-column"
+      style={{ width: ORBIT_COLUMN_WIDTH, flexShrink: 0 }}
+    >
+      <span
+        data-testid="creator-orbit-ring"
+        className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 shadow-[0_0_16px_rgba(168,85,247,.18)] transition group-hover:scale-[1.03]"
+        style={{ width: ORBIT_SIZE, height: ORBIT_SIZE, flex: `0 0 ${ORBIT_SIZE}px`, padding: RING_WIDTH, boxSizing: "border-box" }}
+      >
+        <span
+          className="flex h-full w-full items-center justify-center rounded-full bg-[#090b16]"
+          style={{ padding: ORBIT_GAP, boxSizing: "border-box" }}
+        >
+          <OrbitAvatarFace name={name} imageUrl={person.avatar_url} />
+        </span>
+      </span>
+      <span className="w-full truncate text-center text-[9px] font-semibold text-slate-300 group-hover:text-white" title={name}>
+        {name.split(" ")[0]}
+      </span>
+    </Link>
+  );
+}
 
 export function CreatorDiscoveryRail({ people, loading, currentUserId }: {
   people: CreatorRailPerson[];
@@ -28,23 +94,27 @@ export function CreatorDiscoveryRail({ people, loading, currentUserId }: {
         <Link to="/explore" className="shrink-0 text-[10px] font-bold text-cyan-300 hover:text-white">Explore all →</Link>
       </div>
       <div className="no-scrollbar flex min-w-0 gap-3 overflow-x-auto pb-1">
-        {loading ? Array.from({ length: 6 }, (_, index) => <div key={index} className="flex w-[66px] shrink-0 flex-col items-center gap-1.5"><div className="h-[58px] w-[58px] animate-pulse rounded-full bg-white/10" /><span className="h-2 w-12 animate-pulse rounded bg-white/10" /></div>) :
+        {loading ? Array.from({ length: 6 }, (_, index) => (
+          <div key={index} data-testid="creator-orbit-column" className="flex w-[76px] shrink-0 flex-col items-center gap-2" style={{ width: ORBIT_COLUMN_WIDTH, flexShrink: 0 }}>
+            <div data-testid="creator-orbit-ring" className="shrink-0 animate-pulse rounded-full bg-white/10" style={{ width: ORBIT_SIZE, height: ORBIT_SIZE, flex: `0 0 ${ORBIT_SIZE}px` }} />
+            <span className="h-2 w-12 animate-pulse rounded bg-white/10" />
+          </div>
+        )) : (
           <>
-            <Link to="/create" className="flex w-[66px] shrink-0 flex-col items-center gap-1.5" aria-label="Create a post">
-              <span className="grid h-[58px] w-[58px] place-items-center rounded-full border border-cyan-300/50 bg-cyan-300/10 text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,.12)]"><Plus className="h-6 w-6" /></span>
-              <span className="max-w-full truncate text-[9px] font-semibold text-slate-300">Your post</span>
-            </Link>
-            {creators.map((person) => <Link key={person.id} to="/u/$userId" params={{ userId: person.id }}
-              className="group flex w-[66px] shrink-0 flex-col items-center gap-1.5" aria-label={`View ${person.display_name || person.handle} profile`}>
-              <span className="rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400 p-[2px] shadow-[0_0_16px_rgba(168,85,247,.18)] transition group-hover:scale-105">
-                <span className="block rounded-full border-2 border-[#090b16] bg-slate-900 p-[1px]">
-                  <Avatar name={person.display_name || person.handle} src={person.avatar_url} size={50} storyUserId={person.id} />
+            <Link to="/create" className="flex w-[76px] shrink-0 flex-col items-center gap-2" aria-label="Create a post"
+              data-testid="creator-orbit-column" style={{ width: ORBIT_COLUMN_WIDTH, flexShrink: 0 }}>
+              <span data-testid="creator-orbit-ring" className="flex shrink-0 items-center justify-center rounded-full bg-[#3a325c] text-cyan-200"
+                style={{ width: ORBIT_SIZE, height: ORBIT_SIZE, flex: `0 0 ${ORBIT_SIZE}px`, padding: RING_WIDTH, boxSizing: "border-box" }}>
+                <span className="flex h-full w-full items-center justify-center rounded-full bg-[#25203b]" style={{ padding: ORBIT_GAP, boxSizing: "border-box" }}>
+                  <OrbitAvatarFace name="Your post" isAdd />
                 </span>
               </span>
-              <span className="w-full truncate text-center text-[9px] font-semibold text-slate-300 group-hover:text-white">{(person.display_name || person.handle).split(" ")[0]}</span>
-            </Link>)}
+              <span className="w-full truncate text-center text-[9px] font-semibold text-slate-300">Your post</span>
+            </Link>
+            {creators.map((person) => <CreatorOrbitItem key={person.id} person={person} />)}
             {!creators.length && <p className="py-4 text-[10px] text-slate-500">New creators will appear here as they join.</p>}
-          </>}
+          </>
+        )}
       </div>
     </section>
   );
