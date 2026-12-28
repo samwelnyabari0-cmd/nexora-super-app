@@ -1433,6 +1433,20 @@ export default function ReelsEditorWorkspace() {
               const cutoutBlob = await createPortraitCutout(inputCanvas);
               if (controller.signal.aborted) throw abortError();
               const bitmap = await createImageBitmap(cutoutBlob);
+              // Smooth the model's alpha channel before drawing any opaque background.
+              inputContext.clearRect(0, 0, width, height);
+              inputContext.drawImage(bitmap, 0, 0, width, height);
+              bitmap.close();
+              const pixels = inputContext.getImageData(0, 0, width, height);
+              const data = pixels.data;
+              for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+                const current = data[i + 3];
+                data[i + 3] = hasPreviousAlpha ? Math.round(current * 0.72 + previousAlpha[p] * 0.28) : current;
+                previousAlpha[p] = data[i + 3];
+              }
+              hasPreviousAlpha = true;
+              inputContext.putImageData(pixels, 0, 0);
+              // Browser-safe opaque composition: selected image or dark matte.
               outputContext.clearRect(0, 0, width, height);
               const backgroundImage = videoCutoutBackgroundRef.current;
               if (backgroundImage?.complete && backgroundImage.naturalWidth) {
@@ -1441,31 +1455,7 @@ export default function ReelsEditorWorkspace() {
                 outputContext.fillStyle = "#080a12";
                 outputContext.fillRect(0, 0, width, height);
               }
-              outputContext.drawImage(bitmap, 0, 0, width, height);
-              bitmap.close();
-              const pixels = outputContext.getImageData(0, 0, width, height);
-              const data = pixels.data;
-              // Temporal alpha smoothing reduces frame-to-frame mask flicker without uploading frames.
-              for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
-                const current = data[i + 3];
-                data[i + 3] = hasPreviousAlpha ? Math.round(current * 0.72 + previousAlpha[p] * 0.28) : current;
-                previousAlpha[p] = data[i + 3];
-              }
-              hasPreviousAlpha = true;
-              outputContext.putImageData(pixels, 0, 0);
-              // Composite to a dark matte: WebM alpha support varies between browsers and players.
-              const framePixels = outputContext.getImageData(0, 0, width, height);
-              const matte = document.createElement("canvas");
-              matte.width = width; matte.height = height;
-              const matteContext = matte.getContext("2d");
-              if (!matteContext) throw new Error("Could not prepare the export matte.");
-              matteContext.fillStyle = "#080a12";
-              matteContext.fillRect(0, 0, width, height);
-              matteContext.putImageData(framePixels, 0, 0);
-              outputContext.globalCompositeOperation = "destination-over";
-              outputContext.fillStyle = "#080a12";
-              outputContext.fillRect(0, 0, width, height);
-              outputContext.globalCompositeOperation = "source-over";
+              outputContext.drawImage(inputCanvas, 0, 0, width, height);
               setVideoCutoutProgress(Math.round(((frame + 1) / totalFrames) * 100));
               await wait(1000 / profile.fps);
             }
