@@ -113,6 +113,35 @@ export function getReelsPreviewOpacity(
   return getReelsFrameOpacity(time, start, end, transition, transitionDuration);
 }
 
+export type ReelsCrop = { x: number; y: number; zoom: number };
+export type ReelsCropKeyframe = ReelsCrop & { time: number };
+
+export function getReelsCropAt(
+  time: number,
+  keyframes: ReelsCropKeyframe[],
+  fallback: ReelsCrop,
+): ReelsCrop {
+  const clampCrop = (crop: ReelsCrop): ReelsCrop => ({
+    x: Math.max(0, Math.min(100, crop.x)),
+    y: Math.max(0, Math.min(100, crop.y)),
+    zoom: Math.max(100, Math.min(300, crop.zoom)),
+  });
+  if (!keyframes.length) return clampCrop(fallback);
+  const sorted = [...keyframes].sort((a, b) => a.time - b.time);
+  if (time <= sorted[0].time) return clampCrop(sorted[0]);
+  if (time >= sorted[sorted.length - 1].time) return clampCrop(sorted[sorted.length - 1]);
+  const rightIndex = sorted.findIndex((frame) => frame.time >= time);
+  const left = sorted[rightIndex - 1];
+  const right = sorted[rightIndex];
+  const progress = (time - left.time) / Math.max(0.001, right.time - left.time);
+  const mix = (a: number, b: number) => a + (b - a) * progress;
+  return clampCrop({
+    x: mix(left.x, right.x),
+    y: mix(left.y, right.y),
+    zoom: mix(left.zoom, right.zoom),
+  });
+}
+
 export function getReelsFrameOpacity(
   time: number,
   start: number,
