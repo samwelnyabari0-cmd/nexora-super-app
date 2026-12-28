@@ -122,6 +122,20 @@ export async function applyOfflineSocialAction(action: OfflineAction): Promise<{
       if (error) throw error;
       return;
     }
+    case "post.repost": {
+      const { error } = await db.rpc("repost_user_media_post", {
+        target_post_id: payloadString(action, "postId"),
+      });
+      if (error) throw error;
+      return;
+    }
+    case "post.unrepost": {
+      const { error } = await db.rpc("unrepost_user_media_post", {
+        target_post_id: payloadString(action, "postId"),
+      });
+      if (error) throw error;
+      return;
+    }
     case "post.comment": {
       const { data, error } = await db.rpc("add_user_media_post_comment_idempotent", {
         target_post_id: payloadString(action, "postId"),
