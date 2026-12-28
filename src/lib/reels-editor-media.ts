@@ -113,6 +113,13 @@ export function getReelsPreviewOpacity(
   return getReelsFrameOpacity(time, start, end, transition, transitionDuration);
 }
 
+export function getReelsFinalFrameTime(start: number, end: number, frameRate = 30): number {
+  const safeStart = Number.isFinite(start) ? Math.max(0, start) : 0;
+  const safeEnd = Number.isFinite(end) ? Math.max(safeStart, end) : safeStart;
+  const safeRate = Number.isFinite(frameRate) ? Math.max(1, Math.min(120, frameRate)) : 30;
+  return Math.max(safeStart, safeEnd - 1 / safeRate);
+}
+
 export type ReelsCrop = { x: number; y: number; zoom: number };
 export type ReelsCropKeyframe = ReelsCrop & { time: number };
 
