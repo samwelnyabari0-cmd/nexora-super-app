@@ -508,7 +508,7 @@ const previewFilter =
   `brightness(${0.9 + intensity * 0.15}) saturate(${0.85 + intensity * 0.3})`;
   return (
     <>
-      <CreatorStudioMobileFlow
+      {false && <CreatorStudioMobileFlow
         userPlan={userPlan as "free" | "pro" | "studio"}
         media={media} mediaType={mediaType} mediaFiles={mediaFiles} selectedMediaCount={mediaFiles.length} frameRatio={frameRatio} onFrameRatioChange={changeFrameRatio}
         slideFrameRatios={slideFrameRatios} slideFocalPoints={slideFocalPoints} slideZooms={slideZooms}
@@ -634,7 +634,7 @@ const previewFilter =
             /> : null}
           </>
         ) : null}
-      />
+      />}
       <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <InstagramCreateUploadFlow
       media={media}
