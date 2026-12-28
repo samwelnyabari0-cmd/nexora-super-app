@@ -1,3 +1,5 @@
+import { getReelsFinalFrameTime } from "@/lib/reels-editor-media";
+
 export type ReelsTimelineClip = {
   id: string;
   name: string;
@@ -163,7 +165,7 @@ export async function renderReelsTimeline(
           finishingClip = true;
           video.pause();
           cleanup();
-          const finalFrameTime = Math.max(clipStart, clipEnd - 1 / frameRate);
+          const finalFrameTime = getReelsFinalFrameTime(clipStart, clipEnd, frameRate);
           void waitForSeek(video, finalFrameTime).then(() => {
             drawCurrentFrame();
             resolve();
