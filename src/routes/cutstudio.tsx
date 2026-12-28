@@ -425,7 +425,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
     const audioStream = typeof video.captureStream === "function" ? video.captureStream() : null;
     const stream = new MediaStream([...canvasStream.getVideoTracks(), ...(audioStream?.getAudioTracks() ?? [])]);
     const chunks: BlobPart[] = [];
-    let recorder: MediaRecorder;
+    let recorder: MediaRecorder | null = null;
     let stopRequested = false;
     let endCheckFrame = 0;
     const durationMs = Math.max(0, ((trimEnd - trimStart) / Math.max(.25, speed)) * 1000);
@@ -496,7 +496,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
       }, Math.max(15000, durationMs * 2 + 10000));
     } catch (error) {
       stopTimer();
-      if (recorder! && recorder.state !== "inactive") recorder.stop();
+      if (recorder && recorder.state !== "inactive") recorder.stop();
       else {
         canvasStream.getTracks().forEach((track) => track.stop());
         audioStream?.getTracks().forEach((track) => track.stop());
