@@ -12,6 +12,7 @@ type Props = {
   onFilterChange: (filter: string) => void;
   onRatioChange: (ratio: "square" | "portrait" | "reel") => void;
   onFiles: (files: File[]) => void;
+  onAppendFiles: (files: File[]) => void;
   onPublish: () => void;
   onSaveDraft: () => void;
   onBack: () => void;
@@ -30,7 +31,7 @@ const filters = [
 ];
 
 export function InstagramCreateUploadFlow({
-  media, mediaType, caption, onCaptionChange, mode, onModeChange, onFilterChange, onRatioChange, onFiles,
+  media, mediaType, caption, onCaptionChange, mode, onModeChange, onFilterChange, onRatioChange, onFiles, onAppendFiles,
   onPublish, onSaveDraft, onBack, onLive, error, note,
 }: Props) {
   const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
@@ -59,7 +60,9 @@ export function InstagramCreateUploadFlow({
 
   const pickFiles = (files: FileList | null) => {
     if (!files?.length) return;
-    onFiles(Array.from(files));
+    const picked = Array.from(files);
+    if (multi) onAppendFiles(picked);
+    else onFiles(picked);
     if (fileRef.current) fileRef.current.value = "";
   };
   const chooseMode = (next: Mode) => {
