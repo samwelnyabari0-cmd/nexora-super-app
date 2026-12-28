@@ -355,12 +355,10 @@ export default function ReelsEditorWorkspace() {
         }
 
         source.onended = () => {
-          try {
-            source.disconnect();
-            gain.disconnect();
-          } catch {
-            // Nodes may already be disconnected during pause or export cleanup.
-          }
+          nodes.forEach((node) => {
+            try { node.disconnect(); } catch { /* Nodes may already be released. */ }
+          });
+          trackSourcesRef.current = trackSourcesRef.current.filter((item) => item.source !== source);
         };
         trackSourcesRef.current.push({ source, gain, nodes });
         source.start(when, schedule.bufferOffset, schedule.duration);
@@ -1133,7 +1131,10 @@ export default function ReelsEditorWorkspace() {
     if (!jsonText) throw new Error("The AI editor returned an invalid plan.");
     const plan = JSON.parse(jsonText) as { effect?: string; brightness?: number; contrast?: number; saturation?: number; scale?: number; rotation?: number; motion?: string; caption?: string; rationale?: string };
     const effectMap: Record<string, ReelsEffectPreset> = { none: "none", mono: "mono", sepia: "warm", blur: "cinematic", vivid: "vivid" };
-    if (plan.effect && effectMap[plan.effect]) setEffectPreset(effectMap[plan.effect]);
+    if (plan.effect && effectMap[plan.effect]) {
+      setEffectPreset(effectMap[plan.effect]);
+      setAiRecommendedKit(plan.effect === "vivid" ? "punchy" : plan.effect === "cinematic" || plan.effect === "sepia" ? "editorial" : "clean");
+    }
     if (typeof plan.brightness === "number") setBrightness(Math.round(Math.max(0.7, Math.min(1.3, plan.brightness)) * 100));
     if (typeof plan.contrast === "number") setContrast(Math.round(Math.max(0.7, Math.min(1.4, plan.contrast)) * 100));
     if (typeof plan.saturation === "number") setSaturation(Math.round(Math.max(0.6, Math.min(1.5, plan.saturation)) * 100));
@@ -1177,7 +1178,7 @@ export default function ReelsEditorWorkspace() {
     aiAbortRef.current = controller;
     setAiBusy(true);
     setAiProgress(2);
-    setAiStage(action === "captions" ? "Preparing audio…" : "Preparing translation…");
+    setAiStage(action === "captions" ? "Preparing audio…" : action === "translate" ? "Preparing translation…" : "Preparing edit metadata…");
     try {
       if (action === "captions") await runAutoCaptions(controller.signal);
       else if (action === "translate") await runTranslation(controller.signal);
@@ -1756,7 +1757,7 @@ export default function ReelsEditorWorkspace() {
           <div className="grid grid-cols-3 gap-1">
             <button onClick={() => setMessage("Subject cutout needs a dedicated segmentation model; no fake cutout is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Subject cutout</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
             <button onClick={() => requestCloudAi("captions")} disabled={!duration || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Auto captions</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
-            <button onClick={toggleVoiceEnhance} disabled={aiBusy} className={"rounded-md border px-1 py-1 text-center disabled:opacity-40 " + (voiceEnhanced ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 bg-white/[0.03]")}><div className="text-[8px] font-semibold leading-tight text-white/75">Voice enhance</div><div className="text-[6px] leading-tight text-emerald-200/80">{voiceEnhanced ? "Layer DSP · ON" : "Layer DSP"}</div></button>
+            <button onClick={toggleVoiceEnhance} disabled={aiBusy} className={"rounded-md border px-1 py-1 text-center disabled:opacity-40 " + (voiceEnhanced ? "border-emerald-300/40 bg-emerald-300/10" : "border-white/10 bg-white/[0.03]")}><div className="text-[8px] font-semibold leading-tight text-white/75">Voice enhance</div><div className="text-[6px] leading-tight text-emerald-200/80">{voiceEnhanced ? "Added layers · ON" : "Added layers"}</div></button>
             <button onClick={() => setMessage("Green screen removal needs a dedicated segmentation model; no destructive key is applied.")} disabled={aiBusy} className="rounded-md border border-white/10 bg-white/[0.03] px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-white/70">Green screen</div><div className="text-[6px] leading-tight text-amber-200/80">Model setup pending</div></button>
             <button onClick={applyPhotoMotion} disabled={!duration || aiBusy} className="rounded-md border border-violet-300/30 bg-violet-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-violet-100">Photo motion</div><div className="text-[6px] leading-tight text-violet-100/70">Ken Burns · local</div></button>
             <button onClick={() => requestCloudAi("translate")} disabled={!caption.trim() || aiBusy} className="rounded-md border border-cyan-300/30 bg-cyan-300/10 px-1 py-1 text-center disabled:opacity-40"><div className="text-[8px] font-semibold leading-tight text-cyan-100">Dual-language</div><div className="text-[6px] leading-tight text-cyan-100/70">Groq · cloud</div></button>
