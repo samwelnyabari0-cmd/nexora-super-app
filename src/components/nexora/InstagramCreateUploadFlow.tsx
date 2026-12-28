@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ImagePlus, Layers, MapPin, Music2, Plus, Send, SlidersHorizontal, Sparkles, Tag, Users, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X } from "lucide-react";
 
 type Mode = "post" | "story" | "reel";
 type Props = {
@@ -9,6 +9,8 @@ type Props = {
   onCaptionChange: (value: string) => void;
   mode: Mode;
   onModeChange: (mode: Mode) => void;
+  onFilterChange: (filter: string) => void;
+  onRatioChange: (ratio: "square" | "portrait" | "reel") => void;
   onFiles: (files: File[]) => void;
   onPublish: () => void;
   onSaveDraft: () => void;
@@ -28,7 +30,7 @@ const filters = [
 ];
 
 export function InstagramCreateUploadFlow({
-  media, mediaType, caption, onCaptionChange, mode, onModeChange, onFiles,
+  media, mediaType, caption, onCaptionChange, mode, onModeChange, onFilterChange, onRatioChange, onFiles,
   onPublish, onSaveDraft, onBack, onLive, error, note,
 }: Props) {
   const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
@@ -37,7 +39,7 @@ export function InstagramCreateUploadFlow({
   const [brightness, setBrightness] = useState(0);
   const [contrast, setContrast] = useState(0);
   const [saturation, setSaturation] = useState(0);
-  const [ratio, setRatio] = useState<"square" | "portrait" | "reel">("square");
+  const [ratio, setRatio] = useState<"square" | "portrait" | "reel">(mode === "reel" || mode === "story" ? "reel" : "square");
   const [audience, setAudience] = useState<"Everyone" | "Close Friends">("Everyone");
   const [allowComments, setAllowComments] = useState(true);
   const [crosspost, setCrosspost] = useState(false);
@@ -62,7 +64,9 @@ export function InstagramCreateUploadFlow({
   };
   const chooseMode = (next: Mode) => {
     onModeChange(next);
-    setRatio(next === "reel" || next === "story" ? "reel" : "square");
+    const nextRatio = next === "reel" || next === "story" ? "reel" : "square";
+    setRatio(nextRatio);
+    onRatioChange(nextRatio);
   };
   const openModal = (kind: "location" | "tag" | "music") => {
     setModal(kind);
@@ -98,7 +102,7 @@ export function InstagramCreateUploadFlow({
         <div className={`relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-[#0c0c0c] ${ratio === "reel" ? "aspect-[9/13] max-h-[47dvh]" : ratio === "portrait" ? "aspect-[4/5] max-h-[48dvh]" : "aspect-square"}`}>
           {media ? isVideo ? <video src={media} muted playsInline loop autoPlay className="h-full w-full object-cover"/> : <img src={media} alt="Selected upload preview" className="h-full w-full object-cover"/> : <div className="flex flex-col items-center gap-3 text-white/45"><ImagePlus size={38}/><span className="text-xs">Select photos or videos to get started</span><button type="button" onClick={() => fileRef.current?.click()} className="rounded-full bg-sky-500 px-4 py-2 text-xs font-bold text-white">＋ Upload</button></div>}
           <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
-            <button type="button" onClick={() => setRatio(ratio === "square" ? "portrait" : ratio === "portrait" ? "reel" : "square")} className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/65 text-sm">⤢</button>
+            <button type="button" onClick={() => { const next = ratio === "square" ? "portrait" : ratio === "portrait" ? "reel" : "square"; setRatio(next); onRatioChange(next); }} className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/65 text-sm">⤢</button>
             <button type="button" onClick={() => fileRef.current?.click()} className="rounded-full border border-white/15 bg-black/65 px-3 py-2 text-[11px] font-bold">＋ Add media</button>
           </div>
           {overlayText && <span className="absolute left-1/2 top-1/2 max-w-[80%] -translate-x-1/2 -translate-y-1/2 text-center text-2xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]">{overlayText}</span>}
@@ -133,7 +137,7 @@ export function InstagramCreateUploadFlow({
           {showTextInput && <div className="absolute bottom-4 left-3 right-14 flex gap-2"><input value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="Type overlay text" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-xs"/><button type="button" onClick={() => setShowTextInput(false)} className="rounded-lg bg-sky-500 px-3 text-xs font-bold">Done</button></div>}
         </section>
         <div className="flex shrink-0 gap-3 overflow-x-auto border-t border-white/10 bg-black px-3 py-3 [scrollbar-width:none]">
-          {filters.map((item) => <button type="button" key={item.name} onClick={() => setFilter(item)} className={`flex shrink-0 flex-col items-center gap-1.5 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[62px] w-[62px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: item.css }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: item.css }}/>)}</span>{item.name}</button>)}
+          {filters.map((item) => <button type="button" key={item.name} onClick={() => { setFilter(item); onFilterChange(item.name === "Moon" ? "mono" : item.name === "Clarendon" || item.name === "Lark" ? "vivid" : item.name === "Gingham" ? "cinema" : item.name === "Reyes" ? "soft" : "original"); }} className={`flex shrink-0 flex-col items-center gap-1.5 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[62px] w-[62px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: item.css }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: item.css }}/>)}</span>{item.name}</button>)}
         </div>
         {adjustOpen && <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#121212] px-4 py-3">
           {([{ label: "Brightness", value: brightness, set: setBrightness }, { label: "Contrast", value: contrast, set: setContrast }, { label: "Saturation", value: saturation, set: setSaturation }] as const).map((item) => <label key={item.label} className="flex items-center gap-2 text-[11px] text-white/65"><span className="w-[76px]">{item.label}</span><input type="range" min={-50} max={50} value={item.value} onChange={(e) => item.set(Number(e.target.value))} className="min-w-0 flex-1 accent-white"/><span className="w-7 text-right tabular-nums">{item.value}</span></label>)}
