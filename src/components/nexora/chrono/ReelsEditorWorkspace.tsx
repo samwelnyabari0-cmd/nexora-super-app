@@ -1250,6 +1250,10 @@ export default function ReelsEditorWorkspace() {
       setMessage("Import a video and pause on the frame you want to cut out.");
       return;
     }
+    if (!video.paused) {
+      setMessage("Pause playback on the exact frame before creating a portrait cutout.");
+      return;
+    }
     const runId = ++cutoutRunRef.current;
     setPortraitCutoutBusy(true);
     setAiStage("Loading on-device portrait model…");
