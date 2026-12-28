@@ -4,7 +4,7 @@ import {
   ArrowLeft, Download, Film, Pause, Play, Scissors, Gauge, Captions,
   Sparkles, Palette, Ratio, Volume2, VolumeX, X, Search, ImagePlus,
   WandSparkles, FolderOpen, UserRound, Clapperboard, Zap, Mic, Layers,
-  ScanFace, Camera, AudioLines, ChevronRight, Crown,
+  ScanFace, Camera, AudioLines, ChevronRight, Crown, Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -60,6 +60,41 @@ const STUDIO_TEMPLATES = [
 function CutStudioHome() {
   const [tab, setTab] = useState<StudioTab>("edit");
   const [editorOpen, setEditorOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerType, setPickerType] = useState<"video" | "photo">("video");
+  const [pickerSource, setPickerSource] = useState("Recent");
+  const [pickerItems, setPickerItems] = useState<Array<{ id: string; file: File; url: string }>>([]);
+  const pickerUrlsRef = useRef<string[]>([]);
+  const [pickerSelected, setPickerSelected] = useState<string[]>([]);
+  const [editorSeed, setEditorSeed] = useState<File | null>(null);
+  const openPicker = () => { setPickerSelected([]); setPickerOpen(true); };
+  const addPickerFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const incoming = Array.from(files).filter((file) => file.type.startsWith("video/") || file.type.startsWith("image/"));
+    if (!incoming.length) { toast.error("Choose a video or photo file."); return; }
+    setPickerItems((current) => {
+      const next = incoming.map((file, index) => {
+        const url = URL.createObjectURL(file);
+        pickerUrlsRef.current.push(url);
+        return { id: `${file.name}-${file.lastModified}-${Date.now()}-${index}`, file, url };
+      });
+      return [...next, ...current];
+    });
+    setPickerType(incoming[0].type.startsWith("image/") ? "photo" : "video");
+    setPickerSource("Recent");
+  };
+  const togglePickerItem = (id: string) => setPickerSelected((current) =>
+    current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+  );
+  const confirmPicker = () => {
+    const chosen = pickerItems.find((item) => item.id === pickerSelected[0]);
+    if (!chosen) return;
+    setEditorSeed(chosen.file);
+    setPickerOpen(false);
+    setEditorOpen(true);
+    if (pickerSelected.length > 1) toast.info("The current editor opens one source clip at a time. You can add another overlay from inside the editor.");
+  };
+  useEffect(() => () => pickerUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const [showAllTools, setShowAllTools] = useState(false);
   const [category, setCategory] = useState("For You");
   const [query, setQuery] = useState("");
@@ -100,7 +135,7 @@ function CutStudioHome() {
             </div>
             <div className="-mt-11 grid grid-cols-2 gap-3 px-4">
               <button type="button" onClick={openEditor} className="group flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-2xl border border-cyan-200/25 bg-[#151d2a] p-4 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-300 text-slate-950"><Film size={21}/></span><b className="text-sm">New video</b><span className="text-[10px] text-slate-400">Open CutStudio editor</span></button>
-              <button type="button" onClick={openEditor} className="relative flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#15151f] p-4 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="absolute right-2 top-2 rounded-full bg-violet-400/15 px-2 py-0.5 text-[9px] font-bold text-violet-200">BETA</span><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-cyan-100"><ImagePlus size={21}/></span><b className="text-sm">Edit media</b><span className="text-[10px] text-slate-400">Import to editor</span></button>
+              <button type="button" onClick={openPicker} className="relative flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#15151f] p-4 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="absolute right-2 top-2 rounded-full bg-violet-400/15 px-2 py-0.5 text-[9px] font-bold text-violet-200">BETA</span><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10 text-cyan-100"><ImagePlus size={21}/></span><b className="text-sm">Edit media</b><span className="text-[10px] text-slate-400">Import to editor</span></button>
             </div>
             <section className="px-4 pt-5"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-extrabold">Trending Freeze & Effects</h2><button type="button" onClick={() => setTab("templates")} className="text-[10px] font-bold text-cyan-200">See all <ChevronRight className="inline" size={12}/></button></div>
               <div className="flex gap-2.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{[["Freeze Zoom","HOT","from-slate-800 to-sky-500"],["Motion Blur","NEW","from-indigo-900 to-fuchsia-500"],["Flash Beat","PRO","from-emerald-950 to-green-500"],["RGB Glitch","AI","from-orange-950 to-amber-400"]].map(([name,tag,gradient]) => <button type="button" key={name} onClick={openEditor} className={"relative flex h-28 w-[88px] shrink-0 items-end rounded-xl bg-gradient-to-br " + gradient + " p-2 text-left text-[11px] font-bold shadow-lg"}><span className="absolute left-2 top-2 rounded-md bg-black/50 px-1.5 py-0.5 text-[8px]">{tag}</span>{name}</button>)}</div>
@@ -135,12 +170,43 @@ function CutStudioHome() {
           {navItems.map(({id,label,Icon}) => <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={"flex flex-col items-center justify-center gap-1 text-[9px] font-bold " + (tab === id ? "text-cyan-200" : "text-slate-500")}><Icon size={18}/>{label}</button>)}
         </nav>
       </main>
-      {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)}/></div>}
+      {pickerOpen && <div className="fixed inset-0 z-[90] flex flex-col bg-[#0b0b10] text-white" role="dialog" aria-modal="true" aria-label="Choose media to edit">
+        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3">
+          <button type="button" onClick={() => setPickerOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10" aria-label="Close media picker"><X size={19}/></button>
+          <div className="flex min-w-0 flex-1 gap-4 overflow-x-auto [scrollbar-width:none]">
+            {["Recent","Generated","Spaces","Stock"].map((source) => <button key={source} type="button" onClick={() => setPickerSource(source)} className={"shrink-0 text-sm font-bold " + (pickerSource === source ? "text-white" : "text-slate-500")}>{source}{source === "Recent" || source === "Spaces" ? " ⌄" : ""}</button>)}
+          </div>
+        </header>
+        <div className="grid h-11 shrink-0 grid-cols-2 border-b border-white/10">
+          {(["video","photo"] as const).map((type) => <button key={type} type="button" onClick={() => setPickerType(type)} className={"border-b-2 text-xs font-extrabold " + (pickerType === type ? "border-white text-white" : "border-transparent text-slate-500")}>{type === "video" ? "Videos" : "Photos"}</button>)}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-1">
+          {pickerSource === "Recent" ? <div className="grid grid-cols-3 gap-1">
+            <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-md bg-[#1b1b23] text-center text-cyan-200"><span className="text-3xl leading-none">＋</span><span className="text-[10px] font-bold">Upload<br/>Device</span><input className="hidden" type="file" accept={pickerType === "video" ? "video/*" : "image/*"} multiple onChange={(event) => { addPickerFiles(event.currentTarget.files); event.currentTarget.value = ""; }}/></label>
+            {pickerItems.filter((item) => pickerType === "video" ? item.file.type.startsWith("video/") : item.file.type.startsWith("image/")).map((item) => {
+              const selectedIndex = pickerSelected.indexOf(item.id);
+              return <button key={item.id} type="button" onClick={() => togglePickerItem(item.id)} aria-pressed={selectedIndex >= 0} className={"relative aspect-square overflow-hidden rounded-md bg-[#191920] " + (selectedIndex >= 0 ? "ring-2 ring-cyan-300 ring-inset" : "")}>
+                {item.file.type.startsWith("video/") ? <video src={item.url} muted playsInline preload="metadata" className="h-full w-full object-cover"/> : <img src={item.url} alt={item.file.name} className="h-full w-full object-cover"/>}
+                <span className={"absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full border text-[10px] font-black " + (selectedIndex >= 0 ? "border-cyan-300 bg-cyan-300 text-black" : "border-white bg-black/50 text-white")}>{selectedIndex >= 0 ? selectedIndex + 1 : ""}</span>
+                <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/80 to-transparent px-1.5 pb-1 pt-4 text-left text-[9px]">{item.file.name}</span>
+              </button>;
+            })}
+          </div> : <div className="flex h-full flex-col items-center justify-center px-8 text-center"><span className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white/[.06] text-cyan-200">{pickerSource === "Generated" ? <Sparkles/> : pickerSource === "Spaces" ? <FolderOpen/> : <ImageIcon/>}</span><b className="text-sm">{pickerSource === "Generated" ? "Generated media" : pickerSource === "Spaces" ? "Your Spaces" : "Stock media"}</b><p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">{pickerSource === "Generated" ? "AI-generated assets will appear here when available." : pickerSource === "Spaces" ? "Media from your connected NEXORA Spaces will appear here." : "Stock media browsing is not connected yet. Upload a device file from Recent."}</p><button type="button" onClick={() => setPickerSource("Recent")} className="mt-4 rounded-full border border-cyan-200/20 px-4 py-2 text-[10px] font-bold text-cyan-100">Back to Recent</button></div>}
+        </div>
+        <div className="flex min-h-[68px] shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#111116] px-4 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+            {pickerItems.filter((item) => pickerSelected.includes(item.id)).map((item) => <div key={item.id} className="h-11 w-11 shrink-0 overflow-hidden rounded-md border border-cyan-300/60">{item.file.type.startsWith("video/") ? <video src={item.url} muted className="h-full w-full object-cover"/> : <img src={item.url} alt="" className="h-full w-full object-cover"/>}</div>)}
+            <span className="shrink-0 text-[10px] text-slate-400">{pickerSelected.length} selected</span>
+          </div>
+          <button type="button" disabled={!pickerSelected.length} onClick={confirmPicker} className="shrink-0 rounded-lg bg-cyan-300 px-5 py-2.5 text-xs font-black text-black disabled:opacity-40">Add ({pickerSelected.length})</button>
+        </div>
+      </div>}
+      {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed}/></div>}
     </>
   );
 }
 
-function CutStudioEditor({ onExit }: { onExit: () => void }) {
+function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; initialFile?: File | null }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -284,6 +350,12 @@ function CutStudioEditor({ onExit }: { onExit: () => void }) {
     else if (file.type.startsWith("image/")) importPhoto(file);
     else toast.error("Choose a video or image file.");
   };
+  
+  useEffect(() => {
+    if (initialFile) importMedia(initialFile);
+    // The initial file is intentionally consumed once when this editor instance mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const onMetadata = () => {
     const video = videoRef.current;
