@@ -4,7 +4,7 @@ import {
   ArrowLeft, Download, Film, Pause, Play, Scissors, Gauge, Captions,
   Sparkles, Palette, Ratio, Volume2, VolumeX, X, Search, ImagePlus,
   WandSparkles, FolderOpen, UserRound, Clapperboard, Zap, Mic, Layers,
-  ScanFace, Camera, AudioLines, ChevronRight, Crown, Check, Video, Image as ImageIcon,
+  ScanFace, Camera, AudioLines, ChevronRight, Crown, Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,6 +64,7 @@ function CutStudioHome() {
   const [pickerType, setPickerType] = useState<"video" | "photo">("video");
   const [pickerSource, setPickerSource] = useState("Recent");
   const [pickerItems, setPickerItems] = useState<Array<{ id: string; file: File; url: string }>>([]);
+  const pickerUrlsRef = useRef<string[]>([]);
   const [pickerSelected, setPickerSelected] = useState<string[]>([]);
   const [editorSeed, setEditorSeed] = useState<File | null>(null);
   const openPicker = () => { setPickerSelected([]); setPickerOpen(true); };
@@ -72,7 +73,11 @@ function CutStudioHome() {
     const incoming = Array.from(files).filter((file) => file.type.startsWith("video/") || file.type.startsWith("image/"));
     if (!incoming.length) { toast.error("Choose a video or photo file."); return; }
     setPickerItems((current) => {
-      const next = incoming.map((file, index) => ({ id: `${file.name}-${file.lastModified}-${Date.now()}-${index}`, file, url: URL.createObjectURL(file) }));
+      const next = incoming.map((file, index) => {
+        const url = URL.createObjectURL(file);
+        pickerUrlsRef.current.push(url);
+        return { id: `${file.name}-${file.lastModified}-${Date.now()}-${index}`, file, url };
+      });
       return [...next, ...current];
     });
     setPickerType(incoming[0].type.startsWith("image/") ? "photo" : "video");
@@ -89,7 +94,7 @@ function CutStudioHome() {
     setEditorOpen(true);
     if (pickerSelected.length > 1) toast.info("The current editor opens one source clip at a time. You can add another overlay from inside the editor.");
   };
-  useEffect(() => () => pickerItems.forEach((item) => URL.revokeObjectURL(item.url)), [pickerItems]);
+  useEffect(() => () => pickerUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const [showAllTools, setShowAllTools] = useState(false);
   const [category, setCategory] = useState("For You");
   const [query, setQuery] = useState("");
