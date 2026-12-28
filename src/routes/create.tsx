@@ -35,6 +35,7 @@ import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { getMediaAspectRatioValue, normalizeMediaFraming, type MediaFrameRatio } from "@/lib/media-framing";
 import { CaptionField, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
+import { InstagramCreateUploadFlow } from "@/components/nexora/InstagramCreateUploadFlow";
 
 export const Route = createFileRoute("/create")({
   head: () => ({
@@ -313,6 +314,27 @@ function Create() {
     setSelectedCollaboratorIds([]);
     setError("");
   };
+  const handleInstagramFlowFiles = (picked: File[]) => {
+    pickMedia(picked, {
+      contentType,
+      tier: uploadTier,
+      setError,
+      setNote,
+      accept: (url, files, type, classification) => {
+        setMedia(url);
+        setOriginalMedia(url);
+        setMediaFiles(files);
+        setMediaType(type);
+        setMediaClassification(classification);
+        setFrameRatio("original");
+        setFocalX(50);
+        setFocalY(50);
+        setZoom(1);
+        if (type.startsWith("video/") && contentType === "post") setContentType(classification.contentType);
+      },
+    });
+  };
+
   const handleCapture = (url: string, type: string) => {
     setMedia(url);
     setOriginalMedia(url);
@@ -404,7 +426,7 @@ function Create() {
         setSlideFrameRatios((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => "original" as MediaFrameRatio)]);
         setSlideFocalPoints((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => ({ x: 50, y: 50 }))]);
         setSlideZooms((current) => [...current.slice(0, existingCount), ...files.slice(existingCount).map(() => 1)]);
-        if (type.startsWith("video/") && contentType !== "collab") setContentType(classification.contentType);
+        if (type.startsWith("video/") && contentType === "post") setContentType(classification.contentType);
       },
     });
   };
@@ -486,7 +508,7 @@ const previewFilter =
   `brightness(${0.9 + intensity * 0.15}) saturate(${0.85 + intensity * 0.3})`;
   return (
     <>
-      <CreatorStudioMobileFlow
+      <div className="hidden"><CreatorStudioMobileFlow
         userPlan={userPlan as "free" | "pro" | "studio"}
         media={media} mediaType={mediaType} mediaFiles={mediaFiles} selectedMediaCount={mediaFiles.length} frameRatio={frameRatio} onFrameRatioChange={changeFrameRatio}
         slideFrameRatios={slideFrameRatios} slideFocalPoints={slideFocalPoints} slideZooms={slideZooms}
@@ -612,9 +634,30 @@ const previewFilter =
             /> : null}
           </>
         ) : null}
-      />
+      /></div>
       <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
-    <div className="space-y-6">
+    <InstagramCreateUploadFlow
+      media={media}
+      mediaType={mediaType}
+      caption={caption}
+      onCaptionChange={setCaption}
+      mode={contentType === "reel" ? "reel" : contentType === "story" ? "story" : "post"}
+      onModeChange={(mode) => {
+        setContentType(mode);
+        setMediaClassification({ contentType: mode === "reel" ? "reel" : "post", aspectRatio: null, durationSeconds: null });
+      }}
+      onFilterChange={setFilter}
+      onRatioChange={(ratio) => changeFrameRatio(ratio === "reel" ? "9:16" : ratio === "portrait" ? "4:5" : "1:1")}
+      onFiles={handleInstagramFlowFiles}
+      onAppendFiles={appendSelectedFiles}
+      onPublish={() => publishFormRef.current?.requestSubmit()}
+      onSaveDraft={() => saveDraftButtonRef.current?.click()}
+      onBack={() => void nav({ to: "/" })}
+      onLive={() => void nav({ to: "/live" })}
+      error={error}
+      note={note}
+    />
+    <div className="hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title="Creator Studio Plus" subtitle={user ? "Publish to your account" : "Sign in to publish"} />
         <Link to="/chrono" className="inline-flex min-h-9 items-center gap-2 rounded-xl border border-cyan-300/25 bg-cyan-300/[.08] px-3 py-2 text-[11px] font-extrabold text-cyan-100 transition hover:border-cyan-200/50 hover:bg-cyan-300/[.14]">
@@ -828,7 +871,7 @@ const previewFilter =
           className="fixed left-[-10000px] top-0 h-px w-px overflow-hidden opacity-0 lg:static lg:h-auto lg:w-auto lg:overflow-visible lg:opacity-100 lg:space-y-4"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (!caption.trim() || queued) return;
+            if ((!caption.trim() && contentType !== "story") || queued) return;
             if (mediaFiles.length === 0) { setError("Select at least one photo or video from Launch Matrix before publishing."); return; }
             if (!isCaptionWithinLimit(caption)) { setError("Captions can contain up to 2,200 characters."); return; }
             if (!isCaptionWithinHashtagLimit(caption)) { setError("Use no more than 5 hashtags in a caption."); return; }
@@ -1359,7 +1402,7 @@ const previewFilter =
             </select>
           </label>
           {uploadProgress !== null && <CreatorPublishProgress progress={uploadProgress} status={uploadStatus || "Publishing content..."} />}
-          <Button ref={publishSubmitButtonRef} type="submit" className="w-full bg-brand" disabled={!caption.trim() || queued || uploadProgress !== null}>
+          <Button ref={publishSubmitButtonRef} type="submit" className="w-full bg-brand" disabled={(!caption.trim() && contentType !== "story") || queued || uploadProgress !== null}>
             {queued ? "Already queued" : user ? "Publish" : "Sign in to publish"}
           </Button>
           <Button
