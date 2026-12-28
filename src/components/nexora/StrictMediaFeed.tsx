@@ -210,7 +210,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
         poster_status: row.thumbnail_url || row.thumbnail_storage_key ? "ready" as const : "missing" as const,
         mediaSrc: row.media_storage_provider !== "r2" && /^https?:\/\//i.test(row.media_url ?? "")
           ? row.media_url ?? undefined : undefined,
-        thumbnailSrc: row.thumbnail_storage_provider !== "r2" && !isVideoAssetUrl(row.thumbnail_url) && /^https?:\/\/i.test(row.thumbnail_url ?? "")
+        thumbnailSrc: row.thumbnail_storage_provider !== "r2" && !isVideoAssetUrl(row.thumbnail_url) && /^https?:\/\//i.test(row.thumbnail_url ?? "")
           ? row.thumbnail_url ?? undefined : undefined,
       }));
       if (!active) return;
