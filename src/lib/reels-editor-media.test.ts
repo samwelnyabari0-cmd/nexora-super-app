@@ -3,6 +3,7 @@ import {
   getReelsAudioSchedule,
   getReelsExportDimensions,
   getReelsFrameOpacity,
+  getReelsCropAt,
   getReelsPreviewOpacity,
   getReelsMimeType,
   getReelsRatioValue,
@@ -86,6 +87,19 @@ describe("Reels editor media helpers", () => {
   it("silences muted layers and clamps invalid gain values", () => {
     expect(getReelsAudioSchedule({ ...audioTrack, muted: true }, 2, 9)?.gain).toBe(0);
     expect(getReelsAudioSchedule({ ...audioTrack, gain: 8 }, 2, 9)?.gain).toBe(2);
+  });
+
+  it("interpolates animated crop framing and clamps crop bounds", () => {
+    const keys = [
+      { time: 0, x: 50, y: 50, zoom: 100 },
+      { time: 4, x: 80, y: 20, zoom: 200 },
+    ];
+    expect(getReelsCropAt(2, keys, { x: 50, y: 50, zoom: 100 })).toEqual({
+      x: 65, y: 35, zoom: 150,
+    });
+    expect(getReelsCropAt(0, [], { x: 140, y: -10, zoom: 350 })).toEqual({
+      x: 100, y: 0, zoom: 300,
+    });
   });
 
   it("calculates clip fade transitions at the start and end of the selected range", () => {
