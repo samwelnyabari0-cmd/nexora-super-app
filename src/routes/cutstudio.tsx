@@ -80,6 +80,7 @@ function CutStudio() {
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
     let frame = 0;
+    let lastUiUpdate = 0;
     const draw = () => {
       const ctx = canvas.getContext("2d");
       if (ctx) {
@@ -130,7 +131,8 @@ function CutStudio() {
           if (!video.paused && video.currentTime >= trimEnd - .04) {
             video.pause(); video.currentTime = trimStart; setPlaying(false);
           }
-          setPlayhead(video.currentTime || 0);
+          const now = performance.now();
+          if (now - lastUiUpdate > 100) { lastUiUpdate = now; setPlayhead(video.currentTime || 0); }
         }
       }
       frame = requestAnimationFrame(draw);
@@ -209,7 +211,7 @@ function CutStudio() {
       exportTimerRef.current = window.setTimeout(() => {
         if (recorder.state !== "inactive") recorder.stop();
         video.pause(); setPlaying(false);
-      }, Math.max(500, ((trimEnd - trimStart) / speed) * 1000));
+      }, Math.max(100, ((trimEnd - trimStart) / speed) * 1000));
     } catch {
       canvasStream.getTracks().forEach((track) => track.stop());
       audioStream?.getTracks().forEach((track) => track.stop());
@@ -227,7 +229,7 @@ function CutStudio() {
   const activePill = "border-cyan-300/50 bg-cyan-300 text-slate-950";
 
   return (
-    <main data-testid="nexora-cutstudio" className="mx-auto flex h-[calc(100dvh-4rem)] min-h-[560px] w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:rounded-2xl sm:border sm:border-white/10">
+    <main data-testid="nexora-cutstudio" className="mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:rounded-2xl sm:border sm:border-white/10">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#12131b] px-3">
         <div className="flex min-w-0 items-center gap-2">
           <Link to="/editor" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[.06]" aria-label="Back to NEXORA Editor"><ArrowLeft size={17}/></Link>
@@ -241,7 +243,7 @@ function CutStudio() {
       </header>
 
       <section className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#050509] p-2">
-        <div className="relative flex h-full max-h-full max-w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black shadow-2xl" style={{ aspectRatio: ratio.replace(":", " / "), width: ratio === "16:9" ? "min(100%, 680px)" : undefined, height: ratio === "9:16" ? "100%" : undefined }}>
+        <div className="relative flex h-full max-h-full max-w-full items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black shadow-2xl" style={{ aspectRatio: ratio.replace(":", " / "), width: ratio === "16:9" ? "min(100%, 680px)" : ratio === "1:1" ? "min(100%, 420px)" : undefined, height: ratio === "9:16" ? "100%" : ratio === "1:1" ? "min(100%, 420px)" : undefined }}>
           <canvas ref={canvasRef} className="block h-full w-full object-contain" aria-label="Video preview"/>
           {!loaded && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#12131a] px-5 text-center"><Film className="h-9 w-9 text-cyan-200"/><b className="text-sm">Start a new project</b><p className="max-w-xs text-xs text-slate-400">Import a clip to trim, add timed captions, adjust speed, apply effects and export.</p><label className="cursor-pointer rounded-xl bg-cyan-300 px-5 py-3 text-xs font-black text-black">+ New project<input className="hidden" type="file" accept="video/*" onChange={(e) => { importVideo(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label></div>}
           {exporting && <span className="absolute bottom-3 rounded-full border border-cyan-300/20 bg-black/75 px-3 py-1 text-[10px] font-bold text-cyan-100">Rendering video…</span>}
