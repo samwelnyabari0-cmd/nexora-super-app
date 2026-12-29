@@ -43,9 +43,11 @@ export function snapToBeat(time: number, bpm: number, subdivision = 1): number {
   return Math.round(Math.max(0, time) / interval) * interval;
 }
 
-function supportedWebmType(): string | null {
+function supportedVideoType(): string | null {
   if (typeof MediaRecorder === "undefined") return null;
   const candidates = [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4",
     "video/webm;codecs=vp9,opus",
     "video/webm;codecs=vp8,opus",
     "video/webm",
@@ -159,7 +161,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
   }
 
   async function exportVideo() {
-    const mimeType = supportedWebmType();
+    const mimeType = supportedVideoType();
     if (!mimeType) {
       setError("This browser cannot export video. Please use the latest Chrome browser on Android or desktop.");
       return;
@@ -179,6 +181,9 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
     let musicGainNode: GainNode | null = null;
     let voiceAudio: HTMLAudioElement | null = null;
     let animationFrame = 0;
+    let videoFrameCallbackId: number | null = null;
+    let requestCanvasFrame: (() => void) | null = null;
+    let frameSyncedVideo: (HTMLVideoElement & { requestVideoFrameCallback?: (callback: () => void) => number; cancelVideoFrameCallback?: (id: number) => void }) | null = null;
     let recorder: MediaRecorder | null = null;
 
     try {
@@ -253,12 +258,15 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
         voiceAudio.addEventListener("ended", restoreMusic);
       }
 
-      canvasStream = canvas.captureStream(30);
+      const supportsManualCanvasFrames = typeof CanvasCaptureMediaStreamTrack !== "undefined" && "requestFrame" in CanvasCaptureMediaStreamTrack.prototype;
+      canvasStream = canvas.captureStream(supportsManualCanvasFrames ? 0 : 30);
+      const canvasVideoTrack = canvasStream.getVideoTracks()[0] as (MediaStreamTrack & { requestFrame?: () => void }) | undefined;
+      requestCanvasFrame = canvasVideoTrack?.requestFrame ? () => canvasVideoTrack.requestFrame?.() : null;
       outputStream = new MediaStream([
         ...canvasStream.getVideoTracks(),
         ...mix.stream.getAudioTracks(),
       ]);
-      recorder = new MediaRecorder(outputStream, { mimeType });
+      recorder = new MediaRecorder(outputStream, { mimeType, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
       const chunks: Blob[] = [];
       recorder.ondataavailable = (event) => {
         if (event.data.size) chunks.push(event.data);
@@ -309,9 +317,15 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
           musicAudio?.pause();
           voiceAudio?.pause();
           cancelAnimationFrame(animationFrame);
+          if (videoFrameCallbackId !== null) frameSyncedVideo?.cancelVideoFrameCallback?.(videoFrameCallbackId);
           return;
         }
-        animationFrame = requestAnimationFrame(drawFrame);
+        requestCanvasFrame?.();
+        if (frameSyncedVideo?.requestVideoFrameCallback) {
+          videoFrameCallbackId = frameSyncedVideo.requestVideoFrameCallback(drawFrame);
+        } else {
+          animationFrame = requestAnimationFrame(drawFrame);
+        }
       };
 
       await new Promise<void>((resolve) => {
@@ -341,6 +355,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
     } finally {
       if (recorder?.state === "recording") recorder.stop();
       cancelAnimationFrame(animationFrame);
+      if (videoFrameCallbackId !== null) frameSyncedVideo?.cancelVideoFrameCallback?.(videoFrameCallbackId);
       renderVideo?.pause();
       musicAudio?.pause();
       voiceAudio?.pause();
