@@ -10,17 +10,20 @@ export function getCreateMediaFilterCss(value: string, intensityPercent = 80): s
   const intensity = Math.max(0, Math.min(100, intensityPercent)) / 100;
   const filter = normalizeCreateMediaFilter(value);
   if (filter === "original") return "none";
-  if (filter === "vivid") return `saturate(${0.5 + intensity * 1.5})`;
-  if (filter === "mono") return `grayscale(${intensity})`;
-  if (filter === "cinema") return `contrast(${0.9 + intensity * 0.4}) saturate(${0.8 + intensity * 0.4})`;
-  return `brightness(${0.9 + intensity * 0.15}) saturate(${0.85 + intensity * 0.3})`;
+  const rounded = (value: number) => Number(value.toFixed(3));
+  if (filter === "vivid") return `saturate(${rounded(0.5 + intensity * 1.5)})`;
+  if (filter === "mono") return `grayscale(${rounded(intensity)})`;
+  if (filter === "cinema") return `contrast(${rounded(0.9 + intensity * 0.4)}) saturate(${rounded(0.8 + intensity * 0.4)})`;
+  return `brightness(${rounded(0.9 + intensity * 0.15)}) saturate(${rounded(0.85 + intensity * 0.3)})`;
 }
 
 /** Bake the canonical filter into a still image before upload. Video files are left
  * untouched here; moving-video export is handled by the video editor pipeline. */
 export async function bakeCreateImageFilter(file: Blob, filter: string, intensityPercent = 80): Promise<Blob> {
   if (!file.type.startsWith("image/") || normalizeCreateMediaFilter(filter) === "original") return file;
-  if (typeof createImageBitmap !== "function" || typeof document === "undefined") return file;
+  if (typeof createImageBitmap !== "function" || typeof document === "undefined") {
+    throw new Error("Filtered image export is not supported in this browser. Try another browser or choose Original.");
+  }
 
   const bitmap = await createImageBitmap(file);
   try {
