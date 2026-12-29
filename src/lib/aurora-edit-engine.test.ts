@@ -13,6 +13,10 @@ describe("Aurora edit engine", () => {
       .toBe("brightness(1.2) contrast(1.1) saturate(1.4) sepia(0.12) hue-rotate(-4deg) saturate(1.7) contrast(1.08)");
   });
 
+  it("applies a cooling filter when temperature is negative", () => {
+    expect(getClipFilter({ temperature: -100 })).toContain("hue-rotate(18deg)");
+  });
+
   it("composes ordered, enabled Aurora effect layers for both preview and export", () => {
     const filter = getClipFilter({
       effects: [
@@ -23,7 +27,6 @@ describe("Aurora edit engine", () => {
     });
     expect(filter).toContain("contrast(1.18) saturate(0.88)");
     expect(filter).toContain("blur(2.5px)");
-    // The shared base filter always includes a neutral hue rotation; disabled neon must not add its 18deg layer.
     expect(filter).toContain("hue-rotate(0deg)");
     expect(filter).not.toContain("hue-rotate(18deg)");
   });
