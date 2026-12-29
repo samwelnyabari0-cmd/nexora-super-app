@@ -36,6 +36,11 @@ function renderFlow() {
         onBoostAfterPublishChange={onBoostAfterPublishChange}
         partnershipLabelEnabled={false}
         onPartnershipLabelChange={onPartnershipLabelChange}
+        productTags={[]}
+        onProductTagsChange={vi.fn()}
+        channels={[{ id: "channel-1", name: "Samwel Updates" }]}
+        selectedChannelId=""
+        onChannelChange={vi.fn()}
       />
     );
   }
@@ -76,4 +81,19 @@ describe("InstagramCreateUploadFlow sharing", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Paid partnership label/i }));
     expect(onPartnershipLabelChange).toHaveBeenCalledWith(true);
   });
+
+  it("lets creators attach structured product details to a post", () => {
+    renderFlow();
+    fireEvent.click(screen.getByRole("button", { name: /Add product details/i }));
+    expect(screen.getByRole("textbox", { name: "Product name" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Product price" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Product URL" })).toBeTruthy();
+  });
+
+  it("lets creators tag their existing broadcast channel", () => {
+    const { onChannelChange } = renderFlow();
+    fireEvent.change(screen.getByRole("combobox", { name: "Tag a channel" }), { target: { value: "channel-1" } });
+    expect(onChannelChange).toHaveBeenCalledWith("channel-1");
+  });
+
 });
