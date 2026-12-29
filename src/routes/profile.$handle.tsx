@@ -397,7 +397,7 @@ function PublicProfile({
         } else {
           const result = (supabase as any)
             .from("user_media_posts")
-            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
+            .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled, product_tags, channel_id")
             .eq("user_id", found.id)
             .in("content_type", profileContentTypesForTab(tab));
           const orderedResult = await (tab === "posts" ? result.order("is_pinned", { ascending: false }) : result)
