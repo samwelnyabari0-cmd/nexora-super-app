@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "./feed-session";
+import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRefreshFeedSnapshot } from "./feed-session";
 
 describe("stable Home feed session helpers", () => {
   it("uses the last server position and has_more flag instead of inferring from page length", () => {

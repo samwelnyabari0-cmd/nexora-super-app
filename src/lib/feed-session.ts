@@ -43,6 +43,7 @@ export function isFeedSessionCurrent(
   return activeSessionId === requestSessionId;
 }
 
-export function shouldRotateFeedSession(eventType: string): boolean {
-  return eventType === "INSERT";
+export function shouldRefreshFeedSnapshot(eventType: string): boolean {
+  // New inserts are announced to Home; keep the current viewer session fixed until explicit refresh.
+  return eventType !== "INSERT";
 }
