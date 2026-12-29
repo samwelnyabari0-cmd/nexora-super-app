@@ -9,6 +9,8 @@ function renderFlow() {
   const onAudienceChange = vi.fn();
   const onBoostAfterPublishChange = vi.fn();
   const onPartnershipLabelChange = vi.fn();
+  const onChannelChange = vi.fn();
+  const onProductTagsChange = vi.fn();
   function Harness() {
     const [mode, setMode] = useState<"post" | "story" | "reel">("post");
     return (
@@ -36,13 +38,18 @@ function renderFlow() {
         onBoostAfterPublishChange={onBoostAfterPublishChange}
         partnershipLabelEnabled={false}
         onPartnershipLabelChange={onPartnershipLabelChange}
+        productTags={[]}
+        onProductTagsChange={onProductTagsChange}
+        channels={[{ id: "channel-1", name: "Samwel Updates" }]}
+        selectedChannelId=""
+        onChannelChange={onChannelChange}
       />
     );
   }
   render(<Harness />);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-  return { onModeChange, onCollaboratorsChange, onAudienceChange, onBoostAfterPublishChange, onPartnershipLabelChange };
+  return { onModeChange, onCollaboratorsChange, onAudienceChange, onBoostAfterPublishChange, onPartnershipLabelChange, onChannelChange, onProductTagsChange };
 }
 
 describe("InstagramCreateUploadFlow sharing", () => {
@@ -76,4 +83,21 @@ describe("InstagramCreateUploadFlow sharing", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Paid partnership label/i }));
     expect(onPartnershipLabelChange).toHaveBeenCalledWith(true);
   });
+
+  it("lets creators attach structured product details to a post", () => {
+    const { onProductTagsChange } = renderFlow();
+    fireEvent.click(screen.getByRole("button", { name: /Add product details/i }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Product name" }), { target: { value: "Aurora Hoodie" } });
+    expect(onProductTagsChange).toHaveBeenCalledWith([{ name: "Aurora Hoodie", price: "", currency: "KES", url: "" }]);
+    expect(screen.getByRole("textbox", { name: "Product name" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Product price" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Product URL" })).toBeTruthy();
+  });
+
+  it("lets creators tag their existing broadcast channel", () => {
+    const { onChannelChange } = renderFlow();
+    fireEvent.change(screen.getByRole("combobox", { name: "Tag a channel" }), { target: { value: "channel-1" } });
+    expect(onChannelChange).toHaveBeenCalledWith("channel-1");
+  });
+
 });

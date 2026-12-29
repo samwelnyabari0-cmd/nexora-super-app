@@ -4,6 +4,8 @@ import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X, Crop, ZoomIn, AudioLines, Type, Image as ImageIcon, Ratio, Clapperboard, Radio, Video } from "lucide-react";
 
 type Mode = "post" | "story" | "reel";
+type ProductTag = { name: string; price: string; currency: "KES" | "USD"; url: string };
+type ChannelOption = { id: string; name: string };
 type Props = {
   media?: string;
   mediaType?: string;
@@ -32,6 +34,11 @@ type Props = {
   onBoostAfterPublishChange?: (enabled: boolean) => void;
   partnershipLabelEnabled?: boolean;
   onPartnershipLabelChange?: (enabled: boolean) => void;
+  productTags?: ProductTag[];
+  onProductTagsChange?: (products: ProductTag[]) => void;
+  channels?: ChannelOption[];
+  selectedChannelId?: string;
+  onChannelChange?: (channelId: string) => void;
 };
 
 const filters = [
@@ -49,6 +56,7 @@ export function InstagramCreateUploadFlow({
   userId, selectedCollaboratorIds = [], onCollaboratorsChange, maxCollaborators = 5,
   audience: publishAudience = "public", onAudienceChange,
   boostAfterPublish = false, onBoostAfterPublishChange, partnershipLabelEnabled = false, onPartnershipLabelChange,
+  productTags = [], onProductTagsChange, channels = [], selectedChannelId = "", onChannelChange,
 }: Props) {
   const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -74,6 +82,7 @@ export function InstagramCreateUploadFlow({
   const [multi, setMulti] = useState(false);
   const [overlayText, setOverlayText] = useState("");
   const [showTextInput, setShowTextInput] = useState(false);
+  const [productPanelOpen, setProductPanelOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const isVideo = !!activeMediaType?.startsWith("video/");
   const filterCss = useMemo(() => {
@@ -203,6 +212,22 @@ export function InstagramCreateUploadFlow({
           <button type="button" onClick={() => openModal("tag")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Tag people</span><span className="text-xs text-white/45">{tag || "›"}</span></button>
           <button type="button" onClick={() => openModal("location")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><MapPin size={17}/>Add location</span><span className="text-xs text-white/45">{location || "›"}</span></button>
           <button type="button" onClick={() => openModal("music")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Music2 size={17}/>Add music</span><span className="text-xs text-white/45">{music || "›"}</span></button>
+          {mode !== "story" && <section className="border-b border-white/10 px-4 py-3">
+            <button type="button" aria-expanded={productPanelOpen} onClick={() => setProductPanelOpen((open) => !open)} className="flex w-full items-center justify-between text-sm"><span className="font-semibold">＋ Add product details</span><span className="text-xs text-white/45">{productPanelOpen ? "Close" : "Optional"}</span></button>
+            {productPanelOpen && <div className="mt-3 space-y-2">
+              <p className="text-[11px] text-white/45">Add product information directly to this post. This is a manual product tag; it does not require a shop catalogue.</p>
+              <input aria-label="Product name" value={productTags[0]?.name ?? ""} onChange={(event) => onProductTagsChange?.([{ name: event.target.value, price: productTags[0]?.price ?? "", currency: productTags[0]?.currency ?? "KES", url: productTags[0]?.url ?? "" }, ...productTags.slice(1)])} placeholder="Product or service name" className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
+              <div className="grid grid-cols-[1fr_88px] gap-2">
+                <input aria-label="Product price" inputMode="decimal" value={productTags[0]?.price ?? ""} onChange={(event) => onProductTagsChange?.([{ name: productTags[0]?.name ?? "", price: event.target.value, currency: productTags[0]?.currency ?? "KES", url: productTags[0]?.url ?? "" }, ...productTags.slice(1)])} placeholder="Price (optional)" className="min-w-0 rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
+                <select aria-label="Product currency" value={productTags[0]?.currency ?? "KES"} onChange={(event) => onProductTagsChange?.([{ name: productTags[0]?.name ?? "", price: productTags[0]?.price ?? "", currency: event.target.value === "USD" ? "USD" : "KES", url: productTags[0]?.url ?? "" }, ...productTags.slice(1)])} className="rounded-lg border border-white/10 bg-[#18181d] px-2 py-2.5 text-sm"><option value="KES">KES</option><option value="USD">USD</option></select>
+              </div>
+              <input aria-label="Product URL" type="url" value={productTags[0]?.url ?? ""} onChange={(event) => onProductTagsChange?.([{ name: productTags[0]?.name ?? "", price: productTags[0]?.price ?? "", currency: productTags[0]?.currency ?? "KES", url: event.target.value }, ...productTags.slice(1)])} placeholder="Product link (optional)" className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
+            </div>}
+          </section>}
+          {mode !== "story" && <div className="border-b border-white/10 px-4 py-3">
+            <label className="block space-y-2 text-sm"><span className="font-semibold">Tag a channel</span><select aria-label="Tag a channel" value={selectedChannelId} disabled={publishAudience !== "public"} onChange={(event) => onChannelChange?.(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm disabled:opacity-50"><option value="">No channel</option>{channels.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}</select></label>
+            {publishAudience !== "public" ? <p className="mt-1 text-[10px] text-white/40">Channel sharing is available for posts shared with Everyone.</p> : !channels.length && <p className="mt-1 text-[10px] text-white/40">Create a broadcast channel to share this post there.</p>}
+          </div>}
           <button type="button" onClick={() => onAudienceChange?.(publishAudience === "public" ? "private" : "public")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Audience</span><span className="text-xs text-white/45">{publishAudience === "public" ? "Everyone" : "Close Friends"} ›</span></button>
           <button type="button" onClick={() => setAllowComments(!allowComments)} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3">💬 Allow comments</span><span className={`relative h-[26px] w-11 rounded-full ${allowComments ? "bg-sky-500" : "bg-[#333]"}`}><i className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-all ${allowComments ? "left-[23px]" : "left-[3px]"}`}/></span></button>
           {mode !== "story" && <div className="space-y-3 border-b border-white/10 px-4 py-3">

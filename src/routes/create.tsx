@@ -117,6 +117,9 @@ function Create() {
   const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
   const [boostAfterPublish, setBoostAfterPublish] = useState(false);
   const [partnershipLabelEnabled, setPartnershipLabelEnabled] = useState(false);
+  const [productTags, setProductTags] = useState<{ name: string; price: string; currency: "KES" | "USD"; url: string }[]>([]);
+  const [availableChannels, setAvailableChannels] = useState<{ id: string; name: string; allow_member_replies: boolean }[]>([]);
+  const [selectedChannelId, setSelectedChannelId] = useState("");
   const accept = CONTENT_TYPES.find((c) => c.id === contentType)?.accept || "image/*,video/*";
   const input = useRef<HTMLInputElement>(null);
   const publishFormRef = useRef<HTMLFormElement>(null);
@@ -135,6 +138,26 @@ function Create() {
     setNote("Match reaction mode: keep your clip to 15 seconds or less. Your fixture score and hashtag are prefilled.");
     window.sessionStorage.removeItem("nexora:match-reaction-caption");
   }, []);
+  useEffect(() => {
+    if (!user?.id) { setAvailableChannels([]); setSelectedChannelId(""); return; }
+    let active = true;
+    void (async () => {
+      const { data: memberships, error: membershipError } = await (supabase as any).from("channel_members").select("channel_id,role").eq("user_id", user.id);
+      if (membershipError || !active) return;
+      const membershipRows = (memberships ?? []) as { channel_id: string; role: string }[];
+      const memberIds = membershipRows.map((item) => item.channel_id);
+      if (!memberIds.length) { setAvailableChannels([]); setSelectedChannelId(""); return; }
+      const { data: channels, error: channelError } = await (supabase as any).from("channels").select("id,name,allow_member_replies").in("id", memberIds).order("name");
+      if (!active) return;
+      if (channelError) { console.warn("Broadcast channels could not be loaded for post tagging:", channelError); return; }
+      const roleByChannel = new Map(membershipRows.map((item) => [item.channel_id, item.role]));
+      const rows = ((channels ?? []) as { id: string; name: string; allow_member_replies: boolean }[])
+        .filter((item) => roleByChannel.get(item.id) === "owner" || roleByChannel.get(item.id) === "moderator" || item.allow_member_replies);
+      setAvailableChannels(rows);
+      setSelectedChannelId((current) => rows.some((row) => row.id === current) ? current : "");
+    })();
+    return () => { active = false; };
+  }, [user?.id]);
   useEffect(() => {
     if (!user?.id) { setProfileAccountType(null); return; }
     let active = true;
@@ -665,11 +688,16 @@ function Create() {
       onCollaboratorsChange={(ids) => setSelectedCollaboratorIds(ids.slice(0, userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY))}
       maxCollaborators={userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY}
       audience={audience}
-      onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") { setSelectedCollaboratorIds([]); setBoostAfterPublish(false); } }}
+      onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") { setSelectedCollaboratorIds([]); setBoostAfterPublish(false); setSelectedChannelId(""); } }}
        boostAfterPublish={boostAfterPublish}
        onBoostAfterPublishChange={setBoostAfterPublish}
        partnershipLabelEnabled={partnershipLabelEnabled}
        onPartnershipLabelChange={setPartnershipLabelEnabled}
+       productTags={productTags}
+       onProductTagsChange={setProductTags}
+       channels={availableChannels}
+       selectedChannelId={selectedChannelId}
+       onChannelChange={setSelectedChannelId}
     />
       <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <div className="hidden">
@@ -956,6 +984,8 @@ function Create() {
                 audience,
                 tags: typedTags,
                 partnership_label_enabled: contentType !== "story" && partnershipLabelEnabled,
+                product_tags: contentType !== "story" ? productTags.filter((item) => item.name.trim()).slice(0, 10) : [],
+                channel_id: contentType !== "story" ? selectedChannelId || null : null,
                 media_items: offlineMedia.mediaItems,
               };
               const previewUrl = media ?? URL.createObjectURL(mediaFiles[0]);
@@ -1250,6 +1280,8 @@ function Create() {
                 audience,
                 tags: typedTags,
                 partnership_label_enabled: contentType !== "story" && partnershipLabelEnabled,
+                product_tags: contentType !== "story" ? productTags.filter((item) => item.name.trim()).slice(0, 10) : [],
+                channel_id: contentType !== "story" ? selectedChannelId || null : null,
                 media_items: publishMediaFiles.map((file, index) => {
                   let storagePath: string | null = null;
                   if (typeof mediaPath === "string") {
@@ -1284,6 +1316,15 @@ function Create() {
             }
 
             savedPostId = savedPost.id;
+            let channelAnnouncementSent = true;
+            if (selectedChannelId && contentType !== "story" && availableChannels.some((item) => item.id === selectedChannelId)) {
+              const channelBody = caption.trim() ? caption.trim().slice(0, 3800) : "A new post was shared to this channel.";
+              const { error: channelPostError } = await (supabase as any).from("channel_messages").insert({ channel_id: selectedChannelId, sender_id: user.id, post_id: savedPost.id, body: channelBody, message_type: "update" });
+              if (channelPostError) {
+                channelAnnouncementSent = false;
+                console.error("Post published, but channel announcement failed:", channelPostError);
+              }
+            }
             setUploadProgress(99);
             setUploadStatus("Finalizing your post...");
             const key = id || crypto.randomUUID();
@@ -1349,7 +1390,7 @@ function Create() {
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
             setUploadProgress(100);
             setUploadStatus("Published successfully!");
-            notify("Post published", collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
+            notify("Post published", !channelAnnouncementSent ? "Your post is live, but the channel announcement could not be sent. Check channel permissions and try again." : collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
             setSelectedCollaboratorIds([]);
             setPartnershipLabelEnabled(false);
             if (boostAfterPublish && audience === "public" && contentType !== "story") {
