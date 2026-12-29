@@ -1,0 +1,56 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { InstagramCreateUploadFlow } from "./InstagramCreateUploadFlow";
+
+function renderFlow() {
+  const onModeChange = vi.fn();
+  const onCollaboratorsChange = vi.fn();
+  const onAudienceChange = vi.fn();
+  render(
+    <InstagramCreateUploadFlow
+      media="blob:media"
+      mediaType="image/jpeg"
+      caption="A Nexora post"
+      onCaptionChange={vi.fn()}
+      mode="post"
+      onModeChange={onModeChange}
+      onFilterChange={vi.fn()}
+      onRatioChange={vi.fn()}
+      onFiles={vi.fn()}
+      onAppendFiles={vi.fn()}
+      onPublish={vi.fn()}
+      onSaveDraft={vi.fn()}
+      onBack={vi.fn()}
+      onLive={vi.fn()}
+      userId="creator-1"
+      selectedCollaboratorIds={[]}
+      onCollaboratorsChange={onCollaboratorsChange}
+      audience="public"
+      onAudienceChange={onAudienceChange}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  return { onModeChange, onCollaboratorsChange, onAudienceChange };
+}
+
+describe("InstagramCreateUploadFlow sharing", () => {
+  it("offers a real Share to Story path from the post share step", () => {
+    const { onModeChange } = renderFlow();
+    fireEvent.click(screen.getByRole("button", { name: /Share to your story/i }));
+    expect(onModeChange).toHaveBeenCalledWith("story");
+    expect(screen.getByRole("button", { name: /Your story/i })).toBeTruthy();
+  });
+
+  it("shows the collaborator invite picker in the share step", () => {
+    renderFlow();
+    expect(screen.getByText("Invite collaborators")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Search collaborators" })).toBeTruthy();
+  });
+
+  it("does not present unconnected Threads or Facebook publishing as an active toggle", () => {
+    renderFlow();
+    expect(screen.getByText(/Threads & Facebook sharing requires an account connection/i)).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /Threads & Facebook/i })).toBeNull();
+  });
+});
