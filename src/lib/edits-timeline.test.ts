@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { clampCaptionCoordinate, getCaptionAnchor, getCaptionAnchorFromPointer } from "./edits-caption";
 import { alignClipsToBeats, getEditorTimelineDuration, getTimelineDuration } from "./edits-timeline";
 
 describe("getTimelineDuration", () => {
@@ -61,7 +62,6 @@ describe("alignClipsToBeats", () => {
   });
 });
 
-import { clampCaptionCoordinate, getCaptionAnchor, getCaptionAnchorFromPointer } from "./edits-caption";
 
 describe("caption anchors", () => {
   it("keeps the existing top, center and bottom presets as normalized defaults", () => {
