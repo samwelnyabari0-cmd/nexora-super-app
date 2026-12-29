@@ -84,6 +84,10 @@ const mobileNavSet = new Set<string>(mobileNav);
 
 const fullScreenEditorRoutes = new Set(["/create", "/chrono", "/edits", "/editor", "/new-post"]);
 
+export function isCallsHubRoute(path: string) {
+  return path === "/calls";
+}
+
 export function shouldRenderMobileDock(isAuthRoute: boolean, keyboardOpen: boolean, path = "") {
   return !isAuthRoute && !keyboardOpen && !fullScreenEditorRoutes.has(path);
 }
@@ -106,6 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     (search as Record<string, unknown>).recipient || (search as Record<string, unknown>).group
   );
   const isMessagesInbox = path === "/messages" && !activeConversation;
+  const isCallsHub = isCallsHubRoute(path);
   const { online, relay, syncRelay, passport, conversations } = useApp();
   const { notices } = useWorkspace();
   const { user } = useSession();
@@ -597,7 +602,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {!activeConversation && !isProfileHub && !isPublicProfile && path !== "/messages" && (
+      {!activeConversation && !isProfileHub && !isPublicProfile && path !== "/messages" && !isCallsHub && (
       <>
       {/* Top bar */}
       <header className={cn("glass sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 md:px-6", (isCreatorForge || isChronoStudio) && "hidden")}>
@@ -698,8 +703,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               ? "overflow-visible p-0"
               : activeConversation
                 ? "overflow-x-hidden p-0"
-                : isMessagesInbox
-                  ? "h-[calc(100dvh-70px)] overflow-hidden p-0"
+                : isCallsHub
+                  ? "h-[calc(100dvh-var(--app-dock-h))] overflow-y-auto overflow-x-hidden p-0"
+                  : isMessagesInbox
+                    ? "h-[calc(100dvh-70px)] overflow-hidden p-0"
                   : isHubMiniApp
                     ? "h-[calc(100dvh-56px-52px-env(safe-area-inset-bottom,0px))] overflow-hidden p-0 md:h-[calc(100dvh-56px)]"
                     : (path === "/wallet" || path === "/explore" || path === "/search")

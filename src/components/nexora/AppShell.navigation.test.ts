@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mobileNav, shouldRenderMobileDock } from "@/components/nexora/AppShell";
+import { isCallsHubRoute, mobileNav, shouldRenderMobileDock } from "@/components/nexora/AppShell";
 
 describe("NEXORA primary navigation", () => {
   it("keeps the requested social destinations in a predictable mobile order", () => {
@@ -23,5 +23,14 @@ describe("mobile navigation keyboard behavior", () => {
     }
     expect(shouldRenderMobileDock(false, false, "/")).toBe(true);
     expect(shouldRenderMobileDock(false, false, "/reels")).toBe(true);
+  });
+});
+
+
+describe("Calls Hub shell routing", () => {
+  it("identifies only the Calls Hub route for its dedicated viewport shell", () => {
+    expect(isCallsHubRoute("/calls")).toBe(true);
+    expect(isCallsHubRoute("/calls/")).toBe(false);
+    expect(isCallsHubRoute("/messages")).toBe(false);
   });
 });
