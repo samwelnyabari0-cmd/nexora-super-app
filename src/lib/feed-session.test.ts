@@ -20,10 +20,10 @@ describe("stable Home feed session helpers", () => {
       .toThrow("Feed session returned a non-advancing position.");
   });
 
-  it("starts a fresh session for newly published posts but keeps edits and deletes in the current snapshot", () => {
-    expect(shouldRotateFeedSession("INSERT")).toBe(true);
-    expect(shouldRotateFeedSession("UPDATE")).toBe(false);
-    expect(shouldRotateFeedSession("DELETE")).toBe(false);
+  it("defers new inserts but refreshes the stable snapshot for edits and deletes", () => {
+    expect(shouldRefreshFeedSnapshot("INSERT")).toBe(false);
+    expect(shouldRefreshFeedSnapshot("UPDATE")).toBe(true);
+    expect(shouldRefreshFeedSnapshot("DELETE")).toBe(true);
   });
 
   it("keeps the current Reel while an adjacent card is only marginally more visible", () => {
