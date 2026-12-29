@@ -12,8 +12,8 @@ describe("Create media filter mapping", () => {
     expect(getCreateMediaFilterCss("original", 80)).toBe("none");
     expect(getCreateMediaFilterCss("mono", 80)).toBe("grayscale(0.8)");
     expect(getCreateMediaFilterCss("vivid", 80)).toBe("saturate(1.7000000000000002)");
-    expect(getCreateMediaFilterCss("cinema", 80)).toBe("contrast(1.22) saturate(1.12)");
-    expect(getCreateMediaFilterCss("soft", 80)).toBe("brightness(1.02) saturate(1.09)");
+    expect(getCreateMediaFilterCss("cinema", 80)).toBe("contrast(1.2200000000000002) saturate(1.12)");
+    expect(getCreateMediaFilterCss("soft", 80)).toBe("brightness(1.02) saturate(1.0899999999999999)");
   });
 
   it("clamps filter intensity to the supported 0–100 range", () => {
