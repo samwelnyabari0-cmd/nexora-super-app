@@ -14,7 +14,7 @@ const props = (files: Blob[]) => ({
   files, onFilesChange: vi.fn(), onReplaceFile: vi.fn(), onVideoCoverChange: vi.fn(), coverIndex: 0, onCoverIndexChange: vi.fn(),
   frameRatios: ["original", "original"] as any, onFrameRatiosChange: vi.fn(),
   focalPoints: [{x:50,y:50},{x:50,y:50}], onFocalPointsChange: vi.fn(),
-  zooms: [1,1], onZoomsChange: vi.fn(), onVideoExported: vi.fn(),
+  zooms: [1,1], onZoomsChange: vi.fn(), slideAdjustments: {}, onSlideAdjustmentsChange: vi.fn(), onVideoExported: vi.fn(),
 });
 describe("CreatorMediaCarouselEditor", () => {
   beforeEach(() => {
@@ -63,6 +63,12 @@ describe("CreatorMediaCarouselEditor", () => {
     expect((screen.getByTestId("slide-preview-frame") as HTMLElement).style.aspectRatio).toBe("16 / 9");
     fireEvent.change(screen.getByRole("slider", { name: "Slide zoom" }), { target: { value: "2" } });
     expect(p.onZoomsChange).toHaveBeenCalledWith([2, 1]);
+  });
+  it("keeps per-slide adjustment controls connected to persisted composition state", () => {
+    const files = makeFiles(), p = props(files);
+    render(<CreatorMediaCarouselEditor {...p} />);
+    fireEvent.change(screen.getByRole("slider", { name: /Brightness/ }), { target: { value: "125" } });
+    expect(p.onSlideAdjustmentsChange).toHaveBeenCalledWith({ 0: { brightness: 125, contrast: 100, saturation: 100, warmth: 0 } });
   });
   it("reorders slides and preserves their independent settings", () => {
     const files=makeFiles(), p=props(files);
