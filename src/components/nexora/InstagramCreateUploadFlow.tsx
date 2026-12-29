@@ -28,6 +28,10 @@ type Props = {
   maxCollaborators?: number;
   audience?: "public" | "private";
   onAudienceChange?: (audience: "public" | "private") => void;
+  boostAfterPublish?: boolean;
+  onBoostAfterPublishChange?: (enabled: boolean) => void;
+  partnershipLabelEnabled?: boolean;
+  onPartnershipLabelChange?: (enabled: boolean) => void;
 };
 
 const filters = [
@@ -44,6 +48,7 @@ export function InstagramCreateUploadFlow({
   onPublish, onSaveDraft, onBack, onLive, error, note,
   userId, selectedCollaboratorIds = [], onCollaboratorsChange, maxCollaborators = 5,
   audience: publishAudience = "public", onAudienceChange,
+  boostAfterPublish = false, onBoostAfterPublishChange, partnershipLabelEnabled = false, onPartnershipLabelChange,
 }: Props) {
   const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -200,6 +205,16 @@ export function InstagramCreateUploadFlow({
           <button type="button" onClick={() => openModal("music")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Music2 size={17}/>Add music</span><span className="text-xs text-white/45">{music || "›"}</span></button>
           <button type="button" onClick={() => onAudienceChange?.(publishAudience === "public" ? "private" : "public")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Audience</span><span className="text-xs text-white/45">{publishAudience === "public" ? "Everyone" : "Close Friends"} ›</span></button>
           <button type="button" onClick={() => setAllowComments(!allowComments)} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3">💬 Allow comments</span><span className={`relative h-[26px] w-11 rounded-full ${allowComments ? "bg-sky-500" : "bg-[#333]"}`}><i className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-all ${allowComments ? "left-[23px]" : "left-[3px]"}`}/></span></button>
+          {mode !== "story" && <div className="space-y-3 border-b border-white/10 px-4 py-3">
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" aria-label="Boost this post after publishing" checked={boostAfterPublish} disabled={publishAudience !== "public"} onChange={(event) => onBoostAfterPublishChange?.(event.target.checked)} className="mt-0.5 h-4 w-4 accent-sky-500"/>
+              <span className="min-w-0"><span className="block font-semibold">Boost this post after publishing</span><span className="block text-[11px] text-white/45">Continue to Nexora Promote to choose a budget, audience and duration. Public posts only.</span></span>
+            </label>
+            <label className="flex items-start gap-3 text-sm">
+              <input type="checkbox" aria-label="Paid partnership label" checked={partnershipLabelEnabled} onChange={(event) => onPartnershipLabelChange?.(event.target.checked)} className="mt-0.5 h-4 w-4 accent-sky-500"/>
+              <span className="min-w-0"><span className="block font-semibold">Paid partnership label</span><span className="block text-[11px] text-white/45">Disclose sponsored or compensated content on this post.</span></span>
+            </label>
+          </div>}
           {userId && onCollaboratorsChange && publishAudience === "public" && <div className="border-b border-white/10 px-3 py-3"><CollabInvitePicker userId={userId} selectedIds={selectedCollaboratorIds} onChange={onCollaboratorsChange} maxSelected={maxCollaborators}/></div>}
           {publishAudience === "private" && selectedCollaboratorIds.length > 0 && <p className="border-b border-white/10 px-4 py-3 text-xs text-white/50">Switch to Everyone to invite post collaborators.</p>}
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs text-white/55"><span>Threads & Facebook sharing requires an account connection.</span><span className="rounded-full bg-white/10 px-2 py-1">Not connected</span></div>
