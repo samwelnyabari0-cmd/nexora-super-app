@@ -11,7 +11,7 @@ describe("Create media filter mapping", () => {
   it("uses stable CSS values for each supported filter at the chosen intensity", () => {
     expect(getCreateMediaFilterCss("original", 80)).toBe("none");
     expect(getCreateMediaFilterCss("mono", 80)).toBe("grayscale(0.8)");
-    expect(getCreateMediaFilterCss("vivid", 80)).toBe("saturate(1.7000000000000002)");
+    expect(getCreateMediaFilterCss("vivid", 80)).toBe("saturate(1.7)");
     expect(getCreateMediaFilterCss("cinema", 80)).toBe("contrast(1.22) saturate(1.12)");
     expect(getCreateMediaFilterCss("soft", 80)).toBe("brightness(1.02) saturate(1.09)");
   });
