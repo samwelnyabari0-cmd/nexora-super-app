@@ -3,6 +3,12 @@ ALTER TABLE public.user_media_posts
   ADD COLUMN IF NOT EXISTS product_tags jsonb NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS channel_id uuid REFERENCES public.channels(id) ON DELETE SET NULL;
 
+ALTER TABLE public.channel_messages
+  ADD COLUMN IF NOT EXISTS post_id uuid REFERENCES public.user_media_posts(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS channel_messages_post_id_idx
+  ON public.channel_messages (post_id) WHERE post_id IS NOT NULL;
+
 ALTER TABLE public.user_media_posts
   DROP CONSTRAINT IF EXISTS user_media_posts_product_tags_valid,
   ADD CONSTRAINT user_media_posts_product_tags_valid
@@ -21,14 +27,14 @@ CREATE POLICY "Users can publish their own posts"
     user_id = (SELECT auth.uid())
     AND (
       channel_id IS NULL
-      OR EXISTS (
+      OR (audience = 'public' AND EXISTS (
         SELECT 1
         FROM public.channel_members m
         JOIN public.channels c ON c.id = m.channel_id
         WHERE m.channel_id = user_media_posts.channel_id
           AND m.user_id = (SELECT auth.uid())
           AND (m.role IN ('owner', 'moderator') OR c.allow_member_replies = true)
-      )
+      ))
     )
   );
 
