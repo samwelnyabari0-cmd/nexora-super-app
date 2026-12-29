@@ -18,6 +18,8 @@ export type StrictMediaItem = {
   comments_disabled?: boolean | null;
   is_archived?: boolean | null;
   partnership_label_enabled?: boolean | null;
+  product_tags?: { name: string; price?: string; currency?: "KES" | "USD"; url?: string }[] | null;
+  channel_id?: string | null;
   thumbnail_url: string | null;
   content_type: StrictFeedType;
   aspect_ratio: string | null;
@@ -146,7 +148,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
         } else {
           const query = (supabase as any)
             .from("user_media_posts")
-            .select("id, user_id, caption, media_url, media_items, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
+            .select("id, user_id, caption, media_url, media_items, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled, product_tags, channel_id")
             .eq("content_type", contentType)
             .eq("audience", "public")
             .order("created_at", { ascending: false })
@@ -385,6 +387,7 @@ export function StrictMediaGrid({ contentType, userId }: { contentType: StrictFe
             />
             {contentType === "reel" && <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white"><Film className="h-3.5 w-3.5" /></span>}
             {contentType === "video" && <span className="absolute right-2 top-2 rounded-md bg-black/65 p-1.5 text-white"><Video className="h-3.5 w-3.5" /></span>}
+            {item.product_tags?.length ? <span className="absolute left-2 top-2 rounded-md bg-violet-600/90 px-2 py-1 text-[9px] font-bold text-white">PRODUCT</span> : null}
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-2 text-[10px] text-white">
               <span className="flex items-center gap-1"><Play className="h-3 w-3 fill-current" /> {Number(item.view_count ?? 0).toLocaleString()}</span>
               {contentType !== "reel" && <p className="mt-1 line-clamp-2">{item.caption}</p>}
