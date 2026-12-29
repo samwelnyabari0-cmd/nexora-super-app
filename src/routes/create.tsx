@@ -24,6 +24,7 @@ import { ContentTypePicker } from "@/components/nexora/ContentTypePicker";
 import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type UploadClassification } from "@/lib/post-types";
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syncMyR2StorageUsage } from "@/lib/r2-media.functions";
 import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
+import { bakeCreateImageFilter, getCreateMediaFilterCss } from "@/lib/create-media-effects";
 import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
 import { buildOfflineCreatorDraftAttachments } from "@/lib/creator-draft-offline";
 import { buildOfflinePostAttachments } from "@/lib/offline-post-attachments";
@@ -498,14 +499,7 @@ function Create() {
     setFormat(value === "9:16" ? "portrait" : value === "16:9" ? "landscape" : value === "original" ? "landscape" : "square");
   };
 
-  const intensity = filterIntensity / 100;
-
-const previewFilter =
-  filter === "original" ? "none" :
-  filter === "vivid" ? `saturate(${0.5 + intensity * 1.5})` :
-  filter === "mono" ? `grayscale(${intensity})` :
-  filter === "cinema" ? `contrast(${0.9 + intensity * 0.4}) saturate(${0.8 + intensity * 0.4})` :
-  `brightness(${0.9 + intensity * 0.15}) saturate(${0.85 + intensity * 0.3})`;
+  const previewFilter = getCreateMediaFilterCss(filter, filterIntensity);
   return (
     <>
       <div className="hidden"><CreatorStudioMobileFlow
@@ -892,12 +886,14 @@ const previewFilter =
             setUploadStatus("Preparing your post...");
             let savedPostId: string | null = null;
             try {
+            setUploadStatus("Applying image edits...");
+            const publishMediaFiles = await Promise.all(mediaFiles.map((file) => bakeCreateImageFilter(file, filter, filterIntensity)));
             if (!navigator.onLine) {
               const postId = crypto.randomUUID();
               const offlineMedia = buildOfflinePostAttachments({
                 ownerId: user.id,
                 postId,
-                mediaFiles,
+                mediaFiles: publishMediaFiles,
                 cover,
                 coverSlideIndex,
                 frameRatio,
@@ -982,7 +978,7 @@ const previewFilter =
               try {
                 const posterSource = cover
                   ? new File([cover], "selected-cover", { type: cover.type || "image/jpeg" })
-                  : ((mediaFiles[coverSlideIndex] ?? mediaFiles[0]) as File);
+                  : ((publishMediaFiles[coverSlideIndex] ?? publishMediaFiles[0]) as File);
                 generatedPoster = await createMediaPoster(posterSource, 480);
                 if (generatedPoster) setDominantColor(generatedPoster.dominantColor);
               } catch (posterError) {
@@ -990,7 +986,7 @@ const previewFilter =
               }
             }
             const posterBlob = generatedPoster?.blob ?? cover ?? null;
-            const selectedCoverFile = mediaFiles[coverSlideIndex] ?? mediaFiles[0];
+            const selectedCoverFile = publishMediaFiles[coverSlideIndex] ?? publishMediaFiles[0];
             if (selectedCoverFile?.type.startsWith("video/") && !posterBlob) {
               setUploadProgress(null);
               setUploadStatus("");
@@ -1011,12 +1007,12 @@ const previewFilter =
                 size: mediaFiles[0]?.size ?? 0,
               });
               const uploadedPaths: string[] = [];
-              const totalUploadBytes = mediaFiles.reduce((total, file) => total + file.size, 0) +
+              const totalUploadBytes = publishMediaFiles.reduce((total, file) => total + file.size, 0) +
                 (mediaFiles.length === 1 || cover ? posterBlob?.size ?? 0 : 0);
               let completedUploadBytes = 0;
               setUploadStatus("Preparing upload...");
 
-              for (const file of mediaFiles) {
+              for (const file of publishMediaFiles) {
                 if (useR2) {
                   setUploadStatus("Uploading media...");
                   try {
@@ -1226,13 +1222,13 @@ const previewFilter =
                 duration_seconds: mediaClassification.durationSeconds,
                 audience,
                 tags: typedTags,
-                media_items: mediaFiles.map((file, index) => {
+                media_items: publishMediaFiles.map((file, index) => {
                   let storagePath: string | null = null;
                   if (typeof mediaPath === "string") {
                     if (mediaPath.startsWith("[")) { try { storagePath = (JSON.parse(mediaPath) as string[])[index] ?? null; } catch { storagePath = null; } }
                     else storagePath = mediaPath;
                   }
-                  return { position: index, media_type: file.type, frame_ratio: slideFrameRatios[index] ?? frameRatio, focal_x: slideFocalPoints[index]?.x ?? 50, focal_y: slideFocalPoints[index]?.y ?? 50, zoom: slideZooms[index] ?? 1, is_cover: index === coverSlideIndex, storage_provider: mediaStorageProvider, storage_path: storagePath };
+                  return { position: index, media_type: file.type, filter, filter_intensity: filterIntensity, frame_ratio: slideFrameRatios[index] ?? frameRatio, focal_x: slideFocalPoints[index]?.x ?? 50, focal_y: slideFocalPoints[index]?.y ?? 50, zoom: slideZooms[index] ?? 1, is_cover: index === coverSlideIndex, storage_provider: mediaStorageProvider, storage_path: storagePath };
                 }),
               })
               .select("id")
