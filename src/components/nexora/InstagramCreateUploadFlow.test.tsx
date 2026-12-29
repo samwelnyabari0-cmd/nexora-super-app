@@ -10,6 +10,7 @@ function renderFlow() {
   const onBoostAfterPublishChange = vi.fn();
   const onPartnershipLabelChange = vi.fn();
   const onChannelChange = vi.fn();
+  const onProductTagsChange = vi.fn();
   function Harness() {
     const [mode, setMode] = useState<"post" | "story" | "reel">("post");
     return (
@@ -38,7 +39,7 @@ function renderFlow() {
         partnershipLabelEnabled={false}
         onPartnershipLabelChange={onPartnershipLabelChange}
         productTags={[]}
-        onProductTagsChange={vi.fn()}
+        onProductTagsChange={onProductTagsChange}
         channels={[{ id: "channel-1", name: "Samwel Updates" }]}
         selectedChannelId=""
         onChannelChange={onChannelChange}
@@ -48,7 +49,7 @@ function renderFlow() {
   render(<Harness />);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-  return { onModeChange, onCollaboratorsChange, onAudienceChange, onBoostAfterPublishChange, onPartnershipLabelChange, onChannelChange };
+  return { onModeChange, onCollaboratorsChange, onAudienceChange, onBoostAfterPublishChange, onPartnershipLabelChange, onChannelChange, onProductTagsChange };
 }
 
 describe("InstagramCreateUploadFlow sharing", () => {
@@ -84,8 +85,10 @@ describe("InstagramCreateUploadFlow sharing", () => {
   });
 
   it("lets creators attach structured product details to a post", () => {
-    renderFlow();
+    const { onProductTagsChange } = renderFlow();
     fireEvent.click(screen.getByRole("button", { name: /Add product details/i }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Product name" }), { target: { value: "Aurora Hoodie" } });
+    expect(onProductTagsChange).toHaveBeenCalledWith([{ name: "Aurora Hoodie", price: "", currency: "KES", url: "" }]);
     expect(screen.getByRole("textbox", { name: "Product name" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Product price" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Product URL" })).toBeTruthy();
