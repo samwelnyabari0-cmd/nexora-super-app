@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { getCreateMediaFilterCss } from "@/lib/create-media-effects";
 import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X } from "lucide-react";
 
 type Mode = "post" | "story" | "reel";
@@ -22,12 +23,12 @@ type Props = {
 };
 
 const filters = [
-  { name: "Normal", css: "none" },
-  { name: "Clarendon", css: "contrast(1.2) saturate(1.3)" },
-  { name: "Gingham", css: "brightness(1.06) hue-rotate(-10deg) saturate(.88)" },
-  { name: "Moon", css: "grayscale(1) contrast(1.12) brightness(1.08)" },
-  { name: "Lark", css: "brightness(1.1) contrast(.95) saturate(1.2)" },
-  { name: "Reyes", css: "sepia(.24) brightness(1.08) contrast(.9)" },
+  { name: "Normal", id: "original" },
+  { name: "Clarendon", id: "vivid" },
+  { name: "Gingham", id: "cinema" },
+  { name: "Moon", id: "mono" },
+  { name: "Lark", id: "vivid" },
+  { name: "Reyes", id: "soft" },
 ];
 
 export function InstagramCreateUploadFlow({
@@ -55,7 +56,7 @@ export function InstagramCreateUploadFlow({
   const fileRef = useRef<HTMLInputElement>(null);
   const isVideo = !!mediaType?.startsWith("video/");
   const filterCss = useMemo(() => {
-    return [filter.css, `brightness(${1 + brightness / 100})`, `contrast(${1 + contrast / 100})`, `saturate(${1 + saturation / 100})`].filter((v) => v !== "none").join(" ");
+    return [getCreateMediaFilterCss(filter.id, 80), `brightness(${1 + brightness / 100})`, `contrast(${1 + contrast / 100})`, `saturate(${1 + saturation / 100})`].filter((v) => v !== "none").join(" ");
   }, [filter, brightness, contrast, saturation]);
 
   const pickFiles = (files: FileList | null) => {
@@ -140,7 +141,7 @@ export function InstagramCreateUploadFlow({
           {showTextInput && <div className="absolute bottom-4 left-3 right-14 flex gap-2"><input value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="Type overlay text" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-xs"/><button type="button" onClick={() => setShowTextInput(false)} className="rounded-lg bg-sky-500 px-3 text-xs font-bold">Done</button></div>}
         </section>
         <div className="flex shrink-0 gap-3 overflow-x-auto border-t border-white/10 bg-black px-3 py-3 [scrollbar-width:none]">
-          {filters.map((item) => <button type="button" key={item.name} onClick={() => { setFilter(item); onFilterChange(item.name === "Moon" ? "mono" : item.name === "Clarendon" || item.name === "Lark" ? "vivid" : item.name === "Gingham" ? "cinema" : item.name === "Reyes" ? "soft" : "original"); }} className={`flex shrink-0 flex-col items-center gap-1.5 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[62px] w-[62px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: item.css }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: item.css }}/>)}</span>{item.name}</button>)}
+          {filters.map((item) => <button type="button" key={item.name} onClick={() => { setFilter(item); onFilterChange(item.id); }} className={`flex shrink-0 flex-col items-center gap-1.5 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[62px] w-[62px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/>)}</span>{item.name}</button>)}
         </div>
         {adjustOpen && <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#121212] px-4 py-3">
           {([{ label: "Brightness", value: brightness, set: setBrightness }, { label: "Contrast", value: contrast, set: setContrast }, { label: "Saturation", value: saturation, set: setSaturation }] as const).map((item) => <label key={item.label} className="flex items-center gap-2 text-[11px] text-white/65"><span className="w-[76px]">{item.label}</span><input type="range" min={-50} max={50} value={item.value} onChange={(e) => item.set(Number(e.target.value))} className="min-w-0 flex-1 accent-white"/><span className="w-7 text-right tabular-nums">{item.value}</span></label>)}
