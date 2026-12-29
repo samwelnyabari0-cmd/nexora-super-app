@@ -9,6 +9,7 @@ function renderFlow() {
   const onAudienceChange = vi.fn();
   const onBoostAfterPublishChange = vi.fn();
   const onPartnershipLabelChange = vi.fn();
+  const onChannelChange = vi.fn();
   function Harness() {
     const [mode, setMode] = useState<"post" | "story" | "reel">("post");
     return (
@@ -40,14 +41,14 @@ function renderFlow() {
         onProductTagsChange={vi.fn()}
         channels={[{ id: "channel-1", name: "Samwel Updates" }]}
         selectedChannelId=""
-        onChannelChange={vi.fn()}
+        onChannelChange={onChannelChange}
       />
     );
   }
   render(<Harness />);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-  return { onModeChange, onCollaboratorsChange, onAudienceChange, onBoostAfterPublishChange, onPartnershipLabelChange };
+  return { onModeChange, onCollaboratorsChange, onAudienceChange, onBoostAfterPublishChange, onPartnershipLabelChange, onChannelChange };
 }
 
 describe("InstagramCreateUploadFlow sharing", () => {
