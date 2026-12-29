@@ -14,6 +14,7 @@ export type LocalCreatorDraft = {
   slideFrameRatios?: import("./media-framing").MediaFrameRatio[];
   focalPoints?: { x: number; y: number }[];
   zooms?: number[];
+  slideAdjustments?: Record<number, import("./create-media-effects").SlideImageAdjustments>;
   updatedAt: number;
 };
 
