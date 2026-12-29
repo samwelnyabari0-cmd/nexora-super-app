@@ -69,7 +69,7 @@ export function isPlayableCommercialTitle(
 
 /** QA playback is intentionally available only on non-production Vercel preview hosts. */
 export function isWatchHlsQaPreviewHost(hostname: string): boolean {
-  const normalized = hostname.toLowerCase().replace(/\\.$/, "");
+  const normalized = hostname.toLowerCase().endsWith(".") ? hostname.toLowerCase().slice(0, -1) : hostname.toLowerCase();
   return normalized.endsWith(".vercel.app") &&
     normalized !== "samwelnyabari0-cmd-nexora-super-app.vercel.app";
 }
