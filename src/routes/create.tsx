@@ -920,7 +920,7 @@ function Create() {
               const typedTags = [...tagList, typeTag(contentType), ...(shareToAcademicHub ? ["nx-education-content"] : [])];
               const strictContentType = contentType === "collab" || tagList.some((tag) => tag.toLowerCase() === "collab")
                 ? "collab"
-                : mediaClassification.contentType;
+                : contentType === "story" ? "story" : mediaClassification.contentType;
               const publicMediaUrls = offlineMedia.mediaPaths.map((path) =>
                 supabase.storage.from("post-media").getPublicUrl(path).data.publicUrl,
               );
@@ -1219,7 +1219,7 @@ function Create() {
             const typedTags = [...tagList, typeTag(contentType), ...(shareToAcademicHub ? ["nx-education-content"] : [])];
             const strictContentType = contentType === "collab" || tagList.some((tag) => tag.toLowerCase() === "collab")
               ? "collab"
-              : mediaClassification.contentType;
+              : contentType === "story" ? "story" : mediaClassification.contentType;
             const { data: savedPost, error: publishError } = await (supabase as any)
               .from("user_media_posts")
               .insert({
