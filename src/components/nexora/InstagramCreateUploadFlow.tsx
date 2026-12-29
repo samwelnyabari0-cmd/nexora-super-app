@@ -115,6 +115,20 @@ export function InstagramCreateUploadFlow({
   const goPublish = () => {
     onPublish();
   };
+  const emptyProductTag: ProductTag = { name: "", price: "", currency: "KES", url: "" };
+  const productTagDrafts = productTags.length ? productTags : [emptyProductTag];
+  const updateProductTag = (index: number, patch: Partial<ProductTag>) => {
+    const next = productTags.length ? [...productTags] : [emptyProductTag];
+    next[index] = { ...(next[index] ?? emptyProductTag), ...patch };
+    onProductTagsChange?.(next.slice(0, 10));
+  };
+  const addProductTag = () => {
+    const next = productTags.length ? [...productTags] : [emptyProductTag];
+    if (next.length < 10) onProductTagsChange?.([...next, emptyProductTag]);
+  };
+  const removeProductTag = (index: number) => {
+    onProductTagsChange?.(productTags.filter((_, itemIndex) => itemIndex !== index));
+  };
 
   return (
     <main data-testid="nexora-instagram-create-flow" className="relative mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-[560px] flex-col overflow-hidden border-x border-white/10 bg-black text-white">
@@ -214,15 +228,20 @@ export function InstagramCreateUploadFlow({
           <button type="button" onClick={() => openModal("music")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Music2 size={17}/>Add music</span><span className="text-xs text-white/45">{music || "›"}</span></button>
           {mode !== "story" && <section className="border-b border-white/10 px-4 py-3">
             <button type="button" aria-expanded={productPanelOpen} onClick={() => setProductPanelOpen((open) => !open)} className="flex w-full items-center justify-between text-sm"><span className="font-semibold">＋ Add product details</span><span className="text-xs text-white/45">{productPanelOpen ? "Close" : "Optional"}</span></button>
-            {productPanelOpen && <div className="mt-3 space-y-2">
-              <p className="text-[11px] text-white/45">Add product information directly to this post. This is a manual product tag; it does not require a shop catalogue.</p>
-              <input aria-label="Product name" value={productTags[0]?.name ?? ""} onChange={(event) => onProductTagsChange?.([{ name: event.target.value, price: productTags[0]?.price ?? "", currency: productTags[0]?.currency ?? "KES", url: productTags[0]?.url ?? "" }, ...productTags.slice(1)])} placeholder="Product or service name" className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
-              <div className="grid grid-cols-[1fr_88px] gap-2">
-                <input aria-label="Product price" inputMode="decimal" value={productTags[0]?.price ?? ""} onChange={(event) => onProductTagsChange?.([{ name: productTags[0]?.name ?? "", price: event.target.value, currency: productTags[0]?.currency ?? "KES", url: productTags[0]?.url ?? "" }, ...productTags.slice(1)])} placeholder="Price (optional)" className="min-w-0 rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
-                <select aria-label="Product currency" value={productTags[0]?.currency ?? "KES"} onChange={(event) => onProductTagsChange?.([{ name: productTags[0]?.name ?? "", price: productTags[0]?.price ?? "", currency: event.target.value === "USD" ? "USD" : "KES", url: productTags[0]?.url ?? "" }, ...productTags.slice(1)])} className="rounded-lg border border-white/10 bg-[#18181d] px-2 py-2.5 text-sm"><option value="KES">KES</option><option value="USD">USD</option></select>
-              </div>
-              <input aria-label="Product URL" type="url" value={productTags[0]?.url ?? ""} onChange={(event) => onProductTagsChange?.([{ name: productTags[0]?.name ?? "", price: productTags[0]?.price ?? "", currency: productTags[0]?.currency ?? "KES", url: event.target.value }, ...productTags.slice(1)])} placeholder="Product link (optional)" className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
+            {productPanelOpen && <div className="mt-3 space-y-3">
+              <p className="text-[11px] text-white/45">Add up to 10 product or service tags to this post. These are manual details, not a shop catalogue or checkout.</p>
+              {productTagDrafts.map((product, index) => <div key={index} className="space-y-2 rounded-xl border border-white/10 bg-white/[.03] p-3">
+                <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-wide text-white/50">Product {index + 1}</span>{productTagDrafts.length > 1 && <button type="button" aria-label={"Remove product " + (index + 1)} onClick={() => removeProductTag(index)} className="text-[10px] font-semibold text-rose-300">Remove</button>}</div>
+                <input aria-label="Product name" value={product.name} onChange={(event) => updateProductTag(index, { name: event.target.value })} placeholder="Product or service name" className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
+                <div className="grid grid-cols-[1fr_88px] gap-2">
+                  <input aria-label="Product price" inputMode="decimal" value={product.price} onChange={(event) => updateProductTag(index, { price: event.target.value })} placeholder="Price (optional)" className="min-w-0 rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
+                  <select aria-label="Product currency" value={product.currency} onChange={(event) => updateProductTag(index, { currency: event.target.value === "USD" ? "USD" : "KES" })} className="rounded-lg border border-white/10 bg-[#18181d] px-2 py-2.5 text-sm"><option value="KES">KES</option><option value="USD">USD</option></select>
+                </div>
+                <input aria-label="Product URL" type="url" value={product.url} onChange={(event) => updateProductTag(index, { url: event.target.value })} placeholder="Secure product link (optional)" className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm"/>
+              </div>)}
+              <button type="button" onClick={addProductTag} disabled={productTagDrafts.length >= 10} className="w-full rounded-lg border border-dashed border-violet-400/35 px-3 py-2.5 text-xs font-semibold text-violet-300 disabled:opacity-40">{productTagDrafts.length >= 10 ? "10 product limit reached" : "＋ Add another product"}</button>
             </div>}
+
           </section>}
           {mode !== "story" && <div className="border-b border-white/10 px-4 py-3">
             <label className="block space-y-2 text-sm"><span className="font-semibold">Tag a channel</span><select aria-label="Tag a channel" value={selectedChannelId} disabled={publishAudience !== "public"} onChange={(event) => onChannelChange?.(event.target.value)} className="w-full rounded-lg border border-white/10 bg-[#18181d] px-3 py-2.5 text-sm disabled:opacity-50"><option value="">No channel</option>{channels.map((channel) => <option key={channel.id} value={channel.id}>{channel.name}</option>)}</select></label>
