@@ -77,6 +77,8 @@ type ProfilePost = {
   downloads_disabled?: boolean;
   is_archived?: boolean;
   partnership_label_enabled?: boolean;
+  product_tags?: { name: string; price?: string; currency?: "KES" | "USD"; url?: string }[];
+  channel_id?: string | null;
 };
 type Tab = "posts" | "reels" | "videos" | "collabs" | "reposts";
 type SocialTab = "followers" | "following" | "suggested";
@@ -385,7 +387,7 @@ function PublicProfile({
             const postIds = [...new Set((memberships ?? []).map((item: { post_id: string }) => item.post_id))];
             if (postIds.length) {
               const result = await (supabase as any).from("user_media_posts")
-                .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled")
+                .select("id, user_id, caption, media_url, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, duration_seconds, audience, tags, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled, product_tags, channel_id")
                 .in("id", postIds).in("content_type", profileContentTypesForTab("collabs"))
                 .order("created_at", { ascending: false }).range(page * 60, page * 60 + 59);
               rows = result.data;
@@ -460,6 +462,8 @@ function PublicProfile({
               downloads_disabled: Boolean((post as any).downloads_disabled),
               is_archived: Boolean((post as any).is_archived),
               partnership_label_enabled: Boolean((post as any).partnership_label_enabled),
+              product_tags: Array.isArray((post as any).product_tags) ? (post as any).product_tags : [],
+              channel_id: typeof (post as any).channel_id === "string" ? (post as any).channel_id : null,
             };
           }),
         );
@@ -1190,6 +1194,8 @@ if (loading) {
                   {post.caption && (
                     <p className="mb-3 whitespace-pre-wrap text-sm">{post.caption}</p>
                   )}
+                  {post.product_tags?.length ? <div className="mb-3 space-y-2" aria-label="Tagged products">{post.product_tags.map((product, index) => <div key={`${product.name}-${index}`} className="rounded-xl border border-violet-400/20 bg-violet-500/[.06] p-3"><p className="text-[9px] font-bold uppercase tracking-wide text-violet-300">Product details</p><p className="mt-1 text-sm font-semibold">{product.name}</p>{product.price && <p className="mt-0.5 text-xs text-white/65">{product.currency ?? "KES"} {product.price}</p>}{product.url && <a href={product.url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-semibold text-cyan-300 underline">View product</a>}</div>)}</div> : null}
+                  {post.channel_id && <p className="mb-2 text-[10px] text-cyan-300">Shared to a broadcast channel</p>}
                   {post.mediaSrc &&
                     (post.media_type?.startsWith("video/") ? (
                       <NexoraVideoPlayer
