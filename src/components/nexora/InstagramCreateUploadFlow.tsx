@@ -40,7 +40,10 @@ export function InstagramCreateUploadFlow({
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [brightness, setBrightness] = useState(0);
   const [contrast, setContrast] = useState(0);
-  const [saturation, setSaturation] = useState(0);\n  const [zoom, setZoom] = useState(1);\n  const [cropPosition, setCropPosition] = useState({ x: 50, y: 50 });\n  const cropDragRef = useRef<{ x: number; y: number; cropX: number; cropY: number } | null>(null);
+  const [saturation, setSaturation] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [cropPosition, setCropPosition] = useState({ x: 50, y: 50 });
+  const cropDragRef = useRef<{ x: number; y: number; cropX: number; cropY: number } | null>(null);
   const [ratio, setRatio] = useState<"square" | "portrait" | "reel">(mode === "reel" || mode === "story" ? "reel" : "square");
   const [audience, setAudience] = useState<"Everyone" | "Close Friends">("Everyone");
   const [allowComments, setAllowComments] = useState(true);
