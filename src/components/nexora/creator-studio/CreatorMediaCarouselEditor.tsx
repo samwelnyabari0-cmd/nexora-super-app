@@ -76,6 +76,14 @@ export function CreatorMediaCarouselEditor(p: Props) {
     p.onFrameRatiosChange(frames);
     p.onFocalPointsChange(points);
     p.onZoomsChange(zooms);
+    setAdjustments((current) => {
+      const next = { ...current };
+      const activeAdjustment = next[active];
+      const targetAdjustment = next[to];
+      if (targetAdjustment) next[active] = targetAdjustment; else delete next[active];
+      if (activeAdjustment) next[to] = activeAdjustment; else delete next[to];
+      return next;
+    });
     p.onCoverIndexChange(p.coverIndex === active ? to : p.coverIndex === to ? active : p.coverIndex);
     setActive(to);
   };
@@ -86,6 +94,9 @@ export function CreatorMediaCarouselEditor(p: Props) {
     p.onFrameRatiosChange(p.frameRatios.filter((_, index) => index !== active));
     p.onFocalPointsChange(p.focalPoints.filter((_, index) => index !== active));
     p.onZoomsChange(p.zooms.filter((_, index) => index !== active));
+    setAdjustments((current) => Object.fromEntries(Object.entries(current)
+      .filter(([index]) => Number(index) !== active)
+      .map(([index, value]) => [Number(index) > active ? Number(index) - 1 : Number(index), value])));
     p.onCoverIndexChange(Math.max(0, p.coverIndex > active ? p.coverIndex - 1 : Math.min(active, files.length - 1)));
     setActive(Math.max(0, Math.min(active, files.length - 1)));
   };
@@ -104,6 +115,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
     p.onFrameRatiosChange(frames);
     p.onFocalPointsChange(points);
     p.onZoomsChange(zooms);
+    setAdjustments((current) => current[active] ? { ...current, [active + 1]: { ...current[active] } } : current);
     p.onCoverIndexChange(p.coverIndex > active ? p.coverIndex + 1 : p.coverIndex);
     setActive(active + 1);
   };
