@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowUpRight, BookOpen, Compass, RefreshCw, Search, SearchX, SlidersHorizontal, Users, Zap } from "lucide-react";
 import { feedFilters } from "@/features/core/data";
 import { useWorkspace } from "@/features/core/workspace";
@@ -261,9 +261,11 @@ function Home() {
 
           <div className="space-y-4 p-3 sm:p-4" aria-live="polite" aria-busy={feedLoading}>
             {newPostsAvailable && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-cyan-300/25 bg-cyan-300/[0.08] px-4 py-3" role="status">
-                <p className="text-sm font-medium text-white">New posts are available in your feed.</p>
-                <Button size="sm" className="shrink-0 rounded-full" onClick={() => window.location.reload()}>Show posts</Button>
+              <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+5rem)] z-[80] flex justify-center px-4" role="status">
+                <div className="pointer-events-auto flex max-w-[min(92vw,28rem)] items-center justify-between gap-3 rounded-xl border border-cyan-300/25 bg-[#10182b]/95 px-4 py-3 shadow-2xl backdrop-blur-xl">
+                  <p className="text-sm font-medium text-white">New posts are available.</p>
+                  <Button size="sm" className="shrink-0 rounded-full" onClick={() => window.location.reload()}>Show posts</Button>
+                </div>
               </div>
             )}
             {feedLoading ? (
@@ -280,25 +282,24 @@ function Home() {
                 action={<Link to="/explore" className="rounded-full border px-4 py-2 text-sm font-medium hover:bg-muted">Explore accounts</Link>} />
             ) : (
               <>
-                {visiblePosts.map((post, index) => (
-                  <Fragment key={post.id}>
-                    <PostCard post={post} analyticsSource="home_feed" />
-                    {index === 1 && <FootballMatchPreview />}
-                    {index === 2 && regularNewsStories[0] && <NewsStoryCard story={regularNewsStories[0]} />}
-                    {index === 3 && technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}
-                    {index === 4 && newsVideoStories[0] && <NewsStoryCard story={newsVideoStories[0]} />}
-                    {index === 7 && regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
-                    {index === 8 && technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
-                    {index === 9 && newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
-                    {index === 7 && <SponsoredBoostFeed />}
-                    {index === 11 && <EntertainmentDiscovery feed />}
-                    {index === 3 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
-                    {index === 14 && newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
-                  </Fragment>
+                {visiblePosts.map((post) => (
+                  <PostCard key={post.id} post={post} analyticsSource="home_feed" />
                 ))}
-                {visiblePosts.length > 0 && visiblePosts.length < 4 && <ComedyVideoStream limit={8} title="Latest comedian videos" />}
-              </>
-            )}
+                {visiblePosts.length > 0 && (
+                  <div className="space-y-4" aria-label="More discoveries">
+                    <FootballMatchPreview />
+                    {regularNewsStories[0] && <NewsStoryCard story={regularNewsStories[0]} />}
+                    {technologyVideos[0] && <TechnologyVideoCard video={technologyVideos[0]} />}
+                    {newsVideoStories[0] && <NewsStoryCard story={newsVideoStories[0]} />}
+                    {regularNewsStories[1] && <NewsStoryCard story={regularNewsStories[1]} />}
+                    {technologyVideos[1] && <TechnologyVideoCard video={technologyVideos[1]} />}
+                    {newsVideoStories[1] && <NewsStoryCard story={newsVideoStories[1]} />}
+                    <SponsoredBoostFeed />
+                    <EntertainmentDiscovery feed />
+                    <ComedyVideoStream limit={8} title="Latest comedian videos" />
+                    {newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
+                  </div>
+                )}
             <div ref={loadMoreRef} className="py-5 text-center" aria-live="polite">
               {app.loadingMorePosts ? <p className="text-sm text-muted-foreground">Loading older posts…</p> : app.hasMorePosts ? (
                 <Button variant="outline" className="rounded-full" onClick={() => void app.loadMorePosts()}>Load older posts</Button>

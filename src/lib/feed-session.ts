@@ -56,11 +56,20 @@ export function chooseStableVisibleFeedItem(
   samples: readonly FeedVisibilitySample[],
   currentId: string | null,
   activationThreshold = 0.65,
-  _retentionThreshold = 0.35,
-  _switchAdvantage = 0.15,
+  retentionThreshold = 0.35,
+  switchAdvantage = 0.15,
 ): string | null {
   const best = samples
     .filter((sample) => sample.isIntersecting && sample.ratio >= activationThreshold)
     .sort((a, b) => b.ratio - a.ratio)[0];
-  return best?.id ?? currentId;
+  if (!best) return currentId;
+  const current = samples.find((sample) => sample.id === currentId);
+  if (
+    currentId &&
+    best.id !== currentId &&
+    current?.isIntersecting &&
+    current.ratio >= retentionThreshold &&
+    best.ratio < current.ratio + switchAdvantage
+  ) return currentId;
+  return best.id;
 }
