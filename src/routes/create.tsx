@@ -638,6 +638,7 @@ function Create() {
         ) : null}
       /></div>
       <InstagramCreateUploadFlow
+      mediaItems={mediaFiles}
       media={media}
       mediaType={mediaType}
       caption={caption}
@@ -1015,6 +1016,7 @@ function Create() {
                 size: mediaFiles[0]?.size ?? 0,
               });
               const uploadedPaths: string[] = [];
+              const uploadedR2MediaKeys: string[] = [];
               const totalUploadBytes = publishMediaFiles.reduce((total, file) => total + file.size, 0) +
                 (mediaFiles.length === 1 || cover ? posterBlob?.size ?? 0 : 0);
               let completedUploadBytes = 0;
@@ -1030,11 +1032,10 @@ function Create() {
                       (loaded) => setUploadProgress(Math.min(99, Math.round(((completedUploadBytes + loaded) / totalUploadBytes) * 100))),
                     );
                     pendingR2Keys.push(verified.key);
+                    uploadedR2MediaKeys.push(verified.key);
                     completedUploadBytes += file.size;
 
                     mediaStorageProvider = "r2";
-                    mediaStorageKey = verified.key;
-                    mediaPath = verified.key;
 
                     if (posterBlob) {
                       const posterType = posterBlob.type === "image/webp" ? "image/webp" : "image/jpeg";
@@ -1197,7 +1198,12 @@ function Create() {
                   }
                 }
               }
-              if (!useR2) mediaPath = uploadedPaths.length > 1 ? JSON.stringify(uploadedPaths) : uploadedPaths[0];
+              if (useR2) {
+                mediaPath = uploadedR2MediaKeys.length > 1 ? JSON.stringify(uploadedR2MediaKeys) : uploadedR2MediaKeys[0];
+                mediaStorageKey = uploadedR2MediaKeys[0] ?? null;
+              } else {
+                mediaPath = uploadedPaths.length > 1 ? JSON.stringify(uploadedPaths) : uploadedPaths[0];
+              }
               if (!thumbnailUrl && mediaFiles[coverSlideIndex]?.type.startsWith("image/") && uploadedPaths[coverSlideIndex]) { thumbnailUrl = uploadedPaths[coverSlideIndex]; thumbnailStorageProvider = "supabase"; thumbnailStorageKey = null; }
               setUploadProgress(99);
               setUploadStatus("Upload complete. Publishing your post...");
