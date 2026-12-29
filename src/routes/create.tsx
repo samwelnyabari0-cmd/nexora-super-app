@@ -380,6 +380,7 @@ function Create() {
       setSlideFrameRatios((localDraft.slideFrameRatios ?? saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original")) as MediaFrameRatio[]);
       setSlideFocalPoints(localDraft.focalPoints ?? saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
       setSlideZooms(localDraft.zooms ?? saved.mediaComposition?.zooms ?? files.map(() => 1));
+      setSlideAdjustments(localDraft.slideAdjustments ?? saved.mediaComposition?.slideAdjustments ?? {});
       setMediaType(localDraft.mediaType ?? saved.mediaType);
       setCaption(localDraft.caption);
       setTags(localDraft.tags.join(", "));
@@ -402,6 +403,7 @@ function Create() {
       setSlideFrameRatios((saved.mediaComposition?.slideFrameRatios ?? files.map(() => "original")) as MediaFrameRatio[]);
       setSlideFocalPoints(saved.mediaComposition?.focalPoints ?? files.map(() => ({ x: 50, y: 50 })));
       setSlideZooms(saved.mediaComposition?.zooms ?? files.map(() => 1));
+      setSlideAdjustments(saved.mediaComposition?.slideAdjustments ?? {});
       if (saved.mediaComposition?.coverPath) { const { data: coverBlob, error: coverError } = await supabase.storage.from("creator-drafts").download(saved.mediaComposition.coverPath); if (!coverError && coverBlob) setCover(coverBlob); }
     }
   };
@@ -490,6 +492,7 @@ function Create() {
         setSlideFrameRatios(files.map(() => "original"));
         setSlideFocalPoints(files.map(() => ({ x: 50, y: 50 })));
         setSlideZooms(files.map(() => 1));
+        setSlideAdjustments({});
         setCoverSlideIndex(0);
         setCover(null);
         setNote(`Mixed deck preserved as draft. Extracted ${files.length} motion clip(s) into a separate Reel composition.`);
