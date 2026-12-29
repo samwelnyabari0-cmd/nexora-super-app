@@ -60,3 +60,24 @@ describe("alignClipsToBeats", () => {
     expect(alignClipsToBeats([{ start: 0, duration: 4 }], [1, 2, 3], 4)).toEqual([0]);
   });
 });
+
+import { clampCaptionCoordinate, getCaptionAnchor, getCaptionAnchorFromPointer } from "./edits-caption";
+
+describe("caption anchors", () => {
+  it("keeps the existing top, center and bottom presets as normalized defaults", () => {
+    expect(getCaptionAnchor({ captionPosition: "top" })).toEqual({ x: 0.5, y: 0.16 });
+    expect(getCaptionAnchor({ captionPosition: "center" })).toEqual({ x: 0.5, y: 0.52 });
+    expect(getCaptionAnchor({ captionPosition: "bottom" })).toEqual({ x: 0.5, y: 0.84 });
+  });
+
+  it("prefers saved custom coordinates and clamps invalid or out-of-frame values", () => {
+    expect(getCaptionAnchor({ captionX: 0.23, captionY: 0.67, captionPosition: "top" })).toEqual({ x: 0.23, y: 0.67 });
+    expect(clampCaptionCoordinate(1.4)).toBe(0.96);
+    expect(clampCaptionCoordinate(Number.NaN)).toBe(0.5);
+  });
+
+  it("converts pointer movement to normalized stage coordinates without jumping", () => {
+    expect(getCaptionAnchorFromPointer(160, 130, { left: 100, top: 50, width: 200, height: 160 }, { x: 0.1, y: 0.1 }))
+      .toEqual({ x: 0.2, y: 0.4 });
+  });
+});
