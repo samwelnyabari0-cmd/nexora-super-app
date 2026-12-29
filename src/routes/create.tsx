@@ -665,7 +665,7 @@ function Create() {
       onCollaboratorsChange={(ids) => setSelectedCollaboratorIds(ids.slice(0, userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY))}
       maxCollaborators={userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY}
       audience={audience}
-      onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") setSelectedCollaboratorIds([]); }}
+      onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") { setSelectedCollaboratorIds([]); setBoostAfterPublish(false); } }}
        boostAfterPublish={boostAfterPublish}
        onBoostAfterPublishChange={setBoostAfterPublish}
        partnershipLabelEnabled={partnershipLabelEnabled}
@@ -1249,6 +1249,7 @@ function Create() {
                 duration_seconds: mediaClassification.durationSeconds,
                 audience,
                 tags: typedTags,
+                partnership_label_enabled: contentType !== "story" && partnershipLabelEnabled,
                 media_items: publishMediaFiles.map((file, index) => {
                   let storagePath: string | null = null;
                   if (typeof mediaPath === "string") {
