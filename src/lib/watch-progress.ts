@@ -9,5 +9,8 @@ export function shouldSaveWatchProgress(
   currentTime: number,
   intervalSeconds = 10,
 ): boolean {
-  return false;
+  if (!titleId || !Number.isFinite(currentTime) || currentTime <= 0) return false;
+  const interval = Number.isFinite(intervalSeconds) && intervalSeconds > 0 ? intervalSeconds : 10;
+  const lastSavedAt = Number.isFinite(lastSavedAtByTitle[titleId]) ? lastSavedAtByTitle[titleId] : 0;
+  return currentTime - lastSavedAt >= interval;
 }
