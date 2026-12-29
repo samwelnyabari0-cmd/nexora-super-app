@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { shouldSkipBackgroundMediaPrefetch as shouldSkipForConnection } from "@/lib/media-network-policy";
 
 const IMAGE_CACHE = "nexora-media-posters-v1";
-const memory = new Map<string, string>();
+const memory = new Map<string, { url: string; references: number }>();
 const MAX_MEMORY_POSTERS = 80;
 const warmedImages = new Set<string>();
 const warmedVideos = new Map<string, HTMLVideoElement>();
@@ -61,7 +61,8 @@ async function loadCachedPoster(src: string, key: string, allowNetwork = true): 
   if (inMemory) {
     memory.delete(key);
     memory.set(key, inMemory);
-    return inMemory;
+    inMemory.references += 1;
+    return inMemory.url;
   }
   if (!("caches" in window)) return null;
   try {
@@ -83,8 +84,7 @@ async function loadCachedPoster(src: string, key: string, allowNetwork = true): 
         // A full device cache must never prevent an already-saved poster from displaying.
       }
       const objectUrl = URL.createObjectURL(blob);
-      remember(key, objectUrl);
-      return objectUrl;
+      return remember(key, objectUrl);
     }
     if (!src || !allowNetwork) return null;
     const response = await fetch(src, { mode: "cors", credentials: "omit" });
@@ -104,23 +104,42 @@ async function loadCachedPoster(src: string, key: string, allowNetwork = true): 
       await trimPosterCache(cache, request);
     }
     const objectUrl = URL.createObjectURL(blob);
-    remember(key, objectUrl);
-    return objectUrl;
+    return remember(key, objectUrl);
   } catch {
     // Cross-origin media without CORS can still render through a normal img URL.
     return null;
   }
 }
 
-function remember(key: string, objectUrl: string) {
-  memory.set(key, objectUrl);
+function trimMemoryPosters() {
   while (memory.size > MAX_MEMORY_POSTERS) {
-    const oldest = memory.keys().next().value;
-    if (!oldest) break;
-    const stale = memory.get(oldest);
-    if (stale?.startsWith("blob:")) URL.revokeObjectURL(stale);
-    memory.delete(oldest);
+    const evictable = [...memory.entries()].find(([, entry]) => entry.references === 0);
+    if (!evictable) return;
+    const [key, entry] = evictable;
+    if (entry.url.startsWith("blob:")) URL.revokeObjectURL(entry.url);
+    memory.delete(key);
   }
+}
+
+function remember(key: string, objectUrl: string): string {
+  const existing = memory.get(key);
+  if (existing) {
+    URL.revokeObjectURL(objectUrl);
+    existing.references += 1;
+    memory.delete(key);
+    memory.set(key, existing);
+    return existing.url;
+  }
+  memory.set(key, { url: objectUrl, references: 1 });
+  trimMemoryPosters();
+  return objectUrl;
+}
+
+function releasePoster(key: string, objectUrl: string) {
+  const entry = memory.get(key);
+  if (!entry || entry.url !== objectUrl) return;
+  entry.references = Math.max(0, entry.references - 1);
+  trimMemoryPosters();
 }
 
 export function NexoraMediaThumbnail({
@@ -151,6 +170,7 @@ export function NexoraMediaThumbnail({
 
   useEffect(() => {
     let active = true;
+    let retainedUrl: string | null = null;
     setFailed(false);
     setResolvedSrc(null);
     const allowNetwork = typeof navigator === "undefined" ||
@@ -158,9 +178,19 @@ export function NexoraMediaThumbnail({
     // Always check the disk cache first. Only the network fetch is skipped
     // for offline, save-data, cellular and other constrained connections.
     void loadCachedPoster(src ?? "", cacheKey, allowNetwork).then((cached) => {
-      if (active && cached) { setFailed(false); setResolvedSrc(cached); }
+      if (!cached) return;
+      if (active) {
+        retainedUrl = cached;
+        setFailed(false);
+        setResolvedSrc(cached);
+      } else {
+        releasePoster(cacheKey, cached);
+      }
     });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      if (retainedUrl) releasePoster(cacheKey, retainedUrl);
+    };
   }, [src, cacheKey]);
 
   if ((!src && !resolvedSrc) || failed) {

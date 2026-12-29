@@ -81,11 +81,19 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [collabMembershipId, setCollabMembershipId] = useState<string | null>(null);
   const [reason, setReason] = useState("Spam");
   const mediaSources = useMemo(() => {
-    if (post.mediaItems?.length) return post.mediaItems.map((item) => item.storage_provider === "r2" ? post.image ?? item.storage_path : item.storage_path).filter((value): value is string => Boolean(value));
+    if (post.mediaItems?.length) {
+      return post.mediaItems.map((item) =>
+        item.src
+        ?? (item.storage_path && /^https?:\/\//i.test(item.storage_path) ? item.storage_path : undefined)
+        ?? (item.is_cover && post.image?.startsWith("http") ? post.image : undefined)
+      );
+    }
     if (!post.image) return [];
     try {
       const parsed = JSON.parse(post.image);
-      return Array.isArray(parsed) ? parsed : [post.image];
+      return Array.isArray(parsed)
+        ? parsed.filter((value): value is string => typeof value === "string" && /^https?:\/\//i.test(value))
+        : [post.image];
     } catch {
       return [post.image];
     }
@@ -131,6 +139,25 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       });
     return () => { active = false; };
   }, [post.mediaPostId, post.id, post.creatorId, user?.id]);
+  useEffect(() => {
+    setRefreshedMediaUrl(undefined);
+    const item = activeMediaItem;
+    const targetPostId = post.mediaPostId || post.id;
+    if (!item?.storage_path || item.src || item.storage_provider === "r2") return;
+    let active = true;
+    void resolvePostMediaAsset({
+      postId: targetPostId,
+      asset: "media",
+      value: item.storage_path,
+      storageKey: item.storage_path,
+      provider: "supabase",
+      expiresIn: 3600,
+    }).then((freshUrl) => {
+      if (active && freshUrl) setRefreshedMediaUrl(freshUrl);
+    });
+    return () => { active = false; };
+  }, [post.id, post.mediaPostId, activeSlide, activeMediaItem?.storage_path, activeMediaItem?.src, activeMediaItem?.storage_provider]);
+
   const displayedMediaSource = refreshedMediaUrl ?? mediaSource;
   const activeFrameRatio = activeMediaItem?.frame_ratio ?? post.frameRatio;
   const mediaFrameRatio = useMemo(
@@ -143,7 +170,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     if (!post.mediaPostId || !failedUrl) return;
     if (attemptedRefresh.current.has(failedUrl)) return;
     attemptedRefresh.current.add(failedUrl);
-    const freshUrl = await resolvePostMediaAsset({ postId: post.mediaPostId, asset: "media", value: post.image, storageKey: post.mediaStorageKey, provider: post.mediaStorageProvider, expiresIn: 3600 });
+    const freshUrl = await resolvePostMediaAsset({ postId: post.mediaPostId, asset: "media", value: activeMediaItem?.storage_path ?? post.image, storageKey: activeMediaItem?.storage_path ?? post.mediaStorageKey, provider: (activeMediaItem?.storage_provider as "supabase" | "r2" | undefined) ?? post.mediaStorageProvider, expiresIn: 3600 });
     if (freshUrl && freshUrl !== failedUrl) setRefreshedMediaUrl(freshUrl);
   };
   useEffect(() => {
@@ -458,7 +485,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       <div className={cn(isHomeFeed ? "px-3 py-3 sm:p-4 sm:pb-3" : "p-4 pb-3")}>{header}</div>
       {canManageCollabs && user?.id && <CollabManagerDialog postId={collabPostId} userId={user.id} open={collabManagerOpen} onOpenChange={setCollabManagerOpen} onChanged={() => setCollabRefreshKey((value) => value + 1)} />}
       <CollabCoauthorLine postId={collabPostId} currentUserId={user?.id} refreshKey={collabRefreshKey} />
-      {mediaSource && activeMediaType?.startsWith("video/") ? (
+      {activeMediaType?.startsWith("video/") ? (
         <div ref={videoMountRef} onDoubleClick={handleMediaDoubleClick} onTouchStart={handleMediaTouchStart} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/25 bg-muted" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: activeFrameRatio && activeFrameRatio !== "original" ? mediaFrameRatio ?? "16 / 9" : post.kind === "short" ? "9 / 16" : mediaFrameRatio ?? "16 / 9",
@@ -475,7 +502,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           ) : (
             <Link to="/videos" search={{ post: post.mediaPostId || post.id, libraryFilter: "All" }} aria-label="Open video full screen" title="Open full-screen video" className="absolute right-3 top-3 z-40 grid h-9 w-9 place-items-center rounded-full border border-white/35 bg-black/45 text-white shadow-lg backdrop-blur-md"><Maximize2 className="h-4 w-4" /></Link>
           )}
-          {videoVisible ? (
+          {videoVisible && displayedMediaSource ? (
             <NexoraVideoPlayer
               ref={videoRef}
               videoUrl={displayedMediaSource}
@@ -564,7 +591,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             </button>
           )}
         </div>
-      ) : post.image ? (
+      ) : displayedMediaSource ? (
         <div onDoubleClick={handleMediaDoubleClick} onTouchStart={handleMediaTouchStart} onTouchEnd={handleMediaTouchEnd} className="relative w-full overflow-hidden rounded-[16px] border border-cyan-300/30 bg-[#f5f0f6] shadow-[inset_0_0_0_1px_rgba(34,211,238,0.08)]" style={{
           backgroundColor: post.dominantColor || "#171717",
           aspectRatio: mediaFrameRatio ?? undefined,
@@ -587,6 +614,16 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           {mediaSources.length > 1 && <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-full bg-black/75 px-3 py-1.5 text-xs text-white"><button type="button" aria-label="Previous carousel slide" disabled={activeSlide===0} onClick={()=>setActiveSlide((value)=>Math.max(0,value-1))}>‹</button><span>{activeSlide+1} / {mediaSources.length}</span><button type="button" aria-label="Next carousel slide" disabled={activeSlide>=mediaSources.length-1} onClick={()=>setActiveSlide((value)=>Math.min(mediaSources.length-1,value+1))}>›</button></div>}
           <div className="absolute right-2.5 top-2.5 z-10 flex items-center gap-1.5 rounded-full border border-white/20 bg-[rgba(8,12,24,0.82)] p-1 shadow-lg backdrop-blur-xl"><button type="button" onClick={() => setContrastLens((value) => !value)} aria-pressed={contrastLens} aria-label={contrastLens ? "Turn contrast lens off" : "Turn contrast lens on"} title="Contrast lens" className={cn("grid h-8 w-8 place-items-center rounded-full text-white transition hover:bg-white/10", contrastLens && "bg-cyan-300/20 text-cyan-200")}><span className="text-base leading-none">◐</span></button><button type="button" onClick={() => setPhotoInspectOpen(true)} aria-label="Inspect photo" title="Inspect photo" className="grid h-8 w-8 place-items-center rounded-full text-white transition hover:bg-white/10"><Expand className="h-4 w-4" /></button></div>
           {showHeartBurst && <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid place-items-center text-white drop-shadow-lg"><Heart className="h-20 w-20 animate-pop fill-white/90" /></div>}
+        </div>
+      ) : post.mediaPending && activeMediaType ? (
+        <div className="grid w-full place-items-center rounded-[16px] border border-cyan-300/20 bg-[#111827] text-xs text-slate-300"
+          style={{ aspectRatio: mediaFrameRatio ?? (post.kind === "short" ? "9 / 16" : "4 / 5"), minHeight: "12rem", maxHeight: "78svh" }}>
+          {post.thumbnailUrl ? <NexoraMediaThumbnail src={post.thumbnailUrl} cacheKey={`media-pending:${post.id}`} alt={post.caption || "Media preview"} fallbackLabel="Loading media…" loading="eager" className="h-full w-full object-contain" /> : "Loading media…"}
+        </div>
+      ) : activeMediaType ? (
+        <div className="grid w-full place-items-center rounded-[16px] border border-white/10 bg-[#111827] text-xs text-slate-400"
+          style={{ aspectRatio: mediaFrameRatio ?? (post.kind === "short" ? "9 / 16" : "4 / 5"), minHeight: "12rem", maxHeight: "78svh" }}>
+          Media preview unavailable
         </div>
       ) : null}
       <div className={cn("space-y-2", isHomeFeed ? "px-3 py-3 sm:p-4 sm:pt-3" : "p-4 pt-3")}>
