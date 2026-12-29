@@ -84,6 +84,13 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
   const [overlayText, setOverlayText] = useState("@yourusername");
   const [position, setPosition] = useState<"top-left" | "top-right" | "bottom-left" | "bottom-right">("bottom-right");
   const [sticker, setSticker] = useState("");
+  const [textOverlay, setTextOverlay] = useState({ x: 0.78, y: 0.84, scale: 1 });
+  const [stickerOverlay, setStickerOverlay] = useState({ x: 0.5, y: 0.5, scale: 1 });
+  const overlayPointers = useRef(new Map<number, { x: number; y: number }>());
+  const overlayGesture = useRef<{ kind: "text" | "sticker"; pointerIds: number[]; x: number; y: number; scale: number; distance: number; width: number; height: number; anchorX: number; anchorY: number } | null>(null);
+  const beginOverlayGesture = (kind: "text" | "sticker", event: React.PointerEvent<HTMLElement>) => { event.preventDefault(); event.stopPropagation(); const bounds = event.currentTarget.parentElement?.getBoundingClientRect(); if (!bounds) return; overlayPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY }); const current = kind === "text" ? textOverlay : stickerOverlay; const active = [...overlayPointers.current.entries()].slice(-2); const distance = active.length === 2 ? Math.hypot(active[1][1].x - active[0][1].x, active[1][1].y - active[0][1].y) : 0; overlayGesture.current = { kind, pointerIds: active.map(([id]) => id), x: current.x, y: current.y, scale: current.scale, distance, width: bounds.width, height: bounds.height, anchorX: event.clientX, anchorY: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId); };
+  const moveOverlayGesture = (event: React.PointerEvent<HTMLElement>) => { const gesture = overlayGesture.current; if (!gesture || !gesture.pointerIds.includes(event.pointerId)) return; overlayPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY }); const active = gesture.pointerIds.map((id) => overlayPointers.current.get(id)).filter((point): point is { x: number; y: number } => !!point); const setOverlay = gesture.kind === "text" ? setTextOverlay : setStickerOverlay; if (active.length >= 2 && gesture.distance > 0) { const distance = Math.hypot(active[1].x - active[0].x, active[1].y - active[0].y); setOverlay({ x: gesture.x, y: gesture.y, scale: Math.max(0.45, Math.min(3.5, gesture.scale * distance / gesture.distance)) }); } else if (active.length === 1) setOverlay({ x: Math.max(0.04, Math.min(0.96, gesture.x + (event.clientX - gesture.anchorX) / Math.max(1, gesture.width))), y: Math.max(0.04, Math.min(0.96, gesture.y + (event.clientY - gesture.anchorY) / Math.max(1, gesture.height))), scale: gesture.scale }); };
+  const endOverlayGesture = (event: React.PointerEvent<HTMLElement>) => { overlayPointers.current.delete(event.pointerId); overlayGesture.current = null; };
   const [exporting, setExporting] = useState(false);
   const [exportedUrl, setExportedUrl] = useState("");
   const [error, setError] = useState("");
@@ -293,22 +300,22 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
 
         if (overlayText.trim()) {
           const padding = Math.max(18, Math.round(canvas.width * 0.025));
-          const fontSize = Math.max(18, Math.round(canvas.width * 0.035));
+          const fontSize = Math.max(18, Math.round(canvas.width * 0.035)) * textOverlay.scale;
           context.font = `bold ${fontSize}px Arial, sans-serif`;
           context.textBaseline = "middle";
           const textWidth = context.measureText(overlayText).width;
-          const left = position.endsWith("left") ? padding : canvas.width - textWidth - padding * 2;
-          const top = position.startsWith("top") ? padding : canvas.height - fontSize - padding * 2;
+          const left = textOverlay.x * canvas.width - textWidth / 2;
+          const top = textOverlay.y * canvas.height - fontSize / 2;
           context.fillStyle = "rgba(0,0,0,0.58)";
           context.fillRect(left - padding / 2, top - padding / 2, textWidth + padding, fontSize + padding);
           context.fillStyle = "#ffffff";
-          context.fillText(overlayText, left, top + fontSize / 2);
+          context.textAlign = "center"; context.fillText(overlayText, textOverlay.x * canvas.width, textOverlay.y * canvas.height); context.textAlign = "start";
         }
         if (sticker) {
-          context.font = `${Math.round(canvas.width * 0.09)}px sans-serif`;
+          context.font = `${Math.round(canvas.width * 0.09) * stickerOverlay.scale}px sans-serif`;
           context.textAlign = "center";
           context.textBaseline = "middle";
-          context.fillText(sticker, canvas.width / 2, canvas.height / 2);
+          context.fillText(sticker, stickerOverlay.x * canvas.width, stickerOverlay.y * canvas.height);
           context.textAlign = "start";
         }
         requestCanvasFrame?.();
@@ -380,14 +387,8 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
 
       <div className="relative overflow-hidden rounded-xl bg-black">
         <video ref={previewRef} src={videoSrc} controls playsInline className="max-h-[55dvh] w-full object-contain" style={{ filter: previewFilter, transform: mirrorHorizontal ? "scaleX(-1)" : undefined }} />
-        {overlayText.trim() && (
-          <span className={`pointer-events-none absolute rounded bg-black/60 px-2 py-1 text-xs font-bold text-white ${
-            position === "top-left" ? "left-3 top-3" :
-            position === "top-right" ? "right-3 top-3" :
-            position === "bottom-left" ? "bottom-3 left-3" : "bottom-3 right-3"
-          }`}>{overlayText}</span>
-        )}
-        {sticker && <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl">{sticker}</span>}
+        {overlayText.trim() && <span role="slider" aria-label="Move and scale branding text" onPointerDown={(event) => beginOverlayGesture("text", event)} onPointerMove={moveOverlayGesture} onPointerUp={endOverlayGesture} onPointerCancel={endOverlayGesture} className="absolute z-10 cursor-move select-none rounded bg-black/60 px-2 py-1 text-xs font-bold text-white ring-1 ring-white/30" style={{ left: (textOverlay.x * 100) + "%", top: (textOverlay.y * 100) + "%", transform: "translate(-50%, -50%) scale(" + textOverlay.scale + ")", touchAction: "none" }}>{overlayText}</span>}
+        {sticker && <span role="slider" aria-label="Move and scale sticker" onPointerDown={(event) => beginOverlayGesture("sticker", event)} onPointerMove={moveOverlayGesture} onPointerUp={endOverlayGesture} onPointerCancel={endOverlayGesture} className="absolute z-10 cursor-move select-none text-5xl" style={{ left: (stickerOverlay.x * 100) + "%", top: (stickerOverlay.y * 100) + "%", transform: "translate(-50%, -50%) scale(" + stickerOverlay.scale + ")", touchAction: "none" }}>{sticker}</span>}
       </div>
 
       <div className="grid grid-cols-5 gap-1 rounded-xl bg-muted p-1">
@@ -493,7 +494,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
             <input aria-label="Branding text" value={overlayText} onChange={(event) => setOverlayText(event.target.value)} maxLength={80} className="mt-2 w-full rounded-lg border bg-background p-2 text-sm" placeholder="@yourusername" />
           </label>
           <label className="block text-xs">Text position
-            <select aria-label="Branding position" value={position} onChange={(event) => setPosition(event.target.value as typeof position)} className="mt-2 w-full rounded-lg border bg-background p-2">
+            <select aria-label="Branding position" value={position} onChange={(event) => { const next = event.target.value as typeof position; setPosition(next); setTextOverlay((current) => ({ ...current, x: next.endsWith("left") ? 0.22 : 0.78, y: next.startsWith("top") ? 0.16 : 0.84 })); }} className="mt-2 w-full rounded-lg border bg-background p-2">
               <option value="top-left">Top left</option><option value="top-right">Top right</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option>
             </select>
           </label>
