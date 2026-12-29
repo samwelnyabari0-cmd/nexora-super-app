@@ -68,7 +68,7 @@ function PromoteContentPage() {
       const { data, error: queryError } = await (supabase as any).from("user_media_posts").select("id,caption,content_type,media_type,view_count,like_count,comment_count,thumbnail_url,media_url,media_storage_provider,media_storage_key,thumbnail_storage_provider,thumbnail_storage_key").eq("user_id", user.id).eq("audience", "public").order("created_at", { ascending: false }).limit(30);
       if (cancelled) return;
       if (queryError) setError("Could not load published content. Please try again.");
-      else { const rows = (data ?? []) as Post[]; setPosts(rows); setSelectedId(rows[0]?.id ?? ""); }
+      else { const rows = (data ?? []) as Post[]; setPosts(rows); const requestedPostId = new URL(window.location.href).searchParams.get("post_id"); setSelectedId(requestedPostId && rows.some((row) => row.id === requestedPostId) ? requestedPostId : rows[0]?.id ?? ""); }
       setLoading(false);
     }
     void load(); return () => { cancelled = true; };
