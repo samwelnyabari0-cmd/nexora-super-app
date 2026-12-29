@@ -16,4 +16,12 @@ describe("mobile navigation keyboard behavior", () => {
     expect(shouldRenderMobileDock(false, false)).toBe(true);
     expect(shouldRenderMobileDock(true, false)).toBe(false);
   });
+
+  it("gives full-screen creation and editing routes the entire mobile viewport", () => {
+    for (const path of ["/create", "/chrono", "/edits", "/editor", "/new-post"]) {
+      expect(shouldRenderMobileDock(false, false, path), path).toBe(false);
+    }
+    expect(shouldRenderMobileDock(false, false, "/")).toBe(true);
+    expect(shouldRenderMobileDock(false, false, "/reels")).toBe(true);
+  });
 });
