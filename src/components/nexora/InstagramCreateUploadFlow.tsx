@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { getCreateMediaFilterCss } from "@/lib/create-media-effects";
-import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X, Crop, ZoomIn, AudioLines, Type, Image as ImageIcon, Ratio } from "lucide-react";
 
 type Mode = "post" | "story" | "reel";
 type Props = {
@@ -41,6 +41,9 @@ export function InstagramCreateUploadFlow({
   const [brightness, setBrightness] = useState(0);
   const [contrast, setContrast] = useState(0);
   const [saturation, setSaturation] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [cropPosition, setCropPosition] = useState({ x: 50, y: 50 });
+  const cropDragRef = useRef<{ x: number; y: number; cropX: number; cropY: number } | null>(null);
   const [ratio, setRatio] = useState<"square" | "portrait" | "reel">(mode === "reel" || mode === "story" ? "reel" : "square");
   const [audience, setAudience] = useState<"Everyone" | "Close Friends">("Everyone");
   const [allowComments, setAllowComments] = useState(true);
@@ -130,23 +133,41 @@ export function InstagramCreateUploadFlow({
       </>}
 
       {step === "edit" && <>
-        <section className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
-          {media ? isVideo ? <video src={media} controls playsInline className="h-full w-full object-contain" style={{ filter: filterCss }}/> : <img src={media} alt="Edit preview" className="h-full w-full object-contain" style={{ filter: filterCss }}/> : <div className="text-xs text-white/45">Choose media first</div>}
-          {overlayText && <span className="pointer-events-none absolute left-1/2 top-1/2 max-w-[80%] -translate-x-1/2 -translate-y-1/2 text-center text-2xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]">{overlayText}</span>}
-          {(mode === "reel" || mode === "story") && <div className="absolute right-3 top-4 flex flex-col gap-3">
-            <button type="button" onClick={() => setShowTextInput(!showTextInput)} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60 text-sm font-bold">Aa</button>
-            <button type="button" onClick={() => openModal("music")} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60"><Music2 size={17}/></button>
-            <button type="button" onClick={() => setAdjustOpen(!adjustOpen)} className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60"><SlidersHorizontal size={17}/></button>
-          </div>}
-          {showTextInput && <div className="absolute bottom-4 left-3 right-14 flex gap-2"><input value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="Type overlay text" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/80 px-3 py-2 text-xs"/><button type="button" onClick={() => setShowTextInput(false)} className="rounded-lg bg-sky-500 px-3 text-xs font-bold">Done</button></div>}
+        <section className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#090a0f] px-2 py-2">
+          <div
+            data-testid="create-media-frame"
+            className={`relative h-full max-h-full max-w-full shrink overflow-hidden rounded-[3px] bg-black shadow-[0_12px_44px_rgba(0,0,0,.45)] ${ratio === "square" ? "aspect-square" : ratio === "portrait" ? "aspect-[4/5]" : "aspect-[9/16]"}`}
+          >
+            {media ? isVideo ? (
+              <video src={media} controls playsInline className="h-full w-full touch-none object-cover" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); cropDragRef.current = { x: event.clientX, y: event.clientY, cropX: cropPosition.x, cropY: cropPosition.y }; }} onPointerMove={(event) => { const drag = cropDragRef.current; if (!drag) return; const bounds = event.currentTarget.getBoundingClientRect(); setCropPosition({ x: Math.max(0, Math.min(100, drag.cropX - ((event.clientX - drag.x) / Math.max(1, bounds.width)) * 100)), y: Math.max(0, Math.min(100, drag.cropY - ((event.clientY - drag.y) / Math.max(1, bounds.height)) * 100)) }); }} onPointerUp={() => { cropDragRef.current = null; }} onPointerCancel={() => { cropDragRef.current = null; }} style={{ filter: filterCss, transform: `scale(${zoom})`, objectPosition: `${cropPosition.x}% ${cropPosition.y}%` }}/>
+            ) : (
+              <img src={media} alt="Edit preview" className="h-full w-full object-cover" style={{ filter: filterCss, transform: `scale(${zoom})` }}/>
+            ) : <div className="grid h-full w-full place-items-center text-xs text-white/45">Choose media first</div>}
+            {overlayText && <span className="pointer-events-none absolute left-1/2 top-1/2 max-w-[80%] -translate-x-1/2 -translate-y-1/2 text-center text-2xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]">{overlayText}</span>}
+            {(mode === "reel" || mode === "story") && <div className="absolute right-3 top-4 flex flex-col gap-3">
+              <button type="button" onClick={() => setShowTextInput(!showTextInput)} aria-label="Add text" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60 text-sm font-bold">Aa</button>
+              <button type="button" onClick={() => openModal("music")} aria-label="Add music" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60"><Music2 size={17}/></button>
+              <button type="button" onClick={() => setAdjustOpen(!adjustOpen)} aria-label="Adjust crop and zoom" className="grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/60"><SlidersHorizontal size={17}/></button>
+            </div>}
+            {showTextInput && <div className="absolute bottom-3 left-3 right-3 flex gap-2"><input value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="Type overlay text" className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/85 px-3 py-2 text-xs"/><button type="button" onClick={() => setShowTextInput(false)} className="rounded-lg bg-sky-500 px-3 text-xs font-bold">Done</button></div>}
+          </div>
         </section>
-        <div className="flex shrink-0 gap-3 overflow-x-auto border-t border-white/10 bg-black px-3 py-3 [scrollbar-width:none]">
-          {filters.map((item) => <button type="button" key={item.name} onClick={() => { setFilter(item); onFilterChange(item.id); }} className={`flex shrink-0 flex-col items-center gap-1.5 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[62px] w-[62px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/>)}</span>{item.name}</button>)}
+        <div className="flex shrink-0 items-center justify-around gap-2 border-t border-white/10 bg-[#0b0d12] px-2 py-2">
+          <button type="button" onClick={() => openModal("music")} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl bg-[#20232b] py-2 text-[10px] text-white/90"><AudioLines size={20}/>Audio</button>
+          <button type="button" onClick={() => setShowTextInput(!showTextInput)} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl bg-[#20232b] py-2 text-[10px] text-white/90"><Type size={20}/>Text</button>
+          <button type="button" onClick={() => fileRef.current?.click()} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl bg-[#20232b] py-2 text-[10px] text-white/90"><ImageIcon size={20}/>Overlay</button>
+          <button type="button" onClick={() => { setAdjustOpen(false); }} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl bg-[#20232b] py-2 text-[10px] text-white/90"><Layers size={20}/>Filter</button>
+          <button type="button" onClick={() => setAdjustOpen(!adjustOpen)} className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[10px] ${adjustOpen ? "bg-sky-500/20 text-sky-300" : "bg-[#20232b] text-white/90"}`}><SlidersHorizontal size={20}/>Edit</button>
+          <button type="button" onClick={() => { const next = ratio === "square" ? "portrait" : ratio === "portrait" ? "reel" : "square"; setRatio(next); onRatioChange(next); }} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl bg-[#20232b] py-2 text-[10px] text-white/90"><Ratio size={20}/>Ratio</button>
         </div>
-        {adjustOpen && <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#121212] px-4 py-3">
+        <div className="flex shrink-0 gap-3 overflow-x-auto border-t border-white/10 bg-black px-3 py-2 [scrollbar-width:none]">
+          {filters.map((item) => <button type="button" key={item.name} onClick={() => { setFilter(item); onFilterChange(item.id); }} className={`flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[54px] w-[54px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/>)}</span>{item.name}</button>)}
+        </div>
+        {adjustOpen && <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#121212] px-4 py-2.5">
+          <label className="flex items-center gap-2 text-[11px] text-white/70"><span className="flex w-[76px] items-center gap-1"><Crop size={13}/>Crop / Zoom</span><input aria-label="Crop and zoom" type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="min-w-0 flex-1 accent-white"/><span className="w-8 text-right tabular-nums">{zoom.toFixed(1)}×</span><span className="text-[9px] text-white/35">Drag frame</span><button type="button" onClick={() => { setZoom(1); setCropPosition({ x: 50, y: 50 }); }} className="text-sky-300">Reset</button></label>
           {([{ label: "Brightness", value: brightness, set: setBrightness }, { label: "Contrast", value: contrast, set: setContrast }, { label: "Saturation", value: saturation, set: setSaturation }] as const).map((item) => <label key={item.label} className="flex items-center gap-2 text-[11px] text-white/65"><span className="w-[76px]">{item.label}</span><input type="range" min={-50} max={50} value={item.value} onChange={(e) => item.set(Number(e.target.value))} className="min-w-0 flex-1 accent-white"/><span className="w-7 text-right tabular-nums">{item.value}</span></label>)}
         </div>}
-        {mode === "story" ? <div className="flex h-[68px] shrink-0 items-center gap-2 border-t border-white/10 px-3"><button type="button" onClick={goPublish} className="h-11 flex-1 rounded-full bg-[#262626] text-xs font-bold">Your story</button><button type="button" onClick={() => { setAudience("Close Friends"); goPublish(); }} className="h-11 flex-1 rounded-full border border-green-700 bg-green-950 text-xs font-bold text-green-300">★ Close Friends</button><button type="button" onClick={goPublish} className="grid h-11 w-11 place-items-center rounded-full bg-white text-black"><Send size={17}/></button></div> : <div className="flex h-12 shrink-0 items-center justify-center gap-10 border-t border-white/10"><button type="button" onClick={() => setAdjustOpen(false)} className="text-xs font-bold">Filter</button><button type="button" onClick={() => setAdjustOpen(true)} className="text-xs font-bold">Edit</button></div>}
+        {mode === "story" ? <div className="flex h-[68px] shrink-0 items-center gap-2 border-t border-white/10 px-3"><button type="button" onClick={goPublish} className="h-11 flex-1 rounded-full bg-[#262626] text-xs font-bold">Your story</button><button type="button" onClick={() => { setAudience("Close Friends"); goPublish(); }} className="h-11 flex-1 rounded-full border border-green-700 bg-green-950 text-xs font-bold text-green-300">★ Close Friends</button><button type="button" onClick={goPublish} className="grid h-11 w-11 place-items-center rounded-full bg-white text-black"><Send size={17}/></button></div> : <div className="flex h-[76px] shrink-0 items-center gap-3 border-t border-white/10 bg-[#090a0f] px-3"><div className="h-[56px] w-[56px] shrink-0 overflow-hidden rounded-xl border-2 border-white bg-[#24262d]">{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover"/> : <img src={media} alt="Selected media thumbnail" className="h-full w-full object-cover"/>)}</div><button type="button" onClick={() => fileRef.current?.click()} aria-label="Add another media item" className="grid h-[56px] w-[56px] shrink-0 place-items-center rounded-xl bg-[#24262d] text-2xl text-white">＋</button><button type="button" onClick={() => setStep("share")} disabled={!media} className="ml-auto h-[52px] min-w-[132px] rounded-full bg-gradient-to-r from-indigo-600 to-blue-500 px-7 text-sm font-semibold text-white shadow-lg disabled:opacity-40">Next</button></div>}
       </>}
 
       {step === "share" && <>
