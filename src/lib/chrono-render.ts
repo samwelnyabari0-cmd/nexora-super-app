@@ -239,11 +239,12 @@ export function getChronoMaskImage(mask?: {
     rounded: '<rect x="1" y="1" width="98" height="98" rx="12"/>',
   } as Record<string, string>)[mask.shape] ?? '<rect x="1" y="1" width="98" height="98"/>';
   const blur = Math.max(0, Math.min(50, mask.feather ?? 0)) / 5;
-  // CSS image masks use alpha, not black-vs-white luminance. Keep the outside
-  // transparent for normal masks and invert by punching a transparent shape
-  // out of an otherwise opaque canvas.
-  const outer = mask.inverted ? '<rect width="100" height="100" fill="#fff"/>' : "";
-  const innerOpacity = mask.inverted ? ' fill-opacity="0"' : "";
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><filter id="f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + blur + '"/></filter></defs>' + outer + '<g fill="#fff"' + innerOpacity + (blur ? ' filter="url(#f)"' : '') + '>' + shape + '</g></svg>';
+  // CSS image masks use alpha, so invert the blurred shape alpha rather than
+  // blurring a fully transparent shape (which leaves a hard, unfeathered edge).
+  const alphaInversion = mask.inverted
+    ? '<feComponentTransfer><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>'
+    : "";
+  const filter = '<filter id="f" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="' + blur + '"/>' + alphaInversion + '</filter>';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><defs>' + filter + '</defs><g fill="#fff"' + (blur || mask.inverted ? ' filter="url(#f)"' : '') + '>' + shape + '</g></svg>';
   return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
 }
