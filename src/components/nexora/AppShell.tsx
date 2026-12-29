@@ -51,6 +51,7 @@ import { OfflineActivityPanel } from "./OfflineActivityPanel";
 import { flushOfflineMessages } from "@/lib/offline-messages";
 import { getQueuedMessages, pauseOfflineCommuteDownloads, resumeInterruptedCommuteDownloads } from "@/lib/offline-storage";
 import { applyNexoraAppearance, readNexoraAppearance } from "@/lib/nexora-appearance";
+import { isCallsHubActiveNavItem } from "@/lib/calls-navigation";
 
 const nav = [
   // Core social destinations stay first so the mobile bar follows this same order.
@@ -567,7 +568,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav className="flex flex-1 flex-col gap-1 overflow-y-auto" aria-label="Main">
           {navItems.map(({ to, label, icon: Icon }) => {
-            const active = to === "/" ? path === "/" : path.startsWith(to);
+            const active = isCallsHubActiveNavItem(path, to);
             return (
               <Link
                 key={to}
