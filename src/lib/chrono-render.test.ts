@@ -215,6 +215,16 @@ describe("advanced Chrono effects", () => {
     expect(getChronoMaskImage({ shape: "diamond", inverted: false, feather: 0 })).toContain("polygon");
   });
 
+  it("feathers inverted mask edges by inverting the blurred alpha channel", async () => {
+    const { getChronoMaskImage } = await import("./chrono-render");
+    const maskImage = getChronoMaskImage({ shape: "circle", inverted: true, feather: 20 });
+    const encodedSvg = maskImage?.split("data:image/svg+xml,")[1]?.split('"')[0] ?? "";
+    const svg = decodeURIComponent(encodedSvg);
+    expect(svg).toContain("<feComponentTransfer>");
+    expect(svg).toContain('tableValues="1 0"');
+    expect(svg).not.toContain('fill-opacity="0"');
+  });
+
   it("keeps CSS preview and SVG mask polygons on the canvas renderer's normalized vertices", async () => {
     const { getChronoMaskClipPath, getChronoMaskImage } = await import("./chrono-render");
     const shapes = [
