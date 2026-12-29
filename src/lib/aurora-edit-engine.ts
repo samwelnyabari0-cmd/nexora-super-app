@@ -84,6 +84,7 @@ export function getClipFilter(clip: Partial<AuroraClip> | null | undefined): str
     `contrast(${contrast})`,
     `saturate(${saturation})`,
     `sepia(${Math.max(0, temperature) / 100})`,
+    ...(temperature < 0 ? [`hue-rotate(${Math.abs(temperature) * 0.18}deg)`] : []),
     `hue-rotate(${tint}deg)`,
     effect,
     ...layerFilters,
