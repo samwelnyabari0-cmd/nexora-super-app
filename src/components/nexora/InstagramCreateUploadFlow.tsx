@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getCreateMediaFilterCss } from "@/lib/create-media-effects";
+import { getCreateMediaFilterCss } from "@/lib/create-media-effects";\nimport { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X, Crop, ZoomIn, AudioLines, Type, Image as ImageIcon, Ratio, Clapperboard, Radio, Video } from "lucide-react";
 
 type Mode = "post" | "story" | "reel";
@@ -21,6 +21,12 @@ type Props = {
   onLive: () => void;
   error?: string;
   note?: string;
+  userId?: string;
+  selectedCollaboratorIds?: string[];
+  onCollaboratorsChange?: (ids: string[]) => void;
+  maxCollaborators?: number;
+  audience?: "public" | "private";
+  onAudienceChange?: (audience: "public" | "private") => void;
 };
 
 const filters = [
@@ -35,6 +41,8 @@ const filters = [
 export function InstagramCreateUploadFlow({
   media, mediaType, mediaItems = [], caption, onCaptionChange, mode, onModeChange, onFilterChange, onRatioChange, onFiles, onAppendFiles,
   onPublish, onSaveDraft, onBack, onLive, error, note,
+  userId, selectedCollaboratorIds = [], onCollaboratorsChange, maxCollaborators = 5,
+  audience: publishAudience = "public", onAudienceChange,
 }: Props) {
   const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -51,9 +59,7 @@ export function InstagramCreateUploadFlow({
   const [cropPosition, setCropPosition] = useState({ x: 50, y: 50 });
   const cropDragRef = useRef<{ x: number; y: number; cropX: number; cropY: number } | null>(null);
   const [ratio, setRatio] = useState<"square" | "portrait" | "reel">(mode === "reel" || mode === "story" ? "reel" : "square");
-  const [audience, setAudience] = useState<"Everyone" | "Close Friends">("Everyone");
   const [allowComments, setAllowComments] = useState(true);
-  const [crosspost, setCrosspost] = useState(false);
   const [location, setLocation] = useState("");
   const [tag, setTag] = useState("");
   const [music, setMusic] = useState("");
@@ -191,9 +197,12 @@ export function InstagramCreateUploadFlow({
           <button type="button" onClick={() => openModal("tag")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Tag people</span><span className="text-xs text-white/45">{tag || "›"}</span></button>
           <button type="button" onClick={() => openModal("location")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><MapPin size={17}/>Add location</span><span className="text-xs text-white/45">{location || "›"}</span></button>
           <button type="button" onClick={() => openModal("music")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Music2 size={17}/>Add music</span><span className="text-xs text-white/45">{music || "›"}</span></button>
-          <button type="button" onClick={() => setAudience(audience === "Everyone" ? "Close Friends" : "Everyone")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Audience</span><span className="text-xs text-white/45">{audience} ›</span></button>
+          <button type="button" onClick={() => onAudienceChange?.(publishAudience === "public" ? "private" : "public")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Audience</span><span className="text-xs text-white/45">{publishAudience === "public" ? "Everyone" : "Close Friends"} ›</span></button>
           <button type="button" onClick={() => setAllowComments(!allowComments)} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3">💬 Allow comments</span><span className={`relative h-[26px] w-11 rounded-full ${allowComments ? "bg-sky-500" : "bg-[#333]"}`}><i className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-all ${allowComments ? "left-[23px]" : "left-[3px]"}`}/></span></button>
-          <button type="button" onClick={() => setCrosspost(!crosspost)} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3">⇄ Also share to Threads & Facebook</span><span className={`relative h-[26px] w-11 rounded-full ${crosspost ? "bg-sky-500" : "bg-[#333]"}`}><i className={`absolute top-[3px] h-5 w-5 rounded-full bg-white transition-all ${crosspost ? "left-[23px]" : "left-[3px]"}`}/></span></button>
+          {userId && onCollaboratorsChange && publishAudience === "public" && <div className="border-b border-white/10 px-3 py-3"><CollabInvitePicker userId={userId} selectedIds={selectedCollaboratorIds} onChange={onCollaboratorsChange} maxSelected={maxCollaborators}/></div>}
+          {publishAudience === "private" && selectedCollaboratorIds.length > 0 && <p className="border-b border-white/10 px-4 py-3 text-xs text-white/50">Switch to Everyone to invite post collaborators.</p>}
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs text-white/55"><span>Threads & Facebook sharing requires an account connection.</span><span className="rounded-full bg-white/10 px-2 py-1">Not connected</span></div>
+          <button type="button" onClick={() => { onModeChange("story"); setStep("edit"); }} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm font-semibold"><span>＋ Share to your story</span><span className="text-sky-300">Continue ›</span></button>
           {error && <p role="alert" className="px-4 py-3 text-xs text-red-400">{error}</p>}
         </div>
         <footer className="absolute bottom-0 left-0 right-0 flex gap-2 border-t border-white/10 bg-black/95 p-3"><button type="button" onClick={onSaveDraft} className="h-11 rounded-lg border border-white/15 bg-[#1e1e1e] px-4 text-xs font-bold">Save draft</button><button type="button" onClick={goPublish} disabled={!media || !caption.trim()} className="h-11 flex-1 rounded-lg bg-sky-500 text-sm font-bold disabled:opacity-40">Share</button></footer>
