@@ -115,6 +115,8 @@ function Create() {
   const [profileAccountType, setProfileAccountType] = useState<string | null>(null);
   const [isMatchReaction, setIsMatchReaction] = useState(false);
   const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
+  const [boostAfterPublish, setBoostAfterPublish] = useState(false);
+  const [partnershipLabelEnabled, setPartnershipLabelEnabled] = useState(false);
   const accept = CONTENT_TYPES.find((c) => c.id === contentType)?.accept || "image/*,video/*";
   const input = useRef<HTMLInputElement>(null);
   const publishFormRef = useRef<HTMLFormElement>(null);
@@ -664,6 +666,10 @@ function Create() {
       maxCollaborators={userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY}
       audience={audience}
       onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") setSelectedCollaboratorIds([]); }}
+       boostAfterPublish={boostAfterPublish}
+       onBoostAfterPublishChange={setBoostAfterPublish}
+       partnershipLabelEnabled={partnershipLabelEnabled}
+       onPartnershipLabelChange={setPartnershipLabelEnabled}
     />
       <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <div className="hidden">
@@ -949,6 +955,7 @@ function Create() {
                 duration_seconds: mediaClassification.durationSeconds,
                 audience,
                 tags: typedTags,
+                partnership_label_enabled: contentType !== "story" && partnershipLabelEnabled,
                 media_items: offlineMedia.mediaItems,
               };
               const previewUrl = media ?? URL.createObjectURL(mediaFiles[0]);
@@ -1343,7 +1350,14 @@ function Create() {
             setUploadStatus("Published successfully!");
             notify("Post published", collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
             setSelectedCollaboratorIds([]);
-            void nav({ to: "/" });
+            setPartnershipLabelEnabled(false);
+            if (boostAfterPublish && audience === "public" && contentType !== "story") {
+              setBoostAfterPublish(false);
+              window.location.assign("/promote-content?post_id=" + encodeURIComponent(savedPost.id));
+            } else {
+              setBoostAfterPublish(false);
+              void nav({ to: "/" });
+            }
             } catch (publishFailure) {
               console.error("Creator publish pipeline failed:", publishFailure);
               setUploadProgress(null);
