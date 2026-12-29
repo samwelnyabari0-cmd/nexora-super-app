@@ -14,7 +14,8 @@ CREATE INDEX IF NOT EXISTS user_media_posts_channel_created_idx
 
 -- A creator may associate a post only with a channel where they can publish.
 DROP POLICY IF EXISTS "Owners can insert their posts" ON public.user_media_posts;
-CREATE POLICY "Owners can insert their posts"
+DROP POLICY IF EXISTS "Users can publish their own posts" ON public.user_media_posts;
+CREATE POLICY "Users can publish their own posts"
   ON public.user_media_posts FOR INSERT TO authenticated
   WITH CHECK (
     user_id = (SELECT auth.uid())
@@ -32,7 +33,8 @@ CREATE POLICY "Owners can insert their posts"
   );
 
 DROP POLICY IF EXISTS "Owners can update their posts" ON public.user_media_posts;
-CREATE POLICY "Owners can update their posts"
+DROP POLICY IF EXISTS "Owners can update their media posts" ON public.user_media_posts;
+CREATE POLICY "Owners can update their media posts"
   ON public.user_media_posts FOR UPDATE TO authenticated
   USING (user_id = (SELECT auth.uid()))
   WITH CHECK (
