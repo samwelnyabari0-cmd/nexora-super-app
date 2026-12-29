@@ -635,8 +635,7 @@ const previewFilter =
           </>
         ) : null}
       /></div>
-      <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
-    <InstagramCreateUploadFlow
+      <InstagramCreateUploadFlow
       media={media}
       mediaType={mediaType}
       caption={caption}
@@ -657,6 +656,7 @@ const previewFilter =
       error={error}
       note={note}
     />
+      <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <div className="hidden">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title="Creator Studio Plus" subtitle={user ? "Publish to your account" : "Sign in to publish"} />
