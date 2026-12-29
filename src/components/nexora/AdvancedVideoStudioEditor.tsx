@@ -311,6 +311,7 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
           context.fillText(sticker, canvas.width / 2, canvas.height / 2);
           context.textAlign = "start";
         }
+        requestCanvasFrame?.();
         if (renderVideo.currentTime >= end || renderVideo.ended) {
           if (recorder?.state === "recording") recorder.stop();
           renderVideo.pause();
@@ -320,7 +321,6 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
           if (videoFrameCallbackId !== null) frameSyncedVideo?.cancelVideoFrameCallback?.(videoFrameCallbackId);
           return;
         }
-        requestCanvasFrame?.();
         if (frameSyncedVideo?.requestVideoFrameCallback) {
           videoFrameCallbackId = frameSyncedVideo.requestVideoFrameCallback(drawFrame);
         } else {
