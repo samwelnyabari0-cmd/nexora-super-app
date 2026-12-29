@@ -688,7 +688,7 @@ function Create() {
       onCollaboratorsChange={(ids) => setSelectedCollaboratorIds(ids.slice(0, userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY))}
       maxCollaborators={userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY}
       audience={audience}
-      onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") { setSelectedCollaboratorIds([]); setBoostAfterPublish(false); } }}
+      onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") { setSelectedCollaboratorIds([]); setBoostAfterPublish(false); setSelectedChannelId(""); } }}
        boostAfterPublish={boostAfterPublish}
        onBoostAfterPublishChange={setBoostAfterPublish}
        partnershipLabelEnabled={partnershipLabelEnabled}
@@ -1319,7 +1319,7 @@ function Create() {
             let channelAnnouncementSent = true;
             if (selectedChannelId && contentType !== "story" && availableChannels.some((item) => item.id === selectedChannelId)) {
               const channelBody = caption.trim() ? caption.trim().slice(0, 3800) : "A new post was shared to this channel.";
-              const { error: channelPostError } = await (supabase as any).from("channel_messages").insert({ channel_id: selectedChannelId, sender_id: user.id, body: channelBody, message_type: "update" });
+              const { error: channelPostError } = await (supabase as any).from("channel_messages").insert({ channel_id: selectedChannelId, sender_id: user.id, post_id: savedPost.id, body: channelBody, message_type: "update" });
               if (channelPostError) {
                 channelAnnouncementSent = false;
                 console.error("Post published, but channel announcement failed:", channelPostError);
