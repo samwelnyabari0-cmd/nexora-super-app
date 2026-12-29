@@ -35,7 +35,7 @@ function renderFlow() {
   }
   render(<Harness />);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
-  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
   return { onModeChange, onCollaboratorsChange, onAudienceChange };
 }
 
