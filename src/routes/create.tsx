@@ -1316,12 +1316,13 @@ function Create() {
             }
 
             savedPostId = savedPost.id;
+            let channelAnnouncementSent = true;
             if (selectedChannelId && contentType !== "story" && availableChannels.some((item) => item.id === selectedChannelId)) {
               const channelBody = caption.trim() ? caption.trim().slice(0, 3800) : "A new post was shared to this channel.";
               const { error: channelPostError } = await (supabase as any).from("channel_messages").insert({ channel_id: selectedChannelId, sender_id: user.id, body: channelBody, message_type: "update" });
               if (channelPostError) {
+                channelAnnouncementSent = false;
                 console.error("Post published, but channel announcement failed:", channelPostError);
-                notify("Post published", "Your post is live, but the channel announcement could not be sent. Check channel permissions and try again.");
               }
             }
             setUploadProgress(99);
@@ -1389,7 +1390,7 @@ function Create() {
             if (refreshedUsage) setStorageUsage(refreshedUsage as { used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number });
             setUploadProgress(100);
             setUploadStatus("Published successfully!");
-            notify("Post published", collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
+            notify("Post published", !channelAnnouncementSent ? "Your post is live, but the channel announcement could not be sent. Check channel permissions and try again." : collabInvitesSent ? "Your post is saved to your account." : "Your post is published, but collaborator invitations could not be sent. You can try again from the post options.");
             setSelectedCollaboratorIds([]);
             setPartnershipLabelEnabled(false);
             if (boostAfterPublish && audience === "public" && contentType !== "story") {
