@@ -24,7 +24,7 @@ import { ContentTypePicker } from "@/components/nexora/ContentTypePicker";
 import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type UploadClassification } from "@/lib/post-types";
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syncMyR2StorageUsage } from "@/lib/r2-media.functions";
 import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
-import { bakeCreateImageFilter, getCreateMediaFilterCss } from "@/lib/create-media-effects";
+import { bakeCreateImageFilter, getCreateMediaFilterCss, type SlideImageAdjustments } from "@/lib/create-media-effects";
 import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
 import { buildOfflineCreatorDraftAttachments } from "@/lib/creator-draft-offline";
 import { buildOfflinePostAttachments } from "@/lib/offline-post-attachments";
@@ -89,6 +89,7 @@ function Create() {
   const [slideFrameRatios, setSlideFrameRatios] = useState<MediaFrameRatio[]>([]);
   const [slideFocalPoints, setSlideFocalPoints] = useState<{ x: number; y: number }[]>([]);
   const [slideZooms, setSlideZooms] = useState<number[]>([]);
+  const [slideAdjustments, setSlideAdjustments] = useState<Record<number, SlideImageAdjustments>>({});
   const [contentType, setContentType] = useState<ContentType>("post");
   useEffect(() => {
     let requested = "";
@@ -197,7 +198,7 @@ function Create() {
     format,
     mediaPaths: drafts.find((item) => item.id === key)?.mediaPaths,
     contentType,
-    mediaComposition: { version: 1 as const, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms },
+    mediaComposition: { version: 1 as const, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms, slideAdjustments },
   });
   // Keep a private, device-local recovery copy so refreshes and brief offline periods
   // do not discard the creator's current composition or selected media blobs.
@@ -222,20 +223,21 @@ function Create() {
         slideFrameRatios,
         focalPoints: slideFocalPoints,
         zooms: slideZooms,
+        slideAdjustments,
         updatedAt: Date.now(),
       }).then(() => {
         saveDraft({
           id: draftId, caption, media, mediaType, tags: tagList, audience,
           filter, format, contentType,
           mediaPaths: drafts.find((item) => item.id === draftId)?.mediaPaths,
-          mediaComposition: { version: 1 as const, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms },
+          mediaComposition: { version: 1 as const, coverSlideIndex, slideFrameRatios, focalPoints: slideFocalPoints, zooms: slideZooms, slideAdjustments },
         }, { announce: false });
       }).catch((cacheError) => {
         console.warn("Local creator draft recovery could not be updated:", cacheError);
       });
     }, 650);
     return () => window.clearTimeout(timeout);
-  }, [user?.id, id, caption, tags, audience, filter, format, mediaType, contentType, mediaFiles, media, cover, coverSlideIndex, slideFrameRatios, slideFocalPoints, slideZooms, saveDraft]);
+  }, [user?.id, id, caption, tags, audience, filter, format, mediaType, contentType, mediaFiles, media, cover, coverSlideIndex, slideFrameRatios, slideFocalPoints, slideZooms, slideAdjustments, saveDraft]);
   useEffect(() => {
     let active = true;
     if (!user?.id) {
@@ -299,6 +301,7 @@ function Create() {
     setSlideFrameRatios([]);
     setSlideFocalPoints([]);
     setSlideZooms([]);
+    setSlideAdjustments({});
     setCoverSlideIndex(0);
     setMediaType(undefined);
     setCover(null);
@@ -410,7 +413,7 @@ function Create() {
         setMedia(url); setOriginalMedia(url); setMediaFiles(files);
         setMediaType(type); setMediaClassification(classification);
         setFrameRatio("original"); setFocalX(50); setFocalY(50); setZoom(1);
-        setSlideFrameRatios(files.map(() => "original")); setSlideFocalPoints(files.map(() => ({ x: 50, y: 50 }))); setSlideZooms(files.map(() => 1)); setCoverSlideIndex(0);
+        setSlideFrameRatios(files.map(() => "original")); setSlideFocalPoints(files.map(() => ({ x: 50, y: 50 }))); setSlideZooms(files.map(() => 1)); setSlideAdjustments({}); setCoverSlideIndex(0);
         if (type.startsWith("video/") && contentType !== "collab") setContentType(classification.contentType);
       },
     });
@@ -579,6 +582,8 @@ function Create() {
               onFocalPointsChange={setSlideFocalPoints}
               zooms={slideZooms}
               onZoomsChange={setSlideZooms}
+              slideAdjustments={slideAdjustments}
+              onSlideAdjustmentsChange={setSlideAdjustments}
               onVideoExported={(file, index) => {
                 const mimeType = file.type.split(";")[0] || "video/webm";
                 const extension = mimeType.includes("mp4") ? "mp4" : "webm";
@@ -887,7 +892,7 @@ function Create() {
             let savedPostId: string | null = null;
             try {
             setUploadStatus("Applying image edits...");
-            const publishMediaFiles = await Promise.all(mediaFiles.map((file) => bakeCreateImageFilter(file, filter, filterIntensity)));
+            const publishMediaFiles = await Promise.all(mediaFiles.map((file, index) => bakeCreateImageFilter(file, filter, filterIntensity, slideAdjustments[index])));
             if (!navigator.onLine) {
               const postId = crypto.randomUUID();
               const offlineMedia = buildOfflinePostAttachments({
@@ -1228,7 +1233,7 @@ function Create() {
                     if (mediaPath.startsWith("[")) { try { storagePath = (JSON.parse(mediaPath) as string[])[index] ?? null; } catch { storagePath = null; } }
                     else storagePath = mediaPath;
                   }
-                  return { position: index, media_type: file.type, filter, filter_intensity: filterIntensity, frame_ratio: slideFrameRatios[index] ?? frameRatio, focal_x: slideFocalPoints[index]?.x ?? 50, focal_y: slideFocalPoints[index]?.y ?? 50, zoom: slideZooms[index] ?? 1, is_cover: index === coverSlideIndex, storage_provider: mediaStorageProvider, storage_path: storagePath };
+                  return { position: index, media_type: file.type, filter, filter_intensity: filterIntensity, frame_ratio: slideFrameRatios[index] ?? frameRatio, focal_x: slideFocalPoints[index]?.x ?? 50, focal_y: slideFocalPoints[index]?.y ?? 50, zoom: slideZooms[index] ?? 1, adjustments: slideAdjustments[index] ?? null, is_cover: index === coverSlideIndex, storage_provider: mediaStorageProvider, storage_path: storagePath };
                 }),
               })
               .select("id")
