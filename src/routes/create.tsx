@@ -117,6 +117,9 @@ function Create() {
   const [selectedCollaboratorIds, setSelectedCollaboratorIds] = useState<string[]>([]);
   const [boostAfterPublish, setBoostAfterPublish] = useState(false);
   const [partnershipLabelEnabled, setPartnershipLabelEnabled] = useState(false);
+  const [productTags, setProductTags] = useState<{ name: string; price: string; currency: "KES" | "USD"; url: string }[]>([]);
+  const [availableChannels, setAvailableChannels] = useState<{ id: string; name: string; allow_member_replies: boolean }[]>([]);
+  const [selectedChannelId, setSelectedChannelId] = useState("");
   const accept = CONTENT_TYPES.find((c) => c.id === contentType)?.accept || "image/*,video/*";
   const input = useRef<HTMLInputElement>(null);
   const publishFormRef = useRef<HTMLFormElement>(null);
@@ -135,6 +138,23 @@ function Create() {
     setNote("Match reaction mode: keep your clip to 15 seconds or less. Your fixture score and hashtag are prefilled.");
     window.sessionStorage.removeItem("nexora:match-reaction-caption");
   }, []);
+  useEffect(() => {
+    if (!user?.id) { setAvailableChannels([]); setSelectedChannelId(""); return; }
+    let active = true;
+    void (async () => {
+      const { data: memberships, error: membershipError } = await (supabase as any).from("channel_members").select("channel_id,role").eq("user_id", user.id);
+      if (membershipError || !active) return;
+      const writableIds = (memberships ?? []).filter((item: any) => item.role === "owner" || item.role === "moderator").map((item: any) => item.channel_id);
+      if (!writableIds.length) { setAvailableChannels([]); setSelectedChannelId(""); return; }
+      const { data: channels, error: channelError } = await (supabase as any).from("channels").select("id,name,allow_member_replies").in("id", writableIds).order("name");
+      if (!active) return;
+      if (channelError) { console.warn("Broadcast channels could not be loaded for post tagging:", channelError); return; }
+      const rows = (channels ?? []) as { id: string; name: string; allow_member_replies: boolean }[];
+      setAvailableChannels(rows);
+      setSelectedChannelId((current) => rows.some((row) => row.id === current) ? current : "");
+    })();
+    return () => { active = false; };
+  }, [user?.id]);
   useEffect(() => {
     if (!user?.id) { setProfileAccountType(null); return; }
     let active = true;
@@ -670,6 +690,11 @@ function Create() {
        onBoostAfterPublishChange={setBoostAfterPublish}
        partnershipLabelEnabled={partnershipLabelEnabled}
        onPartnershipLabelChange={setPartnershipLabelEnabled}
+       productTags={productTags}
+       onProductTagsChange={setProductTags}
+       channels={availableChannels}
+       selectedChannelId={selectedChannelId}
+       onChannelChange={setSelectedChannelId}
     />
       <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <div className="hidden">
