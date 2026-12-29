@@ -956,6 +956,8 @@ function Create() {
                 audience,
                 tags: typedTags,
                 partnership_label_enabled: contentType !== "story" && partnershipLabelEnabled,
+                product_tags: contentType !== "story" ? productTags.filter((item) => item.name.trim()).slice(0, 10) : [],
+                channel_id: contentType !== "story" ? selectedChannelId || null : null,
                 media_items: offlineMedia.mediaItems,
               };
               const previewUrl = media ?? URL.createObjectURL(mediaFiles[0]);
@@ -1250,6 +1252,8 @@ function Create() {
                 audience,
                 tags: typedTags,
                 partnership_label_enabled: contentType !== "story" && partnershipLabelEnabled,
+                product_tags: contentType !== "story" ? productTags.filter((item) => item.name.trim()).slice(0, 10) : [],
+                channel_id: contentType !== "story" ? selectedChannelId || null : null,
                 media_items: publishMediaFiles.map((file, index) => {
                   let storagePath: string | null = null;
                   if (typeof mediaPath === "string") {
@@ -1284,6 +1288,14 @@ function Create() {
             }
 
             savedPostId = savedPost.id;
+            if (selectedChannelId && contentType !== "story" && availableChannels.some((item) => item.id === selectedChannelId)) {
+              const channelBody = caption.trim() ? caption.trim().slice(0, 3800) : "A new post was shared to this channel.";
+              const { error: channelPostError } = await (supabase as any).from("channel_messages").insert({ channel_id: selectedChannelId, sender_id: user.id, body: channelBody, message_type: "update" });
+              if (channelPostError) {
+                console.error("Post published, but channel announcement failed:", channelPostError);
+                notify("Post published", "Your post is live, but the channel announcement could not be sent. Check channel permissions and try again.");
+              }
+            }
             setUploadProgress(99);
             setUploadStatus("Finalizing your post...");
             const key = id || crypto.randomUUID();
