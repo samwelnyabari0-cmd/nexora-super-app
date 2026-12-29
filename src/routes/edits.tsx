@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
 import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
+import { getCaptionAnchor, getCaptionAnchorFromPointer } from "@/lib/edits-caption";
 import { clampPlayhead, getClipFilter, normalizeProjectDocument, type AuroraEffectLayer } from "@/lib/aurora-edit-engine";
 import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, buildWaveformPeaks, interpolateKeyframes, type MotionVector } from "@/lib/aurora-motion";
 
@@ -30,7 +31,7 @@ type Clip = {
   assetUrl?: string; assetKind?: "video" | "image" | "audio";
   brightness?: number; contrast?: number; saturation?: number; temperature?: number; tint?: number; volume?: number; fadeIn?: number; fadeOut?: number; muted?: boolean; solo?: boolean; previewAssetKey?: string; previewAssetUrl?: string;
   cropX?: number; cropY?: number; cropW?: number; cropH?: number;
-  text?: string; scale?: number; rotation?: number; assetKey?: string; captionSize?: number; captionColor?: string; captionPosition?: "top" | "center" | "bottom"; captionBackground?: boolean;
+  text?: string; scale?: number; rotation?: number; assetKey?: string; captionX?: number; captionY?: number; captionSize?: number; captionColor?: string; captionPosition?: "top" | "center" | "bottom"; captionBackground?: boolean;
   effect?: "none" | "mono" | "sepia" | "blur" | "vivid" | "glow" | "vintage" | "cool" | "warm" | "dream";
   effects?: AuroraEffectLayer[];
   mask?: "none" | "circle" | "diamond" | "rounded" | "oval" | "star" | "heart";
@@ -300,6 +301,7 @@ function EditsMiniApp() {
   const stageRef = useRef<HTMLDivElement>(null);
   const stageFrameRef = useRef<HTMLDivElement>(null);
   const cropDrag = useRef<{ id: string; edge: string; x: number; y: number; width: number; height: number; cropX: number; cropY: number; cropW: number; cropH: number } | null>(null);
+  const captionDrag = useRef<{ id: string; pointerId: number; bounds: DOMRect; offset: { x: number; y: number } } | null>(null);
   const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
   const timelineDrag = useRef<{ id: string; x: number; start: number; duration: number; width: number; timelineDuration: number } | null>(null);
   const timelineSeek = useRef<{ left: number; width: number; duration: number } | null>(null);
@@ -1343,6 +1345,33 @@ function EditsMiniApp() {
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create preview proxy."); }
     finally { video.pause(); video.removeAttribute("src"); stream?.getTracks().forEach((track) => track.stop()); setProxyBusy(false); }
   };
+  const beginCaptionDrag = (event: ReactPointerEvent<HTMLDivElement>, caption: Clip) => {
+    if (!stageFrameRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = stageFrameRef.current.getBoundingClientRect();
+    const anchor = getCaptionAnchor(caption);
+    captionDrag.current = {
+      id: caption.id,
+      pointerId: event.pointerId,
+      bounds,
+      offset: {
+        x: (event.clientX - bounds.left) / Math.max(1, bounds.width) - anchor.x,
+        y: (event.clientY - bounds.top) / Math.max(1, bounds.height) - anchor.y,
+      },
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setSelectedId(caption.id);
+  };
+  const moveCaptionDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = captionDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const anchor = getCaptionAnchorFromPointer(event.clientX, event.clientY, drag.bounds, drag.offset);
+    updateClip(drag.id, { captionX: anchor.x, captionY: anchor.y });
+  };
+  const endCaptionDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (captionDrag.current?.pointerId === event.pointerId) captionDrag.current = null;
+  };
   const beginTimelineDrag = (event: ReactPointerEvent<HTMLButtonElement>, clip: Clip) => {
     event.preventDefault(); event.stopPropagation();
     const lane = event.currentTarget.parentElement;
@@ -1749,11 +1778,13 @@ function EditsMiniApp() {
       const captions = clips.filter((clip) => clip.track === "caption" && clip.text);
       for (const caption of captions) {
         const size = Math.round((caption.captionSize ?? 42) * canvas.width / 1080);
-        const y = caption.captionPosition === "top" ? canvas.height * .16 : caption.captionPosition === "center" ? canvas.height * .52 : canvas.height * .84;
+        const anchor = getCaptionAnchor(caption);
+        const x = anchor.x * canvas.width;
+        const y = anchor.y * canvas.height;
         ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "900 " + size + "px system-ui";
-        if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(35, y - size * 1.55, canvas.width - 70, size * 2.15); }
+        if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(Math.max(0, x - (canvas.width - 70) / 2), y - size * 1.55, Math.min(canvas.width - 70, canvas.width * .88), size * 2.15); }
         ctx.fillStyle = caption.captionColor ?? "#ffffff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 5;
-        ctx.fillText(caption.text!.slice(0, 120), canvas.width / 2, y, canvas.width - 100); ctx.restore();
+        ctx.fillText(caption.text!.slice(0, 120), x, y, canvas.width - 100); ctx.restore();
       }
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not create the PNG photo.")), "image/png"));
       const filename = "nexora-edits-photo.png";
@@ -2043,15 +2074,17 @@ function EditsMiniApp() {
             }
             if (caption?.text) {
               const size = caption.captionSize ?? 42;
-              const y = caption.captionPosition === "top" ? canvas.height * 0.16 : caption.captionPosition === "center" ? canvas.height * 0.52 : canvas.height * 0.84;
-              if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(35, y - size * 1.55, canvas.width - 70, size * 2.15); }
+              const anchor = getCaptionAnchor(caption);
+              const x = anchor.x * canvas.width;
+              const y = anchor.y * canvas.height;
+              if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(Math.max(0, x - (canvas.width - 70) / 2), y - size * 1.55, Math.min(canvas.width - 70, canvas.width * .88), size * 2.15); }
               ctx.fillStyle = caption.captionColor ?? "#ffffff";
               ctx.font = "900 " + size + "px system-ui";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               ctx.shadowColor = "#000";
               ctx.shadowBlur = 5;
-              ctx.fillText(caption.text.slice(0, 80), canvas.width / 2, y, canvas.width - 100);
+              ctx.fillText(caption.text.slice(0, 80), x, y, canvas.width - 100);
               ctx.shadowBlur = 0;
             }
 
@@ -2199,7 +2232,7 @@ function EditsMiniApp() {
             {splitPreview&&activeVideo?.assetKind==="image"&&activeVideo.assetUrl&&<img src={activeVideo.assetUrl} alt="Original comparison" className="pointer-events-none absolute inset-0 h-full w-full object-contain" style={{clipPath:"inset(0 0 0 50%)"}}/>}
             {splitPreview&&activeVideo&&<div className="pointer-events-none absolute inset-0"><div className="absolute left-1/2 top-0 bottom-0 border-l border-white/90 shadow-[0_0_6px_#000]"/><span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-[8px] font-bold">EDITED</span><span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-[8px] font-bold">ORIGINAL</span></div>}
             {activeVideo?.frame&&activeVideo.frame!=="none"&&<div className="pointer-events-none absolute inset-0" style={{border:activeVideo.frame==="neon"?"5px solid #67e8f9":activeVideo.frame==="gold"?"5px solid #fbbf24":activeVideo.frame==="polaroid"?"10px solid #f8fafc":"8px solid #171717",boxShadow:activeVideo.frame==="neon"?"inset 0 0 18px #22d3ee,0 0 14px #22d3ee":"none"}}/>}
-            {activeCaption?.text&&<div className="absolute left-4 right-4 text-center font-black leading-tight" style={{top:activeCaption.captionPosition==="top"?"12%":activeCaption.captionPosition==="center"?"50%":undefined,bottom:activeCaption.captionPosition==="bottom"||!activeCaption.captionPosition?"8%":undefined,transform:activeCaption.captionPosition==="center"?"translateY(-50%)":undefined,fontSize:Math.max(12,Math.min(42,(activeCaption.captionSize??42)*.42)),color:activeCaption.captionColor??"#fff",background:activeCaption.captionBackground===false?"transparent":"rgba(0,0,0,.68)",padding:"8px 10px",borderRadius:9,textShadow:"0 2px 5px #000"}}>{activeCaption.text}</div>}
+            {activeCaption?.text&&(()=>{const anchor=getCaptionAnchor(activeCaption);return <div role="button" tabIndex={0} aria-label="Drag caption to reposition" className="absolute z-20 max-w-[88%] select-none text-center font-black leading-tight" style={{left:`${anchor.x*100}%`,top:`${anchor.y*100}%`,width:"88%",transform:"translate(-50%,-50%)",fontSize:Math.max(12,Math.min(42,(activeCaption.captionSize??42)*.42)),color:activeCaption.captionColor??"#fff",background:activeCaption.captionBackground===false?"transparent":"rgba(0,0,0,.68)",padding:"8px 10px",borderRadius:9,textShadow:"0 2px 5px #000",touchAction:"none",cursor:"grab"}} onPointerDown={event=>beginCaptionDrag(event,activeCaption)} onPointerMove={moveCaptionDrag} onPointerUp={endCaptionDrag} onPointerCancel={endCaptionDrag}>{activeCaption.text}</div>})()}
             {guides&&<div className="nx-guides"/>}
             </div>{!photoOnly&&<span className="nx-hud">{playhead.toFixed(2)}s / {DURATION.toFixed(2)}s</span>}
             <div className="nx-hud-right"><button onClick={()=>activeVideo&&updateClip(activeVideo.id,{fit:activeVideo.fit==="contain"?"cover":"contain"})} disabled={!activeVideo}>{activeVideo?.fit==="contain"?"Fit":"Fill"}</button><button onClick={()=>setCropMode(v=>!v)}>{cropMode?"Done crop":"Crop"}</button><button onClick={()=>{if(activeVideo){updateClip(activeVideo.id,{cropX:0,cropY:0,cropW:1,cropH:1});setCropMode(false)}}} disabled={!activeVideo}>Reset crop</button><button onClick={()=>setSplitPreview(v=>!v)}>{splitPreview?"A/B on":"Split A/B"}</button><button onClick={()=>setGuides(v=>!v)}>{guides?"Guides ✓":"Guides"}</button></div>
@@ -2238,7 +2271,7 @@ function EditsMiniApp() {
             </div>}
             {adjustTab==="color"&&<div className="grid gap-2"><div className="nx-controls-2">{([{key:"brightness",label:"Brightness"},{key:"contrast",label:"Contrast"},{key:"saturation",label:"Saturation"}] as const).map(({key,label})=><label key={key}><span className="nx-control-label"><span>{label}</span><b>{Math.round((selected?.[key]??1)*100)}%</b></span><input disabled={!selected||!(selected.track==="video"||selected.track==="adjustment")} type="range" min="0" max="2" step=".01" value={selected?.[key]??1} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><div className="nx-controls-2"><label><span className="nx-control-label"><span>Temperature</span><b>{selected?.temperature??0}</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="0" max="100" value={selected?.temperature??0} onChange={e=>selected&&updateClip(selected.id,{temperature:Number(e.target.value)})}/></label><label><span className="nx-control-label"><span>Tint</span><b>{selected?.tint??0}°</b></span><input disabled={!selected||selected.track!=="video"} type="range" min="-45" max="45" value={selected?.tint??0} onChange={e=>selected&&updateClip(selected.id,{tint:Number(e.target.value)})}/></label></div></div>}
             {adjustTab==="mask"&&<div className="grid gap-2"><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Mask Shape<select disabled={!selected||selected.track!=="video"} value={selected?.mask??"none"} onChange={e=>selected&&updateClip(selected.id,{mask:e.target.value as Clip["mask"]})}><option value="none">None</option><option value="circle">Circle</option><option value="oval">Oval / Portrait</option><option value="diamond">Diamond</option><option value="rounded">Rounded</option><option value="star">Star</option><option value="heart">Heart</option></select></label></div><div className="flex flex-wrap gap-1">{(["none","circle","oval","diamond","star","heart"] as const).map(mask=><button key={mask} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{mask})}>{mask}</button>)}</div></div>}
-            {adjustTab==="caption"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Caption text<textarea rows={2} value={selected?.track==="caption"?(selected.text??captionText):captionText} onChange={e=>{setCaptionText(e.target.value);if(selected?.track==="caption")updateClip(selected.id,{text:e.target.value,title:e.target.value})}}/></label><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Text size<input type="range" min="18" max="64" value={selected?.captionSize??42} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionSize:Number(e.target.value)})}/></label><label className="text-[10px] text-slate-400">Text color<input type="color" className="block h-8 w-full" value={selected?.captionColor??"#ffffff"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionColor:e.target.value})}/></label></div><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Position<select value={selected?.captionPosition??"bottom"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionPosition:e.target.value as Clip["captionPosition"]})}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label><label className="flex items-center gap-2 text-[10px] text-slate-300"><input type="checkbox" checked={selected?.captionBackground!==false} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionBackground:e.target.checked})}/>Background plate</label></div><button className="nx-hbtn w-fit" onClick={addCaption}><Captions className="h-3.5 w-3.5"/>Add caption to timeline</button></div>}
+            {adjustTab==="caption"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Caption text<textarea rows={2} value={selected?.track==="caption"?(selected.text??captionText):captionText} onChange={e=>{setCaptionText(e.target.value);if(selected?.track==="caption")updateClip(selected.id,{text:e.target.value,title:e.target.value})}}/></label><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Text size<input type="range" min="18" max="64" value={selected?.captionSize??42} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionSize:Number(e.target.value)})}/></label><label className="text-[10px] text-slate-400">Text color<input type="color" className="block h-8 w-full" value={selected?.captionColor??"#ffffff"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionColor:e.target.value})}/></label></div><div className="nx-controls-2"><label className="text-[10px] text-slate-400">Position<select value={selected?.captionPosition??"bottom"} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionPosition:e.target.value as Clip["captionPosition"],captionX:undefined,captionY:undefined})}><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label><label className="flex items-center gap-2 text-[10px] text-slate-300"><input type="checkbox" checked={selected?.captionBackground!==false} disabled={!selected||selected.track!=="caption"} onChange={e=>selected&&updateClip(selected.id,{captionBackground:e.target.checked})}/>Background plate</label></div><button className="nx-hbtn w-fit" onClick={addCaption}><Captions className="h-3.5 w-3.5"/>Add caption to timeline</button></div>}
             {adjustTab==="audio"&&<div className="grid gap-2">{selected?.track!=="audio"&&<div className="rounded-lg border border-white/10 bg-white/[0.04] p-3"><p className="mb-2 text-[10px] text-slate-300">Import an audio track to enable volume automation and fades.</p><button className="nx-hbtn" onClick={()=>audioRef.current?.click()}><AudioLines className="h-3.5 w-3.5"/>Import audio</button></div>}<div className="nx-controls-2"><label><span className="nx-control-label"><span>Base volume</span><b>{Math.round((selected?.volume??.85)*100)}%</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="1" step=".01" value={selected?.volume??.85} onChange={e=>selected&&updateClip(selected.id,{volume:Number(e.target.value)})}/></label></div><div className="flex flex-wrap gap-2"><button className="nx-hbtn" disabled={!selected||selected.track!=="audio"} onClick={addAudioAutomationKeyframe}>＋ Volume keyframe</button><button className="nx-hbtn" disabled={!selected||selected.track!=="audio"} onClick={()=>selected&&updateClip(selected.id,{muted:!selected.muted})}>{selected?.muted?"Unmute track":"Mute track"}</button><button className="nx-hbtn" disabled={!selected||selected.track!=="audio"} onClick={()=>selected&&updateClip(selected.id,{solo:!selected.solo})}>{selected?.solo?"Unsolo track":"Solo track"}</button></div><p className="text-[9px] text-slate-500">{selected?.keyframes?.filter(key=>key.property==="volume").length??0} automation points · set the playhead, adjust volume, add a keyframe.</p><div className="nx-controls-2">{(["fadeIn","fadeOut"] as const).map(key=><label key={key}><span className="nx-control-label"><span>{key==="fadeIn"?"Fade in":"Fade out"}</span><b>{(selected?.[key]??0).toFixed(1)}s</b></span><input disabled={!selected||selected.track!=="audio"} type="range" min="0" max="5" step=".1" value={selected?.[key]??0} onChange={e=>selected&&updateClip(selected.id,{[key]:Number(e.target.value)})}/></label>)}</div><p className="text-[10px] text-slate-400">Mute/solo and volume automation are reflected in playback and export.</p></div>}
             {adjustTab==="fx"&&<div className="grid gap-2"><label className="text-[10px] text-slate-400">Base look<select disabled={!selected||selected.track!=="video"} value={selected?.effect??"none"} onChange={e=>selected&&updateClip(selected.id,{effect:e.target.value as Clip["effect"]})}><option value="none">Original</option><option value="mono">Black & White</option><option value="sepia">Sepia film</option><option value="blur">Soft focus</option><option value="vivid">Vivid</option><option value="glow">Neon glow</option><option value="vintage">Vintage film</option><option value="cool">Arctic cool</option><option value="warm">Golden hour</option><option value="dream">Dream haze</option></select></label><div className="flex flex-wrap gap-1">{(["cinematic","neon","holographic","prism","glow","light-leak","chromatic","film","vignette","grain","vivid","mono","sepia","blur"] as const).map(kind=><button key={kind} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>addAuroraEffect(kind)}>＋ {kind}</button>)}</div><div className="rounded-xl border border-white/10 bg-black/20 p-2"><div className="mb-2 flex items-center justify-between"><b className="text-[10px] tracking-widest text-cyan-200">AURORA EFFECT STACK</b><span className="text-[9px] text-slate-500">{selected?.effects?.length??0} layers</span></div>{(selected?.effects??[]).length===0?<p className="text-[10px] text-slate-500">Add a layer above. Stack order is preserved in preview and render.</p>:(selected?.effects??[]).map((layer,index)=><div key={layer.id} className="mb-2 rounded-lg border border-white/10 p-2 last:mb-0"><div className="flex items-center gap-2"><input aria-label={`Enable ${layer.name}`} type="checkbox" checked={layer.enabled} onChange={e=>updateAuroraEffect(layer.id,{enabled:e.target.checked})}/><b className="min-w-0 flex-1 truncate text-[10px]">{layer.name}</b><button className="nx-hbtn !min-h-7 !px-2" disabled={index===0} onClick={()=>moveAuroraEffect(layer.id,-1)}>↑</button><button className="nx-hbtn !min-h-7 !px-2" disabled={index===(selected?.effects?.length??0)-1} onClick={()=>moveAuroraEffect(layer.id,1)}>↓</button><button className="nx-hbtn !min-h-7 !px-2" onClick={()=>updateClip(selected!.id,{effects:(selected!.effects??[]).filter(item=>item.id!==layer.id)})}>×</button></div><div className="mt-2 grid grid-cols-2 gap-2"><label className="text-[9px] text-slate-400">Intensity <b>{layer.intensity.toFixed(2)}</b><input className="block w-full" type="range" min="0" max="2" step=".01" value={layer.intensity} onChange={e=>updateAuroraEffect(layer.id,{intensity:Number(e.target.value)})}/></label><label className="text-[9px] text-slate-400">Opacity <b>{Math.round(layer.opacity*100)}%</b><input className="block w-full" type="range" min="0" max="1" step=".01" value={layer.opacity} onChange={e=>updateAuroraEffect(layer.id,{opacity:Number(e.target.value)})}/></label></div></div>)}</div></div>}
             {adjustTab==="decorations"&&<div className="grid gap-2"><p className="text-[10px] text-slate-400">Add a sticker to the canvas</p><div className="grid grid-cols-4 gap-2">{["✨","🌟","💫","🔥","❤️","🎉","🌈","⚡","🎄","💎","🎬","👑"].map(symbol=><button key={symbol} className="rounded-xl border border-white/10 bg-white/[0.05] p-3 text-2xl" onClick={()=>addDecoration(symbol)}>{symbol}</button>)}</div><p className="text-[10px] text-slate-500">Stickers are editable text-track layers. Select them to change size, color and position.</p><p className="pt-2 text-[10px] font-bold text-slate-300">Decorative frames</p><div className="grid grid-cols-2 gap-2">{[{label:"No frame",value:"none"},{label:"Neon glow",value:"neon"},{label:"Gold edge",value:"gold"},{label:"Film border",value:"film"},{label:"Polaroid",value:"polaroid"}].map(item=><button key={item.value} disabled={!selected||selected.track!=="video"} className="nx-hbtn" onClick={()=>selected&&updateClip(selected.id,{frame:item.value as Clip["frame"]})}>{item.label}</button>)}</div></div>}
