@@ -47,13 +47,13 @@ CREATE POLICY "Owners can update their media posts"
     user_id = (SELECT auth.uid())
     AND (
       channel_id IS NULL
-      OR EXISTS (
+      OR (audience = 'public' AND EXISTS (
         SELECT 1
         FROM public.channel_members m
         JOIN public.channels c ON c.id = m.channel_id
         WHERE m.channel_id = user_media_posts.channel_id
           AND m.user_id = (SELECT auth.uid())
           AND (m.role IN ('owner', 'moderator') OR c.allow_member_replies = true)
-      )
+      ))
     )
   );
