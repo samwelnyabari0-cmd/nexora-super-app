@@ -11,6 +11,10 @@ const MASK_VERTICES: Record<string, Array<[number, number]>> = {
   heart: [[0.5, 0.94], [0.08, 0.54], [0.02, 0.38], [0.06, 0.18], [0.22, 0.08], [0.38, 0.14], [0.5, 0.31], [0.62, 0.14], [0.78, 0.08], [0.94, 0.18], [0.98, 0.38], [0.92, 0.54]],
 };
 
+export function getChronoMaskPolygonPoints(shape: string): Array<[number, number]> | undefined {
+  return MASK_VERTICES[shape];
+}
+
 /** Apply the same normalized mask geometry and feather scale in preview and export. */
 export function applyChronoCanvasMask(
   target: CanvasRenderingContext2D,
@@ -44,7 +48,7 @@ export function applyChronoCanvasMask(
   } else if (mask.shape === "rectangle") {
     maskContext.rect(0, 0, width, height);
   } else {
-    const vertices = MASK_VERTICES[mask.shape] ?? [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const vertices = getChronoMaskPolygonPoints(mask.shape) ?? [[0, 0], [1, 0], [1, 1], [0, 1]];
     maskContext.moveTo(vertices[0][0] * width, vertices[0][1] * height);
     vertices.slice(1).forEach(([x, y]) => maskContext.lineTo(x * width, y * height));
     maskContext.closePath();
