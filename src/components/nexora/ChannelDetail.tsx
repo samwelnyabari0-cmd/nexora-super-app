@@ -13,7 +13,7 @@ import { VoiceNotePlayer } from "@/components/nexora/VoiceNotePlayer";
 import { MessageAttachment } from "@/components/nexora/MessageAttachment";
 
 type Channel = { id: string; owner_id: string; name: string; description: string; avatar_url: string | null; avatar_icon: string | null; is_public: boolean; allow_member_replies: boolean; created_at: string };
-type Message = { id: string; channel_id: string; sender_id: string; body: string; media_url: string | null; media_storage_provider?: string | null; media_storage_key?: string | null; media_content_type?: string | null; media_type?: ChannelMediaType | null; media_playback_url?: string | null; message_type: "update" | "poll"; poll_options: string[] | null; created_at: string };
+type Message = { id: string; channel_id: string; sender_id: string; body: string; post_id?: string | null; author_handle?: string | null; media_url: string | null; media_storage_provider?: string | null; media_storage_key?: string | null; media_content_type?: string | null; media_type?: ChannelMediaType | null; media_playback_url?: string | null; message_type: "update" | "poll"; poll_options: string[] | null; created_at: string };
 type Vote = { id: string; message_id: string; user_id: string; option_index: number };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 type SeenInsight = { message_id: string; seen_count: number; member_count: number };
@@ -93,10 +93,16 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
 
   const loadMessages = useCallback(async () => {
     const { data, error } = await (supabase as any).from("channel_messages")
-      .select("id,channel_id,sender_id,body,media_url,media_storage_provider,media_storage_key,media_content_type,media_type,message_type,poll_options,created_at")
+      .select("id,channel_id,sender_id,body,post_id,media_url,media_storage_provider,media_storage_key,media_content_type,media_type,message_type,poll_options,created_at")
       .eq("channel_id", channelId).order("created_at", { ascending: true }).limit(250);
     if (error) { toast.error("Channel posts could not be loaded: " + error.message); return; }
     const rows = (data ?? []) as Message[];
+    const postAuthorIds = [...new Set(rows.filter((row) => row.post_id).map((row) => row.sender_id))];
+    const authorById = new Map<string, string>();
+    if (user?.id && postAuthorIds.length) {
+      const { data: authors, error: authorsError } = await (supabase as any).rpc("get_post_author_profiles", { target_user_ids: postAuthorIds });
+      if (!authorsError) (authors ?? []).forEach((author: { id: string; handle: string | null }) => { if (author.handle) authorById.set(author.id, author.handle); });
+    }
     const mediaRows = rows.filter((row) => row.media_storage_key);
     const signedById = new Map<string, string | null>();
     if (mediaRows.length) {
@@ -114,6 +120,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
     }
     const rowsWithPlayback = rows.map((row) => ({
       ...row,
+      author_handle: authorById.get(row.sender_id) ?? null,
       media_playback_url: row.media_storage_key ? signedById.get(row.id) ?? null : null,
     }));
     setMessages(rowsWithPlayback);
@@ -522,6 +529,7 @@ export function ChannelDetail({ channelId, invite = "", onBack }: { channelId: s
           return <article key={message.id} className={"max-w-[96%] rounded-2xl border px-3 py-2.5 " + (message.sender_id === user?.id ? "ml-auto rounded-tr-sm border-violet-500/20 bg-violet-600/10" : "rounded-tl-sm bg-muted/50")}>
             <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold text-violet-400">{message.message_type === "poll" ? <><BarChart3 className="h-3 w-3" />Poll</> : <><Megaphone className="h-3 w-3" />Channel update</>}</p>
             {message.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{message.body}</p>}
+            {message.post_id && message.author_handle && <a href={"/profile/" + encodeURIComponent(message.author_handle) + "?post=" + encodeURIComponent(message.post_id)} className="mt-2 inline-flex rounded-lg border border-violet-400/25 bg-violet-500/10 px-3 py-2 text-[11px] font-semibold text-violet-300">Open shared post</a>}
             {message.media_type === "image" && (message.media_playback_url ? <MessageAttachment url={message.media_playback_url} fileName="Channel image" mimeType={message.media_content_type ?? "image/jpeg"} /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Image unavailable</p>)}
             {message.media_type === "video" && (message.media_playback_url ? <MessageAttachment url={message.media_playback_url} fileName="Channel video.mp4" mimeType={message.media_content_type ?? "video/mp4"} /> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Video unavailable</p>)}
             {message.media_type === "audio" && (message.media_playback_url ? <div className="mt-2"><VoiceNotePlayer src={message.media_playback_url} mine={message.sender_id === user?.id} /></div> : <p className="mt-2 rounded-lg bg-muted p-3 text-[10px] text-muted-foreground">Voice message unavailable</p>)}
