@@ -214,7 +214,7 @@ export function InstagramCreateUploadFlow({
               <input type="checkbox" aria-label="Paid partnership label" checked={partnershipLabelEnabled} onChange={(event) => onPartnershipLabelChange?.(event.target.checked)} className="mt-0.5 h-4 w-4 accent-sky-500"/>
               <span className="min-w-0"><span className="block font-semibold">Paid partnership label</span><span className="block text-[11px] text-white/45">Disclose sponsored or compensated content on this post.</span></span>
             </label>
-          </div>
+          </div>}
           {userId && onCollaboratorsChange && publishAudience === "public" && <div className="border-b border-white/10 px-3 py-3"><CollabInvitePicker userId={userId} selectedIds={selectedCollaboratorIds} onChange={onCollaboratorsChange} maxSelected={maxCollaborators}/></div>}
           {publishAudience === "private" && selectedCollaboratorIds.length > 0 && <p className="border-b border-white/10 px-4 py-3 text-xs text-white/50">Switch to Everyone to invite post collaborators.</p>}
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-xs text-white/55"><span>Threads & Facebook sharing requires an account connection.</span><span className="rounded-full bg-white/10 px-2 py-1">Not connected</span></div>
