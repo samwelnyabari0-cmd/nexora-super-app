@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MediaFrameRatio } from "@/lib/media-framing";
+import type { SlideImageAdjustments } from "@/lib/create-media-effects";
 import type { ContentType } from "@/lib/post-types";
 import { CoverPicker } from "@/components/nexora/src/components/nexora/src/components/nexora/CoverPicker";
 import AdvancedVideoStudioEditor from "@/components/nexora/AdvancedVideoStudioEditor";
@@ -18,6 +19,8 @@ type Props = {
   onFocalPointsChange: (points: { x: number; y: number }[]) => void;
   zooms: number[];
   onZoomsChange: (zooms: number[]) => void;
+  slideAdjustments: Record<number, SlideImageAdjustments>;
+  onSlideAdjustmentsChange: (adjustments: Record<number, SlideImageAdjustments>) => void;
   onVideoExported?: (file: Blob, index: number) => void;
   tier?: "free" | "pro" | "studio";
   maxSlides?: number;
@@ -37,10 +40,10 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const [transition, setTransition] = useState<"Cut" | "Crossfade" | "Seam bridge">("Crossfade");
   const [duckMusic, setDuckMusic] = useState(tier !== "free");
   const [durations, setDurations] = useState<Record<string, number>>({});
-  const [adjustments, setAdjustments] = useState<Record<number, { brightness: number; contrast: number; saturation: number; warmth: number }>>({});
   const [reviewGridOpen, setReviewGridOpen] = useState(true);
   const replaceInput = useRef<HTMLInputElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
+  const dragStart = useRef<{ pointerId: number; x: number; y: number; focalX: number; focalY: number; width: number; height: number } | null>(null);
   const scrollDeckTo = (index: number) => {
     const deck = deckRef.current;
     if (!deck) return;
@@ -76,14 +79,12 @@ export function CreatorMediaCarouselEditor(p: Props) {
     p.onFrameRatiosChange(frames);
     p.onFocalPointsChange(points);
     p.onZoomsChange(zooms);
-    setAdjustments((current) => {
-      const next = { ...current };
-      const activeAdjustment = next[active];
-      const targetAdjustment = next[to];
-      if (targetAdjustment) next[active] = targetAdjustment; else delete next[active];
-      if (activeAdjustment) next[to] = activeAdjustment; else delete next[to];
-      return next;
-    });
+    const nextAdjustments = { ...p.slideAdjustments };
+    const activeAdjustment = nextAdjustments[active];
+    const targetAdjustment = nextAdjustments[to];
+    if (targetAdjustment) nextAdjustments[active] = targetAdjustment; else delete nextAdjustments[active];
+    if (activeAdjustment) nextAdjustments[to] = activeAdjustment; else delete nextAdjustments[to];
+    p.onSlideAdjustmentsChange(nextAdjustments);
     p.onCoverIndexChange(p.coverIndex === active ? to : p.coverIndex === to ? active : p.coverIndex);
     setActive(to);
   };
@@ -94,7 +95,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
     p.onFrameRatiosChange(p.frameRatios.filter((_, index) => index !== active));
     p.onFocalPointsChange(p.focalPoints.filter((_, index) => index !== active));
     p.onZoomsChange(p.zooms.filter((_, index) => index !== active));
-    setAdjustments((current) => Object.fromEntries(Object.entries(current)
+    p.onSlideAdjustmentsChange(Object.fromEntries(Object.entries(p.slideAdjustments)
       .filter(([index]) => Number(index) !== active)
       .map(([index, value]) => [Number(index) > active ? Number(index) - 1 : Number(index), value])));
     p.onCoverIndexChange(Math.max(0, p.coverIndex > active ? p.coverIndex - 1 : Math.min(active, files.length - 1)));
@@ -115,7 +116,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
     p.onFrameRatiosChange(frames);
     p.onFocalPointsChange(points);
     p.onZoomsChange(zooms);
-    setAdjustments((current) => current[active] ? { ...current, [active + 1]: { ...current[active] } } : current);
+    p.onSlideAdjustmentsChange(p.slideAdjustments[active] ? { ...p.slideAdjustments, [active + 1]: { ...p.slideAdjustments[active] } } : p.slideAdjustments);
     p.onCoverIndexChange(p.coverIndex > active ? p.coverIndex + 1 : p.coverIndex);
     setActive(active + 1);
   };
@@ -125,7 +126,7 @@ export function CreatorMediaCarouselEditor(p: Props) {
   const point = p.focalPoints[active] ?? { x: 50, y: 50 };
   const frameRatio = p.frameRatios[active] ?? "original";
   const zoom = p.zooms[active] ?? 1;
-  const adjustment = adjustments[active] ?? { brightness: 100, contrast: 100, saturation: 100, warmth: 0 };
+  const adjustment = p.slideAdjustments[active] ?? { brightness: 100, contrast: 100, saturation: 100, warmth: 0 };
   const previewFilter = `brightness(${adjustment.brightness}%) contrast(${adjustment.contrast}%) saturate(${adjustment.saturation}%) sepia(${Math.max(0, adjustment.warmth) / 200}) hue-rotate(${adjustment.warmth < 0 ? adjustment.warmth * 0.25 : 0}deg)`;
   const isVideo = file.type.startsWith("video/");
   const motionSlides = p.files.map((item, index) => ({ item, index })).filter(({ item }) => item.type.startsWith("video/"));
@@ -212,7 +213,22 @@ export function CreatorMediaCarouselEditor(p: Props) {
       </section>}
 
       <div className="grid grid-cols-[minmax(76px,.62fr)_minmax(0,1.38fr)] items-start gap-2">
-        <div data-testid="slide-preview-frame" className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-black" style={{ aspectRatio: ratioValue(frameRatio), maxHeight: 138 }}>
+        <div data-testid="slide-preview-frame" className="relative w-full overflow-hidden rounded-lg border border-white/10 bg-black" style={{ aspectRatio: ratioValue(frameRatio), maxHeight: 138, touchAction: "none" }}
+          onPointerDown={(event) => {
+            if ((event.target as HTMLElement).closest("button,input,video")) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            dragStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, focalX: point.x, focalY: point.y, width: bounds.width, height: bounds.height };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const start = dragStart.current;
+            if (!start || start.pointerId !== event.pointerId) return;
+            const next = [...p.focalPoints];
+            next[active] = { x: Math.max(0, Math.min(100, start.focalX - ((event.clientX - start.x) / Math.max(1, start.width)) * 100)), y: Math.max(0, Math.min(100, start.focalY - ((event.clientY - start.y) / Math.max(1, start.height)) * 100)) };
+            p.onFocalPointsChange(next);
+          }}
+          onPointerUp={() => { dragStart.current = null; }}
+          onPointerCancel={() => { dragStart.current = null; }}>
           {isVideo
             ? <video src={url} controls muted playsInline className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")", filter: previewFilter }} />
             : <img src={url} alt="Slide preview" className="h-full w-full" style={{ objectFit: frameRatio === "original" ? "contain" : "cover", objectPosition: point.x + "% " + point.y + "%", transform: "scale(" + zoom + ")", filter: previewFilter }} />}
@@ -234,8 +250,8 @@ export function CreatorMediaCarouselEditor(p: Props) {
           <label className="block text-[8px] text-slate-300">Vertical · {point.y}%
             <input aria-label="Vertical position" type="range" min="0" max="100" value={point.y} onChange={(event) => { const next = [...p.focalPoints]; next[active] = { ...point, y: Number(event.target.value) }; p.onFocalPointsChange(next); }} className="w-full" />
           </label>
-          <div className="rounded-lg border border-cyan-300/20 bg-cyan-300/[.04] p-2"><div className="mb-1 flex items-center justify-between"><b className="text-[9px] text-cyan-100">Crop & adjust</b><button type="button" onClick={() => { const nextFrames = [...p.frameRatios]; nextFrames[active] = "original"; p.onFrameRatiosChange(nextFrames); const nextPoints = [...p.focalPoints]; nextPoints[active] = { x: 50, y: 50 }; p.onFocalPointsChange(nextPoints); const nextZooms = [...p.zooms]; nextZooms[active] = 1; p.onZoomsChange(nextZooms); setAdjustments((current) => ({ ...current, [active]: { brightness: 100, contrast: 100, saturation: 100, warmth: 0 } })); }} className="text-[8px] text-cyan-200 underline">Reset</button></div><p className="text-[7px] text-slate-400">Crop ratio, position and zoom above; live image adjustments below.</p></div>
-          {([["Brightness","brightness",50,150,1],["Contrast","contrast",50,150,1],["Saturation","saturation",0,200,1],["Warmth","warmth",-100,100,1]] as const).map(([label, key, min, max, step]) => <label key={key} className="block text-[8px] text-slate-300">{label} · {adjustment[key]}{key === "warmth" ? "" : "%"}<input aria-label={label} type="range" min={min} max={max} step={step} value={adjustment[key]} onChange={(event) => setAdjustments((current) => ({ ...current, [active]: { ...adjustment, [key]: Number(event.target.value) } }))} className="w-full accent-cyan-300" /></label>)}
+          <div className="rounded-lg border border-cyan-300/20 bg-cyan-300/[.04] p-2"><div className="mb-1 flex items-center justify-between"><b className="text-[9px] text-cyan-100">Crop & adjust</b><button type="button" onClick={() => { const nextFrames = [...p.frameRatios]; nextFrames[active] = "original"; p.onFrameRatiosChange(nextFrames); const nextPoints = [...p.focalPoints]; nextPoints[active] = { x: 50, y: 50 }; p.onFocalPointsChange(nextPoints); const nextZooms = [...p.zooms]; nextZooms[active] = 1; p.onZoomsChange(nextZooms); p.onSlideAdjustmentsChange({ ...p.slideAdjustments, [active]: { brightness: 100, contrast: 100, saturation: 100, warmth: 0 } }); }} className="text-[8px] text-cyan-200 underline">Reset</button></div><p className="text-[7px] text-slate-400">Crop ratio, position and zoom above; live image adjustments below.</p></div>
+          {([["Brightness","brightness",50,150,1],["Contrast","contrast",50,150,1],["Saturation","saturation",0,200,1],["Warmth","warmth",-100,100,1]] as const).map(([label, key, min, max, step]) => <label key={key} className="block text-[8px] text-slate-300">{label} · {adjustment[key]}{key === "warmth" ? "" : "%"}<input aria-label={label} type="range" min={min} max={max} step={step} value={adjustment[key]} onChange={(event) => p.onSlideAdjustmentsChange({ ...p.slideAdjustments, [active]: { ...adjustment, [key]: Number(event.target.value) } })} className="w-full accent-cyan-300" /></label>)}
           <label className="block text-[8px] text-slate-300">Zoom · {zoom.toFixed(2)}×
             <input aria-label="Slide zoom" type="range" min="1" max="3" step="0.05" value={zoom} onChange={(event) => { const next = [...p.zooms]; next[active] = Number(event.target.value); p.onZoomsChange(next); }} className="w-full" />
           </label>

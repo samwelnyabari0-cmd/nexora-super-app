@@ -1,5 +1,7 @@
 export type CreateMediaFilter = "original" | "vivid" | "mono" | "cinema" | "soft";
 
+export type SlideImageAdjustments = { brightness: number; contrast: number; saturation: number; warmth: number };
+
 export function normalizeCreateMediaFilter(value: string): CreateMediaFilter {
   if (value === "vivid" || value === "mono" || value === "cinema" || value === "soft") return value;
   return "original";
@@ -19,8 +21,9 @@ export function getCreateMediaFilterCss(value: string, intensityPercent = 80): s
 
 /** Bake the canonical filter into a still image before upload. Video files are left
  * untouched here; moving-video export is handled by the video editor pipeline. */
-export async function bakeCreateImageFilter(file: Blob, filter: string, intensityPercent = 80): Promise<Blob> {
-  if (!file.type.startsWith("image/") || normalizeCreateMediaFilter(filter) === "original") return file;
+export async function bakeCreateImageFilter(file: Blob, filter: string, intensityPercent = 80, adjustments?: SlideImageAdjustments): Promise<Blob> {
+  const hasAdjustments = !!adjustments && (adjustments.brightness !== 100 || adjustments.contrast !== 100 || adjustments.saturation !== 100 || adjustments.warmth !== 0);
+  if (!file.type.startsWith("image/") || (normalizeCreateMediaFilter(filter) === "original" && !hasAdjustments)) return file;
   if (typeof createImageBitmap !== "function" || typeof document === "undefined") {
     throw new Error("Filtered image export is not supported in this browser. Try another browser or choose Original.");
   }
@@ -32,7 +35,11 @@ export async function bakeCreateImageFilter(file: Blob, filter: string, intensit
     canvas.height = bitmap.height;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Image filter export is unavailable in this browser.");
-    context.filter = getCreateMediaFilterCss(filter, intensityPercent);
+    const baseFilter = getCreateMediaFilterCss(filter, intensityPercent);
+    const adjustmentFilter = adjustments
+      ? `brightness(${adjustments.brightness}%) contrast(${adjustments.contrast}%) saturate(${adjustments.saturation}%) sepia(${Math.max(0, adjustments.warmth) / 200}) hue-rotate(${adjustments.warmth < 0 ? adjustments.warmth * 0.25 : 0}deg)`
+      : "";
+    context.filter = [baseFilter === "none" ? "" : baseFilter, adjustmentFilter].filter(Boolean).join(" ") || "none";
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     context.filter = "none";
     const mimeType = file.type === "image/png" || file.type === "image/webp" ? file.type : "image/jpeg";
