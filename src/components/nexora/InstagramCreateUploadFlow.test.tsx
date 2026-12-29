@@ -94,6 +94,14 @@ describe("InstagramCreateUploadFlow sharing", () => {
     expect(screen.getByRole("textbox", { name: "Product URL" })).toBeTruthy();
   });
 
+  it("lets creators add more than one product to a post", () => {
+    renderFlow();
+    fireEvent.click(screen.getByRole("button", { name: /Add product details/i }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Product name" }), { target: { value: "Aurora Hoodie" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add another product/i }));
+    expect(screen.getAllByRole("textbox", { name: "Product name" })).toHaveLength(2);
+  });
+
   it("lets creators tag their existing broadcast channel", () => {
     const { onChannelChange } = renderFlow();
     fireEvent.change(screen.getByRole("combobox", { name: "Tag a channel" }), { target: { value: "channel-1" } });
