@@ -184,6 +184,10 @@ export default function AdvancedVideoStudioEditor({ videoSrc, onExported, beatSn
     try {
       const canvas = document.createElement("canvas");
       renderVideo = document.createElement("video");
+      frameSyncedVideo = renderVideo as HTMLVideoElement & {
+        requestVideoFrameCallback?: (callback: () => void) => number;
+        cancelVideoFrameCallback?: (id: number) => void;
+      };
       renderVideo.src = videoSrc;
       renderVideo.preload = "auto";
       renderVideo.playsInline = true;
