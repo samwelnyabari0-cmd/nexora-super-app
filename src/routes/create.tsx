@@ -638,6 +638,7 @@ function Create() {
         ) : null}
       /></div>
       <InstagramCreateUploadFlow
+      mediaItems={mediaFiles}
       media={media}
       mediaType={mediaType}
       caption={caption}
