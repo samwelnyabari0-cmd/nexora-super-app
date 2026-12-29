@@ -40,7 +40,7 @@ export async function bakeCreateImageFilter(file: Blob, filter: string, intensit
     const output = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not export the filtered image.")), mimeType, 0.94);
     });
-    if (file instanceof File) return new File([output], file.name, { type: output.type, lastModified: file.lastModified });
+    if (typeof File !== "undefined" && file instanceof File) return new File([output], file.name, { type: output.type, lastModified: file.lastModified });
     return output;
   } finally {
     bitmap.close();
