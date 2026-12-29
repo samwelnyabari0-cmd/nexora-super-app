@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState, getChronoEffectLayerFilter, getChronoEffectLayerMask, getChronoOverlayShapeClipPath, getChronoPreviewEffectLayers, getChronoMaskPolygonPoints } from "./chrono-render";
+import { getChronoMaskPolygonPoints } from "./chrono-mask";
+import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState, getChronoEffectLayerFilter, getChronoEffectLayerMask, getChronoOverlayShapeClipPath, getChronoPreviewEffectLayers } from "./chrono-render";
 
 function clip() {
   return {
