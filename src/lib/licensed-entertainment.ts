@@ -25,6 +25,17 @@ export type LicensedEntertainmentTitle = {
   is_published: boolean;
 };
 
+/** Accept only HTTPS HLS manifest URLs; query strings are permitted for signed CDN URLs. */
+export function isHlsManifestUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.pathname.toLowerCase().endsWith(".m3u8");
+  } catch {
+    return false;
+  }
+}
+
 function isHttpsUrl(value: unknown): value is string {
   if (typeof value !== "string" || !value.trim()) return false;
   try {
