@@ -47,3 +47,20 @@ export function shouldRefreshFeedSnapshot(eventType: string): boolean {
   // New inserts are announced to Home; keep the current viewer session fixed until explicit refresh.
   return eventType !== "INSERT";
 }
+
+
+export type FeedVisibilitySample = { id: string; ratio: number; isIntersecting: boolean };
+
+/** Choose a Reel candidate from current visibility samples. */
+export function chooseStableVisibleFeedItem(
+  samples: readonly FeedVisibilitySample[],
+  currentId: string | null,
+  activationThreshold = 0.65,
+  _retentionThreshold = 0.35,
+  _switchAdvantage = 0.15,
+): string | null {
+  const best = samples
+    .filter((sample) => sample.isIntersecting && sample.ratio >= activationThreshold)
+    .sort((a, b) => b.ratio - a.ratio)[0];
+  return best?.id ?? currentId;
+}

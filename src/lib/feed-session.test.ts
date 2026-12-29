@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRefreshFeedSnapshot } from "./feed-session";
+import { appendUniqueFeedPosts, chooseStableVisibleFeedItem, isFeedSessionCurrent, readFeedSessionCursor, shouldRefreshFeedSnapshot } from "./feed-session";
 
 describe("stable Home feed session helpers", () => {
   it("uses the last server position and has_more flag instead of inferring from page length", () => {
@@ -24,6 +24,20 @@ describe("stable Home feed session helpers", () => {
     expect(shouldRotateFeedSession("INSERT")).toBe(true);
     expect(shouldRotateFeedSession("UPDATE")).toBe(false);
     expect(shouldRotateFeedSession("DELETE")).toBe(false);
+  });
+
+  it("keeps the current Reel while an adjacent card is only marginally more visible", () => {
+    expect(chooseStableVisibleFeedItem([
+      { id: "current", ratio: 0.62, isIntersecting: true },
+      { id: "next", ratio: 0.67, isIntersecting: true },
+    ], "current")).toBe("current");
+  });
+
+  it("switches Reels after the current card leaves the retention band", () => {
+    expect(chooseStableVisibleFeedItem([
+      { id: "current", ratio: 0.2, isIntersecting: true },
+      { id: "next", ratio: 0.8, isIntersecting: true },
+    ], "current")).toBe("next");
   });
 
   it("rejects a page response after its feed session has been replaced", () => {
