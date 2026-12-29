@@ -11,6 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { uploadAccountStorageFile } from "@/lib/account-storage-upload";
 import { aiTask } from "@/lib/ai.functions";
 import { alignClipsToBeats, getEditorTimelineDuration } from "@/lib/edits-timeline";
+import { getCaptionAnchor, getCaptionAnchorFromPointer } from "@/lib/edits-caption";
 import { clampPlayhead, getClipFilter, normalizeProjectDocument, type AuroraEffectLayer } from "@/lib/aurora-edit-engine";
 import { estimateMotionVectors, filterMotionDirection, smoothMotionVectors, buildWaveformPeaks, interpolateKeyframes, type MotionVector } from "@/lib/aurora-motion";
 
@@ -30,7 +31,7 @@ type Clip = {
   assetUrl?: string; assetKind?: "video" | "image" | "audio";
   brightness?: number; contrast?: number; saturation?: number; temperature?: number; tint?: number; volume?: number; fadeIn?: number; fadeOut?: number; muted?: boolean; solo?: boolean; previewAssetKey?: string; previewAssetUrl?: string;
   cropX?: number; cropY?: number; cropW?: number; cropH?: number;
-  text?: string; scale?: number; rotation?: number; assetKey?: string; captionSize?: number; captionColor?: string; captionPosition?: "top" | "center" | "bottom"; captionBackground?: boolean;
+  text?: string; scale?: number; rotation?: number; assetKey?: string; captionX?: number; captionY?: number; captionSize?: number; captionColor?: string; captionPosition?: "top" | "center" | "bottom"; captionBackground?: boolean;
   effect?: "none" | "mono" | "sepia" | "blur" | "vivid" | "glow" | "vintage" | "cool" | "warm" | "dream";
   effects?: AuroraEffectLayer[];
   mask?: "none" | "circle" | "diamond" | "rounded" | "oval" | "star" | "heart";
@@ -300,6 +301,7 @@ function EditsMiniApp() {
   const stageRef = useRef<HTMLDivElement>(null);
   const stageFrameRef = useRef<HTMLDivElement>(null);
   const cropDrag = useRef<{ id: string; edge: string; x: number; y: number; width: number; height: number; cropX: number; cropY: number; cropW: number; cropH: number } | null>(null);
+  const captionDrag = useRef<{ id: string; pointerId: number; bounds: DOMRect; offset: { x: number; y: number } } | null>(null);
   const trimDrag = useRef<{ id: string; edge: "start" | "end"; x: number; start: number; duration: number } | null>(null);
   const timelineDrag = useRef<{ id: string; x: number; start: number; duration: number; width: number; timelineDuration: number } | null>(null);
   const timelineSeek = useRef<{ left: number; width: number; duration: number } | null>(null);
@@ -1343,6 +1345,33 @@ function EditsMiniApp() {
     } catch (error) { toast.error(error instanceof Error ? error.message : "Could not create preview proxy."); }
     finally { video.pause(); video.removeAttribute("src"); stream?.getTracks().forEach((track) => track.stop()); setProxyBusy(false); }
   };
+  const beginCaptionDrag = (event: ReactPointerEvent<HTMLDivElement>, caption: Clip) => {
+    if (!stageFrameRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = stageFrameRef.current.getBoundingClientRect();
+    const anchor = getCaptionAnchor(caption);
+    captionDrag.current = {
+      id: caption.id,
+      pointerId: event.pointerId,
+      bounds,
+      offset: {
+        x: (event.clientX - bounds.left) / Math.max(1, bounds.width) - anchor.x,
+        y: (event.clientY - bounds.top) / Math.max(1, bounds.height) - anchor.y,
+      },
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setSelectedId(caption.id);
+  };
+  const moveCaptionDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = captionDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const anchor = getCaptionAnchorFromPointer(event.clientX, event.clientY, drag.bounds, drag.offset);
+    updateClip(drag.id, { captionX: anchor.x, captionY: anchor.y });
+  };
+  const endCaptionDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (captionDrag.current?.pointerId === event.pointerId) captionDrag.current = null;
+  };
   const beginTimelineDrag = (event: ReactPointerEvent<HTMLButtonElement>, clip: Clip) => {
     event.preventDefault(); event.stopPropagation();
     const lane = event.currentTarget.parentElement;
@@ -1749,11 +1778,11 @@ function EditsMiniApp() {
       const captions = clips.filter((clip) => clip.track === "caption" && clip.text);
       for (const caption of captions) {
         const size = Math.round((caption.captionSize ?? 42) * canvas.width / 1080);
-        const y = caption.captionPosition === "top" ? canvas.height * .16 : caption.captionPosition === "center" ? canvas.height * .52 : canvas.height * .84;
+        const anchor = getCaptionAnchor(caption);\n        const x = anchor.x * canvas.width;\n        const y = anchor.y * canvas.height;
         ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "900 " + size + "px system-ui";
-        if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(35, y - size * 1.55, canvas.width - 70, size * 2.15); }
+        if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(Math.max(0, x - (canvas.width - 70) / 2), y - size * 1.55, Math.min(canvas.width - 70, canvas.width * .88), size * 2.15); }
         ctx.fillStyle = caption.captionColor ?? "#ffffff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 5;
-        ctx.fillText(caption.text!.slice(0, 120), canvas.width / 2, y, canvas.width - 100); ctx.restore();
+        ctx.fillText(caption.text!.slice(0, 120), x, y, canvas.width - 100); ctx.restore();
       }
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not create the PNG photo.")), "image/png"));
       const filename = "nexora-edits-photo.png";
@@ -2043,15 +2072,15 @@ function EditsMiniApp() {
             }
             if (caption?.text) {
               const size = caption.captionSize ?? 42;
-              const y = caption.captionPosition === "top" ? canvas.height * 0.16 : caption.captionPosition === "center" ? canvas.height * 0.52 : canvas.height * 0.84;
-              if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(35, y - size * 1.55, canvas.width - 70, size * 2.15); }
+              const anchor = getCaptionAnchor(caption);\n              const x = anchor.x * canvas.width;\n              const y = anchor.y * canvas.height;
+              if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(Math.max(0, x - (canvas.width - 70) / 2), y - size * 1.55, Math.min(canvas.width - 70, canvas.width * .88), size * 2.15); }
               ctx.fillStyle = caption.captionColor ?? "#ffffff";
               ctx.font = "900 " + size + "px system-ui";
               ctx.textAlign = "center";
               ctx.textBaseline = "middle";
               ctx.shadowColor = "#000";
               ctx.shadowBlur = 5;
-              ctx.fillText(caption.text.slice(0, 80), canvas.width / 2, y, canvas.width - 100);
+              ctx.fillText(caption.text.slice(0, 80), x, y, canvas.width - 100);
               ctx.shadowBlur = 0;
             }
 
@@ -2199,7 +2228,7 @@ function EditsMiniApp() {
             {splitPreview&&activeVideo?.assetKind==="image"&&activeVideo.assetUrl&&<img src={activeVideo.assetUrl} alt="Original comparison" className="pointer-events-none absolute inset-0 h-full w-full object-contain" style={{clipPath:"inset(0 0 0 50%)"}}/>}
             {splitPreview&&activeVideo&&<div className="pointer-events-none absolute inset-0"><div className="absolute left-1/2 top-0 bottom-0 border-l border-white/90 shadow-[0_0_6px_#000]"/><span className="absolute left-2 top-2 rounded bg-black/75 px-2 py-1 text-[8px] font-bold">EDITED</span><span className="absolute right-2 top-2 rounded bg-black/75 px-2 py-1 text-[8px] font-bold">ORIGINAL</span></div>}
             {activeVideo?.frame&&activeVideo.frame!=="none"&&<div className="pointer-events-none absolute inset-0" style={{border:activeVideo.frame==="neon"?"5px solid #67e8f9":activeVideo.frame==="gold"?"5px solid #fbbf24":activeVideo.frame==="polaroid"?"10px solid #f8fafc":"8px solid #171717",boxShadow:activeVideo.frame==="neon"?"inset 0 0 18px #22d3ee,0 0 14px #22d3ee":"none"}}/>}
-            {activeCaption?.text&&<div className="absolute left-4 right-4 text-center font-black leading-tight" style={{top:activeCaption.captionPosition==="top"?"12%":activeCaption.captionPosition==="center"?"50%":undefined,bottom:activeCaption.captionPosition==="bottom"||!activeCaption.captionPosition?"8%":undefined,transform:activeCaption.captionPosition==="center"?"translateY(-50%)":undefined,fontSize:Math.max(12,Math.min(42,(activeCaption.captionSize??42)*.42)),color:activeCaption.captionColor??"#fff",background:activeCaption.captionBackground===false?"transparent":"rgba(0,0,0,.68)",padding:"8px 10px",borderRadius:9,textShadow:"0 2px 5px #000"}}>{activeCaption.text}</div>}
+            {activeCaption?.text&&(()=>{const anchor=getCaptionAnchor(activeCaption);return <div role="button" tabIndex={0} aria-label="Drag caption to reposition" className="absolute z-20 max-w-[88%] select-none text-center font-black leading-tight" style={{left:`${anchor.x*100}%`,top:`${anchor.y*100}%`,width:"88%",transform:"translate(-50%,-50%)",fontSize:Math.max(12,Math.min(42,(activeCaption.captionSize??42)*.42)),color:activeCaption.captionColor??"#fff",background:activeCaption.captionBackground===false?"transparent":"rgba(0,0,0,.68)",padding:"8px 10px",borderRadius:9,textShadow:"0 2px 5px #000",touchAction:"none",cursor:"grab"}} onPointerDown={event=>beginCaptionDrag(event,activeCaption)} onPointerMove={moveCaptionDrag} onPointerUp={endCaptionDrag} onPointerCancel={endCaptionDrag}>{activeCaption.text}</div>})()}
             {guides&&<div className="nx-guides"/>}
             </div>{!photoOnly&&<span className="nx-hud">{playhead.toFixed(2)}s / {DURATION.toFixed(2)}s</span>}
             <div className="nx-hud-right"><button onClick={()=>activeVideo&&updateClip(activeVideo.id,{fit:activeVideo.fit==="contain"?"cover":"contain"})} disabled={!activeVideo}>{activeVideo?.fit==="contain"?"Fit":"Fill"}</button><button onClick={()=>setCropMode(v=>!v)}>{cropMode?"Done crop":"Crop"}</button><button onClick={()=>{if(activeVideo){updateClip(activeVideo.id,{cropX:0,cropY:0,cropW:1,cropH:1});setCropMode(false)}}} disabled={!activeVideo}>Reset crop</button><button onClick={()=>setSplitPreview(v=>!v)}>{splitPreview?"A/B on":"Split A/B"}</button><button onClick={()=>setGuides(v=>!v)}>{guides?"Guides ✓":"Guides"}</button></div>
