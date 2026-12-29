@@ -158,7 +158,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
           queryError = fallback.error;
         }
       } else {
-        const postSelect = "id, user_id, caption, media_url, media_items, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled";
+        const postSelect = "id, user_id, caption, media_url, media_items, media_type, thumbnail_url, media_storage_provider, media_storage_key, thumbnail_storage_provider, thumbnail_storage_key, content_type, aspect_ratio, framing_aspect_ratio, focal_x, focal_y, zoom, dominant_color, duration_seconds, created_at, like_count, comment_count, share_count, repost_count, view_count, is_pinned, hide_likes, hide_shares, comments_disabled, downloads_disabled, is_archived, partnership_label_enabled, product_tags, channel_id";
         const [profileResult, membershipResult] = await Promise.all([
           (supabase as any).from("user_media_posts").select(postSelect)
             .eq("content_type", contentType).eq("user_id", userId).eq("is_archived", false)
