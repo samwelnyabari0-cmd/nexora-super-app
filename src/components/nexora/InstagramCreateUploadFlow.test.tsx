@@ -7,6 +7,8 @@ function renderFlow() {
   const onModeChange = vi.fn();
   const onCollaboratorsChange = vi.fn();
   const onAudienceChange = vi.fn();
+  const onBoostAfterPublishChange = vi.fn();
+  const onPartnershipLabelChange = vi.fn();
   function Harness() {
     const [mode, setMode] = useState<"post" | "story" | "reel">("post");
     return (
@@ -30,13 +32,17 @@ function renderFlow() {
         onCollaboratorsChange={onCollaboratorsChange}
         audience="public"
         onAudienceChange={onAudienceChange}
+        boostAfterPublish={false}
+        onBoostAfterPublishChange={onBoostAfterPublishChange}
+        partnershipLabelEnabled={false}
+        onPartnershipLabelChange={onPartnershipLabelChange}
       />
     );
   }
   render(<Harness />);
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getAllByRole("button", { name: "Next" })[0]);
-  return { onModeChange, onCollaboratorsChange, onAudienceChange };
+  return { onModeChange, onCollaboratorsChange, onAudienceChange, onBoostAfterPublishChange, onPartnershipLabelChange };
 }
 
 describe("InstagramCreateUploadFlow sharing", () => {
@@ -57,5 +63,17 @@ describe("InstagramCreateUploadFlow sharing", () => {
     renderFlow();
     expect(screen.getByText(/Threads & Facebook sharing requires an account connection/i)).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: /Threads & Facebook/i })).toBeNull();
+  });
+
+  it("exposes a boost-after-publish choice through the share step", () => {
+    const { onBoostAfterPublishChange } = renderFlow();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Boost this post after publishing/i }));
+    expect(onBoostAfterPublishChange).toHaveBeenCalledWith(true);
+  });
+
+  it("exposes a persistent paid-partnership disclosure choice", () => {
+    const { onPartnershipLabelChange } = renderFlow();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Paid partnership label/i }));
+    expect(onPartnershipLabelChange).toHaveBeenCalledWith(true);
   });
 });
