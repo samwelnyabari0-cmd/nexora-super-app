@@ -82,8 +82,10 @@ const nav = [
 export const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
 const mobileNavSet = new Set<string>(mobileNav);
 
-export function shouldRenderMobileDock(isAuthRoute: boolean, keyboardOpen: boolean) {
-  return !isAuthRoute && !keyboardOpen;
+const fullScreenEditorRoutes = new Set(["/create", "/chrono", "/edits", "/editor", "/new-post"]);
+
+export function shouldRenderMobileDock(isAuthRoute: boolean, keyboardOpen: boolean, path = "") {
+  return !isAuthRoute && !keyboardOpen && !fullScreenEditorRoutes.has(path);
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -95,6 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isAuthRoute = path === "/auth" || path.startsWith("/auth/");
   const isCreatorForge = path === "/create";
   const isChronoStudio = path === "/chrono";
+  const isFullScreenEditor = fullScreenEditorRoutes.has(path);
   const isProfileHub = path === "/profile";
   const isPublicProfile = path.startsWith("/profile/") || isProfileHub;
   const search = useRouterState({ select: (s) => s.location.search });
@@ -689,8 +692,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         data-testid="nexora-app-page"
         className={cn(
           "nx-app-page min-w-0 w-full max-w-none overflow-x-clip",
-          (isCreatorForge || isChronoStudio)
-            ? (isChronoStudio ? "h-[calc(100dvh-64px-env(safe-area-inset-bottom,0px))] overflow-hidden p-0 md:h-[100dvh]" : "h-[100dvh] overflow-hidden p-0")
+          isFullScreenEditor
+            ? "h-[100dvh] overflow-hidden p-0"
             : isAuthRoute
               ? "overflow-visible p-0"
               : activeConversation
@@ -709,12 +712,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           !activeConversation && keyboardOpen && !isHubMiniApp && "pb-5",
         )}
       >
-        {!isAuthRoute && !isCreatorForge && !isChronoStudio && !isHubMiniApp && <NexoraStories showTray={path === "/"} />}
+        {!isAuthRoute && !isFullScreenEditor && !isHubMiniApp && <NexoraStories showTray={path === "/"} />}
         {children}
       </main>
 
       {/* Mobile bottom nav */}
-      {shouldRenderMobileDock(isAuthRoute, keyboardOpen) && <nav
+      {shouldRenderMobileDock(isAuthRoute, keyboardOpen, path) && <nav
         ref={mobileDockRef}
         aria-label="Main"
         className="glass fixed inset-x-0 bottom-0 z-40 grid h-[calc(64px+env(safe-area-inset-bottom))] grid-cols-7 items-center gap-0 border-t px-1 pb-[env(safe-area-inset-bottom)] pt-0 backdrop-blur-2xl md:hidden"
