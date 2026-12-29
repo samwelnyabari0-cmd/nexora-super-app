@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCreateMediaFilterCss } from "@/lib/create-media-effects";
 import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X, Crop, ZoomIn, AudioLines, Type, Image as ImageIcon, Ratio } from "lucide-react";
 
@@ -6,6 +6,7 @@ type Mode = "post" | "story" | "reel";
 type Props = {
   media?: string;
   mediaType?: string;
+  mediaItems?: Blob[];
   caption: string;
   onCaptionChange: (value: string) => void;
   mode: Mode;
@@ -32,10 +33,15 @@ const filters = [
 ];
 
 export function InstagramCreateUploadFlow({
-  media, mediaType, caption, onCaptionChange, mode, onModeChange, onFilterChange, onRatioChange, onFiles, onAppendFiles,
+  media, mediaType, mediaItems = [], caption, onCaptionChange, mode, onModeChange, onFilterChange, onRatioChange, onFiles, onAppendFiles,
   onPublish, onSaveDraft, onBack, onLive, error, note,
 }: Props) {
   const [step, setStep] = useState<"picker" | "edit" | "share">("picker");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const previewItems = useMemo(() => mediaItems.map((file) => ({ url: URL.createObjectURL(file), type: file.type })), [mediaItems]);
+  useEffect(() => () => previewItems.forEach((item) => URL.revokeObjectURL(item.url)), [previewItems]);
+  const activeMedia = previewItems[activeIndex]?.url ?? media;
+  const activeMediaType = previewItems[activeIndex]?.type ?? mediaType;
   const [filter, setFilter] = useState(filters[0]);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [brightness, setBrightness] = useState(0);
@@ -57,7 +63,7 @@ export function InstagramCreateUploadFlow({
   const [overlayText, setOverlayText] = useState("");
   const [showTextInput, setShowTextInput] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const isVideo = !!mediaType?.startsWith("video/");
+  const isVideo = !!activeMediaType?.startsWith("video/");
   const filterCss = useMemo(() => {
     return [getCreateMediaFilterCss(filter.id, 80), `brightness(${1 + brightness / 100})`, `contrast(${1 + contrast / 100})`, `saturate(${1 + saturation / 100})`].filter((v) => v !== "none").join(" ");
   }, [filter, brightness, contrast, saturation]);
@@ -107,7 +113,7 @@ export function InstagramCreateUploadFlow({
 
       {step === "picker" && <>
         <div className={`relative flex w-full shrink-0 items-center justify-center overflow-hidden bg-[#0c0c0c] ${ratio === "reel" ? "aspect-[9/13] max-h-[47dvh]" : ratio === "portrait" ? "aspect-[4/5] max-h-[48dvh]" : "aspect-square"}`}>
-          {media ? isVideo ? <video src={media} muted playsInline loop autoPlay className="h-full w-full object-cover"/> : <img src={media} alt="Selected upload preview" className="h-full w-full object-cover"/> : <div className="flex flex-col items-center gap-3 text-white/45"><ImagePlus size={38}/><span className="text-xs">Select photos or videos to get started</span><button type="button" onClick={() => fileRef.current?.click()} className="rounded-full bg-sky-500 px-4 py-2 text-xs font-bold text-white">＋ Upload</button></div>}
+          {activeMedia ? isVideo ? <video src={activeMedia} muted playsInline loop autoPlay className="h-full w-full object-cover"/> : <img src={activeMedia} alt="Selected upload preview" className="h-full w-full object-cover"/> : <div className="flex flex-col items-center gap-3 text-white/45"><ImagePlus size={38}/><span className="text-xs">Select photos or videos to get started</span><button type="button" onClick={() => fileRef.current?.click()} className="rounded-full bg-sky-500 px-4 py-2 text-xs font-bold text-white">＋ Upload</button></div>}
           <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between">
             <button type="button" onClick={() => { const next = ratio === "square" ? "portrait" : ratio === "portrait" ? "reel" : "square"; setRatio(next); onRatioChange(next); }} className="grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-black/65 text-sm">⤢</button>
             <button type="button" onClick={() => fileRef.current?.click()} className="rounded-full border border-white/15 bg-black/65 px-3 py-2 text-[11px] font-bold">＋ Add media</button>
@@ -139,9 +145,9 @@ export function InstagramCreateUploadFlow({
             className={`relative h-full max-h-full max-w-full shrink overflow-hidden rounded-[3px] bg-black shadow-[0_12px_44px_rgba(0,0,0,.45)] ${ratio === "square" ? "aspect-square" : ratio === "portrait" ? "aspect-[4/5]" : "aspect-[9/16]"}`}
           >
             {media ? isVideo ? (
-              <video src={media} controls playsInline className="h-full w-full touch-none object-cover" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); cropDragRef.current = { x: event.clientX, y: event.clientY, cropX: cropPosition.x, cropY: cropPosition.y }; }} onPointerMove={(event) => { const drag = cropDragRef.current; if (!drag) return; const bounds = event.currentTarget.getBoundingClientRect(); setCropPosition({ x: Math.max(0, Math.min(100, drag.cropX - ((event.clientX - drag.x) / Math.max(1, bounds.width)) * 100)), y: Math.max(0, Math.min(100, drag.cropY - ((event.clientY - drag.y) / Math.max(1, bounds.height)) * 100)) }); }} onPointerUp={() => { cropDragRef.current = null; }} onPointerCancel={() => { cropDragRef.current = null; }} style={{ filter: filterCss, transform: `scale(${zoom})`, objectPosition: `${cropPosition.x}% ${cropPosition.y}%` }}/>
+              <video src={activeMedia} controls playsInline className="h-full w-full touch-none object-cover" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); cropDragRef.current = { x: event.clientX, y: event.clientY, cropX: cropPosition.x, cropY: cropPosition.y }; }} onPointerMove={(event) => { const drag = cropDragRef.current; if (!drag) return; const bounds = event.currentTarget.getBoundingClientRect(); setCropPosition({ x: Math.max(0, Math.min(100, drag.cropX - ((event.clientX - drag.x) / Math.max(1, bounds.width)) * 100)), y: Math.max(0, Math.min(100, drag.cropY - ((event.clientY - drag.y) / Math.max(1, bounds.height)) * 100)) }); }} onPointerUp={() => { cropDragRef.current = null; }} onPointerCancel={() => { cropDragRef.current = null; }} style={{ filter: filterCss, transform: `scale(${zoom})`, objectPosition: `${cropPosition.x}% ${cropPosition.y}%` }}/>
             ) : (
-              <img src={media} alt="Edit preview" className="h-full w-full object-cover" style={{ filter: filterCss, transform: `scale(${zoom})` }}/>
+              <img src={activeMedia} alt="Edit preview" className="h-full w-full object-cover" style={{ filter: filterCss, transform: `scale(${zoom})` }}/>
             ) : <div className="grid h-full w-full place-items-center text-xs text-white/45">Choose media first</div>}
             {overlayText && <span className="pointer-events-none absolute left-1/2 top-1/2 max-w-[80%] -translate-x-1/2 -translate-y-1/2 text-center text-2xl font-black drop-shadow-[0_2px_8px_rgba(0,0,0,.9)]">{overlayText}</span>}
             {(mode === "reel" || mode === "story") && <div className="absolute right-3 top-4 flex flex-col gap-3">
@@ -160,20 +166,23 @@ export function InstagramCreateUploadFlow({
           <button type="button" onClick={() => setAdjustOpen(!adjustOpen)} className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[10px] ${adjustOpen ? "bg-sky-500/20 text-sky-300" : "bg-[#20232b] text-white/90"}`}><SlidersHorizontal size={20}/>Edit</button>
           <button type="button" onClick={() => { const next = ratio === "square" ? "portrait" : ratio === "portrait" ? "reel" : "square"; setRatio(next); onRatioChange(next); }} className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl bg-[#20232b] py-2 text-[10px] text-white/90"><Ratio size={20}/>Ratio</button>
         </div>
+        {previewItems.length > 1 && <div aria-label="Selected media carousel" className="flex shrink-0 gap-2 overflow-x-auto border-t border-white/10 bg-black px-3 py-2">
+          {previewItems.map((item, index) => <button key={index} type="button" onClick={() => setActiveIndex(index)} aria-label={"Edit media " + (index + 1)} aria-pressed={activeIndex === index} className={"relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 " + (activeIndex === index ? "border-sky-400" : "border-white/15")}>{item.type.startsWith("video/") ? <video src={item.url} muted className="h-full w-full object-cover"/> : <img src={item.url} alt={"Selected media " + (index + 1)} className="h-full w-full object-cover"/>}<span className="absolute bottom-0 right-0 rounded-tl bg-black/80 px-1 text-[8px]">{index + 1}</span></button>)}
+        </div>}
         <div className="flex shrink-0 gap-3 overflow-x-auto border-t border-white/10 bg-black px-3 py-2 [scrollbar-width:none]">
-          {filters.map((item) => <button type="button" key={item.name} onClick={() => { setFilter(item); onFilterChange(item.id); }} className={`flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[54px] w-[54px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/> : <img src={media} alt="" className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/>)}</span>{item.name}</button>)}
+          {filters.map((item) => <button type="button" key={item.name} onClick={() => { setFilter(item); onFilterChange(item.id); }} className={`flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold ${filter.name === item.name ? "text-white" : "text-white/45"}`}><span className={`h-[54px] w-[54px] overflow-hidden rounded-lg border-2 bg-[#222] ${filter.name === item.name ? "border-white" : "border-transparent"}`}>{activeMedia && (isVideo ? <video src={activeMedia} muted className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/> : <img src={activeMedia} alt="" className="h-full w-full object-cover" style={{ filter: getCreateMediaFilterCss(item.id, 80) }}/>)}</span>{item.name}</button>)}
         </div>
         {adjustOpen && <div className="shrink-0 space-y-2 border-t border-white/10 bg-[#121212] px-4 py-2.5">
           <label className="flex items-center gap-2 text-[11px] text-white/70"><span className="flex w-[76px] items-center gap-1"><Crop size={13}/>Crop / Zoom</span><input aria-label="Crop and zoom" type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="min-w-0 flex-1 accent-white"/><span className="w-8 text-right tabular-nums">{zoom.toFixed(1)}×</span><span className="text-[9px] text-white/35">Drag frame</span><button type="button" onClick={() => { setZoom(1); setCropPosition({ x: 50, y: 50 }); }} className="text-sky-300">Reset</button></label>
           {([{ label: "Brightness", value: brightness, set: setBrightness }, { label: "Contrast", value: contrast, set: setContrast }, { label: "Saturation", value: saturation, set: setSaturation }] as const).map((item) => <label key={item.label} className="flex items-center gap-2 text-[11px] text-white/65"><span className="w-[76px]">{item.label}</span><input type="range" min={-50} max={50} value={item.value} onChange={(e) => item.set(Number(e.target.value))} className="min-w-0 flex-1 accent-white"/><span className="w-7 text-right tabular-nums">{item.value}</span></label>)}
         </div>}
-        {mode === "story" ? <div className="flex h-[68px] shrink-0 items-center gap-2 border-t border-white/10 px-3"><button type="button" onClick={goPublish} className="h-11 flex-1 rounded-full bg-[#262626] text-xs font-bold">Your story</button><button type="button" onClick={() => { setAudience("Close Friends"); goPublish(); }} className="h-11 flex-1 rounded-full border border-green-700 bg-green-950 text-xs font-bold text-green-300">★ Close Friends</button><button type="button" onClick={goPublish} className="grid h-11 w-11 place-items-center rounded-full bg-white text-black"><Send size={17}/></button></div> : <div className="flex h-[76px] shrink-0 items-center gap-3 border-t border-white/10 bg-[#090a0f] px-3"><div className="h-[56px] w-[56px] shrink-0 overflow-hidden rounded-xl border-2 border-white bg-[#24262d]">{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover"/> : <img src={media} alt="Selected media thumbnail" className="h-full w-full object-cover"/>)}</div><button type="button" onClick={() => fileRef.current?.click()} aria-label="Add another media item" className="grid h-[56px] w-[56px] shrink-0 place-items-center rounded-xl bg-[#24262d] text-2xl text-white">＋</button><button type="button" onClick={() => setStep("share")} disabled={!media} className="ml-auto h-[52px] min-w-[132px] rounded-full bg-gradient-to-r from-indigo-600 to-blue-500 px-7 text-sm font-semibold text-white shadow-lg disabled:opacity-40">Next</button></div>}
+        {mode === "story" ? <div className="flex h-[68px] shrink-0 items-center gap-2 border-t border-white/10 px-3"><button type="button" onClick={goPublish} className="h-11 flex-1 rounded-full bg-[#262626] text-xs font-bold">Your story</button><button type="button" onClick={() => { setAudience("Close Friends"); goPublish(); }} className="h-11 flex-1 rounded-full border border-green-700 bg-green-950 text-xs font-bold text-green-300">★ Close Friends</button><button type="button" onClick={goPublish} className="grid h-11 w-11 place-items-center rounded-full bg-white text-black"><Send size={17}/></button></div> : <div className="flex h-[76px] shrink-0 items-center gap-3 border-t border-white/10 bg-[#090a0f] px-3"><div className="h-[56px] w-[56px] shrink-0 overflow-hidden rounded-xl border-2 border-white bg-[#24262d]">{media && (isVideo ? <video src={activeMedia} muted className="h-full w-full object-cover"/> : <img src={activeMedia} alt="Selected media thumbnail" className="h-full w-full object-cover"/>)}</div><button type="button" onClick={() => fileRef.current?.click()} aria-label="Add another media item" className="grid h-[56px] w-[56px] shrink-0 place-items-center rounded-xl bg-[#24262d] text-2xl text-white">＋</button><button type="button" onClick={() => setStep("share")} disabled={!media} className="ml-auto h-[52px] min-w-[132px] rounded-full bg-gradient-to-r from-indigo-600 to-blue-500 px-7 text-sm font-semibold text-white shadow-lg disabled:opacity-40">Next</button></div>}
       </>}
 
       {step === "share" && <>
         <div className="min-h-0 flex-1 overflow-y-auto pb-24">
           <div className="flex gap-3 border-b border-white/10 p-3.5">
-            <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-md bg-[#222]">{media && (isVideo ? <video src={media} muted className="h-full w-full object-cover"/> : <img src={media} alt="Share thumbnail" className="h-full w-full object-cover"/>)}</div>
+            <div className="h-[68px] w-[68px] shrink-0 overflow-hidden rounded-md bg-[#222]">{media && (isVideo ? <video src={activeMedia} muted className="h-full w-full object-cover"/> : <img src={activeMedia} alt="Share thumbnail" className="h-full w-full object-cover"/>)}</div>
             <textarea value={caption} onChange={(e) => onCaptionChange(e.target.value)} placeholder="Write a caption or add a poll..." className="min-h-[76px] min-w-0 flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-white/40"/>
           </div>
           <button type="button" onClick={() => openModal("tag")} className="flex w-full items-center justify-between border-b border-white/10 px-4 py-4 text-sm"><span className="flex items-center gap-3"><Users size={17}/>Tag people</span><span className="text-xs text-white/45">{tag || "›"}</span></button>
