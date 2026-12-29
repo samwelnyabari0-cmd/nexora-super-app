@@ -20,6 +20,27 @@ describe("feed media signing helpers", () => {
     });
   });
 
+  it("collects every Supabase carousel slide path and legacy JSON-array media path", () => {
+    const paths = collectFeedStorageSigningPaths([
+      {
+        media_url: JSON.stringify(["posts/legacy-a.jpg", "posts/legacy-b.jpg"]),
+        media_storage_provider: "supabase",
+      },
+      {
+        media_url: "posts/cover.jpg",
+        media_items: [
+          { storage_path: "posts/slide-a.jpg", storage_provider: "supabase" },
+          { storage_path: "posts/slide-b.mp4", storage_provider: "supabase" },
+          { storage_path: "r2/slide-c.mp4", storage_provider: "r2" },
+        ],
+      },
+    ]);
+    expect(paths.mediaPaths).toEqual([
+      "posts/legacy-a.jpg", "posts/legacy-b.jpg", "posts/cover.jpg",
+      "posts/slide-a.jpg", "posts/slide-b.mp4",
+    ]);
+  });
+
   it("maps successful signed URL results by path and ignores missing URLs", () => {
     expect(createSignedStorageUrlMap([
       { path: "posts/a.jpg", signedUrl: "https://signed.example/a" },
