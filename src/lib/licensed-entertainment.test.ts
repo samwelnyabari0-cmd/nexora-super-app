@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isHlsManifestUrl, isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "./licensed-entertainment";
+import { isHlsManifestUrl, isPlayableCommercialTitle, isWatchHlsQaPreviewHost, type LicensedEntertainmentTitle } from "./licensed-entertainment";
 
 const validTitle: LicensedEntertainmentTitle = {
   id: "title-1",
@@ -61,5 +61,11 @@ describe("HLS manifest detection", () => {
     expect(isHlsManifestUrl("https://cdn.example.com/movie.mp4")).toBe(false);
     expect(isHlsManifestUrl("http://cdn.example.com/master.m3u8")).toBe(false);
     expect(isHlsManifestUrl("https://cdn.example.com/watch/master")).toBe(false);
+  });
+
+  it("allows the HLS QA panel only on Vercel preview hosts", () => {
+    expect(isWatchHlsQaPreviewHost("nexora-git-feature-abc.vercel.app")).toBe(true);
+    expect(isWatchHlsQaPreviewHost("samwelnyabari0-cmd-nexora-super-app.vercel.app")).toBe(false);
+    expect(isWatchHlsQaPreviewHost("nexora.example.com")).toBe(false);
   });
 });
