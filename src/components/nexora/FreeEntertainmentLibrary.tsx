@@ -3,7 +3,7 @@ import { ArrowLeft, Film, Play, Search, Tv } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
-import { isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "@/lib/licensed-entertainment";
+import { isHlsManifestUrl, isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "@/lib/licensed-entertainment";
 
 type LibraryFilter = "All" | "Movies" | "Episodes";
 type WatchProgress = { position_seconds: number; completed: boolean };
@@ -54,6 +54,8 @@ export function FreeEntertainmentLibrary({
   const [loadError, setLoadError] = useState("");
   const [playerError, setPlayerError] = useState("");
   const lastSavedAt = useRef(0);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const destroyHlsRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -135,6 +137,55 @@ export function FreeEntertainmentLibrary({
 
   const selected = titles.find((title) => title.id === selectedId) ?? null;
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !selected || selected.playback_type !== "video") return;
+    let cancelled = false;
+
+    const startPlayback = async () => {
+      if (isHlsManifestUrl(selected.playback_url)) {
+        if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          video.src = selected.playback_url;
+          return;
+        }
+
+        const { default: HlsEngine } = await import("hls.js");
+        if (cancelled) return;
+        if (!HlsEngine.isSupported()) {
+          setPlayerError("HLS playback is not supported by this browser.");
+          return;
+        }
+
+        const hls = new HlsEngine({ enableWorker: true, capLevelToPlayerSize: true });
+        destroyHlsRef.current = () => hls.destroy();
+        hls.on(HlsEngine.Events.ERROR, (_event, data) => {
+          if (data.fatal) {
+            setPlayerError("This stream could not be loaded. Please try another title.");
+          }
+        });
+        hls.loadSource(selected.playback_url);
+        hls.attachMedia(video);
+        return;
+      }
+
+      video.src = selected.playback_url;
+    };
+
+    setPlayerError("");
+    void startPlayback().catch(() => {
+      if (!cancelled) setPlayerError("The video player could not be initialized.");
+    });
+
+    return () => {
+      cancelled = true;
+      destroyHlsRef.current?.();
+      destroyHlsRef.current = null;
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [selected?.id, selected?.playback_url, selected?.playback_type]);
+
   async function saveProgress(title: LicensedEntertainmentTitle, position: number, completed = false) {
     const safePosition = Number.isFinite(position) ? Math.max(0, Math.floor(position)) : 0;
     setProgress((current) => ({
@@ -189,7 +240,7 @@ export function FreeEntertainmentLibrary({
             {selected.playback_type === "video" ? (
               <video
                 key={selected.id}
-                src={selected.playback_url}
+                ref={videoRef}
                 poster={selected.poster_url ?? undefined}
                 controls
                 autoPlay
