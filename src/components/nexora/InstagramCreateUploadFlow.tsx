@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getCreateMediaFilterCss } from "@/lib/create-media-effects";\nimport { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
+import { getCreateMediaFilterCss } from "@/lib/create-media-effects";
+import { CollabInvitePicker } from "@/components/nexora/CollabInvitePicker";
 import { ArrowLeft, ChevronDown, ImagePlus, Layers, MapPin, Music2, Send, SlidersHorizontal, Users, X, Crop, ZoomIn, AudioLines, Type, Image as ImageIcon, Ratio, Clapperboard, Radio, Video } from "lucide-react";
 
 type Mode = "post" | "story" | "reel";
