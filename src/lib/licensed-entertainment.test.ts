@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "./licensed-entertainment";
+import { isHlsManifestUrl, isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "./licensed-entertainment";
 
 const validTitle: LicensedEntertainmentTitle = {
   id: "title-1",
@@ -48,5 +48,18 @@ describe("commercial entertainment playback gate", () => {
     expect(isPlayableCommercialTitle({ ...validTitle, playback_url: "http://media.example.com/film.mp4" })).toBe(false);
     expect(isPlayableCommercialTitle({ ...validTitle, provider_url: "not-a-url" })).toBe(false);
     expect(isPlayableCommercialTitle({ ...validTitle, license_url: "http://creativecommons.org/licenses/by/4.0/" })).toBe(false);
+  });
+});
+
+
+describe("HLS manifest detection", () => {
+  it("recognizes secure HLS manifests with query strings", () => {
+    expect(isHlsManifestUrl("https://cdn.example.com/master.m3u8?token=abc")).toBe(true);
+  });
+
+  it("does not classify MP4 files, insecure URLs, or unrelated paths as HLS", () => {
+    expect(isHlsManifestUrl("https://cdn.example.com/movie.mp4")).toBe(false);
+    expect(isHlsManifestUrl("http://cdn.example.com/master.m3u8")).toBe(false);
+    expect(isHlsManifestUrl("https://cdn.example.com/watch/master")).toBe(false);
   });
 });
