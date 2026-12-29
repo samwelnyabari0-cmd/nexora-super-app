@@ -1778,7 +1778,9 @@ function EditsMiniApp() {
       const captions = clips.filter((clip) => clip.track === "caption" && clip.text);
       for (const caption of captions) {
         const size = Math.round((caption.captionSize ?? 42) * canvas.width / 1080);
-        const anchor = getCaptionAnchor(caption);\n        const x = anchor.x * canvas.width;\n        const y = anchor.y * canvas.height;
+        const anchor = getCaptionAnchor(caption);
+        const x = anchor.x * canvas.width;
+        const y = anchor.y * canvas.height;
         ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "900 " + size + "px system-ui";
         if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(Math.max(0, x - (canvas.width - 70) / 2), y - size * 1.55, Math.min(canvas.width - 70, canvas.width * .88), size * 2.15); }
         ctx.fillStyle = caption.captionColor ?? "#ffffff"; ctx.shadowColor = "#000"; ctx.shadowBlur = 5;
@@ -2072,7 +2074,9 @@ function EditsMiniApp() {
             }
             if (caption?.text) {
               const size = caption.captionSize ?? 42;
-              const anchor = getCaptionAnchor(caption);\n              const x = anchor.x * canvas.width;\n              const y = anchor.y * canvas.height;
+              const anchor = getCaptionAnchor(caption);
+              const x = anchor.x * canvas.width;
+              const y = anchor.y * canvas.height;
               if (caption.captionBackground !== false) { ctx.fillStyle = "rgba(0,0,0,.68)"; ctx.fillRect(Math.max(0, x - (canvas.width - 70) / 2), y - size * 1.55, Math.min(canvas.width - 70, canvas.width * .88), size * 2.15); }
               ctx.fillStyle = caption.captionColor ?? "#ffffff";
               ctx.font = "900 " + size + "px system-ui";
