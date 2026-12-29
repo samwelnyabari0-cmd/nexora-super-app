@@ -66,3 +66,10 @@ export function isPlayableCommercialTitle(
       isHttpsUrl(value.rights_evidence_url),
   );
 }
+
+/** QA playback is intentionally available only on non-production Vercel preview hosts. */
+export function isWatchHlsQaPreviewHost(hostname: string): boolean {
+  const normalized = hostname.toLowerCase().replace(/\\.$/, "");
+  return normalized.endsWith(".vercel.app") &&
+    normalized !== "samwelnyabari0-cmd-nexora-super-app.vercel.app";
+}
