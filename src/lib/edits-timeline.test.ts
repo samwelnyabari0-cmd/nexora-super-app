@@ -77,7 +77,8 @@ describe("caption anchors", () => {
   });
 
   it("converts pointer movement to normalized stage coordinates without jumping", () => {
-    expect(getCaptionAnchorFromPointer(160, 130, { left: 100, top: 50, width: 200, height: 160 }, { x: 0.1, y: 0.1 }))
-      .toEqual({ x: 0.2, y: 0.4 });
+    const anchor = getCaptionAnchorFromPointer(160, 130, { left: 100, top: 50, width: 200, height: 160 }, { x: 0.1, y: 0.1 });
+    expect(anchor.x).toBeCloseTo(0.2);
+    expect(anchor.y).toBeCloseTo(0.4);
   });
 });
