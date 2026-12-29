@@ -13,6 +13,7 @@ function renderFlow() {
   const onProductTagsChange = vi.fn();
   function Harness() {
     const [mode, setMode] = useState<"post" | "story" | "reel">("post");
+    const [productTags, setProductTags] = useState<Array<{ name: string; price: string; currency: "KES" | "USD"; url: string }>>([]);
     return (
       <InstagramCreateUploadFlow
         media="blob:media"
@@ -38,8 +39,8 @@ function renderFlow() {
         onBoostAfterPublishChange={onBoostAfterPublishChange}
         partnershipLabelEnabled={false}
         onPartnershipLabelChange={onPartnershipLabelChange}
-        productTags={[]}
-        onProductTagsChange={onProductTagsChange}
+        productTags={productTags}
+        onProductTagsChange={(products) => { onProductTagsChange(products); setProductTags(products); }}
         channels={[{ id: "channel-1", name: "Samwel Updates" }]}
         selectedChannelId=""
         onChannelChange={onChannelChange}
