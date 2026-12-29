@@ -144,12 +144,15 @@ function Create() {
     void (async () => {
       const { data: memberships, error: membershipError } = await (supabase as any).from("channel_members").select("channel_id,role").eq("user_id", user.id);
       if (membershipError || !active) return;
-      const writableIds = (memberships ?? []).filter((item: any) => item.role === "owner" || item.role === "moderator").map((item: any) => item.channel_id);
-      if (!writableIds.length) { setAvailableChannels([]); setSelectedChannelId(""); return; }
-      const { data: channels, error: channelError } = await (supabase as any).from("channels").select("id,name,allow_member_replies").in("id", writableIds).order("name");
+      const membershipRows = (memberships ?? []) as { channel_id: string; role: string }[];
+      const memberIds = membershipRows.map((item) => item.channel_id);
+      if (!memberIds.length) { setAvailableChannels([]); setSelectedChannelId(""); return; }
+      const { data: channels, error: channelError } = await (supabase as any).from("channels").select("id,name,allow_member_replies").in("id", memberIds).order("name");
       if (!active) return;
       if (channelError) { console.warn("Broadcast channels could not be loaded for post tagging:", channelError); return; }
-      const rows = (channels ?? []) as { id: string; name: string; allow_member_replies: boolean }[];
+      const roleByChannel = new Map(membershipRows.map((item) => [item.channel_id, item.role]));
+      const rows = ((channels ?? []) as { id: string; name: string; allow_member_replies: boolean }[])
+        .filter((item) => roleByChannel.get(item.id) === "owner" || roleByChannel.get(item.id) === "moderator" || item.allow_member_replies);
       setAvailableChannels(rows);
       setSelectedChannelId((current) => rows.some((row) => row.id === current) ? current : "");
     })();
