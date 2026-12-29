@@ -52,6 +52,7 @@ describe("Calls Hub route", () => {
     expect(screen.getByRole("button", { name: /Video Call/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Group Room/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Mic\/Cam Test/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Test Incoming/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Test Incoming/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Group Room \(Jitsi\)/i })).toBeInTheDocument();
   });
 });
