@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
 import { isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "@/lib/licensed-entertainment";
+import { shouldSaveWatchProgress } from "@/lib/watch-progress";
 
 type LibraryFilter = "All" | "Movies" | "Episodes";
 type WatchProgress = { position_seconds: number; completed: boolean };
@@ -53,7 +54,7 @@ export function FreeEntertainmentLibrary({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [playerError, setPlayerError] = useState("");
-  const lastSavedAt = useRef(0);
+  const lastSavedAt = useRef<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
@@ -205,8 +206,8 @@ export function FreeEntertainmentLibrary({
                 }}
                 onTimeUpdate={(event) => {
                   const video = event.currentTarget;
-                  if (!user?.id || video.currentTime - lastSavedAt.current < 10) return;
-                  lastSavedAt.current = video.currentTime;
+                  if (!user?.id || !shouldSaveWatchProgress(lastSavedAt.current, selected.id, video.currentTime)) return;
+                  lastSavedAt.current[selected.id] = video.currentTime;
                   void saveProgress(selected, video.currentTime);
                 }}
                 onEnded={(event) => void saveProgress(selected, event.currentTarget.duration || 0, true)}
