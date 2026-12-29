@@ -658,6 +658,12 @@ function Create() {
       onLive={() => void nav({ to: "/live" })}
       error={error}
       note={note}
+      userId={user?.id}
+      selectedCollaboratorIds={selectedCollaboratorIds}
+      onCollaboratorsChange={(ids) => setSelectedCollaboratorIds(ids.slice(0, userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY))}
+      maxCollaborators={userPlan === "free" ? 1 : userPlan === "pro" ? 5 : Number.POSITIVE_INFINITY}
+      audience={audience}
+      onAudienceChange={(nextAudience) => { setAudience(nextAudience); if (nextAudience === "private") setSelectedCollaboratorIds([]); }}
     />
       <div className={CREATOR_STUDIO_ACTION_HOST_CLASS}>
     <div className="hidden">
