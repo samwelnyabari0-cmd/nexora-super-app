@@ -6,7 +6,7 @@ ALTER TABLE public.user_media_posts
 ALTER TABLE public.user_media_posts
   DROP CONSTRAINT IF EXISTS user_media_posts_product_tags_valid,
   ADD CONSTRAINT user_media_posts_product_tags_valid
-    CHECK (jsonb_typeof(product_tags) = 'array' AND jsonb_array_length(product_tags) <= 10);
+    CHECK (CASE WHEN jsonb_typeof(product_tags) = 'array' THEN jsonb_array_length(product_tags) <= 10 ELSE false END);
 
 CREATE INDEX IF NOT EXISTS user_media_posts_channel_created_idx
   ON public.user_media_posts (channel_id, created_at DESC)
