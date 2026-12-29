@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState, getChronoEffectLayerFilter, getChronoEffectLayerMask, getChronoOverlayShapeClipPath, getChronoPreviewEffectLayers } from "./chrono-render";
+import { getChronoAudioGain, getChronoClipFilter, getChronoClipRenderState, getChronoEffectLayerFilter, getChronoEffectLayerMask, getChronoOverlayShapeClipPath, getChronoPreviewEffectLayers, getChronoMaskPolygonPoints } from "./chrono-render";
 
 function clip() {
   return {
@@ -232,5 +232,20 @@ describe("advanced Chrono effects", () => {
       const encodedSvg = maskImage?.split("data:image/svg+xml,")[1]?.split('"')[0] ?? "";
       expect(decodeURIComponent(encodedSvg)).toContain('<polygon points="' + svgPoints + '"/>');
     }
+  });
+});
+
+
+describe("shared Chrono mask geometry", () => {
+  it("returns canonical normalized vertices for polygon masks", () => {
+    expect(getChronoMaskPolygonPoints("diamond")).toEqual([[0.5, 0.02], [0.98, 0.5], [0.5, 0.98], [0.02, 0.5]]);
+    expect(getChronoMaskPolygonPoints("triangle")).toEqual([[0.5, 0.02], [0.98, 0.98], [0.02, 0.98]]);
+    expect(getChronoMaskPolygonPoints("hexagon")).toHaveLength(6);
+    expect(getChronoMaskPolygonPoints("pentagon")).toHaveLength(5);
+    expect(getChronoMaskPolygonPoints("star")).toHaveLength(10);
+    expect(getChronoMaskPolygonPoints("heart")).toHaveLength(12);
+    expect(getChronoMaskPolygonPoints("circle")).toBeUndefined();
+    expect(getChronoMaskPolygonPoints("rounded")).toBeUndefined();
+    expect(getChronoMaskPolygonPoints("rectangle")).toBeUndefined();
   });
 });
