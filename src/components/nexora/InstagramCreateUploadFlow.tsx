@@ -87,7 +87,7 @@ export function InstagramCreateUploadFlow({
   };
 
   return (
-    <main data-testid="nexora-instagram-create-flow" className="relative mx-auto flex min-h-[calc(100dvh-4rem)] w-full max-w-[560px] flex-col overflow-hidden border-x border-white/10 bg-black text-white">
+    <main data-testid="nexora-instagram-create-flow" className="relative mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-[560px] flex-col overflow-hidden border-x border-white/10 bg-black text-white">
       <header className="z-10 flex h-[50px] shrink-0 items-center justify-between border-b border-white/10 bg-black px-3.5">
         {step === "picker" ? (
           <button type="button" onClick={onBack} aria-label="Close create" className="grid h-9 w-8 place-items-center text-lg"><X size={19}/></button>
