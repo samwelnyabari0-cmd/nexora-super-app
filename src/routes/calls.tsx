@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CallInvite } from "@/components/nexora/CallSession";
-import { Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, Clock3, ContactRound, Link2, RotateCw } from "lucide-react";
+import { ArrowLeft, Phone, PhoneOff, Video, Copy, Search, ShieldCheck, BellRing, Users, Mic, Clock3, ContactRound, Link2, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
@@ -52,37 +52,31 @@ export function CallsPage() {
   }
 
   return (
-    <div className="mx-auto min-h-[calc(100dvh-7rem)] w-full max-w-[430px] space-y-4 overflow-x-hidden bg-[#080711] px-3 pb-24 pt-3 text-white sm:px-4">
-      <section className="relative isolate overflow-hidden rounded-[1.75rem] border border-violet-300/20 bg-[#111020] px-4 py-5 shadow-[0_24px_70px_rgba(0,0,0,.42)]">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-violet-600/25 blur-3xl" />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/4 h-56 w-56 rounded-full bg-cyan-500/15 blur-3xl" />
-        <div className="relative z-10">
-          <p className="text-[10px] font-bold tracking-[.24em] text-cyan-200">NEXORA COMMUNICATIONS</p>
-          <h1 className="mt-1 text-[28px] font-black tracking-tight text-white">NEXORA <span className="bg-gradient-to-r from-violet-300 to-cyan-200 bg-clip-text text-transparent">Calls</span></h1>
-          <p className="mt-1 text-xs text-slate-300">Private voice &amp; video · One tap away</p>
-          <div className="mt-4 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-400/15 px-4 py-2.5 text-xs font-bold text-emerald-100"><Phone className="h-4 w-4" /> Voice Call</button>
-            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-sky-300/25 bg-sky-400/15 px-4 py-2.5 text-xs font-bold text-sky-100"><Video className="h-4 w-4" /> Video Call</button>
-            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "rooms" }))} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-violet-300/25 bg-violet-400/15 px-4 py-2.5 text-xs font-bold text-violet-100"><Users className="h-4 w-4" /> Group Room</button>
-            <button type="button" onClick={() => document.getElementById("call-device-test")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="inline-flex shrink-0 items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-400/15 px-4 py-2.5 text-xs font-bold text-cyan-100"><Mic className="h-4 w-4" /> Mic/Cam Test</button>
-          </div>
+    <div className="min-h-full w-full overflow-x-hidden bg-[#040406] text-white">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0b0816]/95 px-3.5 py-3 backdrop-blur-xl">
+        <Link to="/hub" className="inline-flex min-w-0 max-w-[152px] items-center gap-1.5 truncate text-sm font-bold text-white"><ArrowLeft className="h-4 w-4 shrink-0" /><span className="truncate">Tools &amp; Services</span></Link>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2.5 text-xs font-bold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-current" />Online</span>
+          <span className="inline-flex h-[30px] items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-500/20 px-2.5 text-xs font-bold text-rose-200"><span className="h-1.5 w-1.5 rounded-full bg-current" />LIVE</span>
         </div>
-      </section>
-
-      {user ? (
-        <SignedInCalls userId={user.id} inviteCode={invite} />
-      ) : (
-        <Panel className="mb-4">
-          <p className="text-sm">Sign in to call your contacts. Calls only work between accounts that have accepted each other.</p>
-          <Button asChild className="mt-3"><Link to="/auth">Sign in to make calls</Link></Button>
-        </Panel>
-      )}
-
-      <section className="rounded-2xl border border-cyan-400/30 bg-[#101625] p-4">
-        <p className="font-semibold">Free</p>
-        <p className="mt-2 text-xs text-slate-400">Direct audio calls, video calls, contacts and group rooms.</p>
-        <p className="mt-3 text-[11px] font-semibold text-emerald-300">Calling included</p>
-      </section>
+        <Link to="/notifications" aria-label="Notifications" className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-xl text-white hover:bg-white/5"><BellRing className="h-[18px] w-[18px]" /></Link>
+      </header>
+      <div className="mx-auto w-full max-w-[520px] space-y-3.5 px-3.5 pb-6 pt-4">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0"><h1 className="text-[22px] font-extrabold leading-tight tracking-tight">NEXORA Calls</h1><p className="mt-1 text-[13px] text-[#a6a3c4]">Private voice &amp; video · One tap away</p></div>
+          <button type="button" onClick={() => toast.info("To test incoming calls, ask an accepted NEXORA contact to call you.")} className="h-9 shrink-0 rounded-xl border border-violet-300/35 bg-[#271e44]/90 px-3.5 text-xs font-bold text-violet-50">Test Incoming</button>
+        </div>
+        <div className="-mx-3.5 flex items-center gap-2.5 overflow-x-auto overflow-y-hidden px-3.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-emerald-300/50 bg-emerald-500/10 px-[18px] text-sm font-bold text-emerald-200"><Phone className="h-4 w-4" />Voice Call</button>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "contacts" }))} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-teal-300/45 bg-cyan-700/20 px-[18px] text-sm font-bold text-teal-200"><Video className="h-4 w-4" />Video Call</button>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("nexora:calls-tab", { detail: "rooms" }))} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-violet-400/70 bg-purple-900/35 px-[18px] text-sm font-bold text-violet-100"><Users className="h-4 w-4" />Group Room (Jitsi)</button>
+          <button type="button" onClick={() => document.getElementById("call-device-test")?.scrollIntoView({ behavior: "smooth", block: "center" })} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-violet-300/25 bg-[#1e1834]/90 px-[18px] text-sm font-bold text-violet-100"><Mic className="h-4 w-4" />Mic/Cam Test</button>
+        </div>
+        {user ? <SignedInCalls userId={user.id} inviteCode={invite} /> : (
+          <Panel className="mb-4 border border-violet-300/20 bg-[#120d22] p-4"><p className="text-sm text-slate-200">Sign in to call your contacts. Calls only work between accounts that have accepted each other.</p><Button asChild className="mt-3"><Link to="/auth">Sign in to make calls</Link></Button></Panel>
+        )}
+        <section className="rounded-2xl border border-cyan-400/30 bg-[#120d22] p-4"><p className="font-semibold">Free</p><p className="mt-2 text-xs text-[#a6a3c4]">Direct audio calls, video calls, contacts and group rooms.</p><p className="mt-3 text-[11px] font-semibold text-emerald-300">Calling included</p></section>
+      </div>
     </div>
   );
 }
