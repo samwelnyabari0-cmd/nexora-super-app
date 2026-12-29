@@ -220,6 +220,8 @@ export function syncNexoraOfflineActions(ownerId: string) {
     "post.unlike": applyOfflineSocialAction,
     "post.bookmark": applyOfflineSocialAction,
     "post.unbookmark": applyOfflineSocialAction,
+    "post.repost": applyOfflineSocialAction,
+    "post.unrepost": applyOfflineSocialAction,
     "post.comment": applyOfflineSocialAction,
     "post.create": applyOfflineSocialAction,
     "draft.upsert": applyOfflineSocialAction,
