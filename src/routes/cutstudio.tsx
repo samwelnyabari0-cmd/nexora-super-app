@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useSession } from "../lib/session";
+import { saveLocalChronoAsset, saveLocalChronoProject } from "../lib/chrono-project-store";
+import { createCutStudioChronoProject } from "../lib/cutstudio-chrono-bridge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, Download, Film, Pause, Play, Scissors, Gauge, Captions,
@@ -53,6 +56,7 @@ const STUDIO_TOOLS = [
   { Icon: ImagePlus, name: "Generate media", tab: "ai" }, { Icon: Film, name: "Pro editor", tab: "editor" },
 ];
 function CutStudioHome() {
+  const { user } = useSession();
   const [tab, setTab] = useState<StudioTab>("edit");
   const [editorOpen, setEditorOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -265,16 +269,17 @@ function CutStudioHome() {
         </div>
       </div>}
       {templateComposerOpen && activeTemplate && <CutStudioTemplateComposer template={activeTemplate} files={templateFiles} onPickSlot={pickTemplateSlot} onExit={() => setTemplateComposerOpen(false)} />}
-      {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed} initialEffect={launchEffect}/></div>}
+      {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed} initialEffect={launchEffect} ownerId={user?.id ?? null}/></div>}
     </>
   );
 }
 
-function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }: { onExit: () => void; initialFile?: File | null; initialEffect?: Effect }) {
+function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none", ownerId = null }: { onExit: () => void; initialFile?: File | null; initialEffect?: Effect; ownerId?: string | null }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const sourceFileRef = useRef<File | null>(null);
   const exportTimerRef = useRef<number | null>(null);
   const [fileName, setFileName] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -415,6 +420,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
+    sourceFileRef.current = file;
     setFileName(file.name);
     setTimelineClips([]);setActiveClipId(null);activeTimelineIndexRef.current=0;
     setLoaded(false);
@@ -430,6 +436,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
+    sourceFileRef.current = file;
     setFileName(file.name); setLoaded(false); setIsPhoto(true); setTimelineClips([]);setActiveClipId(null); setCaptionStart(0); setCaptionEnd(0);
     videoRef.current?.pause(); setPlaying(false);
     const image = new Image();
@@ -588,6 +595,28 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     }
   };
 
+  const openMultiTrackEditor = async () => {
+    const sourceFile = sourceFileRef.current;
+    if (!sourceFile || !loaded) { toast.error("Import media before opening the multi-track editor."); return; }
+    if (!ownerId) { toast.error("Sign in to save and continue this project in the multi-track editor."); return; }
+    const createId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+    const projectId = "motion-" + createId();
+    const assetId = "motion-media-" + createId();
+    try {
+      await saveLocalChronoAsset(ownerId, assetId, sourceFile);
+      const project = createCutStudioChronoProject({
+        id: projectId, ownerId, title: fileName || "Motion Studio project", assetId,
+        mediaType: isPhoto ? "image" : "video", sourceDuration: duration,
+        timelineClips, caption, captionStart, captionEnd, ratio,
+      });
+      await saveLocalChronoProject(project);
+      window.localStorage.setItem("nexora-chrono-active:" + ownerId, project.id);
+      window.location.assign("/chrono?project=" + encodeURIComponent(project.id));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save this project for multi-track editing.");
+    }
+  };
+
   const tools: Array<{ id: Tool; label: string; Icon: typeof Scissors }> = [
     { id: "trim", label: "Trim", Icon: Scissors }, { id: "speed", label: "Speed", Icon: Gauge },
     { id: "captions", label: "Captions", Icon: Captions }, { id: "effects", label: "Effects", Icon: Sparkles },
@@ -624,6 +653,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <label className="cursor-pointer rounded-lg border border-white/10 bg-white/[.06] px-2.5 py-1.5 text-[10px] font-bold">+ Media<input className="hidden" type="file" accept="video/*,image/*" onChange={(e) => { importMedia(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label>
+          <button type="button" disabled={!loaded || exporting} onClick={() => void openMultiTrackEditor()} className="rounded-lg border border-violet-300/30 bg-violet-300/10 px-2.5 py-1.5 text-[10px] font-black text-violet-100 disabled:opacity-40">Multi-track ↗</button>
           <button type="button" disabled={!loaded || exporting} onClick={() => void exportVideo()} className="inline-flex items-center gap-1 rounded-lg bg-cyan-300 px-3 py-1.5 text-[10px] font-black text-black disabled:opacity-40"><Download size={13}/>{exporting ? "Exporting" : "Export"}</button>
         </div>
       </header>
