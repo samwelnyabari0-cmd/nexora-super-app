@@ -87,6 +87,7 @@ export const initSubscriptionPayment = createServerFn({ method: "POST" })
           amount: amountKobo,
           currency: "KES",
           reference,
+          bearer: "account",
           callback_url: `${origin}/subscriptions?paystack=return`,
           metadata: {
             user_id: context.userId,
@@ -129,6 +130,7 @@ export const initTopUp = createServerFn({ method: "POST" })
           amount: Math.round(data.amount * 100),
           currency: "KES",
           reference,
+          bearer: "account",
           callback_url: `${origin}/wallet?paystack=return`,
           metadata: { user_id: context.userId, app: "nexora" },
         }),
@@ -283,6 +285,7 @@ export const initCreatorPayment = createServerFn({ method: "POST" })
     try {
       const body = await paystack("/transaction/initialize", { method: "POST", body: JSON.stringify({
         email, amount: Math.round(data.amount * 100), currency: "KES", reference,
+        bearer: "account",
         callback_url: `${origin}/profile?payment=return`,
         metadata: { user_id: context.userId, creator_id: data.creatorId, kind: data.kind, tier: data.tier, app: "nexora" },
       }) });
@@ -757,6 +760,7 @@ export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
         method: "POST",
         body: JSON.stringify({
           email, amount: Math.round(amount * 100), currency: "KES", reference,
+          bearer: "account",
           callback_url: `${origin}/promote-content?boost=return&campaign_id=${campaignId}`,
           metadata: { user_id: context.userId, campaign_id: campaignId, kind: "boosted_campaign", app: "nexora", expected_amount_kes: amount },
         }),
