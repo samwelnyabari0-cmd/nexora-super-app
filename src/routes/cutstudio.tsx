@@ -298,7 +298,6 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
   const [advancedOpen,setAdvancedOpen]=useState(false);
   const [advancedAdjust,setAdvancedAdjust]=useState({brightness:100,contrast:100,saturation:100,sharpen:0,temperature:0,hue:0,fade:0,vignette:0,grain:0});
   const [advancedRotation,setAdvancedRotation]=useState(0);
-  const [clipCopies,setClipCopies]=useState(1);
   const [layerOn,setLayerOn]=useState(false);
   const [timelineClips,setTimelineClips]=useState<CutStudioTimelineClip[]>([]);
   const [activeClipId,setActiveClipId]=useState<string | null>(null);
@@ -502,7 +501,9 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     let stopRequested = false;
     let exportStalled = false;
     let endCheckFrame = 0;
-    const durationMs = Math.max(0, ((trimEnd - trimStart) / Math.max(.25, speed)) * 1000);
+    const exportClips=timelineClips.length?timelineClips:[{id:"source",sourceStart:trimStart,sourceEnd:trimEnd}];
+    const durationMs = Math.max(0, exportClips.reduce((total,clip)=>total+Math.max(0,clip.sourceEnd-clip.sourceStart),0) / Math.max(.25, speed) * 1000);
+    activeTimelineIndexRef.current=0;
     const stopTimer = () => {
       if (exportTimerRef.current) window.clearTimeout(exportTimerRef.current);
       exportTimerRef.current = null;
@@ -518,7 +519,12 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
       if (recorder && recorder.state !== "inactive") recorder.stop();
     };
     const checkEnd = () => {
-      if (video.currentTime >= trimEnd - .025) { finish(); return; }
+      const current=exportClips[activeTimelineIndexRef.current];
+      if(current && video.currentTime >= current.sourceEnd - .025){
+        const nextIndex=activeTimelineIndexRef.current+1;const next=exportClips[nextIndex];
+        if(next){activeTimelineIndexRef.current=nextIndex;video.currentTime=next.sourceStart;return;}
+        finish();return;
+      }
       endCheckFrame = requestAnimationFrame(checkEnd);
     };
     try {
@@ -548,11 +554,11 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
         toast.success("Export file prepared");
       };
       video.pause();
-      video.currentTime = trimStart;
+      video.currentTime = exportClips[0]?.sourceStart ?? trimStart;
       video.playbackRate = speed;
       video.muted = muted;
       await new Promise<void>((resolve, reject) => {
-        if (Math.abs(video.currentTime - trimStart) < .03 && video.readyState >= 2) { resolve(); return; }
+        if (Math.abs(video.currentTime - (exportClips[0]?.sourceStart ?? trimStart)) < .03 && video.readyState >= 2) { resolve(); return; }
         const onSeeked = () => { cleanup(); resolve(); };
         const onError = () => { cleanup(); reject(new Error("The source video could not seek to the export start.")); };
         const timeout = window.setTimeout(() => { cleanup(); reject(new Error("The source video took too long to prepare for export.")); }, 10000);
@@ -566,7 +572,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
       video.addEventListener("timeupdate", checkEnd);
       endCheckFrame = requestAnimationFrame(checkEnd);
       exportTimerRef.current = window.setTimeout(() => {
-        if (video.currentTime < trimEnd - .1) exportStalled = true;
+        if (video.currentTime < (exportClips[exportClips.length-1]?.sourceEnd ?? trimEnd) - .1) exportStalled = true;
         finish();
       }, Math.max(15000, durationMs * 2 + 10000));
     } catch (error) {
@@ -650,7 +656,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
           <div className="relative h-7 overflow-hidden rounded-md border border-orange-300/20 bg-[#1a1718]">
             {caption ? <div className="absolute inset-y-0 truncate rounded border border-orange-300 bg-orange-900/60 px-2 text-[9px] font-bold leading-6" style={{ left: duration ? captionStart / duration * 100 + "%" : 0, width: duration ? Math.max(4, (captionEnd-captionStart) / duration * 100) + "%" : "100%" }}>{caption}</div> : <span className="px-2 text-[9px] leading-7 text-slate-500">Caption / overlay track</span>}
           </div>
-          <input aria-label="Timeline playhead" disabled={!loaded || isPhoto} type="range" min={0} max={Math.max(duration, .1)} step={.05} value={Math.min(playhead, duration || 0)} onChange={(e) => { const t = Number(e.target.value); if (videoRef.current) videoRef.current.currentTime = t; setPlayhead(t); }} className="w-full accent-cyan-300 disabled:opacity-30"/>
+          <input aria-label="Timeline playhead" disabled={!loaded || isPhoto} type="range" min={0} max={Math.max(duration, .1)} step={.05} value={Math.min(playhead, duration || 0)} onChange={(e) => { const t = Number(e.target.value); if (videoRef.current) videoRef.current.currentTime = t; setPlayhead(t); const index=timelineClips.findIndex((clip)=>t>=clip.sourceStart&&t<clip.sourceEnd); if(index>=0){activeTimelineIndexRef.current=index;setActiveClipId(timelineClips[index].id);} }} className="w-full accent-cyan-300 disabled:opacity-30"/>
           <div className="pointer-events-none absolute top-0 h-[68px] w-px bg-white/80" style={{ left: timePct + "%" }}/>
         </div>
       </section>
