@@ -18,7 +18,7 @@ describe("merchant storefront checkout fees", () => {
 
   it("rejects merchant fees outside the storefront policy range", () => {
     expect(() => calculateMerchantCheckoutFee(1000, 4)).toThrow("between 5% and 7%");
-    expect(() => calculateMerchantCheckoutFee(1000, 8)).toThrow("between 2% and 5%");
+    expect(() => calculateMerchantCheckoutFee(1000, 8)).toThrow("between 5% and 7%");
   });
 
   it("rejects invalid checkout amounts", () => {
