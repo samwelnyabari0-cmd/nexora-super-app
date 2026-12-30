@@ -181,7 +181,7 @@ function CutStudioHome() {
   };
   return (
     <>
-      <main data-testid="nexora-cutstudio-home" className="relative mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:border-x sm:border-white/10">
+      <main data-testid="nexora-cutstudio-home" className="relative mx-auto flex h-[100dvh] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:border-x sm:border-white/10">
         <header className="z-30 flex h-10 shrink-0 items-center justify-between border-b border-white/10 bg-[#10121b]/95 px-3 backdrop-blur-xl">
           <div className="flex min-w-0 items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg border border-cyan-200/20 bg-cyan-200/10 text-cyan-200"><Film size={15}/></span><div className="leading-tight"><b className="block text-[11px] font-black tracking-wide">NEXORA MOTION STUDIO</b><span className="block text-[8px] tracking-[.16em] text-slate-500">CREATE WITHOUT LIMITS</span></div></div>
           <button type="button" onClick={() => setTab("templates")} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[.05] text-slate-300" aria-label="Search templates"><Search size={16}/></button>
@@ -227,7 +227,7 @@ function CutStudioHome() {
             {["Creator events","Purchased assets","Likes & favorites","View history","Help center","Studio preferences"].map((name) => <button key={name} type="button" onClick={() => toast.info(name + " will open from your NEXORA account.")} className="flex w-full items-center justify-between border-b border-white/[.07] py-4 text-left text-xs font-semibold text-slate-200"><span>{name}</span><ChevronRight size={15} className="text-slate-500"/></button>)}
           </section>}
         </div>
-        <nav aria-label="Motion Studio sections" className="fixed inset-x-0 bottom-16 z-50 mx-auto grid h-[54px] w-full max-w-6xl grid-cols-5 border-t border-white/10 bg-[#0e1018]/[.98] px-1 shadow-[0_-10px_24px_rgba(0,0,0,.3)] backdrop-blur-xl">
+        <nav aria-label="Motion Studio sections" className="fixed inset-x-0 bottom-0 z-50 mx-auto grid h-[54px] w-full max-w-6xl grid-cols-5 border-t border-white/10 bg-[#0e1018]/[.98] px-1 shadow-[0_-10px_24px_rgba(0,0,0,.3)] backdrop-blur-xl">
           {navItems.map(({id,label,Icon}) => <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={"flex flex-col items-center justify-center gap-0.5 text-[8px] font-bold " + (tab === id ? "text-cyan-200" : "text-slate-500")}><Icon size={18}/>{label}</button>)}
         </nav>
       </main>
