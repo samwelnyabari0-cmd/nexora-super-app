@@ -10,7 +10,8 @@ type Listing = {
   inventory_quantity: number; image_url: string | null; image_path: string | null; variants: string[];
 };
 const imageFor = (item: Listing) => item.image_url || (item.image_path ? supabase.storage.from("merchant-products").getPublicUrl(item.image_path).data.publicUrl : null);
-const kes = (amount: number) => "KES " + Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });\ntype CartLine = { item: Listing; quantity: number; variant: string };
+const kes = (amount: number) => "KES " + Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+type CartLine = { item: Listing; quantity: number; variant: string };
 
 export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [items, setItems] = useState<Listing[]>([]);
@@ -21,7 +22,8 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [quantity, setQuantity] = useState(1);
   const [variant, setVariant] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
-  const [checkoutError, setCheckoutError] = useState("");\n  const [cart, setCart] = useState<CartLine[]>([]);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [cart, setCart] = useState<CartLine[]>([]);
 
   useEffect(() => {
     let live = true;
