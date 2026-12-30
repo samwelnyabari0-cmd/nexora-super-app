@@ -113,9 +113,7 @@ function HubPage() {
     ] },
     { title: "Workspace", subtitle: "Intelligence, learning, money and account controls", items: [
       { label: "Nexora AI", description: "AI assistant and creative tools", to: "/ai", Icon: BrainCircuit, tone: "from-violet-500/25 to-fuchsia-500/10" },
-      { label: "Wallet", description: "Payments, balance and payouts", to: "/wallet", Icon: Wallet, tone: "from-amber-500/25 to-yellow-500/10" },
       { label: "Academy Hub", description: "Learn, practise and grow", to: "/learn", Icon: GraduationCap, tone: "from-blue-500/25 to-indigo-500/10" },
-      { label: "Creator Dashboard", description: "Performance and publishing tools", to: "/dashboard", Icon: BarChart3, tone: "from-cyan-500/25 to-blue-500/10" },
       { label: "Saved", description: "Your saved posts and collections", to: "/saved", Icon: Bookmark, tone: "from-pink-500/25 to-purple-500/10" },
       { label: "Platform", description: "Services and device controls", to: "/platform", Icon: Server, tone: "from-slate-400/20 to-slate-500/10" },
       { label: "Settings", description: "Privacy and app preferences", to: "/settings", Icon: Settings, tone: "from-slate-400/20 to-violet-500/10" },
@@ -133,8 +131,8 @@ function HubPage() {
     (activeCategory === "All" ||
       (activeCategory === "Create & Discover" && ["/create", "/editor", "/reels", "/videos", "/watch", "/explore", "/live"].includes(item.to)) ||
       (activeCategory === "Connect" && ["/messages", "/calls", "/clubs", "/maps"].includes(item.to)) ||
-      (activeCategory === "Earn & Commerce" && ["/explore", "/creator-marketplace", "/subscriptions", "/promote-content", "/wallet", "/dashboard"].includes(item.to)) ||
-      (activeCategory === "Workspace" && ["/ai", "/wallet", "/learn", "/dashboard", "/saved", "/platform", "/settings", "/notifications", "/help"].includes(item.to)))
+      (activeCategory === "Earn & Commerce" && ["Creator gifts", "Creator marketplace", "Membership plans", "Promotions & sponsored pins", "Wallet & payouts", "Creator command center"].includes(item.label)) ||
+      (activeCategory === "Workspace" && ["/ai", "/learn", "/saved", "/platform", "/settings", "/notifications", "/help"].includes(item.to)))
   );
   const filteredModules = visible.filter((id) => !query || `${moduleBranding[id].name} ${moduleBranding[id].feature} ${moduleBranding[id].description}`.toLowerCase().includes(query));
   const showSandbox = activeCategory === "All" || activeCategory === "Sandbox";
@@ -144,7 +142,7 @@ function HubPage() {
     { label: "Create & Discover", count: 7 },
     { label: "Connect", count: 4 },
     { label: "Earn & Commerce", count: 6 },
-    { label: "Workspace", count: 9 },
+    { label: "Workspace", count: 7 },
     { label: "Mini-Apps (8)", count: visible.length },
     { label: "Sandbox", count: 1 },
   ];
@@ -195,7 +193,7 @@ function HubPage() {
               <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400">Nexora services</span>
             </div>
             {filteredServices.length > 0 && <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-              {filteredServices.map(({ label, description, to, Icon, tone }) => <Link key={to} to={to as never} className="group relative flex min-h-[126px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-[#17182b] to-[#101321] p-3 shadow-[0_8px_24px_rgba(0,0,0,.16)] transition duration-200 hover:-translate-y-0.5 hover:border-violet-300/35 hover:shadow-[0_12px_32px_rgba(91,65,180,.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:p-4">
+              {filteredServices.map(({ label, description, to, Icon, tone }) => <Link key={label} to={to as never} className="group relative flex min-h-[126px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.09] bg-gradient-to-br from-[#17182b] to-[#101321] p-3 shadow-[0_8px_24px_rgba(0,0,0,.16)] transition duration-200 hover:-translate-y-0.5 hover:border-violet-300/35 hover:shadow-[0_12px_32px_rgba(91,65,180,.16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:p-4">
                 <div aria-hidden="true" className={"pointer-events-none absolute -right-7 -top-7 h-24 w-24 rounded-full bg-gradient-to-br " + tone + " opacity-80 blur-2xl transition group-hover:opacity-100"} />
                 <div className="relative flex items-start justify-between"><span className={"grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-gradient-to-br " + tone + " text-white"}><Icon className="h-5 w-5" /></span><ArrowUpRight className="h-3.5 w-3.5 text-slate-600 transition group-hover:text-cyan-200" /></div>
                 <div className="relative mt-3 min-w-0"><h3 className="truncate text-xs font-extrabold text-white sm:text-sm">{label}</h3><p className="mt-1 line-clamp-2 text-[9px] leading-relaxed text-slate-400 sm:text-[10px]">{description}</p></div>
