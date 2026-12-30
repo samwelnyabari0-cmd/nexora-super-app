@@ -36,7 +36,30 @@ describe("account upload tier resolution", () => {
     expect(accountTierFromUser({ app_metadata: {} }, "personal")).toBe("personal");
   });
 
-  it("preserves paid tier precedence over the free profile role", () => {
-    expect(accountTierFromUser({ app_metadata: { account_tier: "creator" } }, "personal")).toBe("creator");
+  it("preserves an unexpired paid tier over the free profile role", () => {
+    expect(accountTierFromUser({
+      app_metadata: {
+        account_tier: "creator_pro",
+        subscription_expires_at: "2099-01-01T00:00:00Z",
+      },
+    }, "personal")).toBe("creator_pro");
+  });
+
+  it("falls back to the free Creator allowance when a paid Creator plan expires", () => {
+    expect(accountTierFromUser({
+      app_metadata: {
+        account_tier: "creator_pro",
+        subscription_expires_at: "2000-01-01T00:00:00Z",
+      },
+    }, "creator")).toBe("creator");
+  });
+
+  it("falls back to the free Personal allowance when a paid Studio plan expires", () => {
+    expect(accountTierFromUser({
+      app_metadata: {
+        account_tier: "studio_vip",
+        subscription_expires_at: "2000-01-01T00:00:00Z",
+      },
+    }, "personal")).toBe("personal");
   });
 });
