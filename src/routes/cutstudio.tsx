@@ -127,13 +127,13 @@ function CutStudioHome() {
   useEffect(() => () => pickerUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const [showAllTools, setShowAllTools] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [projects, setProjects] = useState<StudioProject[]>([]);
+  const [projects, setProjects] = useState<StudioProject[]>(() => { try { const saved = JSON.parse(localStorage.getItem("nexora_motion_studio_projects_v1") || "[]"); return Array.isArray(saved) ? saved : []; } catch { return []; } });
   const [libraryTab, setLibraryTab] = useState("Projects");
   const openEditor = (effect: Effect = "none") => { setLaunchEffect(effect); setEditorOpen(true); };
   const saveConcept = () => {
     const value = prompt.trim();
     if (!value) { toast.error("Describe your video concept first."); return; }
-    setProjects((items) => [{ name: value.slice(0, 42), type: "AI concept draft", date: "Just now" }, ...items]);
+    setProjects((items) => { const next = [{ name: value.slice(0, 42), type: "Creative concept", date: "Just now" }, ...items].slice(0, 40); try { localStorage.setItem("nexora_motion_studio_projects_v1", JSON.stringify(next)); } catch { toast.error("Project draft could not be stored on this device."); } return next; });
     setPrompt("");
     toast.success("Concept saved to your Library");
   };
@@ -172,7 +172,7 @@ function CutStudioHome() {
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-[.24em] text-cyan-100/70">Video & photo creation</p><h1 className="text-[22px] font-black leading-[1.05] tracking-tight">Make every frame<br/>feel extraordinary.</h1><p className="mt-1.5 max-w-xs text-[10px] leading-relaxed text-slate-300">Edit, remix, design and build stories with the NEXORA creator toolkit.</p>
             </div>
             <div className="-mt-7 grid grid-cols-2 gap-2 px-3">
-              <button type="button" onClick={openEditor} className="group flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-cyan-200/25 bg-[#151d2a] p-2.5 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="grid h-8 w-8 place-items-center rounded-lg bg-cyan-300 text-slate-950"><Film size={17}/></span><b className="text-xs">New video</b><span className="text-[9px] text-slate-400">Open Motion Studio editor</span></button>
+              <button type="button" onClick={() => openEditor()} className="group flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-cyan-200/25 bg-[#151d2a] p-2.5 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="grid h-8 w-8 place-items-center rounded-lg bg-cyan-300 text-slate-950"><Film size={17}/></span><b className="text-xs">New video</b><span className="text-[9px] text-slate-400">Open Motion Studio editor</span></button>
               <button type="button" onClick={openPicker} className="relative flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#15151f] p-2.5 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="absolute right-2 top-2 rounded-full bg-violet-400/15 px-2 py-0.5 text-[9px] font-bold text-violet-200">BETA</span><span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-cyan-100"><ImagePlus size={17}/></span><b className="text-xs">Edit media</b><span className="text-[9px] text-slate-400">Import to editor</span></button>
             </div>
             <section className="px-3 pt-3"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-extrabold">Trending Freeze & Effects</h2><button type="button" onClick={() => setTab("templates")} className="text-[10px] font-bold text-cyan-200">See all <ChevronRight className="inline" size={12}/></button></div>
@@ -206,8 +206,9 @@ function CutStudioHome() {
       {pickerOpen && <div className="fixed inset-0 z-[90] flex flex-col bg-[#0b0b10] text-white" role="dialog" aria-modal="true" aria-label="Choose media to edit">
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3">
           <button type="button" onClick={() => setPickerOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10" aria-label="Close media picker"><X size={19}/></button>
-          <div className="flex min-w-0 flex-1 gap-4 overflow-x-auto [scrollbar-width:none]">
+          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden"><span className="truncate text-[9px] font-semibold text-cyan-200">{pickerPurpose === "template" && activeTemplate ? "Choose " + (activeTemplate.minItems === activeTemplate.maxItems ? activeTemplate.minItems : activeTemplate.minItems + "–" + activeTemplate.maxItems) + " " + (activeTemplate.media === "photo" ? "photos" : activeTemplate.media === "video" ? "videos" : "media items") + " for " + activeTemplate.title : "Choose media for your edit"}</span><div className="flex min-w-0 gap-4 overflow-x-auto [scrollbar-width:none]">
             {["Recent","Generated","Spaces","Stock"].map((source) => <button key={source} type="button" onClick={() => setPickerSource(source)} className={"shrink-0 text-sm font-bold " + (pickerSource === source ? "text-white" : "text-slate-500")}>{source}{source === "Recent" || source === "Spaces" ? " ⌄" : ""}</button>)}
+            </div>
           </div>
         </header>
         <div className="grid h-11 shrink-0 grid-cols-2 border-b border-white/10">
