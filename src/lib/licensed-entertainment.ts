@@ -67,9 +67,8 @@ export function isPlayableCommercialTitle(
   );
 }
 
-/** QA playback is intentionally available only on non-production Vercel preview hosts. */
-export function isWatchHlsQaPreviewHost(hostname: string): boolean {
+/** QA playback is enabled only in Vercel's preview deployment environment. */
+export function isWatchHlsQaPreviewHost(hostname: string, vercelEnv: string | undefined): boolean {
   const normalized = hostname.toLowerCase().endsWith(".") ? hostname.toLowerCase().slice(0, -1) : hostname.toLowerCase();
-  return normalized.endsWith(".vercel.app") &&
-    normalized !== "samwelnyabari0-cmd-nexora-super-app.vercel.app";
+  return vercelEnv === "preview" && normalized.endsWith(".vercel.app");
 }
