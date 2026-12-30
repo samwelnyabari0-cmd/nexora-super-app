@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Search, Store, Package, Tag, X } from "lucide-react";
+import { Package, Store, Tag, X, Minus, Plus, ShoppingBag, LoaderCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { createStoreOrder, initializeStoreCheckout } from "@/lib/paystack.functions";
 
 type Listing = {
   id: string; business_id: string; name: string; description: string; category: string;
@@ -8,6 +9,7 @@ type Listing = {
   inventory_quantity: number; image_url: string | null; image_path: string | null; variants: string[];
 };
 const imageFor = (item: Listing) => item.image_url || (item.image_path ? supabase.storage.from("merchant-products").getPublicUrl(item.image_path).data.publicUrl : null);
+const kes = (amount: number) => "KES " + Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [items, setItems] = useState<Listing[]>([]);
@@ -15,6 +17,11 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [category, setCategory] = useState("All");
   const [selected, setSelected] = useState<Listing | null>(null);
   const [categories, setCategories] = useState<string[]>(["All"]);
+  const [quantity, setQuantity] = useState(1);
+  const [variant, setVariant] = useState("");
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+
   useEffect(() => {
     let live = true;
     const load = async () => {
@@ -35,23 +42,58 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
     void load();
     return () => { live = false; };
   }, [search]);
+
   const visible = items.filter((item) => (category === "All" || item.category === category) && (item.product_type === "service" || item.inventory_quantity > 0));
+  const openProduct = (item: Listing) => {
+    setSelected(item);
+    setQuantity(1);
+    setVariant(item.variants?.length === 1 ? item.variants[0] : "");
+    setCheckoutError("");
+  };
+  const startCheckout = async () => {
+    if (!selected || checkoutBusy) return;
+    setCheckoutBusy(true);
+    setCheckoutError("");
+    try {
+      const created = await createStoreOrder({ data: {
+        businessId: selected.business_id,
+        items: [{ productId: selected.id, quantity, variant: variant || undefined }],
+      } });
+      if (!created.success) throw new Error(created.error || "Could not create order.");
+      const checkout = await initializeStoreCheckout({ data: {
+        businessId: selected.business_id,
+        orderReference: created.orderReference,
+        amount: created.totalAmountKes,
+        kind: "store_order",
+      } });
+      if (!checkout.success || !checkout.authorizationUrl) throw new Error(checkout.error || "Could not open secure checkout.");
+      window.location.assign(checkout.authorizationUrl);
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "Checkout could not be started.");
+      setCheckoutBusy(false);
+    }
+  };
+
   return <section className="space-y-3" aria-label="NEXORA merchant storefront">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="flex items-center gap-2 text-sm font-bold"><Store className="h-4 w-4 text-cyan-300"/>NEXORA Marketplace</p><p className="text-[10px] text-slate-400">Published products and services from merchants.</p></div><span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[9px] text-emerald-200">{visible.length} listings</span></div>
     <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">{categories.map((value) => <button key={value} type="button" onClick={() => setCategory(value)} aria-pressed={category===value} className={"shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-semibold "+(category===value?"border-cyan-300/50 bg-cyan-300/10 text-cyan-100":"border-white/10 bg-white/[0.03] text-slate-400")}>{value}</button>)}</div>
     {loading ? <p className="py-10 text-center text-xs text-slate-400">Loading live listings…</p> : visible.length === 0 ? <div className="rounded-xl border border-dashed border-white/10 p-8 text-center"><Package className="mx-auto h-7 w-7 text-slate-500"/><p className="mt-2 text-sm font-semibold">No published listings yet</p><p className="mt-1 text-xs text-slate-400">Verified merchants’ active products will appear here.</p></div> :
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{visible.map((item) => { const image=imageFor(item); return <button key={item.id} type="button" onClick={() => setSelected(item)} className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.035] text-left transition hover:border-cyan-300/30">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{visible.map((item) => { const image=imageFor(item); return <button key={item.id} type="button" onClick={() => openProduct(item)} className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.035] text-left transition hover:border-cyan-300/30">
         <div className="aspect-square overflow-hidden bg-gradient-to-br from-violet-500/20 to-cyan-500/10">{image ? <img src={image} alt={item.name} loading="lazy" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center"><Store className="h-8 w-8 text-slate-500"/></div>}</div>
-        <div className="space-y-1 p-2.5"><p className="line-clamp-2 text-xs font-semibold text-white">{item.name}</p><p className="text-sm font-bold text-cyan-100">KES {Number(item.price_kes).toLocaleString("en-KE",{minimumFractionDigits:2})}</p><p className="truncate text-[9px] text-slate-400">{item.category} · {item.product_type==="service"?"Service":item.inventory_quantity+" in stock"}</p></div>
+        <div className="space-y-1 p-2.5"><p className="line-clamp-2 text-xs font-semibold text-white">{item.name}</p><p className="text-sm font-bold text-cyan-100">{kes(item.price_kes)}</p><p className="truncate text-[9px] text-slate-400">{item.category} · {item.product_type==="service"?"Service":item.inventory_quantity+" in stock"}</p></div>
       </button>; })}</div>}
-    {selected && <div role="dialog" aria-modal="true" aria-label={selected.name} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setSelected(null)}><div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-violet-300/20 bg-[#101324] p-3 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-      <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">Product details</p><button type="button" onClick={() => setSelected(null)} aria-label="Close product details" className="rounded-lg p-2 hover:bg-white/10"><X className="h-4 w-4"/></button></div>
+    {selected && <div role="dialog" aria-modal="true" aria-label={selected.name} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => !checkoutBusy && setSelected(null)}><div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-violet-300/20 bg-[#101324] p-3 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">Product details</p><button type="button" disabled={checkoutBusy} onClick={() => setSelected(null)} aria-label="Close product details" className="rounded-lg p-2 hover:bg-white/10"><X className="h-4 w-4"/></button></div>
       {imageFor(selected) && <img src={imageFor(selected)!} alt={selected.name} className="max-h-64 w-full rounded-xl object-contain bg-black/30"/>}
-      <h3 className="mt-3 text-lg font-bold">{selected.name}</h3><p className="mt-1 text-base font-bold text-cyan-200">KES {Number(selected.price_kes).toLocaleString("en-KE",{minimumFractionDigits:2})}</p>
+      <h3 className="mt-3 text-lg font-bold">{selected.name}</h3><p className="mt-1 text-base font-bold text-cyan-200">{kes(selected.price_kes)}</p>
       <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-slate-300">{selected.description || "No description supplied."}</p>
       <p className="mt-3 flex items-center gap-2 text-[10px] text-slate-400"><Tag className="h-3 w-3"/>{selected.category} · {selected.product_type==="service"?"Service":selected.inventory_quantity+" available"}</p>
-      {selected.variants?.length>0 && <p className="mt-2 text-xs text-slate-300">Options: {selected.variants.join(" · ")}</p>}
-      <p className="mt-3 rounded-lg border border-amber-300/15 bg-amber-300/[0.06] p-2 text-[10px] text-amber-100">Secure checkout is being added in the next verified payment phase. No payment has been taken.</p>
+      {selected.variants?.length > 0 && <label className="mt-3 block text-xs text-slate-300">Choose an option<select value={variant} onChange={(event) => setVariant(event.target.value)} className="mt-1 w-full rounded-lg border border-white/15 bg-[#171b30] px-3 py-2 text-sm text-white"><option value="">Select option</option>{selected.variants.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>}
+      <div className="mt-3 flex items-center justify-between"><span className="text-xs text-slate-300">Quantity</span><div className="flex items-center gap-3"><button type="button" disabled={quantity <= 1 || checkoutBusy} onClick={() => setQuantity((v) => Math.max(1,v-1))} className="rounded-lg border border-white/15 p-2"><Minus className="h-3 w-3"/></button><span className="min-w-5 text-center text-sm font-semibold">{quantity}</span><button type="button" disabled={checkoutBusy || (selected.product_type==="physical" && quantity >= selected.inventory_quantity)} onClick={() => setQuantity((v) => v+1)} className="rounded-lg border border-white/15 p-2"><Plus className="h-3 w-3"/></button></div></div>
+      <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3"><span className="text-xs text-slate-400">Order subtotal</span><strong className="text-sm text-cyan-100">{kes(Number(selected.price_kes)*quantity)}</strong></div>
+      {checkoutError && <p role="alert" className="mt-3 rounded-lg border border-rose-300/20 bg-rose-300/10 p-2 text-xs text-rose-100">{checkoutError}</p>}
+      <button type="button" disabled={checkoutBusy || (selected.product_type==="physical" && selected.inventory_quantity < quantity) || (selected.variants?.length>0 && !variant)} onClick={startCheckout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{checkoutBusy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<ShoppingBag className="h-4 w-4"/>}{checkoutBusy?"Preparing secure checkout…":"Continue to secure checkout"}</button>
+      <p className="mt-2 text-center text-[9px] text-slate-500">Stock is reserved for 20 minutes. Payment is verified by Paystack before the order is marked paid.</p>
     </div></div>}
   </section>;
 }
