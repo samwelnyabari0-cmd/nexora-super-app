@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, Clapperboard, Image as ImageIcon, Play, Search, Skull, Video, X } from "lucide-react";
+import { ArrowLeft, Check, Clapperboard, Image as ImageIcon, Info, Pause, Play, Search, Skull, Volume2, VolumeX, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 export type CutStudioTemplate = {
   id: string; title: string; category: string; description: string; media: "video" | "photo" | "mixed";
   minItems: number; maxItems: number; clipSeconds: number; transition: "skull" | "flash" | "zoom" | "soft";
-  outro: string; gradient: string; tag: string;
+  outro: string; gradient: string; tag: string; previewUrl?: string;
 };
 
 export const CUTSTUDIO_TEMPLATES: CutStudioTemplate[] = [
@@ -74,6 +74,125 @@ export function CutStudioArtwork({ variant, gradient, className = "" }: { varian
   );
 }
 
+
+function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const beatTimerRef = useRef<number | null>(null);
+  const [segment, setSegment] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [muted, setMuted] = useState(true);
+  const [ratio, setRatio] = useState("9 / 16");
+  const slots = Math.max(1, template.maxItems || 4);
+
+  useEffect(() => {
+    if (!playing || template.previewUrl) return;
+    let frame = 0;
+    let lastSegment = -1;
+    const draw = (now: number) => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (!canvas || !ctx) return;
+      const beat = 1400;
+      const current = Math.floor(now / beat) % slots;
+      const phase = (now % beat) / beat;
+      if (current !== lastSegment) { lastSegment = current; setSegment(current); }
+      const w = canvas.width, h = canvas.height;
+      const palettes = [["#041b2b","#087e9b","#6d28d9"],["#160c36","#4338ca","#06b6d4"],["#071c28","#0e7490","#c026d3"],["#1c1034","#7c2d12","#0891b2"]];
+      const colors = palettes[current % palettes.length];
+      const bg = ctx.createLinearGradient(0, 0, w, h);
+      bg.addColorStop(0, colors[0]); bg.addColorStop(.56, colors[1]); bg.addColorStop(1, colors[2]);
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      const glow = ctx.createRadialGradient(w * (.25 + phase * .5), h * (.25 + current * .12), 4, w * .5, h * .45, w * .8);
+      glow.addColorStop(0, "rgba(255,255,255,.32)"); glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w * .5, h * .48);
+      ctx.rotate((current % 2 ? -1 : 1) * (phase - .5) * .16);
+      const scale = .9 + .14 * Math.sin(phase * Math.PI);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = "rgba(3,8,20,.42)";
+      ctx.beginPath(); ctx.moveTo(-w*.62,h*.12); ctx.lineTo(-w*.2,-h*.28); ctx.lineTo(w*.04,h*.08); ctx.lineTo(w*.34,-h*.38); ctx.lineTo(w*.65,h*.14); ctx.lineTo(w*.65,h*.62); ctx.lineTo(-w*.62,h*.62); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.68)"; ctx.lineWidth = 5;
+      ctx.strokeRect(-w*.34,-h*.26,w*.68,h*.52);
+      ctx.fillStyle = "rgba(255,255,255,.13)"; ctx.fillRect(-w*.29,-h*.2,w*.58,h*.4);
+      ctx.fillStyle = "#fff"; ctx.font = "900 34px system-ui"; ctx.textAlign = "center";
+      ctx.fillText(["MOVE WITH THE BEAT","FLASH / CUT / REPEAT","SPEED RAMP","HERO FINISH"][current % 4],0,h*.04);
+      ctx.restore();
+      if (phase < .075) { ctx.fillStyle = "rgba(255,255,255," + (1 - phase/.075) * .52 + ")"; ctx.fillRect(0,0,w,h); }
+      ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.font = "800 20px system-ui"; ctx.textAlign = "left";
+      ctx.fillText("NEXORA  /  VELOCITY", 28, h - 54);
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, template.previewUrl, slots]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (playing) void video.play().catch(() => setPlaying(false));
+    else video.pause();
+  }, [playing, template.previewUrl]);
+
+  const toggleSound = async () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    if (nextMuted) {
+      if (beatTimerRef.current !== null) window.clearInterval(beatTimerRef.current);
+      beatTimerRef.current = null;
+      return;
+    }
+    try {
+      const AudioContextClass = window.AudioContext;
+      if (!AudioContextClass) { setMuted(true); return; }
+      const context = audioRef.current ?? new AudioContextClass();
+      audioRef.current = context;
+      await context.resume();
+      const beat = () => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = 110;
+        gain.gain.setValueAtTime(.0001, context.currentTime);
+        gain.gain.exponentialRampToValueAtTime(.035, context.currentTime + .012);
+        gain.gain.exponentialRampToValueAtTime(.0001, context.currentTime + .11);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(); oscillator.stop(context.currentTime + .12);
+      };
+      beat();
+      if (beatTimerRef.current !== null) window.clearInterval(beatTimerRef.current);
+      beatTimerRef.current = window.setInterval(beat, 700);
+    } catch { setMuted(true); }
+  };
+
+  useEffect(() => () => {
+    if (beatTimerRef.current !== null) window.clearInterval(beatTimerRef.current);
+    void audioRef.current?.close();
+  }, []);
+
+  return <div className="flex flex-col items-center gap-2">
+    <div className="relative mx-auto overflow-hidden rounded-2xl border border-white/15 bg-[#050812] shadow-2xl"
+      style={{ aspectRatio: ratio, height: "min(52dvh, 560px)", width: "auto", maxWidth: "100%" }}>
+      {template.previewUrl ? <>
+        <video src={template.previewUrl} autoPlay muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl" />
+        <video ref={videoRef} src={template.previewUrl} autoPlay muted={muted} loop playsInline
+          onLoadedMetadata={event => { const v = event.currentTarget; if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth + " / " + v.videoHeight); }}
+          className="relative z-[1] h-full w-full object-contain" />
+      </> : <canvas ref={canvasRef} width={360} height={640} className="block h-full w-full" aria-label="Animated Velocity Four sample preview" />}
+      <span className="absolute left-3 top-3 z-10 rounded-full border border-white/20 bg-black/65 px-2.5 py-1 text-[9px] font-black tracking-wider text-white">{template.tag || slots + " CLIPS"}</span>
+      <div className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between">
+        <div className="flex flex-1 gap-1.5 pr-3">{Array.from({length: slots}, (_, index) => <span key={index} className="h-1.5 flex-1 rounded-full bg-white/25"><span className={"block h-full rounded-full transition-all duration-300 " + (index <= segment ? "bg-cyan-300" : "bg-transparent")} /></span>)}</div>
+        <div className="flex gap-1.5">
+          <button type="button" onClick={() => setPlaying(value => !value)} aria-label={playing ? "Pause demo" : "Play demo"} className="grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white">{playing ? <Pause size={14}/> : <Play size={14}/>}</button>
+          <button type="button" onClick={toggleSound} aria-label={muted ? "Enable demo beat" : "Mute demo beat"} className="grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white">{muted ? <VolumeX size={14}/> : <Volume2 size={14}/>}</button>
+        </div>
+      </div>
+    </div>
+    <span className="text-[9px] font-bold uppercase tracking-[.16em] text-cyan-200">Live sample · cut {segment + 1} of {slots}</span>
+  </div>;
+}
+
 export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudioTemplate) => void }) {
   const [category,setCategory] = useState("For You");
   const [query,setQuery] = useState("");
@@ -93,18 +212,24 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
       <div className="p-2"><b className="block truncate text-[10px]">{t.title}</b><div className="mt-1 flex items-center justify-between gap-1"><span className="text-[9px] text-slate-500">{t.minItems===t.maxItems?t.minItems+" assets":t.minItems+"–"+t.maxItems+" assets"}</span><span className="text-[8px] font-bold text-cyan-200">{t.category}</span></div></div>
     </button>)}</div>
     {!items.length&&<p className="py-10 text-center text-xs text-slate-500">No templates match this search.</p>}
-    {selected&&<div className="fixed inset-0 z-[96] flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={selected.title}>
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#10151f] shadow-2xl">
-        <div className={"relative flex h-36 items-end overflow-hidden bg-gradient-to-br "+selected.gradient+" p-4"}><div className="absolute inset-0"><CutStudioArtwork variant={selected.id} gradient={selected.gradient} className="h-full w-full"/></div><button type="button" onClick={()=>setSelected(null)} className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/50"><X size={16}/></button><div className="relative z-10"><span className="rounded bg-black/50 px-2 py-1 text-[9px] font-black">{selected.tag}</span><h2 className="mt-2 text-xl font-black drop-shadow">{selected.title}</h2></div></div>
-        <div className="space-y-3 p-4"><p className="text-xs leading-relaxed text-slate-300">{selected.description}</p><div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.minItems===selected.maxItems?selected.minItems:selected.minItems+"–"+selected.maxItems}</b><span className="text-[8px] text-slate-500">MEDIA SLOTS</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.clipSeconds}s</b><span className="text-[8px] text-slate-500">PER CLIP</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm capitalize">{selected.transition}</b><span className="text-[8px] text-slate-500">TRANSITION</span></div></div><p className="text-[9px] text-slate-500">Includes animated transitions and a custom closing card. Your original files remain unchanged.</p><button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950"><Check size={15}/> Use Template</button></div>
+    {selected&&<div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/80 p-2 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={selected.title}>
+      <div className="flex max-h-[calc(100dvh-16px)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#10151f] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3"><div><p className="text-[9px] font-black uppercase tracking-[.2em] text-cyan-200">NEXORA TEMPLATE</p><h2 className="text-lg font-black">{selected.title}</h2></div><button type="button" onClick={()=>setSelected(null)} aria-label="Close template preview" className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]"><X size={16}/></button></div>
+        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-4 pb-[calc(env(safe-area-inset-bottom)+5rem)]">
+          <VelocityDemoPreview template={selected}/>
+          <p className="text-xs leading-relaxed text-slate-300">{selected.description}</p>
+          <div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.minItems===selected.maxItems?selected.minItems:selected.minItems+"–"+selected.maxItems}</b><span className="text-[8px] text-slate-500">MEDIA SLOTS</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.clipSeconds}s</b><span className="text-[8px] text-slate-500">PER CLIP</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm capitalize">{selected.transition}</b><span className="text-[8px] text-slate-500">TRANSITION</span></div></div>
+          <p className="text-[9px] text-slate-500">Includes animated transitions and a custom closing card. Your original files remain unchanged.</p>
+          <button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950"><Check size={15}/> Use Template</button>
+        </div>
       </div>
     </div>}
   </section>;
 }
 
 type Source = HTMLVideoElement | HTMLImageElement;
-type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; fontSize:number; textY:number; trimStart:number; trimEnd:number; speed:number; transition:"skull"|"flash"|"zoom"|"soft"; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
-const freshSceneEdit = (transition:CutStudioTemplate["transition"]="soft"):SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",fontSize:42,textY:78,trimStart:0,trimEnd:0,speed:1,transition,filter:"none"});
+type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; textStyle:"bold"|"neon"|"minimal"; fontSize:number; textY:number; trimStart:number; trimEnd:number; speed:number; muted:boolean; splitAt:number|null; transition:"skull"|"flash"|"zoom"|"soft"; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
+const freshSceneEdit = (transition:CutStudioTemplate["transition"]="soft"):SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",textStyle:"bold",fontSize:42,textY:78,trimStart:0,trimEnd:0,speed:1,muted:true,splitAt:null,transition,filter:"none"});
 export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit }: { template: CutStudioTemplate; files: Array<File | null>; onPickSlot: (slotIndex: number) => void; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sourcesRef = useRef<Array<Source | null>>([]);
@@ -120,7 +245,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
   const [sceneEdits,setSceneEdits] = useState<SceneEdit[]>(() => files.map(()=>freshSceneEdit(template.transition)));
   const filledCount = files.filter((file): file is File => Boolean(file)).length;
   const allReady = files.length > 0 && filledCount === files.length && ready === files.length;
-  useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const sizes={"9:16":[720,1280],"4:5":[864,1080],"1:1":[1080,1080],"16:9":[1280,720]} as const;canvas.width=sizes[ratio][0];canvas.height=sizes[ratio][1];},[ratio]);
+  useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const sizes={"9:16":[1080,1920],"4:5":[1080,1350],"1:1":[1080,1080],"16:9":[1920,1080]} as const;canvas.width=sizes[ratio][0];canvas.height=sizes[ratio][1];},[ratio]);
   useEffect(()=>{
     cancelledRef.current=false; setReady(0);
     setSceneEdits(current=>files.map((_,index)=>current[index]??freshSceneEdit(template.transition)));
@@ -156,10 +281,10 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
     ctx.filter=filters[edit.filter]+" brightness("+edit.brightness+"%) contrast("+edit.contrast+"%) saturate("+edit.saturation+"%)";
     ctx.drawImage(source,-w/2,-h/2,w,h);ctx.filter="none";
     if(edit.text.trim()){
-      ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="900 "+edit.fontSize+"px system-ui";ctx.lineWidth=Math.max(3,edit.fontSize*.09);ctx.strokeStyle="rgba(0,0,0,.8)";ctx.fillStyle="#fff";
+      ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=(edit.textStyle==="minimal"?"700 ":"900 ")+edit.fontSize+"px system-ui";ctx.lineWidth=edit.textStyle==="minimal"?0:Math.max(3,edit.fontSize*.09);ctx.strokeStyle="rgba(0,0,0,.8)";ctx.fillStyle=edit.textStyle==="neon"?"#9ef7ff":"#fff";ctx.shadowColor=edit.textStyle==="neon"?"rgba(0,229,255,.9)":"transparent";ctx.shadowBlur=edit.textStyle==="neon"?24:0;
       const lines=edit.text.split(/\r?\n/).slice(0,3);lines.forEach((line,lineIndex)=>{const y=canvas.height*(edit.textY/100)+(lineIndex-(lines.length-1)/2)*edit.fontSize*1.2;ctx.strokeText(line,canvas.width/2,y);ctx.fillText(line,canvas.width/2,y)});
     }
-    ctx.restore();
+    ctx.shadowBlur=0;ctx.restore();
   };
   useEffect(()=>{
     if(!files[selectedIndex]||busy)return;
@@ -225,7 +350,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
         const clipLength=template.clipSeconds;
         const clipEnd=edit.trimEnd>startAt?Math.min(edit.trimEnd,sourceEnd):sourceEnd;
         const contentEnd=Math.min(clipEnd,startAt+clipLength*edit.speed);
-        source.playbackRate=edit.speed;
+        source.playbackRate=edit.speed;source.muted=edit.muted;
         try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
         const startedAt=performance.now();
         await new Promise<void>((resolve,reject)=>{
@@ -237,6 +362,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
             if(source.currentTime>lastMediaTime+.01){lastMediaTime=source.currentTime;lastMediaAdvance=now}
             if(source.ended||source.currentTime>=contentEnd)source.pause();
             cover(source,1+.035*Math.min(1,elapsed/clipLength),i);
+            if(edit.splitAt!==null&&elapsed>=edit.splitAt&&elapsed<edit.splitAt+.075){const c=canvasRef.current,ctx=c?.getContext("2d");if(c&&ctx){ctx.fillStyle="rgba(255,255,255,.72)";ctx.fillRect(0,0,c.width,c.height)}}
             if(elapsed>=clipLength-.015){finish();return}
             if(source.error){finish(new Error("A selected video stopped decoding during export."));return}
             if(!source.paused&&now-lastMediaAdvance>1800){finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."));return}
@@ -278,15 +404,15 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
     finally{stream.getTracks().forEach(t=>t.stop());setBusy(false);setStatus("Ready")}
   };
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{filledCount}/{files.length} slots filled · {template.clipSeconds}s per slot · {template.transition} transition</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">MOTION STUDIO</span></header>
+    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{filledCount}/{files.length} slots filled · {template.clipSeconds}s per slot · {template.transition} transition</span></div><span title="Browser export currently downloads WebM. Native FFmpeg / MP4 rendering is not connected." className="flex items-center gap-1 rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100"><Info size={11}/> 1080P · NO WATERMARK</span></header>
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
-      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}</div>
-      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p><label className="mt-2 flex items-center gap-2 text-[9px] text-slate-400">Scene scrubber <input aria-label="Scene scrubber" type="range" min={0} max={Math.max(0,files.length-1)} step={1} value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/></label></div>
+      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={1080} height={1920} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}</div>
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p><div className="mt-3 rounded-lg border border-cyan-200/15 bg-cyan-200/[.04] px-2.5 py-2"><div className="mb-1.5 flex items-center justify-between"><span className="text-[9px] font-black uppercase tracking-wider text-cyan-100">Audio / Beat</span><span className="text-[8px] text-slate-500">Beat guide</span></div><div className="flex h-5 items-center gap-1">{Array.from({length:28},(_,i)=><span key={i} className="flex-1 rounded-full bg-cyan-300/70" style={{height:(5+((i*7)%15))+"px",opacity:.35+((i%4)*.14)}}/>)}</div><p className="mt-1 text-[8px] text-slate-500">Visual beat markers · original audio remains in your source clips</p></div><label className="mt-2 flex items-center gap-2 text-[9px] text-slate-400">Scene scrubber <input aria-label="Scene scrubber" type="range" min={0} max={Math.max(0,files.length-1)} step={1} value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/></label></div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
         <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
-        <div className="space-y-3 p-3">
+        <div className="max-h-[min(34dvh,340px)] space-y-3 overflow-y-auto overscroll-contain p-3">
+          <div className="flex items-center justify-between"><label className="text-[10px] font-bold text-slate-300">Selected scene</label><span className="text-[9px] text-cyan-200">#{selectedIndex+1} / {files.length}</span></div><div className="flex gap-1.5 overflow-x-auto pb-1">{files.map((file,index)=><button key={index} type="button" onClick={()=>{setSelectedIndex(index);if(!file)onPickSlot(index)}} className={"min-w-12 rounded-lg border px-3 py-2 text-[10px] font-bold "+(selectedIndex===index?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 text-slate-400")}>#{index+1}{file?" ✓":" +"}</button>)}</div>
           {panel==="frame"&&<>
-            <label className="block text-[10px] font-bold text-slate-300">Selected scene</label><div className="flex gap-1.5 overflow-x-auto pb-1">{files.map((file,index)=><button key={index} type="button" onClick={()=>{setSelectedIndex(index);if(!file)onPickSlot(index)}} className={"min-w-12 rounded-lg border px-3 py-2 text-[10px] font-bold "+(selectedIndex===index?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 text-slate-400")}>#{index+1}{file?" ✓":" +"}</button>)}</div>
             <button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg border border-cyan-200/25 bg-cyan-200/10 px-3 py-2 text-[10px] font-bold text-cyan-100">{files[selectedIndex]?"Replace slot media":"Add slot media"}</button>
             <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-slate-400">Frame fit<select value={sceneEdits[selectedIndex]?.fit??"cover"} onChange={e=>updateScene({fit:e.target.value as SceneEdit["fit"]})} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option value="cover">Fill / Crop</option><option value="contain">Fit / Letterbox</option></select></label><label className="text-[10px] text-slate-400">Aspect ratio<select value={ratio} onChange={e=>setRatio(e.target.value as typeof ratio)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option>9:16</option><option>4:5</option><option>1:1</option><option>16:9</option></select></label></div>
             {([["Zoom","zoom",.5,3,.05],["Horizontal position","x",-50,50,1],["Vertical position","y",-50,50,1],["Rotate","rotation",-180,180,1]] as const).map(([label,key,min,max,step])=><label key={key} className="block text-[10px] text-slate-400">{label}<input type="range" min={min} max={max} step={step} value={sceneEdits[selectedIndex]?.[key]??(key==="zoom"?1:0)} onChange={e=>updateScene({[key]:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>)}
@@ -298,11 +424,11 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
           </>}
           {panel==="text"&&<>
             <label className="block text-[10px] text-slate-400">On-frame title / caption<textarea value={sceneEdits[selectedIndex]?.text??""} onChange={e=>updateScene({text:e.target.value})} maxLength={90} rows={2} placeholder="Type text for this scene…" className="mt-1 w-full resize-none rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white outline-none"/></label>
-            <label className="block text-[10px] text-slate-400">Text size · {sceneEdits[selectedIndex]?.fontSize??42}<input type="range" min={20} max={84} value={sceneEdits[selectedIndex]?.fontSize??42} onChange={e=>updateScene({fontSize:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label><label className="block text-[10px] text-slate-400">Text vertical position · {sceneEdits[selectedIndex]?.textY??78}%<input type="range" min={10} max={95} value={sceneEdits[selectedIndex]?.textY??78} onChange={e=>updateScene({textY:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>
+            <div className="flex flex-wrap gap-1.5">{(["bold","neon","minimal"] as const).map(style=><button key={style} type="button" onClick={()=>updateScene({textStyle:style})} className={"rounded-full border px-3 py-1.5 text-[9px] font-bold capitalize "+((sceneEdits[selectedIndex]?.textStyle??"bold")===style?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 text-slate-400")}>{style}</button>)}</div><label className="block text-[10px] text-slate-400">Text size · {sceneEdits[selectedIndex]?.fontSize??42}<input type="range" min={20} max={84} value={sceneEdits[selectedIndex]?.fontSize??42} onChange={e=>updateScene({fontSize:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label><label className="block text-[10px] text-slate-400">Text vertical position · {sceneEdits[selectedIndex]?.textY??78}%<input type="range" min={10} max={95} value={sceneEdits[selectedIndex]?.textY??78} onChange={e=>updateScene({textY:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>
             <button type="button" onClick={()=>updateScene({text:""})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Remove text</button>
           </>}
           {panel==="clip"&&<>
-            <p className="text-[10px] text-slate-400">Per-slot timing and transition controls. Photos use the template duration.</p>
+            <p className="text-[10px] text-slate-400">Per-slot timing and transition controls. Photos use the template duration.</p><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg border border-cyan-200/25 bg-cyan-200/10 px-3 py-2 text-[10px] font-bold text-cyan-100">Replace slot</button><button type="button" onClick={()=>updateScene({muted:!(sceneEdits[selectedIndex]?.muted??true)})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">{(sceneEdits[selectedIndex]?.muted??true)?"Unmute clip":"Mute clip"}</button></div><div className="grid grid-cols-2 gap-2"><button type="button" onClick={()=>updateScene({splitAt:sceneEdits[selectedIndex]?.splitAt===null?Math.max(.1,template.clipSeconds/2):null})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">{sceneEdits[selectedIndex]?.splitAt===null?"Add split marker":"Remove split marker"}</button><button type="button" onClick={()=>updateScene({trimStart:0,trimEnd:template.clipSeconds})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Trim 1.4s</button></div>
             <label className="block text-[10px] text-slate-400">Playback speed · {(sceneEdits[selectedIndex]?.speed??1).toFixed(2)}×<input type="range" min=".5" max="2" step=".05" value={sceneEdits[selectedIndex]?.speed??1} onChange={e=>updateScene({speed:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>
             <label className="block text-[10px] text-slate-400">Transition after this slot<select value={sceneEdits[selectedIndex]?.transition??template.transition} onChange={e=>updateScene({transition:e.target.value as SceneEdit["transition"]})} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option value="soft">Soft dissolve</option><option value="flash">Flash</option><option value="zoom">Zoom</option><option value="skull">Skull</option></select></label>
             {sourcesRef.current[selectedIndex] instanceof HTMLVideoElement? <><label className="block text-[10px] text-slate-400">Trim start · {(sceneEdits[selectedIndex]?.trimStart??0).toFixed(1)}s<input type="range" min={0} max={Math.max(1,(sourcesRef.current[selectedIndex] as HTMLVideoElement).duration||30)} step={.1} value={sceneEdits[selectedIndex]?.trimStart??0} onChange={e=>updateScene({trimStart:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label><label className="block text-[10px] text-slate-400">Trim end · {(sceneEdits[selectedIndex]?.trimEnd??0).toFixed(1)}s (0 = source end)<input type="range" min={0} max={Math.max(1,(sourcesRef.current[selectedIndex] as HTMLVideoElement).duration||30)} step={.1} value={sceneEdits[selectedIndex]?.trimEnd??0} onChange={e=>updateScene({trimEnd:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label></>:<p className="text-[10px] text-slate-500">This asset is a photo; clip duration is controlled by the template.</p>}
@@ -311,7 +437,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
           <p className="text-[9px] text-slate-500">Adjustments are applied to the live preview and baked into the exported video.</p>
         </div>
       </div>
-      <p className="max-w-md text-center text-[9px] leading-relaxed text-slate-500">Browser export currently produces WebM. Native FFmpeg / platform MP4 rendering is not connected yet. Original media stays unchanged.</p>
+      
     </div>
     <footer className="flex shrink-0 gap-2 border-t border-white/10 bg-[#10131b] p-3"><button type="button" onClick={saveProject} disabled={!allReady||busy} className="rounded-xl border border-white/15 bg-white/[.06] px-3 py-3 text-[10px] font-bold disabled:opacity-40">Save project</button><button type="button" disabled={!allReady||busy} onClick={preview} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.06] py-3 text-xs font-bold disabled:opacity-40"><Play size={15}/> Preview</button><button type="button" disabled={!allReady||busy} onClick={exportVideo} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 disabled:opacity-40"><Clapperboard size={15}/>{busy?"Rendering…":"Export video"}</button></footer>
   </div>;
