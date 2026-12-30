@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Package, Store, Tag, X, Minus, Plus, ShoppingBag, LoaderCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createStoreOrder, initializeStoreCheckout } from "@/lib/paystack.functions";
+import { CustomerOrderHistory } from "@/components/nexora/CustomerOrderHistory";
 
 type Listing = {
   id: string; business_id: string; name: string; description: string; category: string;
@@ -95,5 +96,6 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
       <button type="button" disabled={checkoutBusy || (selected.product_type==="physical" && selected.inventory_quantity < quantity) || (selected.variants?.length>0 && !variant)} onClick={startCheckout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{checkoutBusy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<ShoppingBag className="h-4 w-4"/>}{checkoutBusy?"Preparing secure checkout…":"Continue to secure checkout"}</button>
       <p className="mt-2 text-center text-[9px] text-slate-500">Stock is reserved for 20 minutes. Payment is verified by Paystack before the order is marked paid.</p>
     </div></div>}
+    <CustomerOrderHistory />
   </section>;
 }
