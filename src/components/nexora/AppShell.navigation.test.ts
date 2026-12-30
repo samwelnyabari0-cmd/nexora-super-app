@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCallsHubRoute, mobileNav, shouldRenderMobileDock } from "@/components/nexora/AppShell";
+import { isCallsHubRoute, mobileNav, moreLinks, shouldRenderMobileDock } from "@/components/nexora/AppShell";
 
 describe("NEXORA primary navigation", () => {
   it("keeps the requested social destinations in a predictable mobile order", () => {
@@ -32,5 +32,19 @@ describe("Calls Hub shell routing", () => {
     expect(isCallsHubRoute("/calls")).toBe(true);
     expect(isCallsHubRoute("/calls/")).toBe(false);
     expect(isCallsHubRoute("/messages")).toBe(false);
+  });
+});
+
+
+describe("NEXORA creator economy navigation", () => {
+  it("keeps commerce and monetization tools reachable outside the fixed mobile dock", () => {
+    const destinations = moreLinks.map((item) => item.to);
+    expect(destinations).toContain("/wallet");
+    expect(destinations).toContain("/subscriptions");
+    expect(destinations).toContain("/creator-marketplace");
+    expect(destinations).toContain("/promote-content");
+    expect(mobileNav).toEqual([
+      "/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile",
+    ]);
   });
 });
