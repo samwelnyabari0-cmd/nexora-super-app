@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { MerchantOnboarding } from "@/components/nexora/MerchantOnboarding";
 import { BrandMarketplace } from "@/components/nexora/BrandMarketplace";
 import { MerchantProductCatalog } from "@/components/nexora/MerchantProductCatalog";
+import { MerchantOrderManagement } from "@/components/nexora/MerchantOrderManagement";
 
 const destinations = [
   { title: "Creator gifts", description: "Discover creators and support their work with gifts.", to: "/explore", Icon: Gift, tone: "from-fuchsia-500/20 to-violet-500/5", label: "Fan support" },
@@ -63,7 +64,7 @@ export function BusinessSuite() {
         </div>
         <MerchantOnboarding />
         <div className="mt-3"><MerchantProductCatalog /></div>
-        <div className="mt-2"><ComingSoonCard title="Orders & fulfilment" description="Order status, delivery tracking, customer updates, refunds and dispute handling." Icon={Boxes} /></div>
+        <MerchantOrderManagement />
         <p className="mt-3 flex items-start gap-2 text-[10px] leading-relaxed text-slate-400"><CircleDollarSign className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" /> Merchant fee: 5–7%, default 6%. Paystack processing costs are accounted for separately and are not added as a hidden customer surcharge.</p>
       </div>
 
