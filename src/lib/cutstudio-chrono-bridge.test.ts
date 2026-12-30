@@ -15,6 +15,7 @@ describe("Cut Studio to Chrono multi-track handoff", () => {
         { id: "clip-right", sourceStart: 4, sourceEnd: 12 },
       ],
       ratio: "16:9",
+      speed: 2,
     });
     expect(project.tracks[0].clips.map((clip) => ({
       id: clip.id,
@@ -23,10 +24,11 @@ describe("Cut Studio to Chrono multi-track handoff", () => {
       trim: clip.trim,
       src: clip.src,
     }))).toEqual([
-      { id: "clip-left", start: 0, duration: 4, trim: { start: 0, end: 4 }, src: "asset://asset-1" },
-      { id: "clip-right", start: 4, duration: 8, trim: { start: 4, end: 12 }, src: "asset://asset-1" },
+      { id: "clip-left", start: 0, duration: 2, trim: { start: 0, end: 4 }, src: "asset://asset-1" },
+      { id: "clip-right", start: 2, duration: 4, trim: { start: 4, end: 12 }, src: "asset://asset-1" },
     ]);
-    expect(project.duration).toBe(12);
+    expect(project.tracks[0].clips.map((clip) => clip.speed)).toEqual([2, 2]);
+    expect(project.duration).toBe(6);
     expect(project.width).toBe(1920);
     expect(project.height).toBe(1080);
   });
