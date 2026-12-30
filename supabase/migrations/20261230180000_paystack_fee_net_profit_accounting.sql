@@ -17,7 +17,9 @@ alter table public.creator_earnings_ledger
   add constraint creator_earnings_ledger_paystack_fee_nonnegative
     check (paystack_fee_kes is null or paystack_fee_kes >= 0),
   add constraint creator_earnings_ledger_paystack_fee_status_check
-    check (paystack_fee_status in ('pending','recorded'));
+    check (paystack_fee_status in ('pending','recorded')),
+  add constraint creator_earnings_ledger_recorded_fee_present
+    check (paystack_fee_status <> 'recorded' or paystack_fee_kes is not null);
 
 alter table public.store_orders
   add column if not exists platform_fee_percent numeric(5,2),
@@ -47,7 +49,9 @@ alter table public.store_orders
   add constraint store_orders_paystack_fee_nonnegative
     check (paystack_fee_kes is null or paystack_fee_kes >= 0),
   add constraint store_orders_paystack_fee_status_check
-    check (paystack_fee_status in ('pending','recorded'));
+    check (paystack_fee_status in ('pending','recorded')),
+  add constraint store_orders_recorded_fee_present
+    check (paystack_fee_status <> 'recorded' or paystack_fee_kes is not null);
 
 comment on column public.creator_earnings_ledger.paystack_fee_kes is
   'Actual Paystack processing fee in KES, from the verified transaction response; never deducted from creator_amount_kes.';
