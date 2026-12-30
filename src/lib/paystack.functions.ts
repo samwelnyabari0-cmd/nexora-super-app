@@ -173,13 +173,49 @@ export const onboardMerchantAccount = createServerFn({ method: "POST" })
     }
   });
 
+export const createStoreOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    businessId: z.string().uuid(),
+    items: z.array(z.object({
+      productId: z.string().uuid(),
+      quantity: z.number().int().min(1).max(99),
+      variant: z.string().trim().max(120).optional(),
+    })).min(1).max(20),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    try {
+      const { data: order, error } = await (context.supabase as any).rpc("create_store_order", {
+        p_business_id: data.businessId,
+        p_items: data.items.map((item) => ({
+          product_id: item.productId,
+          quantity: item.quantity,
+          variant: item.variant ?? null,
+        })),
+      });
+      if (error) throw new Error(error.message);
+      if (!order?.order_reference || !Number.isFinite(Number(order.total_amount_kes))) {
+        throw new Error("Nexora could not confirm the order total.");
+      }
+      return {
+        success: true,
+        orderReference: order.order_reference as string,
+        totalAmountKes: Number(order.total_amount_kes),
+        reservationExpiresAt: order.reservation_expires_at as string,
+      };
+    } catch (error) {
+      console.error("[Store] order creation failed", error);
+      return { success: false, error: error instanceof Error ? error.message : "Could not create your order." };
+    }
+  });
+
 export const initializeStoreCheckout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => z.object({
     businessId: z.string().uuid(),
     orderReference: z.string().regex(/^nx-order-[a-z0-9-]+$/),
-    amount: z.number().min(10).max(10_000_000),
-    customerEmail: z.string().email(),
+    amount: z.number().min(10).max(10_000_000).optional(),
+    customerEmail: z.string().email().optional(),
     kind: z.enum(["store_order", "boosted_campaign"]).default("store_order"),
   }).parse(input))
   .handler(async ({ data, context }) => {
@@ -187,6 +223,10 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const admin = supabaseAdmin as any;
       let order: any = null;
+      const claims = context.claims as Record<string, unknown> | undefined;
+      const authenticatedEmail = typeof claims?.email === "string" ? claims.email : null;
+      const checkoutEmail = data.kind === "store_order" ? authenticatedEmail : data.customerEmail;
+      if (!checkoutEmail) return { success: false, error: "A verified account email is required for Paystack checkout." };
 
       if (data.kind === "store_order") {
         const { data: savedOrder, error: orderError } = await admin
@@ -204,9 +244,6 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
         if (savedOrder.gateway_reference && savedOrder.gateway_reference !== data.orderReference) {
           return { success: false, error: "This store order already has a different payment reference." };
         }
-        if (Math.round(Number(savedOrder.total_amount) * 100) !== Math.round(data.amount * 100)) {
-          return { success: false, error: "Checkout amount does not match the saved store order." };
-        }
         order = savedOrder;
       }
 
@@ -222,7 +259,7 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
 
       // Merchant platform revenue is separate from creator commissions.
       // Paystack processing fees are borne by the Nexora main account.
-      const grossAmount = order ? Number(order.total_amount) : data.amount;
+      const grossAmount = order ? Number(order.total_amount) : Number(data.amount);
       const fee = calculateMerchantCheckoutFee(grossAmount, Number(merchant.platform_fee_percentage ?? 6));
 
       if (order) {
@@ -245,7 +282,7 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
       const payload = await paystack("/transaction/initialize", {
         method: "POST",
         body: JSON.stringify({
-          email: data.customerEmail,
+          email: checkoutEmail,
           amount: fee.totalKobo,
           currency: "KES",
           reference: data.orderReference,
