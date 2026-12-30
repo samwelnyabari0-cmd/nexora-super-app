@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactElement
 import {
   Mic,
   MapPin,
+  Gift,
+  Crown,
+  Megaphone,
   Timer,
   Trash2,
   Ghost,
@@ -100,6 +103,14 @@ function HubPage() {
       { label: "Clubs", description: "Communities and shared interests", to: "/clubs", Icon: Users, tone: "from-violet-500/25 to-indigo-500/10" },
       { label: "Maps", description: "Discover places around you", to: "/maps", Icon: MapPin, tone: "from-lime-500/25 to-emerald-500/10" },
     ] },
+    { title: "Earn & commerce", subtitle: "Support creators, grow your audience and manage paid access", items: [
+      { label: "Creator gifts", description: "Discover creators and send gifts directly from their profiles", to: "/explore", Icon: Gift, tone: "from-fuchsia-500/30 via-violet-500/20 to-cyan-500/10" },
+      { label: "Creator marketplace", description: "Connect with brands, discover campaigns and manage collaborations", to: "/creator-marketplace", Icon: Handshake, tone: "from-amber-500/25 via-orange-500/10 to-fuchsia-500/15" },
+      { label: "Membership plans", description: "Compare Free, Pro and Studio access, billing and renewals", to: "/subscriptions", Icon: Crown, tone: "from-yellow-400/25 via-amber-500/10 to-violet-500/15" },
+      { label: "Promotions & sponsored pins", description: "Launch campaigns, boost content and track performance", to: "/promote-content", Icon: Megaphone, tone: "from-cyan-400/25 via-blue-500/10 to-violet-500/15" },
+      { label: "Wallet & payouts", description: "Review verified balances, creator earnings and payout activity", to: "/wallet", Icon: Wallet, tone: "from-emerald-400/25 via-teal-500/10 to-cyan-500/15" },
+      { label: "Creator command center", description: "Track audience growth, content performance and creator studio tools", to: "/dashboard", Icon: BarChart3, tone: "from-violet-500/30 via-fuchsia-500/10 to-cyan-500/15" },
+    ] },
     { title: "Workspace", subtitle: "Intelligence, learning, money and account controls", items: [
       { label: "Nexora AI", description: "AI assistant and creative tools", to: "/ai", Icon: BrainCircuit, tone: "from-violet-500/25 to-fuchsia-500/10" },
       { label: "Wallet", description: "Payments, balance and payouts", to: "/wallet", Icon: Wallet, tone: "from-amber-500/25 to-yellow-500/10" },
@@ -122,6 +133,7 @@ function HubPage() {
     (activeCategory === "All" ||
       (activeCategory === "Create & Discover" && ["/create", "/editor", "/reels", "/videos", "/watch", "/explore", "/live"].includes(item.to)) ||
       (activeCategory === "Connect" && ["/messages", "/calls", "/clubs", "/maps"].includes(item.to)) ||
+      (activeCategory === "Earn & Commerce" && ["/explore", "/creator-marketplace", "/subscriptions", "/promote-content", "/wallet", "/dashboard"].includes(item.to)) ||
       (activeCategory === "Workspace" && ["/ai", "/wallet", "/learn", "/dashboard", "/saved", "/platform", "/settings", "/notifications", "/help"].includes(item.to)))
   );
   const filteredModules = visible.filter((id) => !query || `${moduleBranding[id].name} ${moduleBranding[id].feature} ${moduleBranding[id].description}`.toLowerCase().includes(query));
@@ -131,6 +143,7 @@ function HubPage() {
     { label: "All", count: allServices.length + visible.length },
     { label: "Create & Discover", count: 7 },
     { label: "Connect", count: 4 },
+    { label: "Earn & Commerce", count: 6 },
     { label: "Workspace", count: 9 },
     { label: "Mini-Apps (8)", count: visible.length },
     { label: "Sandbox", count: 1 },
@@ -178,7 +191,7 @@ function HubPage() {
 
           <section className="space-y-3" aria-label="Available services">
             <div className="flex items-center justify-between gap-3">
-              <div><h2 className="text-sm font-extrabold tracking-wide text-white">{activeCategory === "All" ? "Explore your tools" : activeCategory === "Mini-Apps (7)" ? "Mini-app laboratory" : activeCategory === "Sandbox" ? "Safe environment" : activeCategory}</h2><p className="mt-0.5 text-[10px] text-slate-500">{filteredServices.length + (showModules ? filteredModules.length : 0)} destinations ready to open</p></div>
+              <div><h2 className="text-sm font-extrabold tracking-wide text-white">{activeCategory === "All" ? "Explore your tools" : activeCategory === "Mini-Apps (8)" ? "Mini-app laboratory" : activeCategory === "Sandbox" ? "Safe environment" : activeCategory}</h2><p className="mt-0.5 text-[10px] text-slate-500">{filteredServices.length + (showModules ? filteredModules.length : 0)} destinations ready to open</p></div>
               <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400">Nexora services</span>
             </div>
             {filteredServices.length > 0 && <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
