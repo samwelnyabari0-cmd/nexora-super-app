@@ -52,7 +52,7 @@ export function CutStudioArtwork({ variant, gradient, className = "" }: { varian
   const glowX = 34 + (seed % 52);
   const glowY = 24 + (seed % 36);
   return (
-    <div aria-hidden="true" className={"pointer-events-none overflow-hidden " + (gradient || "bg-gradient-to-br from-cyan-950 via-violet-950 to-fuchsia-700") + " " + className}>
+    <div aria-hidden="true" className={"pointer-events-none overflow-hidden bg-gradient-to-br " + (gradient || "from-cyan-950 via-violet-950 to-fuchsia-700") + " " + className}>
       <div className="absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(circle at " + glowX + "% " + glowY + "%, rgba(255,255,255,.42), transparent 32%), linear-gradient(135deg, rgba(255,255,255,.12), transparent 48%, rgba(0,0,0,.4))" }} />
       <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
         <circle cx={250 - seed % 60} cy={42 + seed % 40} r={42 + seed % 24} fill="rgba(255,255,255,.16)" />
