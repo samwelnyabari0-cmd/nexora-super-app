@@ -347,4 +347,4 @@ end;
 $function$;
 
 revoke all on function public.admin_get_payment_economics(integer) from public, anon;
-grant execute on function public.admin_get_payment_economics(integer) to authenticated, service_role;
+grant execute on function public.admin_get_payment_economics(integer) to authenticated;
