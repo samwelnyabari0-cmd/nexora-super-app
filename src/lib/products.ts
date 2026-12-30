@@ -14,19 +14,19 @@ export const SUBSCRIPTION_PRODUCTS: SubscriptionProduct[] = [
   {
     id: "pro",
     name: "NEXORA Pro",
-    description: "Ad-free viewing and better tools for growing creators.",
+    description: "More publishing capacity and precision creator controls.",
     priceInCents: 999,
     interval: "month",
-    highlights: ["15 uploads per day", "50GB storage", "Up to 5GB per file", "60-minute long-form videos", "Precision filter controls"],
+    highlights: ["15 uploads per day", "50GB storage", "Up to 5GB per file", "60-minute long-form videos", "Creator Forge Edits mode", "15-item decks and 5 collaborators"],
     platformCut: "10%",
   },
   {
     id: "studio",
     name: "NEXORA Studio",
-    description: "Advanced monetization and analytics for professional creators.",
+    description: "Advanced editing tools and higher publishing capacity for professional creators.",
     priceInCents: 2499,
     interval: "month",
-    highlights: ["30 uploads per day", "250GB storage", "Up to 10GB per file", "Advanced timeline editor", "Voiceover and audio mixing"],
+    highlights: ["30 uploads per day", "250GB storage", "Up to 10GB per file", "Advanced timeline editor", "Voiceover and audio mixing", "30-item decks and unlimited collaborators", "Studio Channel and Ad creation formats"],
     platformCut: "5%",
   },
 ];

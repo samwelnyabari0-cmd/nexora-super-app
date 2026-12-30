@@ -111,6 +111,7 @@ function Create() {
   const [mediaClassification, setMediaClassification] = useState<UploadClassification>({ contentType: "post", aspectRatio: null, durationSeconds: null });
   const [note, setNote] = useState("");
   const [savingDraft, setSavingDraft] = useState(false);
+  const [, setPlanExpiryPulse] = useState(0);
   const [storageUsage, setStorageUsage] = useState<{ used_bytes: number; reserved_bytes: number; quota_bytes: number; available_bytes: number } | null>(null);
   const [profileAccountType, setProfileAccountType] = useState<string | null>(null);
   const [isMatchReaction, setIsMatchReaction] = useState(false);
@@ -207,6 +208,15 @@ function Create() {
     planExpiresAt > Date.now();
 
   const userPlan = hasActivePaidPlan ? rawPlan : "free";
+
+  useEffect(() => {
+    if (!Number.isFinite(planExpiresAt) || planExpiresAt <= Date.now()) return;
+    const timeout = window.setTimeout(
+      () => setPlanExpiryPulse((value) => value + 1),
+      planExpiresAt - Date.now() + 50,
+    );
+    return () => window.clearTimeout(timeout);
+  }, [planExpiresAt]);
   const uploadLimits = UPLOAD_POLICY[uploadTier];
   const tagList = tags
     .split(",")

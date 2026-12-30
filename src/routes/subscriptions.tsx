@@ -33,10 +33,12 @@ export const Route = createFileRoute("/subscriptions")({
 
 const freeFeatures = [
   "Browse photos, Shorts, Reels and long-form videos",
-  "Daily uploads: 3 files on Personal or 7 on a free Creator profile",
-  "Storage: 2GB Personal or 10GB Creator profile",
-  "Maximum file size: 500MB Personal or 2GB Creator profile",
-  "Photo, vertical short-form and long-form video publishing",
+  "Daily uploads: 3 files on Personal or 7 on a free Creator/Business profile",
+  "Storage: 2GB Personal or 10GB Creator/Business profile",
+  "Maximum file size: 500MB Personal or 2GB Creator/Business profile",
+  "Long-form videos up to 10 minutes Personal or 30 minutes Creator/Business",
+  "Creator Forge decks up to 6 media items",
+  "1 collaborator, 1 hotspot and up to 5 hashtags",
 ];
 
 const proFeatures = [
@@ -44,19 +46,24 @@ const proFeatures = [
   "50GB account media storage",
   "Uploads up to 5GB per file",
   "Long-form videos up to 60 minutes",
-  "2 AI video generations per day when the generation provider launches",
-  "Precision filter-intensity controls in Creator Studio",
-  "10% platform cut on eligible creator earnings",
+  "Creator Forge Edits mode and precision filter-intensity controls",
+  "Creator Forge decks up to 15 media items",
+  "Up to 5 collaborators, 5 hotspots and 15 hashtags",
+  "AI video generation — Coming Soon; not yet available on any plan",
+  "10% platform commission on eligible creator earnings (Pro)",
 ];
 
 const studioFeatures = [
   "Everything in Pro, with 30 media uploads per day",
   "250GB account media storage",
   "Uploads up to 10GB per file",
-  "Advanced Creator Studio timeline and editing workspace",
-  "5 AI video generations per day when the generation provider launches",
-  "Voiceover recording and audio-mix tools",
-  "5% platform cut on eligible creator earnings",
+  "No Studio plan-level long-form duration cap",
+  "Advanced Creator Studio timeline, voiceover and audio-mix workspace",
+  "Creator Forge decks up to 30 media items",
+  "Unlimited collaborators and hotspots; up to 30 hashtags",
+  "Studio Channel and Ad creation formats",
+  "AI video generation — Coming Soon; not yet available on any plan",
+  "5% platform commission on eligible creator earnings (Studio)",
 ];
 
 type Tier = "free" | "pro" | "studio";
@@ -101,6 +108,19 @@ function Subscriptions() {
     const value = user?.app_metadata?.subscription_expires_at;
     setExpiresAt(typeof value === "string" ? value : null);
   }, [user]);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    const expiryTime = Date.parse(expiresAt);
+    if (!Number.isFinite(expiryTime)) return;
+    const remaining = expiryTime - Date.now();
+    if (remaining <= 0) {
+      setActiveTier("free");
+      return;
+    }
+    const timer = window.setTimeout(() => setActiveTier("free"), remaining + 50);
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -165,8 +185,6 @@ function Subscriptions() {
       toast.error("Sign in before choosing a subscription.");
       return;
     }
-    if (activeTier === tier) return;
-
     setLoading(tier);
     try {
       const result = await initSubscriptionPayment({ data: { tier } });
@@ -213,7 +231,7 @@ function Subscriptions() {
               </span>
               {activeTier !== "free" && expiresAt && (
                 <span className="text-muted-foreground">
-                  Renews / expires {formatExpiry(expiresAt)}
+                  Access ends {formatExpiry(expiresAt)}
                 </span>
               )}
             </div>
@@ -239,7 +257,7 @@ function Subscriptions() {
           name="Free"
           price="$0"
           description="Explore NEXORA and start publishing photos and videos."
-          platformCut="20% platform cut"
+          platformCut="15% platform commission"
           features={freeFeatures}
           current={activeTier === "free"}
           button={
@@ -254,7 +272,7 @@ function Subscriptions() {
             name="Pro"
             price={`$${(pro.priceInCents / 100).toFixed(2)}`}
             description="More publishing capacity and precision creator controls."
-            platformCut="10% platform cut"
+            platformCut="10% platform commission"
             features={proFeatures}
             popular
             current={activeTier === "pro"}
@@ -262,10 +280,10 @@ function Subscriptions() {
               <Button
                 className="w-full"
                 onClick={() => void subscribe("pro")}
-                disabled={loading !== null || activeTier === "pro" || activeTier === "studio"}
+                disabled={loading !== null || activeTier === "studio"}
               >
-                {activeTier === "pro" ? "Current plan" : activeTier === "studio" ? "Included in Studio" : loading === "pro" ? "Opening checkout…" : "Choose Pro"}
-                {loading !== "pro" && activeTier !== "pro" && activeTier !== "studio" && (
+                {loading === "pro" ? "Opening checkout…" : activeTier === "studio" ? "Included in Studio" : activeTier === "pro" ? "Renew Pro" : "Choose Pro"}
+                {loading !== "pro" && activeTier !== "studio" && (
                   <ArrowRight className="ml-2 h-4 w-4" />
                 )}
               </Button>
@@ -278,7 +296,7 @@ function Subscriptions() {
             name="Studio"
             price={`$${(studio.priceInCents / 100).toFixed(2)}`}
             description="Maximum publishing capacity and advanced creator production tools."
-            platformCut="5% platform cut"
+            platformCut="5% platform commission"
             features={studioFeatures}
             featured
             current={activeTier === "studio"}
@@ -286,10 +304,10 @@ function Subscriptions() {
               <Button
                 className="w-full"
                 onClick={() => void subscribe("studio")}
-                disabled={loading !== null || activeTier === "studio"}
+                disabled={loading !== null}
               >
-                {activeTier === "studio" ? "Current plan" : loading === "studio" ? "Opening checkout…" : "Choose Studio"}
-                {loading !== "studio" && activeTier !== "studio" && (
+                {loading === "studio" ? "Opening checkout…" : activeTier === "studio" ? "Renew Studio" : activeTier === "pro" ? "Upgrade to Studio" : "Choose Studio"}
+                {loading !== "studio" && (
                   <ArrowRight className="ml-2 h-4 w-4" />
                 )}
               </Button>
@@ -297,6 +315,10 @@ function Subscriptions() {
           />
         )}
       </div>
+
+      <p className="mx-auto max-w-3xl text-center text-xs text-muted-foreground">
+        Pro and Studio are one-month plans paid manually through Paystack, not automatic renewals. Paying again extends the current period by one month. If the period ends without another payment, paid features lock and the account returns to its free Personal or Creator limits.
+      </p>
 
       <div className="flex items-start justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
         <Shield className="mt-0.5 h-4 w-4 shrink-0" />
@@ -306,7 +328,7 @@ function Subscriptions() {
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        Subscription benefits are granted only after server-side payment verification. Plan access is enforced against your active account subscription.
+        Subscription benefits are granted only after server-side payment verification. The subscription period controls paid access; daily upload allowances continue to reset each day.
       </p>
     </div>
   );
