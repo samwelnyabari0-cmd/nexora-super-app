@@ -295,3 +295,37 @@ export const aiTranscribe = createServerFn({ method: "POST" })
       return { transcript: "", segments: [], summary: "", error: friendly(e) };
     }
   });
+
+
+export type AiVideoGenerationQuota = {
+  tier: "free" | "pro" | "studio";
+  daily_limit: number;
+  used: number;
+  reserved: number;
+  remaining: number;
+  usage_date: string;
+  resets_at: string;
+};
+
+/**
+ * Reads the server-calculated AI video allowance. The database derives the
+ * allowance from the active, payment-verified subscription row; no client
+ * supplied tier is trusted. Provider generation itself remains unavailable
+ * until a server-side provider credential is configured.
+ */
+export const getAiVideoGenerationQuota = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(() => ({}))
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+    const userId = (context as unknown as { userId: string }).userId;
+    const { data, error } = await admin.rpc("get_ai_video_generation_quota", {
+      p_user_id: userId,
+    });
+    if (error || !data) {
+      console.error("[AI Video] Could not read daily generation quota", error);
+      throw new Error("AI video quota is temporarily unavailable.");
+    }
+    return data as AiVideoGenerationQuota;
+  });
