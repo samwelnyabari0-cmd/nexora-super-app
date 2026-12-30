@@ -16,8 +16,8 @@ import { cleanupR2MediaObjects } from "@/lib/r2-media.functions";
 import { getFreshR2MediaPlaybackUrl } from "@/lib/r2-media-playback";
 import { firstPostMediaValue } from "@/lib/post-media-resolver";
 import { getR2PostObjectKeys } from "@/lib/r2-post-cleanup";
-import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "@/lib/feed-media-signing";
-import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRotateFeedSession } from "@/lib/feed-session";
+import { collectFeedStorageSigningPaths, createSignedStorageUrlMap, resolveFeedMediaItems } from "@/lib/feed-media-signing";
+import { appendUniqueFeedPosts, isFeedSessionCurrent, readFeedSessionCursor, shouldRefreshFeedSnapshot } from "@/lib/feed-session";
 import { resolveMediaPostId } from "@/lib/media-post-id";
 import { enqueueOfflineAction, getOfflineSnapshot, saveOfflineSnapshot, type OfflineActionBlob } from "@/lib/offline-storage";
 import { syncNexoraOfflineActions } from "@/lib/offline-social-sync";
@@ -256,6 +256,7 @@ if (ownProfile) {
         image: /^https?:\/\//i.test(row.media_url ?? "") ? row.media_url : undefined,
         mediaType: row.media_type ?? undefined,
         mediaItems: Array.isArray(row.media_items) ? row.media_items : [],
+        mediaPending: true,
         kind: row.content_type === "reel" ? "short" : row.content_type === "video" ? "video" : "post",
         duration: row.duration_seconds == null ? undefined : `${Math.floor(row.duration_seconds / 60)}:${String(row.duration_seconds % 60).padStart(2, "0")}`,
         audience: row.audience ?? "public",
@@ -388,7 +389,8 @@ if (bookmarkError) {
               image,
               thumbnailUrl,
               mediaType: row.media_type ?? undefined,
-            mediaItems: Array.isArray(row.media_items) ? row.media_items : [],
+            mediaItems: resolveFeedMediaItems(row.media_items, row.media_url, row.media_type, initialMediaUrlByPath, image, row.media_storage_provider),
+              mediaPending: false,
               kind: row.content_type === "reel" ? "short" : row.content_type === "video" ? "video" : "post",
               duration: row.duration_seconds == null ? undefined : `${Math.floor(row.duration_seconds / 60)}:${String(row.duration_seconds % 60).padStart(2, "0")}`,
               audience: row.audience ?? "public",
@@ -477,7 +479,6 @@ if (bookmarkError) {
     let disposed = false;
     let refreshing = false;
     let refreshAgain = false;
-    let resetCursorOnNextRefresh = false;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
     const refreshFeed = async () => {
@@ -511,12 +512,13 @@ if (bookmarkError) {
         const hydrated = await Promise.all(feedRows.map(async (row: any) => {
           let image: string | undefined;
           let thumbnailUrl: string | undefined;
+          const mediaValue = firstPostMediaValue(row.media_url);
           if (row.media_storage_provider === "r2") {
             image = await getFreshR2MediaPlaybackUrl(row.id, "media");
-          } else if (row.media_url) {
-            image = /^https?:\/\//i.test(row.media_url)
-              ? row.media_url
-              : mediaUrlByPath.get(row.media_storage_key || row.media_url);
+          } else if (mediaValue) {
+            image = /^https?:\/\//i.test(mediaValue)
+              ? mediaValue
+              : mediaUrlByPath.get(row.media_storage_key || mediaValue);
           }
           if (row.thumbnail_storage_provider === "r2") {
             thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
@@ -538,7 +540,8 @@ if (bookmarkError) {
             image,
             thumbnailUrl,
             mediaType: row.media_type ?? undefined,
-            mediaItems: Array.isArray(row.media_items) ? row.media_items : [],
+            mediaItems: resolveFeedMediaItems(row.media_items, row.media_url, row.media_type, mediaUrlByPath, image, row.media_storage_provider),
+            mediaPending: false,
             kind: row.content_type === "reel" ? "short" : row.content_type === "video" ? "video" : "post",
             duration: row.duration_seconds == null ? undefined : `${Math.floor(row.duration_seconds / 60)}:${String(row.duration_seconds % 60).padStart(2, "0")}`,
             audience: row.audience ?? "public",
@@ -561,10 +564,7 @@ if (bookmarkError) {
         }));
         if (!disposed && feedSessionRef.current === sessionId) {
           const refreshedCursor = readFeedSessionCursor(feedRows, 0);
-          feedPositionRef.current = resetCursorOnNextRefresh
-            ? refreshedCursor.position
-            : Math.max(feedPositionRef.current, refreshedCursor.position);
-          resetCursorOnNextRefresh = false;
+          feedPositionRef.current = Math.max(feedPositionRef.current, refreshedCursor.position);
           setHasMorePosts(refreshedCursor.hasMore);
           setPosts((current) => {
             const freshIds = new Set(hydrated.map((post) => post.id));
@@ -591,24 +591,6 @@ if (bookmarkError) {
       debounceTimer = setTimeout(() => void refreshFeed(), 350);
     };
 
-    const scheduleNewSessionRefresh = () => {
-      if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => {
-        void (async () => {
-          try {
-            const { data: nextSessionId, error } = await (supabase as any).rpc("create_nexora_feed_session");
-            if (error) throw error;
-            if (!nextSessionId || disposed) return;
-            feedSessionRef.current = nextSessionId;
-            feedPositionRef.current = 0;
-            resetCursorOnNextRefresh = true;
-            await refreshFeed();
-          } catch (error) {
-            console.error("Could not start a fresh Home feed session:", error);
-          }
-        })();
-      }, 350);
-    };
 
     const channel = supabase
       .channel(`home-feed-live-${user.id}`)
@@ -616,8 +598,7 @@ if (bookmarkError) {
         if (payload.eventType === "DELETE" && payload.old?.id) {
           setPosts((current) => current.filter((post) => post.id !== payload.old.id));
         }
-        if (shouldRotateFeedSession(payload.eventType)) scheduleNewSessionRefresh();
-        else scheduleRefresh();
+        if (shouldRefreshFeedSnapshot(payload.eventType)) scheduleRefresh();
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") void refreshFeed();
@@ -673,11 +654,12 @@ if (bookmarkError) {
       const hydrated = await Promise.all(page.map(async (row: any) => {
         let image: string | undefined;
         let thumbnailUrl: string | undefined;
+        const mediaValue = firstPostMediaValue(row.media_url);
         if (row.media_storage_provider === "r2") image = await getFreshR2MediaPlaybackUrl(row.id, "media");
-        else if (row.media_url) {
-          image = (row.media_url.startsWith("http://") || row.media_url.startsWith("https://"))
-            ? row.media_url
-            : mediaUrlByPath.get(row.media_storage_key || row.media_url);
+        else if (mediaValue) {
+          image = /^https?:\/\//i.test(mediaValue)
+            ? mediaValue
+            : mediaUrlByPath.get(row.media_storage_key || mediaValue);
         }
         if (row.thumbnail_storage_provider === "r2") thumbnailUrl = await getFreshR2MediaPlaybackUrl(row.id, "thumbnail");
         else if (row.thumbnail_url) {
@@ -698,7 +680,8 @@ if (bookmarkError) {
           image,
           thumbnailUrl,
           mediaType: row.media_type ?? undefined,
-          mediaItems: Array.isArray(row.media_items) ? row.media_items : [],
+          mediaItems: resolveFeedMediaItems(row.media_items, row.media_url, row.media_type, mediaUrlByPath, image, row.media_storage_provider),
+          mediaPending: false,
           kind: row.content_type === "reel" ? "short" : row.content_type === "video" ? "video" : "post",
           duration: row.duration_seconds == null ? undefined : `${Math.floor(row.duration_seconds / 60)}:${String(row.duration_seconds % 60).padStart(2, "0")}`,
           audience: row.audience ?? "public",

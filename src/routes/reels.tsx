@@ -18,6 +18,7 @@ import { CaptionText } from "@/components/nexora/CaptionExperience";
 import { NexoraVideoPlayer } from "@/components/nexora/NexoraVideoPlayer";
 import { ReelsSpatialStudio } from "@/components/nexora/ReelsSpatialStudio";
 import { isDoubleTap, shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
+import { chooseStableVisibleFeedItem } from "@/lib/feed-session";
 
 type ComedyReelVideo = { provider_id: string; match_label: string; source_name: string; thumbnail_url: string | null; video_url: string; published_at: string };
 
@@ -73,6 +74,8 @@ function Reels() {
   const lastTapAtRef = useRef<number | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const videoRefs = useRef(new Map<string, HTMLVideoElement>());
+  const reelVisibilityRef = useRef(new Map<string, number>());
+  const activeReelRef = useRef<string | null>(null);
   const watchProgressRef = useRef(new Map<string, { lastPingSecond: number; lastPlaybackSecond: number; completionRecorded: boolean; retentionSessionId: string; lastRetentionBucket: number }>());
   const qualifiedViewsRef = useRef(new Set<string>());
   useEffect(() => () => {
@@ -94,11 +97,6 @@ function Reels() {
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [user?.id]);
-
-  const itemIdsKey = useMemo(
-    () => items.map((item) => item.id).join("|") + "::" + comedyVideos.map((item) => item.provider_id).join("|") + "::edu:" + educationVideos.map((item) => item.provider_id).join("|"),
-    [items, comedyVideos, educationVideos],
-  );
 
   useEffect(() => {
     let active = true;
@@ -194,45 +192,64 @@ function Reels() {
     if (!feed) return;
 
     const observer = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!visible || visible.intersectionRatio < 0.65) {
-        videoRefs.current.forEach((video) => video.pause());
-        setActiveReelId(null);
-        setRequestedComedyPlaybackId(null);
-        return;
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset.reelId;
+        if (id) reelVisibilityRef.current.set(id, entry.isIntersecting ? entry.intersectionRatio : 0);
       }
-
-      const nextId = (visible.target as HTMLElement).dataset.reelId;
-      if (!nextId) return;
-      videoRefs.current.forEach((video, id) => {
-        if (id !== nextId) video.pause();
-      });
+      const samples = [...reelVisibilityRef.current].map(([id, ratio]) => ({
+        id, ratio, isIntersecting: ratio > 0,
+      }));
+      const currentId = activeReelRef.current;
+      const currentRatio = currentId ? reelVisibilityRef.current.get(currentId) ?? 0 : 0;
+      const nextId = chooseStableVisibleFeedItem(samples, currentId);
+      if (currentId && currentRatio < 0.25) {
+        videoRefs.current.forEach((video) => video.pause());
+        setRequestedComedyPlaybackId(null);
+      }
+      if (!nextId || nextId === currentId) return;
+      videoRefs.current.forEach((video, id) => { if (id !== nextId) video.pause(); });
+      activeReelRef.current = nextId;
       setPlayBlockedId((current) => current === nextId ? current : null);
       setRequestedComedyPlaybackId((current) => current === nextId ? current : null);
       setActiveReelId(nextId);
-    }, { root: feed, threshold: [0, 0.25, 0.5, 0.65, 0.8, 1] });
+    }, { root: feed, threshold: [0, 0.25, 0.35, 0.5, 0.65, 0.8, 1] });
 
     const observeReelNodes = (node: ParentNode) => {
       if (node instanceof HTMLElement && node.matches("[data-reel-id]")) observer.observe(node);
       node.querySelectorAll<HTMLElement>("[data-reel-id]").forEach((article) => observer.observe(article));
     };
+    const forgetReelNodes = (node: ParentNode) => {
+      const nodes = [
+        ...(node instanceof HTMLElement && node.matches("[data-reel-id]") ? [node] : []),
+        ...Array.from(node.querySelectorAll<HTMLElement>("[data-reel-id]")),
+      ];
+      for (const article of nodes) {
+        const id = article.dataset.reelId;
+        if (!id) continue;
+        reelVisibilityRef.current.delete(id);
+        if (activeReelRef.current === id) {
+          activeReelRef.current = null;
+          setActiveReelId(null);
+          setRequestedComedyPlaybackId(null);
+        }
+      }
+    };
     observeReelNodes(feed);
-    // Sponsored Reels are inserted asynchronously after the initial render.
-    // Observe inserted cards so snap position and active playback stay aligned.
     const mutationObserver = new MutationObserver((records) => {
-      records.forEach((record) => record.addedNodes.forEach((node) => {
-        if (node instanceof HTMLElement) observeReelNodes(node);
-      }));
+      records.forEach((record) => {
+        record.addedNodes.forEach((node) => { if (node instanceof HTMLElement) observeReelNodes(node); });
+        record.removedNodes.forEach((node) => { if (node instanceof HTMLElement) forgetReelNodes(node); });
+      });
     });
     mutationObserver.observe(feed, { childList: true, subtree: true });
     return () => {
       mutationObserver.disconnect();
       observer.disconnect();
+      reelVisibilityRef.current.clear();
+      activeReelRef.current = null;
       videoRefs.current.forEach((video) => video.pause());
     };
-  }, [itemIdsKey, feedMode]);
+  }, []);
 
   useEffect(() => {
     if (!activeReelId || activeReelId.startsWith("comedy:") || activeReelId.startsWith("education:")) return;
@@ -428,6 +445,7 @@ function Reels() {
     }
     if (requestedPlaybackHandledRef.current === requestedId || !ordered.some((item) => item.id === requestedId)) return;
     requestedPlaybackHandledRef.current = requestedId;
+    activeReelRef.current = requestedId;
     setActiveReelId(requestedId);
     feedRef.current?.querySelector<HTMLElement>(`[data-reel-id="${CSS.escape(requestedId)}"]`)?.scrollIntoView({ behavior: "auto", block: "start" });
   }, [requestedId, ordered]);
@@ -577,7 +595,7 @@ function Reels() {
               const id = getYoutubeId(video.video_url);
               return (
                 <article key={reelId} data-reel-id={reelId} className="nexora-reel-page relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
-                  {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play " + video.match_label}><NexoraMediaThumbnail src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} cacheKey={`media-poster:${id}`} alt="Video poster" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-black/70 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
+                  {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { activeReelRef.current = reelId; setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play " + video.match_label}><NexoraMediaThumbnail src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} cacheKey={`media-poster:${id}`} alt="Video poster" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-black/70 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
                   <div className="pointer-events-none absolute bottom-3 left-4 right-20 z-20 space-y-1.5 bg-gradient-to-t from-black/85 to-transparent pb-1 pt-8"><p className="text-xs font-bold text-fuchsia-200">COMEDY · {video.source_name}</p><p className="text-sm font-semibold">{video.match_label}</p><p className="text-[11px] text-white/70">{formatRelativeTime(video.published_at)}</p></div>
                   <a href={video.video_url} target="_blank" rel="noopener noreferrer" className="absolute bottom-8 right-4 z-30 rounded-full bg-black/70 px-3 py-2 text-[11px] font-semibold">YouTube</a>
                 </article>
@@ -588,7 +606,7 @@ function Reels() {
               const id = getYoutubeId(video.video_url);
               return (
                 <article key={reelId} data-reel-id={reelId} className="nexora-reel-page relative flex h-full min-h-full snap-start snap-always snap-stop-always items-center justify-center overflow-hidden bg-black">
-                  {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play lesson " + video.match_label}><NexoraMediaThumbnail src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} cacheKey={`media-poster:${id}`} alt="Video poster" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-cyan-600/90 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
+                  {activeReelId === reelId && requestedComedyPlaybackId === reelId ? <iframe className="h-full w-full" src={"https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&mute=0&playsinline=1&controls=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin)} title={video.match_label} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /> : <button type="button" onClick={() => { activeReelRef.current = reelId; setActiveReelId(reelId); setRequestedComedyPlaybackId(reelId); }} className="absolute inset-0 grid place-items-center bg-black" aria-label={"Play lesson " + video.match_label}><NexoraMediaThumbnail src={video.thumbnail_url || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"} cacheKey={`media-poster:${id}`} alt="Video poster" loading="lazy" className="h-full w-full object-contain" /><span className="absolute grid h-16 w-16 place-items-center rounded-full bg-cyan-600/90 text-white ring-1 ring-white/50"><Film className="h-7 w-7" /></span></button>}
                   <div className="pointer-events-none absolute bottom-3 left-4 right-20 z-20 space-y-1.5 bg-gradient-to-t from-black/85 to-transparent pb-1 pt-8"><p className="text-xs font-bold text-cyan-200">EDUCATION · {video.source_name}</p><p className="text-sm font-semibold">{video.match_label}</p><p className="text-[11px] text-white/70">{formatRelativeTime(video.published_at)}</p></div>
                 </article>
               );
