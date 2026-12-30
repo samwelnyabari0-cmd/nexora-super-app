@@ -174,3 +174,100 @@ select cron.schedule(
   '* * * * *',
   $$select private.release_expired_store_order_reservations();$$
 );
+
+
+-- Keep successful charges from being attached to orders whose stock reservation expired.
+create or replace function private.process_store_order_paystack_payment(
+  p_order_reference text,
+  p_gateway_reference text,
+  p_verified_amount_kes numeric,
+  p_paystack_fee_kes numeric,
+  p_payment_channel text,
+  p_buyer_id uuid,
+  p_business_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_order public.store_orders%rowtype;
+  v_fee_percent numeric(5,2);
+  v_platform_fee numeric(12,2);
+  v_merchant_amount numeric(12,2);
+begin
+  if p_paystack_fee_kes is not null and p_paystack_fee_kes < 0 then
+    raise exception 'Paystack fee cannot be negative';
+  end if;
+
+  select * into v_order from public.store_orders
+  where order_reference = p_order_reference for update;
+  if not found then raise exception 'Store order not found'; end if;
+  if v_order.buyer_id is distinct from p_buyer_id
+    or v_order.business_id is distinct from p_business_id
+    or v_order.gateway_reference is distinct from p_gateway_reference then
+    raise exception 'Store order ownership or gateway reference mismatch';
+  end if;
+  if round(v_order.total_amount, 2) <> round(p_verified_amount_kes, 2) then
+    raise exception 'Verified payment amount does not match store order';
+  end if;
+
+  if v_order.payment_status = 'paid' then
+    update public.store_orders
+    set paystack_fee_kes = coalesce(p_paystack_fee_kes, paystack_fee_kes),
+        paystack_fee_status = case when p_paystack_fee_kes is not null then 'recorded' else paystack_fee_status end,
+        payment_channel = coalesce(nullif(p_payment_channel, ''), payment_channel)
+    where id = v_order.id;
+    return jsonb_build_object('success', true, 'already_processed', true);
+  end if;
+
+  if v_order.payment_status = 'failed' then
+    return jsonb_build_object('success', true, 'already_processed', true, 'needs_refund_review', true);
+  end if;
+  if v_order.payment_status <> 'pending' then raise exception 'Store order is not awaiting payment'; end if;
+
+  if v_order.reservation_expires_at is not null and v_order.reservation_expires_at <= now() then
+    update public.merchant_products p
+    set inventory_quantity = p.inventory_quantity + i.quantity, updated_at = now()
+    from public.store_order_items i
+    where i.order_id = v_order.id and i.product_id = p.id and i.product_type = 'physical';
+    update public.store_orders
+    set payment_status = 'failed', fulfillment_status = 'cancelled'
+    where id = v_order.id and payment_status = 'pending';
+    return jsonb_build_object('success', true, 'already_processed', false, 'needs_refund_review', true);
+  end if;
+
+  select coalesce(platform_fee_percentage, 6) into v_fee_percent
+  from public.merchant_accounts
+  where business_id = p_business_id and is_verified = true;
+  if not found or v_fee_percent < 5 or v_fee_percent > 7 then
+    raise exception 'Verified merchant fee configuration is unavailable';
+  end if;
+
+  v_platform_fee := round(v_order.total_amount * v_fee_percent / 100, 2);
+  v_merchant_amount := v_order.total_amount - v_platform_fee;
+
+  update public.store_orders
+  set platform_fee_percent = v_fee_percent,
+      nexora_commission = v_platform_fee,
+      merchant_earnings = v_merchant_amount,
+      paystack_fee_kes = p_paystack_fee_kes,
+      paystack_fee_status = case when p_paystack_fee_kes is not null then 'recorded' else 'pending' end,
+      payment_channel = nullif(p_payment_channel, ''),
+      payment_status = 'paid',
+      reservation_expires_at = null
+  where id = v_order.id and payment_status = 'pending';
+
+  return jsonb_build_object(
+    'success', true, 'already_processed', false,
+    'gross_amount_kes', v_order.total_amount,
+    'nexora_fee_kes', v_platform_fee,
+    'merchant_payout_kes', v_merchant_amount,
+    'paystack_fee_kes', p_paystack_fee_kes,
+    'nexora_net_profit_kes', case when p_paystack_fee_kes is null then null else v_platform_fee - p_paystack_fee_kes end
+  );
+end;
+$function$;
+revoke all on function private.process_store_order_paystack_payment(text,text,numeric,numeric,text,uuid,uuid)
+  from public, anon, authenticated;
