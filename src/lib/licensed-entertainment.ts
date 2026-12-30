@@ -25,6 +25,22 @@ export type LicensedEntertainmentTitle = {
   is_published: boolean;
 };
 
+/** Accept only HTTPS HLS manifests; signed CDN query strings are supported. */
+export function isHlsManifestUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !value.trim()) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.pathname.toLowerCase().endsWith(".m3u8");
+  } catch {
+    return false;
+  }
+}
+
+export function isWatchHlsQaPreviewHost(hostname: string, vercelEnv: string | undefined): boolean {
+  const normalized = hostname.toLowerCase().replace(/\.$/, "");
+  return vercelEnv === "preview" && normalized.endsWith(".vercel.app");
+}
+
 function isHttpsUrl(value: unknown): value is string {
   if (typeof value !== "string" || !value.trim()) return false;
   try {
