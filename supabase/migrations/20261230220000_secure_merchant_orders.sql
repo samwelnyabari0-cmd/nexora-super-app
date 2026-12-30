@@ -101,6 +101,7 @@ declare
   v_product_id uuid;
   v_variant text;
   v_count integer := 0;
+  v_lines jsonb := '[]'::jsonb;
 begin
   if v_buyer is null then raise exception 'Sign in to place an order'; end if;
   if p_business_id is null or p_business_id = v_buyer then raise exception 'Invalid merchant'; end if;
@@ -119,9 +120,6 @@ begin
 
   v_order_id := gen_random_uuid();
   v_reference := 'nx-order-' || replace(v_order_id::text, '-', '');
-
-  insert into public.store_orders(id, order_reference, buyer_id, business_id, total_amount, payment_status, fulfillment_status, reservation_expires_at)
-  values (v_order_id, v_reference, v_buyer, p_business_id, 0, 'pending', 'unfulfilled', now() + interval '20 minutes');
 
   for v_item in select value from jsonb_array_elements(p_items)
   loop
@@ -147,18 +145,21 @@ begin
       raise exception 'Choose an option for %', v_product.name;
     end if;
     if v_variant is not null and not exists (
-      select 1 from jsonb_array_elements_text(v_product.variants) x where x = v_variant
+      select 1 from jsonb_array_elements_text(v_product.variants) as option(value) where option.value = v_variant
     ) then raise exception 'Invalid option for %', v_product.name; end if;
 
-    insert into public.store_order_items(order_id, product_id, product_name, sku, product_type, unit_price_kes, quantity, line_total_kes, selected_variant)
-    values (v_order_id, v_product.id, v_product.name, v_product.sku, v_product.product_type, v_product.price_kes, v_quantity, v_product.price_kes * v_quantity, v_variant);
-
+    v_lines := v_lines || jsonb_build_array(jsonb_build_object('product_id',v_product.id,'product_name',v_product.name,'sku',v_product.sku,'product_type',v_product.product_type,'unit_price_kes',v_product.price_kes,'quantity',v_quantity,'line_total_kes',v_product.price_kes * v_quantity,'selected_variant',v_variant));
     v_total := v_total + (v_product.price_kes * v_quantity);
     v_count := v_count + 1;
   end loop;
 
   if v_total < 10 or v_total > 10000000 then raise exception 'Order total is outside the supported checkout range'; end if;
-  update public.store_orders set total_amount = v_total where id = v_order_id;
+  insert into public.store_orders(id, order_reference, buyer_id, business_id, total_amount, payment_status, fulfillment_status, reservation_expires_at)
+  values (v_order_id, v_reference, v_buyer, p_business_id, v_total, 'pending', 'unfulfilled', now() + interval '20 minutes');
+
+  insert into public.store_order_items(order_id, product_id, product_name, sku, product_type, unit_price_kes, quantity, line_total_kes, selected_variant)
+  select v_order_id, (line->>'product_id')::uuid, line->>'product_name', line->>'sku', line->>'product_type', (line->>'unit_price_kes')::numeric, (line->>'quantity')::integer, (line->>'line_total_kes')::numeric, line->>'selected_variant'
+  from jsonb_array_elements(v_lines) line;
 
   return jsonb_build_object('order_id',v_order_id,'order_reference',v_reference,'total_amount_kes',v_total,'reservation_expires_at',now() + interval '20 minutes');
 end;
