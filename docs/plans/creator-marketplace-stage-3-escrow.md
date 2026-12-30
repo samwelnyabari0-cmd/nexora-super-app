@@ -88,14 +88,15 @@ Allowed transition contract:
 | submitted | approved | Brand reviewer; explicit acceptance record |
 | revision_requested | submitted | Creator; new immutable submission version |
 | submitted / revision_requested | disputed | Either party before the applicable deadline; reason and evidence |
-| funded / in_progress | cancelled | Only under contract cancellation rules; refund calculation and approval |
-| disputed | approved / refunded / release_pending | Authorized Admin case decision with evidence and atomic audit |
+| awaiting_funding | cancelled | Brand/creator cancellation under the pre-funding contract rules; no funds were received |
+| funded / in_progress / approved | refund_pending | Contract cancellation or approved refund decision; calculate refundable amount and post the refund instruction atomically |
+| disputed | approved / refund_pending / release_pending | Authorized Admin case decision with evidence and atomic audit; a refund must pass through the provider refund workflow |
 | approved | release_pending | Server proves held funds and fee/net split; atomic journal and payout instruction |
 | release_pending | released | Verified provider payout success, or explicitly defined manual settlement evidence |
 | released | settled | Reconciliation confirms final provider settlement and ledger totals |
 | refund_pending | refunded | Verified provider refund result and compensating/settlement journal |
 
-Reject all other transitions. A timeout must not silently convert a disputed or unreviewed submission into approval. Any automatic acceptance rule must be explicit in the signed contract and separately reviewed before implementation.
+Reject all other transitions. A timeout must not silently convert a disputed or unreviewed submission into approval. A contract is not marked refunded until the verified provider refund outcome is recorded. Any automatic acceptance rule must be explicit in the signed contract and separately reviewed before implementation.
 
 ## 5. Transaction boundaries and server APIs
 
