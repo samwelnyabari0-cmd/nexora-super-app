@@ -15,7 +15,7 @@ Project: `pmtoinszybenhdbggctk` (`supabase-aureolin-compass`).
 - Local migration filenames with no exact remote name match: 44.
 - Duplicate local timestamp prefixes: 9.
 
-Matching is by migration name only. It is a locator, not proof that the local SQL is byte-for-byte or semantically identical to the SQL applied remotely. The connector's remote history does not provide the original SQL body or a checksum in this inventory.
+Matching is by migration name only. It is a locator, not proof that the local SQL is byte-for-byte or semantically identical to the SQL applied remotely. A follow-up read-only inspection discovered that the underlying `supabase_migrations.schema_migrations` table retains the original SQL in its `statements` array; see the recovery update at the end of this report.
 
 ## Same name, different timestamp
 
@@ -362,3 +362,39 @@ A further read-only recovery pass checked the connected GitHub and Supabase sour
 The currently connected GitHub/Supabase surfaces do not expose a verified original SQL export, migration checksum set, release bundle, or Actions artifact for the missing/mismatched history. The earliest Git path-history record is useful provenance but cannot certify equivalence to the SQL previously applied to production.
 
 **No migration repair, reset, DDL, grants, Auth configuration, extension changes, or production writes were performed.** Do not create a replacement migration from a name-only match or mark remote versions as applied based on this evidence. The next valid evidence source must be an authoritative database backup/export or the original deployment machine/bundle/log containing the exact SQL payloads.
+
+
+## Follow-up recovery: original SQL found in remote migration ledger — 2026-12-30
+
+A read-only query of `supabase_migrations.schema_migrations` found that the remote ledger retains the applied SQL statements, even though the standard migration-listing interface only returns versions and names.
+
+Verified aggregate results:
+
+- Remote ledger rows: **258**.
+- Rows with non-empty original SQL in `statements`: **258**.
+- Rows without SQL statements: **0**.
+- Total recorded statement entries: **258** (one per migration row).
+- Total retrieved SQL text size: **1,107,364 bytes**.
+- Rows with rollback statements: **0**.
+- Remote version range: `20261108095124` through `20261230142645`.
+
+The ledger also exposes `created_by`, `idempotency_key`, and `rollback` columns. A reproducible MD5 inventory can be computed from `array_to_string(statements, E'\\n;\\n')`; this digest is calculated from the recovered SQL text and is not a pre-existing Supabase checksum.
+
+### Direct SQL comparison proof
+
+The remote migration `20261119075448 / academy_creator_content_lifecycle` was compared against the repository file `supabase/migrations/20261119102000_academy_creator_content_lifecycle.sql`. The recovered remote SQL and local file contents are **exactly equal after normalizing CRLF to LF and trimming surrounding whitespace** (both 13,919 characters).
+
+This proves that at least one important timestamp-drift entry is a filename/version mismatch rather than a SQL-body mismatch. It does not yet prove equivalence for all 258 rows.
+
+### Revised recovery conclusion and safe next steps
+
+The earlier conclusion that the connected sources did not expose original applied SQL is superseded. The original SQL bodies are recoverable from the production migration ledger. The blocker is now a complete, deterministic reconciliation of all remote SQL bodies against the 238 local migration files, including renamed files, remote-only SQL, local-only files, and duplicate local timestamp prefixes.
+
+1. Export and preserve all 258 remote SQL bodies and their computed digests as read-only evidence.
+2. Compare each remote SQL body against every plausible local migration file by normalized content, not only by filename or timestamp.
+3. Classify exact matches, modified bodies, remote-only bodies, local-only files, and duplicate-prefix collisions. Preserve a one-to-many mapping where appropriate.
+4. Review the full mapping and any unmatched SQL before proposing a local-history repair.
+5. Validate any eventual reconciliation in an isolated database. Do not replay remote-applied DDL.
+6. Keep Marketplace disabled until migration reconciliation and the separate escrow/payment safety gates are complete.
+
+**No production migration repair, reset, DDL, grants, Auth changes, or other database writes were performed during this recovery inspection.**
