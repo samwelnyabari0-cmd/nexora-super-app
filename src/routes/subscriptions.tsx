@@ -273,7 +273,7 @@ function Subscriptions() {
               <Button
                 className="w-full"
                 onClick={() => void subscribe("pro")}
-                disabled={loading !== null}
+                disabled={loading !== null || activeTier === "studio"}
               >
                 {loading === "pro" ? "Opening checkout…" : activeTier === "studio" ? "Included in Studio" : activeTier === "pro" ? "Renew Pro" : "Choose Pro"}
                 {loading !== "pro" && activeTier !== "studio" && (
@@ -297,7 +297,7 @@ function Subscriptions() {
               <Button
                 className="w-full"
                 onClick={() => void subscribe("studio")}
-                disabled={loading !== null || activeTier === "studio"}
+                disabled={loading !== null}
               >
                 {loading === "studio" ? "Opening checkout…" : activeTier === "studio" ? "Renew Studio" : activeTier === "pro" ? "Upgrade to Studio" : "Choose Studio"}
                 {loading !== "studio" && (
