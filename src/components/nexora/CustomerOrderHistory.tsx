@@ -9,6 +9,15 @@ type CustomerOrder = {
   tracking_number: string | null; tracking_url: string | null; shipped_at: string | null; delivered_at: string | null;
 };
 type CustomerLine = { id: string; order_id: string; product_name: string; quantity: number; line_total_kes: number; selected_variant: string | null; };
+type SupportCase = { id: string; order_id: string; reason: string; description: string; status: string; staff_response: string | null; created_at: string; };
+const issueReasons = [
+  { value: "not_received", label: "Order not received" },
+  { value: "damaged", label: "Item arrived damaged" },
+  { value: "wrong_item", label: "Wrong item received" },
+  { value: "not_as_described", label: "Item differs from description" },
+  { value: "payment_problem", label: "Payment or duplicate charge" },
+  { value: "other", label: "Other order issue" },
+];
 
 const kes = (amount: number) => "KES " + Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -17,6 +26,12 @@ export function CustomerOrderHistory() {
   const [lines,setLines] = useState<CustomerLine[]>([]);
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState("");
+  const [supportCases,setSupportCases] = useState<SupportCase[]>([]);
+  const [reportingOrder,setReportingOrder] = useState<string | null>(null);
+  const [issueReason,setIssueReason] = useState("not_received");
+  const [issueDescription,setIssueDescription] = useState("");
+  const [submittingIssue,setSubmittingIssue] = useState(false);
+  const [issueNotice,setIssueNotice] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -28,6 +43,13 @@ export function CustomerOrderHistory() {
     if(queryError){setOrders([]);setLines([]);setError("Your order history could not be loaded.");setLoading(false);return;}
     const rows=(data??[]) as CustomerOrder[];setOrders(rows);
     if(rows.length){
+      const {data:caseRows,error:caseError}=await (supabase as any).from("store_order_support_cases")
+        .select("id,order_id,reason,description,status,staff_response,created_at")
+        .in("order_id",rows.map(x=>x.id)).order("created_at",{ascending:false});
+      if(!caseError) setSupportCases((caseRows??[]) as SupportCase[]);
+      else setSupportCases([]);
+    }else setSupportCases([]);
+    if(rows.length){
       const {data:itemRows,error:itemError}=await (supabase as any).from("store_order_items")
         .select("id,order_id,product_name,quantity,line_total_kes,selected_variant").in("order_id",rows.map(x=>x.id));
       if(itemError){setLines([]);setError("Some order details could not be loaded.");}
@@ -36,6 +58,21 @@ export function CustomerOrderHistory() {
     setLoading(false);
   },[]);
   useEffect(()=>{void load();},[load]);
+
+  const submitIssue = async (orderId: string) => {
+    if(issueDescription.trim().length < 20 || issueDescription.trim().length > 2000){
+      setIssueNotice("Please describe the issue in 20–2,000 characters."); return;
+    }
+    setSubmittingIssue(true); setIssueNotice("");
+    const {error:submitError}=await (supabase as any).rpc("create_store_order_support_case",{
+      p_order_id:orderId,p_reason:issueReason,p_description:issueDescription.trim()
+    });
+    setSubmittingIssue(false);
+    if(submitError){setIssueNotice(submitError.message || "Your support request could not be submitted.");return;}
+    setIssueNotice("Your support request was submitted. Nexora will review it.");
+    setIssueDescription("");setReportingOrder(null);
+    await load();
+  };
 
   return <section className="mt-4 rounded-2xl border border-violet-300/15 bg-[#0b0d1a] p-3 text-white" aria-label="Your marketplace purchases">
     <div className="mb-3 flex items-center justify-between gap-2">
@@ -50,6 +87,17 @@ export function CustomerOrderHistory() {
         <div className="my-2 space-y-1">{lines.filter(line=>line.order_id===order.id).map(line=><div key={line.id} className="flex justify-between gap-2 text-[10px]"><span className="text-slate-300">{line.quantity} × {line.product_name}{line.selected_variant?" · "+line.selected_variant:""}</span><span className="shrink-0 text-slate-400">{kes(line.line_total_kes)}</span></div>)}</div>
         <div className="flex items-center justify-between border-t border-white/10 pt-2"><strong className="text-xs text-cyan-100">{kes(order.total_amount)}</strong><span className="text-[10px] capitalize text-slate-400">{order.fulfillment_status.replaceAll("_"," ")}</span></div>
         {(order.shipping_carrier || order.tracking_number) && <div className="mt-2 rounded-lg border border-cyan-300/10 bg-cyan-300/[0.04] p-2"><p className="flex items-center gap-1.5 text-[10px] font-semibold text-cyan-100"><Truck className="h-3 w-3"/>{order.shipping_carrier || "Delivery"} · {order.tracking_number || "Tracking pending"}</p>{order.tracking_url && isSafeTrackingUrl(order.tracking_url) && <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-cyan-200 underline">Track package ↗</a>}{order.shipped_at && <p className="mt-1 text-[9px] text-slate-400">Shipped {new Date(order.shipped_at).toLocaleString("en-KE")}</p>}{order.delivered_at && <p className="mt-1 text-[9px] text-emerald-200">Delivered {new Date(order.delivered_at).toLocaleString("en-KE")}</p>}</div>}
+        <div className="mt-2 border-t border-white/10 pt-2">
+          {supportCases.filter(item=>item.order_id===order.id).map(item=><div key={item.id} className="mb-2 rounded-lg border border-violet-300/15 bg-violet-300/[0.04] p-2"><p className="text-[10px] font-semibold text-violet-100">Support request · {item.status.replaceAll("_"," ")}</p><p className="mt-1 text-[10px] text-slate-300">{issueReasons.find(reason=>reason.value===item.reason)?.label || "Order issue"}</p>{item.staff_response && <p className="mt-1 text-[10px] text-slate-400">Response: {item.staff_response}</p>}</div>)}
+          {supportCases.some(item=>item.order_id===order.id && ["submitted","under_review"].includes(item.status))
+            ? <p className="text-[10px] text-violet-200">Your issue is awaiting review.</p>
+            : <button type="button" onClick={()=>{setReportingOrder(reportingOrder===order.id?null:order.id);setIssueNotice("");}} className="rounded-lg border border-violet-300/20 px-3 py-2 text-[10px] font-semibold text-violet-100">Report an order problem</button>}
+          {reportingOrder===order.id && <div className="mt-2 space-y-2 rounded-lg border border-white/10 bg-black/20 p-2">
+            <label className="block text-[10px] text-slate-300">What went wrong?<select value={issueReason} onChange={event=>setIssueReason(event.target.value)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#151729] p-2 text-xs text-white">{issueReasons.map(reason=><option key={reason.value} value={reason.value}>{reason.label}</option>)}</select></label>
+            <label className="block text-[10px] text-slate-300">Describe the issue<textarea value={issueDescription} onChange={event=>setIssueDescription(event.target.value)} minLength={20} maxLength={2000} rows={3} placeholder="Include relevant details (20–2,000 characters)…" className="mt-1 w-full rounded-lg border border-white/10 bg-[#151729] p-2 text-xs text-white placeholder:text-slate-500"/></label>
+            <div className="flex items-center justify-between gap-2"><span className="text-[9px] text-slate-500">{issueDescription.length}/2,000</span><button type="button" disabled={submittingIssue} onClick={()=>void submitIssue(order.id)} className="rounded-lg bg-violet-300 px-3 py-2 text-[10px] font-bold text-[#10101b] disabled:opacity-50">{submittingIssue?"Submitting…":"Submit request"}</button></div>
+          </div>}
+        </div>}
       </article>)}</div>}
   </section>;
 }
