@@ -184,29 +184,30 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     try {
-      if (data.kind !== "store_order") {
-        return { success: false, error: "This checkout route only accepts verified store orders." };
-      }
-
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const admin = supabaseAdmin as any;
-      const { data: order, error: orderError } = await admin
-        .from("store_orders")
-        .select("id,buyer_id,business_id,total_amount,payment_status,gateway_reference")
-        .eq("order_reference", data.orderReference)
-        .maybeSingle();
-      if (orderError) throw new Error(orderError.message);
-      if (!order || order.buyer_id !== context.userId || order.business_id !== data.businessId) {
-        return { success: false, error: "The store order could not be verified for this buyer and merchant." };
-      }
-      if (order.payment_status !== "pending") {
-        return { success: false, error: "This store order is not awaiting payment." };
-      }
-      if (order.gateway_reference && order.gateway_reference !== data.orderReference) {
-        return { success: false, error: "This store order already has a different payment reference." };
-      }
-      if (Math.round(Number(order.total_amount) * 100) !== Math.round(data.amount * 100)) {
-        return { success: false, error: "Checkout amount does not match the saved store order." };
+      let order: any = null;
+
+      if (data.kind === "store_order") {
+        const { data: savedOrder, error: orderError } = await admin
+          .from("store_orders")
+          .select("id,buyer_id,business_id,total_amount,payment_status,gateway_reference")
+          .eq("order_reference", data.orderReference)
+          .maybeSingle();
+        if (orderError) throw new Error(orderError.message);
+        if (!savedOrder || savedOrder.buyer_id !== context.userId || savedOrder.business_id !== data.businessId) {
+          return { success: false, error: "The store order could not be verified for this buyer and merchant." };
+        }
+        if (savedOrder.payment_status !== "pending") {
+          return { success: false, error: "This store order is not awaiting payment." };
+        }
+        if (savedOrder.gateway_reference && savedOrder.gateway_reference !== data.orderReference) {
+          return { success: false, error: "This store order already has a different payment reference." };
+        }
+        if (Math.round(Number(savedOrder.total_amount) * 100) !== Math.round(data.amount * 100)) {
+          return { success: false, error: "Checkout amount does not match the saved store order." };
+        }
+        order = savedOrder;
       }
 
       const { data: merchant, error } = await admin
@@ -221,21 +222,25 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
 
       // Merchant platform revenue is separate from creator commissions.
       // Paystack processing fees are borne by the Nexora main account.
-      const fee = calculateMerchantCheckoutFee(Number(order.total_amount), Number(merchant.platform_fee_percentage ?? 3));
-      const { data: reservedOrder, error: reserveError } = await admin
-        .from("store_orders")
-        .update({
-          gateway_reference: data.orderReference,
-          platform_fee_percent: fee.platformFeePercentage,
-          nexora_commission: fee.platformFeeKobo / 100,
-          merchant_earnings: fee.merchantNetKobo / 100,
-        })
-        .eq("id", order.id)
-        .eq("payment_status", "pending")
-        .select("id")
-        .maybeSingle();
-      if (reserveError) throw new Error(reserveError.message);
-      if (!reservedOrder) throw new Error("This order has already entered payment processing.");
+      const grossAmount = order ? Number(order.total_amount) : data.amount;
+      const fee = calculateMerchantCheckoutFee(grossAmount, Number(merchant.platform_fee_percentage ?? 3));
+
+      if (order) {
+        const { data: reservedOrder, error: reserveError } = await admin
+          .from("store_orders")
+          .update({
+            gateway_reference: data.orderReference,
+            platform_fee_percent: fee.platformFeePercentage,
+            nexora_commission: fee.platformFeeKobo / 100,
+            merchant_earnings: fee.merchantNetKobo / 100,
+          })
+          .eq("id", order.id)
+          .eq("payment_status", "pending")
+          .select("id")
+          .maybeSingle();
+        if (reserveError) throw new Error(reserveError.message);
+        if (!reservedOrder) throw new Error("This order has already entered payment processing.");
+      }
 
       const payload = await paystack("/transaction/initialize", {
         method: "POST",
@@ -251,7 +256,7 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
             app: "nexora",
             buyer_id: context.userId,
             business_id: data.businessId,
-            kind: "store_order",
+            kind: data.kind,
             fee_policy: "merchant_storefront",
             merchant_platform_fee_percentage: fee.platformFeePercentage,
           },
