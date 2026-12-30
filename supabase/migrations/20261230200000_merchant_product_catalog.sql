@@ -11,7 +11,7 @@ create table if not exists public.merchant_products (
   price_kes numeric(12,2) not null check (price_kes > 0),
   compare_at_price_kes numeric(12,2) check (compare_at_price_kes is null or compare_at_price_kes > price_kes),
   inventory_quantity integer not null default 0 check (inventory_quantity >= 0),
-  image_url text,
+  image_url text check (image_url is null or image_url ~ '^https://'),
   image_path text,
   variants jsonb not null default '[]'::jsonb check (jsonb_typeof(variants) = 'array'),
   status text not null default 'draft' check (status in ('draft','active','archived')),
