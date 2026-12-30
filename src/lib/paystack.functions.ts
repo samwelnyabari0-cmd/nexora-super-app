@@ -259,6 +259,7 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
 
       // Merchant platform revenue is separate from creator commissions.
       // Paystack processing fees are borne by the Nexora main account.
+      if (!order && (!Number.isFinite(data.amount) || Number(data.amount) < 10)) return { success: false, error: "A valid campaign amount is required." };
       const grossAmount = order ? Number(order.total_amount) : Number(data.amount);
       const fee = calculateMerchantCheckoutFee(grossAmount, Number(merchant.platform_fee_percentage ?? 6));
 
