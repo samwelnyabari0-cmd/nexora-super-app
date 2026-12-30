@@ -247,7 +247,7 @@ export const Route = createFileRoute(
             );
             if (processError) throw processError;
             if (!result?.success) throw new Error("Store order payment processor did not confirm success.");
-            return Response.json({ received: true, processed: true, alreadyProcessed: Boolean(result.already_processed) });
+            return Response.json({ received: true, processed: true, alreadyProcessed: Boolean(result.already_processed), needsRefundReview: Boolean(result.needs_refund_review) });
           } catch (error) {
             console.error("[Paystack] Store order webhook processing failed", error);
             return new Response("Store order payment processing failed", { status: 500 });
