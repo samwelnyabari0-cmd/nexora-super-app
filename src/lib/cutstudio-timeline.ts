@@ -10,7 +10,13 @@ export function splitCutStudioClip(
   splitAt: number,
   createId: () => string,
 ): CutStudioTimelineClip[] {
-  throw new Error("Timeline split is not implemented");
+  const index = clips.findIndex((clip) => clip.id === clipId);
+  if (index < 0) return clips;
+  const clip = clips[index];
+  if (!Number.isFinite(splitAt) || splitAt <= clip.sourceStart || splitAt >= clip.sourceEnd) return clips;
+  const left = { ...clip, sourceEnd: splitAt };
+  const right = { ...clip, id: createId(), sourceStart: splitAt };
+  return [...clips.slice(0, index), left, right, ...clips.slice(index + 1)];
 }
 
 export function duplicateCutStudioClip(
@@ -18,12 +24,17 @@ export function duplicateCutStudioClip(
   clipId: string,
   createId: () => string,
 ): CutStudioTimelineClip[] {
-  throw new Error("Timeline duplicate is not implemented");
+  const index = clips.findIndex((clip) => clip.id === clipId);
+  if (index < 0) return clips;
+  const duplicate = { ...clips[index], id: createId() };
+  return [...clips.slice(0, index + 1), duplicate, ...clips.slice(index + 1)];
 }
 
 export function deleteCutStudioClip(
   clips: CutStudioTimelineClip[],
   clipId: string,
 ): CutStudioTimelineClip[] {
-  throw new Error("Timeline delete is not implemented");
+  const index = clips.findIndex((clip) => clip.id === clipId);
+  if (index < 0) return clips;
+  return clips.filter((clip) => clip.id !== clipId);
 }
