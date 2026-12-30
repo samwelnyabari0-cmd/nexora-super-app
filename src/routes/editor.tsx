@@ -4,13 +4,13 @@ import { ArrowLeft, ArrowUpRight, Clapperboard, Film, Layers3, Sparkles, WandSpa
 export const Route = createFileRoute("/editor")({
   head: () => ({ meta: [
     { title: "NEXORA Editor — Creative Command Center" },
-    { name: "description", content: "Open NEXORA CutStudio, CHRONO or Edits Lite from one creative workspace." },
+    { name: "description", content: "Open NEXORA Motion Studio, CHRONO or Edits Lite from one creative workspace." },
   ] }),
   component: NexoraEditorHome,
 });
 
 const destinations = [
-  { title: "NEXORA CutStudio", eyebrow: "CapCut-style video editor", description: "Import a clip, trim it, add timed captions, change speed, apply effects and filters, choose a frame ratio and export.", to: "/cutstudio", Icon: WandSparkles, tone: "from-cyan-400/20 via-violet-500/15 to-fuchsia-500/15", primary: true },
+  { title: "NEXORA Motion Studio", eyebrow: "Timeline video editor", description: "Import a clip, trim it, add timed captions, change speed, apply effects and filters, choose a frame ratio and export.", to: "/cutstudio", Icon: WandSparkles, tone: "from-cyan-400/20 via-violet-500/15 to-fuchsia-500/15", primary: true },
   { title: "NEXORA CHRONO", eyebrow: "Advanced multi-track editor", description: "Open the existing full editing workspace with multi-track timelines, audio, masks, transitions and creator handoff.", to: "/chrono", Icon: Layers3, tone: "from-violet-400/20 via-indigo-500/15 to-cyan-500/15", primary: false },
   { title: "Edits Lite", eyebrow: "Creative editing suite", description: "Open the existing Edits Lite workspace for multi-clip editing, templates, motion and creator workflows.", to: "/edits", Icon: Film, tone: "from-fuchsia-400/20 via-rose-500/10 to-cyan-400/15", primary: false },
 ];
@@ -28,7 +28,7 @@ function NexoraEditorHome() {
         <div className="mx-auto w-full max-w-4xl">
           <p className="text-[10px] font-black uppercase tracking-[.32em] text-cyan-200">NEXORA · Creator workspace</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">NEXORA <span className="bg-gradient-to-r from-cyan-200 via-violet-200 to-fuchsia-300 bg-clip-text text-transparent">Editor</span></h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">Choose your editing workspace. CutStudio is the quick-start video editor; your existing advanced tools remain available here.</p>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">Choose your editing workspace. Motion Studio is the quick-start video editor; your existing advanced tools remain available here.</p>
           <section aria-label="Available editors" className="mt-6 grid gap-3 sm:grid-cols-2">
             {destinations.map(({ title, eyebrow, description, to, Icon, tone, primary }) => (
               <Link key={to} to={to as never} className={"group relative flex min-h-40 flex-col overflow-hidden rounded-2xl border p-4 transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:p-5 " + (primary ? "border-cyan-300/30 bg-gradient-to-br from-[#172438] via-[#17162e] to-[#111323] sm:col-span-2" : "border-white/10 bg-gradient-to-br from-[#1b172b] to-[#101321]")}>
