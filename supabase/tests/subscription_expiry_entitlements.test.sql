@@ -148,5 +148,53 @@ SELECT ok(
   'payment after expiry restores one full month of access'
 );
 
+DO $
+DECLARE
+  v_result jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', 'd1000000-0000-4000-8000-000000000002', true);
+  BEGIN
+    PERFORM public.reserve_account_storage(
+      'r2', 'nexora-media',
+      'd1000000-0000-4000-8000-000000000002/posts/expired-pro-too-large.mp4',
+      3::bigint * 1024 * 1024 * 1024
+    );
+    RAISE EXCEPTION 'Expired Pro Creator unexpectedly reserved a 3GB file.';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'This file exceeds your current plan maximum%' THEN RAISE; END IF;
+  END;
+
+  v_result := public.reserve_account_storage(
+    'r2', 'nexora-media',
+    'd1000000-0000-4000-8000-000000000002/posts/expired-pro-allowed.mp4',
+    2::bigint * 1024 * 1024 * 1024
+  );
+  IF coalesce((v_result->>'reserved')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Expired Pro Creator should retain the free Creator 2GB file limit.';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', 'd1000000-0000-4000-8000-000000000003', true);
+  BEGIN
+    PERFORM public.reserve_account_storage(
+      'r2', 'nexora-media',
+      'd1000000-0000-4000-8000-000000000003/posts/expired-studio-too-large.mp4',
+      1::bigint * 1024 * 1024 * 1024
+    );
+    RAISE EXCEPTION 'Expired Studio Personal unexpectedly reserved a 1GB file.';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM NOT LIKE 'This file exceeds your current plan maximum%' THEN RAISE; END IF;
+  END;
+
+  PERFORM set_config('request.jwt.claim.sub', 'd1000000-0000-4000-8000-000000000004', true);
+  v_result := public.reserve_account_storage(
+    'r2', 'nexora-media',
+    'd1000000-0000-4000-8000-000000000004/posts/studio-10gb.mp4',
+    10::bigint * 1024 * 1024 * 1024
+  );
+  IF coalesce((v_result->>'reserved')::boolean, false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Active Studio should allow the 10GB file limit.';
+  END IF;
+END $;
+
 SELECT * FROM finish();
 ROLLBACK;
