@@ -152,7 +152,7 @@ export const onboardMerchantAccount = createServerFn({ method: "POST" })
     businessName: z.string().trim().min(2).max(255),
     settlementBank: z.string().trim().min(2).max(30),
     accountNumber: z.string().trim().min(4).max(50),
-    platformFeePercentage: z.number().min(2).max(5).default(3),
+    platformFeePercentage: z.number().min(5).max(7).default(6),
   }).parse(input))
   .handler(async ({ data, context }) => {
     try {
@@ -223,7 +223,7 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
       // Merchant platform revenue is separate from creator commissions.
       // Paystack processing fees are borne by the Nexora main account.
       const grossAmount = order ? Number(order.total_amount) : data.amount;
-      const fee = calculateMerchantCheckoutFee(grossAmount, Number(merchant.platform_fee_percentage ?? 3));
+      const fee = calculateMerchantCheckoutFee(grossAmount, Number(merchant.platform_fee_percentage ?? 6));
 
       if (order) {
         const { data: reservedOrder, error: reserveError } = await admin
