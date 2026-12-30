@@ -309,8 +309,10 @@ begin
       l.id, l.payment_id, l.creator_id, l.gross_amount_kes,
       l.platform_fee_percent, l.platform_fee_kes, l.paystack_fee_kes,
       l.paystack_fee_status, l.payment_channel, l.creator_amount_kes,
-      l.nexora_net_profit_kes, l.created_at
+      l.nexora_net_profit_kes, l.created_at, p.status as payment_status
     from public.creator_earnings_ledger l
+    join public.creator_monetization_payments p on p.id = l.payment_id
+    where p.status = 'completed'
     order by l.created_at desc
     limit greatest(1, least(coalesce(p_limit,50),100))
   ) x;
@@ -330,11 +332,11 @@ begin
   ) x;
 
   select jsonb_build_object(
-    'creator_gross_kes', coalesce((select sum(gross_amount_kes) from public.creator_earnings_ledger),0),
-    'creator_platform_revenue_kes', coalesce((select sum(platform_fee_kes) from public.creator_earnings_ledger),0),
-    'creator_paystack_fees_recorded_kes', coalesce((select sum(paystack_fee_kes) from public.creator_earnings_ledger where paystack_fee_status='recorded'),0),
-    'creator_profit_before_payout_costs_kes', coalesce((select sum(nexora_net_profit_kes) from public.creator_earnings_ledger),0),
-    'creator_fee_pending_count', (select count(*) from public.creator_earnings_ledger where paystack_fee_status='pending'),
+    'creator_gross_kes', coalesce((select sum(l.gross_amount_kes) from public.creator_earnings_ledger l join public.creator_monetization_payments p on p.id=l.payment_id where p.status='completed'),0),
+    'creator_platform_revenue_kes', coalesce((select sum(l.platform_fee_kes) from public.creator_earnings_ledger l join public.creator_monetization_payments p on p.id=l.payment_id where p.status='completed'),0),
+    'creator_paystack_fees_recorded_kes', coalesce((select sum(l.paystack_fee_kes) from public.creator_earnings_ledger l join public.creator_monetization_payments p on p.id=l.payment_id where p.status='completed' and l.paystack_fee_status='recorded'),0),
+    'creator_profit_before_payout_costs_kes', coalesce((select sum(l.nexora_net_profit_kes) from public.creator_earnings_ledger l join public.creator_monetization_payments p on p.id=l.payment_id where p.status='completed'),0),
+    'creator_fee_pending_count', (select count(*) from public.creator_earnings_ledger l join public.creator_monetization_payments p on p.id=l.payment_id where p.status='completed' and l.paystack_fee_status='pending'),
     'merchant_gross_kes', coalesce((select sum(total_amount) from public.store_orders where payment_status='paid'),0),
     'merchant_platform_revenue_kes', coalesce((select sum(nexora_commission) from public.store_orders where payment_status='paid'),0),
     'merchant_paystack_fees_recorded_kes', coalesce((select sum(paystack_fee_kes) from public.store_orders where payment_status='paid' and paystack_fee_status='recorded'),0),
