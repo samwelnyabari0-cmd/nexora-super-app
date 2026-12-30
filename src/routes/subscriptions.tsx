@@ -44,7 +44,7 @@ const proFeatures = [
   "50GB account media storage",
   "Uploads up to 5GB per file",
   "Long-form videos up to 60 minutes",
-  "2 AI video generations per day when the generation provider launches",
+  "AI video generation — Coming Soon; not yet available on any plan",
   "Precision filter-intensity controls in Creator Studio",
   "10% platform cut on eligible creator earnings",
 ];
@@ -54,7 +54,7 @@ const studioFeatures = [
   "250GB account media storage",
   "Uploads up to 10GB per file",
   "Advanced Creator Studio timeline and editing workspace",
-  "5 AI video generations per day when the generation provider launches",
+  "AI video generation — Coming Soon; not yet available on any plan",
   "Voiceover recording and audio-mix tools",
   "5% platform cut on eligible creator earnings",
 ];
@@ -101,6 +101,19 @@ function Subscriptions() {
     const value = user?.app_metadata?.subscription_expires_at;
     setExpiresAt(typeof value === "string" ? value : null);
   }, [user]);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    const expiryTime = Date.parse(expiresAt);
+    if (!Number.isFinite(expiryTime)) return;
+    const remaining = expiryTime - Date.now();
+    if (remaining <= 0) {
+      setActiveTier("free");
+      return;
+    }
+    const timer = window.setTimeout(() => setActiveTier("free"), remaining + 50);
+    return () => window.clearTimeout(timer);
+  }, [expiresAt]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -165,8 +178,6 @@ function Subscriptions() {
       toast.error("Sign in before choosing a subscription.");
       return;
     }
-    if (activeTier === tier) return;
-
     setLoading(tier);
     try {
       const result = await initSubscriptionPayment({ data: { tier } });
@@ -213,7 +224,7 @@ function Subscriptions() {
               </span>
               {activeTier !== "free" && expiresAt && (
                 <span className="text-muted-foreground">
-                  Renews / expires {formatExpiry(expiresAt)}
+                  Access ends {formatExpiry(expiresAt)}
                 </span>
               )}
             </div>
@@ -262,10 +273,10 @@ function Subscriptions() {
               <Button
                 className="w-full"
                 onClick={() => void subscribe("pro")}
-                disabled={loading !== null || activeTier === "pro" || activeTier === "studio"}
+                disabled={loading !== null}
               >
-                {activeTier === "pro" ? "Current plan" : activeTier === "studio" ? "Included in Studio" : loading === "pro" ? "Opening checkout…" : "Choose Pro"}
-                {loading !== "pro" && activeTier !== "pro" && activeTier !== "studio" && (
+                {loading === "pro" ? "Opening checkout…" : activeTier === "studio" ? "Included in Studio" : activeTier === "pro" ? "Renew Pro" : "Choose Pro"}
+                {loading !== "pro" && activeTier !== "studio" && (
                   <ArrowRight className="ml-2 h-4 w-4" />
                 )}
               </Button>
@@ -288,8 +299,8 @@ function Subscriptions() {
                 onClick={() => void subscribe("studio")}
                 disabled={loading !== null || activeTier === "studio"}
               >
-                {activeTier === "studio" ? "Current plan" : loading === "studio" ? "Opening checkout…" : "Choose Studio"}
-                {loading !== "studio" && activeTier !== "studio" && (
+                {loading === "studio" ? "Opening checkout…" : activeTier === "studio" ? "Renew Studio" : activeTier === "pro" ? "Upgrade to Studio" : "Choose Studio"}
+                {loading !== "studio" && (
                   <ArrowRight className="ml-2 h-4 w-4" />
                 )}
               </Button>
@@ -297,6 +308,10 @@ function Subscriptions() {
           />
         )}
       </div>
+
+      <p className="mx-auto max-w-3xl text-center text-xs text-muted-foreground">
+        Pro and Studio are one-month plans paid manually through Paystack, not automatic renewals. Paying again extends the current period by one month. If the period ends without another payment, paid features lock and the account returns to its free Personal or Creator limits.
+      </p>
 
       <div className="flex items-start justify-center gap-2 px-4 text-center text-xs text-muted-foreground">
         <Shield className="mt-0.5 h-4 w-4 shrink-0" />
@@ -306,7 +321,7 @@ function Subscriptions() {
       </div>
 
       <p className="text-center text-xs text-muted-foreground">
-        Subscription benefits are granted only after server-side payment verification. Plan access is enforced against your active account subscription.
+        Subscription benefits are granted only after server-side payment verification. The subscription period controls paid access; daily upload allowances continue to reset each day.
       </p>
     </div>
   );
