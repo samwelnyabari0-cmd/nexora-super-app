@@ -212,6 +212,11 @@ export const Route = createFileRoute(
             const buyerId = metadata.buyer_id;
             const businessId = metadata.business_id;
 
+            // Non-order merchant campaign payments retain their existing handler.
+            if (metadata.app === "nexora" && metadata.kind === "boosted_campaign") {
+              return Response.json({ received: true });
+            }
+
             if (
               verifyPayload.status !== true || tx?.status !== "success" ||
               tx.reference !== reference || tx.currency !== "KES" ||
