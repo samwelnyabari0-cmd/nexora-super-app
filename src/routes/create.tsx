@@ -25,6 +25,7 @@ import { CONTENT_TYPES, kindFor, pickMedia, typeTag, type ContentType, type Uplo
 import { cleanupR2MediaObjects, createR2MediaUploadUrl, verifyR2MediaUpload, syncMyR2StorageUsage } from "@/lib/r2-media.functions";
 import { uploadFileWithProgress, uploadR2MediaFile } from "@/lib/media-upload";
 import { deleteLocalCreatorDraft, getLocalCreatorDraft, listLocalCreatorDrafts, saveLocalCreatorDraft } from "@/lib/creator-draft-cache";
+import { shouldRestoreOfflineDraftOnReconnect } from "@/lib/offline-publish";
 import { MediaFramingEditor } from "@/components/nexora/MediaFramingEditor";
 import { createMediaPoster } from "@/lib/media-poster";
 import { useCreatorPreviewSettings } from "@/lib/creator-preview-settings";
@@ -58,7 +59,6 @@ function Create() {
   const { drafts, saveDraft, removeDraft, notify, preferences, replaceDrafts } = useWorkspace();
   const nav = useNavigate();
   const [id, setId] = useState("");
-  const [autoPublishDraftId, setAutoPublishDraftId] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState("creators");
   const [shareToAcademicHub, setShareToAcademicHub] = useState(false);
@@ -402,22 +402,6 @@ function Create() {
       .catch(() => setError("Captured media could not be prepared for upload."));
   };
 
-  useEffect(() => {
-    if (!online || !autoPublishDraftId || id !== autoPublishDraftId || mediaFiles.length === 0 || uploadProgress !== null) return;
-    let active = true;
-    void (async () => {
-      const localDraft = user?.id ? await getLocalCreatorDraft(user.id, autoPublishDraftId).catch(() => null) : null;
-      if (!localDraft?.publishWhenOnline) { setAutoPublishDraftId(null); return; }
-      await saveLocalCreatorDraft({ ...localDraft, publishWhenOnline: false, updatedAt: Date.now() });
-      if (!active) return;
-      setAutoPublishDraftId(null);
-      window.setTimeout(() => {
-        if (active && navigator.onLine) publishFormRef.current?.requestSubmit();
-      }, 80);
-    })();
-    return () => { active = false; };
-  }, [online, autoPublishDraftId, id, mediaFiles.length, uploadProgress, user?.id]);
-
   const restoreDraft = useCallback(async (draftId: string) => {
     const saved = drafts.find((item) => item.id === draftId);
     if (!saved) return;
@@ -463,16 +447,17 @@ function Create() {
   }, [drafts, user?.id]);
 
   useEffect(() => {
-    if (!online || !user?.id || autoPublishDraftId) return;
+    if (!shouldRestoreOfflineDraftOnReconnect(online, true) || !user?.id) return;
     let active = true;
     void listLocalCreatorDrafts(user.id).then(async (localDrafts) => {
       const pending = localDrafts.find((item) => item.publishWhenOnline);
       if (!pending || !active || !drafts.some((item) => item.id === pending.id)) return;
       await restoreDraft(pending.id);
-      if (active) setAutoPublishDraftId(pending.id);
+      // Reconnection restores the composition only. Publishing always requires
+      // a fresh, explicit tap from the creator.
     }).catch((error) => console.warn("Queued publish draft could not be restored yet:", error));
     return () => { active = false; };
-  }, [online, user?.id, autoPublishDraftId, drafts, restoreDraft]);
+  }, [online, user?.id, drafts, restoreDraft]);
 
   const uploadSelectedFiles = (picked: File[]) => {
     pickMedia(picked, {
