@@ -12,6 +12,7 @@ create table if not exists public.merchant_products (
   compare_at_price_kes numeric(12,2) check (compare_at_price_kes is null or compare_at_price_kes > price_kes),
   inventory_quantity integer not null default 0 check (inventory_quantity >= 0),
   image_url text,
+  image_path text,
   variants jsonb not null default '[]'::jsonb check (jsonb_typeof(variants) = 'array'),
   status text not null default 'draft' check (status in ('draft','active','archived')),
   created_at timestamptz not null default now(),
@@ -35,16 +36,31 @@ create policy merchant_products_public_active_read
   to anon, authenticated
   using (status = 'active' or business_id = (select auth.uid()));
 
+create or replace function private.is_verified_merchant_owner(p_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select p_user_id = (select auth.uid())
+    and exists (
+      select 1 from public.merchant_accounts ma
+      where ma.business_id = p_user_id and ma.is_verified = true
+    );
+$function$;
+
+revoke all on function private.is_verified_merchant_owner(uuid) from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.is_verified_merchant_owner(uuid) to authenticated;
+
 drop policy if exists merchant_products_verified_owner_insert on public.merchant_products;
 create policy merchant_products_verified_owner_insert
   on public.merchant_products for insert
   to authenticated
   with check (
     business_id = (select auth.uid())
-    and exists (
-      select 1 from public.merchant_accounts ma
-      where ma.business_id = (select auth.uid()) and ma.is_verified = true
-    )
+    and (select private.is_verified_merchant_owner((select auth.uid())))
   );
 
 drop policy if exists merchant_products_verified_owner_update on public.merchant_products;
@@ -53,17 +69,11 @@ create policy merchant_products_verified_owner_update
   to authenticated
   using (
     business_id = (select auth.uid())
-    and exists (
-      select 1 from public.merchant_accounts ma
-      where ma.business_id = (select auth.uid()) and ma.is_verified = true
-    )
+    and (select private.is_verified_merchant_owner((select auth.uid())))
   )
   with check (
     business_id = (select auth.uid())
-    and exists (
-      select 1 from public.merchant_accounts ma
-      where ma.business_id = (select auth.uid()) and ma.is_verified = true
-    )
+    and (select private.is_verified_merchant_owner((select auth.uid())))
   );
 
 drop policy if exists merchant_products_verified_owner_delete on public.merchant_products;
@@ -72,53 +82,7 @@ create policy merchant_products_verified_owner_delete
   to authenticated
   using (
     business_id = (select auth.uid())
-    and exists (
-      select 1 from public.merchant_accounts ma
-      where ma.business_id = (select auth.uid()) and ma.is_verified = true
-    )
+    and (select private.is_verified_merchant_owner((select auth.uid())))
   );
 
--- Product images are public storefront assets; upload/list/delete are owner-folder scoped.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('merchant-products', 'merchant-products', true, 5242880, array['image/jpeg','image/png','image/webp'])
-on conflict (id) do update
-set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
 
-drop policy if exists merchant_products_image_insert on storage.objects;
-create policy merchant_products_image_insert
-  on storage.objects for insert to authenticated
-  with check (
-    bucket_id = 'merchant-products'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  );
-
-drop policy if exists merchant_products_image_owner_select on storage.objects;
-create policy merchant_products_image_owner_select
-  on storage.objects for select to authenticated
-  using (
-    bucket_id = 'merchant-products'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  );
-
-drop policy if exists merchant_products_image_update on storage.objects;
-create policy merchant_products_image_update
-  on storage.objects for update to authenticated
-  using (
-    bucket_id = 'merchant-products'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  )
-  with check (
-    bucket_id = 'merchant-products'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  );
-
-drop policy if exists merchant_products_image_delete on storage.objects;
-create policy merchant_products_image_delete
-  on storage.objects for delete to authenticated
-  using (
-    bucket_id = 'merchant-products'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
-  );
-
-comment on table public.merchant_products is
-  'Merchant-owned storefront catalogue. Only active products are publicly discoverable; checkout and order-item linkage are delivered separately.';
