@@ -345,3 +345,20 @@ Matching is by migration name only. It is a locator, not proof that the local SQ
 ## Current conclusion
 
 The metadata proves substantial version/name drift but cannot establish the exact SQL previously applied. Original migration SQL/checksum evidence is required before safely resolving the mismatch. Production schema and financial data remain unchanged.
+
+## Follow-up evidence recovery check — 2026-12-30
+
+A further read-only recovery pass checked the connected GitHub and Supabase sources:
+
+- GitHub Actions repository artifact listing returned **zero artifacts**.
+- The repository release listing returned **zero releases**.
+- The exact local path `supabase/migrations/20261119102000_academy_creator_content_lifecycle.sql` has one recorded path-history commit, `d76be6e6b385d039fc747c846f9b499752cafa6d` (2026-11-19 07:55:38 UTC). This establishes the earliest available GitHub path-history record, not the remote-applied SQL body.
+- Searching GitHub commits for the remote timestamped name `20261119075448_academy_creator_content_lifecycle` returned no commit.
+- The connected Supabase project is `ACTIVE_HEALTHY`; its only listed branch is `main`, reported as `MIGRATIONS_FAILED`. No separate preview branch is available in this project.
+- The branch status is consistent with the already observed migration integration failure; it is not proof that any particular local SQL file matches the remote ledger.
+
+### Updated recovery conclusion
+
+The currently connected GitHub/Supabase surfaces do not expose a verified original SQL export, migration checksum set, release bundle, or Actions artifact for the missing/mismatched history. The earliest Git path-history record is useful provenance but cannot certify equivalence to the SQL previously applied to production.
+
+**No migration repair, reset, DDL, grants, Auth configuration, extension changes, or production writes were performed.** Do not create a replacement migration from a name-only match or mark remote versions as applied based on this evidence. The next valid evidence source must be an authoritative database backup/export or the original deployment machine/bundle/log containing the exact SQL payloads.
