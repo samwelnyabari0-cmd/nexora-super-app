@@ -405,7 +405,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
     setStatus("Outro");await animate(1.8,outroFrame);setProgress(100);
     if(soundtrack){soundtrack.pause();soundtrack.currentTime=0}
   };
-  const preview=async()=>{if(!allReady||busy)return;cancelledRef.current=false;setBusy(true);try{await renderSequence()}catch(e){toast.error(e instanceof Error?e.message:"Preview failed")}finally{setBusy(false);setStatus("Preview ready")}};
+  const preview=async()=>{if(!allReady||busy)return;cancelledRef.current=false;setBusy(true);try{await renderSequence()}catch(e){toast.error(e instanceof Error?e.message:"Preview failed")}finally{audioElementRef.current?.pause();if(audioElementRef.current)audioElementRef.current.currentTime=0;setBusy(false);setStatus("Preview ready")}};
   const saveProject=()=>{
     try{const project={version:1,templateId:template.id,templateTitle:template.title,savedAt:new Date().toISOString(),ratio,assets:files.map(file=>file?({name:file.name,type:file.type,size:file.size}):null),audioTrack:audioFile?({name:audioFile.name,type:audioFile.type,size:audioFile.size}):null,sceneEdits};
       const key="nexora_cutstudio_template_projects_v1";const existing=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([project,...(Array.isArray(existing)?existing:[])].slice(0,30)));
