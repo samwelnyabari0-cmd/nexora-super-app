@@ -465,7 +465,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   const navItems = isPlatformAdmin
-    ? [...nav, { to: "/admin/finance" as const, label: "Admin Finance", icon: ShieldCheck }]
+    ? [...nav, { to: "/admin/finance" as const, label: "Admin Finance", icon: ShieldCheck }, { to: "/admin/order-issues" as const, label: "Order issue review", icon: ShieldCheck }]
     : nav;
   const isFeaturePage =
     path.startsWith("/admin") ||
