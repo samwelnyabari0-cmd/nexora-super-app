@@ -44,6 +44,7 @@ const proFeatures = [
   "50GB account media storage",
   "Uploads up to 5GB per file",
   "Long-form videos up to 60 minutes",
+  "2 AI video generations per day when the generation provider launches",
   "Precision filter-intensity controls in Creator Studio",
   "10% platform cut on eligible creator earnings",
 ];
@@ -53,6 +54,7 @@ const studioFeatures = [
   "250GB account media storage",
   "Uploads up to 10GB per file",
   "Advanced Creator Studio timeline and editing workspace",
+  "5 AI video generations per day when the generation provider launches",
   "Voiceover recording and audio-mix tools",
   "5% platform cut on eligible creator earnings",
 ];
