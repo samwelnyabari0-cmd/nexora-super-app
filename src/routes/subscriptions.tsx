@@ -50,7 +50,7 @@ const proFeatures = [
   "Creator Forge decks up to 15 media items",
   "Up to 5 collaborators, 5 hotspots and 15 hashtags",
   "AI video generation — Coming Soon; not yet available on any plan",
-  "10% platform cut on eligible creator earnings",
+  "10% platform commission on eligible creator earnings (Pro)",
 ];
 
 const studioFeatures = [
@@ -63,7 +63,7 @@ const studioFeatures = [
   "Unlimited collaborators and hotspots; up to 30 hashtags",
   "Studio Channel and Ad creation formats",
   "AI video generation — Coming Soon; not yet available on any plan",
-  "5% platform cut on eligible creator earnings",
+  "5% platform commission on eligible creator earnings (Studio)",
 ];
 
 type Tier = "free" | "pro" | "studio";
@@ -257,7 +257,7 @@ function Subscriptions() {
           name="Free"
           price="$0"
           description="Explore NEXORA and start publishing photos and videos."
-          platformCut="20% platform cut"
+          platformCut="15% platform commission"
           features={freeFeatures}
           current={activeTier === "free"}
           button={
@@ -272,7 +272,7 @@ function Subscriptions() {
             name="Pro"
             price={`$${(pro.priceInCents / 100).toFixed(2)}`}
             description="More publishing capacity and precision creator controls."
-            platformCut="10% platform cut"
+            platformCut="10% platform commission"
             features={proFeatures}
             popular
             current={activeTier === "pro"}
@@ -296,7 +296,7 @@ function Subscriptions() {
             name="Studio"
             price={`$${(studio.priceInCents / 100).toFixed(2)}`}
             description="Maximum publishing capacity and advanced creator production tools."
-            platformCut="5% platform cut"
+            platformCut="5% platform commission"
             features={studioFeatures}
             featured
             current={activeTier === "studio"}
