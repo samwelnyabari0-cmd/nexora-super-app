@@ -9,7 +9,7 @@ Status: design and implementation contract only. No production schema, feature f
 - The legacy `campaign_deliverables` table is nullable/legacy-shaped and has only a simple submission status. Its existence does not constitute a complete paid-campaign workflow.
 - Generic creator payout jobs and provider-event infrastructure exist. They are not an escrow ledger and must not be used to represent held campaign funds.
 - The current Admin brand-approval endpoint writes its approval row and platform audit event in separate operations. A failure in the second operation can leave a saved decision without its corresponding audit record.
-- Production migration history currently reports 258 versions. The repository has 238 migration files but only 227 unique 14-digit filename prefixes. There are remote versions without same-version local files and duplicate local prefixes. This is a reconciliation blocker, not permission to run migration repair.
+- Production migration history currently reports 258 versions. The repository has 238 migration files but only 227 unique 14-digit filename prefixes (9 prefixes are duplicated). A read-only name comparison matched 194 remote migration names to local files: only 50 had the exact same version and name, while 144 had the same name under a different timestamp. A further 64 remote migration names had no matching local filename. These counts identify a real ledger/file-history divergence; they do not prove which SQL was actually applied. This is a reconciliation blocker, not permission to run migration repair.
 
 ## 2. Non-negotiable financial invariants
 
