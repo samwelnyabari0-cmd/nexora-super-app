@@ -84,3 +84,49 @@ Therefore the available evidence does **not** establish exact SQL equivalence fo
 - No production DDL, grants, migration repair, migration reset, or data writes.
 - No real payment, refund, payout, or Marketplace activation.
 - Creator Marketplace remains disabled until escrow, deliverable, audit-atomicity, provider, security, and operational release gates pass.
+
+
+## Follow-up: live SECURITY DEFINER function triage
+
+A second read-only catalog query retrieved every public-schema SECURITY DEFINER function executable by `anon` (20 functions), including identity arguments, return type, ACL, and function body. All 20 have a pinned `search_path` in `proconfig`; a separate catalog query found **zero** anon/authenticated-executable public SECURITY DEFINER functions with an unset search_path.
+
+### Trigger-only functions (not directly callable as ordinary RPC)
+
+The following return `trigger` and are attached to table triggers. Their broad EXECUTE ACLs are unnecessary for API roles, but trigger invocation itself does not depend on the invoking user's EXECUTE grant. Revoke direct API-role grants only in a reviewed migration after confirming trigger bindings remain intact:
+
+- `dispatch_nexora_call_push()` — reads a Vault secret and sends a server-side call-push webhook.
+- `dispatch_nexora_message_push()` — sends message push only for accepted conversations.
+- `evaluate_account_health_after_auth_change()` — recalculates account health after Auth changes.
+- `evaluate_account_health_after_report_change()` — recalculates the reported post/comment owner's account health.
+- `evaluate_account_health_after_strike()` — recalculates account health after a moderation strike.
+- `guard_creator_payout_eligibility()` — blocks payout rows/jobs when eligibility or verified destination checks fail.
+- `notify_channel_members_of_update()` — creates channel-update notifications.
+- `open_finished_football_match_poll()` — creates a poll when a match transitions to FT.
+
+### Authenticated operations with unnecessary anon EXECUTE grants
+
+Each function body has an explicit authentication or membership check. Remove the anon grant as least-privilege cleanup, after confirming callers are authenticated and preserving authenticated/service-role grants:
+
+- `enroll_in_free_edu_course(uuid)` — requires `auth.uid()`, a published free course, and handles existing enrollment states.
+- `get_club_unread_counts()` — filters membership rows to `auth.uid()`; anonymous calls return no user rows.
+- `mark_channel_read(uuid)` — explicitly requires authentication and channel membership/ownership.
+- `mark_club_channel_read(text)` — requires active club membership.
+- `set_club_message_pin(uuid, boolean)` — requires club-manager permission.
+- `admin_get_wallet_finance(integer, integer)` — explicitly requires a platform-admin identity; anon grant is especially inappropriate for an admin finance RPC.
+- `my_is_platform_admin()` — returns true only for a signed-in platform administrator.
+
+### Public read/verification capabilities — review intent, not automatic revocation
+
+These appear designed for public discovery or verification, but the product owner should confirm the exposure and data contract before any permission change:
+
+- `get_club_directory()` — returns public clubs and only those private clubs for which `private.is_club_member(id)` is true; review whether public callers should receive the full public-club fields and active member counts.
+- `get_open_sponsored_pin_campaigns(text, text, integer, integer)` — returns active, paid, open Sponsored Pin campaigns with budget/reward-pool metadata; confirm these amounts are intended to be public.
+- `get_public_profile(text)` and `get_public_profile_by_id(uuid)` — return public profile fields; the functions blank out `settings` for other users and apply discoverability/private-profile predicates. Confirm discoverability is the intended public access rule.
+- `verify_edu_course_certificate(text)` — public verification by a 32-character hex code; the high-entropy code acts as the lookup capability. Confirm no sensitive learner data is exposed beyond the documented verification result.
+
+### Catalog-level conclusion
+
+- The 20 anon-executable functions are a mixed set: trigger entry points, authenticated operations with overly broad grants, and intentional public reads/verification.
+- Every function inspected pins `search_path`; no missing-search-path finding was observed in this subset.
+- The 144 authenticated-executable SECURITY DEFINER count remains a review queue, not evidence that all 144 are exploitable.
+- No grants were changed. No production SQL, DDL, data writes, or settings changes were executed.
