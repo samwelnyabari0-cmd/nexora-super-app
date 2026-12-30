@@ -46,11 +46,39 @@ export const CUTSTUDIO_TEMPLATES: CutStudioTemplate[] = [
 const categories = ["For You","Video Edits","Join Videos","Join Photos","Photo Edits","Skull & Dark","Cinematic","Social","Outros"];
 const kindLabel = (kind: CutStudioTemplate["media"]) => kind === "video" ? "VIDEO" : kind === "photo" ? "PHOTO" : "MIXED";
 
+export function CutStudioArtwork({ variant, gradient, className = "" }: { variant: string; gradient?: string; className?: string }) {
+  const seed = variant.split("").reduce((value, char) => value + char.charCodeAt(0), 0);
+  const tilt = (seed % 17) - 8;
+  const glowX = 34 + (seed % 52);
+  const glowY = 24 + (seed % 36);
+  return (
+    <div aria-hidden="true" className={"pointer-events-none overflow-hidden bg-gradient-to-br " + (gradient || "from-cyan-950 via-violet-950 to-fuchsia-700") + " " + className}>
+      <div className="absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(circle at " + glowX + "% " + glowY + "%, rgba(255,255,255,.42), transparent 32%), linear-gradient(135deg, rgba(255,255,255,.12), transparent 48%, rgba(0,0,0,.4))" }} />
+      <svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 h-full w-full">
+        <circle cx={250 - seed % 60} cy={42 + seed % 40} r={42 + seed % 24} fill="rgba(255,255,255,.16)" />
+        <path d={"M0 " + (126 + seed % 22) + " Q75 " + (72 + seed % 24) + " 150 126 T320 110 V180 H0Z"} fill="rgba(4,8,20,.48)" />
+        <path d={"M0 " + (148 + seed % 18) + " L70 " + (94 + seed % 28) + " L126 144 L190 " + (82 + seed % 25) + " L258 140 L320 94 V180 H0Z"} fill="rgba(0,0,0,.34)" />
+        <g transform={"rotate(" + tilt + " 160 90)"} fill="none" stroke="rgba(255,255,255,.72)" strokeWidth="2">
+          <rect x="74" y="22" width="172" height="112" rx="12" fill="rgba(8,12,24,.22)" />
+          <rect x="84" y="32" width="152" height="92" rx="7" fill="rgba(255,255,255,.08)" />
+          <path d="M92 105 L128 70 L154 92 L181 56 L228 105" />
+          <circle cx="194" cy="55" r="11" fill="rgba(255,255,255,.36)" stroke="none" />
+        </g>
+        <path d="M18 26 H54 M18 26 V62 M302 118 H266 M302 118 V154" stroke="rgba(255,255,255,.56)" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/65 to-transparent" />
+      <div className="absolute inset-x-3 bottom-2 flex items-end gap-1">
+        {[0,1,2,3].map((frame) => <span key={frame} className="h-1.5 flex-1 rounded-full bg-white/65" style={{ opacity: .45 + ((seed + frame) % 5) * .1 }} />)}
+      </div>
+    </div>
+  );
+}
+
 export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudioTemplate) => void }) {
   const [category,setCategory] = useState("For You");
   const [query,setQuery] = useState("");
   const [selected,setSelected] = useState<CutStudioTemplate | null>(null);
-  const items = useMemo(() => CUTSTUDIO_TEMPLATES.filter(t => (category === "For You" || (category === "Join Photos" ? t.category === "Photo Edits" : t.category === category)) && (!query.trim() || (t.title+" "+t.description+" "+t.category+" "+t.tag).toLowerCase().includes(query.toLowerCase()))),[category,query]);
+  const items = useMemo(() => CUTSTUDIO_TEMPLATES.filter(t => (category === "For You" || (category === "Join Photos" ? (t.category === "Photo Edits" && t.media === "photo") : t.category === category)) && (!query.trim() || (t.title+" "+t.description+" "+t.category+" "+t.tag).toLowerCase().includes(query.toLowerCase()))),[category,query]);
   return <section className="px-3 pb-24 pt-3">
     <div className="mb-3 flex items-end justify-between"><div><p className="text-[9px] font-black uppercase tracking-[.24em] text-cyan-200">NEXORA creator collection</p><h1 className="mt-1 text-2xl font-black tracking-tight">Edit templates</h1><p className="mt-1 text-[10px] text-slate-400">Reusable video, photo, transition and outro blueprints.</p></div><span className="rounded-full border border-cyan-200/20 bg-cyan-200/10 px-2.5 py-1 text-[9px] font-bold text-cyan-100">{CUTSTUDIO_TEMPLATES.length} DESIGNS</span></div>
     <div className="mb-3 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.05] px-3 py-2"><Search size={15} className="text-slate-400"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search edits, skull, 4 clips, photo…" className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-slate-500"/><button type="button" onClick={()=>setQuery("")} className="text-[10px] text-slate-400">Clear</button></div>
@@ -58,16 +86,16 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
     <div className="mb-3 grid grid-cols-3 gap-2">{[{label:"Video joins",icon:Video,cat:"Join Videos"},{label:"Photo joins",icon:ImageIcon,cat:"Join Photos"},{label:"Skull edits",icon:Skull,cat:"Skull & Dark"}].map(x=><button key={x.cat} type="button" onClick={()=>setCategory(x.cat)} className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#111722] px-2 py-2 text-left text-[9px] font-bold text-slate-200"><x.icon size={14} className="text-cyan-200"/>{x.label}</button>)}</div>
     <div className="grid grid-cols-2 gap-2.5">{items.map(t=><button key={t.id} type="button" onClick={()=>setSelected(t)} className="overflow-hidden rounded-xl border border-white/10 bg-[#121620] text-left transition active:scale-[.98]">
       <div className={"relative flex h-[118px] flex-col justify-between overflow-hidden bg-gradient-to-br "+t.gradient+" p-2.5"}>
-        <div className="flex items-start justify-between"><span className="rounded-md bg-black/40 px-1.5 py-1 text-[8px] font-black tracking-wide text-white">{t.tag}</span><span className="rounded-full border border-white/25 bg-black/30 px-1.5 py-1 text-[8px] font-bold">{kindLabel(t.media)}</span></div>
-        <div className="flex items-end justify-between"><span className="max-w-[80%] text-[13px] font-black leading-tight text-white drop-shadow">{t.title}</span><span className="grid h-7 w-7 place-items-center rounded-full bg-white/15"><Play size={12} fill="currentColor"/></span></div>
-        <div className="absolute -right-5 -top-7 h-24 w-24 rounded-full border border-white/15"/><div className="absolute -right-1 -top-2 h-12 w-12 rounded-full border border-white/10"/>
+        <div className="absolute inset-0"><CutStudioArtwork variant={t.id} gradient={t.gradient} className="h-full w-full"/></div>
+        <div className="relative z-10 flex items-start justify-between"><span className="rounded-md bg-black/55 px-1.5 py-1 text-[8px] font-black tracking-wide text-white">{t.tag}</span><span className="rounded-full border border-white/25 bg-black/45 px-1.5 py-1 text-[8px] font-bold">{kindLabel(t.media)}</span></div>
+        <div className="relative z-10 flex items-end justify-between"><span className="max-w-[80%] text-[13px] font-black leading-tight text-white drop-shadow">{t.title}</span><span className="grid h-7 w-7 place-items-center rounded-full border border-white/20 bg-black/35"><Play size={12} fill="currentColor"/></span></div>
       </div>
       <div className="p-2"><b className="block truncate text-[10px]">{t.title}</b><div className="mt-1 flex items-center justify-between gap-1"><span className="text-[9px] text-slate-500">{t.minItems===t.maxItems?t.minItems+" assets":t.minItems+"–"+t.maxItems+" assets"}</span><span className="text-[8px] font-bold text-cyan-200">{t.category}</span></div></div>
     </button>)}</div>
     {!items.length&&<p className="py-10 text-center text-xs text-slate-500">No templates match this search.</p>}
     {selected&&<div className="fixed inset-0 z-[96] flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={selected.title}>
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#10151f] shadow-2xl">
-        <div className={"relative flex h-36 items-end bg-gradient-to-br "+selected.gradient+" p-4"}><button type="button" onClick={()=>setSelected(null)} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/40"><X size={16}/></button><div><span className="rounded bg-black/40 px-2 py-1 text-[9px] font-black">{selected.tag}</span><h2 className="mt-2 text-xl font-black">{selected.title}</h2></div></div>
+        <div className={"relative flex h-36 items-end overflow-hidden bg-gradient-to-br "+selected.gradient+" p-4"}><div className="absolute inset-0"><CutStudioArtwork variant={selected.id} gradient={selected.gradient} className="h-full w-full"/></div><button type="button" onClick={()=>setSelected(null)} className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-black/50"><X size={16}/></button><div className="relative z-10"><span className="rounded bg-black/50 px-2 py-1 text-[9px] font-black">{selected.tag}</span><h2 className="mt-2 text-xl font-black drop-shadow">{selected.title}</h2></div></div>
         <div className="space-y-3 p-4"><p className="text-xs leading-relaxed text-slate-300">{selected.description}</p><div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.minItems===selected.maxItems?selected.minItems:selected.minItems+"–"+selected.maxItems}</b><span className="text-[8px] text-slate-500">MEDIA SLOTS</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.clipSeconds}s</b><span className="text-[8px] text-slate-500">PER CLIP</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm capitalize">{selected.transition}</b><span className="text-[8px] text-slate-500">TRANSITION</span></div></div><p className="text-[9px] text-slate-500">Includes animated transitions and a custom closing card. Your original files remain unchanged.</p><button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950"><Check size={15}/> Use this template</button></div>
       </div>
     </div>}
@@ -166,7 +194,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     const w=c.width,h=c.height;ctx.fillStyle="#05060b";ctx.fillRect(0,0,w,h);
     const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,"rgba(0,229,255,.32)");g.addColorStop(.55,"rgba(103,80,255,.22)");g.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
     ctx.globalAlpha=Math.min(1,p*3);ctx.textAlign="center";ctx.fillStyle="#fff";ctx.font="900 62px system-ui";ctx.fillText(template.outro.toUpperCase(),w/2,h*.48);
-    ctx.fillStyle="#8eeeff";ctx.font="700 24px system-ui";ctx.fillText("MADE WITH NEXORA CUTSTUDIO",w/2,h*.55);ctx.globalAlpha=1;
+    ctx.fillStyle="#8eeeff";ctx.font="700 24px system-ui";ctx.fillText("MADE WITH NEXORA MOTION STUDIO",w/2,h*.55);ctx.globalAlpha=1;
   };
   const animate=(seconds:number,draw:(p:number)=>void)=>new Promise<void>(resolve=>{
     const start=performance.now();const frame=(now:number)=>{if(cancelledRef.current){resolve();return}const p=Math.min(1,(now-start)/(seconds*1000));draw(p);if(p<1)requestAnimationFrame(frame);else resolve()};requestAnimationFrame(frame);
@@ -236,7 +264,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     finally{stream.getTracks().forEach(t=>t.stop());setBusy(false);setStatus("Ready")}
   };
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{files.length} media assets · {template.transition} transitions</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">TEMPLATE STUDIO</span></header>
+    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{files.length} media assets · {template.transition} transitions</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">MOTION STUDIO</span></header>
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
       <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-center text-xs text-slate-300">Loading media {ready}/{files.length}…</div>}</div>
       <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 flex gap-1.5 overflow-x-auto">{files.map((f,i)=><div key={f.name+i} className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-2 text-center"><span className="block text-[9px] font-bold">#{i+1}</span><span className="block truncate text-[8px] text-slate-500">{f.name}</span></div>)}</div></div>
