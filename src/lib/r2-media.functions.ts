@@ -5,7 +5,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isValidR2PostObjectKey, isValidR2ChannelObjectKey, isVerifiedR2Upload } from "@/lib/r2-media-policy";
-import { accountTierFromUser, UPLOAD_POLICY } from "@/lib/upload-policy";
+import { UPLOAD_POLICY } from "@/lib/upload-policy";
 
 // R2 single PUT is limited to 5 GB. Larger Studio uploads use multipart parts.
 const MAX_SINGLE_PUT_BYTES = 5 * 1024 ** 3;
@@ -32,9 +32,47 @@ const mediaTypeSchema = z.enum([
   "image/avif",
 ]);
 
-function assertR2UploadWithinPlan(claims: Record<string, unknown>, size: number) {
-  const appMetadata = claims.app_metadata as Record<string, unknown> | undefined;
-  const tier = accountTierFromUser({ app_metadata: appMetadata });
+async function assertR2UploadWithinPlan(
+  context: { supabase: any; userId: string },
+  size: number,
+) {
+  const [subscriptionResult, profileResult] = await Promise.all([
+    context.supabase
+      .from("subscriptions")
+      .select("tier,status,current_period_end")
+      .eq("user_id", context.userId)
+      .maybeSingle(),
+    context.supabase
+      .from("profiles")
+      .select("account_type")
+      .eq("id", context.userId)
+      .maybeSingle(),
+  ]);
+
+  if (subscriptionResult.error) {
+    throw new Error("Your subscription status could not be verified. Please retry.");
+  }
+  if (profileResult.error) {
+    throw new Error("Your account type could not be verified. Please retry.");
+  }
+
+  const subscription = subscriptionResult.data;
+  const expiresAt = Date.parse(String(subscription?.current_period_end ?? ""));
+  const hasActivePaidPlan =
+    (subscription?.status === "active" || subscription?.status === "trialing") &&
+    Number.isFinite(expiresAt) &&
+    expiresAt > Date.now();
+  const accountType = String(profileResult.data?.account_type ?? "").toLowerCase();
+  const isCreator = accountType === "creator" || accountType === "business";
+  const tier =
+    hasActivePaidPlan && subscription?.tier === "studio"
+      ? "studio_vip"
+      : hasActivePaidPlan && subscription?.tier === "pro"
+        ? "creator_pro"
+        : isCreator
+          ? "creator"
+          : "personal";
+
   const maxBytes = UPLOAD_POLICY[tier].maxBytes;
   if (size > maxBytes) {
     const readable = maxBytes >= 1024 ** 3 ? `${maxBytes / 1024 ** 3} GB` : `${maxBytes / 1024 ** 2} MB`;
@@ -72,7 +110,7 @@ export const createR2MediaUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => uploadInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    await assertR2UploadWithinPlan(context, data.size);
     const { client, bucket } = getR2MediaConfig();
     const extension = MEDIA_TYPES[data.contentType];
     const key = `${context.userId}/posts/${crypto.randomUUID()}.${extension}`;
@@ -126,7 +164,7 @@ export const verifyR2MediaUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => completeInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    await assertR2UploadWithinPlan(context, data.size);
     if (!isValidR2PostObjectKey(context.userId, data.key)) {
       throw new Error("Invalid media object key.");
     }
@@ -186,7 +224,7 @@ export const createR2MultipartUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => multipartInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const tier = assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    const tier = await assertR2UploadWithinPlan(context, data.size);
     if (tier !== "studio_vip") {
       throw new Error("Uploads larger than 5 GB require an active Studio VIP plan.");
     }
@@ -267,7 +305,7 @@ export const resumeR2MultipartUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => multipartResumeSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const tier = assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    const tier = await assertR2UploadWithinPlan(context, data.size);
     if (tier !== "studio_vip") throw new Error("Only active Studio VIP accounts can resume uploads larger than 5 GB.");
     if (!isValidR2PostObjectKey(context.userId, data.key)) throw new Error("Invalid media object key.");
 
@@ -330,7 +368,7 @@ export const completeR2MultipartUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => multipartCompleteSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const tier = assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    const tier = await assertR2UploadWithinPlan(context, data.size);
     if (tier !== "studio_vip") throw new Error("Only active Studio VIP accounts can complete uploads larger than 5 GB.");
     if (!isValidR2PostObjectKey(context.userId, data.key)) {
       throw new Error("Invalid media object key.");
@@ -681,7 +719,7 @@ export const createR2ChannelMediaUploadUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => channelUploadInputSchema.parse(input))
   .handler(async ({ data, context }) => {
-    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    await assertR2UploadWithinPlan(context, data.size);
     await assertCanPostChannelMedia(context as { supabase: any; userId: string }, data.channelId);
     const { client, bucket } = getR2MediaConfig();
     const key = `${context.userId}/channels/${crypto.randomUUID()}.${CHANNEL_MEDIA_TYPES[data.contentType]}`;
@@ -719,7 +757,7 @@ export const verifyR2ChannelMediaUpload = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((input: unknown) => verifyChannelUploadSchema.parse(input))
   .handler(async ({ data, context }) => {
-    assertR2UploadWithinPlan(context.claims as Record<string, unknown>, data.size);
+    await assertR2UploadWithinPlan(context, data.size);
     if (!isValidR2ChannelObjectKey(context.userId, data.key)) throw new Error("Invalid channel media object key.");
     const { client, bucket } = getR2MediaConfig();
     const object = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: data.key }));
