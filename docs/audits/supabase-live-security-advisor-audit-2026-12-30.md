@@ -130,3 +130,27 @@ These appear designed for public discovery or verification, but the product owne
 - Every function inspected pins `search_path`; no missing-search-path finding was observed in this subset.
 - The 144 authenticated-executable SECURITY DEFINER count remains a review queue, not evidence that all 144 are exploitable.
 - No grants were changed. No production SQL, DDL, data writes, or settings changes were executed.
+
+
+## Follow-up: pg_net placement and safe-recreation prerequisites
+
+Live catalog inspection confirms:
+
+- `pg_net` version `0.20.4` is installed with extension schema `public`.
+- `pg_extension.extrelocatable = false`; direct `ALTER EXTENSION pg_net SET SCHEMA extensions` is not supported.
+- Supabase's current [pg_net documentation](https://supabase.com/docs/guides/database/extensions/pg_net) says the supported schema-placement approach is to drop and recreate the extension with `CREATE EXTENSION pg_net WITH SCHEMA extensions`. Supabase warns that this removes extension-owned request-queue and response-history tables; pending requests are lost and stored responses are deleted.
+- Current queue snapshot: **0 pending requests**.
+- Current response-history snapshot: **49 retained responses**, newest at `2026-12-30 19:00:00 UTC`; none had aged beyond the default six-hour retention window at the time of inspection.
+- Two table triggers call `net.http_post`: `call_invites_push_notify` on `public.call_invites` and `direct_messages_push_notify` on `public.direct_messages`.
+- Five active pg_cron jobs call `net.http_post`: KYC document retention, Arena content sync, tech/video sync, Arena football sync, and Arena standings/scorers sync.
+
+### Safe future execution plan — not yet authorized or performed
+
+1. Do not attempt `ALTER EXTENSION ... SET SCHEMA`; the extension is explicitly non-relocatable.
+2. Wait for the 49 retained responses to age out naturally (the newest observed response was at 19:00 UTC on Dec 30; the six-hour point is 01:00 UTC on Dec 31), then re-query and require both response-history and request-queue counts to be zero. Do not drop the extension while useful response history remains.
+3. During an approved maintenance window, prevent the five pg_cron jobs from firing during the extension recreation window and confirm no trigger-driven operations are in flight.
+4. Use the Supabase-documented drop/recreate path in a transactionally reviewed procedure, creating the extension with schema `extensions`; verify the `net` schema and `net.http_post` functions are present afterward.
+5. Restore/enable the scheduled jobs, verify their schedules and trigger bindings, then run safe non-financial smoke checks for both trigger paths and a scheduled worker.
+6. Re-run the Supabase security advisor and confirm the `pg_net` public-schema warning is cleared.
+
+This remains a separate database maintenance operation and is blocked until migration-history reconciliation, backup/recovery review, and explicit production-change authorization. No extension changes, cron changes, trigger changes, or data writes were made during this audit.
