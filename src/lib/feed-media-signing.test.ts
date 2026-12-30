@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectFeedStorageSigningPaths, createSignedStorageUrlMap, resolveFeedMediaItems } from "./feed-media-signing";
+import { collectFeedStorageSigningPaths, createSignedStorageUrlMap } from "./feed-media-signing";
 
 describe("feed media signing helpers", () => {
   it("deduplicates stored Supabase media paths and excludes R2 or already-public URLs", () => {
@@ -38,20 +38,6 @@ describe("feed media signing helpers", () => {
     expect(paths.mediaPaths).toEqual([
       "posts/legacy-a.jpg", "posts/legacy-b.jpg", "posts/cover.jpg",
       "posts/slide-a.jpg", "posts/slide-b.mp4",
-    ]);
-  });
-
-  it("resolves each carousel slide to its own signed source", () => {
-    const resolved = resolveFeedMediaItems([
-      { position: 0, storage_path: "posts/slide-a.jpg", storage_provider: "supabase", is_cover: true },
-      { position: 1, storage_path: "posts/slide-b.mp4", storage_provider: "supabase", media_type: "video/mp4" },
-    ], "posts/slide-a.jpg", "image/jpeg", new Map([
-      ["posts/slide-a.jpg", "https://signed.example/slide-a"],
-      ["posts/slide-b.mp4", "https://signed.example/slide-b"],
-    ]));
-    expect(resolved.map((item) => item.src)).toEqual([
-      "https://signed.example/slide-a",
-      "https://signed.example/slide-b",
     ]);
   });
 

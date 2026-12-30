@@ -300,6 +300,8 @@ function Home() {
                     {newsVideoStories[2] && <NewsStoryCard story={newsVideoStories[2]} />}
                   </div>
                 )}
+              </>
+            )}
             <div ref={loadMoreRef} className="py-5 text-center" aria-live="polite">
               {app.loadingMorePosts ? <p className="text-sm text-muted-foreground">Loading older posts…</p> : app.hasMorePosts ? (
                 <Button variant="outline" className="rounded-full" onClick={() => void app.loadMorePosts()}>Load older posts</Button>
