@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WatchHlsQaPanel } from "@/components/nexora/WatchHlsQaPanel";
 import { PageHeader } from "@/components/nexora/ui";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 import { FreeEntertainmentLibrary } from "@/components/nexora/FreeEntertainmentLibrary";
@@ -8,6 +9,7 @@ export const Route = createFileRoute("/watch")({
     titleId: typeof search.titleId === "string" ? search.titleId : undefined,
     returnTo: typeof search.returnTo === "string" ? search.returnTo : undefined,
     libraryFilter: search.libraryFilter === "Movies" || search.libraryFilter === "Episodes" ? search.libraryFilter : "All",
+    qa: search.qa === "hls" ? "hls" : undefined,
   }),
   head: () => ({
     meta: [
@@ -23,9 +25,10 @@ export const Route = createFileRoute("/watch")({
 });
 
 function Watch() {
-  const { titleId, returnTo, libraryFilter } = Route.useSearch();
+  const { titleId, returnTo, libraryFilter, qa } = Route.useSearch();
   return (
     <div className="space-y-6">
+      {qa === "hls" && <WatchHlsQaPanel />}
       {!titleId && <PageHeader title="Watch" />}
       {!titleId && <section className="rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-500/10 via-card to-cyan-500/10 p-4">
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Nexora Entertainment</p>
