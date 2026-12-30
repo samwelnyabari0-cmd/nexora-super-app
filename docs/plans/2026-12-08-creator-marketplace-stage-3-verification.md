@@ -229,7 +229,7 @@ The live Supabase migration history reports Marketplace migrations at `202612081
 - [x] Inspected account-health age/contact semantics and payout destination data model.
 - [x] Inspected Admin audit reader and Marketplace approval write handler; identified missing explicit Marketplace audit event.
 - [x] Compared production Marketplace migration ledger names/versions with repository filenames; timestamp drift confirmed.
-- [ ] Complete repository-wide KYC object deletion/retention trace and identify any admin evidence reader.
+- [x] Complete repository-wide KYC object deletion/retention trace and identify the Admin evidence reader.
 - [ ] Compare exact applied Marketplace SQL definitions with repository migration files before writing new DDL.
 
 No production schema, storage policy, feature flag, provider configuration, or application code was changed in this second audit pass.
@@ -242,4 +242,35 @@ No production schema, storage policy, feature flag, provider configuration, or a
 - A production schema query found no birth_date, date_of_birth, age, or DOB-like columns on profiles. The existing age_safety account-health status is therefore not an age check; Stage 3 needs a provider-backed or otherwise approved age-assurance result with explicit freshness/expiry and policy semantics, not a client-entered profile date.
 - No age or identity values were read. The finding is based only on schema metadata and the account-deletion function source.
 
-**New release blocker:** implement and test a server-side R2 deletion/retention path for KYC objects, including retries and orphan reconciliation, and document a verified retention/deletion SLA before any production provider data is collected.
+**Historical release blocker — superseded by the 2026-12-30 runtime verification below:** at the time of this audit, the deployed account-deletion function had not yet been confirmed to remove Cloudflare R2 objects. Do not use this historical statement as the current system status.
+
+
+## Task 1 audit update — 2026-12-30 (deployed R2 lifecycle verification)
+
+The earlier R2 deletion blocker is now superseded by the currently deployed Edge Function implementations. This verification was read-only; no identity documents or personal identity values were accessed.
+
+### Account deletion
+
+- The live `delete-account` Edge Function is ACTIVE at version 37.
+- Its current source defines `deleteOwnedR2Objects(user.id)`, lists objects under the exact authenticated user's `<user-uuid>/` prefix with continuation-token pagination, deletes in bounded batches, and checks per-object deletion errors.
+- It calls this R2 cleanup before deleting the Auth user. A cleanup failure aborts account deletion, preserving the account so the user can retry rather than silently orphaning private KYC documents.
+- The same function separately removes user-owned Supabase Storage objects from the configured buckets.
+
+### Scheduled document retention
+
+- The `kyc-document-retention` Edge Function is ACTIVE at version 2.
+- Active `pg_cron` job 13 invokes it hourly at minute 15 (`15 * * * *`).
+- The worker selects due `kyc_verifications` rows, deletes their R2 front/back objects, clears stored object paths, records successful deletion timestamps, and retries failed rows on subsequent runs.
+- The worker also reconciles unreferenced uploads matching the exact KYC object-key format after a 24-hour grace period.
+- The Vault contains the scheduled-worker secret name and the cron job references it without exposing its value.
+- The latest six observed HTTP responses for this worker returned HTTP 200 with `success: true`, zero deletion failures, and zero documents/orphan objects deleted. This proves the scheduled worker and its configured R2 access are responding successfully; it does **not** prove a real account-deletion request or a non-empty due-document deletion has been exercised.
+
+### Remaining verification boundary
+
+- [x] Confirm deployed account deletion includes user-prefix R2 cleanup before Auth deletion.
+- [x] Confirm an active hourly retention job and successful worker HTTP responses.
+- [x] Confirm retry metadata and orphan reconciliation are present in the deployed worker.
+- [ ] Exercise account deletion and due-document retention end-to-end using synthetic KYC objects in an isolated staging project; do not use production identity documents for this test.
+- [ ] Document and verify the user-facing retention/deletion SLA, including legal holds and any applicable record-retention exceptions.
+
+No production schema, storage policy, provider configuration, Marketplace feature flag, or user account was changed during this audit.
