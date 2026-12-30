@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CreditCard, Crown, Gift, Heart, Loader2, Sparkles, Star, Zap } from "lucide-react";
+import { CreditCard, Crown, Gift, Heart, Loader2, Sparkles, Star } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
