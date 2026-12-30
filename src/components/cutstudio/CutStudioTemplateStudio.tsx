@@ -236,7 +236,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
             raf=requestAnimationFrame(draw);
           };
           raf=requestAnimationFrame(draw);
-          watchdog=window.setTimeout(()=>{if(!settled&&!source.ended&&source.currentTime-startedAt<clipLength-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength*3000+10000));
+          watchdog=window.setTimeout(()=>{if(!settled&&(performance.now()-startedAt)/1000<clipLength/edit.speed-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength/edit.speed*3000+10000));
         });
       }else await animate(template.clipSeconds,p=>cover(source,1+.075*p,i));
       if(i<sources.length-1){
