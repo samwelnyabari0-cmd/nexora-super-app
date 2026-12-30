@@ -12,6 +12,29 @@ type Listing = {
 const imageFor = (item: Listing) => item.image_url || (item.image_path ? supabase.storage.from("merchant-products").getPublicUrl(item.image_path).data.publicUrl : null);
 const kes = (amount: number) => "KES " + Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 type CartLine = { item: Listing; quantity: number; variant: string };
+const CART_STORAGE_KEY = "nexora_merchant_cart_v1";
+
+function isPersistedCartLine(value: unknown): value is CartLine {
+  if (!value || typeof value !== "object") return false;
+  const line = value as Partial<CartLine>;
+  const item = line.item as Partial<Listing> | undefined;
+  return !!item
+    && typeof item.id === "string"
+    && typeof item.business_id === "string"
+    && typeof item.name === "string"
+    && typeof item.description === "string"
+    && typeof item.category === "string"
+    && (item.product_type === "physical" || item.product_type === "service")
+    && Number.isFinite(Number(item.price_kes))
+    && Number(item.price_kes) > 0
+    && Number.isFinite(Number(item.inventory_quantity))
+    && Array.isArray(item.variants)
+    && item.variants.every((option) => typeof option === "string")
+    && Number.isInteger(line.quantity)
+    && Number(line.quantity) >= 1
+    && Number(line.quantity) <= 99
+    && typeof line.variant === "string";
+}
 
 export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [items, setItems] = useState<Listing[]>([]);
@@ -24,6 +47,31 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [cartReady, setCartReady] = useState(false);
+
+  // Restore the shopper's cart after refresh without touching browser storage during SSR.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) setCart(parsed.filter(isPersistedCartLine).slice(0, 20));
+      }
+    } catch {
+      try { window.localStorage.removeItem(CART_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
+    }
+    setCartReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!cartReady) return;
+    try {
+      if (cart.length) window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      else window.localStorage.removeItem(CART_STORAGE_KEY);
+    } catch {
+      // Checkout remains available if browser storage is disabled or full.
+    }
+  }, [cart, cartReady]);
 
   useEffect(() => {
     let live = true;
