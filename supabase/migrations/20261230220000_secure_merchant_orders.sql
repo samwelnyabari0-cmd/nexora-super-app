@@ -34,16 +34,6 @@ create policy store_orders_participant_read on public.store_orders
 for select to authenticated
 using (buyer_id = (select auth.uid()) or business_id = (select auth.uid()));
 
-drop policy if exists store_orders_merchant_fulfillment_update on public.store_orders;
-create policy store_orders_merchant_fulfillment_update on public.store_orders
-for update to authenticated
-using (business_id = (select auth.uid()) and payment_status = 'paid')
-with check (
-  business_id = (select auth.uid())
-  and payment_status = 'paid'
-  and fulfillment_status in ('processing','shipped','delivered','cancelled')
-);
-
 create or replace function private.release_expired_store_order_reservations()
 returns integer
 language plpgsql
