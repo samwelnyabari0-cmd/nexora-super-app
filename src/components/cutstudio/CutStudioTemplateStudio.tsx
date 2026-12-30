@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, Clapperboard, Image as ImageIcon, Info, Pause, Play, Search, Skull, Volume2, VolumeX, Video, X } from "lucide-react";
+import { ArrowLeft, Check, Clapperboard, Image as ImageIcon, Info, Music2, Pause, Play, Search, Skull, Volume2, VolumeX, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 export type CutStudioTemplate = {
@@ -244,8 +244,26 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
   const [panel,setPanel] = useState<"frame"|"adjust"|"text"|"clip">("frame");
   const [ratio,setRatio] = useState<"9:16"|"4:5"|"1:1"|"16:9">("9:16");
   const [sceneEdits,setSceneEdits] = useState<SceneEdit[]>(() => files.map(()=>freshSceneEdit(template.transition)));
+  const [audioFile,setAudioFile] = useState<File|null>(null);
+  const audioElementRef = useRef<HTMLAudioElement|null>(null);
+  const audioContextRef = useRef<AudioContext|null>(null);
+  const audioDestinationRef = useRef<MediaStreamAudioDestinationNode|null>(null);
   const filledCount = files.filter((file): file is File => Boolean(file)).length;
   const allReady = files.length > 0 && filledCount === files.length && ready === files.length;
+  useEffect(()=>{
+    if(!audioFile){audioElementRef.current=null;audioDestinationRef.current=null;return}
+    const url=URL.createObjectURL(audioFile);
+    const audio=new Audio(url);audio.preload="auto";audio.loop=false;
+    let context:AudioContext|null=null;let source:MediaElementAudioSourceNode|null=null;let destination:MediaStreamAudioDestinationNode|null=null;
+    try{
+      const AudioContextClass=window.AudioContext;
+      if(!AudioContextClass)throw new Error("Web Audio is unavailable");
+      context=new AudioContextClass();source=context.createMediaElementSource(audio);destination=context.createMediaStreamDestination();
+      source.connect(destination);source.connect(context.destination);
+      audioElementRef.current=audio;audioContextRef.current=context;audioDestinationRef.current=destination;
+    }catch{toast.error("This browser cannot prepare the selected audio track.");setAudioFile(null);audioElementRef.current=null;audioDestinationRef.current=null;void context?.close();URL.revokeObjectURL(url)}
+    return ()=>{audio.pause();audio.removeAttribute("src");audio.load();source?.disconnect();void context?.close();URL.revokeObjectURL(url);if(audioElementRef.current===audio)audioElementRef.current=null;if(audioContextRef.current===context)audioContextRef.current=null;if(audioDestinationRef.current===destination)audioDestinationRef.current=null};
+  },[audioFile]);
   useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const sizes={"9:16":[1080,1920],"4:5":[1080,1350],"1:1":[1080,1080],"16:9":[1920,1080]} as const;canvas.width=sizes[ratio][0];canvas.height=sizes[ratio][1];},[ratio]);
   useEffect(()=>{
     cancelledRef.current=false; setReady(0);
@@ -332,6 +350,8 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
   });
   const renderSequence=async()=>{
     const sources=sourcesRef.current;if(!sources.length)throw new Error("No media selected");
+    const soundtrack=audioElementRef.current;
+    if(soundtrack){soundtrack.currentTime=0;await audioContextRef.current?.resume();try{await soundtrack.play()}catch{toast.error("The soundtrack could not start; continuing without it.")}}
     for(let i=0;i<sources.length;i++){
       if(cancelledRef.current)return;
       const source=sources[i]; if(!source) throw new Error("Fill every media slot before previewing or exporting.");
@@ -383,10 +403,11 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
       }
     }
     setStatus("Outro");await animate(1.8,outroFrame);setProgress(100);
+    if(soundtrack){soundtrack.pause();soundtrack.currentTime=0}
   };
   const preview=async()=>{if(!allReady||busy)return;cancelledRef.current=false;setBusy(true);try{await renderSequence()}catch(e){toast.error(e instanceof Error?e.message:"Preview failed")}finally{setBusy(false);setStatus("Preview ready")}};
   const saveProject=()=>{
-    try{const project={version:1,templateId:template.id,templateTitle:template.title,savedAt:new Date().toISOString(),ratio,assets:files.map(file=>file?({name:file.name,type:file.type,size:file.size}):null),sceneEdits};
+    try{const project={version:1,templateId:template.id,templateTitle:template.title,savedAt:new Date().toISOString(),ratio,assets:files.map(file=>file?({name:file.name,type:file.type,size:file.size}):null),audioTrack:audioFile?({name:audioFile.name,type:audioFile.type,size:audioFile.size}):null,sceneEdits};
       const key="nexora_cutstudio_template_projects_v1";const existing=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([project,...(Array.isArray(existing)?existing:[])].slice(0,30)));
       const blob=new Blob([JSON.stringify(project,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="nexora-"+template.id+"-project.json";a.click();URL.revokeObjectURL(url);toast.success("Project settings saved. Export the video when ready.");
     }catch{toast.error("Could not save this project on this device.");}
@@ -395,20 +416,20 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
     const canvas=canvasRef.current;if(!canvas||!allReady||busy)return;
     if(!("MediaRecorder" in window)||!canvas.captureStream){toast.error("Video export is not supported by this browser.");return}
     cancelledRef.current=false;setBusy(true);setProgress(0);setStatus("Rendering video");
-    const stream=canvas.captureStream(30);const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp8")?"video/webm;codecs=vp8":MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";
+    const stream=canvas.captureStream(30);audioDestinationRef.current?.stream.getAudioTracks().forEach(track=>stream.addTrack(track));const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp8")?"video/webm;codecs=vp8":MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";
     const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4500000});const chunks:BlobPart[]=[];
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
     const stopped=new Promise<void>(resolve=>{recorder.onstop=()=>resolve()});
     recorder.start(1000);
     try{await renderSequence();if(cancelledRef.current)throw new Error("Export cancelled");recorder.stop();await stopped;const blob=new Blob(chunks,{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="nexora-"+template.id+".webm";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);toast.success("Your template video is exported.");}
     catch(e){if(recorder.state!=="inactive")recorder.stop();await stopped;toast.error(e instanceof Error?e.message:"Export failed")}
-    finally{stream.getTracks().forEach(t=>t.stop());setBusy(false);setStatus("Ready")}
+    finally{audioElementRef.current?.pause();if(audioElementRef.current)audioElementRef.current.currentTime=0;stream.getTracks().forEach(t=>t.stop());setBusy(false);setStatus("Ready")}
   };
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{filledCount}/{files.length} slots filled · {template.clipSeconds}s per slot · {template.transition} transition</span></div><span title="Browser export currently downloads a silent WebM. Audio muxing and native FFmpeg / MP4 rendering are not connected." className="flex items-center gap-1 rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100"><Info size={11}/> 1080P · NO WATERMARK</span></header>
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
       <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={1080} height={1920} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}</div>
-      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p><div className="mt-3 rounded-lg border border-cyan-200/15 bg-cyan-200/[.04] px-2.5 py-2"><div className="mb-1.5 flex items-center justify-between"><span className="text-[9px] font-black uppercase tracking-wider text-cyan-100">Audio / Beat</span><span className="text-[8px] text-slate-500">Beat guide</span></div><div className="flex h-5 items-center gap-1">{Array.from({length:28},(_,i)=><span key={i} className="flex-1 rounded-full bg-cyan-300/70" style={{height:(5+((i*7)%15))+"px",opacity:.35+((i%4)*.14)}}/>)}</div><p className="mt-1 text-[8px] text-slate-500">Visual beat markers · audio muxing is not connected to browser export</p></div><label className="mt-2 flex items-center gap-2 text-[9px] text-slate-400">Scene scrubber <input aria-label="Scene scrubber" type="range" min={0} max={Math.max(0,files.length-1)} step={1} value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/></label></div>
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p><div className="mt-3 rounded-lg border border-cyan-200/15 bg-cyan-200/[.04] px-2.5 py-2"><div className="mb-1.5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-cyan-100"><Music2 size={12}/> Audio / Beat</span><label className="cursor-pointer rounded-md border border-cyan-200/20 bg-cyan-200/10 px-2 py-1 text-[8px] font-bold text-cyan-100">{audioFile?"Replace track":"Add audio"}<input type="file" accept="audio/*" className="hidden" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file){setAudioFile(file);toast.success("Audio track added to the edit.")}event.currentTarget.value=""}}/></label></div><div className="flex h-5 items-center gap-1">{Array.from({length:28},(_,i)=><span key={i} className="flex-1 rounded-full bg-cyan-300/70" style={{height:(5+((i*7)%15))+"px",opacity:.35+((i%4)*.14)}}/>)}</div><div className="mt-1 flex items-center justify-between gap-2"><p className="min-w-0 truncate text-[8px] text-slate-400">{audioFile?audioFile.name:"Add a soundtrack to include audio in Preview and Export"}</p>{audioFile&&<button type="button" disabled={busy} onClick={()=>setAudioFile(null)} className="shrink-0 text-[8px] font-bold text-rose-300">Remove</button>}</div></div><label className="mt-2 flex items-center gap-2 text-[9px] text-slate-400">Scene scrubber <input aria-label="Scene scrubber" type="range" min={0} max={Math.max(0,files.length-1)} step={1} value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/></label></div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
         <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
         <div className="max-h-[min(34dvh,340px)] space-y-3 overflow-y-auto overscroll-contain p-3">
