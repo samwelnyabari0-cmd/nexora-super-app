@@ -96,7 +96,7 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
     }
   };
 
-    return <section className="space-y-3" aria-label="NEXORA merchant storefront">
+  return <section className="space-y-3" aria-label="NEXORA merchant storefront">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="flex items-center gap-2 text-sm font-bold"><Store className="h-4 w-4 text-cyan-300"/>NEXORA Marketplace</p><p className="text-[10px] text-slate-400">Published products and services from merchants.</p></div><span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[9px] text-emerald-200">{visible.length} listings</span></div>
     {cart.length > 0 && <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/[0.04] p-3">
       <div className="mb-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2"><ShoppingCart className="h-4 w-4 text-cyan-200"/><div><p className="text-xs font-semibold text-white">Your cart · {cartCount} items</p><p className="text-[9px] text-slate-400">One merchant per secure checkout</p></div></div><button type="button" disabled={checkoutBusy} onClick={() => setCart([])} className="text-[10px] text-slate-400 underline">Clear cart</button></div>
