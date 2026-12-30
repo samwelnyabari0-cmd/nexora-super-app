@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { Archive, ImagePlus, Loader2, PackagePlus, Pencil, RefreshCw, Store, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -112,7 +113,7 @@ export function MerchantProductCatalog() {
     setFormOpen(true);
   }
 
-  async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) { toast.error("Sign in to manage your products."); return; }
     const price = Number(form.price_kes);
@@ -158,7 +159,7 @@ export function MerchantProductCatalog() {
         compare_at_price_kes: compareAt,
         inventory_quantity: stock,
         image_path: imagePath ?? (editingId ? products.find((item) => item.id === editingId)?.image_path ?? null : null),
-        image_url: form.image_url.trim() || null,
+        image_url: imageFile ? null : form.image_url.trim() || null,
         variants: form.variants.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 20),
         status: form.status,
         updated_at: new Date().toISOString(),
