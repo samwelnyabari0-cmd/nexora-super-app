@@ -12,7 +12,7 @@ import { CutStudioTemplateComposer, CutStudioTemplateLibrary, type CutStudioTemp
 
 type Tool = "trim" | "speed" | "captions" | "effects" | "filters" | "ratio";
 type Ratio = "9:16" | "4:5" | "1:1" | "16:9";
-type Effect = "none" | "zoom" | "glitch" | "shake" | "blur";
+type Effect = "none" | "zoom" | "glitch" | "shake" | "blur" | "flash";
 type Filter = "none" | "vivid" | "cinema" | "bw" | "retro" | "cool";
 const FILTERS: Record<Filter, string> = {
   none: "none",
