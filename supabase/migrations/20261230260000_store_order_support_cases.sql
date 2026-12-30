@@ -8,6 +8,7 @@ create table if not exists public.store_order_support_cases (
   description text not null check (char_length(trim(description)) between 20 and 2000),
   status text not null default 'submitted' check (status in ('submitted','under_review','resolved','declined','closed')),
   staff_response text,
+  merchant_response text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -71,3 +72,36 @@ end;
 $function$;
 revoke all on function public.create_store_order_support_case(uuid,text,text) from public, anon;
 grant execute on function public.create_store_order_support_case(uuid,text,text) to authenticated;
+
+create or replace function public.respond_store_order_support_case(
+  p_case_id uuid,
+  p_response text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_case public.store_order_support_cases%rowtype;
+  v_response text := trim(coalesce(p_response, ''));
+begin
+  if v_actor is null then raise exception 'Sign in to respond to support requests'; end if;
+  if char_length(v_response) < 20 or char_length(v_response) > 1500 then
+    raise exception 'Your response must be 20 to 1,500 characters';
+  end if;
+  select * into v_case from public.store_order_support_cases where id = p_case_id for update;
+  if not found then raise exception 'Support request not found'; end if;
+  if v_case.business_id is distinct from v_actor then raise exception 'Only the merchant can respond to this request'; end if;
+  if v_case.status not in ('submitted','under_review') then raise exception 'This support request is no longer open'; end if;
+  update public.store_order_support_cases
+  set merchant_response = v_response, status = 'under_review', updated_at = now()
+  where id = p_case_id;
+  insert into public.notifications(recipient_id,actor_id,kind,body)
+  values (v_case.buyer_id,v_actor,'system','The merchant has responded to your Nexora order support request.');
+  return jsonb_build_object('success',true,'status','under_review');
+end;
+$function$;
+revoke all on function public.respond_store_order_support_case(uuid,text) from public, anon;
+grant execute on function public.respond_store_order_support_case(uuid,text) to authenticated;
