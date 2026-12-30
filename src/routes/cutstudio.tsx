@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CutStudioAdvancedTools } from "../components/cutstudio/CutStudioAdvancedTools";
+import { deleteCutStudioClip, duplicateCutStudioClip, splitCutStudioClip, type CutStudioTimelineClip } from "../lib/cutstudio-timeline";
 import { CUTSTUDIO_TEMPLATES, CutStudioArtwork, CutStudioTemplateComposer, CutStudioTemplateLibrary, type CutStudioTemplate } from "../components/cutstudio/CutStudioTemplateStudio";
 
 type Tool = "trim" | "speed" | "captions" | "effects" | "filters" | "ratio";
@@ -299,6 +300,16 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
   const [advancedRotation,setAdvancedRotation]=useState(0);
   const [clipCopies,setClipCopies]=useState(1);
   const [layerOn,setLayerOn]=useState(false);
+  const [timelineClips,setTimelineClips]=useState<CutStudioTimelineClip[]>([]);
+  const [activeClipId,setActiveClipId]=useState<string | null>(null);
+  const activeTimelineIndexRef=useRef(0);
+  const createClipId=()=>`clip-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+  const activeClip=timelineClips.find((clip)=>clip.id===activeClipId) ?? timelineClips[0] ?? null;
+  const selectTimelineClip=(clip:CutStudioTimelineClip)=>{
+    const index=timelineClips.findIndex((item)=>item.id===clip.id);
+    activeTimelineIndexRef.current=Math.max(0,index);setActiveClipId(clip.id);setPlayhead(clip.sourceStart);
+    if(videoRef.current){videoRef.current.pause();videoRef.current.currentTime=clip.sourceStart;setPlaying(false);}
+  };
 
   const updateCanvasRatio = useCallback((next: Ratio) => {
     const canvas = canvasRef.current;
@@ -381,8 +392,13 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
             ctx.fillText(text, x, y);
             ctx.restore();
           }
-          if (!exporting && !isPhoto && !video.paused && video.currentTime >= trimEnd - .04) {
-            video.pause(); video.currentTime = trimStart; setPlaying(false);
+          if (!exporting && !isPhoto && !video.paused && timelineClips.length) {
+            const currentClip=timelineClips[activeTimelineIndexRef.current];
+            if(currentClip && video.currentTime >= currentClip.sourceEnd - .04){
+              const nextIndex=activeTimelineIndexRef.current+1;const nextClip=timelineClips[nextIndex];
+              if(nextClip){activeTimelineIndexRef.current=nextIndex;setActiveClipId(nextClip.id);video.currentTime=nextClip.sourceStart;}
+              else{video.pause();video.currentTime=timelineClips[0].sourceStart;activeTimelineIndexRef.current=0;setActiveClipId(timelineClips[0].id);setPlaying(false);}
+            }
           }
           const now = performance.now();
           if (!isPhoto && now - lastUiUpdate > 100) { lastUiUpdate = now; setPlayhead(video.currentTime || 0); }
@@ -392,7 +408,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [loaded, isPhoto, exporting, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio, advancedAdjust, advancedRotation]);
+  }, [loaded, isPhoto, exporting, trimStart, trimEnd, filter, effect, caption, captionStyle, captionStart, captionEnd, ratio, advancedAdjust, advancedRotation, timelineClips]);
 
   const importVideo = (file?: File) => {
     if (!file) return;
@@ -401,6 +417,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
     setFileName(file.name);
+    setTimelineClips([]);setActiveClipId(null);activeTimelineIndexRef.current=0;
     setLoaded(false);
     setIsPhoto(false);
     imageRef.current = null;
@@ -414,7 +431,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
     const url = URL.createObjectURL(file);
     objectUrlRef.current = url;
-    setFileName(file.name); setLoaded(false); setIsPhoto(true); setCaptionStart(0); setCaptionEnd(0);
+    setFileName(file.name); setLoaded(false); setIsPhoto(true); setTimelineClips([]);setActiveClipId(null); setCaptionStart(0); setCaptionEnd(0);
     videoRef.current?.pause(); setPlaying(false);
     const image = new Image();
     image.onload = () => { imageRef.current = image; setDuration(0); setPlayhead(0); setLoaded(true); toast.success("Photo imported"); };
@@ -440,6 +457,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     const length = Number.isFinite(video.duration) ? video.duration : 0;
     setIsPhoto(false);
     setDuration(length); setTrimStart(0); setTrimEnd(length);
+    const firstClip={id:createClipId(),sourceStart:0,sourceEnd:length};setTimelineClips(length>0?[firstClip]:[]);setActiveClipId(length>0?firstClip.id:null);activeTimelineIndexRef.current=0;
     setCaptionStart(0); setCaptionEnd(length); setPlayhead(0); setLoaded(length > 0);
     toast.success("Video imported");
   };
@@ -448,7 +466,9 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     const video = videoRef.current;
     if (!video || !loaded || isPhoto) return;
     if (video.paused) {
-      if (video.currentTime < trimStart || video.currentTime >= trimEnd) video.currentTime = trimStart;
+      const start=activeClip?.sourceStart ?? trimStart;const end=activeClip?.sourceEnd ?? trimEnd;
+      if (video.currentTime < start || video.currentTime >= end) video.currentTime = start;
+      activeTimelineIndexRef.current=Math.max(0,timelineClips.findIndex((clip)=>clip.id===(activeClip?.id ?? "")));
       video.playbackRate = speed;
       try { await video.play(); setPlaying(true); } catch { toast.error("Playback could not start."); }
     } else { video.pause(); setPlaying(false); }
@@ -568,6 +588,23 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
     { id: "filters", label: "Filters", Icon: Palette }, { id: "ratio", label: "Ratio", Icon: Ratio },
   ];
   const timePct = duration ? (playhead / duration) * 100 : 0;
+  const editSelectedClip=(action:"split"|"duplicate"|"delete")=>{
+    if(!activeClip){toast.info("Select a timeline clip first.");return;}
+    if(action==="split"){
+      if(isPhoto){toast.info("Split is available for video clips only.");return;}
+      const next=splitCutStudioClip(timelineClips,activeClip.id,playhead,createClipId);
+      if(next===timelineClips){toast.info("Move the playhead inside the selected clip to split it.");return;}
+      setTimelineClips(next);setActiveClipId(activeClip.id);toast.success("Clip split into two independent timeline segments.");return;
+    }
+    if(action==="duplicate"){
+      const next=duplicateCutStudioClip(timelineClips,activeClip.id,createClipId);const index=timelineClips.findIndex((clip)=>clip.id===activeClip.id)+1;
+      setTimelineClips(next);setActiveClipId(next[index].id);activeTimelineIndexRef.current=index;toast.success("Independent clip duplicate added.");return;
+    }
+    const next=deleteCutStudioClip(timelineClips,activeClip.id);setTimelineClips(next);
+    if(!next.length){setLoaded(false);setCaption("");setFileName("");videoRef.current?.pause();setPlaying(false);setActiveClipId(null);activeTimelineIndexRef.current=0;toast.success("Timeline cleared. Original device media is unchanged.");return;}
+    const nextIndex=Math.min(timelineClips.findIndex((clip)=>clip.id===activeClip.id),next.length-1);setActiveClipId(next[nextIndex].id);activeTimelineIndexRef.current=nextIndex;setPlayhead(next[nextIndex].sourceStart);
+    if(videoRef.current){videoRef.current.pause();videoRef.current.currentTime=next[nextIndex].sourceStart;}setPlaying(false);toast.success("Selected timeline clip deleted.");
+  };
   const pill = "shrink-0 rounded-xl border border-white/10 bg-white/[.06] px-3 py-2 text-[11px] font-bold text-slate-100";
   const activePill = "border-cyan-300/50 bg-cyan-300 text-slate-950";
 
@@ -601,6 +638,10 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
       </section>
 
       <section className="shrink-0 border-t border-white/10 bg-[#0e0f16] px-3 py-2">
+        <div className="mb-2 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Clip timeline">
+          {timelineClips.map((clip,index)=><button key={clip.id} type="button" onClick={()=>selectTimelineClip(clip)} aria-pressed={clip.id===activeClipId} className={"min-w-[82px] shrink-0 rounded-lg border px-2 py-1.5 text-left "+(clip.id===activeClipId?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 bg-white/[.04] text-slate-300")}><span className="block text-[9px] font-black">CLIP {index+1}</span><span className="block text-[9px] tabular-nums">{clip.sourceStart.toFixed(1)}–{clip.sourceEnd.toFixed(1)}s</span></button>)}
+          {!timelineClips.length&&<span className="text-[9px] text-slate-500">Import media to create your first clip</span>}
+        </div>
         <div className="mb-1 flex justify-between text-[9px] font-semibold tabular-nums text-slate-500"><span>0.0s</span><span>{(duration / 4).toFixed(1)}s</span><span>{(duration / 2).toFixed(1)}s</span><span>{(duration * .75).toFixed(1)}s</span><span>{duration.toFixed(1)}s</span></div>
         <div className="relative space-y-1.5">
           <div className="relative h-8 overflow-hidden rounded-md border border-cyan-300/30 bg-[#19212b]">
@@ -614,7 +655,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
         </div>
       </section>
 
-      {advancedOpen && <CutStudioAdvancedTools disabled={!loaded} onFilter={setFilter} onEffect={setEffect} onAdjust={setAdvancedAdjust} onRatio={(v)=>{setRatio(v);updateCanvasRatio(v)}} onRotate={setAdvancedRotation} onCaption={(v)=>{setCaption(v);setCaptionStart(0);setCaptionEnd(duration)}} onClipAction={(action)=>{if(action==="split"){if(isPhoto){toast.info("Split is available for video clips only.");return;}setTrimEnd(Math.max(trimStart+.2,playhead));toast.success("Timeline split point set.");}if(action==="duplicate"){setClipCopies(v=>v+1);toast.success("Duplicate added to edit sequence.");}if(action==="layer"){setLayerOn(v=>!v);toast.success(layerOn?"Overlay layer hidden":"Overlay layer enabled.");}if(action==="delete"){if(window.confirm("Remove this source from the editor? The original device file remains untouched.")){setLoaded(false);setCaption("");setFileName("");videoRef.current?.pause();setPlaying(false);}}if(action==="stabilize")toast.info("Stabilization requires motion-analysis processing; source unchanged.");if(action==="isolate")toast.info("Voice isolation requires an audio-separation service; source audio preserved.");}}/>}
+      {advancedOpen && <CutStudioAdvancedTools disabled={!loaded} onFilter={setFilter} onEffect={setEffect} onAdjust={setAdvancedAdjust} onRatio={(v)=>{setRatio(v);updateCanvasRatio(v)}} onRotate={setAdvancedRotation} onCaption={(v)=>{setCaption(v);setCaptionStart(0);setCaptionEnd(duration)}} onClipAction={(action)=>{if(action==="split"||action==="duplicate"||action==="delete"){editSelectedClip(action);return;}if(action==="layer"){setLayerOn(v=>!v);toast.success(layerOn?"Overlay layer hidden":"Overlay layer enabled.");}if(action==="stabilize")toast.info("Stabilization requires motion-analysis processing; source unchanged.");if(action==="isolate")toast.info("Voice isolation requires an audio-separation service; source audio preserved.");}}/>}
       {activeTool && <section className="shrink-0 overflow-hidden border-t border-white/10 bg-[#14151e] px-3 py-1.5">
         <div className="mb-2 flex items-center justify-between"><b className="text-[11px]">{tools.find((tool) => tool.id === activeTool)?.label}</b><button type="button" onClick={() => setActiveTool(null)} className="rounded-lg p-1 text-cyan-200" aria-label="Close tool panel"><X size={16}/></button></div>
         <div className="space-y-2 overflow-hidden">
@@ -627,7 +668,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
         </div>
       </section>}
 
-      <div className="shrink-0 flex items-center gap-2 overflow-x-auto border-t border-white/10 bg-[#0e0f16] px-2 py-1.5"><button type="button" disabled={!loaded} onClick={()=>{setActiveTool(null);setAdvancedOpen(v=>!v)}} className={"shrink-0 rounded-lg px-3 py-2 text-[10px] font-black "+(advancedOpen?"bg-cyan-300 text-black":"bg-white/[.07] text-white disabled:opacity-30")}>✦ More tools</button><span className="shrink-0 text-[9px] text-slate-500">{clipCopies} clip · {layerOn?"Layer on":"Single layer"}</span></div>
+      <div className="shrink-0 flex items-center gap-2 overflow-x-auto border-t border-white/10 bg-[#0e0f16] px-2 py-1.5"><button type="button" disabled={!loaded} onClick={()=>{setActiveTool(null);setAdvancedOpen(v=>!v)}} className={"shrink-0 rounded-lg px-3 py-2 text-[10px] font-black "+(advancedOpen?"bg-cyan-300 text-black":"bg-white/[.07] text-white disabled:opacity-30")}>✦ More tools</button><span className="shrink-0 text-[9px] text-slate-500">{timelineClips.length} clips · {layerOn?"Layer on":"Single layer"}</span></div>
       <nav aria-label="Editing tools" className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[58px] w-full max-w-6xl items-center justify-around gap-1 overflow-x-auto border-t border-white/10 bg-[#101117]/95 px-1 shadow-[0_-12px_30px_rgba(0,0,0,.35)] backdrop-blur-xl">
         {tools.map(({ id, label, Icon }) => <button key={id} type="button" disabled={!loaded || (isPhoto && (id === "trim" || id === "speed"))} aria-pressed={activeTool === id} onClick={() => setActiveTool(activeTool === id ? null : id)} className={"flex shrink-0 flex-col items-center gap-1 rounded-lg px-3 py-2 text-[9px] font-bold disabled:opacity-30 " + (activeTool === id ? "text-cyan-200" : "text-slate-200")}><Icon size={18}/>{label}</button>)}
       </nav>
