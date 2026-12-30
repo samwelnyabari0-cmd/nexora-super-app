@@ -1,6 +1,6 @@
 BEGIN;
 
-SELECT plan(8);
+SELECT plan(17);
 
 INSERT INTO auth.users (id, email, raw_app_meta_data)
 VALUES
@@ -11,7 +11,8 @@ VALUES
   ('d1000000-0000-4000-8000-000000000003', 'nx-expired-studio-personal@example.test',
    '{"account_tier":"studio_vip","subscription_tier":"studio","subscription_expires_at":"2000-01-01T00:00:00Z"}'::jsonb),
   ('d1000000-0000-4000-8000-000000000004', 'nx-active-studio@example.test',
-   '{"account_tier":"studio_vip","subscription_tier":"studio","subscription_expires_at":"2099-01-01T00:00:00Z"}'::jsonb);
+   '{"account_tier":"studio_vip","subscription_tier":"studio","subscription_expires_at":"2099-01-01T00:00:00Z"}'::jsonb),
+  ('d1000000-0000-4000-8000-000000000005', 'nx-renewal-test@example.test', '{}'::jsonb);
 
 INSERT INTO public.profiles (id, account_type)
 VALUES
@@ -73,6 +74,78 @@ SELECT is(
   private.account_storage_quota_bytes('d1000000-0000-4000-8000-000000000004'),
   250::bigint * 1024^3,
   'an active Studio subscription receives 250 GB storage'
+);
+
+SELECT is(
+  (public.process_subscription_payment('d1000000-0000-4000-8000-000000000005', 'nx-renewal-test-1', 'pro', 99900)->>'processed')::boolean,
+  true,
+  'a verified payment activates the first paid period'
+);
+SELECT ok(
+  (SELECT current_period_end >= now() + interval '29 days'
+   FROM public.subscriptions
+   WHERE user_id = 'd1000000-0000-4000-8000-000000000005'),
+  'the first payment grants one month of access'
+);
+
+CREATE TEMP TABLE subscription_renewal_checkpoint AS
+SELECT current_period_end
+FROM public.subscriptions
+WHERE user_id = 'd1000000-0000-4000-8000-000000000005';
+
+SELECT is(
+  (public.process_subscription_payment('d1000000-0000-4000-8000-000000000005', 'nx-renewal-test-2', 'pro', 99900)->>'processed')::boolean,
+  true,
+  'a new verified payment is accepted as a renewal'
+);
+SELECT ok(
+  (SELECT s.current_period_end >= c.current_period_end + interval '29 days'
+   FROM public.subscriptions s
+   CROSS JOIN subscription_renewal_checkpoint c
+   WHERE s.user_id = 'd1000000-0000-4000-8000-000000000005'),
+  'renewal extends the existing paid period by one month'
+);
+
+CREATE TEMP TABLE subscription_duplicate_checkpoint AS
+SELECT current_period_end
+FROM public.subscriptions
+WHERE user_id = 'd1000000-0000-4000-8000-000000000005';
+
+SELECT is(
+  (public.process_subscription_payment('d1000000-0000-4000-8000-000000000005', 'nx-renewal-test-2', 'pro', 99900)->>'duplicate')::boolean,
+  true,
+  'replayed payment references are recognized as duplicates'
+);
+SELECT ok(
+  (SELECT s.current_period_end = c.current_period_end
+   FROM public.subscriptions s
+   CROSS JOIN subscription_duplicate_checkpoint c
+   WHERE s.user_id = 'd1000000-0000-4000-8000-000000000005'),
+  'duplicate payment delivery never extends access twice'
+);
+
+UPDATE public.subscriptions
+SET current_period_start = now() - interval '2 months',
+    current_period_end = now() - interval '1 day'
+WHERE user_id = 'd1000000-0000-4000-8000-000000000005';
+
+SELECT is(
+  (public.process_subscription_payment('d1000000-0000-4000-8000-000000000005', 'nx-renewal-test-3', 'pro', 99900)->>'processed')::boolean,
+  true,
+  'a verified payment after expiry reactivates the plan'
+);
+SELECT ok(
+  (SELECT current_period_start >= now() - interval '1 minute'
+      AND current_period_start <= now() + interval '1 minute'
+   FROM public.subscriptions
+   WHERE user_id = 'd1000000-0000-4000-8000-000000000005'),
+  'payment after expiry starts a fresh billing period immediately'
+);
+SELECT ok(
+  (SELECT current_period_end >= now() + interval '29 days'
+   FROM public.subscriptions
+   WHERE user_id = 'd1000000-0000-4000-8000-000000000005'),
+  'payment after expiry restores one full month of access'
 );
 
 SELECT * FROM finish();
