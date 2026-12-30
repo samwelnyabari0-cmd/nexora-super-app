@@ -135,20 +135,6 @@ begin
 
   if not v_owned then raise exception 'You can only reserve storage for your own files.'; end if;
 
-  if (p_provider = 'r2' and p_bucket_id = 'nexora-media')
-     or (p_provider = 'supabase' and p_bucket_id in ('post-media','story-media','creator-drafts')) then
-    v_daily_limit := private.daily_media_upload_limit(v_user);
-    v_max_file_bytes := case
-      when v_daily_limit >= 30 then 10::bigint * 1024^3
-      when v_daily_limit >= 15 then 5::bigint * 1024^3
-      when v_daily_limit >= 7 then 2::bigint * 1024^3
-      else 500::bigint * 1024^2
-    end;
-    if p_bytes > v_max_file_bytes then
-      raise exception 'This file exceeds your current plan maximum of % bytes.', v_max_file_bytes;
-    end if;
-  end if;
-
   perform pg_advisory_xact_lock(hashtextextended(v_user::text || ':storage',0));
   delete from private.account_storage_reservations
     where user_id=v_user and status='reserved' and created_at <= now() - interval '2 hours';
@@ -167,6 +153,20 @@ begin
     for update;
   if v_existing_reserved is not null then
     return jsonb_build_object('reserved',false,'already_reserved',true,'reserved_bytes',v_existing_reserved);
+  end if;
+
+  if (p_provider = 'r2' and p_bucket_id = 'nexora-media')
+     or (p_provider = 'supabase' and p_bucket_id in ('post-media','story-media','creator-drafts')) then
+    v_daily_limit := private.daily_media_upload_limit(v_user);
+    v_max_file_bytes := case
+      when v_daily_limit >= 30 then 10::bigint * 1024^3
+      when v_daily_limit >= 15 then 5::bigint * 1024^3
+      when v_daily_limit >= 7 then 2::bigint * 1024^3
+      else 500::bigint * 1024^2
+    end;
+    if p_bytes > v_max_file_bytes then
+      raise exception 'This file exceeds your current plan maximum of % bytes.', v_max_file_bytes;
+    end if;
   end if;
 
   select coalesce(sum(bytes),0) into v_used
