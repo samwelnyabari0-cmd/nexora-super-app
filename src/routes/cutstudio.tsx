@@ -60,9 +60,10 @@ function CutStudioHome() {
   const [pickerItems, setPickerItems] = useState<Array<{ id: string; file: File; url: string }>>([]);
   const pickerUrlsRef = useRef<string[]>([]);
   const [pickerSelected, setPickerSelected] = useState<string[]>([]);
-  const [pickerPurpose, setPickerPurpose] = useState<"editor" | "template">("editor");
+  const [pickerPurpose, setPickerPurpose] = useState<"editor" | "template" | "template-slot">("editor");
+  const [activeSlotIndex, setActiveSlotIndex] = useState(0);
   const [activeTemplate, setActiveTemplate] = useState<CutStudioTemplate | null>(null);
-  const [templateFiles, setTemplateFiles] = useState<File[]>([]);
+  const [templateFiles, setTemplateFiles] = useState<Array<File | null>>([]);
   const [templateComposerOpen, setTemplateComposerOpen] = useState(false);
   const [editorSeed, setEditorSeed] = useState<File | null>(null);
   const [launchEffect, setLaunchEffect] = useState<Effect>("none");
@@ -88,6 +89,16 @@ function CutStudioHome() {
   const confirmPicker = () => {
     const chosen = pickerSelected.map((id) => pickerItems.find((item) => item.id === id)).filter((item): item is (typeof pickerItems)[number] => Boolean(item));
     if (!chosen.length) return;
+    if (pickerPurpose === "template-slot") {
+      const template = activeTemplate;
+      if (!template) return;
+      if (chosen.length !== 1) { toast.error("Choose one media file for this slot."); return; }
+      const file = chosen[0].file;
+      const valid = template.media === "mixed" || (template.media === "video" ? file.type.startsWith("video/") : file.type.startsWith("image/"));
+      if (!valid) { toast.error(template.media === "video" ? "This template requires video clips only." : "This template requires photos only."); return; }
+      setTemplateFiles((current) => { const next = [...current]; next[activeSlotIndex] = file; return next; });
+      setPickerOpen(false); setPickerPurpose("editor"); setTemplateComposerOpen(true); return;
+    }
     if (pickerPurpose === "template") {
       const template = activeTemplate;
       if (!template) return;
@@ -144,8 +155,18 @@ function CutStudioHome() {
   ];
   const startFromTemplate = (template: CutStudioTemplate) => {
     setActiveTemplate(template);
-    setPickerPurpose("template");
-    setPickerType(template.media === "photo" ? "photo" : "video");
+    setTemplateFiles(Array.from({ length: template.maxItems }, () => null));
+    setTemplateComposerOpen(true);
+    setPickerOpen(false);
+    setPickerPurpose("editor");
+    setTab("edit");
+  };
+  const pickTemplateSlot = (slotIndex: number) => {
+    if (!activeTemplate) return;
+    setActiveSlotIndex(slotIndex);
+    setPickerPurpose("template-slot");
+    setPickerSource("Recent");
+    setPickerType(activeTemplate.media === "photo" ? "photo" : "video");
     setPickerSelected([]);
     setPickerOpen(true);
   };
@@ -160,7 +181,7 @@ function CutStudioHome() {
   };
   return (
     <>
-      <main data-testid="nexora-cutstudio-home" className="relative mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:border-x sm:border-white/10">
+      <main data-testid="nexora-cutstudio-home" className="relative mx-auto flex h-[100dvh] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:border-x sm:border-white/10">
         <header className="z-30 flex h-10 shrink-0 items-center justify-between border-b border-white/10 bg-[#10121b]/95 px-3 backdrop-blur-xl">
           <div className="flex min-w-0 items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg border border-cyan-200/20 bg-cyan-200/10 text-cyan-200"><Film size={15}/></span><div className="leading-tight"><b className="block text-[11px] font-black tracking-wide">NEXORA MOTION STUDIO</b><span className="block text-[8px] tracking-[.16em] text-slate-500">CREATE WITHOUT LIMITS</span></div></div>
           <button type="button" onClick={() => setTab("templates")} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[.05] text-slate-300" aria-label="Search templates"><Search size={16}/></button>
@@ -206,14 +227,14 @@ function CutStudioHome() {
             {["Creator events","Purchased assets","Likes & favorites","View history","Help center","Studio preferences"].map((name) => <button key={name} type="button" onClick={() => toast.info(name + " will open from your NEXORA account.")} className="flex w-full items-center justify-between border-b border-white/[.07] py-4 text-left text-xs font-semibold text-slate-200"><span>{name}</span><ChevronRight size={15} className="text-slate-500"/></button>)}
           </section>}
         </div>
-        <nav aria-label="Motion Studio sections" className="fixed inset-x-0 bottom-16 z-50 mx-auto grid h-[54px] w-full max-w-6xl grid-cols-5 border-t border-white/10 bg-[#0e1018]/[.98] px-1 shadow-[0_-10px_24px_rgba(0,0,0,.3)] backdrop-blur-xl">
+        <nav aria-label="Motion Studio sections" className="fixed inset-x-0 bottom-0 z-50 mx-auto grid h-[54px] w-full max-w-6xl grid-cols-5 border-t border-white/10 bg-[#0e1018]/[.98] px-1 shadow-[0_-10px_24px_rgba(0,0,0,.3)] backdrop-blur-xl">
           {navItems.map(({id,label,Icon}) => <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={"flex flex-col items-center justify-center gap-0.5 text-[8px] font-bold " + (tab === id ? "text-cyan-200" : "text-slate-500")}><Icon size={18}/>{label}</button>)}
         </nav>
       </main>
-      {pickerOpen && <div className="fixed inset-0 z-[90] flex flex-col bg-[#0b0b10] text-white" role="dialog" aria-modal="true" aria-label="Choose media to edit">
+      {pickerOpen && <div className="fixed inset-0 z-[110] flex flex-col bg-[#0b0b10] text-white" role="dialog" aria-modal="true" aria-label="Choose media to edit">
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3">
           <button type="button" onClick={() => setPickerOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10" aria-label="Close media picker"><X size={19}/></button>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden"><span className="truncate text-[9px] font-semibold text-cyan-200">{pickerPurpose === "template" && activeTemplate ? "Choose " + (activeTemplate.minItems === activeTemplate.maxItems ? activeTemplate.minItems : activeTemplate.minItems + "–" + activeTemplate.maxItems) + " " + (activeTemplate.media === "photo" ? "photos" : activeTemplate.media === "video" ? "videos" : "media items") + " for " + activeTemplate.title : "Choose media for your edit"}</span><div className="flex min-w-0 gap-4 overflow-x-auto [scrollbar-width:none]">
+          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden"><span className="truncate text-[9px] font-semibold text-cyan-200">{pickerPurpose === "template-slot" && activeTemplate ? "Choose media for Slot " + (activeSlotIndex + 1) + " · " + activeTemplate.title : pickerPurpose === "template" && activeTemplate ? "Choose " + (activeTemplate.minItems === activeTemplate.maxItems ? activeTemplate.minItems : activeTemplate.minItems + "–" + activeTemplate.maxItems) + " " + (activeTemplate.media === "photo" ? "photos" : activeTemplate.media === "video" ? "videos" : "media items") + " for " + activeTemplate.title : "Choose media for your edit"}</span><div className="flex min-w-0 gap-4 overflow-x-auto [scrollbar-width:none]">
             {["Recent","Generated","Spaces","Stock"].map((source) => <button key={source} type="button" onClick={() => setPickerSource(source)} className={"shrink-0 text-sm font-bold " + (pickerSource === source ? "text-white" : "text-slate-500")}>{source}{source === "Recent" || source === "Spaces" ? " ⌄" : ""}</button>)}
             </div>
           </div>
@@ -242,7 +263,7 @@ function CutStudioHome() {
           <button type="button" disabled={!pickerSelected.length} onClick={confirmPicker} className="shrink-0 rounded-lg bg-cyan-300 px-5 py-2.5 text-xs font-black text-black disabled:opacity-40">Add ({pickerSelected.length})</button>
         </div>
       </div>}
-      {templateComposerOpen && activeTemplate && <CutStudioTemplateComposer template={activeTemplate} files={templateFiles} onExit={() => setTemplateComposerOpen(false)} />}
+      {templateComposerOpen && activeTemplate && <CutStudioTemplateComposer template={activeTemplate} files={templateFiles} onPickSlot={pickTemplateSlot} onExit={() => setTemplateComposerOpen(false)} />}
       {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed} initialEffect={launchEffect}/></div>}
     </>
   );
