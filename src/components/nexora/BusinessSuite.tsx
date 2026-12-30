@@ -1,4 +1,4 @@
-import { BadgeCheck, BarChart3, Boxes, BriefcaseBusiness, ChevronRight, CircleDollarSign, Gift, Megaphone, Package, ShoppingBag, Sparkles, Store, Wallet } from "lucide-react";
+import { BadgeCheck, BarChart3, BriefcaseBusiness, ChevronRight, CircleDollarSign, Gift, Megaphone, Package, ShoppingBag, Sparkles, Store, Wallet } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { MerchantOnboarding } from "@/components/nexora/MerchantOnboarding";
 import { BrandMarketplace } from "@/components/nexora/BrandMarketplace";
