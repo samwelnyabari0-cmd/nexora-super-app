@@ -46,6 +46,40 @@ type FinanceData = {
   transactions: WalletTransaction[];
 };
 
+type CreatorEconomicsRow = {
+  id: string;
+  gross_amount_kes: number;
+  platform_fee_percent: number;
+  platform_fee_kes: number;
+  paystack_fee_kes: number | null;
+  paystack_fee_status: "pending" | "recorded";
+  payment_channel: string | null;
+  creator_amount_kes: number;
+  nexora_net_profit_kes: number | null;
+  created_at: string;
+};
+
+type MerchantEconomicsRow = {
+  id: string;
+  order_reference: string;
+  total_amount: number;
+  platform_fee_percent: number | null;
+  nexora_commission: number;
+  paystack_fee_kes: number | null;
+  paystack_fee_status: "pending" | "recorded";
+  payment_channel: string | null;
+  merchant_earnings: number;
+  nexora_net_profit_kes: number | null;
+  payment_status: string;
+  created_at: string;
+};
+
+type PaymentEconomics = {
+  summary: Record<string, number>;
+  creator_transactions: CreatorEconomicsRow[];
+  merchant_transactions: MerchantEconomicsRow[];
+};
+
 const money = (amount: number | string, currency: string) =>
   new Intl.NumberFormat("en-KE", {
     style: "currency",
@@ -56,6 +90,7 @@ const money = (amount: number | string, currency: string) =>
 function AdminFinancePage() {
   const { user, ready } = useSession();
   const [data, setData] = useState<FinanceData | null>(null);
+  const [economics, setEconomics] = useState<PaymentEconomics | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [denied, setDenied] = useState(false);
@@ -69,19 +104,24 @@ function AdminFinancePage() {
     if (silent) setRefreshing(true);
     else setLoading(true);
 
-    const { data: result, error } = await (supabase as any).rpc("admin_get_wallet_finance", {
-      p_limit: 50,
-      p_offset: 0,
-    });
+    const [walletResult, economicsResult] = await Promise.all([
+      (supabase as any).rpc("admin_get_wallet_finance", { p_limit: 50, p_offset: 0 }),
+      (supabase as any).rpc("admin_get_payment_economics", { p_limit: 50 }),
+    ]);
 
-    if (error) {
-      const isDenied = /administrator access required|permission denied|not authorized/i.test(error.message);
+    if (walletResult.error) {
+      const isDenied = /administrator access required|permission denied|not authorized/i.test(walletResult.error.message);
       setDenied(isDenied);
       if (!isDenied) toast.error("Could not load finance data.");
       setData(null);
+      setEconomics(null);
     } else {
       setDenied(false);
-      setData(result as unknown as FinanceData);
+      setData(walletResult.data as unknown as FinanceData);
+      setEconomics(economicsResult.error ? null : economicsResult.data as unknown as PaymentEconomics);
+      if (economicsResult.error) {
+        console.error("[Admin Finance] Payment economics unavailable", economicsResult.error);
+      }
     }
     setLoading(false);
     setRefreshing(false);
@@ -158,6 +198,84 @@ function AdminFinancePage() {
           </Panel>
         )}
       </div>
+
+      {economics && (
+        <>
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-semibold">Payment economics</h2>
+              <p className="text-xs text-muted-foreground">
+                Actual Nexora fees less recorded Paystack collection costs. Pending fees are not treated as zero profit.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {[
+                ["Creator commission revenue", economics.summary.creator_platform_revenue_kes],
+                ["Creator Paystack costs", economics.summary.creator_paystack_fees_recorded_kes],
+                ["Creator net before payout costs", economics.summary.creator_profit_before_payout_costs_kes],
+                ["Merchant fee revenue", economics.summary.merchant_platform_revenue_kes],
+                ["Merchant Paystack costs", economics.summary.merchant_paystack_fees_recorded_kes],
+                ["Merchant net before refunds / payout costs", economics.summary.merchant_profit_before_refunds_and_payout_costs_kes],
+              ].map(([label, value]) => (
+                <Panel key={String(label)} className="space-y-1">
+                  <p className="text-xs text-muted-foreground">{label}</p>
+                  <p className="text-xl font-bold tabular-nums">{money(Number(value ?? 0), "KES")}</p>
+                </Panel>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Fee reconciliation pending: {economics.summary.creator_fee_pending_count ?? 0} creator transactions · {economics.summary.merchant_fee_pending_count ?? 0} merchant orders.
+              Net figures exclude creator withdrawal charges, refunds, chargebacks, taxes and operating expenses.
+            </p>
+          </section>
+
+          <Panel className="space-y-3">
+            <div>
+              <h3 className="font-semibold">Creator transaction breakdown</h3>
+              <p className="text-xs text-muted-foreground">Gross payment · Nexora commission · Paystack fee · creator payout · Nexora net</p>
+            </div>
+            {economics.creator_transactions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No creator monetization payments recorded.</p>
+            ) : (
+              <div className="space-y-2">
+                {economics.creator_transactions.map((tx) => (
+                  <div key={tx.id} className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-xs sm:grid-cols-5">
+                    <div><p className="text-muted-foreground">Gross</p><p className="font-semibold">{money(tx.gross_amount_kes, "KES")}</p></div>
+                    <div><p className="text-muted-foreground">Nexora ({tx.platform_fee_percent}%)</p><p className="font-semibold">{money(tx.platform_fee_kes, "KES")}</p></div>
+                    <div><p className="text-muted-foreground">Paystack</p><p className="font-semibold">{tx.paystack_fee_status === "recorded" ? money(tx.paystack_fee_kes ?? 0, "KES") : "Pending"}</p></div>
+                    <div><p className="text-muted-foreground">Creator payout</p><p className="font-semibold">{money(tx.creator_amount_kes, "KES")}</p></div>
+                    <div><p className="text-muted-foreground">Nexora net</p><p className="font-semibold">{tx.nexora_net_profit_kes === null ? "Pending" : money(tx.nexora_net_profit_kes, "KES")}</p></div>
+                    <p className="col-span-2 text-muted-foreground sm:col-span-5">{tx.payment_channel ?? "Channel pending"} · {new Date(tx.created_at).toLocaleString()}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+
+          <Panel className="space-y-3">
+            <div>
+              <h3 className="font-semibold">Merchant storefront breakdown</h3>
+              <p className="text-xs text-muted-foreground">Gross order · Nexora merchant fee · Paystack fee · merchant payout · Nexora net</p>
+            </div>
+            {economics.merchant_transactions.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No paid merchant orders recorded.</p>
+            ) : (
+              <div className="space-y-2">
+                {economics.merchant_transactions.map((tx) => (
+                  <div key={tx.id} className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-xs sm:grid-cols-5">
+                    <div><p className="text-muted-foreground">Gross</p><p className="font-semibold">{money(tx.total_amount, "KES")}</p></div>
+                    <div><p className="text-muted-foreground">Nexora ({tx.platform_fee_percent ?? 0}%)</p><p className="font-semibold">{money(tx.nexora_commission, "KES")}</p></div>
+                    <div><p className="text-muted-foreground">Paystack</p><p className="font-semibold">{tx.paystack_fee_status === "recorded" ? money(tx.paystack_fee_kes ?? 0, "KES") : "Pending"}</p></div>
+                    <div><p className="text-muted-foreground">Merchant payout</p><p className="font-semibold">{money(tx.merchant_earnings, "KES")}</p></div>
+                    <div><p className="text-muted-foreground">Nexora net</p><p className="font-semibold">{tx.nexora_net_profit_kes === null ? "Pending" : money(tx.nexora_net_profit_kes, "KES")}</p></div>
+                    <p className="col-span-2 text-muted-foreground sm:col-span-5">{tx.order_reference} · {tx.payment_channel ?? "Channel pending"} · {new Date(tx.created_at).toLocaleString()}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Panel>
+        </>
+      )}
 
       <Panel className="space-y-4">
         <div className="flex items-center gap-2">
