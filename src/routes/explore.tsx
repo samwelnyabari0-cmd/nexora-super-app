@@ -19,6 +19,7 @@ import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
 import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
+import { MerchantStorefront } from "@/components/nexora/MerchantStorefront";
 
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -38,7 +39,7 @@ export const Route = createFileRoute("/explore")({
   component: Explore,
 });
 
-const categories = ["All", "Reels", "Videos", "Entertainment", "Comedy", "Education", "News", "Creators", "Posts", "Collabs", "Places"] as const;
+const categories = ["All", "Reels", "Videos", "Entertainment", "Comedy", "Education", "News", "Creators", "Posts", "Collabs", "Places", "Shop"] as const;
 const gradients = [
   "linear-gradient(145deg,#312e81,#7c3aed 52%,#c026d3)",
   "linear-gradient(145deg,#064e3b,#0f766e 52%,#06b6d4)",
@@ -136,7 +137,7 @@ export function Explore() {
   const locations = useMemo(() => places.filter((p) => (p.name + " " + p.category).toLowerCase().includes(query)), [query]);
   const show = (type: string) => tab === "All" || tab === type;
   const strictMediaTab = ["Reels", "Videos", "Collabs"].includes(tab);
-  const count = (show("Posts") ? matchedPosts.length : 0) + (show("Creators") ? people.length : 0) + (show("Places") ? locations.length : 0) + (show("News") ? 1 : 0) + (show("Comedy") ? 1 : 0) + (strictMediaTab ? 1 : 0) + (show("Education") ? 1 : 0);
+  const count = (show("Posts") ? matchedPosts.length : 0) + (show("Creators") ? people.length : 0) + (show("Places") ? locations.length : 0) + (show("News") ? 1 : 0) + (show("Comedy") ? 1 : 0) + (strictMediaTab ? 1 : 0) + (show("Education") ? 1 : 0) + (show("Shop") ? 1 : 0);
 
   const categoryButtons = (desktop = false) => categories.map((category) => {
     const active = tab === category;
@@ -173,6 +174,7 @@ export function Explore() {
             </div>
 
             <div className="space-y-5" aria-live="polite">
+              {tab === "Shop" && <MerchantStorefront search={q} />}
               {!query && tab === "All" && <section className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-[15px] font-extrabold"><Sparkles className="h-4 w-4 text-violet-300" />Recommended for you</h2><span className="text-[9px] text-slate-500 sm:text-[10px]">Picked from Nexora</span></div>
                 {recommendedPosts.length ? <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{recommendedPosts.slice(0, 6).map((post, index) => {
