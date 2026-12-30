@@ -109,11 +109,20 @@ function CutStudioHome() {
       setPickerPurpose("editor");
       return;
     }
-    const first = chosen[0];
-    setEditorSeed(first.file);
+    if (chosen.length > 1) {
+      const first = chosen[0];
+      const media = chosen.some((item) => item.file.type.startsWith("video/")) ? "video" : "photo";
+      const multiTemplate: CutStudioTemplate = { id: "multi-media-sequence", title: "Multi-media Sequence", category: "Join Videos", description: "Your selected clips arranged into one continuous NEXORA story.", media, minItems: chosen.length, maxItems: chosen.length, clipSeconds: 2, transition: "soft", outro: "ONE STORY", gradient: "from-cyan-950 via-indigo-950 to-fuchsia-600", tag: chosen.length + " ASSETS" };
+      setActiveTemplate(multiTemplate);
+      setTemplateFiles(chosen.map((item) => item.file));
+      setPickerOpen(false);
+      setTemplateComposerOpen(true);
+      toast.success(chosen.length + " media items added to the sequence.");
+      return;
+    }
+    setEditorSeed(chosen[0].file);
     setPickerOpen(false);
     setEditorOpen(true);
-    if (chosen.length > 1) toast.info("The single-clip editor opens the first selected file. Use a multi-media template to join clips and photos.");
   };
   useEffect(() => () => pickerUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const [showAllTools, setShowAllTools] = useState(false);
@@ -315,6 +324,11 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
             ctx.fillStyle = "rgba(0,229,255,.2)";
             ctx.fillRect(0, (t * 240) % h, w, 24);
           }
+          if (effect === "flash") {
+            const pulse = Math.pow(Math.max(0, Math.sin(t * 9)), 5);
+            ctx.fillStyle = "rgba(255,255,255," + (pulse * .42) + ")";
+            ctx.fillRect(0, 0, w, h);
+          }
           ctx.restore();
           if(advancedAdjust.fade>0){ctx.fillStyle="rgba(245,235,220,"+(advancedAdjust.fade/500)+")";ctx.fillRect(0,0,w,h);}
           if(advancedAdjust.vignette>0){const g=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*.18,w/2,h/2,Math.max(w,h)*.72);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,"+(advancedAdjust.vignette/240)+")");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
@@ -479,7 +493,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
         if (exportStalled) { toast.error("Export stopped because the source video stalled. Your original file is unchanged."); return; }
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-export.webm";
+        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-motion-studio") + "-export.webm";
         anchor.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 30000);
         toast.success("Export file prepared");
@@ -578,7 +592,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }:
           {activeTool === "trim" && <><label className="flex items-center gap-2 text-[10px] text-slate-400">Start <input type="range" min={0} max={Math.max(0, trimEnd-.2)} step={.1} value={trimStart} onChange={(e) => { const value = Number(e.target.value); setTrimStart(value); if (videoRef.current) videoRef.current.currentTime = value; }} className="min-w-0 flex-1 accent-cyan-300"/><span className="w-10 text-right">{trimStart.toFixed(1)}s</span></label><label className="flex items-center gap-2 text-[10px] text-slate-400">End <input type="range" min={Math.min(duration, trimStart+.2)} max={duration} step={.1} value={trimEnd} onChange={(e) => setTrimEnd(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/><span className="w-10 text-right">{trimEnd.toFixed(1)}s</span></label></>}
           {activeTool === "speed" && <div className="flex gap-2 overflow-x-auto">{[.25,.5,1,1.5,2,3].map((value) => <button key={value} type="button" onClick={() => { setSpeed(value); if (videoRef.current) videoRef.current.playbackRate = value; }} className={pill + (speed === value ? " " + activePill : "")}>{value}×</button>)}</div>}
           {activeTool === "captions" && <div className="space-y-2"><input aria-label="Caption text" value={caption} onChange={(e) => setCaption(e.target.value)} placeholder="Type your caption…" className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs outline-none focus:border-cyan-300/50"/><div className="flex gap-2 overflow-x-auto">{(["pop","box","clean"] as const).map((style) => <button key={style} type="button" onClick={() => setCaptionStyle(style)} className={pill + (captionStyle === style ? " " + activePill : "")}>{style === "pop" ? "Pop yellow" : style === "box" ? "Cyan box" : "Clean white"}</button>)}</div><label className="flex items-center gap-2 text-[10px] text-slate-400">From <input type="range" min={0} max={Math.max(0,duration)} value={captionStart} onChange={(e) => setCaptionStart(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/>{captionStart.toFixed(1)}s</label><label className="flex items-center gap-2 text-[10px] text-slate-400">To <input type="range" min={Math.min(duration,captionStart)} max={duration} value={captionEnd} onChange={(e) => setCaptionEnd(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/>{captionEnd.toFixed(1)}s</label></div>}
-          {activeTool === "effects" && <div className="flex gap-2 overflow-x-auto">{(["none","zoom","glitch","shake","blur"] as const).map((value) => <button key={value} type="button" onClick={() => setEffect(value)} className={pill + (effect === value ? " " + activePill : "")}>{value === "none" ? "None" : value === "zoom" ? "Pulse zoom" : value[0].toUpperCase()+value.slice(1)}</button>)}</div>}
+          {activeTool === "effects" && <div className="flex gap-2 overflow-x-auto">{(["none","zoom","glitch","shake","blur","flash"] as const).map((value) => <button key={value} type="button" onClick={() => setEffect(value)} className={pill + (effect === value ? " " + activePill : "")}>{value === "none" ? "None" : value === "zoom" ? "Pulse zoom" : value === "flash" ? "Flash Beat" : value[0].toUpperCase()+value.slice(1)}</button>)}</div>}
           {activeTool === "filters" && <div className="flex gap-2 overflow-x-auto">{(Object.keys(FILTERS) as Filter[]).map((value) => <button key={value} type="button" onClick={() => setFilter(value)} className={pill + (filter === value ? " " + activePill : "")}>{value.toUpperCase()}</button>)}</div>}
           {activeTool === "ratio" && <div className="flex gap-2 overflow-x-auto">{(["9:16","1:1","16:9"] as const).map((value) => <button key={value} type="button" onClick={() => { setRatio(value); updateCanvasRatio(value); }} className={pill + (ratio === value ? " " + activePill : "")}>{value}</button>)}</div>}
         </div>
