@@ -274,3 +274,19 @@ The earlier R2 deletion blocker is now superseded by the currently deployed Edge
 - [ ] Document and verify the user-facing retention/deletion SLA, including legal holds and any applicable record-retention exceptions.
 
 No production schema, storage policy, provider configuration, Marketplace feature flag, or user account was changed during this audit.
+
+
+## Task 1 audit correction — Admin brand approvals (2026-12-30)
+
+A fresh read of the current `nexora-admin/main` source supersedes two older findings in the 2026-12-08 audit notes above:
+
+- `GET /api/admin/marketplace-brand-approvals` now uses server-side pagination, defaults to 25 records, caps page size at 50, and supports separate exception and approved views. The old observation that this queue loaded up to 500 profiles is historical and is no longer the current implementation.
+- `POST /api/admin/marketplace-brand-approvals` now appends a `platform_admin_audit_logs` event with actor, action, category, target, previous status, new status, and request ID. The earlier statement that the handler did not write a platform audit event is historical and is no longer current.
+
+### Remaining audit-integrity concern
+
+The current handler first upserts the approval row and then inserts the platform audit event as a separate request. If the audit insert fails, the business decision has already been saved and the API returns an error explaining that the audit event failed. This is visible to the operator but is not atomic. Before paid Marketplace activation, move the state transition and audit append into one database transaction (for example, a narrowly scoped audited RPC), with an idempotency/request key and regression tests. Do not add a new production migration until the existing migration-ledger timestamp drift is reconciled against the exact applied SQL.
+
+The current Super Admin role gate and page-level pagination are present. The UI confirmation prompt is being replaced with an Aurora Glass confirmation dialog in the separate Nexora Admin repository.
+
+No production data or schema was changed for this correction.
