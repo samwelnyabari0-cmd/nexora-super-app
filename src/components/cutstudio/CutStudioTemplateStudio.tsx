@@ -162,9 +162,11 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
     ctx.restore();
   };
   useEffect(()=>{
-    if(!allReady||busy)return;
+    if(!files[selectedIndex]||busy)return;
     const source=sourcesRef.current[selectedIndex];if(!source)return;
-    const edit=sceneEdits[selectedIndex]??freshSceneEdit();
+    if(source instanceof HTMLVideoElement&&source.readyState<2)return;
+    if(source instanceof HTMLImageElement&&!source.complete)return;
+    const edit=sceneEdits[selectedIndex]??freshSceneEdit(template.transition);
     if(source instanceof HTMLVideoElement){
       source.pause();
       const target=Math.max(0,edit.trimStart);
@@ -176,7 +178,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
       }
     }
     cover(source,1,selectedIndex);
-  },[allReady,busy,selectedIndex,sceneEdits,ratio]);
+  },[files,ready,busy,selectedIndex,sceneEdits,ratio,template.transition]);
 
   const skullFrame=(p:number)=>{
     const c=canvasRef.current,ctx=c?.getContext("2d");if(!c||!ctx)return;
@@ -278,7 +280,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{filledCount}/{files.length} slots filled · {template.clipSeconds}s per slot · {template.transition} transition</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">MOTION STUDIO</span></header>
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
-      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}{files[selectedIndex]&&!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/65 text-center text-xs text-slate-300">Preparing media {ready}/{filledCount}…</div>}</div>
+      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}</div>
       <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p><label className="mt-2 flex items-center gap-2 text-[9px] text-slate-400">Scene scrubber <input aria-label="Scene scrubber" type="range" min={0} max={Math.max(0,files.length-1)} step={1} value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/></label></div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
         <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
