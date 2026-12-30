@@ -290,3 +290,33 @@ The current handler first upserts the approval row and then inserts the platform
 The current Super Admin role gate and page-level pagination are present. The UI confirmation prompt is being replaced with an Aurora Glass confirmation dialog in the separate Nexora Admin repository.
 
 No production data or schema was changed for this correction.
+
+
+## Task 2 readiness snapshot — paid creator campaign escrow (2026-12-30)
+
+A read-only inventory of the live production schema confirms that the Marketplace switch remains OFF (`nexora_feature_flags.creator_marketplace_enabled = false`). No rows or customer financial records were read.
+
+### What exists
+
+- Stage 2 `creator_marketplace_campaigns`, `creator_marketplace_applications`, and `creator_marketplace_invitations` tables are present.
+- A legacy `campaign_deliverables` table exists with campaign/creator references, agreed amount, Nexora fee, creator payout, post reference, and a simple submission status.
+- Generic creator payout infrastructure exists: `creator_payouts`, `creator_payout_jobs`, and `creator_payout_provider_events`. The payout job model has retry/locking/idempotency fields and provider conversation references.
+- The payout tables have owner-read RLS policies. The deliverables table has RLS enabled but the current policy inventory returned no policies for it; do not assume authenticated access is intended.
+
+### What is not yet verified as implemented for Marketplace
+
+- No dedicated Creator Marketplace escrow/held-funds ledger table was found in the live schema inventory.
+- No dedicated marketplace deliverable review/approval, revision cycle, dispute, refund, or escrow-release RPC was found in the public function inventory.
+- The generic payout queue is not proof of escrow funding or campaign settlement. Do not attach it to a marketplace deliverable until the funding source, hold accounting, release rules, dispute handling, idempotency and audit trail are defined.
+- `campaign_deliverables` is a legacy-shaped table with nullable campaign/creator/post references and only a basic submission status. Its existence alone is not a production-ready paid-campaign workflow.
+
+### Safe next implementation order
+
+1. Reconcile the production migration ledger timestamps against the exact SQL already applied. This is a hard prerequisite for new Stage 3 DDL.
+2. Design an append-only double-entry campaign-funds ledger and transactional state machine for funded, submitted, revision-requested, approved, disputed, refunded, released and settled states. Keep the marketplace funds ledger separate from Sponsored Pins.
+3. Add server-only funding confirmation from a verified payment callback; use idempotency keys and immutable provider references. Do not trigger real transfers in development or preview.
+4. Add brand deliverable review, revision limits/deadlines, creator response, dispute escalation and admin case resolution with atomic audit events.
+5. Connect approved releases to the existing payout queue only after destination verification, funds reconciliation, fee calculation and duplicate-settlement protections are proven.
+6. Keep Marketplace disabled until isolated end-to-end tests, security review, provider readiness and legal/operational review pass.
+
+No DDL, RLS changes, provider calls, payment operations, payouts, feature-flag changes, or production data writes were performed during this readiness check.
