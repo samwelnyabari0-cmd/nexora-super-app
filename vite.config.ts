@@ -12,6 +12,7 @@ const env = { ...process.env, ...loadEnv("development", process.cwd(), "") };
 export default defineConfig({
   vite: {
     define: {
+      "import.meta.env.VITE_VERCEL_ENV": JSON.stringify(env.VERCEL_ENV ?? "development"),
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL ?? ""),
       "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? env.SUPABASE_PUBLISHABLE_KEY ?? ""),
       "import.meta.env.VITE_GOOGLE_MAPS_API_KEY": JSON.stringify(env.GOOGLE_MAPS_API_KEY ?? ""),
