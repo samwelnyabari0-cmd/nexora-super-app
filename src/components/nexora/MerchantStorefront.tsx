@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Package, Store, Tag, X, Minus, Plus, ShoppingBag, LoaderCircle } from "lucide-react";
+import { Package, Store, Tag, X, Minus, Plus, ShoppingBag, LoaderCircle, Trash2, ShoppingCart } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { createStoreOrder, initializeStoreCheckout } from "@/lib/paystack.functions";
 import { CustomerOrderHistory } from "@/components/nexora/CustomerOrderHistory";
@@ -10,7 +10,7 @@ type Listing = {
   inventory_quantity: number; image_url: string | null; image_path: string | null; variants: string[];
 };
 const imageFor = (item: Listing) => item.image_url || (item.image_path ? supabase.storage.from("merchant-products").getPublicUrl(item.image_path).data.publicUrl : null);
-const kes = (amount: number) => "KES " + Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kes = (amount: number) => "KES " + Number(amount).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });\ntype CartLine = { item: Listing; quantity: number; variant: string };
 
 export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [items, setItems] = useState<Listing[]>([]);
@@ -21,7 +21,7 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
   const [quantity, setQuantity] = useState(1);
   const [variant, setVariant] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
-  const [checkoutError, setCheckoutError] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");\n  const [cart, setCart] = useState<CartLine[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -51,18 +51,39 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
     setVariant(item.variants?.length === 1 ? item.variants[0] : "");
     setCheckoutError("");
   };
-  const startCheckout = async () => {
+  const addToCart = () => {
     if (!selected || checkoutBusy) return;
+    if (cart.length && cart[0].item.business_id !== selected.business_id) {
+      setCheckoutError("Checkout is per merchant. Finish or clear your current merchant cart before adding from another store.");
+      return;
+    }
+    const existing = cart.find((line) => line.item.id === selected.id && line.variant === variant);
+    const nextQuantity = (existing?.quantity ?? 0) + quantity;
+    if (selected.product_type === "physical" && nextQuantity > selected.inventory_quantity) {
+      setCheckoutError("Your cart quantity exceeds the available stock.");
+      return;
+    }
+    setCart((current) => existing
+      ? current.map((line) => line.item.id === selected.id && line.variant === variant ? { ...line, quantity: nextQuantity } : line)
+      : [...current, { item: selected, quantity, variant }]);
+    setCheckoutError("");
+    setSelected(null);
+  };
+  const cartTotal = cart.reduce((sum, line) => sum + Number(line.item.price_kes) * line.quantity, 0);
+  const cartCount = cart.reduce((sum, line) => sum + line.quantity, 0);
+  const startCheckout = async () => {
+    if (!cart.length || checkoutBusy) return;
     setCheckoutBusy(true);
     setCheckoutError("");
     try {
+      const businessId = cart[0].item.business_id;
       const created = await createStoreOrder({ data: {
-        businessId: selected.business_id,
-        items: [{ productId: selected.id, quantity, variant: variant || undefined }],
+        businessId,
+        items: cart.map((line) => ({ productId: line.item.id, quantity: line.quantity, variant: line.variant || undefined })),
       } });
       if (!created.success) throw new Error(created.error || "Could not create order.");
       const checkout = await initializeStoreCheckout({ data: {
-        businessId: selected.business_id,
+        businessId,
         orderReference: created.orderReference,
         amount: created.totalAmountKes,
         kind: "store_order",
@@ -75,8 +96,19 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
     }
   };
 
-  return <section className="space-y-3" aria-label="NEXORA merchant storefront">
+    return <section className="space-y-3" aria-label="NEXORA merchant storefront">
     <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="flex items-center gap-2 text-sm font-bold"><Store className="h-4 w-4 text-cyan-300"/>NEXORA Marketplace</p><p className="text-[10px] text-slate-400">Published products and services from merchants.</p></div><span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[9px] text-emerald-200">{visible.length} listings</span></div>
+    {cart.length > 0 && <div className="rounded-xl border border-cyan-300/20 bg-cyan-300/[0.04] p-3">
+      <div className="mb-2 flex items-center justify-between gap-2"><div className="flex items-center gap-2"><ShoppingCart className="h-4 w-4 text-cyan-200"/><div><p className="text-xs font-semibold text-white">Your cart · {cartCount} items</p><p className="text-[9px] text-slate-400">One merchant per secure checkout</p></div></div><button type="button" disabled={checkoutBusy} onClick={() => setCart([])} className="text-[10px] text-slate-400 underline">Clear cart</button></div>
+      <div className="space-y-2">{cart.map((line) => <div key={line.item.id + ":" + line.variant} className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+        <div className="min-w-0"><p className="truncate text-[11px] font-medium text-white">{line.item.name}</p><p className="text-[9px] text-slate-400">{line.quantity} × {kes(line.item.price_kes)}{line.variant ? " · " + line.variant : ""}</p></div>
+        <div className="flex shrink-0 items-center gap-2"><strong className="text-[11px] text-cyan-100">{kes(Number(line.item.price_kes)*line.quantity)}</strong><button type="button" disabled={checkoutBusy} aria-label={"Remove " + line.item.name} onClick={() => setCart((current) => current.filter((entry) => !(entry.item.id === line.item.id && entry.variant === line.variant)))} className="rounded-md p-1.5 text-slate-400 hover:bg-rose-300/10 hover:text-rose-200"><Trash2 className="h-3.5 w-3.5"/></button></div>
+      </div>)}</div>
+      <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2"><span className="text-[10px] text-slate-400">Cart subtotal</span><strong className="text-sm text-cyan-100">{kes(cartTotal)}</strong></div>
+      {checkoutError && <p role="alert" className="mt-2 rounded-lg border border-rose-300/20 bg-rose-300/10 p-2 text-xs text-rose-100">{checkoutError}</p>}
+      <button type="button" disabled={checkoutBusy} onClick={startCheckout} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 px-4 py-3 text-xs font-bold text-white disabled:opacity-50">{checkoutBusy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<ShoppingBag className="h-4 w-4"/>}{checkoutBusy?"Preparing secure checkout…":"Checkout securely · "+kes(cartTotal)}</button>
+      <p className="mt-1 text-center text-[9px] text-slate-500">Final prices, merchant fees and stock are validated by Nexora before payment.</p>
+    </div>}
     <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">{categories.map((value) => <button key={value} type="button" onClick={() => setCategory(value)} aria-pressed={category===value} className={"shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-semibold "+(category===value?"border-cyan-300/50 bg-cyan-300/10 text-cyan-100":"border-white/10 bg-white/[0.03] text-slate-400")}>{value}</button>)}</div>
     {loading ? <p className="py-10 text-center text-xs text-slate-400">Loading live listings…</p> : visible.length === 0 ? <div className="rounded-xl border border-dashed border-white/10 p-8 text-center"><Package className="mx-auto h-7 w-7 text-slate-500"/><p className="mt-2 text-sm font-semibold">No published listings yet</p><p className="mt-1 text-xs text-slate-400">Verified merchants’ active products will appear here.</p></div> :
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{visible.map((item) => { const image=imageFor(item); return <button key={item.id} type="button" onClick={() => openProduct(item)} className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.035] text-left transition hover:border-cyan-300/30">
@@ -93,8 +125,9 @@ export function MerchantStorefront({ search = "" }: { search?: string }) {
       <div className="mt-3 flex items-center justify-between"><span className="text-xs text-slate-300">Quantity</span><div className="flex items-center gap-3"><button type="button" disabled={quantity <= 1 || checkoutBusy} onClick={() => setQuantity((v) => Math.max(1,v-1))} className="rounded-lg border border-white/15 p-2"><Minus className="h-3 w-3"/></button><span className="min-w-5 text-center text-sm font-semibold">{quantity}</span><button type="button" disabled={checkoutBusy || (selected.product_type==="physical" && quantity >= selected.inventory_quantity)} onClick={() => setQuantity((v) => v+1)} className="rounded-lg border border-white/15 p-2"><Plus className="h-3 w-3"/></button></div></div>
       <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-3"><span className="text-xs text-slate-400">Order subtotal</span><strong className="text-sm text-cyan-100">{kes(Number(selected.price_kes)*quantity)}</strong></div>
       {checkoutError && <p role="alert" className="mt-3 rounded-lg border border-rose-300/20 bg-rose-300/10 p-2 text-xs text-rose-100">{checkoutError}</p>}
-      <button type="button" disabled={checkoutBusy || (selected.product_type==="physical" && selected.inventory_quantity < quantity) || (selected.variants?.length>0 && !variant)} onClick={startCheckout} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{checkoutBusy?<LoaderCircle className="h-4 w-4 animate-spin"/>:<ShoppingBag className="h-4 w-4"/>}{checkoutBusy?"Preparing secure checkout…":"Continue to secure checkout"}</button>
-      <p className="mt-2 text-center text-[9px] text-slate-500">Stock is reserved for 20 minutes. Payment is verified by Paystack before the order is marked paid.</p>
+      {cart.length > 0 && cart[0].item.business_id !== selected.business_id && <p className="mt-2 rounded-lg border border-amber-300/20 bg-amber-300/10 p-2 text-[10px] text-amber-100">Your cart contains items from another merchant. Complete or clear that cart before adding here.</p>}
+      <button type="button" disabled={checkoutBusy || (selected.product_type==="physical" && selected.inventory_quantity < quantity) || (selected.variants?.length>0 && !variant)} onClick={addToCart} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violet-500 to-cyan-500 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"><ShoppingCart className="h-4 w-4"/>Add to cart</button>
+      <p className="mt-2 text-center text-[9px] text-slate-500">Add several products from this merchant, then pay once. Stock is reserved for 20 minutes at checkout.</p>
     </div></div>}
     <CustomerOrderHistory />
   </section>;
