@@ -22,12 +22,12 @@ VALUES
 ON CONFLICT (id) DO UPDATE SET account_type = EXCLUDED.account_type;
 
 INSERT INTO public.subscriptions
-  (user_id, tier, status, current_period_start, current_period_end)
+  (user_id, tier, status, current_period_start, current_period_end, last_payment_reference)
 VALUES
-  ('d1000000-0000-4000-8000-000000000001', 'pro', 'active', now() - interval '1 day', now() + interval '29 days'),
-  ('d1000000-0000-4000-8000-000000000002', 'pro', 'active', now() - interval '60 days', now() - interval '30 days'),
-  ('d1000000-0000-4000-8000-000000000003', 'studio', 'active', now() - interval '60 days', now() - interval '30 days'),
-  ('d1000000-0000-4000-8000-000000000004', 'studio', 'active', now() - interval '1 day', now() + interval '29 days')
+  ('d1000000-0000-4000-8000-000000000001', 'pro', 'active', now() - interval '1 day', now() + interval '29 days', 'test-ref-1'),
+  ('d1000000-0000-4000-8000-000000000002', 'pro', 'active', now() - interval '60 days', now() - interval '30 days', 'test-ref-2'),
+  ('d1000000-0000-4000-8000-000000000003', 'studio', 'active', now() - interval '60 days', now() - interval '30 days', 'test-ref-3'),
+  ('d1000000-0000-4000-8000-000000000004', 'studio', 'active', now() - interval '1 day', now() + interval '29 days', 'test-ref-4')
 ON CONFLICT (user_id) DO UPDATE SET
   tier = EXCLUDED.tier,
   status = EXCLUDED.status,
