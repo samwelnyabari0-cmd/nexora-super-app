@@ -568,6 +568,7 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
             amount: amountKobo,
             currency: "KES",
             reference,
+            bearer: "account",
             callback_url: `${origin}/profile?payment=return`,
             metadata: {
               app: "nexora",
