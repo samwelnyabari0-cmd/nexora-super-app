@@ -13,6 +13,7 @@ type Line = {
   unit_price_kes: number; line_total_kes: number; selected_variant: string | null;
   product_type: "physical" | "service";
 };
+type SupportCase = { id: string; order_id: string; reason: string; description: string; status: string; merchant_response: string | null; created_at: string; };
 
 const money = (value: number) => "KES " + Number(value).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nextStep: Record<string, { label: string; status: string }> = {
@@ -30,6 +31,8 @@ export function MerchantOrderManagement() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [shippingDrafts, setShippingDrafts] = useState<Record<string, ShippingDraft>>({});
+  const [supportCases, setSupportCases] = useState<SupportCase[]>([]);
+  const [supportDrafts, setSupportDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,6 +54,14 @@ export function MerchantOrderManagement() {
     const rows = (data ?? []) as Order[];
     setOrders(rows);
     if (rows.length) {
+      const { data: caseRows, error: caseError } = await (supabase as any)
+        .from("store_order_support_cases")
+        .select("id,order_id,reason,description,status,merchant_response,created_at")
+        .in("order_id", rows.map((row) => row.id)).order("created_at", { ascending: false });
+      if (!caseError) setSupportCases((caseRows ?? []) as SupportCase[]);
+      else setSupportCases([]);
+    } else setSupportCases([]);
+    if (rows.length) {
       const { data: itemRows, error: itemError } = await (supabase as any)
         .from("store_order_items")
         .select("id,order_id,product_name,quantity,unit_price_kes,line_total_kes,selected_variant,product_type")
@@ -68,6 +79,18 @@ export function MerchantOrderManagement() {
       ...current,
       [orderId]: { ...emptyDraft, ...current[orderId], [field]: value },
     }));
+  };
+
+  const respondToCase = async (supportCase: SupportCase) => {
+    const response = (supportDrafts[supportCase.id] ?? "").trim();
+    if (response.length < 20 || response.length > 1500) { setError("Merchant responses must be 20–1,500 characters."); return; }
+    setBusyId(supportCase.id); setError(""); setMessage("");
+    const { data, error: responseError } = await (supabase as any).rpc("respond_store_order_support_case", {
+      p_case_id: supportCase.id, p_response: response,
+    });
+    if (responseError || !data?.success) setError(responseError?.message || "Your response could not be sent.");
+    else { setMessage("Your response was sent to the customer. Nexora support retains resolution control."); setSupportDrafts((current) => ({ ...current, [supportCase.id]: "" })); await load(); }
+    setBusyId("");
   };
 
   const advance = async (order: Order) => {
@@ -114,6 +137,7 @@ export function MerchantOrderManagement() {
             <label className="text-[10px] text-slate-400">Tracking number<input value={draft.trackingNumber ?? ""} onChange={(event) => updateDraft(order.id,"trackingNumber",event.target.value)} maxLength={120} placeholder="Courier reference" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-xs text-white placeholder:text-slate-600"/></label>
             <label className="text-[10px] text-slate-400 sm:col-span-2">Tracking link (optional)<input type="url" value={draft.trackingUrl ?? ""} onChange={(event) => updateDraft(order.id,"trackingUrl",event.target.value)} maxLength={1000} placeholder="https://…" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-xs text-white placeholder:text-slate-600"/></label>
           </div>}
+          {supportCases.filter((item) => item.order_id === order.id).map((item) => <div key={item.id} className="mb-2 rounded-lg border border-violet-300/15 bg-violet-300/[0.04] p-2"><div className="flex items-center justify-between gap-2"><p className="text-[10px] font-semibold text-violet-100">Buyer support request</p><span className="text-[9px] capitalize text-violet-200">{item.status.replaceAll("_"," ")}</span></div><p className="mt-1 text-[10px] text-slate-300">{item.reason.replaceAll("_"," ")} · {new Date(item.created_at).toLocaleDateString("en-KE")}</p><p className="mt-1 whitespace-pre-wrap text-[10px] leading-relaxed text-slate-300">{item.description}</p>{item.merchant_response && <p className="mt-2 rounded-md bg-black/20 p-2 text-[10px] text-cyan-100">Your response: {item.merchant_response}</p>}{["submitted","under_review"].includes(item.status) && <div className="mt-2 space-y-2"><textarea value={supportDrafts[item.id] ?? ""} onChange={(event) => setSupportDrafts((current) => ({ ...current, [item.id]: event.target.value }))} rows={2} maxLength={1500} placeholder="Reply to the buyer (20–1,500 characters)…" className="w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-[10px] text-white placeholder:text-slate-600"/><div className="flex justify-end"><button type="button" disabled={busyId === item.id} onClick={() => void respondToCase(item)} className="rounded-lg border border-violet-300/25 bg-violet-300/10 px-3 py-2 text-[10px] font-semibold text-violet-100 disabled:opacity-50">{busyId === item.id ? "Sending…" : item.merchant_response ? "Update response" : "Reply to buyer"}</button></div></div>}</div>)}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2"><div><p className="text-xs font-bold text-cyan-100">{money(order.total_amount)}</p><p className="mt-0.5 flex items-center gap-1 text-[9px] capitalize text-slate-400"><Truck className="h-3 w-3"/>{order.fulfillment_status.replaceAll("_"," ")}</p></div>
             {order.payment_status === "paid" && step ? <button type="button" disabled={busyId === order.id} onClick={() => void advance(order)} className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/25 bg-cyan-300/10 px-2.5 py-2 text-[10px] font-semibold text-cyan-100 disabled:opacity-50">{busyId === order.id ? <LoaderCircle className="h-3 w-3 animate-spin"/> : <ChevronRight className="h-3 w-3"/>}{busyId === order.id ? "Updating…" : step.label}</button> : order.fulfillment_status === "delivered" ? <span className="inline-flex items-center gap-1 text-[10px] text-emerald-200"><CheckCircle2 className="h-3 w-3"/>Complete</span> : null}
           </div>
