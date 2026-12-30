@@ -9,7 +9,7 @@ type CustomerOrder = {
   tracking_number: string | null; tracking_url: string | null; shipped_at: string | null; delivered_at: string | null;
 };
 type CustomerLine = { id: string; order_id: string; product_name: string; quantity: number; line_total_kes: number; selected_variant: string | null; };
-type SupportCase = { id: string; order_id: string; reason: string; description: string; status: string; staff_response: string | null; created_at: string; };
+type SupportCase = { id: string; order_id: string; reason: string; description: string; status: string; staff_response: string | null; merchant_response: string | null; created_at: string; };
 const issueReasons = [
   { value: "not_received", label: "Order not received" },
   { value: "damaged", label: "Item arrived damaged" },
@@ -44,7 +44,7 @@ export function CustomerOrderHistory() {
     const rows=(data??[]) as CustomerOrder[];setOrders(rows);
     if(rows.length){
       const {data:caseRows,error:caseError}=await (supabase as any).from("store_order_support_cases")
-        .select("id,order_id,reason,description,status,staff_response,created_at")
+        .select("id,order_id,reason,description,status,staff_response,merchant_response,created_at")
         .in("order_id",rows.map(x=>x.id)).order("created_at",{ascending:false});
       if(!caseError) setSupportCases((caseRows??[]) as SupportCase[]);
       else setSupportCases([]);
@@ -88,7 +88,7 @@ export function CustomerOrderHistory() {
         <div className="flex items-center justify-between border-t border-white/10 pt-2"><strong className="text-xs text-cyan-100">{kes(order.total_amount)}</strong><span className="text-[10px] capitalize text-slate-400">{order.fulfillment_status.replaceAll("_"," ")}</span></div>
         {(order.shipping_carrier || order.tracking_number) && <div className="mt-2 rounded-lg border border-cyan-300/10 bg-cyan-300/[0.04] p-2"><p className="flex items-center gap-1.5 text-[10px] font-semibold text-cyan-100"><Truck className="h-3 w-3"/>{order.shipping_carrier || "Delivery"} · {order.tracking_number || "Tracking pending"}</p>{order.tracking_url && isSafeTrackingUrl(order.tracking_url) && <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-[10px] text-cyan-200 underline">Track package ↗</a>}{order.shipped_at && <p className="mt-1 text-[9px] text-slate-400">Shipped {new Date(order.shipped_at).toLocaleString("en-KE")}</p>}{order.delivered_at && <p className="mt-1 text-[9px] text-emerald-200">Delivered {new Date(order.delivered_at).toLocaleString("en-KE")}</p>}</div>}
         <div className="mt-2 border-t border-white/10 pt-2">
-          {supportCases.filter(item=>item.order_id===order.id).map(item=><div key={item.id} className="mb-2 rounded-lg border border-violet-300/15 bg-violet-300/[0.04] p-2"><p className="text-[10px] font-semibold text-violet-100">Support request · {item.status.replaceAll("_"," ")}</p><p className="mt-1 text-[10px] text-slate-300">{issueReasons.find(reason=>reason.value===item.reason)?.label || "Order issue"}</p>{item.staff_response && <p className="mt-1 text-[10px] text-slate-400">Response: {item.staff_response}</p>}</div>)}
+          {supportCases.filter(item=>item.order_id===order.id).map(item=><div key={item.id} className="mb-2 rounded-lg border border-violet-300/15 bg-violet-300/[0.04] p-2"><p className="text-[10px] font-semibold text-violet-100">Support request · {item.status.replaceAll("_"," ")}</p><p className="mt-1 text-[10px] text-slate-300">{issueReasons.find(reason=>reason.value===item.reason)?.label || "Order issue"}</p>{item.merchant_response && <p className="mt-1 text-[10px] text-slate-300">Merchant response: {item.merchant_response}</p>}{item.staff_response && <p className="mt-1 text-[10px] text-slate-400">Nexora support: {item.staff_response}</p>}</div>)}
           {supportCases.some(item=>item.order_id===order.id && ["submitted","under_review"].includes(item.status))
             ? <p className="text-[10px] text-violet-200">Your issue is awaiting review.</p>
             : <button type="button" onClick={()=>{setReportingOrder(reportingOrder===order.id?null:order.id);setIssueNotice("");}} className="rounded-lg border border-violet-300/20 px-3 py-2 text-[10px] font-semibold text-violet-100">Report an order problem</button>}
