@@ -21,6 +21,19 @@ alter table public.creator_earnings_ledger
   add constraint creator_earnings_ledger_recorded_fee_present
     check (paystack_fee_status <> 'recorded' or paystack_fee_kes is not null);
 
+-- Updated merchant commercial policy: 5% minimum, 6% default, 7% maximum.
+-- Existing merchant configurations outside the new range are moved to the announced default.
+alter table public.merchant_accounts
+  alter column platform_fee_percentage set default 6;
+update public.merchant_accounts
+set platform_fee_percentage = 6
+where platform_fee_percentage < 5 or platform_fee_percentage > 7;
+alter table public.merchant_accounts
+  drop constraint if exists merchant_accounts_platform_fee_percentage_check;
+alter table public.merchant_accounts
+  add constraint merchant_accounts_platform_fee_percentage_check
+  check (platform_fee_percentage between 5 and 7);
+
 alter table public.store_orders
   add column if not exists platform_fee_percent numeric(5,2),
   add column if not exists paystack_fee_kes numeric(12,2),
@@ -37,15 +50,15 @@ alter table public.store_orders
 update public.store_orders
 set platform_fee_percent = case
   when total_amount > 0
-    and round(nexora_commission * 100 / total_amount, 2) between 2 and 5
+    and round(nexora_commission * 100 / total_amount, 2) between 2 and 7
     then round(nexora_commission * 100 / total_amount, 2)
-  else 3
+  else 6
 end
 where platform_fee_percent is null;
 
 alter table public.store_orders
   add constraint store_orders_platform_fee_percent_range
-    check (platform_fee_percent is null or platform_fee_percent between 2 and 5),
+    check (platform_fee_percent is null or platform_fee_percent between 2 and 7),
   add constraint store_orders_paystack_fee_nonnegative
     check (paystack_fee_kes is null or paystack_fee_kes >= 0),
   add constraint store_orders_paystack_fee_status_check
@@ -210,13 +223,13 @@ begin
     raise exception 'Store order is not awaiting payment';
   end if;
 
-  select coalesce(platform_fee_percentage, 3)
+  select coalesce(platform_fee_percentage, 6)
   into v_fee_percent
   from public.merchant_accounts
   where business_id = p_business_id
     and is_verified = true;
 
-  if not found or v_fee_percent < 2 or v_fee_percent > 5 then
+  if not found or v_fee_percent < 5 or v_fee_percent > 7 then
     raise exception 'Verified merchant fee configuration is unavailable';
   end if;
 
