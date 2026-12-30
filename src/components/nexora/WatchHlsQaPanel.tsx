@@ -10,7 +10,7 @@ export function WatchHlsQaPanel() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setAllowed(isWatchHlsQaPreviewHost(window.location.hostname));
+    setAllowed(isWatchHlsQaPreviewHost(window.location.hostname, import.meta.env.VITE_VERCEL_ENV));
   }, []);
 
   useEffect(() => {
