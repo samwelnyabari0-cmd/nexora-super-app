@@ -63,9 +63,12 @@ describe("HLS manifest detection", () => {
     expect(isHlsManifestUrl("https://cdn.example.com/watch/master")).toBe(false);
   });
 
-  it("allows the HLS QA panel only on Vercel preview hosts", () => {
-    expect(isWatchHlsQaPreviewHost("nexora-git-feature-abc.vercel.app")).toBe(true);
-    expect(isWatchHlsQaPreviewHost("samwelnyabari0-cmd-nexora-super-app.vercel.app")).toBe(false);
-    expect(isWatchHlsQaPreviewHost("nexora.example.com")).toBe(false);
+  it("allows the HLS QA panel only when Vercel marks the deployment as preview", () => {
+    expect(isWatchHlsQaPreviewHost("nexora-git-feature-abc.vercel.app", "preview")).toBe(true);
+    expect(isWatchHlsQaPreviewHost("nexora-git-feature-abc.vercel.app", "production")).toBe(false);
+    expect(isWatchHlsQaPreviewHost("samwelnyabari0-cmd-nexora-super-app.vercel.app", "production")).toBe(false);
+    expect(isWatchHlsQaPreviewHost("samwelnyabari0-cmd-nexora-super-app-228c8630-9p69mh5aw.vercel.app", "production")).toBe(false);
+    expect(isWatchHlsQaPreviewHost("nexora.example.com", "preview")).toBe(false);
+    expect(isWatchHlsQaPreviewHost("localhost", "development")).toBe(false);
   });
 });
