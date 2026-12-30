@@ -607,7 +607,7 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none", o
       const project = createCutStudioChronoProject({
         id: projectId, ownerId, title: fileName || "Motion Studio project", assetId,
         mediaType: isPhoto ? "image" : "video", sourceDuration: duration,
-        timelineClips, caption, captionStart, captionEnd, ratio,
+        timelineClips, caption, captionStart, captionEnd, captionStyle, speed, ratio,
       });
       await saveLocalChronoProject(project);
       window.localStorage.setItem("nexora-chrono-active:" + ownerId, project.id);
