@@ -1,0 +1,57 @@
+import { useEffect, useState } from "react";
+import { Search, Store, Package, Tag, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+
+type Listing = {
+  id: string; business_id: string; name: string; description: string; category: string;
+  product_type: "physical" | "service"; price_kes: number; compare_at_price_kes: number | null;
+  inventory_quantity: number; image_url: string | null; image_path: string | null; variants: string[];
+};
+const imageFor = (item: Listing) => item.image_url || (item.image_path ? supabase.storage.from("merchant-products").getPublicUrl(item.image_path).data.publicUrl : null);
+
+export function MerchantStorefront({ search = "" }: { search?: string }) {
+  const [items, setItems] = useState<Listing[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [category, setCategory] = useState("All");
+  const [selected, setSelected] = useState<Listing | null>(null);
+  const [categories, setCategories] = useState<string[]>(["All"]);
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      setLoading(true);
+      let request = (supabase as any).from("merchant_products").select("id,business_id,name,description,category,product_type,price_kes,compare_at_price_kes,inventory_quantity,image_url,image_path,variants").eq("status","active").order("created_at",{ascending:false}).limit(120);
+      const term = search.trim();
+      if (term.length >= 2) request = request.or("name.ilike.%"+term+"%,description.ilike.%"+term+"%,category.ilike.%"+term+"%");
+      const { data, error } = await request;
+      if (!live) return;
+      if (error) { console.error("Storefront listings failed", error); setItems([]); }
+      else {
+        const rows = (data ?? []) as Listing[];
+        setItems(rows);
+        setCategories(["All", ...Array.from(new Set(rows.map((row) => row.category).filter(Boolean))).sort()]);
+      }
+      setLoading(false);
+    };
+    void load();
+    return () => { live = false; };
+  }, [search]);
+  const visible = items.filter((item) => (category === "All" || item.category === category) && (item.product_type === "service" || item.inventory_quantity > 0));
+  return <section className="space-y-3" aria-label="NEXORA merchant storefront">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="flex items-center gap-2 text-sm font-bold"><Store className="h-4 w-4 text-cyan-300"/>NEXORA Marketplace</p><p className="text-[10px] text-slate-400">Published products and services from merchants.</p></div><span className="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[9px] text-emerald-200">{visible.length} listings</span></div>
+    <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">{categories.map((value) => <button key={value} type="button" onClick={() => setCategory(value)} aria-pressed={category===value} className={"shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-semibold "+(category===value?"border-cyan-300/50 bg-cyan-300/10 text-cyan-100":"border-white/10 bg-white/[0.03] text-slate-400")}>{value}</button>)}</div>
+    {loading ? <p className="py-10 text-center text-xs text-slate-400">Loading live listings…</p> : visible.length === 0 ? <div className="rounded-xl border border-dashed border-white/10 p-8 text-center"><Package className="mx-auto h-7 w-7 text-slate-500"/><p className="mt-2 text-sm font-semibold">No published listings yet</p><p className="mt-1 text-xs text-slate-400">Verified merchants’ active products will appear here.</p></div> :
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{visible.map((item) => { const image=imageFor(item); return <button key={item.id} type="button" onClick={() => setSelected(item)} className="min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.035] text-left transition hover:border-cyan-300/30">
+        <div className="aspect-square overflow-hidden bg-gradient-to-br from-violet-500/20 to-cyan-500/10">{image ? <img src={image} alt={item.name} loading="lazy" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center"><Store className="h-8 w-8 text-slate-500"/></div>}</div>
+        <div className="space-y-1 p-2.5"><p className="line-clamp-2 text-xs font-semibold text-white">{item.name}</p><p className="text-sm font-bold text-cyan-100">KES {Number(item.price_kes).toLocaleString("en-KE",{minimumFractionDigits:2})}</p><p className="truncate text-[9px] text-slate-400">{item.category} · {item.product_type==="service"?"Service":item.inventory_quantity+" in stock"}</p></div>
+      </button>; })}</div>}
+    {selected && <div role="dialog" aria-modal="true" aria-label={selected.name} className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setSelected(null)}><div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl border border-violet-300/20 bg-[#101324] p-3 text-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <div className="mb-2 flex items-center justify-between"><p className="text-sm font-bold">Product details</p><button type="button" onClick={() => setSelected(null)} aria-label="Close product details" className="rounded-lg p-2 hover:bg-white/10"><X className="h-4 w-4"/></button></div>
+      {imageFor(selected) && <img src={imageFor(selected)!} alt={selected.name} className="max-h-64 w-full rounded-xl object-contain bg-black/30"/>}
+      <h3 className="mt-3 text-lg font-bold">{selected.name}</h3><p className="mt-1 text-base font-bold text-cyan-200">KES {Number(selected.price_kes).toLocaleString("en-KE",{minimumFractionDigits:2})}</p>
+      <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-slate-300">{selected.description || "No description supplied."}</p>
+      <p className="mt-3 flex items-center gap-2 text-[10px] text-slate-400"><Tag className="h-3 w-3"/>{selected.category} · {selected.product_type==="service"?"Service":selected.inventory_quantity+" available"}</p>
+      {selected.variants?.length>0 && <p className="mt-2 text-xs text-slate-300">Options: {selected.variants.join(" · ")}</p>}
+      <p className="mt-3 rounded-lg border border-amber-300/15 bg-amber-300/[0.06] p-2 text-[10px] text-amber-100">Secure checkout is being added in the next verified payment phase. No payment has been taken.</p>
+    </div></div>}
+  </section>;
+}
