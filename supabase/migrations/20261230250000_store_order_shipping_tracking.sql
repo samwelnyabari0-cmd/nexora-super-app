@@ -24,9 +24,9 @@ declare
   v_actor uuid := auth.uid();
   v_order public.store_orders%rowtype;
   v_allowed boolean := false;
-  v_carrier text := nullif(left(trim(coalesce(p_shipping_carrier, '')), 80), '');
-  v_tracking text := nullif(left(trim(coalesce(p_tracking_number, '')), 120), '');
-  v_url text := nullif(left(trim(coalesce(p_tracking_url, '')), 1000), '');
+  v_carrier text := nullif(trim(coalesce(p_shipping_carrier, '')), '');
+  v_tracking text := nullif(trim(coalesce(p_tracking_number, '')), '');
+  v_url text := nullif(trim(coalesce(p_tracking_url, '')), '');
   v_has_physical_items boolean := false;
   v_body text;
 begin
@@ -61,6 +61,11 @@ begin
 
     if v_has_physical_items and (v_carrier is null or v_tracking is null) then
       raise exception 'A carrier and tracking number are required for physical shipments';
+    end if;
+    if length(coalesce(v_carrier, '')) > 80
+      or length(coalesce(v_tracking, '')) > 120
+      or length(coalesce(v_url, '')) > 1000 then
+      raise exception 'Shipping details exceed the supported length';
     end if;
     if v_url is not null and v_url !~* '^https?://[^[:space:]]+$' then
       raise exception 'Tracking links must use HTTP or HTTPS';
