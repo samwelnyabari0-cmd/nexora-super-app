@@ -211,7 +211,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
       if(source instanceof HTMLVideoElement){
         source.pause();
         const edit=sceneEdits[i]??freshSceneEdit();
-        const startAt=Math.max(0,edit.trimStart);
+        const startAt=Math.max(0,Math.min(edit.trimStart,Number.isFinite(source.duration)?source.duration:edit.trimStart));
         if(Math.abs(source.currentTime-startAt)>.02){
           await new Promise<void>((resolve,reject)=>{
             const done=()=>{source.removeEventListener("error",fail);resolve()};
@@ -220,23 +220,28 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
           });
         }
         const sourceEnd=Number.isFinite(source.duration)?source.duration:template.clipSeconds;
-        const clipLength=Math.max(.1,Math.min(template.clipSeconds,Math.max(.1,(edit.trimEnd>startAt?edit.trimEnd:sourceEnd)-startAt)));
+        const clipLength=template.clipSeconds;
+        const clipEnd=edit.trimEnd>startAt?Math.min(edit.trimEnd,sourceEnd):sourceEnd;
+        const contentEnd=Math.min(clipEnd,startAt+clipLength*edit.speed);
         source.playbackRate=edit.speed;
         try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
         const startedAt=performance.now();
         await new Promise<void>((resolve,reject)=>{
-          let raf=0;let settled=false;let watchdog=0;
+          let raf=0;let settled=false;let watchdog=0;let lastMediaTime=source.currentTime;let lastMediaAdvance=performance.now();
           const finish=(error?:Error)=>{if(settled)return;settled=true;window.clearTimeout(watchdog);cancelAnimationFrame(raf);source.pause();if(error)reject(error);else resolve()};
           const draw=()=>{
             if(cancelledRef.current){finish();return}
-            const elapsed=Math.max(0,(performance.now()-startedAt)/1000);
+            const now=performance.now();const elapsed=Math.max(0,(now-startedAt)/1000);
+            if(source.currentTime>lastMediaTime+.01){lastMediaTime=source.currentTime;lastMediaAdvance=now}
+            if(source.ended||source.currentTime>=contentEnd)source.pause();
             cover(source,1+.035*Math.min(1,elapsed/clipLength),i);
-            if(source.ended||elapsed>=clipLength/edit.speed-.015){finish();return}
+            if(elapsed>=clipLength-.015){finish();return}
             if(source.error){finish(new Error("A selected video stopped decoding during export."));return}
+            if(!source.paused&&now-lastMediaAdvance>1800){finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."));return}
             raf=requestAnimationFrame(draw);
           };
           raf=requestAnimationFrame(draw);
-          watchdog=window.setTimeout(()=>{if(!settled&&(performance.now()-startedAt)/1000<clipLength/edit.speed-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength/edit.speed*3000+10000));
+          watchdog=window.setTimeout(()=>{if(!settled&&(performance.now()-startedAt)/1000<clipLength-.05)finish(new Error("A selected video stalled while rendering. Try a shorter clip or a lower-resolution source."))},Math.max(15000,clipLength*3000+10000));
         });
       }else await animate(template.clipSeconds,p=>cover(source,1+.075*p,i));
       if(i<sources.length-1){
@@ -274,7 +279,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{filledCount}/{files.length} slots filled · {template.clipSeconds}s per slot · {template.transition} transition</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">MOTION STUDIO</span></header>
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
       <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}{files[selectedIndex]&&!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/65 text-center text-xs text-slate-300">Preparing media {ready}/{filledCount}…</div>}</div>
-      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p></div>
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p><label className="mt-2 flex items-center gap-2 text-[9px] text-slate-400">Scene scrubber <input aria-label="Scene scrubber" type="range" min={0} max={Math.max(0,files.length-1)} step={1} value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/></label></div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
         <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
         <div className="space-y-3 p-3">
