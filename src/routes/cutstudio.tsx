@@ -7,7 +7,6 @@ import {
   ScanFace, Camera, AudioLines, ChevronRight, Crown, Image as ImageIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { getAiVideoGenerationQuota, type AiVideoGenerationQuota } from "../lib/ai.functions";
 import { CutStudioAdvancedTools } from "../components/cutstudio/CutStudioAdvancedTools";
 import { CUTSTUDIO_TEMPLATES, CutStudioArtwork, CutStudioTemplateComposer, CutStudioTemplateLibrary, type CutStudioTemplate } from "../components/cutstudio/CutStudioTemplateStudio";
 
@@ -128,22 +127,8 @@ function CutStudioHome() {
   useEffect(() => () => pickerUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
   const [showAllTools, setShowAllTools] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [aiVideoQuota, setAiVideoQuota] = useState<AiVideoGenerationQuota | null>(null);
-  const [aiQuotaLoading, setAiQuotaLoading] = useState(false);
-  const [aiQuotaUnavailable, setAiQuotaUnavailable] = useState(false);
   const [projects, setProjects] = useState<StudioProject[]>(() => { try { const saved = JSON.parse(localStorage.getItem("nexora_motion_studio_projects_v1") || "[]"); return Array.isArray(saved) ? saved : []; } catch { return []; } });
   const [libraryTab, setLibraryTab] = useState("Projects");
-  useEffect(() => {
-    if (tab !== "ai") return;
-    let active = true;
-    setAiQuotaLoading(true);
-    setAiQuotaUnavailable(false);
-    void getAiVideoGenerationQuota({ data: {} })
-      .then((quota) => { if (active) setAiVideoQuota(quota); })
-      .catch(() => { if (active) setAiQuotaUnavailable(true); })
-      .finally(() => { if (active) setAiQuotaLoading(false); });
-    return () => { active = false; };
-  }, [tab]);
   const openEditor = (effect: Effect = "none") => { setLaunchEffect(effect); setEditorOpen(true); };
   const saveConcept = () => {
     const value = prompt.trim();
@@ -199,17 +184,17 @@ function CutStudioHome() {
           </section>}
           {tab === "templates" && <CutStudioTemplateLibrary onUse={startFromTemplate} />}
           {tab === "ai" && <section className="bg-[radial-gradient(ellipse_at_50%_0%,rgba(34,211,238,.14),transparent_55%)] px-4 pb-6 pt-5"><div className="mb-5 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Creative intelligence</p><h1 className="mt-1 text-2xl font-black">AI Lab <span className="text-cyan-200">✦</span></h1></div><span className="rounded-full border border-white/10 bg-white/[.05] px-3 py-2 text-[10px] font-bold text-slate-300">AI tools</span></div>
-            <div className="mb-3 rounded-xl border border-cyan-200/15 bg-[#101a24]/90 p-3">
+            <div className="mb-3 overflow-hidden rounded-xl border border-cyan-200/20 bg-gradient-to-r from-[#10202d] via-[#111b2c] to-[#24143a] p-3">
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0"><b className="block text-xs">AI video generations</b><span className="text-[9px] text-slate-400">Separate from your daily media-upload allowance</span></div>
-                <span className="shrink-0 rounded-lg border border-cyan-200/20 bg-cyan-200/10 px-2.5 py-1.5 text-[10px] font-black text-cyan-100">{aiQuotaLoading ? "Checking…" : aiVideoQuota && aiVideoQuota.daily_limit > 0 ? aiVideoQuota.remaining + " / " + aiVideoQuota.daily_limit + " left" : "Pro / Studio"}</span>
+                <div className="flex min-w-0 items-center gap-2.5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-cyan-200/20 bg-cyan-200/10 text-cyan-100"><Sparkles size={17}/></span><div className="min-w-0"><b className="block text-xs">AI video generation</b><span className="text-[9px] text-slate-400">Text or image to finished video</span></div></div>
+                <span className="shrink-0 rounded-full border border-amber-200/25 bg-amber-200/10 px-2.5 py-1.5 text-[9px] font-black uppercase tracking-wider text-amber-100">Coming Soon</span>
               </div>
-              <p className="mt-2 text-[9px] leading-relaxed text-slate-400">{aiQuotaUnavailable ? "Your quota could not be checked. Try again shortly." : aiVideoQuota && aiVideoQuota.daily_limit > 0 ? (aiVideoQuota.tier === "studio" ? "Studio allowance: 5 generations per day." : "Pro allowance: 2 generations per day.") + " Resets at midnight East Africa Time." : "Locked on Free plans. Pro includes 2 generations per day; Studio includes 5. " + (aiVideoQuota ? "Upgrade to unlock AI video generation." : "Sign in and activate a paid plan to view your allowance.")}</p>
+              <p className="mt-2 text-[10px] leading-relaxed text-slate-300">We're preparing AI video creation for Nexora Pro and Studio. It will become available here when the generation service launches. No payment or upgrade is needed now.</p>
             </div>
             <div className="mb-2 flex gap-2 overflow-x-auto pb-2">{[{label:"Cinematic story",templateId:"cinema-trailer",variant:"cinematic-story",gradient:"from-indigo-950 to-fuchsia-600",prompt:"Create a cinematic story with a dramatic opening, smooth scene changes and a memorable title ending."},{label:"Viral recap",templateId:"velocity-7",variant:"viral-recap",gradient:"from-slate-900 to-cyan-500",prompt:"Create a high-energy viral recap with fast cuts, strong visual hooks and a replay-worthy ending."},{label:"Product spotlight",templateId:"product-showcase",variant:"product-spotlight",gradient:"from-amber-950 to-orange-500",prompt:"Create a premium product spotlight with clean framing, bold details and a polished brand ending."},{label:"Anime world",templateId:"glow-up",variant:"anime-world",gradient:"from-violet-950 to-pink-500",prompt:"Create an anime-inspired world with vivid color, dramatic reveals and energetic scene changes."}].map((style) => <button key={style.label} type="button" onClick={() => startAiStyle(style)} className="relative h-[126px] w-[112px] shrink-0 overflow-hidden rounded-xl border border-white/10 text-left shadow-lg"><CutStudioArtwork variant={style.variant} gradient={style.gradient} className="absolute inset-0"/><span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 to-transparent px-2 pb-2 pt-6 text-[10px] font-black">{style.label}</span><span className="absolute right-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[7px] font-black tracking-wider text-cyan-100">STYLE</span></button>)}</div>
             <button type="button" onClick={openPicker} className="mb-2 flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[.05] p-3 text-left"><span className="grid h-9 w-9 place-items-center rounded-lg bg-cyan-200/10 text-cyan-200"><ImagePlus size={18}/></span><span><b className="block text-xs">Quick media edit</b><small className="text-[10px] text-slate-500">Import media and open Motion Studio</small></span><ChevronRight className="ml-auto" size={15}/></button>
             <div className="rounded-2xl border border-cyan-200/20 bg-[#111923] p-3 shadow-xl"><label className="mb-2 block text-xs font-bold">Describe your video concept</label><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} placeholder="A cinematic football highlight with dramatic slow motion, bold captions and energetic transitions…" className="w-full resize-none rounded-xl border border-white/10 bg-black/25 p-3 text-xs leading-relaxed outline-none focus:border-cyan-200/40"/><div className="mt-2 flex items-center justify-between"><span className="text-[9px] text-slate-500">Save prompt as a project draft</span><button type="button" onClick={saveConcept} className="rounded-full bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Save concept ✦</button></div></div>
-            <p className="mt-3 text-[10px] leading-relaxed text-slate-500">The style cards currently open guided, media-based editing workflows. True AI video generation is not active until a generation provider is connected; quota access is prepared separately and does not consume upload credits.</p>
+            <p className="mt-3 text-[10px] leading-relaxed text-slate-500">The style cards open guided, media-based editing workflows. AI-generated video creation will be enabled here in a future update.</p>
           </section>}
           {tab === "library" && <section className="px-4 pb-6 pt-5"><div className="mb-4 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Your workspace</p><h1 className="mt-1 text-2xl font-black">Library</h1></div><button type="button" onClick={() => setProjects((items) => [...items].reverse())} className="rounded-lg border border-white/10 bg-white/[.05] px-3 py-2 text-xs">⇅</button></div>
             <button type="button" onClick={() => setTab("ai")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-300/15 bg-gradient-to-r from-violet-950/60 to-cyan-950/40 p-3 text-left"><span className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400"><UserRound size={20}/></span><span><b className="block text-xs">Create AI character</b><small className="text-[10px] text-slate-400">Explore character concepts in AI Lab</small></span><ChevronRight className="ml-auto" size={15}/></button>
