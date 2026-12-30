@@ -73,3 +73,8 @@ export function chooseStableVisibleFeedItem(
   ) return currentId;
   return best.id;
 }
+
+/** Newly published posts start a fresh Home feed snapshot; edits and deletes do not. */
+export function shouldRotateFeedSession(eventType: string): boolean {
+  return eventType === "INSERT";
+}
