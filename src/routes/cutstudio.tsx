@@ -165,6 +165,7 @@ function CutStudioHome() {
     if (!activeTemplate) return;
     setActiveSlotIndex(slotIndex);
     setPickerPurpose("template-slot");
+    setPickerSource("Recent");
     setPickerType(activeTemplate.media === "photo" ? "photo" : "video");
     setPickerSelected([]);
     setPickerOpen(true);
