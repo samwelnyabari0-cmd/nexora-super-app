@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CutStudioAdvancedTools } from "../components/cutstudio/CutStudioAdvancedTools";
-import { CutStudioTemplateComposer, CutStudioTemplateLibrary, type CutStudioTemplate } from "../components/cutstudio/CutStudioTemplateStudio";
+import { CUTSTUDIO_TEMPLATES, CutStudioArtwork, CutStudioTemplateComposer, CutStudioTemplateLibrary, type CutStudioTemplate } from "../components/cutstudio/CutStudioTemplateStudio";
 
 type Tool = "trim" | "speed" | "captions" | "effects" | "filters" | "ratio";
 type Ratio = "9:16" | "4:5" | "1:1" | "16:9";
@@ -32,8 +32,8 @@ const fmt = (value: number) => {
 
 export const Route = createFileRoute("/cutstudio")({
   head: () => ({ meta: [
-    { title: "NEXORA CutStudio Pro — Creator Studio" },
-    { name: "description", content: "A mobile-first creator workspace with templates, AI concept drafts, a project library and the NEXORA video editor." },
+    { title: "NEXORA Motion Studio — Creator Studio" },
+    { name: "description", content: "A mobile-first NEXORA editing workspace with motion effects, guided creative styles, reusable templates and video export." },
   ] }),
   component: CutStudioHome,
 });
@@ -65,6 +65,7 @@ function CutStudioHome() {
   const [templateFiles, setTemplateFiles] = useState<File[]>([]);
   const [templateComposerOpen, setTemplateComposerOpen] = useState(false);
   const [editorSeed, setEditorSeed] = useState<File | null>(null);
+  const [launchEffect, setLaunchEffect] = useState<Effect>("none");
   const openPicker = () => { setPickerPurpose("editor"); setPickerSelected([]); setPickerOpen(true); };
   const addPickerFiles = (files: FileList | null) => {
     if (!files?.length) return;
@@ -119,7 +120,7 @@ function CutStudioHome() {
   const [prompt, setPrompt] = useState("");
   const [projects, setProjects] = useState<StudioProject[]>([]);
   const [libraryTab, setLibraryTab] = useState("Projects");
-  const openEditor = () => setEditorOpen(true);
+  const openEditor = (effect: Effect = "none") => { setLaunchEffect(effect); setEditorOpen(true); };
   const saveConcept = () => {
     const value = prompt.trim();
     if (!value) { toast.error("Describe your video concept first."); return; }
@@ -139,11 +140,20 @@ function CutStudioHome() {
     setPickerSelected([]);
     setPickerOpen(true);
   };
+  const startAiStyle = (style: { label: string; templateId: string; prompt: string }) => {
+    const base = CUTSTUDIO_TEMPLATES.find((item) => item.id === style.templateId);
+    if (!base) { toast.error("This creative style is unavailable."); return; }
+    const template = style.label === "Anime world"
+      ? { ...base, id: "anime-world", title: "Anime World", category: "AI Styles", description: "An anime-inspired motion montage with bold color, energetic cuts and a custom ending.", tag: "ANIME STYLE", outro: "ENTER YOUR WORLD" }
+      : base;
+    setPrompt(style.prompt);
+    startFromTemplate(template);
+  };
   return (
     <>
       <main data-testid="nexora-cutstudio-home" className="relative mx-auto flex h-[calc(100dvh-4rem)] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] text-white sm:border-x sm:border-white/10">
         <header className="z-30 flex h-10 shrink-0 items-center justify-between border-b border-white/10 bg-[#10121b]/95 px-3 backdrop-blur-xl">
-          <div className="flex min-w-0 items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg border border-cyan-200/20 bg-cyan-200/10 text-cyan-200"><Film size={15}/></span><div className="leading-tight"><b className="block text-[11px] font-black tracking-wide">NEXORA CUTSTUDIO</b><span className="block text-[8px] tracking-[.16em] text-slate-500">CREATE WITHOUT LIMITS</span></div></div>
+          <div className="flex min-w-0 items-center gap-2"><span className="grid h-7 w-7 place-items-center rounded-lg border border-cyan-200/20 bg-cyan-200/10 text-cyan-200"><Film size={15}/></span><div className="leading-tight"><b className="block text-[11px] font-black tracking-wide">NEXORA MOTION STUDIO</b><span className="block text-[8px] tracking-[.16em] text-slate-500">CREATE WITHOUT LIMITS</span></div></div>
           <button type="button" onClick={() => setTab("templates")} className="grid h-8 w-8 place-items-center rounded-full border border-white/10 bg-white/[.05] text-slate-300" aria-label="Search templates"><Search size={16}/></button>
         </header>
         <div className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-20 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -153,11 +163,11 @@ function CutStudioHome() {
               <p className="mb-1 text-[11px] font-semibold uppercase tracking-[.24em] text-cyan-100/70">Video & photo creation</p><h1 className="text-[22px] font-black leading-[1.05] tracking-tight">Make every frame<br/>feel extraordinary.</h1><p className="mt-1.5 max-w-xs text-[10px] leading-relaxed text-slate-300">Edit, remix, design and build stories with the NEXORA creator toolkit.</p>
             </div>
             <div className="-mt-7 grid grid-cols-2 gap-2 px-3">
-              <button type="button" onClick={openEditor} className="group flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-cyan-200/25 bg-[#151d2a] p-2.5 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="grid h-8 w-8 place-items-center rounded-lg bg-cyan-300 text-slate-950"><Film size={17}/></span><b className="text-xs">New video</b><span className="text-[9px] text-slate-400">Open CutStudio editor</span></button>
+              <button type="button" onClick={openEditor} className="group flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-cyan-200/25 bg-[#151d2a] p-2.5 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="grid h-8 w-8 place-items-center rounded-lg bg-cyan-300 text-slate-950"><Film size={17}/></span><b className="text-xs">New video</b><span className="text-[9px] text-slate-400">Open Motion Studio editor</span></button>
               <button type="button" onClick={openPicker} className="relative flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-[#15151f] p-2.5 shadow-[0_12px_35px_rgba(0,0,0,.35)] active:scale-[.98]"><span className="absolute right-2 top-2 rounded-full bg-violet-400/15 px-2 py-0.5 text-[9px] font-bold text-violet-200">BETA</span><span className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-cyan-100"><ImagePlus size={17}/></span><b className="text-xs">Edit media</b><span className="text-[9px] text-slate-400">Import to editor</span></button>
             </div>
             <section className="px-3 pt-3"><div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-extrabold">Trending Freeze & Effects</h2><button type="button" onClick={() => setTab("templates")} className="text-[10px] font-bold text-cyan-200">See all <ChevronRight className="inline" size={12}/></button></div>
-              <div className="flex gap-2.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{[["Freeze Zoom","HOT","from-slate-800 to-sky-500"],["Motion Blur","NEW","from-indigo-900 to-fuchsia-500"],["Flash Beat","PRO","from-emerald-950 to-green-500"],["RGB Glitch","AI","from-orange-950 to-amber-400"]].map(([name,tag,gradient]) => <button type="button" key={name} onClick={openEditor} className={"relative flex h-20 w-[76px] shrink-0 items-end rounded-xl bg-gradient-to-br " + gradient + " p-2 text-left text-[11px] font-bold shadow-lg"}><span className="absolute left-2 top-2 rounded-md bg-black/50 px-1.5 py-0.5 text-[8px]">{tag}</span>{name}</button>)}</div>
+              <div className="flex gap-2.5 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{[{name:"Freeze Zoom",tag:"HOT",effect:"zoom" as Effect,gradient:"from-slate-800 to-sky-500",variant:"freeze-zoom"},{name:"Motion Blur",tag:"NEW",effect:"blur" as Effect,gradient:"from-indigo-900 to-fuchsia-500",variant:"motion-blur"},{name:"Flash Beat",tag:"PRO",effect:"flash" as Effect,gradient:"from-emerald-950 to-green-500",variant:"flash-beat"},{name:"RGB Glitch",tag:"AI",effect:"glitch" as Effect,gradient:"from-orange-950 to-amber-400",variant:"rgb-glitch"}].map((item) => <button type="button" key={item.name} onClick={() => openEditor(item.effect)} className="relative h-[104px] w-[112px] shrink-0 overflow-hidden rounded-xl border border-white/10 text-left shadow-lg"><CutStudioArtwork variant={item.variant} gradient={item.gradient} className="absolute inset-0"/><span className="absolute left-2 top-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[8px] font-black">{item.tag}</span><span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-2 pb-2 pt-5 text-[10px] font-black">{item.name}</span></button>)}</div>
             </section>
             <section className="px-3 pb-4 pt-3"><div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-extrabold">Creator tools</h2><button type="button" onClick={() => setShowAllTools((v) => !v)} className="text-[10px] font-bold text-cyan-200">{showAllTools ? "Show less" : "All tools (16)"}</button></div>
               <div className="grid grid-cols-4 gap-1.5">{STUDIO_TOOLS.slice(0, showAllTools ? STUDIO_TOOLS.length : 9).map(({Icon,name,tab:target}) => <button type="button" key={name} onClick={() => target === "editor" ? openEditor() : setTab(target as StudioTab)} className="flex min-h-[62px] flex-col items-center justify-center gap-1 rounded-lg border border-white/[.06] bg-white/[.035] px-1 py-1.5 text-center transition active:scale-95 hover:border-cyan-200/20 hover:bg-white/[.07]"><span className="grid h-7 w-7 place-items-center rounded-lg border border-white/10 bg-[#1a202c] text-cyan-100"><Icon size={14}/></span><span className="text-[9px] font-semibold leading-tight text-slate-200">{name}</span></button>)}</div>
@@ -165,10 +175,10 @@ function CutStudioHome() {
           </section>}
           {tab === "templates" && <CutStudioTemplateLibrary onUse={startFromTemplate} />}
           {tab === "ai" && <section className="bg-[radial-gradient(ellipse_at_50%_0%,rgba(34,211,238,.14),transparent_55%)] px-4 pb-6 pt-5"><div className="mb-5 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Creative intelligence</p><h1 className="mt-1 text-2xl font-black">AI Lab <span className="text-cyan-200">✦</span></h1></div><span className="rounded-full border border-white/10 bg-white/[.05] px-3 py-2 text-[10px] font-bold text-slate-300">AI tools</span></div>
-            <div className="mb-4 flex gap-2 overflow-x-auto">{["Cinematic story","Viral recap","Product spotlight","Anime world"].map((label,index) => <button key={label} type="button" onClick={() => setPrompt("Create a " + label.toLowerCase() + " video with a strong opening hook, cinematic transitions and a memorable ending.")} className={"flex h-28 w-[96px] shrink-0 items-end rounded-xl bg-gradient-to-br " + ["from-indigo-950 to-fuchsia-600","from-slate-900 to-cyan-500","from-amber-950 to-orange-500","from-violet-950 to-pink-500"][index] + " p-2 text-left text-[10px] font-bold"}>{label}</button>)}</div>
-            <button type="button" onClick={openEditor} className="mb-2 flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[.05] p-3 text-left"><span className="grid h-9 w-9 place-items-center rounded-lg bg-cyan-200/10 text-cyan-200"><ImagePlus size={18}/></span><span><b className="block text-xs">Quick media edit</b><small className="text-[10px] text-slate-500">Open the existing CutStudio editor</small></span><ChevronRight className="ml-auto" size={15}/></button>
+            <div className="mb-2 flex gap-2 overflow-x-auto pb-2">{[{label:"Cinematic story",templateId:"cinema-trailer",variant:"cinematic-story",gradient:"from-indigo-950 to-fuchsia-600",prompt:"Create a cinematic story with a dramatic opening, smooth scene changes and a memorable title ending."},{label:"Viral recap",templateId:"velocity-7",variant:"viral-recap",gradient:"from-slate-900 to-cyan-500",prompt:"Create a high-energy viral recap with fast cuts, strong visual hooks and a replay-worthy ending."},{label:"Product spotlight",templateId:"product-showcase",variant:"product-spotlight",gradient:"from-amber-950 to-orange-500",prompt:"Create a premium product spotlight with clean framing, bold details and a polished brand ending."},{label:"Anime world",templateId:"glow-up",variant:"anime-world",gradient:"from-violet-950 to-pink-500",prompt:"Create an anime-inspired world with vivid color, dramatic reveals and energetic scene changes."}].map((style) => <button key={style.label} type="button" onClick={() => startAiStyle(style)} className="relative h-[126px] w-[112px] shrink-0 overflow-hidden rounded-xl border border-white/10 text-left shadow-lg"><CutStudioArtwork variant={style.variant} gradient={style.gradient} className="absolute inset-0"/><span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 to-transparent px-2 pb-2 pt-6 text-[10px] font-black">{style.label}</span><span className="absolute right-2 top-2 rounded bg-black/55 px-1.5 py-0.5 text-[7px] font-black tracking-wider text-cyan-100">STYLE</span></button>)}</div>
+            <button type="button" onClick={openPicker} className="mb-2 flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[.05] p-3 text-left"><span className="grid h-9 w-9 place-items-center rounded-lg bg-cyan-200/10 text-cyan-200"><ImagePlus size={18}/></span><span><b className="block text-xs">Quick media edit</b><small className="text-[10px] text-slate-500">Import media and open Motion Studio</small></span><ChevronRight className="ml-auto" size={15}/></button>
             <div className="rounded-2xl border border-cyan-200/20 bg-[#111923] p-3 shadow-xl"><label className="mb-2 block text-xs font-bold">Describe your video concept</label><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} placeholder="A cinematic football highlight with dramatic slow motion, bold captions and energetic transitions…" className="w-full resize-none rounded-xl border border-white/10 bg-black/25 p-3 text-xs leading-relaxed outline-none focus:border-cyan-200/40"/><div className="mt-2 flex items-center justify-between"><span className="text-[9px] text-slate-500">Save prompt as a project draft</span><button type="button" onClick={saveConcept} className="rounded-full bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Save concept ✦</button></div></div>
-            <p className="mt-3 text-[10px] leading-relaxed text-slate-500">AI generation is not connected in this workspace yet; prompts are saved as drafts rather than presented as completed generated media.</p>
+            <p className="mt-3 text-[10px] leading-relaxed text-slate-500">Choose a style to open its guided multi-scene editor. These are media-based creative blueprints; generative AI video output is not enabled in this workspace yet.</p>
           </section>}
           {tab === "library" && <section className="px-4 pb-6 pt-5"><div className="mb-4 flex items-center justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-200">Your workspace</p><h1 className="mt-1 text-2xl font-black">Library</h1></div><button type="button" onClick={() => setProjects((items) => [...items].reverse())} className="rounded-lg border border-white/10 bg-white/[.05] px-3 py-2 text-xs">⇅</button></div>
             <button type="button" onClick={() => setTab("ai")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-300/15 bg-gradient-to-r from-violet-950/60 to-cyan-950/40 p-3 text-left"><span className="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-400"><UserRound size={20}/></span><span><b className="block text-xs">Create AI character</b><small className="text-[10px] text-slate-400">Explore character concepts in AI Lab</small></span><ChevronRight className="ml-auto" size={15}/></button>
@@ -180,7 +190,7 @@ function CutStudioHome() {
             {["Creator events","Purchased assets","Likes & favorites","View history","Help center","Studio preferences"].map((name) => <button key={name} type="button" onClick={() => toast.info(name + " will open from your NEXORA account.")} className="flex w-full items-center justify-between border-b border-white/[.07] py-4 text-left text-xs font-semibold text-slate-200"><span>{name}</span><ChevronRight size={15} className="text-slate-500"/></button>)}
           </section>}
         </div>
-        <nav aria-label="CutStudio sections" className="fixed inset-x-0 bottom-16 z-50 mx-auto grid h-[54px] w-full max-w-6xl grid-cols-5 border-t border-white/10 bg-[#0e1018]/[.98] px-1 shadow-[0_-10px_24px_rgba(0,0,0,.3)] backdrop-blur-xl">
+        <nav aria-label="Motion Studio sections" className="fixed inset-x-0 bottom-16 z-50 mx-auto grid h-[54px] w-full max-w-6xl grid-cols-5 border-t border-white/10 bg-[#0e1018]/[.98] px-1 shadow-[0_-10px_24px_rgba(0,0,0,.3)] backdrop-blur-xl">
           {navItems.map(({id,label,Icon}) => <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={"flex flex-col items-center justify-center gap-0.5 text-[8px] font-bold " + (tab === id ? "text-cyan-200" : "text-slate-500")}><Icon size={18}/>{label}</button>)}
         </nav>
       </main>
@@ -216,12 +226,12 @@ function CutStudioHome() {
         </div>
       </div>}
       {templateComposerOpen && activeTemplate && <CutStudioTemplateComposer template={activeTemplate} files={templateFiles} onExit={() => setTemplateComposerOpen(false)} />}
-      {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed}/></div>}
+      {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed} initialEffect={launchEffect}/></div>}
     </>
   );
 }
 
-function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; initialFile?: File | null }) {
+function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none" }: { onExit: () => void; initialFile?: File | null; initialEffect?: Effect }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -235,7 +245,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
   const [trimEnd, setTrimEnd] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [filter, setFilter] = useState<Filter>("none");
-  const [effect, setEffect] = useState<Effect>("none");
+  const [effect, setEffect] = useState<Effect>(initialEffect);
   const [ratio, setRatio] = useState<Ratio>("9:16");
   const [caption, setCaption] = useState("");
   const [captionStyle, setCaptionStyle] = useState<"pop" | "box" | "clean">("pop");
@@ -409,7 +419,7 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
         if (!blob) { toast.error("Photo export failed. Your source image is unchanged."); return; }
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-cutstudio") + "-edit.jpg";
+        anchor.href = url; anchor.download = (fileName.replace(/\.[^.]+$/, "") || "nexora-motion-studio") + "-edit.jpg";
         anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 30000);
         toast.success("Photo export prepared");
       }, "image/jpeg", .92);
@@ -522,9 +532,9 @@ function CutStudioEditor({ onExit, initialFile = null }: { onExit: () => void; i
     <main data-testid="nexora-cutstudio" className="mx-auto flex h-[100dvh] min-h-0 w-full max-w-6xl flex-col overflow-hidden bg-[#08090f] pb-[58px] text-white sm:rounded-2xl sm:border sm:border-white/10">
       <header className="flex h-12 shrink-0 items-center justify-between border-b border-white/10 bg-[#12131b] px-3">
         <div className="flex min-w-0 items-center gap-2">
-          <button type="button" onClick={onExit} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[.06]" aria-label="Back to CutStudio"><ArrowLeft size={17}/></button>
+          <button type="button" onClick={onExit} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/[.06]" aria-label="Back to Motion Studio"><ArrowLeft size={17}/></button>
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-white text-black"><Film size={16}/></span>
-          <div className="min-w-0"><b className="block text-xs font-black">NEXORA CutStudio</b><span className="block truncate text-[9px] text-slate-500">{fileName || "Video editing workspace"}</span></div>
+          <div className="min-w-0"><b className="block text-xs font-black">NEXORA Motion Studio</b><span className="block truncate text-[9px] text-slate-500">{fileName || "Video editing workspace"}</span></div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <label className="cursor-pointer rounded-lg border border-white/10 bg-white/[.06] px-2.5 py-1.5 text-[10px] font-bold">+ Media<input className="hidden" type="file" accept="video/*,image/*" onChange={(e) => { importMedia(e.target.files?.[0]); e.currentTarget.value = ""; }}/></label>
