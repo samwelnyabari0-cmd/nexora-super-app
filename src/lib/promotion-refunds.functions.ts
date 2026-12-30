@@ -6,9 +6,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 const PAYSTACK_API = "https://api.paystack.co";
 type RefundStatus = "pending" | "processing" | "needs-attention" | "failed" | "processed";
 
+/** Normalize Paystack/API and database spellings to the RPC's canonical status. */
 function refundStatus(value: unknown): RefundStatus | null {
-  return value === "pending" || value === "processing" || value === "needs-attention" || value === "failed" || value === "processed"
-    ? value
+  const normalized = typeof value === "string" ? value.trim().toLowerCase().replaceAll("_", "-") : "";
+  return normalized === "pending" || normalized === "processing" || normalized === "needs-attention" || normalized === "failed" || normalized === "processed"
+    ? normalized
     : null;
 }
 
@@ -146,7 +148,7 @@ export const cancelBoostCampaign = createServerFn({ method: "POST" })
         return { success: true, status: "cancelled", refundStatus: "pending", refundAmount: amount, message: "Refund request may have reached Paystack. Nexora will reconcile it using the same refund reference; do not submit another refund." };
       }
 
-      let payload = await response.json() as { status?: boolean; message?: string; data?: Record<string, unknown> };
+      const payload = await response.json() as { status?: boolean; message?: string; data?: Record<string, unknown> };
       let gatewayData = payload.data;
       if (response.status === 409) {
         gatewayData = await getGatewayRefund(refundReference, apiKey) ?? undefined;
