@@ -60,7 +60,8 @@ function CutStudioHome() {
   const [pickerItems, setPickerItems] = useState<Array<{ id: string; file: File; url: string }>>([]);
   const pickerUrlsRef = useRef<string[]>([]);
   const [pickerSelected, setPickerSelected] = useState<string[]>([]);
-  const [pickerPurpose, setPickerPurpose] = useState<"editor" | "template">("editor");
+  const [pickerPurpose, setPickerPurpose] = useState<"editor" | "template" | "template-slot">("editor");
+  const [activeSlotIndex, setActiveSlotIndex] = useState(0);
   const [activeTemplate, setActiveTemplate] = useState<CutStudioTemplate | null>(null);
   const [templateFiles, setTemplateFiles] = useState<File[]>([]);
   const [templateComposerOpen, setTemplateComposerOpen] = useState(false);
@@ -88,6 +89,16 @@ function CutStudioHome() {
   const confirmPicker = () => {
     const chosen = pickerSelected.map((id) => pickerItems.find((item) => item.id === id)).filter((item): item is (typeof pickerItems)[number] => Boolean(item));
     if (!chosen.length) return;
+    if (pickerPurpose === "template-slot") {
+      const template = activeTemplate;
+      if (!template) return;
+      if (chosen.length !== 1) { toast.error("Choose one media file for this slot."); return; }
+      const file = chosen[0].file;
+      const valid = template.media === "mixed" || (template.media === "video" ? file.type.startsWith("video/") : file.type.startsWith("image/"));
+      if (!valid) { toast.error(template.media === "video" ? "This template requires video clips only." : "This template requires photos only."); return; }
+      setTemplateFiles((current) => { const next = [...current]; next[activeSlotIndex] = file; return next; });
+      setPickerOpen(false); setPickerPurpose("editor"); setTemplateComposerOpen(true); return;
+    }
     if (pickerPurpose === "template") {
       const template = activeTemplate;
       if (!template) return;
@@ -144,9 +155,19 @@ function CutStudioHome() {
   ];
   const startFromTemplate = (template: CutStudioTemplate) => {
     setActiveTemplate(template);
-    setPickerPurpose("template");
-    setPickerType(template.media === "photo" ? "photo" : "video");
+    setTemplateFiles(Array.from({ length: template.maxItems }, () => null));
+    setTemplateComposerOpen(true);
+    setPickerOpen(false);
+    setPickerPurpose("editor");
+    setTab("edit");
+  };
+  const pickTemplateSlot = (slotIndex: number) => {
+    if (!activeTemplate) return;
+    setActiveSlotIndex(slotIndex);
+    setPickerPurpose("template-slot");
+    setPickerType(activeTemplate.media === "photo" ? "photo" : "video");
     setPickerSelected([]);
+    setTemplateComposerOpen(false);
     setPickerOpen(true);
   };
   const startAiStyle = (style: { label: string; templateId: string; prompt: string }) => {
@@ -213,7 +234,7 @@ function CutStudioHome() {
       {pickerOpen && <div className="fixed inset-0 z-[90] flex flex-col bg-[#0b0b10] text-white" role="dialog" aria-modal="true" aria-label="Choose media to edit">
         <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3">
           <button type="button" onClick={() => setPickerOpen(false)} className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/10" aria-label="Close media picker"><X size={19}/></button>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden"><span className="truncate text-[9px] font-semibold text-cyan-200">{pickerPurpose === "template" && activeTemplate ? "Choose " + (activeTemplate.minItems === activeTemplate.maxItems ? activeTemplate.minItems : activeTemplate.minItems + "–" + activeTemplate.maxItems) + " " + (activeTemplate.media === "photo" ? "photos" : activeTemplate.media === "video" ? "videos" : "media items") + " for " + activeTemplate.title : "Choose media for your edit"}</span><div className="flex min-w-0 gap-4 overflow-x-auto [scrollbar-width:none]">
+          <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden"><span className="truncate text-[9px] font-semibold text-cyan-200">{pickerPurpose === "template-slot" && activeTemplate ? "Choose media for Slot " + (activeSlotIndex + 1) + " · " + activeTemplate.title : pickerPurpose === "template" && activeTemplate ? "Choose " + (activeTemplate.minItems === activeTemplate.maxItems ? activeTemplate.minItems : activeTemplate.minItems + "–" + activeTemplate.maxItems) + " " + (activeTemplate.media === "photo" ? "photos" : activeTemplate.media === "video" ? "videos" : "media items") + " for " + activeTemplate.title : "Choose media for your edit"}</span><div className="flex min-w-0 gap-4 overflow-x-auto [scrollbar-width:none]">
             {["Recent","Generated","Spaces","Stock"].map((source) => <button key={source} type="button" onClick={() => setPickerSource(source)} className={"shrink-0 text-sm font-bold " + (pickerSource === source ? "text-white" : "text-slate-500")}>{source}{source === "Recent" || source === "Spaces" ? " ⌄" : ""}</button>)}
             </div>
           </div>
@@ -242,7 +263,7 @@ function CutStudioHome() {
           <button type="button" disabled={!pickerSelected.length} onClick={confirmPicker} className="shrink-0 rounded-lg bg-cyan-300 px-5 py-2.5 text-xs font-black text-black disabled:opacity-40">Add ({pickerSelected.length})</button>
         </div>
       </div>}
-      {templateComposerOpen && activeTemplate && <CutStudioTemplateComposer template={activeTemplate} files={templateFiles} onExit={() => setTemplateComposerOpen(false)} />}
+      {templateComposerOpen && activeTemplate && <CutStudioTemplateComposer template={activeTemplate} files={templateFiles} onPickSlot={pickTemplateSlot} onExit={() => setTemplateComposerOpen(false)} />}
       {editorOpen && <div className="fixed inset-0 z-[80] bg-[#08090f]"><CutStudioEditor onExit={() => setEditorOpen(false)} initialFile={editorSeed} initialEffect={launchEffect}/></div>}
     </>
   );
