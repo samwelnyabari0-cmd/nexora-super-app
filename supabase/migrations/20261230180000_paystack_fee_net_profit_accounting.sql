@@ -34,7 +34,9 @@ alter table public.store_orders
 
 update public.store_orders
 set platform_fee_percent = case
-  when total_amount > 0 then round(nexora_commission * 100 / total_amount, 2)
+  when total_amount > 0
+    and round(nexora_commission * 100 / total_amount, 2) between 2 and 5
+    then round(nexora_commission * 100 / total_amount, 2)
   else 3
 end
 where platform_fee_percent is null;
