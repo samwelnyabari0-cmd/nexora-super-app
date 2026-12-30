@@ -105,9 +105,9 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
 type Source = HTMLVideoElement | HTMLImageElement;
 type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; fontSize:number; textY:number; trimStart:number; trimEnd:number; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
 const freshSceneEdit = ():SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",fontSize:42,textY:78,trimStart:0,trimEnd:0,filter:"none"});
-export function CutStudioTemplateComposer({ template, files, onExit }: { template: CutStudioTemplate; files: File[]; onExit: () => void }) {
+export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit }: { template: CutStudioTemplate; files: Array<File | null>; onPickSlot: (slotIndex: number) => void; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sourcesRef = useRef<Source[]>([]);
+  const sourcesRef = useRef<Array<Source | null>>([]);
   const urlsRef = useRef<string[]>([]);
   const cancelledRef = useRef(false);
   const [ready,setReady] = useState(0);
@@ -118,13 +118,16 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
   const [panel,setPanel] = useState<"frame"|"adjust"|"text"|"clip">("frame");
   const [ratio,setRatio] = useState<"9:16"|"4:5"|"1:1"|"16:9">("9:16");
   const [sceneEdits,setSceneEdits] = useState<SceneEdit[]>(() => files.map(()=>freshSceneEdit()));
-  const allReady = ready === files.length && files.length > 0;
+  const filledCount = files.filter((file): file is File => Boolean(file)).length;
+  const allReady = files.length > 0 && filledCount === files.length && ready === files.length;
   useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const sizes={"9:16":[720,1280],"4:5":[864,1080],"1:1":[1080,1080],"16:9":[1280,720]} as const;canvas.width=sizes[ratio][0];canvas.height=sizes[ratio][1];},[ratio]);
   useEffect(()=>{
-    cancelledRef.current=false;
-    setSceneEdits(files.map(()=>freshSceneEdit())); setSelectedIndex(0);
-    const urls:string[]=[]; const sources:Source[]=[];
+    cancelledRef.current=false; setReady(0);
+    setSceneEdits(current=>files.map((_,index)=>current[index]??freshSceneEdit()));
+    setSelectedIndex(current=>Math.min(current,Math.max(0,files.length-1)));
+    const urls:string[]=[]; const sources:Array<Source|null>=[];
     files.forEach(file=>{
+      if(!file){sources.push(null);return;}
       const url=URL.createObjectURL(file); urls.push(url);
       if(file.type.startsWith("video/")){
         const v=document.createElement("video"); v.src=url; v.muted=true; v.playsInline=true; v.preload="auto";
@@ -135,7 +138,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
       }
     });
     urlsRef.current=urls; sourcesRef.current=sources;
-    return ()=>{cancelledRef.current=true;sources.forEach(s=>{if(s instanceof HTMLVideoElement)s.pause()});urls.forEach(URL.revokeObjectURL)};
+    return ()=>{cancelledRef.current=true;sources.forEach(source=>{if(source instanceof HTMLVideoElement)source.pause()});urls.forEach(URL.revokeObjectURL)};
   },[files]);
   const updateScene=(patch:Partial<SceneEdit>)=>setSceneEdits(current=>current.map((item,index)=>index===selectedIndex?{...item,...patch}:item));
   const cover=(source:Source,zoom=1,index=selectedIndex)=>{
@@ -203,7 +206,8 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     const sources=sourcesRef.current;if(!sources.length)throw new Error("No media selected");
     for(let i=0;i<sources.length;i++){
       if(cancelledRef.current)return;
-      const source=sources[i];setStatus("Scene "+(i+1)+" of "+sources.length);setProgress(Math.round(i/sources.length*90));
+      const source=sources[i]; if(!source) throw new Error("Fill every media slot before previewing or exporting.");
+      setSelectedIndex(i); setStatus("Scene "+(i+1)+" of "+sources.length);setProgress(Math.round(i/sources.length*90));
       if(source instanceof HTMLVideoElement){
         source.pause();
         const edit=sceneEdits[i]??freshSceneEdit();
@@ -245,7 +249,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
   };
   const preview=async()=>{if(!allReady||busy)return;cancelledRef.current=false;setBusy(true);try{await renderSequence()}catch(e){toast.error(e instanceof Error?e.message:"Preview failed")}finally{setBusy(false);setStatus("Preview ready")}};
   const saveProject=()=>{
-    try{const project={version:1,templateId:template.id,templateTitle:template.title,savedAt:new Date().toISOString(),ratio,assets:files.map(file=>({name:file.name,type:file.type,size:file.size})),sceneEdits};
+    try{const project={version:1,templateId:template.id,templateTitle:template.title,savedAt:new Date().toISOString(),ratio,assets:files.map(file=>file?({name:file.name,type:file.type,size:file.size}):null),sceneEdits};
       const key="nexora_cutstudio_template_projects_v1";const existing=JSON.parse(localStorage.getItem(key)||"[]");localStorage.setItem(key,JSON.stringify([project,...(Array.isArray(existing)?existing:[])].slice(0,30)));
       const blob=new Blob([JSON.stringify(project,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="nexora-"+template.id+"-project.json";a.click();URL.revokeObjectURL(url);toast.success("Project settings saved. Export the video when ready.");
     }catch{toast.error("Could not save this project on this device.");}
@@ -264,15 +268,15 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
     finally{stream.getTracks().forEach(t=>t.stop());setBusy(false);setStatus("Ready")}
   };
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{files.length} media assets · {template.transition} transitions</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">MOTION STUDIO</span></header>
+    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{filledCount}/{files.length} slots filled · {template.clipSeconds}s per slot · {template.transition} transition</span></div><span className="rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100">MOTION STUDIO</span></header>
     <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
-      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/75 text-center text-xs text-slate-300">Loading media {ready}/{files.length}…</div>}</div>
-      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 flex gap-1.5 overflow-x-auto">{files.map((f,i)=><div key={f.name+i} className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-2 text-center"><span className="block text-[9px] font-bold">#{i+1}</span><span className="block truncate text-[8px] text-slate-500">{f.name}</span></div>)}</div></div>
+      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={720} height={1280} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}{files[selectedIndex]&&!allReady&&<div className="absolute inset-0 flex items-center justify-center bg-black/65 text-center text-xs text-slate-300">Preparing media {ready}/{filledCount}…</div>}</div>
+      <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>{setSelectedIndex(i);if(!file)onPickSlot(i)}} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p></div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
         <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
         <div className="space-y-3 p-3">
           {panel==="frame"&&<>
-            <label className="block text-[10px] font-bold text-slate-300">Selected scene</label><div className="flex gap-1.5 overflow-x-auto pb-1">{files.map((file,index)=><button key={file.name+index} type="button" onClick={()=>setSelectedIndex(index)} className={"min-w-12 rounded-lg border px-3 py-2 text-[10px] font-bold "+(selectedIndex===index?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 text-slate-400")}>#{index+1}</button>)}</div>
+            <label className="block text-[10px] font-bold text-slate-300">Selected scene</label><div className="flex gap-1.5 overflow-x-auto pb-1">{files.map((file,index)=><button key={index} type="button" onClick={()=>{setSelectedIndex(index);if(!file)onPickSlot(index)}} className={"min-w-12 rounded-lg border px-3 py-2 text-[10px] font-bold "+(selectedIndex===index?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 text-slate-400")}>#{index+1}{file?" ✓":" +"}</button>)}</div>
             <div className="grid grid-cols-2 gap-2"><label className="text-[10px] text-slate-400">Frame fit<select value={sceneEdits[selectedIndex]?.fit??"cover"} onChange={e=>updateScene({fit:e.target.value as SceneEdit["fit"]})} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option value="cover">Fill / Crop</option><option value="contain">Fit / Letterbox</option></select></label><label className="text-[10px] text-slate-400">Aspect ratio<select value={ratio} onChange={e=>setRatio(e.target.value as typeof ratio)} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option>9:16</option><option>4:5</option><option>1:1</option><option>16:9</option></select></label></div>
             {([["Zoom","zoom",.5,3,.05],["Horizontal position","x",-50,50,1],["Vertical position","y",-50,50,1],["Rotate","rotation",-180,180,1]] as const).map(([label,key,min,max,step])=><label key={key} className="block text-[10px] text-slate-400">{label}<input type="range" min={min} max={max} step={step} value={sceneEdits[selectedIndex]?.[key]??(key==="zoom"?1:0)} onChange={e=>updateScene({[key]:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>)}
           </>}
@@ -294,7 +298,7 @@ export function CutStudioTemplateComposer({ template, files, onExit }: { templat
           <p className="text-[9px] text-slate-500">Adjustments are applied to the live preview and baked into the exported video.</p>
         </div>
       </div>
-      <p className="max-w-md text-center text-[9px] leading-relaxed text-slate-500">Exports a vertical or landscape WebM montage with per-scene crop, position, rotation, color, text, trim, transitions and outro. Original media stays unchanged.</p>
+      <p className="max-w-md text-center text-[9px] leading-relaxed text-slate-500">Browser export currently produces WebM. Native FFmpeg / platform MP4 rendering is not connected yet. Original media stays unchanged.</p>
     </div>
     <footer className="flex shrink-0 gap-2 border-t border-white/10 bg-[#10131b] p-3"><button type="button" onClick={saveProject} disabled={!allReady||busy} className="rounded-xl border border-white/15 bg-white/[.06] px-3 py-3 text-[10px] font-bold disabled:opacity-40">Save project</button><button type="button" disabled={!allReady||busy} onClick={preview} className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[.06] py-3 text-xs font-bold disabled:opacity-40"><Play size={15}/> Preview</button><button type="button" disabled={!allReady||busy} onClick={exportVideo} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 disabled:opacity-40"><Clapperboard size={15}/>{busy?"Rendering…":"Export video"}</button></footer>
   </div>;
