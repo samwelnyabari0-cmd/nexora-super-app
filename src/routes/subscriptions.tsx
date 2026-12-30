@@ -33,10 +33,12 @@ export const Route = createFileRoute("/subscriptions")({
 
 const freeFeatures = [
   "Browse photos, Shorts, Reels and long-form videos",
-  "Daily uploads: 3 files on Personal or 7 on a free Creator profile",
-  "Storage: 2GB Personal or 10GB Creator profile",
-  "Maximum file size: 500MB Personal or 2GB Creator profile",
-  "Photo, vertical short-form and long-form video publishing",
+  "Daily uploads: 3 files on Personal or 7 on a free Creator/Business profile",
+  "Storage: 2GB Personal or 10GB Creator/Business profile",
+  "Maximum file size: 500MB Personal or 2GB Creator/Business profile",
+  "Long-form videos up to 10 minutes Personal or 30 minutes Creator/Business",
+  "Creator Forge decks up to 6 media items",
+  "1 collaborator, 1 hotspot and up to 5 hashtags",
 ];
 
 const proFeatures = [
@@ -44,8 +46,10 @@ const proFeatures = [
   "50GB account media storage",
   "Uploads up to 5GB per file",
   "Long-form videos up to 60 minutes",
+  "Creator Forge Edits mode and precision filter-intensity controls",
+  "Creator Forge decks up to 15 media items",
+  "Up to 5 collaborators, 5 hotspots and 15 hashtags",
   "AI video generation — Coming Soon; not yet available on any plan",
-  "Precision filter-intensity controls in Creator Studio",
   "10% platform cut on eligible creator earnings",
 ];
 
@@ -53,9 +57,12 @@ const studioFeatures = [
   "Everything in Pro, with 30 media uploads per day",
   "250GB account media storage",
   "Uploads up to 10GB per file",
-  "Advanced Creator Studio timeline and editing workspace",
+  "No Studio plan-level long-form duration cap",
+  "Advanced Creator Studio timeline, voiceover and audio-mix workspace",
+  "Creator Forge decks up to 30 media items",
+  "Unlimited collaborators and hotspots; up to 30 hashtags",
+  "Studio Channel and Ad creation formats",
   "AI video generation — Coming Soon; not yet available on any plan",
-  "Voiceover recording and audio-mix tools",
   "5% platform cut on eligible creator earnings",
 ];
 
