@@ -103,8 +103,8 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
 }
 
 type Source = HTMLVideoElement | HTMLImageElement;
-type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; fontSize:number; textY:number; trimStart:number; trimEnd:number; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
-const freshSceneEdit = ():SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",fontSize:42,textY:78,trimStart:0,trimEnd:0,filter:"none"});
+type SceneEdit = { zoom:number; x:number; y:number; fit:"cover"|"contain"; rotation:number; brightness:number; contrast:number; saturation:number; text:string; fontSize:number; textY:number; trimStart:number; trimEnd:number; speed:number; transition:"skull"|"flash"|"zoom"|"soft"; filter:"none"|"cinema"|"vivid"|"mono"|"warm" };
+const freshSceneEdit = (transition:CutStudioTemplate["transition"]="soft"):SceneEdit => ({zoom:1,x:0,y:0,fit:"cover",rotation:0,brightness:100,contrast:100,saturation:100,text:"",fontSize:42,textY:78,trimStart:0,trimEnd:0,speed:1,transition,filter:"none"});
 export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit }: { template: CutStudioTemplate; files: Array<File | null>; onPickSlot: (slotIndex: number) => void; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sourcesRef = useRef<Array<Source | null>>([]);
@@ -123,7 +123,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
   useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const sizes={"9:16":[720,1280],"4:5":[864,1080],"1:1":[1080,1080],"16:9":[1280,720]} as const;canvas.width=sizes[ratio][0];canvas.height=sizes[ratio][1];},[ratio]);
   useEffect(()=>{
     cancelledRef.current=false; setReady(0);
-    setSceneEdits(current=>files.map((_,index)=>current[index]??freshSceneEdit()));
+    setSceneEdits(current=>files.map((_,index)=>current[index]??freshSceneEdit(template.transition)));
     setSelectedIndex(current=>Math.min(current,Math.max(0,files.length-1)));
     const urls:string[]=[]; const sources:Array<Source|null>=[];
     files.forEach(file=>{
@@ -139,7 +139,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
     });
     urlsRef.current=urls; sourcesRef.current=sources;
     return ()=>{cancelledRef.current=true;sources.forEach(source=>{if(source instanceof HTMLVideoElement)source.pause()});urls.forEach(URL.revokeObjectURL)};
-  },[files]);
+  },[files,template.transition]);
   const updateScene=(patch:Partial<SceneEdit>)=>setSceneEdits(current=>current.map((item,index)=>index===selectedIndex?{...item,...patch}:item));
   const cover=(source:Source,zoom=1,index=selectedIndex)=>{
     const canvas=canvasRef.current,ctx=canvas?.getContext("2d"); if(!canvas||!ctx)return;
@@ -221,16 +221,17 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
         }
         const sourceEnd=Number.isFinite(source.duration)?source.duration:template.clipSeconds;
         const clipLength=Math.max(.1,Math.min(template.clipSeconds,Math.max(.1,(edit.trimEnd>startAt?edit.trimEnd:sourceEnd)-startAt)));
+        source.playbackRate=edit.speed;
         try{await source.play()}catch{throw new Error("This video could not be played by your browser.")};
-        const startedAt=source.currentTime;
+        const startedAt=performance.now();
         await new Promise<void>((resolve,reject)=>{
           let raf=0;let settled=false;let watchdog=0;
           const finish=(error?:Error)=>{if(settled)return;settled=true;window.clearTimeout(watchdog);cancelAnimationFrame(raf);source.pause();if(error)reject(error);else resolve()};
           const draw=()=>{
             if(cancelledRef.current){finish();return}
-            const elapsed=Math.max(0,source.currentTime-startedAt);
+            const elapsed=Math.max(0,(performance.now()-startedAt)/1000);
             cover(source,1+.035*Math.min(1,elapsed/clipLength),i);
-            if(source.ended||elapsed>=clipLength-.015){finish();return}
+            if(source.ended||elapsed>=clipLength/edit.speed-.015){finish();return}
             if(source.error){finish(new Error("A selected video stopped decoding during export."));return}
             raf=requestAnimationFrame(draw);
           };
@@ -239,9 +240,11 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
         });
       }else await animate(template.clipSeconds,p=>cover(source,1+.075*p,i));
       if(i<sources.length-1){
-        setStatus(template.transition==="skull"?"Skull transition":"Transition");
-        if(template.transition==="skull")await animate(.62,skullFrame);
-        else if(template.transition==="flash")await animate(.24,p=>{const c=canvasRef.current,ctx=c?.getContext("2d");if(c&&ctx){ctx.fillStyle=p<.5?"#f4fbff":"#05060b";ctx.fillRect(0,0,c.width,c.height)}});
+        const transition=sceneEdits[i]?.transition??template.transition;
+        setStatus(transition==="skull"?"Skull transition":"Transition");
+        if(transition==="skull")await animate(.62,skullFrame);
+        else if(transition==="flash")await animate(.24,p=>{const c=canvasRef.current,ctx=c?.getContext("2d");if(c&&ctx){ctx.fillStyle=p<.5?"#f4fbff":"#05060b";ctx.fillRect(0,0,c.width,c.height)}});
+        else if(transition==="zoom")await animate(.38,p=>{const c=canvasRef.current,ctx=c?.getContext("2d");if(c&&ctx){ctx.fillStyle="rgba(4,6,14,"+(1-p)+")";ctx.fillRect(0,0,c.width,c.height);ctx.strokeStyle="rgba(100,230,255,"+(1-p)+")";ctx.lineWidth=18*(1-p);ctx.strokeRect(c.width*.08-p*c.width*.04,c.height*.08-p*c.height*.04,c.width*.84+p*c.width*.08,c.height*.84+p*c.height*.08)}});
         else await animate(.42,p=>{const c=canvasRef.current,ctx=c?.getContext("2d");if(c&&ctx){ctx.fillStyle="rgba(4,6,14,"+(1-p)+")";ctx.fillRect(0,0,c.width,c.height)}});
       }
     }
@@ -291,9 +294,11 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
             <button type="button" onClick={()=>updateScene({text:""})} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Remove text</button>
           </>}
           {panel==="clip"&&<>
-            <p className="text-[10px] text-slate-400">Trim the selected video scene. Photos use the template duration.</p>
+            <p className="text-[10px] text-slate-400">Per-slot timing and transition controls. Photos use the template duration.</p>
+            <label className="block text-[10px] text-slate-400">Playback speed · {(sceneEdits[selectedIndex]?.speed??1).toFixed(2)}×<input type="range" min=".5" max="2" step=".05" value={sceneEdits[selectedIndex]?.speed??1} onChange={e=>updateScene({speed:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label>
+            <label className="block text-[10px] text-slate-400">Transition after this slot<select value={sceneEdits[selectedIndex]?.transition??template.transition} onChange={e=>updateScene({transition:e.target.value as SceneEdit["transition"]})} className="mt-1 w-full rounded-lg border border-white/10 bg-[#080d16] p-2 text-xs text-white"><option value="soft">Soft dissolve</option><option value="flash">Flash</option><option value="zoom">Zoom</option><option value="skull">Skull</option></select></label>
             {sourcesRef.current[selectedIndex] instanceof HTMLVideoElement? <><label className="block text-[10px] text-slate-400">Trim start · {(sceneEdits[selectedIndex]?.trimStart??0).toFixed(1)}s<input type="range" min={0} max={Math.max(1,(sourcesRef.current[selectedIndex] as HTMLVideoElement).duration||30)} step={.1} value={sceneEdits[selectedIndex]?.trimStart??0} onChange={e=>updateScene({trimStart:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label><label className="block text-[10px] text-slate-400">Trim end · {(sceneEdits[selectedIndex]?.trimEnd??0).toFixed(1)}s (0 = source end)<input type="range" min={0} max={Math.max(1,(sourcesRef.current[selectedIndex] as HTMLVideoElement).duration||30)} step={.1} value={sceneEdits[selectedIndex]?.trimEnd??0} onChange={e=>updateScene({trimEnd:Number(e.target.value)})} className="mt-1 w-full accent-cyan-300"/></label></>:<p className="text-[10px] text-slate-500">This asset is a photo; clip duration is controlled by the template.</p>}
-            <button type="button" onClick={()=>setSceneEdits(current=>current.map((item,index)=>index===selectedIndex?freshSceneEdit():item))} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Reset this scene</button>
+            <button type="button" onClick={()=>setSceneEdits(current=>current.map((item,index)=>index===selectedIndex?freshSceneEdit(template.transition):item))} className="rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold">Reset this scene</button>
           </>}
           <p className="text-[9px] text-slate-500">Adjustments are applied to the live preview and baked into the exported video.</p>
         </div>
