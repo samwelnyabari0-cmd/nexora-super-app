@@ -63,7 +63,7 @@ function CutStudioHome() {
   const [pickerPurpose, setPickerPurpose] = useState<"editor" | "template" | "template-slot">("editor");
   const [activeSlotIndex, setActiveSlotIndex] = useState(0);
   const [activeTemplate, setActiveTemplate] = useState<CutStudioTemplate | null>(null);
-  const [templateFiles, setTemplateFiles] = useState<File[]>([]);
+  const [templateFiles, setTemplateFiles] = useState<Array<File | null>>([]);
   const [templateComposerOpen, setTemplateComposerOpen] = useState(false);
   const [editorSeed, setEditorSeed] = useState<File | null>(null);
   const [launchEffect, setLaunchEffect] = useState<Effect>("none");
