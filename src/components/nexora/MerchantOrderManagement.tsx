@@ -8,7 +8,7 @@ type Order = {
   total_amount: number; payment_status: string; fulfillment_status: string; created_at: string;
   shipping_carrier: string | null; tracking_number: string | null; tracking_url: string | null;
 };
-type OrderIssue = { id: string; order_id: string; request_type: string; description: string; status: string; created_at: string };
+type OrderIssue = { id: string; order_id: string; request_type: string; description: string; status: string; merchant_response: string | null; created_at: string };
 type Line = {
   id: string; order_id: string; product_name: string; quantity: number;
   unit_price_kes: number; line_total_kes: number; selected_variant: string | null;
@@ -32,6 +32,7 @@ export function MerchantOrderManagement() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [shippingDrafts, setShippingDrafts] = useState<Record<string, ShippingDraft>>({});
+  const [issueReplies, setIssueReplies] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -63,7 +64,7 @@ export function MerchantOrderManagement() {
     if (rows.length) {
       const { data: issueRows, error: issueError } = await (supabase as any)
         .from("store_order_issues")
-        .select("id,order_id,request_type,description,status,created_at")
+        .select("id,order_id,request_type,description,status,merchant_response,created_at")
         .eq("business_id", authData.user.id)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -80,6 +81,28 @@ export function MerchantOrderManagement() {
       ...current,
       [orderId]: { ...emptyDraft, ...current[orderId], [field]: value },
     }));
+  };
+
+  const replyToIssue = async (issue: OrderIssue) => {
+    const response = (issueReplies[issue.id] ?? "").trim();
+    if (response.length < 15 || response.length > 1500) {
+      setError("Merchant replies must be 15–1,500 characters.");
+      return;
+    }
+    if (busyId) return;
+    setBusyId(issue.id); setError(""); setMessage("");
+    const { data, error: replyError } = await (supabase as any).rpc("respond_to_store_order_issue", {
+      p_issue_id: issue.id,
+      p_response: response,
+    });
+    if (replyError || !data?.success) {
+      setError(replyError?.message || "Your reply could not be sent.");
+    } else {
+      setMessage("Your reply was sent to the buyer. Refunds and case resolution remain under Nexora review.");
+      setIssueReplies(current => ({ ...current, [issue.id]: "" }));
+      await load();
+    }
+    setBusyId("");
   };
 
   const advance = async (order: Order) => {
@@ -120,7 +143,7 @@ export function MerchantOrderManagement() {
         return <article key={order.id} className="rounded-lg border border-white/10 bg-white/[0.025] p-3">
           <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{order.order_reference}</p><p className="mt-0.5 text-[9px] text-slate-500">{new Date(order.created_at).toLocaleString("en-KE")}</p></div><span className={"shrink-0 rounded-full px-2 py-1 text-[9px] font-semibold " + (order.payment_status === "paid" ? "bg-emerald-300/10 text-emerald-200" : "bg-amber-300/10 text-amber-200")}>{order.payment_status}</span></div>
           <div className="my-2 space-y-1">{orderLines.map((line) => <div key={line.id} className="flex items-start justify-between gap-2 text-[10px]"><span className="min-w-0 text-slate-300">{line.quantity} × {line.product_name}{line.selected_variant ? " · " + line.selected_variant : ""}</span><span className="shrink-0 text-slate-400">{money(line.line_total_kes)}</span></div>)}</div>
-          {issues.filter(issue => issue.order_id === order.id).map(issue => <div key={issue.id} className="my-2 rounded-lg border border-violet-300/15 bg-violet-300/[0.04] p-2"><p className="flex items-center gap-1.5 text-[10px] font-semibold text-violet-100"><MessageSquareWarning className="h-3 w-3"/>{issue.request_type.replaceAll("_"," ")} · {issue.status.replaceAll("_"," ")}</p><p className="mt-1 whitespace-pre-wrap text-[10px] text-slate-300">{issue.description}</p><p className="mt-1 text-[9px] text-slate-500">Customer request · {new Date(issue.created_at).toLocaleString("en-KE")}</p></div>)}
+          {issues.filter(issue => issue.order_id === order.id).map(issue => <div key={issue.id} className="my-2 rounded-lg border border-violet-300/15 bg-violet-300/[0.04] p-2"><p className="flex items-center gap-1.5 text-[10px] font-semibold text-violet-100"><MessageSquareWarning className="h-3 w-3"/>{issue.request_type.replaceAll("_"," ")} · {issue.status.replaceAll("_"," ")}</p><p className="mt-1 whitespace-pre-wrap text-[10px] text-slate-300">{issue.description}</p>{issue.merchant_response && <p className="mt-2 rounded-md bg-black/20 p-2 text-[10px] text-cyan-100">Your reply: {issue.merchant_response}</p>}{["open","under_review"].includes(issue.status) && <div className="mt-2 space-y-2"><textarea value={issueReplies[issue.id] ?? ""} onChange={event => setIssueReplies(current => ({...current,[issue.id]:event.target.value}))} rows={2} maxLength={1500} placeholder="Reply to the buyer (15–1,500 characters)…" className="w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-[10px] text-white placeholder:text-slate-600"/><div className="flex justify-end"><button type="button" disabled={busyId === issue.id} onClick={() => void replyToIssue(issue)} className="rounded-lg border border-violet-300/25 bg-violet-300/10 px-3 py-2 text-[10px] font-semibold text-violet-100 disabled:opacity-50">{busyId === issue.id ? "Sending…" : issue.merchant_response ? "Update reply" : "Reply to buyer"}</button></div></div>}<p className="mt-1 text-[9px] text-slate-500">Customer request · {new Date(issue.created_at).toLocaleString("en-KE")}</p></div>)}
           {order.fulfillment_status === "shipped" || order.fulfillment_status === "delivered" ? (order.tracking_number || order.shipping_carrier) && <div className="mb-2 rounded-lg border border-cyan-300/10 bg-cyan-300/[0.04] p-2 text-[10px] text-slate-300"><p className="font-semibold text-cyan-100">{order.shipping_carrier || "Delivery"} · {order.tracking_number || "Tracking pending"}</p>{order.tracking_url && isSafeTrackingUrl(order.tracking_url) && <a href={order.tracking_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-cyan-200 underline">Open tracking link</a>}</div> : null}
           {order.payment_status === "paid" && step?.status === "shipped" && <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="text-[10px] text-slate-400">Delivery carrier<input value={draft.carrier ?? ""} onChange={(event) => updateDraft(order.id,"carrier",event.target.value)} maxLength={80} placeholder="e.g. G4S, Fargo" className="mt-1 w-full rounded-lg border border-white/10 bg-black/30 px-2.5 py-2 text-xs text-white placeholder:text-slate-600"/></label>
