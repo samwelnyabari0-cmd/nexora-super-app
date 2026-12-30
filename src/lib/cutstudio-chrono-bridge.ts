@@ -13,6 +13,8 @@ export type CutStudioChronoBridgeInput = {
   captionStart?: number;
   captionEnd?: number;
   ratio?: "9:16" | "4:5" | "1:1" | "16:9";
+  speed?: number;
+  captionStyle?: "pop" | "box" | "clean";
 };
 
 const dimensions: Record<NonNullable<CutStudioChronoBridgeInput["ratio"]>, [number, number]> = {
@@ -31,9 +33,11 @@ export function createCutStudioChronoProject(input: CutStudioChronoBridgeInput):
     : input.timelineClips.length
       ? input.timelineClips
       : [{ id: input.id + "-video", sourceStart: 0, sourceEnd: input.sourceDuration }];
+  const speed = Math.min(4, Math.max(0.25, input.speed ?? 1));
   let cursor = 0;
   const videoClips = clips.map((clip) => {
-    const duration = input.mediaType === "image" ? 5 : Math.max(0.1, clip.sourceEnd - clip.sourceStart);
+    const sourceDuration = input.mediaType === "image" ? 5 : Math.max(0.1, clip.sourceEnd - clip.sourceStart);
+    const duration = input.mediaType === "image" ? 5 : sourceDuration / speed;
     const result = {
       id: clip.id,
       assetId: input.assetId,
@@ -44,24 +48,43 @@ export function createCutStudioChronoProject(input: CutStudioChronoBridgeInput):
       duration,
       trim: { start: clip.sourceStart, end: clip.sourceEnd },
       filter: "original",
-      speed: 1,
+      speed: input.mediaType === "image" ? 1 : speed,
       volume: 1,
     } as const;
     cursor += duration;
     return result;
   });
-  const overlayClips = input.caption?.trim() && (input.captionEnd ?? 0) > (input.captionStart ?? 0)
-    ? [{
-        id: input.id + "-caption",
-        type: "text" as const,
-        src: "",
-        name: "Caption",
-        text: input.caption,
-        start: Math.max(0, input.captionStart ?? 0),
-        duration: Math.max(0.1, (input.captionEnd ?? 0) - (input.captionStart ?? 0)),
-        trim: { start: 0, end: Math.max(0.1, (input.captionEnd ?? 0) - (input.captionStart ?? 0)) },
-        filter: "original",
-      }]
+  const captionStart = Math.max(0, input.captionStart ?? 0);
+  const captionEnd = Math.max(captionStart, input.captionEnd ?? 0);
+  let timelineCursor = 0;
+  const overlayClips = input.caption?.trim() && captionEnd > captionStart
+    ? clips.flatMap((clip) => {
+        const sourceLength = input.mediaType === "image" ? 5 : Math.max(0, clip.sourceEnd - clip.sourceStart);
+        const clipPlaybackDuration = input.mediaType === "image" ? 5 : sourceLength / speed;
+        const overlapStart = Math.max(captionStart, clip.sourceStart);
+        const overlapEnd = Math.min(captionEnd, clip.sourceEnd);
+        const result = overlapEnd > overlapStart
+          ? [{
+              id: input.id + "-caption-" + clip.id,
+              type: "text" as const,
+              src: "",
+              name: "Caption",
+              text: input.caption!.trim(),
+              start: timelineCursor + (input.mediaType === "image" ? 0 : (overlapStart - clip.sourceStart) / speed),
+              duration: input.mediaType === "image" ? 5 : (overlapEnd - overlapStart) / speed,
+              trim: { start: 0, end: input.mediaType === "image" ? 5 : (overlapEnd - overlapStart) / speed },
+              filter: "original",
+              textStyle: {
+                fontSize: 28,
+                color: "#ffffff",
+                background: input.captionStyle === "box" ? "rgba(0,0,0,0.68)" : "transparent",
+                align: "center" as const,
+              },
+            }]
+          : [];
+        timelineCursor += clipPlaybackDuration;
+        return result;
+      })
     : [];
   const tracks: ChronoTrack[] = [
     { id: input.id + "-video-track", type: "video", name: "VIDEO 1", order: 0, muted: false, clips: videoClips },
