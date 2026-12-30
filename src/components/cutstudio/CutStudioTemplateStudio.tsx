@@ -77,6 +77,7 @@ export function CutStudioArtwork({ variant, gradient, className = "" }: { varian
 
 function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<AudioContext | null>(null);
   const beatTimerRef = useRef<number | null>(null);
   const [segment, setSegment] = useState(0);
