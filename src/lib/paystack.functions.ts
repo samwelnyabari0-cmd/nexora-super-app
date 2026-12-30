@@ -87,6 +87,7 @@ export const initSubscriptionPayment = createServerFn({ method: "POST" })
           amount: amountKobo,
           currency: "KES",
           reference,
+          bearer: "account",
           callback_url: `${origin}/subscriptions?paystack=return`,
           metadata: {
             user_id: context.userId,
@@ -129,6 +130,7 @@ export const initTopUp = createServerFn({ method: "POST" })
           amount: Math.round(data.amount * 100),
           currency: "KES",
           reference,
+          bearer: "account",
           callback_url: `${origin}/wallet?paystack=return`,
           metadata: { user_id: context.userId, app: "nexora" },
         }),
@@ -150,7 +152,7 @@ export const onboardMerchantAccount = createServerFn({ method: "POST" })
     businessName: z.string().trim().min(2).max(255),
     settlementBank: z.string().trim().min(2).max(30),
     accountNumber: z.string().trim().min(4).max(50),
-    platformFeePercentage: z.number().min(2).max(5).default(3),
+    platformFeePercentage: z.number().min(5).max(7).default(6),
   }).parse(input))
   .handler(async ({ data, context }) => {
     try {
@@ -182,13 +184,84 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     try {
-      const { data: merchant, error } = await context.supabase.from("merchant_accounts").select("paystack_subaccount_code, platform_fee_percentage, is_verified").eq("business_id", data.businessId).maybeSingle();
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      let order: any = null;
+
+      if (data.kind === "store_order") {
+        const { data: savedOrder, error: orderError } = await admin
+          .from("store_orders")
+          .select("id,buyer_id,business_id,total_amount,payment_status,gateway_reference")
+          .eq("order_reference", data.orderReference)
+          .maybeSingle();
+        if (orderError) throw new Error(orderError.message);
+        if (!savedOrder || savedOrder.buyer_id !== context.userId || savedOrder.business_id !== data.businessId) {
+          return { success: false, error: "The store order could not be verified for this buyer and merchant." };
+        }
+        if (savedOrder.payment_status !== "pending") {
+          return { success: false, error: "This store order is not awaiting payment." };
+        }
+        if (savedOrder.gateway_reference && savedOrder.gateway_reference !== data.orderReference) {
+          return { success: false, error: "This store order already has a different payment reference." };
+        }
+        if (Math.round(Number(savedOrder.total_amount) * 100) !== Math.round(data.amount * 100)) {
+          return { success: false, error: "Checkout amount does not match the saved store order." };
+        }
+        order = savedOrder;
+      }
+
+      const { data: merchant, error } = await admin
+        .from("merchant_accounts")
+        .select("paystack_subaccount_code, platform_fee_percentage, is_verified")
+        .eq("business_id", data.businessId)
+        .maybeSingle();
       if (error) throw new Error(error.message);
-      if (!merchant?.is_verified || !merchant.paystack_subaccount_code) return { success: false, error: "This business has not completed merchant onboarding." };
-      // Storefront checkout uses the merchant account fee (default 3%, policy range 2–5%).
-      // It is intentionally independent of Free/Pro/Studio creator earnings commissions.
-      const fee = calculateMerchantCheckoutFee(data.amount, Number(merchant.platform_fee_percentage ?? 3));
-      const payload = await paystack("/transaction/initialize", { method: "POST", body: JSON.stringify({ email: data.customerEmail, amount: fee.totalKobo, currency: "KES", reference: data.orderReference, subaccount: merchant.paystack_subaccount_code, transaction_charge: fee.platformFeeKobo, metadata: { buyer_id: context.userId, business_id: data.businessId, kind: data.kind, fee_policy: "merchant_storefront", merchant_platform_fee_percentage: fee.platformFeePercentage } }) });
+      if (!merchant?.is_verified || !merchant.paystack_subaccount_code) {
+        return { success: false, error: "This business has not completed merchant onboarding." };
+      }
+
+      // Merchant platform revenue is separate from creator commissions.
+      // Paystack processing fees are borne by the Nexora main account.
+      const grossAmount = order ? Number(order.total_amount) : data.amount;
+      const fee = calculateMerchantCheckoutFee(grossAmount, Number(merchant.platform_fee_percentage ?? 6));
+
+      if (order) {
+        const { data: reservedOrder, error: reserveError } = await admin
+          .from("store_orders")
+          .update({
+            gateway_reference: data.orderReference,
+            platform_fee_percent: fee.platformFeePercentage,
+            nexora_commission: fee.platformFeeKobo / 100,
+            merchant_earnings: fee.merchantNetKobo / 100,
+          })
+          .eq("id", order.id)
+          .eq("payment_status", "pending")
+          .select("id")
+          .maybeSingle();
+        if (reserveError) throw new Error(reserveError.message);
+        if (!reservedOrder) throw new Error("This order has already entered payment processing.");
+      }
+
+      const payload = await paystack("/transaction/initialize", {
+        method: "POST",
+        body: JSON.stringify({
+          email: data.customerEmail,
+          amount: fee.totalKobo,
+          currency: "KES",
+          reference: data.orderReference,
+          subaccount: merchant.paystack_subaccount_code,
+          transaction_charge: fee.platformFeeKobo,
+          bearer: "account",
+          metadata: {
+            app: "nexora",
+            buyer_id: context.userId,
+            business_id: data.businessId,
+            kind: data.kind,
+            fee_policy: "merchant_storefront",
+            merchant_platform_fee_percentage: fee.platformFeePercentage,
+          },
+        }),
+      });
       const authorizationUrl = (payload.data as { authorization_url?: string } | undefined)?.authorization_url;
       if (!authorizationUrl) throw new Error("Paystack did not return a checkout URL.");
       return { success: true, authorizationUrl };
@@ -217,6 +290,7 @@ export const initCreatorPayment = createServerFn({ method: "POST" })
     try {
       const body = await paystack("/transaction/initialize", { method: "POST", body: JSON.stringify({
         email, amount: Math.round(data.amount * 100), currency: "KES", reference,
+        bearer: "account",
         callback_url: `${origin}/profile?payment=return`,
         metadata: { user_id: context.userId, creator_id: data.creatorId, kind: data.kind, tier: data.tier, app: "nexora" },
       }) });
@@ -499,6 +573,7 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
             amount: amountKobo,
             currency: "KES",
             reference,
+            bearer: "account",
             callback_url: `${origin}/profile?payment=return`,
             metadata: {
               app: "nexora",
@@ -606,12 +681,20 @@ export const verifyCreatorMonetizationPayment = createServerFn({ method: "POST" 
         return { paid: false, error: "Payment verification details did not match." };
       }
 
+      const verifiedFeeKobo = Number((tx as { fees?: number | null }).fees);
+      const paystackFeeKes = Number.isSafeInteger(verifiedFeeKobo) && verifiedFeeKobo >= 0
+        ? verifiedFeeKobo / 100
+        : null;
       const { data: result, error: processError } = await admin.rpc(
-        "process_creator_monetization_payment",
+        "process_creator_monetization_payment_with_fees",
         {
           p_transaction_reference: payment.transaction_reference,
           p_gateway_reference: tx.reference,
           p_verified_amount_kes: verifiedKobo / 100,
+          p_paystack_fee_kes: paystackFeeKes,
+          p_payment_channel: typeof (tx as { channel?: unknown }).channel === "string"
+            ? (tx as { channel: string }).channel
+            : null,
         },
       );
 
@@ -683,6 +766,7 @@ export const initBoostPaystackCheckout = createServerFn({ method: "POST" })
         method: "POST",
         body: JSON.stringify({
           email, amount: Math.round(amount * 100), currency: "KES", reference,
+          bearer: "account",
           callback_url: `${origin}/promote-content?boost=return&campaign_id=${campaignId}`,
           metadata: { user_id: context.userId, campaign_id: campaignId, kind: "boosted_campaign", app: "nexora", expected_amount_kes: amount },
         }),

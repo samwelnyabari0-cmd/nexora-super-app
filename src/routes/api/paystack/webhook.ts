@@ -83,6 +83,8 @@ type PaystackTransaction = {
   status?: string;
   reference?: string;
   amount?: number;
+  fees?: number | null;
+  channel?: string | null;
   currency?: string;
   metadata?: Record<string, unknown>;
 };
@@ -192,6 +194,66 @@ export const Route = createFileRoute(
           }
         }
 
+        // Merchant store orders use the merchant fee policy; Paystack fees are
+        // recorded separately and borne by the Nexora main account.
+        if (reference.startsWith("nx-order-")) {
+          try {
+            const verifyResponse = await fetch(
+              PAYSTACK_API + "/transaction/verify/" + encodeURIComponent(reference),
+              { headers: { Authorization: "Bearer " + paystackKey }, cache: "no-store" }
+            );
+            if (!verifyResponse.ok) return new Response("Could not verify store order payment", { status: 502 });
+            const verifyPayload = await verifyResponse.json() as { status?: boolean; data?: PaystackTransaction };
+            const tx = verifyPayload.data;
+            const metadata = tx?.metadata ?? {};
+            const actualMinor = Number(tx?.amount);
+            const feeMinor = Number(tx?.fees);
+            const paystackFeeKes = Number.isSafeInteger(feeMinor) && feeMinor >= 0 ? feeMinor / 100 : null;
+            const buyerId = metadata.buyer_id;
+            const businessId = metadata.business_id;
+
+            // Non-order merchant campaign payments retain their existing handler.
+            if (metadata.app === "nexora" && metadata.kind === "boosted_campaign") {
+              return Response.json({ received: true });
+            }
+
+            if (
+              verifyPayload.status !== true || tx?.status !== "success" ||
+              tx.reference !== reference || tx.currency !== "KES" ||
+              event.data?.currency !== "KES" || Number(event.data?.amount) !== actualMinor ||
+              metadata.app !== "nexora" || metadata.kind !== "store_order" ||
+              typeof buyerId !== "string" || typeof businessId !== "string" ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(buyerId) ||
+              !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(businessId) ||
+              !Number.isSafeInteger(actualMinor) || actualMinor <= 0
+            ) {
+              console.error("[Paystack] Store order transaction details did not match");
+              return new Response("Store order transaction details did not match", { status: 400 });
+            }
+
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const admin = supabaseAdmin as any;
+            const { data: result, error: processError } = await admin.rpc(
+              "process_store_order_paystack_payment",
+              {
+                p_order_reference: reference,
+                p_gateway_reference: tx.reference,
+                p_verified_amount_kes: actualMinor / 100,
+                p_paystack_fee_kes: paystackFeeKes,
+                p_payment_channel: typeof tx.channel === "string" ? tx.channel : null,
+                p_buyer_id: buyerId,
+                p_business_id: businessId,
+              }
+            );
+            if (processError) throw processError;
+            if (!result?.success) throw new Error("Store order payment processor did not confirm success.");
+            return Response.json({ received: true, processed: true, alreadyProcessed: Boolean(result.already_processed) });
+          } catch (error) {
+            console.error("[Paystack] Store order webhook processing failed", error);
+            return new Response("Store order payment processing failed", { status: 500 });
+          }
+        }
+
         // Creator monetization payments are verified and credited server-side.
         // The database processor is idempotent, so duplicate Paystack deliveries are safe.
         if (reference.startsWith("nx-cmon-")) {
@@ -261,11 +323,15 @@ export const Route = createFileRoute(
             }
 
             const { data: result, error: processError } = await admin.rpc(
-              "process_creator_monetization_payment",
+              "process_creator_monetization_payment_with_fees",
               {
                 p_transaction_reference: reference,
                 p_gateway_reference: tx.reference,
                 p_verified_amount_kes: actualKobo / 100,
+                p_paystack_fee_kes: Number.isSafeInteger(Number(tx.fees)) && Number(tx.fees) >= 0
+                  ? Number(tx.fees) / 100
+                  : null,
+                p_payment_channel: typeof tx.channel === "string" ? tx.channel : null,
               }
             );
 

@@ -19,10 +19,10 @@ export function calculateMerchantCheckoutFee(
   }
   if (
     !Number.isFinite(platformFeePercentage) ||
-    platformFeePercentage < 2 ||
-    platformFeePercentage > 5
+    platformFeePercentage < 5 ||
+    platformFeePercentage > 7
   ) {
-    throw new Error("Merchant storefront platform fee must be between 2% and 5%.");
+    throw new Error("Merchant storefront platform fee must be between 5% and 7%.");
   }
 
   const totalKobo = Math.round(amountKes * 100);
