@@ -16,13 +16,53 @@ const baseInput: VerificationPolicyInput = {
 };
 
 describe("evaluateVerificationPolicy", () => {
-  it("approves only when every required check is verified and there are no risk signals", () => {
+  it("approves only when every capability prerequisite is verified and there are no risk signals", () => {
     expect(evaluateVerificationPolicy(baseInput)).toEqual({
       capability: "paid_marketplace",
       decision: "approved",
       policyVersion: "2026-12-08.1",
       reasonCodes: [],
     });
+  });
+
+  it("does not approve paid participation when age assurance is omitted", () => {
+    const result = evaluateVerificationPolicy({
+      ...baseInput,
+      requiredChecks: baseInput.requiredChecks.filter((check) => check.type !== "age_assurance"),
+    });
+    expect(result.decision).toBe("pending");
+    expect(result.reasonCodes).toContain("required_checks_missing");
+  });
+
+  it("does not approve paid participation when payout destination verification is omitted", () => {
+    const result = evaluateVerificationPolicy({
+      ...baseInput,
+      requiredChecks: baseInput.requiredChecks.filter((check) => check.type !== "payout_destination"),
+    });
+    expect(result.decision).toBe("pending");
+    expect(result.reasonCodes).toContain("required_checks_missing");
+  });
+
+  it("fails closed when a check result is duplicated", () => {
+    const result = evaluateVerificationPolicy({
+      ...baseInput,
+      requiredChecks: [
+        ...baseInput.requiredChecks,
+        { type: "person_identity", status: "verified" },
+      ],
+    });
+    expect(result.decision).toBe("pending");
+    expect(result.reasonCodes).toContain("duplicate_check_result");
+  });
+
+  it("requires both business identity and representative authority for that capability", () => {
+    const result = evaluateVerificationPolicy({
+      ...baseInput,
+      capability: "representative_authority",
+      requiredChecks: [{ type: "representative_authority", status: "verified" }],
+    });
+    expect(result.decision).toBe("pending");
+    expect(result.reasonCodes).toContain("required_checks_missing");
   });
 
   it("denies a capability when a required check has a conclusive negative result", () => {

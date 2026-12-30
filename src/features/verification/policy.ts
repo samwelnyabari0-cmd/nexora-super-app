@@ -51,6 +51,44 @@ export type VerificationPolicyDecision = {
   reasonCodes: string[];
 };
 
+/**
+ * Capability-specific prerequisites are enforced here rather than trusting a
+ * caller to submit a complete list. Keep these aligned with the Stage 3 policy
+ * and update the tests whenever a capability's assurance requirements change.
+ */
+const REQUIRED_CHECKS_BY_CAPABILITY: Record<
+  VerificationCapability,
+  readonly VerificationCheckType[]
+> = {
+  person_identity: ["person_identity"],
+  age_assurance: ["age_assurance"],
+  business_identity: ["business_identity"],
+  representative_authority: ["business_identity", "representative_authority"],
+  marketplace_eligibility: [
+    "person_identity",
+    "age_assurance",
+    "verified_email",
+    "verified_phone",
+    "account_standing",
+  ],
+  paid_marketplace: [
+    "person_identity",
+    "age_assurance",
+    "verified_email",
+    "verified_phone",
+    "account_standing",
+    "payout_destination",
+  ],
+  payout_readiness: [
+    "person_identity",
+    "age_assurance",
+    "verified_email",
+    "verified_phone",
+    "account_standing",
+    "payout_destination",
+  ],
+};
+
 export function evaluateVerificationPolicy(
   input: VerificationPolicyInput,
 ): VerificationPolicyDecision {
@@ -68,6 +106,34 @@ export function evaluateVerificationPolicy(
   }
 
   if (checks.length === 0) {
+    reasonCodes.add("required_checks_missing");
+    return {
+      capability: input.capability,
+      decision: "pending",
+      policyVersion: input.policyVersion,
+      reasonCodes: [...reasonCodes],
+    };
+  }
+
+  const checkCounts = new Map<VerificationCheckType, number>();
+  for (const check of checks) {
+    checkCounts.set(check.type, (checkCounts.get(check.type) ?? 0) + 1);
+  }
+
+  if ([...checkCounts.values()].some((count) => count > 1)) {
+    reasonCodes.add("duplicate_check_result");
+    return {
+      capability: input.capability,
+      decision: "pending",
+      policyVersion: input.policyVersion,
+      reasonCodes: [...reasonCodes],
+    };
+  }
+
+  const missingChecks = REQUIRED_CHECKS_BY_CAPABILITY[input.capability].filter(
+    (type) => !checkCounts.has(type),
+  );
+  if (missingChecks.length > 0) {
     reasonCodes.add("required_checks_missing");
     return {
       capability: input.capability,
