@@ -24,12 +24,12 @@ alter table public.creator_earnings_ledger
 -- Updated merchant commercial policy: 5% minimum, 6% default, 7% maximum.
 -- Existing merchant configurations outside the new range are moved to the announced default.
 alter table public.merchant_accounts
+  drop constraint if exists merchant_accounts_platform_fee_percentage_check;
+alter table public.merchant_accounts
   alter column platform_fee_percentage set default 6;
 update public.merchant_accounts
 set platform_fee_percentage = 6
 where platform_fee_percentage < 5 or platform_fee_percentage > 7;
-alter table public.merchant_accounts
-  drop constraint if exists merchant_accounts_platform_fee_percentage_check;
 alter table public.merchant_accounts
   add constraint merchant_accounts_platform_fee_percentage_check
   check (platform_fee_percentage between 5 and 7);
