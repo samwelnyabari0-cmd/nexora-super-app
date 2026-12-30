@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPlayableCommercialTitle, type LicensedEntertainmentTitle } from "./licensed-entertainment";
+import { isHlsManifestUrl, isPlayableCommercialTitle, isWatchHlsQaPreviewHost, type LicensedEntertainmentTitle } from "./licensed-entertainment";
 
 const validTitle: LicensedEntertainmentTitle = {
   id: "title-1",
@@ -48,5 +48,25 @@ describe("commercial entertainment playback gate", () => {
     expect(isPlayableCommercialTitle({ ...validTitle, playback_url: "http://media.example.com/film.mp4" })).toBe(false);
     expect(isPlayableCommercialTitle({ ...validTitle, provider_url: "not-a-url" })).toBe(false);
     expect(isPlayableCommercialTitle({ ...validTitle, license_url: "http://creativecommons.org/licenses/by/4.0/" })).toBe(false);
+  });
+});
+
+
+describe("HLS playback helpers", () => {
+  it("accepts secure HLS manifests with signed query strings", () => {
+    expect(isHlsManifestUrl("https://cdn.example.com/master.m3u8?token=abc")).toBe(true);
+  });
+
+  it("rejects non-HLS and insecure manifest URLs", () => {
+    expect(isHlsManifestUrl("https://cdn.example.com/movie.mp4")).toBe(false);
+    expect(isHlsManifestUrl("http://cdn.example.com/master.m3u8")).toBe(false);
+    expect(isHlsManifestUrl("https://cdn.example.com/watch/master")).toBe(false);
+  });
+
+  it("limits the QA player to Vercel preview deployments", () => {
+    expect(isWatchHlsQaPreviewHost("nexora-git-feature-abc.vercel.app", "preview")).toBe(true);
+    expect(isWatchHlsQaPreviewHost("nexora.example.com", "preview")).toBe(false);
+    expect(isWatchHlsQaPreviewHost("nexora-git-feature-abc.vercel.app", "production")).toBe(false);
+    expect(isWatchHlsQaPreviewHost("localhost", "development")).toBe(false);
   });
 });
