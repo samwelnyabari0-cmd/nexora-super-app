@@ -86,7 +86,7 @@ const nav = [
 export const mobileNav = ["/", "/explore", "/reels", "/create", "/videos", "/messages", "/profile"] as const;
 const mobileNavSet = new Set<string>(mobileNav);
 
-const fullScreenEditorRoutes = new Set(["/create", "/chrono", "/edits", "/editor", "/new-post"]);
+const fullScreenEditorRoutes = new Set(["/create", "/chrono", "/edits", "/editor", "/new-post", "/cutstudio"]);
 
 export function isCallsHubRoute(path: string) {
   return path === "/calls";
