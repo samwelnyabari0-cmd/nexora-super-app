@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { calculateMerchantCheckoutFee } from "@/lib/merchant-checkout-fees";
 
 const PAYSTACK_URL = "https://api.paystack.co";
 
@@ -184,9 +185,10 @@ export const initializeStoreCheckout = createServerFn({ method: "POST" })
       const { data: merchant, error } = await context.supabase.from("merchant_accounts").select("paystack_subaccount_code, platform_fee_percentage, is_verified").eq("business_id", data.businessId).maybeSingle();
       if (error) throw new Error(error.message);
       if (!merchant?.is_verified || !merchant.paystack_subaccount_code) return { success: false, error: "This business has not completed merchant onboarding." };
-      const commission = Number(merchant.platform_fee_percentage ?? 3);
-      const total = Math.round(data.amount * 100);
-      const payload = await paystack("/transaction/initialize", { method: "POST", body: JSON.stringify({ email: data.customerEmail, amount: total, currency: "KES", reference: data.orderReference, subaccount: merchant.paystack_subaccount_code, transaction_charge: Math.round(total * commission / 100), metadata: { buyer_id: context.userId, business_id: data.businessId, kind: data.kind, commission_percentage: commission } }) });
+      // Storefront checkout uses the merchant account fee (default 3%, policy range 2–5%).
+      // It is intentionally independent of Free/Pro/Studio creator earnings commissions.
+      const fee = calculateMerchantCheckoutFee(data.amount, Number(merchant.platform_fee_percentage ?? 3));
+      const payload = await paystack("/transaction/initialize", { method: "POST", body: JSON.stringify({ email: data.customerEmail, amount: fee.totalKobo, currency: "KES", reference: data.orderReference, subaccount: merchant.paystack_subaccount_code, transaction_charge: fee.platformFeeKobo, metadata: { buyer_id: context.userId, business_id: data.businessId, kind: data.kind, fee_policy: "merchant_storefront", merchant_platform_fee_percentage: fee.platformFeePercentage } }) });
       const authorizationUrl = (payload.data as { authorization_url?: string } | undefined)?.authorization_url;
       if (!authorizationUrl) throw new Error("Paystack did not return a checkout URL.");
       return { success: true, authorizationUrl };
