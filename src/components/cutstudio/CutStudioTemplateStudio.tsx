@@ -117,7 +117,7 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
   const [selectedIndex,setSelectedIndex] = useState(0);
   const [panel,setPanel] = useState<"frame"|"adjust"|"text"|"clip">("frame");
   const [ratio,setRatio] = useState<"9:16"|"4:5"|"1:1"|"16:9">("9:16");
-  const [sceneEdits,setSceneEdits] = useState<SceneEdit[]>(() => files.map(()=>freshSceneEdit()));
+  const [sceneEdits,setSceneEdits] = useState<SceneEdit[]>(() => files.map(()=>freshSceneEdit(template.transition)));
   const filledCount = files.filter((file): file is File => Boolean(file)).length;
   const allReady = files.length > 0 && filledCount === files.length && ready === files.length;
   useEffect(()=>{const canvas=canvasRef.current;if(!canvas)return;const sizes={"9:16":[720,1280],"4:5":[864,1080],"1:1":[1080,1080],"16:9":[1280,720]} as const;canvas.width=sizes[ratio][0];canvas.height=sizes[ratio][1];},[ratio]);
