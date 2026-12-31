@@ -84,6 +84,14 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   const [muted, setMuted] = useState(true);
   const [ratio, setRatio] = useState("9 / 16");
   const slots = Math.max(1, template.maxItems || 4);
+  const sceneLabels = Array.from({ length: slots }, (_, index) => {
+    if (index === slots - 1) return "HERO FINISH";
+    if (index === 0) return template.media === "photo" ? "OPENING FRAME" : "OPENING SHOT";
+    if (template.transition === "skull") return "SKULL FLASH";
+    if (template.transition === "flash") return "FLASH CUT";
+    if (template.transition === "zoom") return "MOTION PUSH";
+    return template.media === "photo" ? "PHOTO MOMENT" : "SCENE " + String(index + 1).padStart(2, "0");
+  });
 
   useEffect(() => {
     if (!playing || template.previewUrl) return;
@@ -117,7 +125,7 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
       ctx.strokeRect(-w*.34,-h*.26,w*.68,h*.52);
       ctx.fillStyle = "rgba(255,255,255,.13)"; ctx.fillRect(-w*.29,-h*.2,w*.58,h*.4);
       ctx.fillStyle = "#fff"; ctx.font = "900 34px system-ui"; ctx.textAlign = "center";
-      ctx.fillText(["MOVE WITH THE BEAT","FLASH / CUT / REPEAT","SPEED RAMP","HERO FINISH"][current % 4],0,h*.04);
+      const sceneLabel = sceneLabels[current] || "YOUR STORY";\n      ctx.font = "900 " + Math.max(20, Math.min(34, 300 / sceneLabel.length)) + "px system-ui";\n      ctx.fillText(sceneLabel,0,h*.04);
       ctx.restore();
       if (phase < .075) { ctx.fillStyle = "rgba(255,255,255," + (1 - phase/.075) * .52 + ")"; ctx.fillRect(0,0,w,h); }
       ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.font = "800 20px system-ui"; ctx.textAlign = "left";
@@ -126,7 +134,7 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [playing, template.previewUrl, slots]);
+  }, [playing, template.previewUrl, slots, sceneLabels]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -188,8 +196,19 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
           <VelocityDemoPreview template={selected}/>
           <p className="line-clamp-2 text-[11px] leading-snug text-slate-300">{selected.description}</p>
           <div className="grid grid-cols-3 gap-1.5 text-center"><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.minItems===selected.maxItems?selected.minItems:selected.minItems+"–"+selected.maxItems}</b><span className="text-[8px] text-slate-500">MEDIA SLOTS</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.clipSeconds}s</b><span className="text-[8px] text-slate-500">PER CLIP</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm capitalize">{selected.transition}</b><span className="text-[8px] text-slate-500">TRANSITION</span></div></div>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-white/[.03] p-2 text-center text-[8px] font-bold text-slate-300"><span>01 · Add clips</span><span>02 · Tune cuts</span><span>03 · Export reel</span></div>
-          <p className="text-[9px] text-slate-500">Animated transitions · custom closing card · originals stay untouched.</p>
+          <div className="rounded-lg border border-cyan-200/15 bg-cyan-200/[.04] p-2">
+            <div className="mb-2 flex items-center justify-between"><span className="text-[8px] font-black tracking-[.16em] text-cyan-200">YOUR EDIT FLOW</span><span className="text-[8px] text-slate-500">{selected.maxItems} slots · {selected.clipSeconds}s each</span></div>
+            <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {Array.from({length:selected.maxItems},(_,index)=><div key={index} className="min-w-[66px] rounded-md border border-white/10 bg-[#171e2a] px-2 py-2">
+                <span className="block text-[8px] font-black text-cyan-200">0{index+1}</span>
+                <b className="mt-1 block text-[9px] text-white">{index===0?"Opening":index===selected.maxItems-1?"Hero shot":selected.media==="photo"?"Photo":"Clip"}</b>
+                <span className="mt-1 block text-[8px] text-slate-500">{selected.clipSeconds}s</span>
+              </div>)}
+              <div className="min-w-[76px] rounded-md border border-fuchsia-300/20 bg-fuchsia-300/[.08] px-2 py-2"><span className="block text-[8px] font-black text-fuchsia-200">END</span><b className="mt-1 block text-[9px] text-white">Outro card</b><span className="mt-1 block text-[8px] text-slate-500">“{selected.outro}”</span></div>
+            </div>
+            <p className="mt-2 text-[8px] leading-relaxed text-slate-400">Add your media → arrange each scene → apply {selected.transition} transitions → finish with the outro → export.</p>
+          </div>
+          <p className="text-[9px] text-slate-500">Your original media stays untouched. Every scene remains editable before export.</p>
         </div>
         <footer className="shrink-0 border-t border-white/10 bg-[#10151f] p-3 pb-[calc(env(safe-area-inset-bottom)+12px)]"><button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 shadow-[0_8px_28px_rgba(34,211,238,.16)]"><Check size={15}/> Use Template · Add Your Clips</button></footer>
       </div>
