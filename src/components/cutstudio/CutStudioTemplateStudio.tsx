@@ -125,7 +125,9 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
       ctx.strokeRect(-w*.34,-h*.26,w*.68,h*.52);
       ctx.fillStyle = "rgba(255,255,255,.13)"; ctx.fillRect(-w*.29,-h*.2,w*.58,h*.4);
       ctx.fillStyle = "#fff"; ctx.font = "900 34px system-ui"; ctx.textAlign = "center";
-      const sceneLabel = sceneLabels[current] || "YOUR STORY";\n      ctx.font = "900 " + Math.max(20, Math.min(34, 300 / sceneLabel.length)) + "px system-ui";\n      ctx.fillText(sceneLabel,0,h*.04);
+      const sceneLabel = sceneLabels[current] || "YOUR STORY";
+      ctx.font = "900 " + Math.max(20, Math.min(34, 300 / sceneLabel.length)) + "px system-ui";
+      ctx.fillText(sceneLabel,0,h*.04);
       ctx.restore();
       if (phase < .075) { ctx.fillStyle = "rgba(255,255,255," + (1 - phase/.075) * .52 + ")"; ctx.fillRect(0,0,w,h); }
       ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.font = "800 20px system-ui"; ctx.textAlign = "left";
