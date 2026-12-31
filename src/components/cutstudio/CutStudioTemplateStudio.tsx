@@ -84,14 +84,14 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   const [muted, setMuted] = useState(true);
   const [ratio, setRatio] = useState("9 / 16");
   const slots = Math.max(1, template.maxItems || 4);
-  const sceneLabels = Array.from({ length: slots }, (_, index) => {
+  const sceneLabels = useMemo(() => Array.from({ length: slots }, (_, index) => {
     if (index === slots - 1) return "HERO FINISH";
     if (index === 0) return template.media === "photo" ? "OPENING FRAME" : "OPENING SHOT";
     if (template.transition === "skull") return "SKULL FLASH";
     if (template.transition === "flash") return "FLASH CUT";
     if (template.transition === "zoom") return "MOTION PUSH";
     return template.media === "photo" ? "PHOTO MOMENT" : "SCENE " + String(index + 1).padStart(2, "0");
-  });
+  }), [slots, template.media, template.transition]);
 
   useEffect(() => {
     if (!playing || template.previewUrl) return;
