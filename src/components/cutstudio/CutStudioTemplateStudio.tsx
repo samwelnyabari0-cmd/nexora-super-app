@@ -151,14 +151,14 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   };
 
   return <div className="flex flex-col items-center gap-2">
-    <div className="relative mx-auto inline-block max-h-[40dvh] max-w-full overflow-hidden rounded-2xl border border-white/15 bg-[#050812] shadow-2xl"
-      style={{ aspectRatio: ratio, maxHeight: "40dvh", maxWidth: "100%" }}>
+    <div className="relative mx-auto inline-block max-h-[32dvh] max-w-full overflow-hidden rounded-2xl border border-white/15 bg-[#050812] shadow-2xl"
+      style={{ aspectRatio: ratio, maxHeight: "32dvh", maxWidth: "100%" }}>
       {template.previewUrl ? <>
         <video src={template.previewUrl} autoPlay muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl" />
         <video ref={videoRef} src={template.previewUrl} autoPlay muted={muted} loop playsInline
           onLoadedMetadata={event => { const v = event.currentTarget; if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth + " / " + v.videoHeight); }}
-          className="relative z-[1] block max-h-[40dvh] max-w-full object-contain" />
-      </> : <canvas ref={canvasRef} width={360} height={640} style={{ aspectRatio: ratio, width: "auto", height: "auto", maxHeight: "40dvh", maxWidth: "100%" }} className="block max-h-[40dvh] max-w-full" aria-label={"Animated " + template.title + " motion concept preview"} />}
+          className="relative z-[1] block max-h-[32dvh] max-w-full object-contain" />
+      </> : <canvas ref={canvasRef} width={360} height={640} style={{ aspectRatio: ratio, width: "auto", height: "auto", maxHeight: "32dvh", maxWidth: "100%" }} className="block max-h-[32dvh] max-w-full" aria-label={"Animated " + template.title + " motion concept preview"} />}
       <span className="absolute left-3 top-3 z-10 rounded-full border border-white/20 bg-black/65 px-2.5 py-1 text-[9px] font-black tracking-wider text-white">{template.tag || slots + " CLIPS"}</span>
       <div className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between">
         <div className="flex flex-1 gap-1.5 pr-3">{Array.from({length: slots}, (_, index) => <span key={index} className="h-1.5 flex-1 rounded-full bg-white/25"><span className={"block h-full rounded-full transition-all duration-300 " + (index <= segment ? "bg-cyan-300" : "bg-transparent")} /></span>)}</div>
