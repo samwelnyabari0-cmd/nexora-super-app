@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CutStudioAdvancedTools } from "../components/cutstudio/CutStudioAdvancedTools";
-import { deleteCutStudioClip, duplicateCutStudioClip, splitCutStudioClip, type CutStudioTimelineClip } from "../lib/cutstudio-timeline";
+import { deleteCutStudioClip, duplicateCutStudioClip, moveCutStudioClip, splitCutStudioClip, type CutStudioTimelineClip } from "../lib/cutstudio-timeline";
 import { CUTSTUDIO_TEMPLATES, CutStudioArtwork, CutStudioTemplateComposer, CutStudioTemplateLibrary, type CutStudioTemplate } from "../components/cutstudio/CutStudioTemplateStudio";
 
 type Tool = "trim" | "speed" | "captions" | "effects" | "filters" | "ratio";
@@ -623,6 +623,17 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none", o
     { id: "filters", label: "Filters", Icon: Palette }, { id: "ratio", label: "Ratio", Icon: Ratio },
   ];
   const timePct = duration ? (playhead / duration) * 100 : 0;
+  const moveSelectedClip=(offset:-1|1)=>{
+    if(!activeClip)return;
+    const next=moveCutStudioClip(timelineClips,activeClip.id,offset);
+    if(next===timelineClips)return;
+    const nextIndex=next.findIndex((clip)=>clip.id===activeClip.id);
+    setTimelineClips(next);activeTimelineIndexRef.current=nextIndex;
+    setActiveClipId(activeClip.id);setPlayhead(activeClip.sourceStart);
+    setTrimStart(activeClip.sourceStart);setTrimEnd(activeClip.sourceEnd);
+    if(videoRef.current){videoRef.current.pause();videoRef.current.currentTime=activeClip.sourceStart;}
+    setPlaying(false);
+  };
   const editSelectedClip=(action:"split"|"duplicate"|"delete")=>{
     if(!activeClip){toast.info("Select a timeline clip first.");return;}
     if(action==="split"){
@@ -674,9 +685,15 @@ function CutStudioEditor({ onExit, initialFile = null, initialEffect = "none", o
       </section>
 
       <section className="shrink-0 border-t border-white/10 bg-[#0e0f16] px-3 py-2">
-        <div className="mb-2 flex items-center gap-2 overflow-x-auto pb-1" aria-label="Clip timeline">
-          {timelineClips.map((clip,index)=><button key={clip.id} type="button" onClick={()=>selectTimelineClip(clip)} aria-pressed={clip.id===activeClipId} className={"min-w-[82px] shrink-0 rounded-lg border px-2 py-1.5 text-left "+(clip.id===activeClipId?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 bg-white/[.04] text-slate-300")}><span className="block text-[9px] font-black">CLIP {index+1}</span><span className="block text-[9px] tabular-nums">{clip.sourceStart.toFixed(1)}–{clip.sourceEnd.toFixed(1)}s</span></button>)}
-          {!timelineClips.length&&<span className="text-[9px] text-slate-500">Import media to create your first clip</span>}
+        <div className="mb-2 flex items-center gap-2" aria-label="Clip timeline">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1">
+            {timelineClips.map((clip,index)=><button key={clip.id} type="button" onClick={()=>selectTimelineClip(clip)} aria-pressed={clip.id===activeClipId} className={"min-w-[82px] shrink-0 rounded-lg border px-2 py-1.5 text-left "+(clip.id===activeClipId?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 bg-white/[.04] text-slate-300")}><span className="block text-[9px] font-black">CLIP {index+1}</span><span className="block text-[9px] tabular-nums">{clip.sourceStart.toFixed(1)}–{clip.sourceEnd.toFixed(1)}s</span></button>)}
+            {!timelineClips.length&&<span className="text-[9px] text-slate-500">Import media to create your first clip</span>}
+          </div>
+          <div className="flex shrink-0 gap-1">
+            <button type="button" disabled={!activeClip || timelineClips.findIndex((clip)=>clip.id===activeClip.id)===0} onClick={()=>moveSelectedClip(-1)} aria-label="Move selected clip earlier" title="Move earlier" className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[.06] text-xs font-black disabled:opacity-30">←</button>
+            <button type="button" disabled={!activeClip || timelineClips.findIndex((clip)=>clip.id===activeClip.id)===timelineClips.length-1} onClick={()=>moveSelectedClip(1)} aria-label="Move selected clip later" title="Move later" className="grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-white/[.06] text-xs font-black disabled:opacity-30">→</button>
+          </div>
         </div>
         <div className="mb-1 flex justify-between text-[9px] font-semibold tabular-nums text-slate-500"><span>0.0s</span><span>{(duration / 4).toFixed(1)}s</span><span>{(duration / 2).toFixed(1)}s</span><span>{(duration * .75).toFixed(1)}s</span><span>{duration.toFixed(1)}s</span></div>
         <div className="relative space-y-1.5">
