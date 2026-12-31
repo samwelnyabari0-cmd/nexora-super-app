@@ -83,6 +83,17 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(true);
   const [ratio, setRatio] = useState("9 / 16");
+  const [inView, setInView] = useState(true);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    const target = canvas ?? video;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting && entry.intersectionRatio >= 0.25), { threshold: [0, 0.25, 0.5] });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [template.previewUrl]);
   const slots = Math.max(1, template.maxItems || 4);
   const sceneLabels = useMemo(() => Array.from({ length: slots }, (_, index) => {
     if (index === slots - 1) return "HERO FINISH";
@@ -94,7 +105,7 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   }), [slots, template.media, template.transition]);
 
   useEffect(() => {
-    if (!playing || template.previewUrl) return;
+    if (!playing || !inView || template.previewUrl) return;
     let frame = 0;
     let lastSegment = -1;
     const draw = (now: number) => {
@@ -136,14 +147,14 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [playing, template.previewUrl, slots, sceneLabels]);
+  }, [playing, inView, template.previewUrl, slots, sceneLabels]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (playing) void video.play().catch(() => setPlaying(false));
+    if (playing && inView) void video.play().catch(() => setPlaying(false));
     else video.pause();
-  }, [playing, template.previewUrl]);
+  }, [playing, inView, template.previewUrl]);
 
   const toggleSound = () => {
     if (!template.previewUrl) return;
@@ -157,6 +168,7 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
         <video src={template.previewUrl} autoPlay muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl" />
         <video ref={videoRef} src={template.previewUrl} autoPlay muted={muted} loop playsInline
           onLoadedMetadata={event => { const v = event.currentTarget; if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth + " / " + v.videoHeight); }}
+          onTimeUpdate={event => { const v = event.currentTarget; if (Number.isFinite(v.duration) && v.duration > 0) setSegment(Math.min(slots - 1, Math.floor((v.currentTime / v.duration) * slots))); }}
           className="relative z-[1] block max-h-[32dvh] max-w-full object-contain" />
       </> : <canvas ref={canvasRef} width={360} height={640} style={{ aspectRatio: ratio, width: "auto", height: "auto", maxHeight: "32dvh", maxWidth: "100%" }} className="block max-h-[32dvh] max-w-full" aria-label={"Animated " + template.title + " motion concept preview"} />}
       <span className="absolute left-3 top-3 z-10 rounded-full border border-white/20 bg-black/65 px-2.5 py-1 text-[9px] font-black tracking-wider text-white">{template.tag || slots + " CLIPS"}</span>
