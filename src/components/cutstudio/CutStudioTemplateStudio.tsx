@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, Clapperboard, Image as ImageIcon, Info, Music2, Pause, Play, Search, Skull, Volume2, VolumeX, Video, X } from "lucide-react";
+import { ArrowLeft, Check, Clapperboard, Image as ImageIcon, Music2, Pause, Play, Search, Skull, Volume2, VolumeX, Video, X } from "lucide-react";
 import { toast } from "sonner";
 import { getSplitPartAt, getSplitSegments } from "./cutStudioTimeline";
 
@@ -79,8 +79,6 @@ export function CutStudioArtwork({ variant, gradient, className = "" }: { varian
 function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const audioRef = useRef<AudioContext | null>(null);
-  const beatTimerRef = useRef<number | null>(null);
   const [segment, setSegment] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(true);
@@ -137,61 +135,30 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
     else video.pause();
   }, [playing, template.previewUrl]);
 
-  const toggleSound = async () => {
-    const nextMuted = !muted;
-    setMuted(nextMuted);
-    if (nextMuted) {
-      if (beatTimerRef.current !== null) window.clearInterval(beatTimerRef.current);
-      beatTimerRef.current = null;
-      return;
-    }
-    try {
-      const AudioContextClass = window.AudioContext;
-      if (!AudioContextClass) { setMuted(true); return; }
-      const context = audioRef.current ?? new AudioContextClass();
-      audioRef.current = context;
-      await context.resume();
-      const beat = () => {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        oscillator.type = "sine";
-        oscillator.frequency.value = 110;
-        gain.gain.setValueAtTime(.0001, context.currentTime);
-        gain.gain.exponentialRampToValueAtTime(.035, context.currentTime + .012);
-        gain.gain.exponentialRampToValueAtTime(.0001, context.currentTime + .11);
-        oscillator.connect(gain); gain.connect(context.destination);
-        oscillator.start(); oscillator.stop(context.currentTime + .12);
-      };
-      beat();
-      if (beatTimerRef.current !== null) window.clearInterval(beatTimerRef.current);
-      beatTimerRef.current = window.setInterval(beat, 700);
-    } catch { setMuted(true); }
+  const toggleSound = () => {
+    if (!template.previewUrl) return;
+    setMuted(value => !value);
   };
 
-  useEffect(() => () => {
-    if (beatTimerRef.current !== null) window.clearInterval(beatTimerRef.current);
-    void audioRef.current?.close();
-  }, []);
-
   return <div className="flex flex-col items-center gap-2">
-    <div className="relative mx-auto inline-block max-h-[52dvh] max-w-full overflow-hidden rounded-2xl border border-white/15 bg-[#050812] shadow-2xl"
-      style={{ aspectRatio: ratio, maxHeight: "52dvh", maxWidth: "100%" }}>
+    <div className="relative mx-auto inline-block max-h-[40dvh] max-w-full overflow-hidden rounded-2xl border border-white/15 bg-[#050812] shadow-2xl"
+      style={{ aspectRatio: ratio, maxHeight: "40dvh", maxWidth: "100%" }}>
       {template.previewUrl ? <>
         <video src={template.previewUrl} autoPlay muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl" />
         <video ref={videoRef} src={template.previewUrl} autoPlay muted={muted} loop playsInline
           onLoadedMetadata={event => { const v = event.currentTarget; if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth + " / " + v.videoHeight); }}
-          className="relative z-[1] block max-h-[52dvh] max-w-full object-contain" />
-      </> : <canvas ref={canvasRef} width={360} height={640} style={{ aspectRatio: ratio, width: "auto", height: "auto", maxHeight: "52dvh", maxWidth: "100%" }} className="block max-h-[52dvh] max-w-full" aria-label="Animated Velocity Four sample preview" />}
+          className="relative z-[1] block max-h-[40dvh] max-w-full object-contain" />
+      </> : <canvas ref={canvasRef} width={360} height={640} style={{ aspectRatio: ratio, width: "auto", height: "auto", maxHeight: "40dvh", maxWidth: "100%" }} className="block max-h-[40dvh] max-w-full" aria-label={"Animated " + template.title + " motion concept preview"} />}
       <span className="absolute left-3 top-3 z-10 rounded-full border border-white/20 bg-black/65 px-2.5 py-1 text-[9px] font-black tracking-wider text-white">{template.tag || slots + " CLIPS"}</span>
       <div className="absolute inset-x-3 bottom-3 z-10 flex items-center justify-between">
         <div className="flex flex-1 gap-1.5 pr-3">{Array.from({length: slots}, (_, index) => <span key={index} className="h-1.5 flex-1 rounded-full bg-white/25"><span className={"block h-full rounded-full transition-all duration-300 " + (index <= segment ? "bg-cyan-300" : "bg-transparent")} /></span>)}</div>
         <div className="flex gap-1.5">
           <button type="button" onClick={() => setPlaying(value => !value)} aria-label={playing ? "Pause demo" : "Play demo"} className="grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white">{playing ? <Pause size={14}/> : <Play size={14}/>}</button>
-          <button type="button" onClick={toggleSound} aria-label={muted ? "Enable demo beat" : "Mute demo beat"} className="grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white">{muted ? <VolumeX size={14}/> : <Volume2 size={14}/>}</button>
+          <button type="button" onClick={toggleSound} disabled={!template.previewUrl} aria-label={!template.previewUrl ? "Sample audio is not available" : muted ? "Enable demo audio" : "Mute demo audio"} title={!template.previewUrl ? "Audio is available when a video demo is attached" : undefined} className="grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white disabled:cursor-not-allowed disabled:opacity-40">{muted ? <VolumeX size={14}/> : <Volume2 size={14}/>}</button>
         </div>
       </div>
     </div>
-    <span className="text-[9px] font-bold uppercase tracking-[.16em] text-cyan-200">Live sample · cut {segment + 1} of {slots}</span>
+    <span className="text-[9px] font-bold uppercase tracking-[.16em] text-cyan-200">{template.previewUrl ? "Video demo" : "Motion concept"} · scene {segment + 1} of {slots}</span>
   </div>;
 }
 
@@ -217,13 +184,15 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
     {selected&&<div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/80 p-2 backdrop-blur-sm sm:items-center" role="dialog" aria-modal="true" aria-label={selected.title}>
       <div className="flex max-h-[calc(100dvh-16px)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-cyan-200/20 bg-[#10151f] shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3"><div><p className="text-[9px] font-black uppercase tracking-[.2em] text-cyan-200">NEXORA TEMPLATE</p><h2 className="text-lg font-black">{selected.title}</h2></div><button type="button" onClick={()=>setSelected(null)} aria-label="Close template preview" className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]"><X size={16}/></button></div>
-        <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-4 pb-[calc(env(safe-area-inset-bottom)+5rem)]">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
           <VelocityDemoPreview template={selected}/>
-          <p className="text-xs leading-relaxed text-slate-300">{selected.description}</p>
-          <div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.minItems===selected.maxItems?selected.minItems:selected.minItems+"–"+selected.maxItems}</b><span className="text-[8px] text-slate-500">MEDIA SLOTS</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.clipSeconds}s</b><span className="text-[8px] text-slate-500">PER CLIP</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm capitalize">{selected.transition}</b><span className="text-[8px] text-slate-500">TRANSITION</span></div></div>
-          <p className="text-[9px] text-slate-500">Includes animated transitions and a custom closing card. Your original files remain unchanged.</p>
-          <button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950"><Check size={15}/> Use Template</button>
+          <p className="line-clamp-2 text-[11px] leading-snug text-slate-300">{selected.description}</p>
+          <div className="grid grid-cols-3 gap-1.5 text-center"><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.minItems===selected.maxItems?selected.minItems:selected.minItems+"–"+selected.maxItems}</b><span className="text-[8px] text-slate-500">MEDIA SLOTS</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm">{selected.clipSeconds}s</b><span className="text-[8px] text-slate-500">PER CLIP</span></div><div className="rounded-lg bg-white/[.05] p-2"><b className="block text-sm capitalize">{selected.transition}</b><span className="text-[8px] text-slate-500">TRANSITION</span></div></div>
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-white/[.03] p-2 text-center text-[8px] font-bold text-slate-300"><span>01 · Add clips</span><span>02 · Tune cuts</span><span>03 · Export reel</span></div>
+          <p className="text-[9px] text-slate-500">Animated transitions · custom closing card · originals stay untouched.</p>
         </div>
+      </div>
+        <footer className="shrink-0 border-t border-white/10 bg-[#10151f] p-3 pb-[calc(env(safe-area-inset-bottom)+12px)]"><button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 shadow-[0_8px_28px_rgba(34,211,238,.16)]"><Check size={15}/> Use Template · Add Your Clips</button></footer>
       </div>
     </div>}
   </section>;
@@ -437,12 +406,12 @@ export function CutStudioTemplateComposer({ template, files, onPickSlot, onExit 
   const splitSegments=getSplitSegments(template.clipSeconds,sceneEdits[selectedIndex]?.splitAt??null);
   return <div className="fixed inset-0 z-[98] flex flex-col bg-[#08090f] text-white" role="dialog" aria-modal="true" aria-label="Template composer">
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-white/10 px-3"><button type="button" onClick={()=>{cancelledRef.current=true;onExit()}} className="grid h-9 w-9 place-items-center rounded-full bg-white/[.06]" aria-label="Back"><ArrowLeft size={17}/></button><div className="min-w-0 flex-1"><b className="block truncate text-xs">{template.title}</b><span className="text-[9px] text-slate-500">{filledCount}/{files.length} slots filled · {template.clipSeconds}s per slot · {template.transition} transition</span></div><span aria-label="Browser-based WebM export" className="flex items-center gap-1 rounded-full bg-cyan-200/10 px-2 py-1 text-[9px] font-bold text-cyan-100"><Clapperboard size={11}/> WEBM EXPORT</span></header>
-    <div className="flex min-h-0 flex-1 flex-col items-center gap-3 overflow-y-auto p-3">
-      <div className="relative w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={1080} height={1920} style={{aspectRatio:ratio.replace(":"," / ")}} className="block w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}</div>
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-2 overflow-hidden p-2">
+      <div className="relative flex max-h-[30dvh] w-full max-w-[210px] items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"><canvas ref={canvasRef} width={1080} height={1920} style={{aspectRatio:ratio.replace(":"," / ")}} className="block h-auto max-h-[30dvh] w-auto max-w-full"/>{!files[selectedIndex]&&<div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/75 text-center text-xs text-slate-300"><span className="text-3xl text-cyan-200">＋</span><b>Slot {selectedIndex+1} is empty</b><button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg bg-cyan-300 px-4 py-2 text-[10px] font-black text-slate-950">Add media</button></div>}</div>
       <div className="w-full max-w-md rounded-xl border border-white/10 bg-white/[.04] p-3"><div className="mb-2 flex items-center justify-between"><b className="text-xs">{status}</b><span className="text-[10px] tabular-nums text-cyan-200">{progress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-cyan-300 transition-all" style={{width:progress+"%"}}/></div><div className="mt-3 grid grid-cols-3 gap-1.5">{files.map((file,i)=><button key={i} type="button" onClick={()=>onPickSlot(i)} className={"min-w-0 rounded-md border px-2 py-2 text-left "+(selectedIndex===i?"border-cyan-300 bg-cyan-300/10":"border-white/10 bg-black/20")}><span className="flex items-center justify-between text-[9px] font-bold"><span>SLOT {i+1}</span><span className="text-cyan-200">{file?"✓": "＋"}</span></span><span className="mt-1 block truncate text-[8px] text-slate-400">{file?file.name:"Tap to add media"}</span><span className="mt-1 block text-[8px] text-slate-600">{template.clipSeconds.toFixed(1)}s</span></button>)}</div><p className="mt-2 text-[9px] text-slate-500">Timeline · {files.length} scenes · {(files.length*template.clipSeconds).toFixed(1)}s total before transitions and outro</p><div className="mt-3 rounded-lg border border-cyan-200/15 bg-cyan-200/[.04] px-2.5 py-2"><div className="mb-1.5 flex items-center justify-between"><span className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider text-cyan-100"><Music2 size={12}/> Audio / Beat</span><label className="cursor-pointer rounded-md border border-cyan-200/20 bg-cyan-200/10 px-2 py-1 text-[8px] font-bold text-cyan-100">{audioFile?"Replace track":"Add audio"}<input type="file" accept="audio/*" className="hidden" disabled={busy} onChange={event=>{const file=event.target.files?.[0];if(file){setAudioFile(file);toast.success("Audio track added to the edit.")}event.currentTarget.value=""}}/></label></div><div className="flex h-5 items-center gap-1">{Array.from({length:28},(_,i)=><span key={i} className="flex-1 rounded-full bg-cyan-300/70" style={{height:(5+((i*7)%15))+"px",opacity:.35+((i%4)*.14)}}/>)}</div><div className="mt-1 flex items-center justify-between gap-2"><p className="min-w-0 truncate text-[8px] text-slate-400">{audioFile?audioFile.name:"Add a soundtrack to include audio in Preview and Export"}</p>{audioFile&&<button type="button" disabled={busy} onClick={()=>setAudioFile(null)} className="shrink-0 text-[8px] font-bold text-rose-300">Remove</button>}</div></div><label className="mt-2 flex items-center gap-2 text-[9px] text-slate-400">Scene scrubber <input aria-label="Scene scrubber" type="range" min={0} max={Math.max(0,files.length-1)} step={1} value={selectedIndex} onChange={e=>setSelectedIndex(Number(e.target.value))} className="min-w-0 flex-1 accent-cyan-300"/></label></div>
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-[#111722]">
         <div className="grid grid-cols-4 border-b border-white/10">{(["frame","adjust","text","clip"] as const).map(name=><button key={name} type="button" onClick={()=>setPanel(name)} className={"py-2 text-[10px] font-black uppercase "+(panel===name?"bg-cyan-300 text-slate-950":"text-slate-400")}>{name}</button>)}</div>
-        <div className="max-h-[min(34dvh,340px)] space-y-3 overflow-y-auto overscroll-contain p-3">
+        <div className="max-h-[min(27dvh,220px)] space-y-2 overflow-y-auto overscroll-contain p-3">
           <div className="flex items-center justify-between"><label className="text-[10px] font-bold text-slate-300">Selected scene</label><span className="text-[9px] text-cyan-200">#{selectedIndex+1} / {files.length}</span></div><div className="flex gap-1.5 overflow-x-auto pb-1">{files.map((file,index)=><button key={index} type="button" onClick={()=>{setSelectedIndex(index);setActiveSplitPart(0);if(!file)onPickSlot(index)}} className={"min-w-12 rounded-lg border px-3 py-2 text-[10px] font-bold "+(selectedIndex===index?"border-cyan-300 bg-cyan-300/15 text-cyan-100":"border-white/10 text-slate-400")}>#{index+1}{file?" ✓":" +"}</button>)}</div>
           {panel==="frame"&&<>
             <button type="button" onClick={()=>onPickSlot(selectedIndex)} className="rounded-lg border border-cyan-200/25 bg-cyan-200/10 px-3 py-2 text-[10px] font-bold text-cyan-100">{files[selectedIndex]?"Replace slot media":"Add slot media"}</button>
