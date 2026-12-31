@@ -59,10 +59,12 @@ export function createCutStudioChronoProject(input: CutStudioChronoBridgeInput):
   let timelineCursor = 0;
   const overlayClips = input.caption?.trim() && captionEnd > captionStart
     ? clips.flatMap((clip) => {
-        const sourceLength = input.mediaType === "image" ? 5 : Math.max(0, clip.sourceEnd - clip.sourceStart);
+        const clipSourceStart = input.mediaType === "image" ? 0 : clip.sourceStart;
+        const clipSourceEnd = input.mediaType === "image" ? 5 : clip.sourceEnd;
+        const sourceLength = Math.max(0, clipSourceEnd - clipSourceStart);
         const clipPlaybackDuration = input.mediaType === "image" ? 5 : sourceLength / speed;
-        const overlapStart = Math.max(captionStart, clip.sourceStart);
-        const overlapEnd = Math.min(captionEnd, clip.sourceEnd);
+        const overlapStart = Math.max(captionStart, clipSourceStart);
+        const overlapEnd = Math.min(captionEnd, clipSourceEnd);
         const result = overlapEnd > overlapStart
           ? [{
               id: input.id + "-caption-" + clip.id,
@@ -70,7 +72,7 @@ export function createCutStudioChronoProject(input: CutStudioChronoBridgeInput):
               src: "",
               name: "Caption",
               text: input.caption!.trim(),
-              start: timelineCursor + (input.mediaType === "image" ? 0 : (overlapStart - clip.sourceStart) / speed),
+              start: timelineCursor + (input.mediaType === "image" ? 0 : (overlapStart - clipSourceStart) / speed),
               duration: input.mediaType === "image" ? 5 : (overlapEnd - overlapStart) / speed,
               trim: { start: 0, end: input.mediaType === "image" ? 5 : (overlapEnd - overlapStart) / speed },
               filter: "original",
