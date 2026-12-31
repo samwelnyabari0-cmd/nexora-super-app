@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   deleteCutStudioClip,
   duplicateCutStudioClip,
+  moveCutStudioClip,
   splitCutStudioClip,
   type CutStudioTimelineClip,
 } from "./cutstudio-timeline";
@@ -35,6 +36,17 @@ describe("NEXORA Motion Studio timeline editing", () => {
   it("deletes only the selected clip and safely handles a missing id", () => {
     expect(deleteCutStudioClip(clips, "clip-a")).toEqual([clips[1]]);
     expect(deleteCutStudioClip(clips, "missing")).toEqual(clips);
+  });
+
+  it("moves a selected clip earlier or later without changing its source range", () => {
+    expect(moveCutStudioClip(clips, "clip-b", -1)).toEqual([clips[1], clips[0]]);
+    expect(moveCutStudioClip(clips, "clip-a", 1)).toEqual([clips[1], clips[0]]);
+  });
+
+  it("keeps the timeline unchanged when a clip cannot move further", () => {
+    expect(moveCutStudioClip(clips, "clip-a", -1)).toBe(clips);
+    expect(moveCutStudioClip(clips, "clip-b", 1)).toBe(clips);
+    expect(moveCutStudioClip(clips, "missing", 1)).toBe(clips);
   });
 
   it("does not split outside the selected source range", () => {
