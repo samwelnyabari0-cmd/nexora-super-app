@@ -38,3 +38,16 @@ export function deleteCutStudioClip(
   if (index < 0) return clips;
   return clips.filter((clip) => clip.id !== clipId);
 }
+
+export function moveCutStudioClip(
+  clips: CutStudioTimelineClip[],
+  clipId: string,
+  offset: -1 | 1,
+): CutStudioTimelineClip[] {
+  const index = clips.findIndex((clip) => clip.id === clipId);
+  const nextIndex = index + offset;
+  if (index < 0 || nextIndex < 0 || nextIndex >= clips.length) return clips;
+  const next = [...clips];
+  [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+  return next;
+}
