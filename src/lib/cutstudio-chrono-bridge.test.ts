@@ -56,6 +56,32 @@ describe("Cut Studio to Chrono multi-track handoff", () => {
     expect(project.tracks[2].clips).toEqual([]);
   });
 
+
+  it("keeps captions on still-image clips in the five-second image timeline", () => {
+    const project = createCutStudioChronoProject({
+      id: "project-image",
+      ownerId: "owner-1",
+      title: "Cover.png",
+      assetId: "asset-image",
+      mediaType: "image",
+      sourceDuration: 0,
+      timelineClips: [],
+      caption: "NEXORA",
+      captionStart: 1,
+      captionEnd: 4,
+      captionStyle: "box",
+    });
+    expect(project.tracks[0].clips[0]).toMatchObject({ type: "image", duration: 5 });
+    expect(project.tracks[1].clips[0]).toMatchObject({
+      type: "text",
+      start: 0,
+      duration: 5,
+      text: "NEXORA",
+      textStyle: { background: "rgba(0,0,0,0.68)" },
+    });
+    expect(project.duration).toBe(5);
+  });
+
   it("rejects a handoff without an owner or media asset", () => {
     expect(() => createCutStudioChronoProject({
       id: "project-3",
