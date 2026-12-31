@@ -191,7 +191,6 @@ export function CutStudioTemplateLibrary({ onUse }: { onUse: (template: CutStudi
           <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-white/[.03] p-2 text-center text-[8px] font-bold text-slate-300"><span>01 · Add clips</span><span>02 · Tune cuts</span><span>03 · Export reel</span></div>
           <p className="text-[9px] text-slate-500">Animated transitions · custom closing card · originals stay untouched.</p>
         </div>
-      </div>
         <footer className="shrink-0 border-t border-white/10 bg-[#10151f] p-3 pb-[calc(env(safe-area-inset-bottom)+12px)]"><button type="button" onClick={()=>{onUse(selected);setSelected(null)}} className="flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-300 py-3 text-xs font-black text-slate-950 shadow-[0_8px_28px_rgba(34,211,238,.16)]"><Check size={15}/> Use Template · Add Your Clips</button></footer>
       </div>
     </div>}
