@@ -4,8 +4,18 @@ export type CreatorMembershipOffer = {
 };
 
 export function normalizeCreatorMembershipOffer(
-  _tierName: string,
-  _monthlyPriceUsd: number,
+  tierName: string,
+  monthlyPriceUsd: number,
 ): CreatorMembershipOffer | null {
-  return null;
+  const normalizedName = tierName.trim();
+  if (!normalizedName || normalizedName.length > 60 || !Number.isFinite(monthlyPriceUsd)) {
+    return null;
+  }
+
+  const roundedPrice = Math.round(monthlyPriceUsd * 100) / 100;
+  if (!Number.isFinite(roundedPrice) || roundedPrice < 2.99 || roundedPrice > 49.99) {
+    return null;
+  }
+
+  return { tierName: normalizedName, monthlyPriceUsd: roundedPrice };
 }
