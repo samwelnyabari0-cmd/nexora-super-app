@@ -40,3 +40,5 @@ The latest applied database version is `20261230142645`; the latest local file p
 The active migration directory contains 239 SQL files but only 228 unique timestamp prefixes. There are 9 duplicate version prefixes, including groups with multiple files sharing one version. Supabase migration versions are timestamp identifiers, so these collisions must be resolved from the ledger mapping before any CLI migration operation. The exact duplicate groups are listed in `manifest.json`.
 
 The remote ledger itself is internally unique: 258 rows, 258 distinct version identifiers, and no duplicate remote versions. Every row retains exactly one SQL statement payload. The duplicate-version problem is in the local migration directory, not the remote ledger.
+
+Across the 9 duplicate timestamp groups, 20 local files are involved. Fifteen have a same-name applied ledger migration under a different timestamp; five have no same-name ledger row. The manifest records each mapping. These are version collisions, not proof that the local SQL is safe to rename or apply.
