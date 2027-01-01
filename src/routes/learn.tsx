@@ -20,6 +20,7 @@ import { LearningNotesPanel } from "@/features/academy/LearningNotesPanel";
 import { CourseCertificatePanel } from "@/features/academy/CourseCertificatePanel";
 import { AcademyCommunityFeed } from "@/features/academy/AcademyCommunityFeed";
 import { EducationDiscovery } from "@/components/nexora/EducationDiscovery";
+import { CreatorFoundationsCourse } from "@/components/nexora/CreatorFoundationsCourse";
 
 export const Route = createFileRoute("/learn")({
   head: () => ({ meta: [{ title: "Academy Hub — NEXORA" }, { name: "description", content: "Learn, build, and earn with Nexora Academy." }] }),
