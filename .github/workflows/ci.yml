@@ -44,6 +44,8 @@ jobs:
           src/routes/account-deletion.tsx
           src/lib/feed-video-playback.ts
           src/lib/feed-video-playback.test.ts
+          src/lib/thumbnail-cache-query.test.ts
+          supabase/functions/football-content-sync/thumbnail-cache-query.ts
 
       # These older shared files already have repository-wide formatting drift.
       # Keep semantic ESLint checks active without turning unrelated reformatting into this release gate.

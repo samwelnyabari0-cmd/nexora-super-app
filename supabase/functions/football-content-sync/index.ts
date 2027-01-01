@@ -1,4 +1,5 @@
 import { fetchPublisherImage } from "./news-image-enrichment.ts";
+import { buildThumbnailCacheQuery } from "./thumbnail-cache-query.ts";
 type NewsItem = {
   provider: string;
   provider_id: string;
@@ -259,15 +260,21 @@ async function restRequest(path: string, serviceKey: string, init: RequestInit =
   }
   return response;
 }
-async function loadThumbnailCache(provider: string, serviceKey: string) {
-  const query = "football_announcements?select=provider_id,thumbnail_url,thumbnail_checked_at" +
-    "&provider=eq." + encodeURIComponent(provider) + "&limit=500";
+type CachedThumbnail = {
+  provider_id: string;
+  thumbnail_url: string | null;
+  thumbnail_checked_at: string | null;
+};
+
+async function loadThumbnailCache(
+  provider: string,
+  providerIds: string[],
+  serviceKey: string,
+): Promise<Map<string, CachedThumbnail>> {
+  const query = buildThumbnailCacheQuery(provider, providerIds);
+  if (!query) return new Map<string, CachedThumbnail>();
   const response = await restRequest(query, serviceKey);
-  const rows = await response.json() as Array<{
-    provider_id: string;
-    thumbnail_url: string | null;
-    thumbnail_checked_at: string | null;
-  }>;
+  const rows = await response.json() as CachedThumbnail[];
   return new Map(rows.map((row) => [row.provider_id, row]));
 }
 async function upsertRows<T extends { provider: string; provider_id: string }>(
@@ -950,11 +957,21 @@ Deno.serve(async (request: Request) => {
       };
     }
   }
-  // Reuse previously discovered images and negative-cache misses to avoid re-fetching article pages.
+  // Reuse cached images only for the publisher IDs in this run's feed response.
+  const providerIdsBySource = new Map<string, string[]>();
+  for (const row of newsRows) {
+    const ids = providerIdsBySource.get(row.provider) ?? [];
+    ids.push(row.provider_id);
+    providerIdsBySource.set(row.provider, ids);
+  }
   const cacheResults = await Promise.allSettled(
     NEWS_FEEDS.map(async (source) => ({
       source,
-      cache: await loadThumbnailCache(source.provider, serviceKey),
+      cache: await loadThumbnailCache(
+        source.provider,
+        providerIdsBySource.get(source.provider) ?? [],
+        serviceKey,
+      ),
     })),
   );
   const thumbnailCaches = new Map<string, Map<string, {
