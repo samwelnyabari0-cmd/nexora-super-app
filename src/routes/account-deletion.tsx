@@ -37,10 +37,10 @@ function AccountDeletionPage() {
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
           <h2 className="font-semibold">Before you submit</h2>
           <p className="mt-1 text-muted-foreground">
-            Account deletion is permanent. Your profile, posts and account-owned uploads are intended
-            to be deleted. Data that must be retained for a lawful reason, such as security, fraud
-            prevention, disputes or financial recordkeeping, may be retained only as required and
-            described in the applicable privacy notice.
+            Account deletion is permanent. Your profile, posts and account-owned uploads are
+            intended to be deleted. Data that must be retained for a lawful reason, such as
+            security, fraud prevention, disputes or financial recordkeeping, may be retained only as
+            required and described in the applicable privacy notice.
           </p>
         </div>
 
