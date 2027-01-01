@@ -58,7 +58,7 @@ The local file `supabase/migrations/20261227150000_secure_accepted_dm_blocking.s
 - `public.block_dm_contact(uuid)`
 - `public.unblock_dm_contact(uuid)`
 
-Read-only catalog inspection found all three functions absent from the live database, in every schema checked. The underlying `public.dm_blocks` table does exist, with RLS enabled and no direct SELECT/INSERT/UPDATE/DELETE table privileges for `anon` or `authenticated`.
+Read-only catalog inspection found all three functions absent from the live database, in every schema checked. The underlying `public.dm_blocks` table does exist, with RLS enabled, no direct SELECT privilege for `anon`, and no direct SELECT/INSERT/UPDATE/DELETE privileges for `authenticated` (anon write privileges were not separately probed).
 
 The Messages route calls those exact RPC names for status, block, and unblock actions. Those calls cannot succeed against the current database while the functions remain absent.
 
@@ -78,4 +78,4 @@ This is a high-confidence application/database contract gap. It is not proof tha
 
 ## Outcome
 
-The archive is recovered and verified; the migration history is not repaired. The first live-catalog pass shows that many apparently unmatched local migrations describe objects that now exist through later/evolved database definitions. One concrete missing RPC contract has been identified in accepted-DM blocking. Production remains untouched.
+The archive is recovered and verified; the migration history is not repaired. The first live-catalog pass shows that many object names referenced by apparently unmatched local migrations are present in the live database, but their provenance and definition parity remain unresolved. One concrete missing RPC contract has been identified in accepted-DM blocking. Production remains untouched.
