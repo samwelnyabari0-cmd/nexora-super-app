@@ -69,7 +69,7 @@ export function CreatorMonetizationSettings() {
     setSnapshot(result);
     setTierName(result.settings?.tierName ?? "Supporter");
     setMonthlyPrice(String(result.settings?.monthlyPriceUsd ?? 4.99));
-    setEnabled(Boolean(result.settings?.isEnabled));
+    setEnabled(Boolean(result.settings?.isEnabled) && result.kycVerified);
     setLoadError("");
   }
 
