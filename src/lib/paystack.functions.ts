@@ -1022,8 +1022,11 @@ export const saveCreatorMonetizationSettings = createServerFn({ method: "POST" }
       if (profile?.account_type !== "creator") {
         return { success: false as const, error: "Creator monetization is available to creator accounts." };
       }
-      if (application?.status !== "approved" || !verifiedKyc) {
-        return { success: false as const, error: "Your creator monetization application and verified 18+ KYC must be approved first." };
+      if (application?.status !== "approved") {
+        return { success: false as const, error: "Your creator monetization application must be approved first." };
+      }
+      if (data.isEnabled && !verifiedKyc) {
+        return { success: false as const, error: "Verified KYC and 18+ age assurance are required to enable memberships." };
       }
 
       const { data: settings, error: saveError } = await admin
