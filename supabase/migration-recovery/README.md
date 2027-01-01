@@ -34,3 +34,7 @@ If active migration history is later repaired, first review the manifest and com
 The 61 same-name local candidates were compared directly with their ledger payloads after CRLF and outer-whitespace normalization: 5 are text-identical after normalization, 2 are strict local prefixes (truncated relative to the ledger), 1 has extra local SQL after the ledger payload, and 53 diverge internally. These files are preserved for review; none were overwritten. Of the 44 local files with no same-name ledger migration, 6 match another applied payload by content and 38 have neither a same-name nor an exact-body match.
 
 The latest applied database version is `20261230142645`; the latest local file prefix is `20261230280000`. All 44 local files without a same-name ledger row are timestamped at or before the latest applied database version (none are newer). They therefore cannot safely be treated as a clean batch of new pending migrations. Do not run `supabase db push` or `migration repair` until these historical rows and the 144 timestamp mismatches are reconciled.
+
+## Duplicate local migration versions
+
+The active migration directory contains 239 SQL files but only 228 unique timestamp prefixes. There are 9 duplicate version prefixes, including groups with multiple files sharing one version. Supabase migration versions are timestamp identifiers, so these collisions must be resolved from the ledger mapping before any CLI migration operation. The exact duplicate groups are listed in `manifest.json`.
