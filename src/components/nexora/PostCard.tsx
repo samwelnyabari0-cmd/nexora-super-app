@@ -50,6 +50,7 @@ import type { CreatorAnalyticsSource } from "@/lib/creator-analytics";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { profilePathForUser } from "@/lib/profile-navigation";
 import { shouldLikeOnDoubleTap } from "@/lib/feed-card-interactions";
+import { getRecommendationReasons } from "@/lib/recommendation-explanation";
 import { CaptionField, CaptionText, isCaptionWithinHashtagLimit, isCaptionWithinLimit } from "@/components/nexora/CaptionExperience";
 import { CollabCoauthorLine } from "@/components/nexora/CollabCoauthorLine";
 import { CollabManagerDialog } from "@/components/nexora/CollabManagerDialog";
@@ -345,6 +346,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const [shareOpen, setShareOpen] = useState(false);
   const [shareBump, setShareBump] = useState(0);
   const [notInterested, setNotInterested] = useState(false);
+  const recommendationReasons = getRecommendationReasons(post, passport.interests ?? [], socialGraph.isFollowing);
   const contentType = useMemo(() => typeFromTags(post.tags ?? []), [post.tags]);
   const typeLabel =
     contentType === "ad"
@@ -729,15 +731,29 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       <Dialog open={showRecommendationInfo} onOpenChange={setShowRecommendationInfo}>
         <DialogContent>
           <DialogTitle>Why you’re seeing this</DialogTitle>
-          <p className="text-sm leading-6 text-muted-foreground">
-            Nexora considers the topics you engage with, watch time, completed videos, replays, likes, comments, saves, shares and creators you follow. It also balances topic variety and freshness. Raw view counts alone do not decide what appears in your feed.
-          </p>
-          <Button variant="outline" onClick={() => {
-            setShowRecommendationInfo(false);
-            void markNotInterested();
-          }}>
-            Show me less content like this
-          </Button>
+          {recommendationReasons.length > 0 ? (
+            <ul className="space-y-2 text-sm leading-6 text-muted-foreground">
+              {recommendationReasons.map((reason) => <li key={reason} className="flex items-start gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-300" />{reason}</li>)}
+            </ul>
+          ) : (
+            <p className="text-sm leading-6 text-muted-foreground">We don’t have a specific personalization signal to show for this post. It is present in your current feed, but we won’t invent a reason.</p>
+          )}
+          <p className="text-xs leading-5 text-muted-foreground">These are the signals available for this post, not a promise of how much reach it will receive. You can change your interests or tell NEXORA what you want to see less of.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => {
+              setShowRecommendationInfo(false);
+              void markNotInterested();
+            }}>
+              Show me less like this
+            </Button>
+            <Button variant="outline" onClick={() => {
+              setShowRecommendationInfo(false);
+              setSafety(true);
+            }}>
+              Mute or block creator
+            </Button>
+            <Button asChild variant="ghost"><Link to="/profile-settings">Manage interests</Link></Button>
+          </div>
         </DialogContent>
       </Dialog>
       <Dialog open={editing} onOpenChange={setEditing}>
