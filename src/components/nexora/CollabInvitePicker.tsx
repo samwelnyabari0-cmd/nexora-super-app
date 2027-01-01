@@ -20,13 +20,14 @@ export function CollabInvitePicker({
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Candidate[]>([]);
+  const [selectedCandidates, setSelectedCandidates] = useState<Record<string, Candidate>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const searchRequest = useRef(0);
 
   async function searchAccounts() {
     const term = query.trim().replace(/^@+/, "");
-    if (!term) { setResults([]); return; }
+    if (!term) { searchRequest.current += 1; setResults([]); setLoading(false); setError(""); return; }
     const requestId = ++searchRequest.current;
     setLoading(true);
     setError("");
@@ -53,7 +54,11 @@ export function CollabInvitePicker({
 
   function toggle(id: string) {
     if (selectedIds.includes(id)) onChange(selectedIds.filter((value) => value !== id));
-    else if (selectedIds.length < maxSelected) onChange([...selectedIds, id]);
+    else if (selectedIds.length < maxSelected) {
+      const candidate = results.find((item) => item.id === id);
+      if (candidate) setSelectedCandidates((current) => ({ ...current, [id]: candidate }));
+      onChange([...selectedIds, id]);
+    }
   }
 
   return (
@@ -63,7 +68,7 @@ export function CollabInvitePicker({
         <span className="text-xs text-muted-foreground">{selectedIds.length}/{maxSelected === Number.POSITIVE_INFINITY ? "∞" : maxSelected} selected</span>
       </div>
       <div className="flex gap-2">
-        <input value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchAccounts(); } }} placeholder="Search by @handle" aria-label="Search collaborators" className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm" />
+        <input value={query} onChange={(event) => { searchRequest.current += 1; setLoading(false); setResults([]); setError(""); setQuery(event.target.value); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchAccounts(); } }} placeholder="Search by @handle" aria-label="Search collaborators" className="min-w-0 flex-1 rounded-lg border bg-background px-3 py-2 text-sm" />
         <Button type="button" size="icon" variant="outline" aria-label="Search accounts" onClick={() => void searchAccounts()} disabled={loading}><Search className="h-4 w-4" /></Button>
       </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
@@ -82,7 +87,7 @@ export function CollabInvitePicker({
           </button>;
         })}
       </div>
-      {selectedIds.length > 0 && <div className="flex flex-wrap gap-2">{selectedIds.map((id) => <span key={id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{results.find((item) => item.id === id)?.handle ? `@${results.find((item) => item.id === id)?.handle}` : "Selected account"}<button type="button" aria-label="Remove collaborator" onClick={() => onChange(selectedIds.filter((value) => value !== id))}><X className="h-3 w-3" /></button></span>)}</div>}
+      {selectedIds.length > 0 && <div className="flex flex-wrap gap-2">{selectedIds.map((id) => <span key={id} className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{selectedCandidates[id]?.handle ? `@${selectedCandidates[id].handle}` : "Selected account"}<button type="button" aria-label="Remove collaborator" onClick={() => onChange(selectedIds.filter((value) => value !== id))}><X className="h-3 w-3" /></button></span>)}</div>}
       <p className="text-[11px] text-muted-foreground">Invitations are sent after you publish. Only accepted collaborators appear as co-authors.</p>
     </section>
   );
