@@ -19,3 +19,9 @@ export function normalizeCreatorMembershipOffer(
 
   return { tierName: normalizedName, monthlyPriceUsd: roundedPrice };
 }
+
+export function isCreatorMonetizationKycVerified(value: unknown): boolean {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return record.status === "verified" && record.age_assurance_status === "verified_18_plus";
+}
