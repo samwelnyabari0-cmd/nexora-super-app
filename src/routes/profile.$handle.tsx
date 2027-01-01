@@ -861,6 +861,22 @@ if (loading) {
     setSelectedPost((current) => current?.id === postId ? { ...current, comments: count } : current);
   };
 
+  if (profileBlocked && profile && !owner) {
+    return (
+      <main className="mx-auto flex min-h-[100dvh] max-w-xl flex-col items-center justify-center gap-4 bg-slate-950 px-6 py-10 text-center text-slate-100">
+        <span className="grid h-16 w-16 place-items-center rounded-full border border-red-400/20 bg-red-500/10 text-red-300"><Ban className="h-7 w-7" /></span>
+        <h1 className="text-xl font-semibold">You blocked this account</h1>
+        <p className="max-w-sm text-sm leading-6 text-slate-400">Posts and new direct messages from this account are hidden from your main feeds. You can unblock the account whenever you choose.</p>
+        <Button disabled={blockActionBusy} onClick={() => void toggleProfileBlock()} className="bg-indigo-600 hover:bg-indigo-500">
+          {blockActionBusy ? "Updating…" : "Unblock account"}
+        </Button>
+        <Button variant="ghost" onClick={() => void navigate({ to: "/blocked-accounts" })} className="text-slate-400">
+          Manage blocked accounts
+        </Button>
+      </main>
+    );
+  }
+
   return (
     <main
       className="mx-auto min-h-screen max-w-3xl space-y-3 bg-slate-950 pb-20 text-slate-100"
