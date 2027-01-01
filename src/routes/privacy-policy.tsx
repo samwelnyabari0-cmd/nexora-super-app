@@ -101,7 +101,7 @@ function PrivacyPolicyPage() {
             <li>Choose the audience for content where the feature provides audience controls.</li>
             <li>Stop live location sharing and revoke location permission in your device settings.</li>
             <li>Disable browser push notifications in NEXORA settings or browser permissions.</li>
-            <li>Review or change blocked accounts in Settings. Blocking hides their posts from Home, Reels and Videos and prevents new direct messages; it does not remove old messages or copies already downloaded.</li>
+            <li>Review or change blocked accounts in Settings. Blocking hides their posts from Home, Reels and Videos and prevents new direct messages; it does not yet prevent every interaction on profile or comment surfaces, remove old messages or erase copies already downloaded.</li>
             <li>Request access, correction or deletion of personal information by emailing <a className="text-primary underline" href="mailto:nexoratech@gmail.com">nexoratech@gmail.com</a>.</li>
           </ul>
           <p>We may need to verify your identity before responding to a privacy request. Your rights depend on the data-protection laws that apply to you.</p>

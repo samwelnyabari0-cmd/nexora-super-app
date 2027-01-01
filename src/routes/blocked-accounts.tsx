@@ -46,11 +46,15 @@ function BlockedAccountsPage() {
         setProfiles([]);
         return;
       }
-      const { data, error } = await (supabase as any).rpc("get_post_author_profiles", {
+      const getAuthorProfiles = supabase.rpc as unknown as (
+        functionName: string,
+        args: { target_user_ids: string[] },
+      ) => Promise<{ data: BlockedProfile[] | null; error: { message: string } | null }>;
+      const { data, error } = await getAuthorProfiles("get_post_author_profiles", {
         target_user_ids: ids,
       });
-      if (error) throw error;
-      setProfiles((data ?? []) as BlockedProfile[]);
+      if (error) throw new Error(error.message);
+      setProfiles(data ?? []);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load blocked accounts.");
     } finally {
@@ -93,7 +97,7 @@ function BlockedAccountsPage() {
             <p className="text-sm text-muted-foreground">{blockedIds.length} blocked</p>
           </div>
         </div>
-        <p className="mt-4 text-sm leading-6 text-muted-foreground">Blocked accounts are hidden from your Home, Reels and Videos feeds, and new direct messages are prevented. Existing messages and copies already downloaded may remain. You can unblock an account at any time.</p>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground">Blocked accounts are hidden from your Home, Reels and Videos feeds, and new direct messages are prevented. This does not yet disable every interaction on profile or comment surfaces; existing messages and copies already downloaded may remain. You can unblock an account at any time.</p>
       </header>
 
       {!user ? (

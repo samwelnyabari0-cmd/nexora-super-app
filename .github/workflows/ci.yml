@@ -57,11 +57,7 @@ jobs:
           src/lib/post-media-resolver.ts
           src/lib/post-media-resolver.test.ts
           src/components/nexora/OfflinePackManager.tsx
-          src/components/nexora/PostCard.tsx
-          src/features/core/store.tsx
-          src/components/nexora/StrictMediaFeed.tsx
           src/routes/blocked-accounts.tsx
-          src/routes/settings.tsx
           src/lib/user-blocks.ts
           src/lib/user-blocks.test.ts
 

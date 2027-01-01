@@ -98,7 +98,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
     if (shouldBlock) {
       const accepted = await confirm({
         title: "Block this account?",
-        description: "Their posts will be hidden from your Home, Reels and Videos feeds, and new direct messages will be blocked. Existing messages remain visible. You can unblock them in Settings.",
+        description: "Their posts will be hidden from your Home, Reels and Videos feeds, and new direct messages will be blocked. This does not yet disable every interaction on profile or comment surfaces. Existing messages remain visible. You can unblock them in Settings.",
         confirmLabel: "Block account",
       });
       if (!accepted) return;
@@ -763,7 +763,7 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
             <Ban className="mr-2 h-4 w-4" />
             {!user ? "Sign in to block" : creatorBlocked ? "Unblock account" : "Block account"}
           </Button>
-          <p className="text-xs text-muted-foreground">Blocking hides this account from Home, Reels and Videos and prevents new direct messages. Existing messages and content already downloaded may remain.</p>
+          <p className="text-xs text-muted-foreground">Blocking hides this account from Home, Reels and Videos and prevents new direct messages. Profile and comment interactions are not all blocked yet; existing messages and content already downloaded may remain.</p>
           <label className="text-sm">
             Report reason
             <select aria-label="Report reason" value={reason} onChange={(e) => setReason(e.target.value)} className="mt-2 w-full rounded-lg border bg-card p-2">
