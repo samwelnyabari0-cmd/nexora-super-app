@@ -91,6 +91,49 @@
         }
       },
       "interpretation": "The principal table, trigger function, trigger, and expected authenticated privileges are present in the live schema."
+    },
+    {
+      "appliedVersion": "20261123195429",
+      "migrationName": "allow_direct_view_of_public_profiles_not_in_discovery",
+      "ledgerVsLocalDifference": "Applied ledger revokes anon and grants EXECUTE only to authenticated. The local candidate grants EXECUTE to anon and authenticated.",
+      "liveState": {
+        "publicFunctionExists": true,
+        "securityDefiner": true,
+        "searchPath": "empty",
+        "anonExecute": true,
+        "authenticatedExecute": true,
+        "returnedFields": [
+          "id",
+          "display_name",
+          "handle",
+          "bio",
+          "private_profile",
+          "settings",
+          "avatar_url",
+          "account_type",
+          "profile_category",
+          "bio_links"
+        ],
+        "settingsProjection": "Returns another user's settings as an empty JSON object; returns settings only when the target profile is the caller.",
+        "visibilityPredicate": "p.discoverable IS TRUE OR private_profile IS FALSE OR p.id = auth.uid()"
+      },
+      "interpretation": "The live ACL matches the divergent local candidate, not the applied ledger payload. This is real migration-history/schema drift. The function is SECURITY DEFINER and callable by anon. Its body limits the response to profile fields and hides another user's settings, but discoverability/private-profile semantics need a dedicated privacy review before changing the grant or function.",
+      "nextAction": "Review intended guest profile access, discoverable-private behavior, and profile privacy tests. Do not revoke anon or alter the function as part of migration repair."
+    },
+    {
+      "appliedVersion": "20261218105219",
+      "migrationName": "dm_requests_restrict_rpc_grants",
+      "ledgerVsLocalDifference": "The local candidate includes a PERMISSIVE UPDATE policy named messages_participants_update_allowed that is absent from the applied ledger payload.",
+      "liveState": {
+        "directMessagesRlsEnabled": true,
+        "extraPermissivePolicyPresent": true,
+        "restrictiveUpdatePolicyPresent": true,
+        "bothUpdatePoliciesHaveEquivalentUsingAndWithCheckPredicates": true,
+        "restrictivePredicate": "Sender, or recipient of an unexpired message in an accepted conversation.",
+        "otherPolicies": "Participant SELECT, sender INSERT, sender DELETE, plus restrictive suspended-account guard."
+      },
+      "interpretation": "The live database contains the local-only permissive policy. Because an equivalent restrictive UPDATE policy is also present, the permissive policy does not widen the effective UPDATE predicate under current policy composition. The provenance still differs from the applied migration ledger and should be traced to later/manual SQL.",
+      "nextAction": "Trace policy creation/drop history and test sender/recipient update behavior before deciding whether the redundant permissive policy should be represented in a future migration."
     }
   ],
   "defaultPrivileges": {
@@ -127,6 +170,8 @@
     "migrationHistoryChanged": false,
     "dbPushRun": false,
     "migrationRepairRun": false,
-    "recommendation": "Treat broad default ACLs as a separate security-hardening workstream. Inventory affected objects and their RLS/policy contracts before any targeted change."
+    "recommendation": "Treat broad default ACLs as a separate security-hardening workstream. Inventory affected objects and their RLS/policy contracts before any targeted change.",
+    "noApplicationRowsRead": true,
+    "note": "Additional read-only inspection confirmed the live get_public_profile anon EXECUTE grant and the direct_messages UPDATE policy pair. No database changes were made."
   }
 }
