@@ -92,8 +92,10 @@ export function isCallsHubRoute(path: string) {
   return path === "/calls";
 }
 
-export function shouldRenderMobileDock(isAuthRoute: boolean, keyboardOpen: boolean, path = "") {
-  return !isAuthRoute && !keyboardOpen && !fullScreenEditorRoutes.has(path);
+export function shouldRenderMobileDock(isAuthRoute: boolean, _keyboardOpen: boolean, path = "") {
+  // Keep the seven-item dock anchored above the keyboard on normal app routes.
+  // Full-screen editors and auth flows retain their dedicated viewport.
+  return !isAuthRoute && !fullScreenEditorRoutes.has(path);
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
