@@ -78,6 +78,7 @@ function TermsPage() {
         </PolicySection>
       </div>
       <footer className="flex flex-wrap gap-x-4 gap-y-2 border-t pt-5 text-xs text-muted-foreground">
+        <Link to="/privacy-policy" className="underline">Privacy Policy</Link>
         <Link to="/community-guidelines" className="underline">Community Guidelines</Link>
         <Link to="/child-safety" className="underline">Child Safety</Link>
         <Link to="/privacy" className="underline">Identity privacy notice</Link>

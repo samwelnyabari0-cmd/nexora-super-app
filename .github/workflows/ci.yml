@@ -51,6 +51,7 @@ jobs:
           npx eslint
           --rule 'prettier/prettier: off'
           src/routes/terms.tsx
+          src/routes/privacy-policy.tsx
           src/routes/community-guidelines.tsx
           src/routes/child-safety.tsx
           src/lib/post-media-resolver.ts

@@ -317,6 +317,7 @@ function Settings() {
         {hasMatch("help", "support", "assistant", "faq") && <SettingLink to="/help" label="Help Center & Nexora Assistant" description="FAQs, feedback and support" icon={CircleHelp} tint="bg-amber-500/10 text-amber-300" />}
         {hasMatch("about", "terms", "privacy policy", "version", "community guidelines", "child safety", "deletion") && (
           <div className="space-y-1 py-2">
+            <SettingLink to="/privacy-policy" label="Privacy Policy" description="Data we process, service providers and your choices" icon={LockKeyhole} tint="bg-amber-500/10 text-amber-300" />
             <SettingLink to="/terms" label="Terms of Use" description="Rules for accounts, content, purchases and platform use" icon={FileText} tint="bg-amber-500/10 text-amber-300" />
             <SettingLink to="/community-guidelines" label="Community Guidelines" description="Content standards, reporting and enforcement" icon={ShieldAlert} tint="bg-amber-500/10 text-amber-300" />
             <SettingLink to="/child-safety" label="Child Safety Standards" description="Urgent reporting and child-protection rules" icon={ShieldCheck} tint="bg-amber-500/10 text-amber-300" />

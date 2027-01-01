@@ -106,6 +106,7 @@ function AccountDeletionPage() {
               identity-verification privacy notice
             </Link>{" "}
             for information about identity-document processing. See our{" "}
+            <Link to="/privacy-policy" className="text-primary underline underline-offset-4">Privacy Policy</Link>,{" "}
             <Link to="/terms" className="text-primary underline underline-offset-4">Terms of Use</Link>,{" "}
             <Link to="/community-guidelines" className="text-primary underline underline-offset-4">Community Guidelines</Link>{" "}
             and <Link to="/child-safety" className="text-primary underline underline-offset-4">Child Safety Standards</Link>{" "}
