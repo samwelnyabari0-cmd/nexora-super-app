@@ -465,7 +465,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 31
+      "archiveIndex": 31,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261119034852_academy_educator_discovery_directory.sql",
+        "relation": "local_truncated_prefix",
+        "localChars": 644,
+        "ledgerChars": 2170,
+        "commonPrefixChars": 644,
+        "firstDifferenceIndex": 644
+      }
     },
     {
       "version": "20261119034955",
@@ -478,7 +486,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 32
+      "archiveIndex": 32,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261119034955_secure_academy_educator_search.sql",
+        "relation": "normalized_exact",
+        "localChars": 2751,
+        "ledgerChars": 2751,
+        "commonPrefixChars": 2751,
+        "firstDifferenceIndex": 2751
+      }
     },
     {
       "version": "20261119035828",
@@ -491,7 +507,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 33
+      "archiveIndex": 33,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261119035828_academy_educator_showcase_data.sql",
+        "relation": "normalized_exact",
+        "localChars": 3471,
+        "ledgerChars": 3471,
+        "commonPrefixChars": 3471,
+        "firstDifferenceIndex": 3471
+      }
     },
     {
       "version": "20261119040732",
@@ -504,7 +528,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 34
+      "archiveIndex": 34,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261119040732_academy_saved_learning_items.sql",
+        "relation": "normalized_exact",
+        "localChars": 2028,
+        "ledgerChars": 2028,
+        "commonPrefixChars": 2028,
+        "firstDifferenceIndex": 2028
+      }
     },
     {
       "version": "20261119041641",
@@ -629,7 +661,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 35
+      "archiveIndex": 35,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261119212938_academy_ratings_quick_notes.sql",
+        "relation": "diverged",
+        "localChars": 7969,
+        "ledgerChars": 7753,
+        "commonPrefixChars": 729,
+        "firstDifferenceIndex": 729
+      }
     },
     {
       "version": "20261119213012",
@@ -642,7 +682,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 36
+      "archiveIndex": 36,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261119213012_academy_course_rating_aggregate_projection.sql",
+        "relation": "diverged",
+        "localChars": 3127,
+        "ledgerChars": 3217,
+        "commonPrefixChars": 304,
+        "firstDifferenceIndex": 304
+      }
     },
     {
       "version": "20261119213526",
@@ -823,7 +871,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 37
+      "archiveIndex": 37,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261122150000_clubs_shared_directory_memberships_rsvps.sql",
+        "relation": "diverged",
+        "localChars": 10947,
+        "ledgerChars": 12393,
+        "commonPrefixChars": 75,
+        "firstDifferenceIndex": 75
+      }
     },
     {
       "version": "20261122153656",
@@ -891,7 +947,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 43
+      "archiveIndex": 43,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261122194946_user_created_clubs_and_football_match_center.sql",
+        "relation": "diverged",
+        "localChars": 18396,
+        "ledgerChars": 2456,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261122211718",
@@ -937,7 +1001,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 47
+      "archiveIndex": 47,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261123000100_daily_post_view_insights.sql",
+        "relation": "diverged",
+        "localChars": 2637,
+        "ledgerChars": 2768,
+        "commonPrefixChars": 537,
+        "firstDifferenceIndex": 537
+      }
     },
     {
       "version": "20261122222323",
@@ -1000,7 +1072,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 50
+      "archiveIndex": 50,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261123000700_private_profile_follow_requests.sql",
+        "relation": "diverged",
+        "localChars": 5584,
+        "ledgerChars": 5081,
+        "commonPrefixChars": 653,
+        "firstDifferenceIndex": 653
+      }
     },
     {
       "version": "20261123091024",
