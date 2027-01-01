@@ -272,6 +272,149 @@
       "creator": 7,
       "pro": 15,
       "vip": 30
-    }
+    },
+    "additionalDivergentCandidatesReviewed": 43,
+    "additionalNormalizedEqual": 22,
+    "additionalRequireStatementReview": 21
+  },
+  "divergentBatchReview": {
+    "observedAt": "2027-01-02",
+    "scope": "43 remaining same-name divergent migration candidates after the 10 high-priority candidates already documented in this report.",
+    "method": "Compared each local candidate against its exact applied-ledger SQL payload. Normalization removed SQL comments, collapsed whitespace, and removed whitespace around commas. This is a text-equivalence triage only; it is not a SQL parser and does not prove runtime equivalence.",
+    "result": {
+      "reviewed": 43,
+      "normalizedEqual": 22,
+      "requiresStatementLevelReview": 21
+    },
+    "normalizedEqualNames": [
+      "clubs_shared_directory_memberships_rsvps",
+      "daily_post_view_insights",
+      "add_nexora_not_interested_feedback",
+      "arena_football_standings_cache",
+      "add_news_thumbnail_url",
+      "cache_news_thumbnail_lookups",
+      "nexora_call_push_dispatch",
+      "nexora_call_push_secret_rpc",
+      "nexora_expire_stale_call_rings",
+      "help_support_attachments_diagnostics",
+      "help_support_admin_attachment_read",
+      "account_health_automatic_decision_precedence",
+      "squad_member_profile_directory_rpc",
+      "home_feed_creator_diversity",
+      "dedupe_daily_post_views_and_toggle_reposts",
+      "broadcast_member_notifications",
+      "broadcast_channel_browser_push",
+      "message_conversation_preferences",
+      "edits_private_cloud_projects",
+      "allow_reserved_video_poster_uploads",
+      "allow_call_notification_kind",
+      "merchant_order_fulfillment"
+    ],
+    "requiresStatementLevelReview": [
+      {
+        "name": "academy_ratings_quick_notes",
+        "reason": "Body differs after comment/whitespace normalization; object-name inventory did not identify a DDL object-set change."
+      },
+      {
+        "name": "academy_course_rating_aggregate_projection",
+        "reason": "Body differs after normalization; object-name inventory did not identify a DDL object-set change."
+      },
+      {
+        "name": "user_created_clubs_and_football_match_center",
+        "reason": "Local file is 18,397 characters versus 2,456 in the applied ledger and contains six additional functions, eight additional tables, eleven policies, and associated grants/indexes. This is a major scope mismatch; do not replay the local candidate."
+      },
+      {
+        "name": "add_public_profile_lookup_by_id",
+        "reason": "Local candidate omits explicit REVOKE from anon before granting EXECUTE to anon and authenticated. Effective post-grant privileges may converge, but verify exact ACL state and function definition."
+      },
+      {
+        "name": "nexora_arena_community_tournaments",
+        "reason": "Large function/policy/grant/index differences. Ledger contains arena_register_solo and a broader set of team/member/result policies; local candidate contains additional explicit revokes and a different policy set. Requires security and lifecycle review."
+      },
+      {
+        "name": "fix_arena_bracket_advancement",
+        "reason": "Local file is a 329-character consolidation note; applied ledger contains an arena_generate_bracket function replacement."
+      },
+      {
+        "name": "arena_private_match_evidence_storage",
+        "reason": "Local file is a 329-character consolidation note; applied ledger creates private storage bucket and participant/organizer policies."
+      },
+      {
+        "name": "secure_arena_solo_registration",
+        "reason": "Local file is a 329-character consolidation note; applied ledger revokes direct entry insert and defines arena_register_solo."
+      },
+      {
+        "name": "arena_pubg_points_and_bracket_sessions",
+        "reason": "Local file is a 329-character consolidation note; applied ledger contains bracket and PUBG points function definitions."
+      },
+      {
+        "name": "harden_arena_tournament_permissions",
+        "reason": "Local file is a 329-character consolidation note; applied ledger revokes direct table writes and adds a guarded create-team RPC."
+      },
+      {
+        "name": "nexora_reliable_call_lifecycle",
+        "reason": "Function and trigger migration body differs after normalization; inspect call invite lifecycle transitions, concurrency guards, and expiry behavior."
+      },
+      {
+        "name": "audit_cleared_sponsored_pin_reviews",
+        "reason": "Review function body differs after normalization; verify both cleared and disqualified outcomes are written to immutable campaign audit history."
+      },
+      {
+        "name": "account_health_verification",
+        "reason": "A user-facing account-health description string differs; verify intended copy and preserve all decision precedence/verification behavior."
+      },
+      {
+        "name": "squad_creator_delete_guard",
+        "reason": "Trigger function body differs after normalization; verify creator deletion and transfer guard semantics."
+      },
+      {
+        "name": "squad_cover_and_subgroups",
+        "reason": "Local candidate adds private.add_subgroup_creator_membership and changes public.get_club_directory ACL statements beyond the applied payload."
+      },
+      {
+        "name": "allow_story_media_storage_reservations",
+        "reason": "Applied ledger directly replaces reserve/complete account-storage functions; local candidate uses a dynamic DO block to inspect and rewrite existing function definitions. Requires exact live function-body comparison."
+      },
+      {
+        "name": "complete_broadcast_channel_features",
+        "reason": "Grant statement formatting differs and the full normalized text still differs; verify channel poll-vote and reaction grants and all RLS policies."
+      },
+      {
+        "name": "broadcast_channel_visibility_and_realtime",
+        "reason": "Publication and public/private visibility migration body differs after normalization; verify realtime publication membership and public/private channel policy semantics."
+      },
+      {
+        "name": "dm_requests_primary_inbox",
+        "reason": "Local candidate adds direct table revokes, a no-client-access dm_blocks policy, and a permissive message UPDATE policy; ledger does not include those statements. Live state is already separately documented with restrictive UPDATE guard."
+      },
+      {
+        "name": "reel_comment_timestamp_anchors",
+        "reason": "Comment creation function body differs after normalization; verify timestamp validation, bounds, and authorization behavior."
+      },
+      {
+        "name": "store_order_issue_center",
+        "reason": "Store-order issue table/index/policy migration differs after normalization; verify participant-only read scope and submit RPC authorization."
+      }
+    ],
+    "consolidationNotes": {
+      "arenaFollowups": [
+        "fix_arena_bracket_advancement",
+        "arena_private_match_evidence_storage",
+        "secure_arena_solo_registration",
+        "arena_pubg_points_and_bracket_sessions",
+        "harden_arena_tournament_permissions"
+      ],
+      "interpretation": "These five applied follow-up payloads are replaced in the local active migration tree by short consolidation notes referring to the preceding Arena foundation file. This is not byte-equivalent history and must not be treated as proof that the follow-up effects are represented in the active file unless each final object definition is reconciled against live catalog state.",
+      "safety": "Do not restore or replay these payloads blindly; first compare final live function definitions, storage bucket configuration, policies, and grants."
+    },
+    "liveCatalogCrossCheck": {
+      "queriedTargetTables": 12,
+      "existingTargetTables": 12,
+      "queriedTargetFunctions": 11,
+      "existingTargetFunctions": 11,
+      "policiesAcrossTargetTables": 29,
+      "interpretation": "The selected club, Arena, broadcast, Edits, DM, and merchant-order object names exist in the live catalog. Existence and policy counts do not establish exact SQL-body, grant, trigger, or row-level behavior parity."
+    },
+    "safety": "Read-only repository file and PostgreSQL catalog/privilege inspection. No application rows read. No production SQL, schema, RLS, grants, data, or migration history changed."
   }
 }
