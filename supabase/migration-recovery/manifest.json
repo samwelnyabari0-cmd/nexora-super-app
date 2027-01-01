@@ -4202,5 +4202,11 @@
     "statementsPerMigration": {
       "oneStatement": 258
     }
+  },
+  "duplicateLocalVersionSummary": {
+    "groups": 9,
+    "filesInGroups": 20,
+    "filesWithSameNameLedgerVersionElsewhere": 15,
+    "filesWithoutSameNameLedgerRow": 5
   }
 }
