@@ -26,12 +26,10 @@ function AccountDeletionPage() {
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           NEXORA · Privacy controls
         </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight">
-          Account and data deletion
-        </h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight">Account and data deletion</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-          You can request permanent deletion of your NEXORA account and the personal
-          data associated with it without reinstalling or signing in to the app.
+          You can request permanent deletion of your NEXORA account and the personal data
+          associated with it without reinstalling or signing in to the app.
         </p>
       </header>
 
@@ -39,11 +37,10 @@ function AccountDeletionPage() {
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
           <h2 className="font-semibold">Before you submit</h2>
           <p className="mt-1 text-muted-foreground">
-            Account deletion is permanent. Your profile, posts and account-owned
-            uploads are intended to be deleted. Data that must be retained for a
-            lawful reason, such as security, fraud prevention, disputes or financial
-            recordkeeping, may be retained only as required and described in the
-            applicable privacy notice.
+            Account deletion is permanent. Your profile, posts and account-owned uploads are
+            intended to be deleted. Data that must be retained for a lawful reason, such as
+            security, fraud prevention, disputes or financial recordkeeping, may be retained only
+            as required and described in the applicable privacy notice.
           </p>
         </div>
 
@@ -51,19 +48,17 @@ function AccountDeletionPage() {
           <h2 className="text-lg font-semibold">How to request deletion</h2>
           <ol className="mt-2 list-decimal space-y-2 pl-5 text-muted-foreground">
             <li>
-              Send the request using the button below, preferably from the email
-              address registered to your NEXORA account.
+              Send the request using the button below, preferably from the email address registered
+              to your NEXORA account.
+            </li>
+            <li>Include your NEXORA account email. A username is optional.</li>
+            <li>
+              Support may ask you to verify account ownership before processing the request. You do
+              not need to reinstall the app.
             </li>
             <li>
-              Include your NEXORA account email. A username is optional.
-            </li>
-            <li>
-              Support may ask you to verify account ownership before processing the
-              request. You do not need to reinstall the app.
-            </li>
-            <li>
-              We will confirm receipt and communicate any lawful retention
-              exceptions or additional steps needed to complete the request.
+              We will confirm receipt and communicate any lawful retention exceptions or additional
+              steps needed to complete the request.
             </li>
           </ol>
         </section>
@@ -71,8 +66,8 @@ function AccountDeletionPage() {
         <section>
           <h2 className="text-lg font-semibold">Request deletion by email</h2>
           <p className="mt-1 text-muted-foreground">
-            The request opens an email addressed to NEXORA Support. Review the
-            message and send it to submit your request.
+            The request opens an email addressed to NEXORA Support. Review the message and send it
+            to submit your request.
           </p>
           <a
             href={requestHref}
@@ -91,11 +86,13 @@ function AccountDeletionPage() {
         <section>
           <h2 className="text-lg font-semibold">Already signed in to NEXORA?</h2>
           <p className="mt-1 text-muted-foreground">
-            You can also use the in-app permanent deletion control under Account
-            settings → Security. Both paths are available to help you exercise your
-            deletion rights.
+            You can also use the in-app permanent deletion control under Account settings →
+            Security. Both paths are available to help you exercise your deletion rights.
           </p>
-          <Link to="/account" className="mt-2 inline-block text-primary underline underline-offset-4">
+          <Link
+            to="/account"
+            className="mt-2 inline-block text-primary underline underline-offset-4"
+          >
             Open account settings
           </Link>
         </section>
@@ -103,8 +100,8 @@ function AccountDeletionPage() {
         <section className="border-t pt-5">
           <h2 className="font-semibold">Questions about personal data</h2>
           <p className="mt-1 text-muted-foreground">
-            For access, correction, retention or other privacy requests, contact the
-            same support address. See the{" "}
+            For access, correction, retention or other privacy requests, contact the same support
+            address. See the{" "}
             <Link to="/privacy" className="text-primary underline underline-offset-4">
               identity-verification privacy notice
             </Link>{" "}

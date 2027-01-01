@@ -155,8 +155,14 @@ function SecurityTab() {
       if (error) {
         let message = error.message || "Could not delete this account.";
         try {
-          const detail = await (error as any).context?.json?.();
-          if (typeof detail?.error === "string") message = detail.error;
+          const responseContext =
+            typeof error === "object" && error !== null && "context" in error
+              ? error.context
+              : null;
+          if (responseContext instanceof Response) {
+            const detail = await responseContext.json().catch(() => null);
+            if (typeof detail?.error === "string") message = detail.error;
+          }
         } catch {
           // Keep the function's standard error message if no response body is available.
         }

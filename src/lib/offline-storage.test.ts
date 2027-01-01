@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds, isCommuteMediaMimeCompatible, getEvictableCommuteItems, requestPersistentStorage, type CommuteMediaItem } from "./offline-storage";
+import {
+  formatOfflineBytes,
+  getOfflineRetryDelay,
+  MAX_COMMUTE_ITEM_BYTES,
+  MAX_COMMUTE_PACK_BYTES,
+  MAX_COMMUTE_ITEMS,
+  resolveOfflineActionBlobIds,
+  isCommuteMediaMimeCompatible,
+  getEvictableCommuteItems,
+  requestPersistentStorage,
+  type CommuteMediaItem,
+} from "./offline-storage";
 import { isLikelyNetworkFailure } from "./offline-messages";
 
 describe("NEXORA offline helpers", () => {
@@ -29,7 +40,10 @@ describe("NEXORA offline helpers", () => {
       { id: "saved-2", pinnedAt: 123 },
       { id: "saved-3", pinnedAt: undefined },
     ] as CommuteMediaItem[];
-    expect(getEvictableCommuteItems(items).map((item) => item.id)).toEqual(["saved-1", "saved-3"]);
+    expect(getEvictableCommuteItems(items).map((item) => item.id)).toEqual([
+      "saved-1",
+      "saved-3",
+    ]);
   });
 
   it("uses bounded exponential retry delays for durable actions", () => {
@@ -42,7 +56,10 @@ describe("NEXORA offline helpers", () => {
   });
 
   it("preserves already-queued attachment blobs when a draft action is updated without new files", () => {
-    expect(resolveOfflineActionBlobIds(["media-1", "cover-1"], [])).toEqual(["media-1", "cover-1"]);
+    expect(resolveOfflineActionBlobIds(["media-1", "cover-1"], [])).toEqual([
+      "media-1",
+      "cover-1",
+    ]);
     expect(resolveOfflineActionBlobIds(["old-blob"], ["new-blob"])).toEqual(["new-blob"]);
     expect(resolveOfflineActionBlobIds(undefined, [])).toEqual([]);
   });
@@ -52,7 +69,6 @@ describe("NEXORA offline helpers", () => {
     expect(isLikelyNetworkFailure(new Error("Permission denied"))).toBe(false);
   });
 });
-
 
 describe("persistent browser storage", () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -70,7 +86,9 @@ describe("persistent browser storage", () => {
   });
 
   it("treats a browser denial as a non-fatal result", async () => {
-    vi.stubGlobal("navigator", { storage: { persist: vi.fn().mockRejectedValue(new Error("denied")) } });
+    vi.stubGlobal("navigator", {
+      storage: { persist: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
     await expect(requestPersistentStorage()).resolves.toBe(false);
   });
 });
