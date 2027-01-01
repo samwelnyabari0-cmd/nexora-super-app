@@ -1,0 +1,3249 @@
+{
+  "generatedAt": "2027-01-01",
+  "source": "Read-only export of supabase_migrations.schema_migrations from the active Supabase project.",
+  "sourceProjectRef": "pmtoinszybenhdbggctk",
+  "migrationCount": 258,
+  "statementCountPerMigration": 1,
+  "repositoryMigrationFileCount": 239,
+  "exactSqlBodyMatches": 140,
+  "recoveredPayloadsRequired": 118,
+  "localFilesWithoutExactLedgerBodyMatch": [
+    "20261111000100_increment_post_views.sql",
+    "20261111000200_user_media_post_engagement.sql",
+    "20261111000300_user_media_posts_feed_rls.sql",
+    "20261111000400_canonical_post_engagement_rpc.sql",
+    "20261114000100_enable_notifications_realtime.sql",
+    "20261114000200_notifications_delete_policy.sql",
+    "20261114000300_activity_notifications.sql",
+    "20261118000100_create_verified_wallet_topups.sql",
+    "20261119034852_academy_educator_discovery_directory.sql",
+    "20261119034955_secure_academy_educator_search.sql",
+    "20261119035828_academy_educator_showcase_data.sql",
+    "20261119040732_academy_saved_learning_items.sql",
+    "20261119212938_academy_ratings_quick_notes.sql",
+    "20261119213012_academy_course_rating_aggregate_projection.sql",
+    "20261122150000_clubs_shared_directory_memberships_rsvps.sql",
+    "20261122153000_clubs_member_leave_and_rsvp_guard.sql",
+    "20261122160000_clubs_enable_realtime.sql",
+    "20261122170000_clubs_channel_announcements_unread.sql",
+    "20261122173000_clubs_restrictive_policies_and_pin_rpc.sql",
+    "20261122180000_clubs_directory_foreign_keys.sql",
+    "20261122194946_user_created_clubs_and_football_match_center.sql",
+    "20261123000100_daily_post_view_insights.sql",
+    "20261123000300_academy_community_feed_and_free_courses.sql",
+    "20261123000400_academy_community_engagement_breakdown.sql",
+    "20261123000500_instagram_style_views_discovery_and_saves.sql",
+    "20261123000600_enforce_private_profile_content_visibility.sql",
+    "20261123000700_private_profile_follow_requests.sql",
+    "20261123120000_offline_message_idempotency.sql",
+    "20261123170000_add_nexora_not_interested_feedback.sql",
+    "20261123193000_allow_direct_view_of_public_profiles_not_in_discovery.sql",
+    "20261124092815_add_public_profile_lookup_by_id.sql",
+    "20261124160000_allow_unrepost_user_media_post.sql",
+    "20261124161000_secure_comment_rpc_visibility.sql",
+    "20261124170000_guard_profile_post_engagement_visibility.sql",
+    "20261124190000_fix_direct_message_delete_body_constraint.sql",
+    "20261124213542_arena_football_standings_cache.sql",
+    "20261125103553_nexora_arena_community_tournaments.sql",
+    "20261125103618_fix_arena_bracket_advancement.sql",
+    "20261125103643_arena_private_match_evidence_storage.sql",
+    "20261125103907_secure_arena_solo_registration.sql",
+    "20261125103933_arena_pubg_points_and_bracket_sessions.sql",
+    "20261125104106_harden_arena_tournament_permissions.sql",
+    "20261125190000_add_news_thumbnail_url.sql",
+    "20261125210000_cache_news_thumbnail_lookups.sql",
+    "20261126130000_secure_peer_calls_contacts.sql",
+    "20261127100000_nexora_call_push_subscriptions.sql",
+    "20261127101000_nexora_call_push_dispatch.sql",
+    "20261127102000_nexora_call_push_secret_rpc.sql",
+    "20261127103000_nexora_expire_stale_call_rings.sql",
+    "20261127120000_nexora_reliable_call_lifecycle.sql",
+    "20261128000100_create_licensed_entertainment_catalog.sql",
+    "20261128193234_create_hub_state_cloud_sync.sql",
+    "20261129011015_help_support_attachments_diagnostics.sql",
+    "20261129011050_help_support_admin_attachment_read.sql",
+    "20261129100000_paid_boost_campaign_engine.sql",
+    "20261201193954_audit_cleared_sponsored_pin_reviews.sql",
+    "20261202120000_account_health_verification.sql",
+    "20261205200000_account_health_automatic_decision_precedence.sql",
+    "20261206190704_creator_finance_owner_read_only_policies.sql",
+    "20261210125636_squad_member_profile_directory_rpc.sql",
+    "20261210142000_squad_creator_delete_guard.sql",
+    "20261210155900_squad_cover_and_subgroups.sql",
+    "20261210190000_enforce_daily_media_upload_limits.sql",
+    "20261210190000_nexora_stable_feed_sessions.sql",
+    "20261210194500_extend_storage_quotas_chat_academy.sql",
+    "20261210195000_fix_completed_storage_reservation_check.sql",
+    "20261210195500_include_chat_academy_in_daily_upload_limits.sql",
+    "20261210195600_allow_chat_academy_daily_upload_providers.sql",
+    "20261210195700_allow_group_owners_to_delete_chat_attachments.sql",
+    "20261210200000_home_feed_creator_diversity.sql",
+    "20261210203000_fix_r2_storage_reservations_and_personal_tier.sql",
+    "20261210210000_creator_role_storage_allowance.sql",
+    "20261210211500_business_free_creator_tier_limits.sql",
+    "20261211000200_dedupe_daily_post_views_and_toggle_reposts.sql",
+    "20261216000100_allow_story_media_storage_reservations.sql",
+    "20261216120000_enforce_single_broadcast_channel_and_fix_rls.sql",
+    "20261216140000_complete_reserved_supabase_uploads.sql",
+    "20261216150000_complete_broadcast_channel_features.sql",
+    "20261218104820_dm_requests_primary_inbox.sql",
+    "20261218105219_dm_requests_restrict_rpc_grants.sql",
+    "20261218110000_broadcast_channel_visibility_and_realtime.sql",
+    "20261218120000_fix_collaboration_invite_notifications.sql",
+    "20261218130000_channel_viewer_insights.sql",
+    "20261218140000_broadcast_member_notifications.sql",
+    "20261218150000_channel_rich_media_voice.sql",
+    "20261218151000_allow_channel_daily_upload_reservations.sql",
+    "20261219100000_broadcast_channel_browser_push.sql",
+    "20261220140000_message_conversation_preferences.sql",
+    "20261221130000_reel_comment_timestamp_anchors.sql",
+    "20261223140500_edits_private_cloud_projects.sql",
+    "20261227150000_secure_accepted_dm_blocking.sql",
+    "20261229062508_allow_reserved_video_poster_uploads.sql",
+    "20261229192759_allow_call_notification_kind.sql",
+    "20261230150000_subscription_expiry_entitlement_enforcement.sql",
+    "20261230160000_subscription_tier_creator_commissions.sql",
+    "20261230200000_merchant_product_catalog.sql",
+    "20261230220000_secure_merchant_orders.sql",
+    "20261230240000_merchant_order_fulfillment.sql",
+    "20261230260000_store_order_issue_center.sql"
+  ],
+  "remoteRowsWithSameNameButDifferentSql": 61,
+  "remoteRowsWithNoSameNameLocalFile": 57,
+  "hashMethod": "Git blob SHA-1 over the exact SQL payload; compared raw, CRLF-to-LF, trimmed, and trimmed-plus-LF variants.",
+  "safety": "Evidence archive only. No SQL was executed and no database objects or migration history were changed. Do not copy these files into supabase/migrations or run them.",
+  "migrations": [
+    {
+      "version": "20261108095124",
+      "name": "nexora_club_realtime_data",
+      "sqlBytes": 3197,
+      "sqlGitBlobSha1": "fc6656b25ea68f3d8e4dc3a7540b0edd15535674",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261108095124_nexora_club_realtime_data.sql"
+    },
+    {
+      "version": "20261108113008",
+      "name": "add_social_content_persistence",
+      "sqlBytes": 3048,
+      "sqlGitBlobSha1": "3e9cff3032a4c617d2b063b985a1f47310c8e34e",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261108113008_add_social_content_persistence.sql"
+    },
+    {
+      "version": "20261108113055",
+      "name": "add_message_threads",
+      "sqlBytes": 1166,
+      "sqlGitBlobSha1": "cd35308692e0c7007a2219fc0ac95d910af24c75",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261108113055_add_message_threads.sql"
+    },
+    {
+      "version": "20261108113852",
+      "name": "add_post_media_storage",
+      "sqlBytes": 746,
+      "sqlGitBlobSha1": "314c9eb3cd246fc360c21782efe57e51ee511caf",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261108113852_add_post_media_storage.sql"
+    },
+    {
+      "version": "20261108121542",
+      "name": "add_reports_and_checkins",
+      "sqlBytes": 1889,
+      "sqlGitBlobSha1": "4d3846eb1c45815bcbac39ec3b9def2b9b6e4190",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261108121542_add_reports_and_checkins.sql"
+    },
+    {
+      "version": "20261108123553",
+      "name": "add_profile_settings",
+      "sqlBytes": 97,
+      "sqlGitBlobSha1": "69c2a32d509b901178defeccc0355504996f5653",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261108123553_add_profile_settings.sql"
+    },
+    {
+      "version": "20261108133352",
+      "name": "add_social_graph_and_recommendations",
+      "sqlBytes": 8025,
+      "sqlGitBlobSha1": "a979156c8a68ed074b90498d21b0dcbf25fc198d",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261108133352_add_social_graph_and_recommendations.sql"
+    },
+    {
+      "version": "20261110151417",
+      "name": "create_kyc_verifications_and_private_storage",
+      "sqlBytes": 1515,
+      "sqlGitBlobSha1": "6d350f74727bd29a783c5c3fdd16be3a0379f809",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261110151417_create_kyc_verifications_and_private_storage.sql"
+    },
+    {
+      "version": "20261117104243",
+      "name": "extend_content_moderation",
+      "sqlBytes": 1267,
+      "sqlGitBlobSha1": "8f9a6395e49a3c2274596734b59882ac5a576147",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117104243_extend_content_moderation.sql"
+    },
+    {
+      "version": "20261117105354",
+      "name": "admin_remove_reported_content",
+      "sqlBytes": 2693,
+      "sqlGitBlobSha1": "579fae37937bbfbb13c8eb4e412c7e2833018551",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117105354_admin_remove_reported_content.sql"
+    },
+    {
+      "version": "20261117113157",
+      "name": "create_platform_admin_audit_logs",
+      "sqlBytes": 1391,
+      "sqlGitBlobSha1": "301a170cc040753ac1e49fd01f2bdf6da72675a1",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117113157_create_platform_admin_audit_logs.sql"
+    },
+    {
+      "version": "20261117113228",
+      "name": "restrict_platform_admin_audit_log_privileges",
+      "sqlBytes": 151,
+      "sqlGitBlobSha1": "7fe3bb37fd820bdf136c2c55b509e84fad63012c",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117113228_restrict_platform_admin_audit_log_privileges.sql"
+    },
+    {
+      "version": "20261117114754",
+      "name": "create_support_centre_tables",
+      "sqlBytes": 4620,
+      "sqlGitBlobSha1": "00cd14c4bea661745109ba75d2cd748921ece6d6",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117114754_create_support_centre_tables.sql"
+    },
+    {
+      "version": "20261117140355",
+      "name": "platform_admin_roles",
+      "sqlBytes": 1433,
+      "sqlGitBlobSha1": "aea5e51150c16bc718cdc5f2abc7c254ce16f92c",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117140355_platform_admin_roles.sql"
+    },
+    {
+      "version": "20261117140358",
+      "name": "platform_settings_storage",
+      "sqlBytes": 8436,
+      "sqlGitBlobSha1": "ba3ab350edbab39b2d29070a1ef2677acc80e1d4",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117140358_platform_settings_storage.sql"
+    },
+    {
+      "version": "20261117140429",
+      "name": "platform_settings_creator_fee_reader_fix",
+      "sqlBytes": 6531,
+      "sqlGitBlobSha1": "a061de1a2826c85d0213637fa51e1eb0f909250b",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117140429_platform_settings_creator_fee_reader_fix.sql"
+    },
+    {
+      "version": "20261117194757",
+      "name": "add_start_review_audit_action",
+      "sqlBytes": 358,
+      "sqlGitBlobSha1": "c4ad71c3d39f80ef6590c052e0615df0b82b595e",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117194757_add_start_review_audit_action.sql"
+    },
+    {
+      "version": "20261117202647",
+      "name": "creator_payout_processing_foundation",
+      "sqlBytes": 3089,
+      "sqlGitBlobSha1": "27138acc4e5b8726ecd9f0fb436f8687a296dff8",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117202647_creator_payout_processing_foundation.sql"
+    },
+    {
+      "version": "20261117202928",
+      "name": "support_paystack_and_mpesa_payout_providers",
+      "sqlBytes": 572,
+      "sqlGitBlobSha1": "960cb841a09f829e0af18608c574ad0e1f20fd27",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117202928_support_paystack_and_mpesa_payout_providers.sql"
+    },
+    {
+      "version": "20261117203107",
+      "name": "add_payment_provider_event_inbox",
+      "sqlBytes": 1037,
+      "sqlGitBlobSha1": "0fb9c3b3b6a5156aa442e2892751fe2ae8f9a3b1",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261117203107_add_payment_provider_event_inbox.sql"
+    },
+    {
+      "version": "20261118115123",
+      "name": "add_admin_wallet_finance_read",
+      "sqlBytes": 2567,
+      "sqlGitBlobSha1": "c37d5a6f8593b5d4ff8d5100193b5cc4ecbc5dc3",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118115123_add_admin_wallet_finance_read.sql"
+    },
+    {
+      "version": "20261118115143",
+      "name": "add_my_platform_admin_check",
+      "sqlBytes": 375,
+      "sqlGitBlobSha1": "553ad200d84ce4aa303e205e61f9df321aa5aabe",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118115143_add_my_platform_admin_check.sql"
+    },
+    {
+      "version": "20261118133052",
+      "name": "creator_payout_requests_minimum_kes_1000",
+      "sqlBytes": 4743,
+      "sqlGitBlobSha1": "7dcd993d2843ab0e26bca60c7107afd626aa0be1",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118133052_creator_payout_requests_minimum_kes_1000.sql"
+    },
+    {
+      "version": "20261118133225",
+      "name": "creator_payout_request_cancellation",
+      "sqlBytes": 2368,
+      "sqlGitBlobSha1": "4a867d90fe44655f08588676c41221b99532ee70",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118133225_creator_payout_request_cancellation.sql"
+    },
+    {
+      "version": "20261118155103",
+      "name": "creator_payout_destination_review_queue",
+      "sqlBytes": 1224,
+      "sqlGitBlobSha1": "aeb74bfd3c8b72ee2cdfef5b2bdfb428633228fb",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118155103_creator_payout_destination_review_queue.sql"
+    },
+    {
+      "version": "20261118155141",
+      "name": "secure_admin_review_creator_payout_destination",
+      "sqlBytes": 3138,
+      "sqlGitBlobSha1": "00873ca004bcddb1e638b9dcd9333ea869339c6f",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118155141_secure_admin_review_creator_payout_destination.sql"
+    },
+    {
+      "version": "20261118182905",
+      "name": "admin_manual_creator_payout_processing",
+      "sqlBytes": 4492,
+      "sqlGitBlobSha1": "0f042264d2af92e03250dc2dfb75cf12818e5adb",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118182905_admin_manual_creator_payout_processing.sql"
+    },
+    {
+      "version": "20261118183455",
+      "name": "require_verified_destination_for_manual_completion",
+      "sqlBytes": 4873,
+      "sqlGitBlobSha1": "1ad046bd56dc00c901ac6acf62769e2204d20e64",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118183455_require_verified_destination_for_manual_completion.sql"
+    },
+    {
+      "version": "20261118191304",
+      "name": "secure_post_deletion_ownership",
+      "sqlBytes": 406,
+      "sqlGitBlobSha1": "f337c7de99ab58f5413320849446c10710301dda",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118191304_secure_post_deletion_ownership.sql"
+    },
+    {
+      "version": "20261118191723",
+      "name": "cascade_delete_post_dependents",
+      "sqlBytes": 712,
+      "sqlGitBlobSha1": "17e6689b51587c9693357de7690c77eb79632181",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261118191723_cascade_delete_post_dependents.sql"
+    },
+    {
+      "version": "20261119024251",
+      "name": "add_admin_support_ticket_api",
+      "sqlBytes": 6395,
+      "sqlGitBlobSha1": "d2749d0c2e0c635a58e4ee8ecd8ea1c486c4a6f5",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261119024251_add_admin_support_ticket_api.sql"
+    },
+    {
+      "version": "20261119034852",
+      "name": "academy_educator_discovery_directory",
+      "sqlBytes": 2172,
+      "sqlGitBlobSha1": "0bb5382498f4787bf238cbf861716f17fc75d14a",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261119034852_academy_educator_discovery_directory.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261119034852_academy_educator_discovery_directory.sql"
+    },
+    {
+      "version": "20261119034955",
+      "name": "secure_academy_educator_search",
+      "sqlBytes": 2753,
+      "sqlGitBlobSha1": "607fbbf81dd1f971bb1607abb1cc00510a174def",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261119034955_secure_academy_educator_search.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261119034955_secure_academy_educator_search.sql"
+    },
+    {
+      "version": "20261119035828",
+      "name": "academy_educator_showcase_data",
+      "sqlBytes": 3473,
+      "sqlGitBlobSha1": "161e4d8ad18337dac17be89a008d784ba984151f",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261119035828_academy_educator_showcase_data.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261119035828_academy_educator_showcase_data.sql"
+    },
+    {
+      "version": "20261119040732",
+      "name": "academy_saved_learning_items",
+      "sqlBytes": 2030,
+      "sqlGitBlobSha1": "e229c43057e96a960b6af083be8abe3646663cb0",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261119040732_academy_saved_learning_items.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261119040732_academy_saved_learning_items.sql"
+    },
+    {
+      "version": "20261119041641",
+      "name": "secure_academy_saved_items_privileges",
+      "sqlBytes": 141,
+      "sqlGitBlobSha1": "cf366c06d0be2f4ee39a0c682c2f436d0bf83492",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119041641_secure_academy_saved_items_privileges.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261119041641_secure_academy_saved_items_privileges.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119045716",
+      "name": "academy_public_resource_metadata",
+      "sqlBytes": 1989,
+      "sqlGitBlobSha1": "441f5c17881fcd3e523e82e5c64561bd07e8863c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119045716_academy_public_resource_metadata.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261119045716_academy_public_resource_metadata.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119075448",
+      "name": "academy_creator_content_lifecycle",
+      "sqlBytes": 13919,
+      "sqlGitBlobSha1": "ccf1878b965b3ceeb30af8a1704608421fdfe8e3",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119102000_academy_creator_content_lifecycle.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261119102000_academy_creator_content_lifecycle.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119075456",
+      "name": "academy_resource_display_order",
+      "sqlBytes": 545,
+      "sqlGitBlobSha1": "3f7146571d83a0604b13fe5effe302df3c4d4e6d",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119113000_academy_resource_display_order.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261119113000_academy_resource_display_order.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119075820",
+      "name": "academy_legacy_child_publication_defaults",
+      "sqlBytes": 561,
+      "sqlGitBlobSha1": "b85ffe9426b6960dde614a6ccb42add30b5b45e7",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119120000_academy_legacy_child_publication_defaults.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261119120000_academy_legacy_child_publication_defaults.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119134043",
+      "name": "learner_post_completion_cleanup",
+      "sqlBytes": 7865,
+      "sqlGitBlobSha1": "2c84781dfc2e687ee3d483fabcdf40f9c00f42a5",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119190000_learner_post_completion_cleanup.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261119190000_learner_post_completion_cleanup.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119183216",
+      "name": "academy_resource_preview_safe_metadata",
+      "sqlBytes": 957,
+      "sqlGitBlobSha1": "89b158d7122ff0f595e5137be9e23f185edfe3bc",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119183216_academy_resource_preview_safe_metadata.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261119183216_academy_resource_preview_safe_metadata.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119184546",
+      "name": "academy_resource_preview_rls_table",
+      "sqlBytes": 4141,
+      "sqlGitBlobSha1": "c629d8fd0a7db4f4d812b380354d70980a123f23",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119184546_academy_resource_preview_rls_table.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261119184546_academy_resource_preview_rls_table.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261119212938",
+      "name": "academy_ratings_quick_notes",
+      "sqlBytes": 7753,
+      "sqlGitBlobSha1": "1256de7695c150db04ccc6bff810bce0cc588b97",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261119212938_academy_ratings_quick_notes.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261119212938_academy_ratings_quick_notes.sql"
+    },
+    {
+      "version": "20261119213012",
+      "name": "academy_course_rating_aggregate_projection",
+      "sqlBytes": 3218,
+      "sqlGitBlobSha1": "e3a19c50bd630ce401c18ede6291982682cfe1c5",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261119213012_academy_course_rating_aggregate_projection.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261119213012_academy_course_rating_aggregate_projection.sql"
+    },
+    {
+      "version": "20261119213526",
+      "name": "academy_course_rating_summary_delete_safety",
+      "sqlBytes": 1710,
+      "sqlGitBlobSha1": "6cbcaa6dc2dda02fde1caf916f396ca49886c0cf",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119213526_academy_course_rating_summary_delete_safety.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261119213526_academy_course_rating_summary_delete_safety.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261120043945",
+      "name": "academy_course_certificates",
+      "sqlBytes": 5325,
+      "sqlGitBlobSha1": "3f3e9b24bad6243a2fd14d7f402f88cd5d58d707",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261120190000_academy_course_certificates.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261120190000_academy_course_certificates.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261120064747",
+      "name": "academy_certificate_require_learner_name",
+      "sqlBytes": 3418,
+      "sqlGitBlobSha1": "aed6484b9426d22379bfd11e720eb1860a1aef33",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261120100000_academy_certificate_require_learner_name.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261120100000_academy_certificate_require_learner_name.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261120093247",
+      "name": "strict_reels_video_content_types",
+      "sqlBytes": 2089,
+      "sqlGitBlobSha1": "803df9832d66b7a7b14c2697df0e6af3a95f8fa4",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261120120000_strict_reels_video_content_types.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261120120000_strict_reels_video_content_types.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261120134958",
+      "name": "messages_replies_reactions_realtime",
+      "sqlBytes": 8098,
+      "sqlGitBlobSha1": "202279cbab58e387ec96cf37a2172ce8017a443a",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261120210000_messages_replies_reactions_realtime.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261120210000_messages_replies_reactions_realtime.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261120135005",
+      "name": "messages_attachments_and_location",
+      "sqlBytes": 31940,
+      "sqlGitBlobSha1": "26469e0cde94d1e01283875e214ae2cd76942dd5",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261120230000_messages_attachments_and_location.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261120230000_messages_attachments_and_location.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261120135103",
+      "name": "messages_security_cleanup",
+      "sqlBytes": 2058,
+      "sqlGitBlobSha1": "94cacba5e1fbb36775b863458df1a6d110a3855a",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261121000000_messages_security_cleanup.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261121000000_messages_security_cleanup.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261120152504",
+      "name": "hybrid_media_storage_metadata",
+      "sqlBytes": 1854,
+      "sqlGitBlobSha1": "150d35a68f7eb9b450f85f37467517563fe1ce8b",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261120170000_hybrid_media_storage_metadata.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261120170000_hybrid_media_storage_metadata.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261121023245",
+      "name": "message_edit_delete",
+      "sqlBytes": 5565,
+      "sqlGitBlobSha1": "3ad95bca834627997a3cd9c1d165d582f383e9e8",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261121120000_message_edit_delete.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261121120000_message_edit_delete.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261121035346",
+      "name": "real_account_discovery",
+      "sqlBytes": 2060,
+      "sqlGitBlobSha1": "c4dc6709f662160304d46bd7415b6e3a3c613dfa",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261121090000_real_account_discovery.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261121090000_real_account_discovery.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261121063843",
+      "name": "creator_draft_media_storage",
+      "sqlBytes": 3390,
+      "sqlGitBlobSha1": "9397bf56e280d731be96b1abd001453459b60685",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261119170000_creator_draft_media_storage.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261119170000_creator_draft_media_storage.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261121111938",
+      "name": "media_framing_metadata",
+      "sqlBytes": 1101,
+      "sqlGitBlobSha1": "6255e1d0fe4056a3b2779c2950f87896b994f873",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261121111938_media_framing_metadata.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261121111938_media_framing_metadata.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261122153012",
+      "name": "clubs_shared_directory_memberships_rsvps",
+      "sqlBytes": 12395,
+      "sqlGitBlobSha1": "c01de3ed9696ef772dff44667634c9b2391f35d0",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261122150000_clubs_shared_directory_memberships_rsvps.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122153012_clubs_shared_directory_memberships_rsvps.sql"
+    },
+    {
+      "version": "20261122153656",
+      "name": "clubs_member_leave_and_rsvp_suspension_guard",
+      "sqlBytes": 700,
+      "sqlGitBlobSha1": "b75eb5251299c2b5145f53c66d25dcf7873348db",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122153656_clubs_member_leave_and_rsvp_suspension_guard.sql"
+    },
+    {
+      "version": "20261122153846",
+      "name": "clubs_enable_realtime_publication",
+      "sqlBytes": 393,
+      "sqlGitBlobSha1": "2ba8ed930afeb31cb7fba3ade968ad46ec3e93b7",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122153846_clubs_enable_realtime_publication.sql"
+    },
+    {
+      "version": "20261122154037",
+      "name": "clubs_channel_announcements_and_unread",
+      "sqlBytes": 4350,
+      "sqlGitBlobSha1": "4efb655b843a2b04a84da284449fabcbe42f435d",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122154037_clubs_channel_announcements_and_unread.sql"
+    },
+    {
+      "version": "20261122154125",
+      "name": "clubs_restrict_suspension_policies_and_message_pin_rpc",
+      "sqlBytes": 1314,
+      "sqlGitBlobSha1": "e642ed288d5533ad668b6d63b349e2ac4d4711a3",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122154125_clubs_restrict_suspension_policies_and_message_pin_rpc.sql"
+    },
+    {
+      "version": "20261122154646",
+      "name": "clubs_enforce_directory_foreign_keys",
+      "sqlBytes": 1060,
+      "sqlGitBlobSha1": "73a2ac603ac5399e1bb146507e00207a72471974",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122154646_clubs_enforce_directory_foreign_keys.sql"
+    },
+    {
+      "version": "20261122194946",
+      "name": "user_created_clubs_and_football_match_center",
+      "sqlBytes": 2456,
+      "sqlGitBlobSha1": "2185e2d352aef1b16fdba0c6758c733b250b77e9",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261122194946_user_created_clubs_and_football_match_center.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122194946_user_created_clubs_and_football_match_center.sql"
+    },
+    {
+      "version": "20261122211718",
+      "name": "private_live_location_sharing",
+      "sqlBytes": 5182,
+      "sqlGitBlobSha1": "a88aafdbb37b31334f6438d1d9cd712068401d5b",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122211718_private_live_location_sharing.sql"
+    },
+    {
+      "version": "20261122212025",
+      "name": "fix_live_location_request_policy",
+      "sqlBytes": 530,
+      "sqlGitBlobSha1": "463f6658eaf44a4c0f60c3249970c0b30b8ef4d6",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122212025_fix_live_location_request_policy.sql"
+    },
+    {
+      "version": "20261122212102",
+      "name": "tighten_live_location_approval_policy",
+      "sqlBytes": 619,
+      "sqlGitBlobSha1": "9b58b7698ffebe9b30f3f8bd3dd56e05661915d3",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122212102_tighten_live_location_approval_policy.sql"
+    },
+    {
+      "version": "20261122221622",
+      "name": "daily_post_view_insights",
+      "sqlBytes": 2770,
+      "sqlGitBlobSha1": "fdea60e528437175dc192f503c83e74e20c6fec9",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261123000100_daily_post_view_insights.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261122221622_daily_post_view_insights.sql"
+    },
+    {
+      "version": "20261122222323",
+      "name": "authorize_post_view_recording",
+      "sqlBytes": 1832,
+      "sqlGitBlobSha1": "2eb1656bd19b778a9425220579c07f2407832ea1",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123000200_authorize_post_view_recording.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261123000200_authorize_post_view_recording.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123084645",
+      "name": "fix_media_comment_notification_foreign_key",
+      "sqlBytes": 807,
+      "sqlGitBlobSha1": "7f581858682b7ba903211cbd64a65c3a75b89134",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123000400_fix_media_comment_notification_foreign_key.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261123000400_fix_media_comment_notification_foreign_key.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123090516",
+      "name": "instagram_style_media_views_privacy_and_saves",
+      "sqlBytes": 3991,
+      "sqlGitBlobSha1": "a60546009a9468be199d8c5d4fb447697dc00531",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123090516_instagram_style_media_views_privacy_and_saves.sql"
+    },
+    {
+      "version": "20261123090702",
+      "name": "enforce_private_profile_visibility_for_legacy_posts",
+      "sqlBytes": 3227,
+      "sqlGitBlobSha1": "4c7a49fc2bff724eb58190e68113fb8711e4e0cc",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123090702_enforce_private_profile_visibility_for_legacy_posts.sql"
+    },
+    {
+      "version": "20261123090845",
+      "name": "private_profile_follow_requests",
+      "sqlBytes": 5083,
+      "sqlGitBlobSha1": "2e57e9389f6f720d3bde9ccb80dc80cb87af872d",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261123000700_private_profile_follow_requests.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123090845_private_profile_follow_requests.sql"
+    },
+    {
+      "version": "20261123091024",
+      "name": "allow_requester_cancel_follow_request",
+      "sqlBytes": 295,
+      "sqlGitBlobSha1": "455aad527a12ae7349f272c7f9b9d768855dc61a",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123091024_allow_requester_cancel_follow_request.sql"
+    },
+    {
+      "version": "20261123091113",
+      "name": "allow_follow_request_notification_kind",
+      "sqlBytes": 281,
+      "sqlGitBlobSha1": "74fe59e3a65b56d23f7be612f624ab939584d6ec",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123091113_allow_follow_request_notification_kind.sql"
+    },
+    {
+      "version": "20261123091153",
+      "name": "restrict_media_comments_to_visible_content",
+      "sqlBytes": 1152,
+      "sqlGitBlobSha1": "e54026568bff3698712e37562ea339b9bf19ecd0",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123091153_restrict_media_comments_to_visible_content.sql"
+    },
+    {
+      "version": "20261123124053",
+      "name": "offline_message_idempotency",
+      "sqlBytes": 828,
+      "sqlGitBlobSha1": "ff850174de69d6847149ad9755affc52c258a6d8",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261123120000_offline_message_idempotency.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123124053_offline_message_idempotency.sql"
+    },
+    {
+      "version": "20261123145833",
+      "name": "balanced_pillar_feed",
+      "sqlBytes": 7116,
+      "sqlGitBlobSha1": "339fc8d01d184ca8dfe62132297f33a4a757d70b",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123130000_balanced_pillar_feed.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261123130000_balanced_pillar_feed.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123150658",
+      "name": "secure_balanced_feed_affinity",
+      "sqlBytes": 1959,
+      "sqlGitBlobSha1": "cb658175f4240787a79396b725a6cc5a9772f29e",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123150000_secure_balanced_feed_affinity.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261123150000_secure_balanced_feed_affinity.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123150753",
+      "name": "record_balanced_feed_completions",
+      "sqlBytes": 2331,
+      "sqlGitBlobSha1": "ed71f5fbd9182154a1bb2c992dc20f7358010599",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123160000_record_balanced_feed_completions.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261123160000_record_balanced_feed_completions.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123153827",
+      "name": "add_nexora_not_interested_feedback",
+      "sqlBytes": 5323,
+      "sqlGitBlobSha1": "2860fb78eb3527a552afad3a8787e46cb7fd66f5",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261123170000_add_nexora_not_interested_feedback.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123153827_add_nexora_not_interested_feedback.sql"
+    },
+    {
+      "version": "20261123154109",
+      "name": "personalize_nexora_feed_slot_ratios",
+      "sqlBytes": 4153,
+      "sqlGitBlobSha1": "c778a60a173828abdeebf628e68673bf72f84c57",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123180000_personalize_nexora_feed_slot_ratios.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261123180000_personalize_nexora_feed_slot_ratios.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123194102",
+      "name": "fix_academy_community_feed_media_type_cast",
+      "sqlBytes": 2671,
+      "sqlGitBlobSha1": "439fd474c81b42a4a175f71ddf483e2859352613",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123190000_fix_academy_community_feed_media_type_cast.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261123190000_fix_academy_community_feed_media_type_cast.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123194413",
+      "name": "enable_realtime_for_direct_messages_and_academy_posts",
+      "sqlBytes": 575,
+      "sqlGitBlobSha1": "c18b495473808b2b3432aa7edfa768c5a959e060",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123191000_enable_realtime_for_direct_messages_and_academy_posts.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261123191000_enable_realtime_for_direct_messages_and_academy_posts.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123194529",
+      "name": "only_return_discoverable_public_profile_targets",
+      "sqlBytes": 1195,
+      "sqlGitBlobSha1": "ef9851c92d2845980ba4690391c549635dea0593",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123192000_only_return_discoverable_public_profile_targets.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261123192000_only_return_discoverable_public_profile_targets.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261123195429",
+      "name": "allow_direct_view_of_public_profiles_not_in_discovery",
+      "sqlBytes": 1188,
+      "sqlGitBlobSha1": "39d8064a3a3b95b51f570139d3af1d63f2313858",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261123193000_allow_direct_view_of_public_profiles_not_in_discovery.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261123195429_allow_direct_view_of_public_profiles_not_in_discovery.sql"
+    },
+    {
+      "version": "20261123205822",
+      "name": "allow_authenticated_arena_poll_private_channels",
+      "sqlBytes": 600,
+      "sqlGitBlobSha1": "494cbc9477e540a1a8dcc44036fe6228cdc186bb",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261123210000_allow_authenticated_arena_poll_private_channels.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261123210000_allow_authenticated_arena_poll_private_channels.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261124092815",
+      "name": "add_public_profile_lookup_by_id",
+      "sqlBytes": 1190,
+      "sqlGitBlobSha1": "ccbf0278f4b20819686ab8b0925e66a1e9f42ac9",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261124092815_add_public_profile_lookup_by_id.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261124092815_add_public_profile_lookup_by_id.sql"
+    },
+    {
+      "version": "20261124180208",
+      "name": "fix_direct_message_delete_body_constraint",
+      "sqlBytes": 1276,
+      "sqlGitBlobSha1": "9b3cc897df81f4bb33e6dfa2dcccf64e8933b3f2",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261124190000_fix_direct_message_delete_body_constraint.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261124180208_fix_direct_message_delete_body_constraint.sql"
+    },
+    {
+      "version": "20261124182647",
+      "name": "academy_hub_main_profile_education_sharing",
+      "sqlBytes": 2772,
+      "sqlGitBlobSha1": "09d88a6dafde83a4f4db96991aec865251bd5ba4",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261124182647_academy_hub_main_profile_education_sharing.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261124182647_academy_hub_main_profile_education_sharing.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261124202108",
+      "name": "sportscore_sync_auth_and_cron",
+      "sqlBytes": 655,
+      "sqlGitBlobSha1": "380f4e9285acfd2e6704a7e094e9f69b61ccd4d6",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261124201500_sportscore_sync_auth_and_cron.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261124201500_sportscore_sync_auth_and_cron.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261124213542",
+      "name": "arena_football_standings_cache",
+      "sqlBytes": 2313,
+      "sqlGitBlobSha1": "bfc51a0a4068f5b737262941070ddda32371a125",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261124213542_arena_football_standings_cache.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261124213542_arena_football_standings_cache.sql"
+    },
+    {
+      "version": "20261125084035",
+      "name": "arena_content_sync_auth",
+      "sqlBytes": 616,
+      "sqlGitBlobSha1": "769043f613239dcb24b14e419cafc32694d57b67",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125084035_arena_content_sync_auth.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261125084035_arena_content_sync_auth.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125084111",
+      "name": "relax_arena_content_sync_token_length",
+      "sqlBytes": 616,
+      "sqlGitBlobSha1": "40ab0c127b1cb0b90ca611cf11583186ed99463f",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125084111_relax_arena_content_sync_token_length.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261125084111_relax_arena_content_sync_token_length.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125103553",
+      "name": "nexora_arena_community_tournaments",
+      "sqlBytes": 27684,
+      "sqlGitBlobSha1": "38cd5f338fd3080b0276f83e1f68bbd829fd06e9",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125103553_nexora_arena_community_tournaments.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125103553_nexora_arena_community_tournaments.sql"
+    },
+    {
+      "version": "20261125103618",
+      "name": "fix_arena_bracket_advancement",
+      "sqlBytes": 2927,
+      "sqlGitBlobSha1": "e0161be15ecdf3dfa9ff7e17759c8630b4bab861",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125103618_fix_arena_bracket_advancement.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125103618_fix_arena_bracket_advancement.sql"
+    },
+    {
+      "version": "20261125103643",
+      "name": "arena_private_match_evidence_storage",
+      "sqlBytes": 1431,
+      "sqlGitBlobSha1": "0f50f8252a5ad9e6cf08c7262f08766f28ddaf7e",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125103643_arena_private_match_evidence_storage.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125103643_arena_private_match_evidence_storage.sql"
+    },
+    {
+      "version": "20261125103907",
+      "name": "secure_arena_solo_registration",
+      "sqlBytes": 1530,
+      "sqlGitBlobSha1": "88d08110e907c115357fcfec55a3a527184a522c",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125103907_secure_arena_solo_registration.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125103907_secure_arena_solo_registration.sql"
+    },
+    {
+      "version": "20261125103933",
+      "name": "arena_pubg_points_and_bracket_sessions",
+      "sqlBytes": 4828,
+      "sqlGitBlobSha1": "c3688a504bc80810c206cf438a702c1c082c713a",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125103933_arena_pubg_points_and_bracket_sessions.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125103933_arena_pubg_points_and_bracket_sessions.sql"
+    },
+    {
+      "version": "20261125104106",
+      "name": "harden_arena_tournament_permissions",
+      "sqlBytes": 3087,
+      "sqlGitBlobSha1": "3a3727693846ae9837f61b03f6619f350cb04ea4",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125104106_harden_arena_tournament_permissions.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125104106_harden_arena_tournament_permissions.sql"
+    },
+    {
+      "version": "20261125104547",
+      "name": "arena_pubg_score_idempotency",
+      "sqlBytes": 3109,
+      "sqlGitBlobSha1": "eaf0e320dfc6617b423cfe754bd256fa5914be02",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125104500_arena_pubg_score_idempotency.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261125104500_arena_pubg_score_idempotency.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125104722",
+      "name": "arena_game_platform_format_validation",
+      "sqlBytes": 678,
+      "sqlGitBlobSha1": "bcec86eb065300f69376c0abab6e037221d22b8c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125105000_arena_game_platform_format_validation.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261125105000_arena_game_platform_format_validation.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125123557",
+      "name": "arena_exclusive_football_club_picks",
+      "sqlBytes": 3324,
+      "sqlGitBlobSha1": "bedb6339edeece05faa664adf275777d532f898d",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125130000_arena_exclusive_football_club_picks.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261125130000_arena_exclusive_football_club_picks.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125130207",
+      "name": "arena_game_launch_and_room_details",
+      "sqlBytes": 5895,
+      "sqlGitBlobSha1": "066c3f8ca7743e236166aec89ecf3b5075444229",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125150000_arena_game_launch_and_room_details.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261125150000_arena_game_launch_and_room_details.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125135257",
+      "name": "arena_matchday_engagement",
+      "sqlBytes": 7283,
+      "sqlGitBlobSha1": "0dd2dca261c878d0b8c6b40c473783d6d69ec2a9",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125170000_arena_matchday_engagement.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261125170000_arena_matchday_engagement.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125135327",
+      "name": "arena_scorer_sync_metadata_rls",
+      "sqlBytes": 372,
+      "sqlGitBlobSha1": "d39ceee419ed3b16be27efb13c0ee0be102dbde8",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125180000_arena_scorer_sync_metadata_rls.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261125180000_arena_scorer_sync_metadata_rls.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125135435",
+      "name": "arena_match_poll_result_privacy",
+      "sqlBytes": 1708,
+      "sqlGitBlobSha1": "1806d08b88f3ec5f3b86cb041eed91e82c1cd94b",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261125190000_arena_match_poll_result_privacy.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261125190000_arena_match_poll_result_privacy.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261125174902",
+      "name": "add_news_thumbnail_url",
+      "sqlBytes": 382,
+      "sqlGitBlobSha1": "c04b2e12771a53a5e23640d8b11174f337bae216",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125190000_add_news_thumbnail_url.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125174902_add_news_thumbnail_url.sql"
+    },
+    {
+      "version": "20261125180734",
+      "name": "cache_news_thumbnail_lookups",
+      "sqlBytes": 100,
+      "sqlGitBlobSha1": "de6d988e8d3aff0e60991a378579aa8180a52705",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261125210000_cache_news_thumbnail_lookups.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261125180734_cache_news_thumbnail_lookups.sql"
+    },
+    {
+      "version": "20261126092119",
+      "name": "add_news_story_video_url",
+      "sqlBytes": 225,
+      "sqlGitBlobSha1": "19d4765830818cfe8ec4737ced76086d1549d3f9",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261126100000_add_news_story_video_url.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261126100000_add_news_story_video_url.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261127054036",
+      "name": "secure_peer_calls_contacts",
+      "sqlBytes": 25492,
+      "sqlGitBlobSha1": "49e5ea435eb31e202cecdad0507688b0f9af22c6",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261126130000_secure_peer_calls_contacts.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261127054036_secure_peer_calls_contacts.sql"
+    },
+    {
+      "version": "20261127054142",
+      "name": "remove_duplicate_profile_invite_index",
+      "sqlBytes": 56,
+      "sqlGitBlobSha1": "267586edf47fbb7e8521fed4cb5c0e3950fe7007",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261127054142_remove_duplicate_profile_invite_index.sql"
+    },
+    {
+      "version": "20261127075520",
+      "name": "nexora_call_push_delivery",
+      "sqlBytes": 1319,
+      "sqlGitBlobSha1": "e59db4dd20126801d2b610f18e5fff6811794be6",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261127075520_nexora_call_push_delivery.sql"
+    },
+    {
+      "version": "20261127075901",
+      "name": "nexora_call_push_dispatch",
+      "sqlBytes": 1311,
+      "sqlGitBlobSha1": "cefa4760d6578578e4dd77918b31442184bb6a7e",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261127101000_nexora_call_push_dispatch.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261127075901_nexora_call_push_dispatch.sql"
+    },
+    {
+      "version": "20261127075955",
+      "name": "nexora_call_push_secret_rpc",
+      "sqlBytes": 570,
+      "sqlGitBlobSha1": "cdc7763dd45f42420d267844a1046266a30ff235",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261127102000_nexora_call_push_secret_rpc.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261127075955_nexora_call_push_secret_rpc.sql"
+    },
+    {
+      "version": "20261127080042",
+      "name": "nexora_expire_stale_call_rings",
+      "sqlBytes": 1015,
+      "sqlGitBlobSha1": "c685d36f4d1b5478f5ae743dceea8d1e8dba3414",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261127103000_nexora_expire_stale_call_rings.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261127080042_nexora_expire_stale_call_rings.sql"
+    },
+    {
+      "version": "20261127113833",
+      "name": "nexora_reliable_call_lifecycle",
+      "sqlBytes": 12753,
+      "sqlGitBlobSha1": "9b5d1eec5f8d18039af2286788974e4a4bcc7977",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261127120000_nexora_reliable_call_lifecycle.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261127113833_nexora_reliable_call_lifecycle.sql"
+    },
+    {
+      "version": "20261128165221",
+      "name": "create_licensed_entertainment_catalog",
+      "sqlBytes": 4647,
+      "sqlGitBlobSha1": "0438384bc717bf5f84f3c4c82c7bacd91916cd10",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261128000100_create_licensed_entertainment_catalog.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261128165221_create_licensed_entertainment_catalog.sql"
+    },
+    {
+      "version": "20261128174922",
+      "name": "split_arena_football_sync_tasks",
+      "sqlBytes": 2870,
+      "sqlGitBlobSha1": "e4a6bec74d2ba77bc0ce8618c5b37a54b2a04dad",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261128000200_split_arena_football_sync_tasks.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261128000200_split_arena_football_sync_tasks.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261128193234",
+      "name": "create_hub_state_cloud_sync",
+      "sqlBytes": 1486,
+      "sqlGitBlobSha1": "fd56df204e3be58ca985164f039a3fbe379ae2d0",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261128193234_create_hub_state_cloud_sync.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261128193234_create_hub_state_cloud_sync.sql"
+    },
+    {
+      "version": "20261129011015",
+      "name": "help_support_attachments_diagnostics",
+      "sqlBytes": 1404,
+      "sqlGitBlobSha1": "08536de01876dc44d4793baf77de6ee083901c08",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261129011015_help_support_attachments_diagnostics.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261129011015_help_support_attachments_diagnostics.sql"
+    },
+    {
+      "version": "20261129011050",
+      "name": "help_support_admin_attachment_read",
+      "sqlBytes": 271,
+      "sqlGitBlobSha1": "7d8e04107f293d6d5579a885b5a34c4c5c0d89a5",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261129011050_help_support_admin_attachment_read.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261129011050_help_support_admin_attachment_read.sql"
+    },
+    {
+      "version": "20261129032512",
+      "name": "create_paid_boost_campaign_engine",
+      "sqlBytes": 12773,
+      "sqlGitBlobSha1": "d1a9819dd89e4491142a725a300b6248b836bbe2",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261129032512_create_paid_boost_campaign_engine.sql"
+    },
+    {
+      "version": "20261129032727",
+      "name": "add_sponsored_reel_delivery_and_paystack_escrow",
+      "sqlBytes": 4289,
+      "sqlGitBlobSha1": "b9e8aa84dd44c53991324c0f680ff300597a90ce",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261129032727_add_sponsored_reel_delivery_and_paystack_escrow.sql"
+    },
+    {
+      "version": "20261129033056",
+      "name": "add_boost_campaign_action_and_stats",
+      "sqlBytes": 1576,
+      "sqlGitBlobSha1": "0e676710161739977885e45267e1e126603e385c",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261129033056_add_boost_campaign_action_and_stats.sql"
+    },
+    {
+      "version": "20261129033233",
+      "name": "harden_boost_escrow_and_campaign_expiry",
+      "sqlBytes": 5143,
+      "sqlGitBlobSha1": "0dcf36222fc227dde1aa7ecdf798b88385a8b185",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261129033233_harden_boost_escrow_and_campaign_expiry.sql"
+    },
+    {
+      "version": "20261201175716",
+      "name": "promotion_financial_foundation",
+      "sqlBytes": 9661,
+      "sqlGitBlobSha1": "b56a00188ca37c546601eea48dba435ee49e1c23",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130123000_promotion_financial_foundation.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130123000_promotion_financial_foundation.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175721",
+      "name": "atomic_promotion_wallet_posting",
+      "sqlBytes": 7273,
+      "sqlGitBlobSha1": "48364c966d2a41357f0928f9ebe0504c61dea0bb",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130140000_atomic_promotion_wallet_posting.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130140000_atomic_promotion_wallet_posting.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175726",
+      "name": "promotion_wallet_reconciliation",
+      "sqlBytes": 1757,
+      "sqlGitBlobSha1": "2625c4acefc56fc21ff2d5edf6d9966704d38536",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130143000_promotion_wallet_reconciliation.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130143000_promotion_wallet_reconciliation.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175730",
+      "name": "promotion_campaign_financial_reconciliation",
+      "sqlBytes": 1539,
+      "sqlGitBlobSha1": "7b329d1a9df2b136234088ee1ef525808a50f542",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130150000_promotion_campaign_financial_reconciliation.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130150000_promotion_campaign_financial_reconciliation.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175735",
+      "name": "atomic_promotion_ledger_posting",
+      "sqlBytes": 7742,
+      "sqlGitBlobSha1": "f580249e397579049b0bece12b7fc9d0f73f07c4",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130160000_atomic_promotion_ledger_posting.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130160000_atomic_promotion_ledger_posting.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175740",
+      "name": "promotion_campaign_model",
+      "sqlBytes": 14038,
+      "sqlGitBlobSha1": "f50691d0bb754fc276bd19a8a5f8d7abb667af8c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130170000_promotion_campaign_model.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130170000_promotion_campaign_model.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175748",
+      "name": "promotion_wallet_read_rpc",
+      "sqlBytes": 515,
+      "sqlGitBlobSha1": "b7e87cca2a04586d3d8a9e6554f04e7e6e4742f8",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130171000_promotion_wallet_read_rpc.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130171000_promotion_wallet_read_rpc.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175752",
+      "name": "promotion_campaign_creation_idempotency",
+      "sqlBytes": 7172,
+      "sqlGitBlobSha1": "b62150040ee41ba29e64c9c3873658d6a9cc3978",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130172000_promotion_campaign_creation_idempotency.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130172000_promotion_campaign_creation_idempotency.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175757",
+      "name": "promotion_paystack_activation_replay_guard",
+      "sqlBytes": 4587,
+      "sqlGitBlobSha1": "660802ad869a7ce960f0144d05d38984956f401e",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130173000_promotion_paystack_activation_replay_guard.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130173000_promotion_paystack_activation_replay_guard.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175801",
+      "name": "promotion_wallet_read_policy",
+      "sqlBytes": 839,
+      "sqlGitBlobSha1": "2eeea9f8c6193f596da32c45aa8759cdb6c66694",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130173500_promotion_wallet_read_policy.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130173500_promotion_wallet_read_policy.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175805",
+      "name": "promotion_campaign_timing_constraint",
+      "sqlBytes": 357,
+      "sqlGitBlobSha1": "928062259d1485322c1ef6121a67e5800b7fb47b",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130174000_promotion_campaign_timing_constraint.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130174000_promotion_campaign_timing_constraint.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175810",
+      "name": "promotion_campaign_lifecycle",
+      "sqlBytes": 11265,
+      "sqlGitBlobSha1": "3fd3fbdc4b40ac6af25302a387fe155d2c5176f9",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130190000_promotion_campaign_lifecycle.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130190000_promotion_campaign_lifecycle.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175818",
+      "name": "promotion_campaign_expiry",
+      "sqlBytes": 4969,
+      "sqlGitBlobSha1": "4b1aca08cc7517021375edb9909e6fc12b384607",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130200000_promotion_campaign_expiry.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130200000_promotion_campaign_expiry.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175823",
+      "name": "promotion_late_paystack_payment_guard",
+      "sqlBytes": 5328,
+      "sqlGitBlobSha1": "ae6f1f76183837cae4209b199635b3c48a913822",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130210000_promotion_late_paystack_payment_guard.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130210000_promotion_late_paystack_payment_guard.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175827",
+      "name": "sponsored_pin_join_attribution",
+      "sqlBytes": 10016,
+      "sqlGitBlobSha1": "010baf5a751bf83ae2638e98e08c80893755c548",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130210500_sponsored_pin_join_attribution.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130210500_sponsored_pin_join_attribution.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175832",
+      "name": "sponsored_pin_attribution_fingerprints",
+      "sqlBytes": 6221,
+      "sqlGitBlobSha1": "d42cd024d692d9837023c08b936160143b203b77",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130211000_sponsored_pin_attribution_fingerprints.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130211000_sponsored_pin_attribution_fingerprints.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175836",
+      "name": "sponsored_pin_click_post_target",
+      "sqlBytes": 3391,
+      "sqlGitBlobSha1": "6383885ede52412f39bb09227264e1bfc492707f",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130212000_sponsored_pin_click_post_target.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130212000_sponsored_pin_click_post_target.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175841",
+      "name": "sponsored_pin_last_click_events",
+      "sqlBytes": 3431,
+      "sqlGitBlobSha1": "40fa5df824e6bf62c23ac0cac613ac8943a630af",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130213000_sponsored_pin_last_click_events.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130213000_sponsored_pin_last_click_events.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175850",
+      "name": "sponsored_pin_risk_and_account_age",
+      "sqlBytes": 8075,
+      "sqlGitBlobSha1": "aa3306d43055df5abb93a81e2d92aab6b67ece9d",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130214000_sponsored_pin_risk_and_account_age.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130214000_sponsored_pin_risk_and_account_age.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175855",
+      "name": "sponsored_pin_social_event_capture",
+      "sqlBytes": 9346,
+      "sqlGitBlobSha1": "38412224cd25c803bcd5fcce4c9c9ffbf6aaf84e",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130215000_sponsored_pin_social_event_capture.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130215000_sponsored_pin_social_event_capture.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175859",
+      "name": "secure_sponsored_pin_click_recording",
+      "sqlBytes": 4809,
+      "sqlGitBlobSha1": "7ec83eb3dea41aafd439f8ea01587ed55113f084",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130216000_secure_sponsored_pin_click_recording.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130216000_secure_sponsored_pin_click_recording.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175904",
+      "name": "sponsored_pin_profile_visit_last_click_fix",
+      "sqlBytes": 4153,
+      "sqlGitBlobSha1": "0c93267d8013e64039d08b0ec38b6f8bfc09681e",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130217000_sponsored_pin_profile_visit_last_click_fix.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130217000_sponsored_pin_profile_visit_last_click_fix.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175909",
+      "name": "sponsored_pin_scoring_and_settlement",
+      "sqlBytes": 27492,
+      "sqlGitBlobSha1": "905d6de00fa7e538fc7efacb06b6ac7b2d53e245",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130220000_sponsored_pin_scoring_and_settlement.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130220000_sponsored_pin_scoring_and_settlement.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175913",
+      "name": "sponsored_pin_personal_score_history",
+      "sqlBytes": 1578,
+      "sqlGitBlobSha1": "efd94a74b4a0f55d1b116e2de6741aecb0288fde",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130221000_sponsored_pin_personal_score_history.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130221000_sponsored_pin_personal_score_history.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201175920",
+      "name": "sponsored_pin_social_event_reversals",
+      "sqlBytes": 3679,
+      "sqlGitBlobSha1": "bc19a311d53e0e551cecec09eb8f3ebf170610a4",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261130222000_sponsored_pin_social_event_reversals.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261130222000_sponsored_pin_social_event_reversals.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201185521",
+      "name": "fix_sponsored_pin_leaderboard_return_columns",
+      "sqlBytes": 2839,
+      "sqlGitBlobSha1": "798915972ce7fa6f12fd0ceaf0bdda7f0806c445",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261201185521_fix_sponsored_pin_leaderboard_return_columns.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261201185521_fix_sponsored_pin_leaderboard_return_columns.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261201193954",
+      "name": "audit_cleared_sponsored_pin_reviews",
+      "sqlBytes": 3138,
+      "sqlGitBlobSha1": "66912e5c46fe9e4cd332f3f6ff495734764b5d51",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261201193954_audit_cleared_sponsored_pin_reviews.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261201193954_audit_cleared_sponsored_pin_reviews.sql"
+    },
+    {
+      "version": "20261202074458",
+      "name": "account_health_verification",
+      "sqlBytes": 4997,
+      "sqlGitBlobSha1": "8aa35adec7d22bbcf71545338a602c4ea4c71384",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261202120000_account_health_verification.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261202074458_account_health_verification.sql"
+    },
+    {
+      "version": "20261202084612",
+      "name": "automated_account_health_v1",
+      "sqlBytes": 17745,
+      "sqlGitBlobSha1": "fefd4bf9c8d1bc75777bdb9c4350361c82510eee",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202150000_automated_account_health_v1.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202150000_automated_account_health_v1.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202084708",
+      "name": "admin_account_search_audit",
+      "sqlBytes": 7548,
+      "sqlGitBlobSha1": "d76090ee6b1b26d31648da63ebec3a839f72d348",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202170000_admin_account_search_audit.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202170000_admin_account_search_audit.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202085357",
+      "name": "account_health_existing_user_backfill",
+      "sqlBytes": 455,
+      "sqlGitBlobSha1": "f4dafe6669fb6f54a56d420a8a4e1c7bc0b1a93f",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202180000_account_health_existing_user_backfill.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202180000_account_health_existing_user_backfill.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202131307",
+      "name": "account_health_good_standing",
+      "sqlBytes": 11484,
+      "sqlGitBlobSha1": "8680edc7decc15617d994762979589830a5d7ef4",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202190000_account_health_good_standing.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202190000_account_health_good_standing.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202131310",
+      "name": "personalized_feed_watch_signals",
+      "sqlBytes": 9515,
+      "sqlGitBlobSha1": "6f47563b482edaa761e7dec0da3d4481275ca3a8",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202200000_personalized_feed_watch_signals.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202200000_personalized_feed_watch_signals.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202131316",
+      "name": "re_evaluate_existing_accounts_good_standing_v2",
+      "sqlBytes": 159,
+      "sqlGitBlobSha1": "191ceefa1a81093341057cc94d4b398964367cde",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261202131316_re_evaluate_existing_accounts_good_standing_v2.sql"
+    },
+    {
+      "version": "20261202140242",
+      "name": "creator_audience_activity_insights",
+      "sqlBytes": 5775,
+      "sqlGitBlobSha1": "e026cb4b0fdb98fb0e8f1341b9204263f244dff7",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202140242_creator_audience_activity_insights.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202140242_creator_audience_activity_insights.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202154637",
+      "name": "nexora_private_webrtc_signalling",
+      "sqlBytes": 3473,
+      "sqlGitBlobSha1": "31e41166b0c8111d0bfcadb441d9606a0928662c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202180000_nexora_private_webrtc_signalling.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202180000_nexora_private_webrtc_signalling.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202161233",
+      "name": "seed_commercially_cleared_open_films",
+      "sqlBytes": 11194,
+      "sqlGitBlobSha1": "88ab523a39d7a5d9638b895e93f15468cd34c5d9",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202170000_seed_commercially_cleared_open_films.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202170000_seed_commercially_cleared_open_films.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261202161713",
+      "name": "expand_open_film_catalog",
+      "sqlBytes": 3276,
+      "sqlGitBlobSha1": "3abecb3a6cf774dac62839f5fb9750961ad1748f",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261202180000_expand_open_film_catalog.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261202180000_expand_open_film_catalog.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261205170829",
+      "name": "account_health_automatic_decision_precedence",
+      "sqlBytes": 7899,
+      "sqlGitBlobSha1": "0e992f603fa554e37185e999dd48206210229137",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261205200000_account_health_automatic_decision_precedence.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261205170829_account_health_automatic_decision_precedence.sql"
+    },
+    {
+      "version": "20261205183748",
+      "name": "promotion_total_budget_pacing",
+      "sqlBytes": 12148,
+      "sqlGitBlobSha1": "54b948a013d8cc87c1da7ef45a7dae6ce0f5c7a8",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261205220000_promotion_total_budget_pacing.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261205220000_promotion_total_budget_pacing.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261205183816",
+      "name": "admin_promotion_finance_snapshot",
+      "sqlBytes": 9144,
+      "sqlGitBlobSha1": "81f98e02ba0375bad16ccc5175d1852ab4f217ab",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261206090000_admin_promotion_finance_snapshot.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261206090000_admin_promotion_finance_snapshot.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261205192421",
+      "name": "promotion_lifecycle_scheduler",
+      "sqlBytes": 8450,
+      "sqlGitBlobSha1": "09ea023168e3f86011433caf3610187d6eccb90b",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261205161000_promotion_lifecycle_scheduler.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261205161000_promotion_lifecycle_scheduler.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261206190704",
+      "name": "creator_finance_owner_read_only_policies",
+      "sqlBytes": 2865,
+      "sqlGitBlobSha1": "52c0798b0d9879aacbde8236f19c1d298c316318",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261206190704_creator_finance_owner_read_only_policies.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261206190704_creator_finance_owner_read_only_policies.sql"
+    },
+    {
+      "version": "20261208050822",
+      "name": "secure_mpesa_b2c_payout_processor",
+      "sqlBytes": 17907,
+      "sqlGitBlobSha1": "3b353ae0ffba045adcfc0c4c8e9533d8be1436c6",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261207090000_secure_mpesa_b2c_payout_processor.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261207090000_secure_mpesa_b2c_payout_processor.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261208102326",
+      "name": "creator_marketplace_setup_foundation",
+      "sqlBytes": 4199,
+      "sqlGitBlobSha1": "93db03edacf1f38021ba33430491abb1b2e7b41c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261208110000_creator_marketplace_setup_foundation.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261208110000_creator_marketplace_setup_foundation.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261208105833",
+      "name": "creator_marketplace_brand_approvals",
+      "sqlBytes": 1115,
+      "sqlGitBlobSha1": "c78eef7918e1f8432774a1472b593c998bacdbc1",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261208105833_creator_marketplace_brand_approvals.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261208105833_creator_marketplace_brand_approvals.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261208110503",
+      "name": "creator_marketplace_campaign_workflows",
+      "sqlBytes": 11739,
+      "sqlGitBlobSha1": "1b03a15f212cf4fe89245bc0a5c0b9d7ec9bfabb",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261208150000_creator_marketplace_campaign_workflows.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261208150000_creator_marketplace_campaign_workflows.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261208111958",
+      "name": "creator_marketplace_creator_discovery",
+      "sqlBytes": 2687,
+      "sqlGitBlobSha1": "2c2a97de6aac7aa016f309515be8f0952e041303",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261208160000_creator_marketplace_creator_discovery.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261208160000_creator_marketplace_creator_discovery.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261209125051",
+      "name": "manual_kyc_review_foundation",
+      "sqlBytes": 16613,
+      "sqlGitBlobSha1": "b3876e5a62a145e3c5cc58ffb61db4c0c6bbaa01",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261208170000_manual_kyc_review_foundation.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261208170000_manual_kyc_review_foundation.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261209184234",
+      "name": "moderation_requires_review_evidence",
+      "sqlBytes": 3284,
+      "sqlGitBlobSha1": "cabe8bd4571fff89adcb25a883fbefce6444cdb1",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261209190000_moderation_requires_review_evidence.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261209190000_moderation_requires_review_evidence.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210115038",
+      "name": "squad_community_controls",
+      "sqlBytes": 4703,
+      "sqlGitBlobSha1": "496354c077bba3896642bbb5bc859ea4b0190d18",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210115038_squad_community_controls.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210115038_squad_community_controls.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210115110",
+      "name": "squad_ownership_rpc_private_wrapper",
+      "sqlBytes": 2589,
+      "sqlGitBlobSha1": "b4bcfc8c7e430a89fc1903e0db575835a6112661",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210115110_squad_ownership_rpc_private_wrapper.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210115110_squad_ownership_rpc_private_wrapper.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210115154",
+      "name": "squad_member_removal_policy_tightening",
+      "sqlBytes": 325,
+      "sqlGitBlobSha1": "23c21e77660a723efd57fd1156cefcb97aba711a",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210115154_squad_member_removal_policy_tightening.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261210115154_squad_member_removal_policy_tightening.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210125636",
+      "name": "squad_member_profile_directory_rpc",
+      "sqlBytes": 881,
+      "sqlGitBlobSha1": "3bde982adf3c26b66bae1573c5d6c764a62cd7fc",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261210125636_squad_member_profile_directory_rpc.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261210125636_squad_member_profile_directory_rpc.sql"
+    },
+    {
+      "version": "20261210131323",
+      "name": "squad_profile_edit_avatar_delete",
+      "sqlBytes": 5720,
+      "sqlGitBlobSha1": "5bd007b01f1a4fe48dfffe68c04a0da8e0e745e9",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210140000_squad_profile_edit_avatar_delete.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210140000_squad_profile_edit_avatar_delete.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210131433",
+      "name": "squad_creator_delete_guard",
+      "sqlBytes": 2310,
+      "sqlGitBlobSha1": "79fb0e84ef5623e97f7e223d4170c75170c0ce7f",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261210142000_squad_creator_delete_guard.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261210131433_squad_creator_delete_guard.sql"
+    },
+    {
+      "version": "20261210144205",
+      "name": "squad_cover_and_subgroups",
+      "sqlBytes": 6097,
+      "sqlGitBlobSha1": "d2e3b8c006a0c3a3c5b371bdea6ef350c1c77ba9",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261210155900_squad_cover_and_subgroups.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261210144205_squad_cover_and_subgroups.sql"
+    },
+    {
+      "version": "20261210144249",
+      "name": "squad_cover_directory_and_subgroup_creator",
+      "sqlBytes": 1610,
+      "sqlGitBlobSha1": "0bdeb1658df0f07c8dcec260b8929efd52f862a5",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261210144249_squad_cover_directory_and_subgroup_creator.sql"
+    },
+    {
+      "version": "20261210144658",
+      "name": "squad_cover_profile_update_rpc",
+      "sqlBytes": 1924,
+      "sqlGitBlobSha1": "518ce3ad6f101d7681a7b99855c641533f299243",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210160000_squad_cover_profile_update_rpc.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210160000_squad_cover_profile_update_rpc.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210151847",
+      "name": "keep_older_public_posts_in_home_feed",
+      "sqlBytes": 4652,
+      "sqlGitBlobSha1": "2b257bccaa45c33d435dc0fa27a65d8b424e304c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210173000_keep_older_public_posts_in_home_feed.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210173000_keep_older_public_posts_in_home_feed.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210161240",
+      "name": "enforce_daily_media_upload_limits",
+      "sqlBytes": 6657,
+      "sqlGitBlobSha1": "c0bf6dec62e87daacc9faf0da633032cb8520572",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261210190000_enforce_daily_media_upload_limits.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261210161240_enforce_daily_media_upload_limits.sql"
+    },
+    {
+      "version": "20261210161722",
+      "name": "align_daily_upload_tiers_and_exclude_posters",
+      "sqlBytes": 2512,
+      "sqlGitBlobSha1": "5319a9cdc655447eef1eb607ccbb68d59cc8a071",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210193000_align_daily_upload_tiers_and_exclude_posters.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210193000_align_daily_upload_tiers_and_exclude_posters.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210162649",
+      "name": "account_storage_quotas",
+      "sqlBytes": 13370,
+      "sqlGitBlobSha1": "98316982d673a59321f8a14ba06cccf3e7a93aa2",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210192300_account_storage_quotas.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210192300_account_storage_quotas.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210162747",
+      "name": "expire_storage_reservations",
+      "sqlBytes": 2803,
+      "sqlGitBlobSha1": "255e554372f2b32b817afc3d0e2118a8c52dea0d",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210193000_expire_storage_reservations.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210193000_expire_storage_reservations.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210162858",
+      "name": "fix_storage_reservation_completion",
+      "sqlBytes": 2404,
+      "sqlGitBlobSha1": "b4cb3f16faa819e3c018033930dfcbd8ec0dd4ea",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210193200_fix_storage_reservation_completion.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210193200_fix_storage_reservation_completion.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210163108",
+      "name": "enforce_daily_supabase_media_uploads",
+      "sqlBytes": 4218,
+      "sqlGitBlobSha1": "5bdae21ffbd83506541c59bd820f831ceef1ee59",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210193400_enforce_daily_supabase_media_uploads.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210193400_enforce_daily_supabase_media_uploads.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210192417",
+      "name": "duration_normalized_feed_retention",
+      "sqlBytes": 4923,
+      "sqlGitBlobSha1": "d69beaf502dd033f85c732ae7ff25ecf513c40d1",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210180000_duration_normalized_feed_retention.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210180000_duration_normalized_feed_retention.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210193417",
+      "name": "creator_exposure_fairness",
+      "sqlBytes": 9158,
+      "sqlGitBlobSha1": "64f777b3f61e76073f006424256aad8b17300198",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210190000_creator_exposure_fairness.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261210190000_creator_exposure_fairness.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261210195148",
+      "name": "home_feed_creator_diversity",
+      "sqlBytes": 2320,
+      "sqlGitBlobSha1": "bebcc410eacf9d9803f126b5aa0fa81424a5bc57",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261210200000_home_feed_creator_diversity.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261210195148_home_feed_creator_diversity.sql"
+    },
+    {
+      "version": "20261210200816",
+      "name": "home_feed_new_creator_discovery",
+      "sqlBytes": 7063,
+      "sqlGitBlobSha1": "8bd30ddb7c1271c87fc08271ec2c48f03897324c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261210210000_home_feed_new_creator_discovery.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261210210000_home_feed_new_creator_discovery.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261211075124",
+      "name": "creator_analytics_attribution",
+      "sqlBytes": 12290,
+      "sqlGitBlobSha1": "50eab41a87e3772dbd1e49cd7f5c71d54aa3cc10",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261211220000_creator_analytics_attribution.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261211220000_creator_analytics_attribution.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261211114743",
+      "name": "dedupe_daily_post_views_and_toggle_reposts",
+      "sqlBytes": 2938,
+      "sqlGitBlobSha1": "770a795e2355b07a96358ae024a754f275c6ab00",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261211000200_dedupe_daily_post_views_and_toggle_reposts.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261211114743_dedupe_daily_post_views_and_toggle_reposts.sql"
+    },
+    {
+      "version": "20261211125850",
+      "name": "user_media_post_collaborators",
+      "sqlBytes": 5965,
+      "sqlGitBlobSha1": "d6d5d47c5a234a3f2dca6670157f77c895bfb228",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261211000100_user_media_post_collaborators.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261211000100_user_media_post_collaborators.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261211131647",
+      "name": "profile_post_owner_controls",
+      "sqlBytes": 1015,
+      "sqlGitBlobSha1": "fafdd7ae67811c322030b9cea0d1afcbda113ce5",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261211000200_profile_post_owner_controls.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261211000200_profile_post_owner_controls.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216083106",
+      "name": "profile_highlights_and_broadcast_channels",
+      "sqlBytes": 13100,
+      "sqlGitBlobSha1": "75fe52d75f816046a36bdad054f5a0011b98b470",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216083106_profile_highlights_and_broadcast_channels.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216083106_profile_highlights_and_broadcast_channels.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216083142",
+      "name": "harden_highlight_rls",
+      "sqlBytes": 3304,
+      "sqlGitBlobSha1": "ea2ece48ee7fe8c60ff209eda6d16f9a312cae0e",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216083142_harden_highlight_rls.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216083142_harden_highlight_rls.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216083252",
+      "name": "restrict_community_table_grants",
+      "sqlBytes": 1109,
+      "sqlGitBlobSha1": "1d11d5931d90f39fbb1cc36349890861930d2b38",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216083252_restrict_community_table_grants.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216083252_restrict_community_table_grants.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216083500",
+      "name": "highlight_and_channel_cover_icons",
+      "sqlBytes": 151,
+      "sqlGitBlobSha1": "44b96e39bb516b3b1e2c6bf7a7b0f3f80654c7a9",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216083500_highlight_and_channel_cover_icons.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216083500_highlight_and_channel_cover_icons.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216083509",
+      "name": "grant_channel_avatar_icon",
+      "sqlBytes": 198,
+      "sqlGitBlobSha1": "6d792beabe8ed714f840d5187cdeee048753ad72",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216083509_grant_channel_avatar_icon.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216083509_grant_channel_avatar_icon.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216083616",
+      "name": "channel_invite_icon_metadata",
+      "sqlBytes": 862,
+      "sqlGitBlobSha1": "4c034009caa07bde57dbd53af1f59de58aafe095",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216083616_channel_invite_icon_metadata.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216083616_channel_invite_icon_metadata.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216083636",
+      "name": "highlight_cover_post_reference",
+      "sqlBytes": 1002,
+      "sqlGitBlobSha1": "cb8e423933895f41e72d9a41dc636de2de5f77e5",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216083636_highlight_cover_post_reference.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216083636_highlight_cover_post_reference.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216092749",
+      "name": "nexora_stories_24h",
+      "sqlBytes": 9216,
+      "sqlGitBlobSha1": "d80b8bcd06a21b11f8f43a29a1f113f9ba316e83",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216100000_nexora_stories_24h.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261216100000_nexora_stories_24h.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216094533",
+      "name": "20261216120000_allow_story_daily_upload_reservations",
+      "sqlBytes": 1977,
+      "sqlGitBlobSha1": "1682c6f2b3fae0376338ec0f2e5af6056bcacc7a",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261216120000_allow_story_daily_upload_reservations.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216124101",
+      "name": "20261216140000_complete_reserved_supabase_uploads",
+      "sqlBytes": 2282,
+      "sqlGitBlobSha1": "4d3954ef130e4c1743d7cc5d42b688c3df6b53be",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261216124101_20261216140000_complete_reserved_supabase_uploads.sql"
+    },
+    {
+      "version": "20261216140550",
+      "name": "20261217000100_story_editor_foundation.sql",
+      "sqlBytes": 7459,
+      "sqlGitBlobSha1": "63114ba223da928cb53a292f8fd2e523b4e2b68c",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261217000100_story_editor_foundation.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216140553",
+      "name": "20261217000200_creator_music_library.sql",
+      "sqlBytes": 7127,
+      "sqlGitBlobSha1": "7c2279c26b6852fce503bc0e6eb4f92b22c6b2dc",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261217000200_creator_music_library.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216140556",
+      "name": "20261217000300_story_interactive_stickers.sql",
+      "sqlBytes": 10225,
+      "sqlGitBlobSha1": "478f9d664785ea53e1e8a851414d400e84ef4d80",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261217000300_story_interactive_stickers.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216140558",
+      "name": "20261217000400_story_draft_persistence.sql",
+      "sqlBytes": 1212,
+      "sqlGitBlobSha1": "c89c02ad677aeaa16521c8c1d8ea17830243a664",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261217000400_story_draft_persistence.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216140601",
+      "name": "20261217000500_private_story_media.sql",
+      "sqlBytes": 2046,
+      "sqlGitBlobSha1": "78d09b55a9f9a7aac51cba82e912982c264d3565",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261217000500_private_story_media.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261216152304",
+      "name": "allow_story_media_storage_reservations",
+      "sqlBytes": 6055,
+      "sqlGitBlobSha1": "0b6a57d4103a7282d3187f8d00e9f6e07bafdfd5",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261216000100_allow_story_media_storage_reservations.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261216152304_allow_story_media_storage_reservations.sql"
+    },
+    {
+      "version": "20261216173713",
+      "name": "enforce_single_channel_and_fix_channel_message_rls",
+      "sqlBytes": 1925,
+      "sqlGitBlobSha1": "72165fb8fa74c274444d922b8f2cb475353ed0c3",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261216173713_enforce_single_channel_and_fix_channel_message_rls.sql"
+    },
+    {
+      "version": "20261216175451",
+      "name": "complete_broadcast_channel_features",
+      "sqlBytes": 5807,
+      "sqlGitBlobSha1": "f88702b9f630a6bd71bab3447dc0894b4a808f43",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261216150000_complete_broadcast_channel_features.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261216175451_complete_broadcast_channel_features.sql"
+    },
+    {
+      "version": "20261218071841",
+      "name": "broadcast_channel_visibility_and_realtime",
+      "sqlBytes": 1666,
+      "sqlGitBlobSha1": "d326962c85cdc29afba13e8f9aad1239e3d8949d",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261218110000_broadcast_channel_visibility_and_realtime.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261218071841_broadcast_channel_visibility_and_realtime.sql"
+    },
+    {
+      "version": "20261218074807",
+      "name": "broadcast_member_notifications",
+      "sqlBytes": 3035,
+      "sqlGitBlobSha1": "95d03ffe0de8d4d9eb718ffe5b79c34fb5b8933a",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261218140000_broadcast_member_notifications.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261218074807_broadcast_member_notifications.sql"
+    },
+    {
+      "version": "20261218080118",
+      "name": "broadcast_channel_browser_push",
+      "sqlBytes": 1121,
+      "sqlGitBlobSha1": "7260a1e61729260b09f25a86980e76549adfbfdd",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261219100000_broadcast_channel_browser_push.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261218080118_broadcast_channel_browser_push.sql"
+    },
+    {
+      "version": "20261218085036",
+      "name": "secure_channel_daily_upload_rpc",
+      "sqlBytes": 265,
+      "sqlGitBlobSha1": "40c20e78333cf30c55ef26592dafc055b2ac4ba9",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261218152000_secure_channel_daily_upload_rpc.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261218152000_secure_channel_daily_upload_rpc.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261218094458",
+      "name": "accepted_collaborators_can_view_public_posts",
+      "sqlBytes": 3924,
+      "sqlGitBlobSha1": "f50476e7e5b2f1a126475408ce5d1b9d89272d54",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261218160000_accepted_collaborators_can_view_public_posts.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261218160000_accepted_collaborators_can_view_public_posts.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261218104820",
+      "name": "dm_requests_primary_inbox",
+      "sqlBytes": 27713,
+      "sqlGitBlobSha1": "68d37bdba49a4011d6cc9254c41f1a2cb3f2d01f",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261218104820_dm_requests_primary_inbox.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261218104820_dm_requests_primary_inbox.sql"
+    },
+    {
+      "version": "20261218104919",
+      "name": "dm_requests_restore_update_policy",
+      "sqlBytes": 1322,
+      "sqlGitBlobSha1": "c4491e313217ed42c06c29ab10127201212de77a",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261218104919_dm_requests_restore_update_policy.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261218104919_dm_requests_restore_update_policy.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261218105219",
+      "name": "dm_requests_restrict_rpc_grants",
+      "sqlBytes": 1595,
+      "sqlGitBlobSha1": "227906a005a69778ae312b40a324f72efdc3dfcf",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261218105219_dm_requests_restrict_rpc_grants.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261218105219_dm_requests_restrict_rpc_grants.sql"
+    },
+    {
+      "version": "20261220120125",
+      "name": "message_conversation_preferences",
+      "sqlBytes": 2223,
+      "sqlGitBlobSha1": "d087aab60d47db629e621617b8767078efd15b8e",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261220140000_message_conversation_preferences.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261220120125_message_conversation_preferences.sql"
+    },
+    {
+      "version": "20261220141818",
+      "name": "create_message_stars",
+      "sqlBytes": 1179,
+      "sqlGitBlobSha1": "906d7650494ea7e73d30f77e53e2c308042cafd6",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261220170000_create_message_stars.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261220170000_create_message_stars.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261221080843",
+      "name": "reel_studio_metadata_persistence",
+      "sqlBytes": 3004,
+      "sqlGitBlobSha1": "7a47a48877bfe1c3c6e56d1a76c26cfe480cd6c1",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261221120000_reel_studio_metadata_persistence.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261221120000_reel_studio_metadata_persistence.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261221081305",
+      "name": "reel_comment_timestamp_anchors",
+      "sqlBytes": 2929,
+      "sqlGitBlobSha1": "8af68f0309cbf77f266c32236fcef6d6393a746c",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261221130000_reel_comment_timestamp_anchors.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261221081305_reel_comment_timestamp_anchors.sql"
+    },
+    {
+      "version": "20261221081408",
+      "name": "reel_audience_retention_curve",
+      "sqlBytes": 4460,
+      "sqlGitBlobSha1": "3c3651ee2a8d659217b5564d20efce33a0304239",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261221140000_reel_audience_retention_curve.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261221140000_reel_audience_retention_curve.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261221081542",
+      "name": "move_reel_retention_to_private_schema",
+      "sqlBytes": 3734,
+      "sqlGitBlobSha1": "8571ffc7440846214326599367b7cfd47229382d",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261221150000_move_reel_retention_to_private_schema.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261221150000_move_reel_retention_to_private_schema.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261221144616",
+      "name": "creator_carousel_metadata",
+      "sqlBytes": 634,
+      "sqlGitBlobSha1": "092c44d724d81012830a6ea5d61caa6c6ea01164",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261221144616_creator_carousel_metadata.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261221144616_creator_carousel_metadata.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261221144624",
+      "name": "feed_carousel_media_items",
+      "sqlBytes": 3939,
+      "sqlGitBlobSha1": "89557d100a2f780f63741dc3b811352d99f1eb1e",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261221144624_feed_carousel_media_items.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261221144624_feed_carousel_media_items.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261222163140",
+      "name": "chrono_projects",
+      "sqlBytes": 2760,
+      "sqlGitBlobSha1": "dedf60d64f3a0033f11145bdc995888f024bdd53",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261222163140_chrono_projects.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261222163140_chrono_projects.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261223110525",
+      "name": "edits_private_cloud_projects",
+      "sqlBytes": 1556,
+      "sqlGitBlobSha1": "70f3c5c0b42ee513b41000b27a06eccca1054fc2",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261223140500_edits_private_cloud_projects.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261223110525_edits_private_cloud_projects.sql"
+    },
+    {
+      "version": "20261226200143",
+      "name": "idempotent_offline_media_comments",
+      "sqlBytes": 2964,
+      "sqlGitBlobSha1": "bce4fb545b0e3f09c7f6705a22e7fabadc69e0b0",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261226000100_idempotent_offline_media_comments.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261226000100_idempotent_offline_media_comments.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261227054759",
+      "name": "offline_attachment_reservation_recovery",
+      "sqlBytes": 6767,
+      "sqlGitBlobSha1": "e0858d5e58541d74f23bfdcf263fad28f67cbab1",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261227084000_offline_attachment_reservation_recovery.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261227084000_offline_attachment_reservation_recovery.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261228023449",
+      "name": "create_ai_processing_jobs",
+      "sqlBytes": 2288,
+      "sqlGitBlobSha1": "7ea90c8539ba4d6163f217aac4d6c09f70a64e8e",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261228023449_create_ai_processing_jobs.sql"
+    },
+    {
+      "version": "20261228023510",
+      "name": "expand_ai_processing_job_operations",
+      "sqlBytes": 321,
+      "sqlGitBlobSha1": "6252d8ade7096015739598d0863c13c28b14401c",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261228023510_expand_ai_processing_job_operations.sql"
+    },
+    {
+      "version": "20261229062508",
+      "name": "allow_reserved_video_poster_uploads",
+      "sqlBytes": 495,
+      "sqlGitBlobSha1": "27665d63fca9013eed19b4970889d3b5d02c53ad",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261229062508_allow_reserved_video_poster_uploads.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261229062508_allow_reserved_video_poster_uploads.sql"
+    },
+    {
+      "version": "20261229134611",
+      "name": "post_product_channel_tags",
+      "sqlBytes": 2536,
+      "sqlGitBlobSha1": "b58461d39dbe0ec0ea75ac7f0c29aaa2c1d3e074",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261229130000_post_product_channel_tags.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261229130000_post_product_channel_tags.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261229192759",
+      "name": "allow_call_notification_kind",
+      "sqlBytes": 465,
+      "sqlGitBlobSha1": "1187b0cd63e389dbea0b538827bb95d6a0037f48",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261229192759_allow_call_notification_kind.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261229192759_allow_call_notification_kind.sql"
+    },
+    {
+      "version": "20261230082731",
+      "name": "ai_video_generation_daily_quotas",
+      "sqlBytes": 8316,
+      "sqlGitBlobSha1": "3eed29754f381b50da99e9b535e64fe26b9a8133",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230110000_ai_video_generation_daily_quotas.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261230110000_ai_video_generation_daily_quotas.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230082915",
+      "name": "fix_ai_video_generation_reservation_terminal_states",
+      "sqlBytes": 2793,
+      "sqlGitBlobSha1": "e96a8c34e50ee34e38686f0a26b3fb1c5f9c9151",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230114500_fix_ai_video_generation_reservation_terminal_states.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261230114500_fix_ai_video_generation_reservation_terminal_states.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230091531",
+      "name": "subscription_expiry_entitlement_enforcement",
+      "sqlBytes": 6809,
+      "sqlGitBlobSha1": "23d09e4fcee3eefa0c9675388643302d4e006be5",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261230150000_subscription_expiry_entitlement_enforcement.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261230091531_subscription_expiry_entitlement_enforcement.sql"
+    },
+    {
+      "version": "20261230091545",
+      "name": "subscription_tier_creator_commissions",
+      "sqlBytes": 3387,
+      "sqlGitBlobSha1": "0e34015574c094265a6854f7a97e1c81e5eaf0d9",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261230160000_subscription_tier_creator_commissions.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261230091545_subscription_tier_creator_commissions.sql"
+    },
+    {
+      "version": "20261230094351",
+      "name": "paystack_fee_net_profit_accounting",
+      "sqlBytes": 14409,
+      "sqlGitBlobSha1": "3ea08c6d73d1940b6561407e440e875a47d10e2b",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230180000_paystack_fee_net_profit_accounting.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261230180000_paystack_fee_net_profit_accounting.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230110909",
+      "name": "merchant_product_catalog",
+      "sqlBytes": 3844,
+      "sqlGitBlobSha1": "2835a0854e639d9c3e5fb4ada1d0babc9ba674de",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261230200000_merchant_product_catalog.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261230110909_merchant_product_catalog.sql"
+    },
+    {
+      "version": "20261230110950",
+      "name": "merchant_product_image_storage",
+      "sqlBytes": 1674,
+      "sqlGitBlobSha1": "3fa74dac6b2d807142d48e5bab6bad2768a78405",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230210000_merchant_product_image_storage.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261230210000_merchant_product_image_storage.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230112738",
+      "name": "secure_merchant_orders",
+      "sqlBytes": 11445,
+      "sqlGitBlobSha1": "6ad1afcc89d239790b74da6668b47e3eb514f362",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261230220000_secure_merchant_orders.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261230112738_secure_merchant_orders.sql"
+    },
+    {
+      "version": "20261230112741",
+      "name": "store_order_read_permissions",
+      "sqlBytes": 422,
+      "sqlGitBlobSha1": "8092c7037211b5545a5a2dee2d5b78ac9c455d02",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230230000_store_order_read_permissions.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261230230000_store_order_read_permissions.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230113856",
+      "name": "merchant_order_fulfillment",
+      "sqlBytes": 1719,
+      "sqlGitBlobSha1": "56d054de024aeda18e9467ff0df85a087fdf328c",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261230240000_merchant_order_fulfillment.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261230113856_merchant_order_fulfillment.sql"
+    },
+    {
+      "version": "20261230114948",
+      "name": "store_order_shipping_tracking",
+      "sqlBytes": 4493,
+      "sqlGitBlobSha1": "2114fd753c2c11e7bf8d2918c9bd9f6e38fd096e",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230250000_store_order_shipping_tracking.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261230250000_store_order_shipping_tracking.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230130209",
+      "name": "store_order_issue_center",
+      "sqlBytes": 3839,
+      "sqlGitBlobSha1": "ec1cf38c1484beebd5bbe6b5dbfca186d298b549",
+      "repositoryMatch": null,
+      "sameNameCandidates": [
+        "20261230260000_store_order_issue_center.sql"
+      ],
+      "recoveryPath": "supabase/migration-recovery/applied/20261230130209_store_order_issue_center.sql"
+    },
+    {
+      "version": "20261230130838",
+      "name": "store_order_issue_responses",
+      "sqlBytes": 1836,
+      "sqlGitBlobSha1": "567ce533fc39b79e7b7fadd148b626a68e192d18",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230270000_store_order_issue_responses.sql",
+        "method": "trim_lf_sha"
+      },
+      "sameNameCandidates": [
+        "20261230270000_store_order_issue_responses.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230133735",
+      "name": "admin_store_order_issue_review",
+      "sqlBytes": 5469,
+      "sqlGitBlobSha1": "61f698fbe61512ebc395e65ddec1f2c4bd793e32",
+      "repositoryMatch": {
+        "path": "supabase/migrations/20261230280000_admin_store_order_issue_review.sql",
+        "method": "raw_sha"
+      },
+      "sameNameCandidates": [
+        "20261230280000_admin_store_order_issue_review.sql"
+      ],
+      "recoveryPath": null
+    },
+    {
+      "version": "20261230142645",
+      "name": "harden_payment_provider_event_inbox",
+      "sqlBytes": 1598,
+      "sqlGitBlobSha1": "0f9e49e6fd133d8a113c6119c30f1893c92cb013",
+      "repositoryMatch": null,
+      "sameNameCandidates": [],
+      "recoveryPath": "supabase/migration-recovery/applied/20261230142645_harden_payment_provider_event_inbox.sql"
+    }
+  ]
+}
