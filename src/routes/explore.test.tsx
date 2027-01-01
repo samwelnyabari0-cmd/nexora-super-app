@@ -253,4 +253,20 @@ describe("Explore discovery and search", () => {
     expect(screen.queryByText("Finding NEXORA accounts…")).not.toBeInTheDocument();
     errorSpy.mockRestore();
   });
+
+  it("does not display private profiles returned by the legacy discovery RPC", async () => {
+    mocks.rpc.mockResolvedValue({
+      data: [
+        account("public-creator", "Public Creator", "publiccreator"),
+        { ...account("private-creator", "Private Creator", "privatecreator"), private_profile: true },
+      ],
+      error: null,
+    });
+
+    render(<Explore />);
+
+    expect(await screen.findAllByText("Public Creator")).toHaveLength(2);
+    expect(screen.queryByText("Private Creator")).not.toBeInTheDocument();
+  });
+
 });
