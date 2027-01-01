@@ -54,7 +54,7 @@ export function StoryPerformanceCenter() {
       const isCurrent = () => requestId === requestSequence.current;
       const [views, stickerRows] = await Promise.all([
         fetchAllAnalyticsRows<{ story_id: string }>(
-          (supabase as any).from("story_views").select("story_id,viewer_id").in("story_id", ids).order("story_id", { ascending: true }).order("viewer_id", { ascending: true }),
+          (supabase as any).from("story_views").select("story_id").in("story_id", ids).order("story_id", { ascending: true }),
           isCurrent,
         ),
         fetchAllAnalyticsRows<Sticker>(
@@ -68,7 +68,7 @@ export function StoryPerformanceCenter() {
       let responses: Array<{ sticker_id: string; selected_option_index: number | null }> = [];
       if (stickerIds.length) {
         const responseRows = await fetchAllAnalyticsRows<{ sticker_id: string; selected_option_index: number | null }>(
-          (supabase as any).from("story_sticker_responses").select("sticker_id,responder_id,selected_option_index").in("sticker_id", stickerIds).order("sticker_id", { ascending: true }).order("responder_id", { ascending: true }),
+          (supabase as any).from("story_sticker_responses").select("sticker_id,selected_option_index").in("sticker_id", stickerIds).order("sticker_id", { ascending: true }),
           isCurrent,
         );
         if (!isCurrent() || !responseRows) return;
