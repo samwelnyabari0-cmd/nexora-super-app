@@ -35,6 +35,35 @@ type MediaAssetRequest = {
 };
 
 const pendingMediaAssetRequests = new Map<string, Promise<string | undefined>>();
+const resolvedMediaAssetUrls = new Map<string, { url: string; expiresAt: number }>();
+const MAX_RESOLVED_MEDIA_URLS = 500;
+const SIGNED_URL_EXPIRY_BUFFER_SECONDS = 60;
+
+function getCachedMediaAssetUrl(key: string): string | undefined {
+  const cached = resolvedMediaAssetUrls.get(key);
+  if (!cached) return undefined;
+  if (cached.expiresAt <= Date.now()) {
+    resolvedMediaAssetUrls.delete(key);
+    return undefined;
+  }
+  resolvedMediaAssetUrls.delete(key);
+  resolvedMediaAssetUrls.set(key, cached);
+  return cached.url;
+}
+
+function cacheMediaAssetUrl(key: string, url: string, expiresInSeconds: number) {
+  const safeLifetimeSeconds = Math.max(1, expiresInSeconds - SIGNED_URL_EXPIRY_BUFFER_SECONDS);
+  resolvedMediaAssetUrls.delete(key);
+  resolvedMediaAssetUrls.set(key, {
+    url,
+    expiresAt: Date.now() + safeLifetimeSeconds * 1000,
+  });
+  while (resolvedMediaAssetUrls.size > MAX_RESOLVED_MEDIA_URLS) {
+    const oldestKey = resolvedMediaAssetUrls.keys().next().value;
+    if (!oldestKey) break;
+    resolvedMediaAssetUrls.delete(oldestKey);
+  }
+}
 const isHttpUrl = (value: string | undefined): boolean => Boolean(value &&
   (value.toLowerCase().startsWith("http://") || value.toLowerCase().startsWith("https://")));
 
@@ -73,11 +102,17 @@ export async function resolvePostMediaAsset(args: MediaAssetRequest): Promise<st
 
   const expiresIn = args.expiresIn ?? 3600;
   const requestKey = JSON.stringify(["supabase", storageKey, expiresIn]);
+  const cachedUrl = getCachedMediaAssetUrl(requestKey);
+  if (cachedUrl) return cachedUrl;
+
   return sharePendingMediaAssetRequest(requestKey, async () => {
     const { data, error } = await supabase.storage
       .from("post-media")
       .createSignedUrl(storageKey, expiresIn);
-    if (!error && data?.signedUrl) return data.signedUrl;
+    if (!error && data?.signedUrl) {
+      cacheMediaAssetUrl(requestKey, data.signedUrl, expiresIn);
+      return data.signedUrl;
+    }
 
     // Some older rows store a URL in media_url and a separate storage key.
     // Keep the valid URL as a last-resort fallback if signing cannot complete.
