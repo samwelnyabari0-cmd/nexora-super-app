@@ -105,6 +105,10 @@ function formatWatchDuration(seconds: number) {
   return remaining ? `${minutes}m ${remaining}s` : `${minutes}m`;
 }
 
+function getPeriodDays(period: string) {
+  return period === "30" ? 30 : period === "90" ? 90 : 365;
+}
+
 function dateKey(value: string | Date) {
   return new Date(value).toISOString().slice(0, 10);
 }
@@ -437,12 +441,7 @@ function Dashboard() {
 
         const today = new Date();
         const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-        const allEventDates = [...interactionRows, ...commentRows].map((event) => dateKey(event.created_at)).sort();
-        const start = period === "30"
-          ? new Date(end.getTime() - 29 * 86_400_000)
-          : period === "90"
-            ? new Date(end.getTime() - 89 * 86_400_000)
-            : new Date((allEventDates[0] ?? dateKey(end)) + "T00:00:00.000Z");
+        const start = new Date(end.getTime() - (getPeriodDays(period) - 1) * 86_400_000);
         const startKey = dateKey(start);
         const endKey = dateKey(end);
         const isInRange = (createdAt: string) => {
@@ -514,7 +513,7 @@ function Dashboard() {
       try {
         const eatToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Nairobi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
         const endDate = new Date(eatToday + "T00:00:00.000Z");
-        const days = period === "30" ? 30 : period === "90" ? 90 : 365;
+        const days = getPeriodDays(period);
         const startDate = new Date(endDate.getTime() - (days - 1) * 86_400_000);
         const toDate = (date: Date) => date.toISOString().slice(0, 10);
         const { data, error } = await (supabase as any).rpc("get_creator_audience_insights", { p_start_date: toDate(startDate), p_end_date: eatToday });
@@ -616,10 +615,7 @@ function Dashboard() {
         setInsightPost(selected ?? null);
         const today = new Date();
         const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-        const allDates = rows.map((row) => row.viewed_on).sort();
-        const startDate = period === "30" ? new Date(end.getTime() - 29 * 86400000)
-          : period === "90" ? new Date(end.getTime() - 89 * 86400000)
-          : new Date((allDates[0] ?? dateKey(end)) + "T00:00:00.000Z");
+        const startDate = new Date(end.getTime() - (getPeriodDays(period) - 1) * 86400000);
         const startKey = dateKey(startDate);
         const endKey = dateKey(end);
         const counts = new Map<string, number>();
@@ -687,7 +683,7 @@ function Dashboard() {
     return () => { active = false; };
   }, [sessionReady, user?.id]);
 
-  const periodLabel = period === "all" ? "Last 365 days" : period === "30" ? "Last 30 days" : "Last 90 days";
+  const periodLabel = period === "30" ? "Last 30 days" : period === "90" ? "Last 90 days" : "Last 365 days";
   const formatMax = Math.max(1, ...formatPerformance.map((format) => format.engagements));
   const datedTotal = dailyEngagement.reduce((sum, point) => sum + point.count, 0);
   const datedViewsTotal = dailyViews.reduce((sum, point) => sum + point.count, 0);
@@ -758,7 +754,7 @@ function Dashboard() {
             onChange={(event) => setPeriod(event.target.value)}
             className="max-w-[132px] rounded-lg border border-white/10 bg-[#14141B] px-2.5 py-2 text-xs text-white outline-none focus:ring-2 focus:ring-violet-500"
           >
-            <option value="all">All available</option>
+            <option value="365">Last 365 days</option>
             <option value="30">Last 30 days</option>
             <option value="90">Last 90 days</option>
           </select>
