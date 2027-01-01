@@ -3464,7 +3464,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 45
+      "archiveIndex": 45,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261220140000_message_conversation_preferences.sql",
+        "relation": "diverged",
+        "localChars": 2248,
+        "ledgerChars": 2223,
+        "commonPrefixChars": 677,
+        "firstDifferenceIndex": 677
+      }
     },
     {
       "version": "20261220141818",
@@ -3505,7 +3513,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 46
+      "archiveIndex": 46,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261221130000_reel_comment_timestamp_anchors.sql",
+        "relation": "diverged",
+        "localChars": 2719,
+        "ledgerChars": 2929,
+        "commonPrefixChars": 833,
+        "firstDifferenceIndex": 833
+      }
     },
     {
       "version": "20261221081408",
@@ -3588,7 +3604,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 47
+      "archiveIndex": 47,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261223140500_edits_private_cloud_projects.sql",
+        "relation": "diverged",
+        "localChars": 1623,
+        "ledgerChars": 1556,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261226200143",
@@ -3651,7 +3675,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 50
+      "archiveIndex": 50,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261229062508_allow_reserved_video_poster_uploads.sql",
+        "relation": "diverged",
+        "localChars": 644,
+        "ledgerChars": 495,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261229134611",
@@ -3678,7 +3710,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 51
+      "archiveIndex": 51,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261229192759_allow_call_notification_kind.sql",
+        "relation": "diverged",
+        "localChars": 681,
+        "ledgerChars": 463,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261230082731",
@@ -3719,7 +3759,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 52
+      "archiveIndex": 52,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261230150000_subscription_expiry_entitlement_enforcement.sql",
+        "relation": "diverged",
+        "localChars": 6981,
+        "ledgerChars": 6809,
+        "commonPrefixChars": 2556,
+        "firstDifferenceIndex": 2556
+      }
     },
     {
       "version": "20261230091545",
@@ -3732,7 +3780,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 53
+      "archiveIndex": 53,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261230160000_subscription_tier_creator_commissions.sql",
+        "relation": "diverged",
+        "localChars": 3620,
+        "ledgerChars": 3387,
+        "commonPrefixChars": 1045,
+        "firstDifferenceIndex": 1045
+      }
     },
     {
       "version": "20261230094351",
@@ -3759,7 +3815,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 54
+      "archiveIndex": 54,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261230200000_merchant_product_catalog.sql",
+        "relation": "normalized_exact",
+        "localChars": 3844,
+        "ledgerChars": 3844,
+        "commonPrefixChars": 3844,
+        "firstDifferenceIndex": 3844
+      }
     },
     {
       "version": "20261230110950",
@@ -3786,7 +3850,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 55
+      "archiveIndex": 55,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261230220000_secure_merchant_orders.sql",
+        "relation": "diverged",
+        "localChars": 11609,
+        "ledgerChars": 11445,
+        "commonPrefixChars": 7247,
+        "firstDifferenceIndex": 7247
+      }
     },
     {
       "version": "20261230112741",
@@ -3813,7 +3885,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 56
+      "archiveIndex": 56,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261230240000_merchant_order_fulfillment.sql",
+        "relation": "diverged",
+        "localChars": 1744,
+        "ledgerChars": 1719,
+        "commonPrefixChars": 629,
+        "firstDifferenceIndex": 629
+      }
     },
     {
       "version": "20261230114948",
@@ -3840,7 +3920,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 57
+      "archiveIndex": 57,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261230260000_store_order_issue_center.sql",
+        "relation": "diverged",
+        "localChars": 4048,
+        "ledgerChars": 3839,
+        "commonPrefixChars": 839,
+        "firstDifferenceIndex": 839
+      }
     },
     {
       "version": "20261230130838",
