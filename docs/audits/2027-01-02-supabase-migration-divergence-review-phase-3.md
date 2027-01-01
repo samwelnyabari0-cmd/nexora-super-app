@@ -64,3 +64,17 @@ A read-only catalog query found all 12 selected target tables and all 11 selecte
 - No `db push` or `migration repair`.
 - No application rows read.
 - Evidence is limited to repository SQL payloads and read-only PostgreSQL catalog/privilege metadata.
+
+
+## Additional live RPC authorization review
+
+A read-only `pg_proc` inspection added the following final-state checks:
+
+- `arena_generate_bracket(uuid)` is SECURITY DEFINER with an empty search path, executable by authenticated only. Its live body checks organizer authority, locks the tournament, validates state and entry bounds, prevents duplicate fixture generation, and restricts supported formats.
+- `arena_register_solo(uuid,text,text)` is SECURITY DEFINER with an empty search path, executable by authenticated only. It requires `auth.uid()`, an open solo tournament, validates registration deadlines and supported club selection, prevents duplicate player/club registration, and enforces capacity.
+- `review_sponsored_pin_risk_v2(...)` is SECURITY DEFINER with an empty search path and is not executable by anon/authenticated. Its body requires `service_role`, validates reviewer/decision/reason, locks the review row, and records both cleared and disqualified outcomes in campaign audit history.
+- `start_dm_conversation` and `respond_to_dm_request` are SECURITY DEFINER, authenticated-only functions. Both require `auth.uid()`; the start function checks block pairs, recipient DM privacy, trust/follow status, and hourly request limits; the response function checks participant and recipient authority and pending state. Their configured search path is `public, pg_temp`, so retain them for a dedicated hardening review; inspected table references are schema-qualified.
+- `private.add_subgroup_creator_membership()` is a SECURITY DEFINER trigger with an empty search path. It inserts the subgroup creator membership. Its anon ACL bit does not itself make a private-schema trigger function callable as a public RPC.
+- `get_nexora_call_push_secret()` is SECURITY DEFINER with an empty search path and is not executable by anon or authenticated.
+
+These checks are final live-object evidence only. They do not prove migration history parity and do not authorize migration repair or replay.
