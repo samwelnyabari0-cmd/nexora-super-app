@@ -44,6 +44,8 @@ jobs:
           src/lib/feed-video-playback.ts
           src/lib/feed-video-playback.test.ts
           src/lib/thumbnail-cache-query.test.ts
+          src/lib/post-media-resolver.ts
+          src/lib/post-media-resolver.test.ts
           supabase/functions/football-content-sync/thumbnail-cache-query.ts
 
       - name: Lint policy routes for TypeScript and accessibility issues
