@@ -78,6 +78,42 @@ describe("post media resolver", () => {
     });
     expect(result.previewSrc).toBe("https://signed.example/media.jpg");
   });
+  it("reuses an unexpired Supabase signed URL across completed requests", async () => {
+    const args = {
+      postId: "post-cache",
+      asset: "thumbnail" as const,
+      value: "posts/cache.jpg",
+      storageKey: "posts/cache.jpg",
+      provider: "supabase" as const,
+    };
+
+    await expect(resolvePostMediaAsset(args)).resolves.toBe("https://signed.example/fresh");
+    await expect(resolvePostMediaAsset({ ...args, postId: "another-post" })).resolves.toBe("https://signed.example/fresh");
+    expect(mocks.createSignedUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it("requests a new Supabase signature after the cached URL safety window expires", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-01T00:00:00.000Z"));
+    try {
+      const args = {
+        postId: "post-expiry",
+        asset: "media" as const,
+        value: "posts/expiry.jpg",
+        storageKey: "posts/expiry.jpg",
+        provider: "supabase" as const,
+      };
+
+      await resolvePostMediaAsset(args);
+      vi.advanceTimersByTime(3_541_000);
+      await resolvePostMediaAsset(args);
+
+      expect(mocks.createSignedUrl).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shares an in-flight Supabase signing request for the same media asset", async () => {
     const args = {
       postId: "post-concurrent",
