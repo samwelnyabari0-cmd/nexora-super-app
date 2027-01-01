@@ -215,21 +215,25 @@ function Notifications() {
       toast.error("This collaboration invitation is no longer available.");
       return;
     }
-    const { error: updateError } = await (supabase as any)
+    const { data: updatedInvite, error: updateError } = await (supabase as any)
       .from("user_media_post_collaborators")
       .update({ status, responded_at: new Date().toISOString() })
       .eq("id", invite.id)
-      .eq("collaborator_id", user.id);
-    if (updateError) {
-      toast.error("Could not update the collaboration invitation.");
+      .eq("collaborator_id", user.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (updateError || !updatedInvite?.id) {
+      toast.error("This invitation has already been answered or is no longer available.");
       return;
     }
     const readAt = new Date().toISOString();
+    const unreadForPost = remoteNotices.filter((item) => item.media_post_id === postId && item.kind === "collab_invite" && !item.read_at).length;
     const { error: noticeError } = await (supabase as any).from("notifications").update({ read_at: readAt }).eq("recipient_id", user.id).eq("media_post_id", postId).eq("kind", "collab_invite").is("read_at", null);
     if (noticeError) console.warn("Collaboration response saved, but notification could not be marked read:", noticeError);
     setPendingCollabPostIds((ids) => ids.filter((id) => id !== postId));
     setRemoteNotices((items) => items.map((item) => item.media_post_id === postId && item.kind === "collab_invite" ? { ...item, read_at: readAt } : item));
-    setRemoteUnreadCount((count) => Math.max(0, count - 1));
+    if (!noticeError) setRemoteUnreadCount((count) => Math.max(0, count - unreadForPost));
     toast.success(status === "accepted" ? "You joined the collaboration." : "Invitation declined.");
   }
   async function markAllRead() {
