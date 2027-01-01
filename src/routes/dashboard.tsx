@@ -14,6 +14,7 @@ import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { CreatorStudio } from "@/components/nexora/CreatorStudio";
 import { CreatorGrowthLab } from "@/components/nexora/CreatorGrowthLab";
+import { StoryPerformanceCenter } from "@/components/nexora/StoryPerformanceCenter";
 import { buildCreatorAudienceReportCsv, formatCreatorTrafficSource, normalizeCreatorAttribution, type CreatorAttribution } from "@/lib/creator-analytics";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { goBackOrFallback } from "@/lib/navigation-history";
@@ -860,6 +861,7 @@ function Dashboard() {
           </section>
 
           <CreatorGrowthLab userId={user?.id} />
+          <StoryPerformanceCenter />
           <section className="rounded-2xl border border-cyan-300/15 bg-gradient-to-br from-[#10202B] via-[#14141B] to-[#171426] p-3.5">
             <div className="mb-2 flex items-center justify-between gap-2"><div><h2 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-cyan-300" /> Your growth action plan</h2><p className="mt-1 text-[10px] text-white/40">Practical ideas based on your recorded performance</p></div><span className="rounded-full bg-cyan-300/10 px-2 py-1 text-[9px] font-semibold text-cyan-200">CREATOR COACH</span></div>
             {analyticsLoading || audienceLoading ? <p className="py-3 text-xs text-white/45">Analysing your latest creator signals…</p> : creatorRecommendations.length ? <div className="space-y-2">{creatorRecommendations.map((item, index) => <div key={item.title} className="rounded-xl border border-white/[0.07] bg-black/15 p-3"><p className="text-xs font-semibold text-white/90">{index + 1}. {item.title}</p><p className="mt-1 text-[11px] leading-relaxed text-white/55">{item.detail}</p>{item.tab === "create" ? <Link to="/create" className="mt-2 inline-flex text-[10px] font-semibold text-cyan-200">{item.action} →</Link> : item.tab === "top" && bestPost ? <Link to="/dashboard" search={{ postId: bestPost.id }} className="mt-2 inline-flex text-[10px] font-semibold text-cyan-200">{item.action} →</Link> : <button type="button" onClick={() => setTab(item.tab === "audience" ? "Audience" : "Content")} className="mt-2 text-[10px] font-semibold text-cyan-200">{item.action} →</button>}</div>)}</div> : <EmptyInsight>Publish a few posts and collect audience activity to unlock tailored growth ideas.</EmptyInsight>}
