@@ -1,0 +1,277 @@
+{
+  "reportType": "read_only_live_object_reconciliation",
+  "observedAt": "2027-01-02",
+  "sourceProjectRef": "pmtoinszybenhdbggctk",
+  "methods": "Read-only catalog queries against pg_proc, pg_class, pg_trigger, pg_policies, pg_default_acl and privilege helper functions. No application rows were selected.",
+  "cases": [
+    {
+      "appliedVersion": "20261119034852",
+      "migrationName": "academy_educator_discovery_directory",
+      "ledgerPayloadDifference": "Local SQL is a truncated prefix of the applied payload and omits the search_academy_educators function definition.",
+      "liveState": {
+        "originalPublicViewExists": false,
+        "publicSearchFunctionExists": true,
+        "publicSearchFunctionSecurity": "SECURITY INVOKER",
+        "publicSearchFunctionDefinition": "Thin wrapper calling private.search_academy_educators_core(p_query,p_skill,p_limit,p_offset).",
+        "publicSearchFunctionExecute": {
+          "anon": false,
+          "authenticated": true
+        },
+        "privateCoreExists": true,
+        "privateCoreSecurity": "SECURITY DEFINER",
+        "privateCoreExecute": {
+          "anon": false,
+          "authenticated": true
+        },
+        "privateCoreAuthGuard": "Raises SQLSTATE 42501 when auth.uid() is null.",
+        "privateCoreFilters": "creator/business accounts only; profile_category='education'; discoverable=true; private_profile=false; bounded limit and offset."
+      },
+      "interpretation": "The applied ledger payload is historical evidence, not the current desired definition. Later security work replaced the public view/function body with a private authenticated core. Replaying the old migration payload could restore an obsolete public-view design or overwrite the newer wrapper.",
+      "nextAction": "Locate and reconcile the later migration(s) that introduced the private core and wrapper before creating any canonical candidate."
+    },
+    {
+      "appliedVersion": "20261128165221",
+      "migrationName": "create_licensed_entertainment_catalog",
+      "localCandidate": "supabase/migrations/20261128000100_create_licensed_entertainment_catalog.sql",
+      "localSuffixDifference": "Local file appends GRANT SELECT, INSERT, UPDATE, DELETE on entertainment_watch_progress to authenticated; the applied ledger payload ends after the owner-scoped DELETE policy.",
+      "liveState": {
+        "licensedEntertainment": {
+          "exists": true,
+          "rlsEnabled": true,
+          "anon": {
+            "select": true,
+            "insert": false,
+            "update": false,
+            "delete": false
+          },
+          "authenticated": {
+            "select": true,
+            "insert": false,
+            "update": false,
+            "delete": false
+          }
+        },
+        "entertainmentWatchProgress": {
+          "exists": true,
+          "rlsEnabled": true,
+          "anon": {
+            "select": true,
+            "insert": true,
+            "update": true,
+            "delete": true
+          },
+          "authenticated": {
+            "select": true,
+            "insert": true,
+            "update": true,
+            "delete": true
+          }
+        },
+        "watchProgressPolicies": [
+          "SELECT authenticated rows where auth.uid() = user_id",
+          "INSERT authenticated rows where auth.uid() = user_id",
+          "UPDATE authenticated rows where auth.uid() = user_id, both USING and WITH CHECK",
+          "DELETE authenticated rows where auth.uid() = user_id"
+        ]
+      },
+      "interpretation": "The extra authenticated grant is redundant under the currently observed default privileges. The effective anon table privileges are also broad, but RLS has no anon policy for this table, so row access is still denied by policy. This is a default-privilege hardening issue, not evidence that the suffix should be replayed.",
+      "nextAction": "Audit the global/schema default ACL scope and all affected public tables before proposing a narrowly scoped grant reduction. Do not revoke broadly as part of migration-history repair."
+    },
+    {
+      "appliedVersion": "20261128193234",
+      "migrationName": "create_hub_state_cloud_sync",
+      "liveState": {
+        "tableExists": true,
+        "triggerFunctionExists": true,
+        "triggerExists": true,
+        "authenticatedPrivileges": {
+          "select": true,
+          "insert": true,
+          "update": true
+        }
+      },
+      "interpretation": "The principal table, trigger function, trigger, and expected authenticated privileges are present in the live schema."
+    },
+    {
+      "appliedVersion": "20261123195429",
+      "migrationName": "allow_direct_view_of_public_profiles_not_in_discovery",
+      "ledgerVsLocalDifference": "Applied ledger revokes anon and grants EXECUTE only to authenticated. The local candidate grants EXECUTE to anon and authenticated.",
+      "liveState": {
+        "publicFunctionExists": true,
+        "securityDefiner": true,
+        "searchPath": "empty",
+        "anonExecute": true,
+        "authenticatedExecute": true,
+        "returnedFields": [
+          "id",
+          "display_name",
+          "handle",
+          "bio",
+          "private_profile",
+          "settings",
+          "avatar_url",
+          "account_type",
+          "profile_category",
+          "bio_links"
+        ],
+        "settingsProjection": "Returns another user's settings as an empty JSON object; returns settings only when the target profile is the caller.",
+        "visibilityPredicate": "p.discoverable IS TRUE OR private_profile IS FALSE OR p.id = auth.uid()"
+      },
+      "interpretation": "The live ACL matches the divergent local candidate, not the applied ledger payload. This is real migration-history/schema drift. The function is SECURITY DEFINER and callable by anon. Its body limits the response to profile fields and hides another user's settings, but discoverability/private-profile semantics need a dedicated privacy review before changing the grant or function.",
+      "nextAction": "Review intended guest profile access, discoverable-private behavior, and profile privacy tests. Do not revoke anon or alter the function as part of migration repair."
+    },
+    {
+      "appliedVersion": "20261218105219",
+      "migrationName": "dm_requests_restrict_rpc_grants",
+      "ledgerVsLocalDifference": "The local candidate includes a PERMISSIVE UPDATE policy named messages_participants_update_allowed that is absent from the applied ledger payload.",
+      "liveState": {
+        "directMessagesRlsEnabled": true,
+        "extraPermissivePolicyPresent": true,
+        "restrictiveUpdatePolicyPresent": true,
+        "bothUpdatePoliciesHaveEquivalentUsingAndWithCheckPredicates": true,
+        "restrictivePredicate": "Sender, or recipient of an unexpired message in an accepted conversation.",
+        "otherPolicies": "Participant SELECT, sender INSERT, sender DELETE, plus restrictive suspended-account guard."
+      },
+      "interpretation": "The live database contains the local-only permissive policy. Because an equivalent restrictive UPDATE policy is also present, the permissive policy does not widen the effective UPDATE predicate under current policy composition. The provenance still differs from the applied migration ledger and should be traced to later/manual SQL.",
+      "nextAction": "Trace policy creation/drop history and test sender/recipient update behavior before deciding whether the redundant permissive policy should be represented in a future migration."
+    }
+  ],
+  "defaultPrivileges": {
+    "ownersObserved": [
+      "postgres",
+      "supabase_admin"
+    ],
+    "schema": "public",
+    "tableDefaultPrivilegesForAnonAndAuthenticated": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER",
+      "MAINTAIN"
+    ],
+    "functionDefaultPrivilegeForAnonAndAuthenticated": [
+      "EXECUTE"
+    ],
+    "sequenceDefaultPrivilegesForAnonAndAuthenticated": [
+      "SELECT",
+      "UPDATE",
+      "USAGE"
+    ],
+    "caveat": "These are default ACLs for future objects created by the listed owner roles in public; actual object ACLs can be changed or revoked individually. This does not prove every existing object retains every listed privilege."
+  },
+  "safety": {
+    "databaseChangesMade": false,
+    "applicationRowsRead": false,
+    "rlsPoliciesChanged": false,
+    "grantsChanged": false,
+    "migrationHistoryChanged": false,
+    "dbPushRun": false,
+    "migrationRepairRun": false,
+    "recommendation": "Treat broad default ACLs as a separate security-hardening workstream. Inventory affected objects and their RLS/policy contracts before any targeted change.",
+    "noApplicationRowsRead": true,
+    "note": "Additional read-only inspection confirmed the live get_public_profile anon EXECUTE grant and the direct_messages UPDATE policy pair. No database changes were made. Additional aggregate metadata scan: 199/199 public tables have RLS; 87 have anon write ACLs but 0 have anon write policies. Of 20 anon-executable SECURITY DEFINER functions, 8 are trigger-returning and 12 are ordinary functions requiring per-function review."
+  },
+  "defaultPrivilegeImpact": {
+    "observedAt": "2027-01-02",
+    "publicTables": 199,
+    "rlsEnabledTables": 199,
+    "rlsDisabledTables": 0,
+    "anonEffectivePrivileges": {
+      "selectTables": 96,
+      "insertTables": 87,
+      "updateTables": 87,
+      "deleteTables": 86,
+      "tablesWithAnyWritePrivilege": 87
+    },
+    "anonWritePolicyTables": 0,
+    "anonWritePrivilegeTablesWithoutRls": 0,
+    "interpretation": "Every inspected public table has RLS enabled. 87 tables confer one or more effective anon write privileges at the ACL layer, but none of those tables has an anon INSERT/UPDATE/DELETE/ALL policy. This makes the current grants unnecessarily broad at the privilege layer, but the inspected RLS state prevents anon row writes under ordinary role execution. This is a large-scope least-privilege issue, not evidence of currently working anonymous writes.",
+    "anonExecutableFunctions": {
+      "publicFunctionCount": 257,
+      "anonExecutableFunctions": 31,
+      "anonExecutableSecurityDefiner": 20,
+      "securityDefinerTriggerOnly": 8,
+      "securityDefinerNonTrigger": 12,
+      "nonTriggerWithAuthUidText": 9,
+      "nonTriggerWithoutAuthUidText": 3,
+      "note": "Text matching is only triage. Presence of auth.uid() does not prove a correct authorization guard; absence does not prove unsafe behavior. Trigger-returning functions are not ordinary PostgREST RPCs. Review each callable function body, role ACL, caller contract, and data exposure before changing grants."
+    },
+    "safety": "Read-only catalog and privilege metadata only. No table rows selected and no grants, policies, or defaults changed."
+  },
+  "priorityCandidateReview": [
+    {
+      "appliedVersion": "20261206190704",
+      "name": "creator_finance_owner_read_only_policies",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after removing comments and normalizing whitespace. Owner-scoped finance policies and column-level SELECT grants therefore have no substantive diff in this comparison."
+    },
+    {
+      "appliedVersion": "20261230091531",
+      "name": "subscription_expiry_entitlement_enforcement",
+      "classification": "normalized_sql_equal_and_live_function_body_verified",
+      "evidence": "Applied ledger payload and local candidate are equal after comment/whitespace normalization. The live private.daily_media_upload_limit(uuid) function body was separately compared with this applied migration's function body and matched exactly after normalization. It derives paid tiers from active, unexpired subscription rows and returns 3 personal, 7 creator, 15 Pro, and 30 VIP uploads/day."
+    },
+    {
+      "appliedVersion": "20261230091545",
+      "name": "subscription_tier_creator_commissions",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after comments and whitespace are normalized."
+    },
+    {
+      "appliedVersion": "20261230112738",
+      "name": "secure_merchant_orders",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after comments and whitespace are normalized."
+    },
+    {
+      "appliedVersion": "20261124180208",
+      "name": "fix_direct_message_delete_body_constraint",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after comments and whitespace are normalized."
+    },
+    {
+      "appliedVersion": "20261210161240",
+      "name": "enforce_daily_media_upload_limits",
+      "classification": "superseded_by_later_applied_migration",
+      "evidence": "The old applied payload and current local candidate differ, but later applied migration 20261230091531 replaces private.daily_media_upload_limit(uuid). Its function body matches the live function exactly after normalization and preserves the desired 3/7/15/30 caps with subscription-expiry enforcement. Do not restore the old 20/50/100/5 limits."
+    },
+    {
+      "appliedVersion": "20261127054036",
+      "name": "secure_peer_calls_contacts",
+      "classification": "live_equivalent_index_under_different_name",
+      "evidence": "The applied payload creates unique index profiles_invite_code_unique; local candidate omits that statement. Live schema has equivalent unique btree index profiles_invite_code_key on public.profiles(invite_code). The named index is absent, but the uniqueness guarantee is present."
+    },
+    {
+      "appliedVersion": "20261123090845",
+      "name": "private_profile_follow_requests",
+      "classification": "live_contains_local_only_requester_delete_policy",
+      "evidence": "Live follow_requests RLS has requester-only DELETE policy (requester_id = auth.uid()) and participant-only SELECT policy. This matches the local-only addition and is appropriately owner-scoped; its provenance is not in the applied payload."
+    },
+    {
+      "appliedVersion": "20261123195429",
+      "name": "allow_direct_view_of_public_profiles_not_in_discovery",
+      "classification": "live_acl_matches_local_not_applied_payload",
+      "evidence": "See cases entry: live anon EXECUTE matches local candidate but contradicts ledger grant to authenticated only. Requires privacy review."
+    },
+    {
+      "appliedVersion": "20261218105219",
+      "name": "dm_requests_restrict_rpc_grants",
+      "classification": "live_contains_local_only_redundant_permissive_policy",
+      "evidence": "See cases entry: live permissive UPDATE policy is paired with an equivalent restrictive UPDATE policy, so current effective row predicate remains constrained."
+    }
+  ],
+  "summary": {
+    "priorityCandidatesReviewed": 10,
+    "normalizedEqualCandidates": 5,
+    "supersededHistoricalQuotaMigration": "20261210161240 -> 20261230091531",
+    "liveDailyUploadCaps": {
+      "personal": 3,
+      "creator": 7,
+      "pro": 15,
+      "vip": 30
+    }
+  }
+}
