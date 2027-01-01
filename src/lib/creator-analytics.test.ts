@@ -61,7 +61,7 @@ describe("creator audience report export", () => {
       traffic_sources: [{ source: "=1+1", views: 1 }],
     });
     const csv = buildCreatorAudienceReportCsv(attribution, "Range, with comma");
-    expect(csv).toContain('"'=1+1"');
+    expect(csv).toContain("\"'=1+1\"");
     expect(csv).toContain('"Range, with comma"');
   });
 });
