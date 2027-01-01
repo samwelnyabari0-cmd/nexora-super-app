@@ -20,6 +20,10 @@ The live ledger contains 258 applied migrations, each with one retained SQL payl
 
 Each manifest entry points to an archive file and zero-based entry index, or to an existing exact-match repository file. Both archives were read back and verified against the live ledger: all 118 SQL strings matched byte-for-byte and all 118 Git blob SHA-1 checks passed. See `manifest.json` for per-migration hashes and mappings.
 
+## Timestamp reconciliation
+
+Supabase CLI migration list compares migration timestamps, not SQL names or contents. The active directory currently has only 51 exact version-prefix matches: 207 applied database versions are absent from the directory and 188 local version prefixes are absent from the database ledger. There are 144 same-name migrations whose timestamp prefixes differ. This is why the migration history must be canonicalized carefully; name matches alone do not repair CLI version drift.
+
 ## Restoration procedure
 
 If active migration history is later repaired, first review the manifest and compare every candidate file. Restore individual SQL files from the JSON archives to a separate working directory, verify their Git blob SHA-1 against `sqlGitBlobSha1`, and only then prepare a separate reviewed PR for `supabase/migrations/`. Never apply these payloads to the live database as part of this recovery.
