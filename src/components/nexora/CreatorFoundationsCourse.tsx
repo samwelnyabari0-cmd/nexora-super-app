@@ -42,11 +42,11 @@ export function CreatorFoundationsCourse({ userId }: { userId?: string | null })
     }
     void loadCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, MODULE_IDS).then((accountProgress) => {
       if (!active) return;
-      const merged = mergeCompletedLessonIds(localProgress, accountProgress, MODULE_IDS);
+      const merged = accountProgress ?? mergeCompletedLessonIds(localProgress, [], MODULE_IDS);
       setCompleted(merged);
       try { localStorage.setItem(storageKey, JSON.stringify({ completed: merged, updatedAt: new Date().toISOString() })); } catch { /* Account progress remains available. */ }
       setHydrated(true);
-      if (merged.length !== accountProgress.length) {
+      if (accountProgress === null && merged.length > 0) {
         void saveCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, merged).catch((error) => {
           console.error("Could not sync Creator Foundations progress:", error);
           toast.error("Course progress is available here, but account sync failed.");
