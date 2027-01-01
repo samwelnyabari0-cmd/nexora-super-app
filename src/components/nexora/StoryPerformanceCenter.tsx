@@ -10,6 +10,24 @@ type StoryInsight = Story & { views: number; stickers: Array<{ id: string; type:
 
 const compact = (n: number) => Intl.NumberFormat(undefined, { notation: n >= 10000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(n);
 
+const ANALYTICS_PAGE_SIZE = 1000;
+const ANALYTICS_MAX_PAGES = 100;
+
+/** Supabase/PostgREST returns a bounded page by default; walk every page so large creators do not get silently undercounted. */
+async function fetchAllAnalyticsRows<T>(query: any, isCurrent: () => boolean): Promise<T[] | null> {
+  const rows: T[] = [];
+  for (let page = 0; page < ANALYTICS_MAX_PAGES; page += 1) {
+    const from = page * ANALYTICS_PAGE_SIZE;
+    const { data, error } = await query.range(from, from + ANALYTICS_PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!isCurrent()) return null;
+    const batch = (data ?? []) as T[];
+    rows.push(...batch);
+    if (batch.length < ANALYTICS_PAGE_SIZE) return rows;
+  }
+  throw new Error("Story analytics exceeded the safe pagination limit. Narrow the reporting period before retrying.");
+}
+
 export function StoryPerformanceCenter() {
   const { user } = useSession();
   const [stories, setStories] = useState<StoryInsight[]>([]);
@@ -33,24 +51,31 @@ export function StoryPerformanceCenter() {
       const own = (storyRows ?? []) as Story[];
       if (!own.length) { setStories([]); return; }
       const ids = own.map((story) => story.id);
-      const [{ data: views, error: viewError }, { data: stickerRows, error: stickerError }] = await Promise.all([
-        (supabase as any).from("story_views").select("story_id").in("story_id", ids),
-        (supabase as any).from("story_interactive_stickers").select("id,story_id,sticker_type,prompt,options").in("story_id", ids).eq("active", true),
+      const isCurrent = () => requestId === requestSequence.current;
+      const [views, stickerRows] = await Promise.all([
+        fetchAllAnalyticsRows<{ story_id: string }>(
+          (supabase as any).from("story_views").select("story_id").in("story_id", ids).order("story_id", { ascending: true }),
+          isCurrent,
+        ),
+        fetchAllAnalyticsRows<Sticker>(
+          (supabase as any).from("story_interactive_stickers").select("id,story_id,sticker_type,prompt,options").in("story_id", ids).eq("active", true).order("id", { ascending: true }),
+          isCurrent,
+        ),
       ]);
-      if (requestId !== requestSequence.current) return;
-      if (viewError) throw viewError;
-      if (stickerError) throw stickerError;
-      const stickers = (stickerRows ?? []) as Sticker[];
+      if (!isCurrent() || !views || !stickerRows) return;
+      const stickers = stickerRows;
       const stickerIds = stickers.map((item) => item.id);
       let responses: Array<{ sticker_id: string; selected_option_index: number | null }> = [];
       if (stickerIds.length) {
-        const result = await (supabase as any).from("story_sticker_responses").select("sticker_id,selected_option_index").in("sticker_id", stickerIds);
-        if (requestId !== requestSequence.current) return;
-        if (result.error) throw result.error;
-        responses = result.data ?? [];
+        const responseRows = await fetchAllAnalyticsRows<{ sticker_id: string; selected_option_index: number | null }>(
+          (supabase as any).from("story_sticker_responses").select("sticker_id,selected_option_index").in("sticker_id", stickerIds).order("sticker_id", { ascending: true }),
+          isCurrent,
+        );
+        if (!isCurrent() || !responseRows) return;
+        responses = responseRows;
       }
       const viewCounts = new Map<string, number>();
-      for (const row of views ?? []) viewCounts.set(row.story_id, (viewCounts.get(row.story_id) ?? 0) + 1);
+      for (const row of views) viewCounts.set(row.story_id, (viewCounts.get(row.story_id) ?? 0) + 1);
       const insights = own.map((story) => {
         const storyStickers = stickers.filter((item) => item.story_id === story.id).map((sticker) => {
           const answers = responses.filter((item) => item.sticker_id === sticker.id);
