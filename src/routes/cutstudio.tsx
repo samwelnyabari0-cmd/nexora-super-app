@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSession } from "../lib/session";
-import { listLocalChronoProjects, saveLocalChronoAsset, saveLocalChronoProject } from "../lib/chrono-project-store";
+import { listLocalChronoProjects, loadCloudChronoProjects, saveLocalChronoAsset, saveLocalChronoProject } from "../lib/chrono-project-store";
 import { createCutStudioChronoProject } from "../lib/cutstudio-chrono-bridge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -149,9 +149,30 @@ function CutStudioHome() {
   useEffect(() => {
     if (tab !== "library" || !user?.id) return;
     let active = true;
-    listLocalChronoProjects(user.id).then((items) => {
-      if (active) setSavedEditProjects(items.map((item) => ({ id:item.id, title:item.title, updatedAt:item.updatedAt })));
-    }).catch(() => { if (active) toast.error("Saved edit projects could not be loaded on this device."); });
+    const loadProjects = async () => {
+      const [localResult, cloudResult] = await Promise.allSettled([
+        listLocalChronoProjects(user.id),
+        loadCloudChronoProjects(user.id),
+      ]);
+      if (!active) return;
+      const localItems = localResult.status === "fulfilled" ? localResult.value : [];
+      const cloudItems = cloudResult.status === "fulfilled" ? cloudResult.value : [];
+      if (localResult.status === "rejected" && cloudResult.status === "rejected") {
+        toast.error("Saved edit projects could not be loaded.");
+        return;
+      }
+      if (cloudResult.status === "rejected") {
+        toast.info("Showing projects saved on this device; cloud projects are temporarily unavailable.");
+      }
+      const merged = new Map<string, { id: string; title: string; updatedAt: number }>();
+      for (const item of [...localItems, ...cloudItems]) {
+        const candidate = { id: item.id, title: item.title, updatedAt: item.updatedAt };
+        const existing = merged.get(item.id);
+        if (!existing || candidate.updatedAt >= existing.updatedAt) merged.set(item.id, candidate);
+      }
+      setSavedEditProjects([...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt));
+    };
+    void loadProjects();
     return () => { active = false; };
   }, [tab, user?.id]);
   const openEditor = (effect: Effect = "none") => { setLaunchEffect(effect); setEditorOpen(true); };
