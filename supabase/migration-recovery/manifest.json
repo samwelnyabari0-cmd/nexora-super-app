@@ -3500,5 +3500,13 @@
     "exactSqlTextMatchesAgainstLiveLedger": 118,
     "gitBlobSha1Matches": 118,
     "note": "Both JSON archives were read back from GitHub and compared against the live migration ledger; every recovered SQL string matched exactly and its Git blob SHA-1 matched the manifest."
+  },
+  "versionReconciliation": {
+    "exactVersionPrefixMatches": 51,
+    "databaseVersionsMissingFromActiveRepository": 207,
+    "localVersionPrefixesMissingFromDatabaseLedger": 188,
+    "sameNameButDifferentTimestamp": 144,
+    "sameNameAndSameTimestamp": 51,
+    "note": "Supabase CLI migration list compares timestamps, not SQL names or contents. A same-name SQL file with a different timestamp still appears as a version mismatch."
   }
 }
