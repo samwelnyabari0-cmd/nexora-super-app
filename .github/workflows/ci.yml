@@ -55,6 +55,7 @@ jobs:
           src/routes/child-safety.tsx
           src/lib/post-media-resolver.ts
           src/lib/post-media-resolver.test.ts
+          src/components/nexora/OfflinePackManager.tsx
 
       # These older shared files already have repository-wide formatting drift.
       # Keep semantic ESLint checks active without turning unrelated reformatting into this release gate.
