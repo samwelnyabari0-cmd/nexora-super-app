@@ -207,6 +207,10 @@ function SecurityTab() {
         <Button type="button" variant="destructive" className="w-full" disabled={deletingAccount} onClick={() => { setDeleteConfirmation(""); setDeleteAccountDialogOpen(true); }}>
           Permanently delete my account
         </Button>
+        <p className="text-xs text-muted-foreground">
+          Need to request deletion without signing in?{" "}
+          <Link to="/account-deletion" className="text-primary underline underline-offset-4">Use the web deletion request</Link>.
+        </p>
         <NexoraConfirmDialog
           open={deleteAccountDialogOpen}
           onOpenChange={setDeleteAccountDialogOpen}
