@@ -1,0 +1,29 @@
+{
+  "archiveType": "canonical_applied_ledger_snapshot_manifest",
+  "sourceProjectRef": "pmtoinszybenhdbggctk",
+  "generatedAt": "2027-01-02",
+  "liveLedgerRows": 258,
+  "distinctVersions": 258,
+  "gitBlobSha1Verified": 258,
+  "sqlByteLengthsVerified": 258,
+  "recoveredArchivePayloadsComparedExactly": 118,
+  "suspiciousCredentialPatternVersionIds": [],
+  "files": [
+    {
+      "path": "supabase/migration-recovery/canonical-applied-ledger-01.json",
+      "commit": "9c9a2244e707ca0382015845ee3f0f716ed2bf1a",
+      "rows": 86
+    },
+    {
+      "path": "supabase/migration-recovery/canonical-applied-ledger-02.json",
+      "commit": "cb4abd0f8c7f048a5f6f9c85b0e69247c6e3afa7",
+      "rows": 86
+    },
+    {
+      "path": "supabase/migration-recovery/canonical-applied-ledger-03.json",
+      "commit": "a279acdae1fb1614f62691663d764565107bac89",
+      "rows": 86
+    }
+  ],
+  "safety": "Evidence only. No database changes. Do not run, push, repair, or move these SQL files into the active migration directory."
+}
