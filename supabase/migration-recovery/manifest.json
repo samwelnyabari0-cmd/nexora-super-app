@@ -1862,7 +1862,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 17
+      "archiveIndex": 17,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261128193234_create_hub_state_cloud_sync.sql",
+        "relation": "local_truncated_prefix",
+        "localChars": 1454,
+        "ledgerChars": 1486,
+        "commonPrefixChars": 1454,
+        "firstDifferenceIndex": 1454
+      }
     },
     {
       "version": "20261129011015",
@@ -1875,7 +1883,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 18
+      "archiveIndex": 18,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261129011015_help_support_attachments_diagnostics.sql",
+        "relation": "diverged",
+        "localChars": 1483,
+        "ledgerChars": 1404,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261129011050",
@@ -1888,7 +1904,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 19
+      "archiveIndex": 19,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261129011050_help_support_admin_attachment_read.sql",
+        "relation": "diverged",
+        "localChars": 357,
+        "ledgerChars": 271,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261129032512",
@@ -2309,7 +2333,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 24
+      "archiveIndex": 24,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261201193954_audit_cleared_sponsored_pin_reviews.sql",
+        "relation": "diverged",
+        "localChars": 3341,
+        "ledgerChars": 3138,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261202074458",
@@ -2322,7 +2354,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 25
+      "archiveIndex": 25,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261202120000_account_health_verification.sql",
+        "relation": "diverged",
+        "localChars": 4997,
+        "ledgerChars": 4997,
+        "commonPrefixChars": 3565,
+        "firstDifferenceIndex": 3565
+      }
     },
     {
       "version": "20261202084612",
@@ -2472,7 +2512,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 27
+      "archiveIndex": 27,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261205200000_account_health_automatic_decision_precedence.sql",
+        "relation": "diverged",
+        "localChars": 7917,
+        "ledgerChars": 7899,
+        "commonPrefixChars": 307,
+        "firstDifferenceIndex": 307
+      }
     },
     {
       "version": "20261205183748",
@@ -2527,7 +2575,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 28
+      "archiveIndex": 28,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261206190704_creator_finance_owner_read_only_policies.sql",
+        "relation": "diverged",
+        "localChars": 2755,
+        "ledgerChars": 2865,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261208050822",
@@ -2680,7 +2736,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 29
+      "archiveIndex": 29,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261210125636_squad_member_profile_directory_rpc.sql",
+        "relation": "diverged",
+        "localChars": 1140,
+        "ledgerChars": 881,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261210131323",
@@ -2707,7 +2771,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 30
+      "archiveIndex": 30,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261210142000_squad_creator_delete_guard.sql",
+        "relation": "diverged",
+        "localChars": 2491,
+        "ledgerChars": 2310,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261210144205",
@@ -2720,7 +2792,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 31
+      "archiveIndex": 31,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261210155900_squad_cover_and_subgroups.sql",
+        "relation": "diverged",
+        "localChars": 7365,
+        "ledgerChars": 6096,
+        "commonPrefixChars": 9,
+        "firstDifferenceIndex": 9
+      }
     },
     {
       "version": "20261210144249",
