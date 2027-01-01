@@ -4011,5 +4011,77 @@
       "diverged": 53,
       "local_extra_suffix": 1
     }
+  },
+  "duplicateLocalVersionPrefixes": [
+    {
+      "version": "20261123000400",
+      "files": [
+        "20261123000400_academy_community_engagement_breakdown.sql",
+        "20261123000400_fix_media_comment_notification_foreign_key.sql"
+      ]
+    },
+    {
+      "version": "20261125190000",
+      "files": [
+        "20261125190000_add_news_thumbnail_url.sql",
+        "20261125190000_arena_match_poll_result_privacy.sql"
+      ]
+    },
+    {
+      "version": "20261202170000",
+      "files": [
+        "20261202170000_admin_account_search_audit.sql",
+        "20261202170000_seed_commercially_cleared_open_films.sql"
+      ]
+    },
+    {
+      "version": "20261202180000",
+      "files": [
+        "20261202180000_account_health_existing_user_backfill.sql",
+        "20261202180000_expand_open_film_catalog.sql",
+        "20261202180000_nexora_private_webrtc_signalling.sql"
+      ]
+    },
+    {
+      "version": "20261210190000",
+      "files": [
+        "20261210190000_creator_exposure_fairness.sql",
+        "20261210190000_enforce_daily_media_upload_limits.sql",
+        "20261210190000_nexora_stable_feed_sessions.sql"
+      ]
+    },
+    {
+      "version": "20261210193000",
+      "files": [
+        "20261210193000_align_daily_upload_tiers_and_exclude_posters.sql",
+        "20261210193000_expire_storage_reservations.sql"
+      ]
+    },
+    {
+      "version": "20261210210000",
+      "files": [
+        "20261210210000_creator_role_storage_allowance.sql",
+        "20261210210000_home_feed_new_creator_discovery.sql"
+      ]
+    },
+    {
+      "version": "20261211000200",
+      "files": [
+        "20261211000200_dedupe_daily_post_views_and_toggle_reposts.sql",
+        "20261211000200_profile_post_owner_controls.sql"
+      ]
+    },
+    {
+      "version": "20261216120000",
+      "files": [
+        "20261216120000_allow_story_daily_upload_reservations.sql",
+        "20261216120000_enforce_single_broadcast_channel_and_fix_rls.sql"
+      ]
+    }
+  ],
+  "localVersionPrefixStats": {
+    "localFiles": 239,
+    "uniqueVersionPrefixes": 228,
+    "duplicateVersionPrefixCount": 9
   }
 }
