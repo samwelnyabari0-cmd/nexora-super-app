@@ -20,6 +20,7 @@ import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 import { MerchantStorefront } from "@/components/nexora/MerchantStorefront";
+import { rankWithCreatorDiversity } from "@/lib/discovery-ranking";
 
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -110,7 +111,7 @@ export function Explore() {
     const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt || Date.now()).getTime()) / 3600000);
     return interestScore + engagementScore + 2.5 * Math.exp(-ageHours / 96);
   };
-  const matchedPosts = useMemo(() => discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, query)).sort((a, b) => scorePost(b) - scorePost(a)), [discoverablePosts, requestedPostId, query, interestTerms]);
+  const matchedPosts = useMemo(() => rankWithCreatorDiversity(discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, query)), scorePost), [discoverablePosts, requestedPostId, query, interestTerms]);
   const trendingTopics = useMemo(() => {
     const totals = new Map<string, number>();
     for (const post of discoverablePosts) for (const raw of post.tags ?? []) {
@@ -131,7 +132,7 @@ export function Explore() {
     }
     return {
       trendingCreators: [...stats.entries()].map(([id, value]) => ({ id, ...value })).sort((a, b) => b.engagement + b.count * 2 - (a.engagement + a.count * 2)).slice(0, 6),
-      recommendedPosts: discoverablePosts.filter((post) => post.kind !== "post").sort((a, b) => scorePost(b) - scorePost(a)).slice(0, 6),
+      recommendedPosts: rankWithCreatorDiversity(discoverablePosts.filter((post) => post.kind !== "post"), scorePost).slice(0, 6),
     };
   }, [discoverablePosts, interestTerms]);
   const locations = useMemo(() => places.filter((p) => (p.name + " " + p.category).toLowerCase().includes(query)), [query]);
