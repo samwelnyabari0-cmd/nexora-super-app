@@ -19,7 +19,7 @@ export const Route = createFileRoute("/settings")({
   head: () => ({
     meta: [
       { title: "Accounts Center & Settings — NEXORA" },
-      { name: "description", content: "Manage your Nexora profile, account security, privacy, accessibility and app experience." },
+      { name: "description", content: "Manage your NEXORA account, privacy, accessibility, community standards and safety resources." },
       { property: "og:title", content: "Accounts Center & Settings — NEXORA" },
       { property: "og:description", content: "Manage your Nexora profile, account security, privacy, accessibility and app experience." },
       { property: "og:type", content: "website" },
