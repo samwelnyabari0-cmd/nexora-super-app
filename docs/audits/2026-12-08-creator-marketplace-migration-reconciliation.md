@@ -55,3 +55,17 @@ These observations confirm the current live contract, but they do not recover th
 - All queries in this reconciliation were read-only metadata or count/flag queries.
 - No user identity data or KYC evidence was accessed.
 - No production table, policy, function, grant, migration ledger, storage object, or feature flag was modified.
+
+
+## Follow-up evidence recovery — 2027-01-01
+
+A read-only query of `supabase_migrations.schema_migrations` recovered the exact original SQL for all four applied Creator Marketplace migrations.
+
+- `20261208102326 / creator_marketplace_setup_foundation`: exact normalized match to the repository SQL.
+- `20261208105833 / creator_marketplace_brand_approvals`: original SQL recovered from the remote ledger; the missing local migration file has been restored as `supabase/migrations/20261208105833_creator_marketplace_brand_approvals.sql`.
+- `20261208110503 / creator_marketplace_campaign_workflows`: exact normalized match to the repository SQL.
+- `20261208111958 / creator_marketplace_creator_discovery`: exact normalized match to the repository SQL.
+
+The restored file is a source-control recovery of a migration already recorded as applied remotely. **It was not executed against production.** No migration repair, schema change, grant change, policy change, feature-flag change, or financial operation was performed.
+
+This resolves the previously missing Marketplace brand-approval SQL artifact, but it does not resolve the full 258-row migration-history drift or authorise Marketplace activation. Continue the deterministic SQL-body comparison across all remote migrations and retain the separate escrow, payout, KYC, and sandbox verification gates.
