@@ -3,11 +3,7 @@ import { buildThumbnailCacheQuery } from "../../supabase/functions/football-cont
 
 describe("publisher thumbnail cache query", () => {
   it("limits cache reads to the unique story IDs in the current feed", () => {
-    const query = buildThumbnailCacheQuery("sky-sports-rss", [
-      "story-a",
-      "story-b",
-      "story-a",
-    ]);
+    const query = buildThumbnailCacheQuery("sky-sports-rss", ["story-a", "story-b", "story-a"]);
 
     expect(query).not.toBeNull();
     const params = new URLSearchParams(query!.split("?")[1]);
@@ -18,11 +14,7 @@ describe("publisher thumbnail cache query", () => {
   });
 
   it("quotes and escapes values that contain PostgREST filter characters", () => {
-    const query = buildThumbnailCacheQuery("provider", [
-      "story,one",
-      'story"two',
-      "story\\three",
-    ]);
+    const query = buildThumbnailCacheQuery("provider", ["story,one", 'story"two', "story\\three"]);
 
     const params = new URLSearchParams(query!.split("?")[1]);
     expect(params.get("provider_id")).toBe('in.("story,one","story\\"two","story\\\\three")');
