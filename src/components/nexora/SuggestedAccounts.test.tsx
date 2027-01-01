@@ -12,10 +12,14 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   from: vi.fn(),
   toggleFollow: vi.fn(),
+  getBlockedUserIds: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { rpc: mocks.rpc, from: mocks.from },
+}));
+vi.mock("@/lib/user-blocks", () => ({
+  getBlockedUserIds: mocks.getBlockedUserIds,
 }));
 vi.mock("@/lib/session", () => ({
   useSession: () => ({ user: { id: "viewer-1" } }),
@@ -36,11 +40,13 @@ vi.mock("@/components/nexora/ui", () => ({
 describe("SuggestedAccounts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.getBlockedUserIds.mockResolvedValue(["blocked-1"]);
     mocks.rpc.mockResolvedValue({
       data: [
         { id: "viewer-1", handle: "me", display_name: "Me", private_profile: false },
         { id: "followed-1", handle: "already", display_name: "Already followed", private_profile: false },
         { id: "private-1", handle: "private", display_name: "Private", private_profile: true },
+        { id: "blocked-1", handle: "blocked", display_name: "Blocked Account", private_profile: false },
         { id: "new-1", handle: "newcreator", display_name: "New Creator", private_profile: false, account_type: "creator" },
       ],
       error: null,
@@ -59,6 +65,7 @@ describe("SuggestedAccounts", () => {
     expect(await screen.findByText("New Creator")).toBeInTheDocument();
     expect(screen.queryByText("Already followed")).not.toBeInTheDocument();
     expect(screen.queryByText("Private")).not.toBeInTheDocument();
+    expect(screen.queryByText("Blocked Account")).not.toBeInTheDocument();
     expect(screen.queryByText("Me")).not.toBeInTheDocument();
   });
 

@@ -5,6 +5,7 @@ import { Avatar } from "@/components/nexora/ui";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/session";
+import { getBlockedUserIds } from "@/lib/user-blocks";
 import { useSocialGraph } from "@/features/social/useSocialGraph";
 
 type SuggestedPerson = {
@@ -22,6 +23,13 @@ export function SuggestedAccounts({ variant = "strip" }: { variant?: "strip" | "
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [blockRefreshKey, setBlockRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const refreshAfterBlockChange = () => setBlockRefreshKey((current) => current + 1);
+    window.addEventListener("nexora:user-blocks-updated", refreshAfterBlockChange);
+    return () => window.removeEventListener("nexora:user-blocks-updated", refreshAfterBlockChange);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -33,9 +41,10 @@ export function SuggestedAccounts({ variant = "strip" }: { variant?: "strip" | "
     setLoading(true);
     setError(false);
     void (async () => {
-      const [directory, followed] = await Promise.all([
+      const [directory, followed, blockedIds] = await Promise.all([
         (supabase as any).rpc("get_discoverable_profiles", { p_query: null, p_limit: 60 }),
         (supabase as any).from("follows").select("following_id").eq("follower_id", user.id).limit(500),
+        getBlockedUserIds().catch(() => []),
       ]);
       if (!active) return;
       if (directory.error || followed.error) {
@@ -44,9 +53,11 @@ export function SuggestedAccounts({ variant = "strip" }: { variant?: "strip" | "
         setPeople([]);
       } else {
         const followingIds = new Set((followed.data ?? []).map((row: { following_id: string }) => row.following_id));
+        const blocked = new Set(blockedIds);
         const eligible = (directory.data ?? []).filter((person: SuggestedPerson) =>
           person.id !== user.id &&
           !followingIds.has(person.id) &&
+          !blocked.has(person.id) &&
           person.private_profile !== true &&
           person.handle?.trim()
         );
@@ -55,7 +66,7 @@ export function SuggestedAccounts({ variant = "strip" }: { variant?: "strip" | "
       setLoading(false);
     })();
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, blockRefreshKey]);
 
   const visible = useMemo(() => people.filter((person) => !dismissed.includes(person.id)), [people, dismissed]);
   if (!user) return null;
