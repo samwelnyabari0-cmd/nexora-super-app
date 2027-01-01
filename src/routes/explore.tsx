@@ -52,7 +52,7 @@ export function Explore() {
   const { post: requestedPostId, category: requestedCategory } = Route.useSearch();
   const navigate = useNavigate();
   const { posts, passport } = useApp();
-  const { muted } = useWorkspace();
+  const { muted, toggleMute } = useWorkspace();
   const [q, setQ] = useState("");
   const deferredQ = useDeferredValue(q);
   const requestRef = useRef(0);
@@ -182,13 +182,16 @@ export function Explore() {
                   const image = post.thumbnailUrl || post.image || "";
                   const hook = (post.caption || "Discover what’s happening on Nexora").trim();
                   const background = image ? "url(" + JSON.stringify(image) + ") center/cover" : gradients[index % gradients.length];
-                  return <Link key={post.id} to={post.kind === "short" ? "/reels" : "/videos"} search={{ post: post.id }} className="group relative isolate block h-[166px] min-w-0 overflow-hidden rounded-2xl border border-white/15 shadow-lg shadow-black/20 transition duration-200 hover:-translate-y-1 hover:border-cyan-200/50 sm:h-[190px]" style={{ background }}>
-                    <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between"><span className="rounded-md border border-white/20 bg-black/55 px-2 py-1 text-[8px] font-extrabold tracking-[.16em] text-white/95 backdrop-blur-sm">{post.kind === "short" ? "REEL" : "VIDEO"}</span><span className="rounded-full border border-white/15 bg-black/55 p-1.5 text-white/95 backdrop-blur-sm"><Play className="h-3 w-3 fill-current" /></span></div>
-                    <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 bg-gradient-to-t from-[rgba(11,10,18,0.92)] via-[rgba(11,10,18,0.72)] to-transparent px-3 pb-3 pt-10">
-                      <p className="line-clamp-2 text-[12px] font-extrabold leading-snug text-white drop-shadow sm:text-[13px]">{hook}</p>
-                      <div className="flex items-center justify-between text-[10px] font-semibold text-white/95"><span className="flex items-center gap-1"><Heart className="h-3 w-3 fill-current text-rose-300" />{post.likes ?? 0}</span><span className="flex items-center gap-1">Watch <Play className="h-3 w-3 fill-current" /></span></div>
-                    </div>
-                  </Link>;
+                  return <div key={post.id} className="relative min-w-0">
+                    <Link to={post.kind === "short" ? "/reels" : "/videos"} search={{ post: post.id }} className="group relative isolate block h-[166px] min-w-0 overflow-hidden rounded-2xl border border-white/15 shadow-lg shadow-black/20 transition duration-200 hover:-translate-y-1 hover:border-cyan-200/50 sm:h-[190px]" style={{ background }}>
+                      <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between"><span className="rounded-md border border-white/20 bg-black/55 px-2 py-1 text-[8px] font-extrabold tracking-[.16em] text-white/95 backdrop-blur-sm">{post.kind === "short" ? "REEL" : "VIDEO"}</span><span className="rounded-full border border-white/15 bg-black/55 p-1.5 text-white/95 backdrop-blur-sm"><Play className="h-3 w-3 fill-current" /></span></div>
+                      <div className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-2 bg-gradient-to-t from-[rgba(11,10,18,0.92)] via-[rgba(11,10,18,0.72)] to-transparent px-3 pb-3 pt-10">
+                        <p className="line-clamp-2 text-[12px] font-extrabold leading-snug text-white drop-shadow sm:text-[13px]">{hook}</p>
+                        <div className="flex items-center justify-between text-[10px] font-semibold text-white/95"><span className="flex items-center gap-1"><Heart className="h-3 w-3 fill-current text-rose-300" />{post.likes ?? 0}</span><span className="flex items-center gap-1">Watch <Play className="h-3 w-3 fill-current" /></span></div>
+                      </div>
+                    </Link>
+                    {post.creatorId && post.creatorId !== "me" && <button type="button" aria-label={`Mute ${post.creatorName || "this creator"}`} title="Show me less from this creator" onClick={() => toggleMute(post.creatorId)} className="absolute right-2 top-2 z-20 rounded-full border border-white/20 bg-black/75 px-2.5 py-1.5 text-[9px] font-bold text-white/90 shadow-lg backdrop-blur hover:bg-black">Mute</button>}
+                  </div>;
                 })}</div> : <p className="rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-4 text-xs text-slate-400">Your recommendations will improve as you watch and interact with content.</p>}
               </section>}
 
