@@ -106,9 +106,9 @@ function AccountDeletionPage() {
             For access, correction, retention or other privacy requests, contact the
             same support address. See the{" "}
             <Link to="/privacy" className="text-primary underline underline-offset-4">
-              NEXORA privacy notice
+              identity-verification privacy notice
             </Link>{" "}
-            for additional information.
+            for information about identity-document processing.
           </p>
         </section>
       </section>
