@@ -1126,7 +1126,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 54
+      "archiveIndex": 54,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261123120000_offline_message_idempotency.sql",
+        "relation": "normalized_exact",
+        "localChars": 826,
+        "ledgerChars": 826,
+        "commonPrefixChars": 826,
+        "firstDifferenceIndex": 826
+      }
     },
     {
       "version": "20261123145833",
@@ -1181,7 +1189,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 55
+      "archiveIndex": 55,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261123170000_add_nexora_not_interested_feedback.sql",
+        "relation": "diverged",
+        "localChars": 5297,
+        "ledgerChars": 5323,
+        "commonPrefixChars": 954,
+        "firstDifferenceIndex": 954
+      }
     },
     {
       "version": "20261123154109",
@@ -1250,7 +1266,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 56
+      "archiveIndex": 56,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261123193000_allow_direct_view_of_public_profiles_not_in_discovery.sql",
+        "relation": "diverged",
+        "localChars": 1194,
+        "ledgerChars": 1188,
+        "commonPrefixChars": 1175,
+        "firstDifferenceIndex": 1175
+      }
     },
     {
       "version": "20261123205822",
@@ -1277,7 +1301,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 57
+      "archiveIndex": 57,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261124092815_add_public_profile_lookup_by_id.sql",
+        "relation": "diverged",
+        "localChars": 1325,
+        "ledgerChars": 1190,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261124180208",
@@ -1290,7 +1322,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
-      "archiveIndex": 58
+      "archiveIndex": 58,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261124190000_fix_direct_message_delete_body_constraint.sql",
+        "relation": "diverged",
+        "localChars": 1422,
+        "ledgerChars": 1276,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261124182647",
@@ -1331,7 +1371,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 0
+      "archiveIndex": 0,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261124213542_arena_football_standings_cache.sql",
+        "relation": "diverged",
+        "localChars": 2254,
+        "ledgerChars": 2305,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261125084035",
@@ -1372,7 +1420,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 1
+      "archiveIndex": 1,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125103553_nexora_arena_community_tournaments.sql",
+        "relation": "diverged",
+        "localChars": 28542,
+        "ledgerChars": 27683,
+        "commonPrefixChars": 36,
+        "firstDifferenceIndex": 36
+      }
     },
     {
       "version": "20261125103618",
@@ -1385,7 +1441,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 2
+      "archiveIndex": 2,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125103618_fix_arena_bracket_advancement.sql",
+        "relation": "diverged",
+        "localChars": 328,
+        "ledgerChars": 2927,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261125103643",
@@ -1398,7 +1462,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 3
+      "archiveIndex": 3,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125103643_arena_private_match_evidence_storage.sql",
+        "relation": "diverged",
+        "localChars": 328,
+        "ledgerChars": 1431,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261125103907",
@@ -1411,7 +1483,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 4
+      "archiveIndex": 4,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125103907_secure_arena_solo_registration.sql",
+        "relation": "diverged",
+        "localChars": 328,
+        "ledgerChars": 1529,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261125103933",
