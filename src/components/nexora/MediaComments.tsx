@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar } from "@/components/nexora/ui";
+import { getBlockedUserIds } from "@/lib/user-blocks";
 
 type MediaComment = {
   id: string;
@@ -59,7 +60,10 @@ export function MediaComments({
       return;
     }
 
-    const rows = (data ?? []).map((row: any) => ({ ...row, content: row.text, timestamp_seconds: row.timestamp_seconds ?? null })) as MediaComment[];
+    const blockedIds = new Set(await getBlockedUserIds().catch(() => []));
+    const rows = (data ?? [])
+      .map((row: any) => ({ ...row, content: row.text, timestamp_seconds: row.timestamp_seconds ?? null }))
+      .filter((comment: MediaComment) => !blockedIds.has(comment.user_id)) as MediaComment[];
     const userIds = [...new Set(rows.map((comment) => comment.user_id).filter(Boolean))];
     let profileById: Record<string, { display_name: string | null; handle: string | null; avatar_url: string | null }> = {};
     if (userIds.length) {
@@ -80,6 +84,13 @@ export function MediaComments({
 
   useEffect(() => {
     if (open) void loadComments();
+  }, [open, loadComments]);
+
+  useEffect(() => {
+    if (!open) return;
+    const refreshAfterBlockChange = () => { void loadComments(); };
+    window.addEventListener("nexora:user-blocks-updated", refreshAfterBlockChange);
+    return () => window.removeEventListener("nexora:user-blocks-updated", refreshAfterBlockChange);
   }, [open, loadComments]);
 
   async function submitComment(event: FormEvent<HTMLFormElement>) {
