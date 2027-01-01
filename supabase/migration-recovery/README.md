@@ -27,3 +27,8 @@ Supabase CLI migration list compares migration timestamps, not SQL names or cont
 ## Restoration procedure
 
 If active migration history is later repaired, first review the manifest and compare every candidate file. Restore individual SQL files from the JSON archives to a separate working directory, verify their Git blob SHA-1 against `sqlGitBlobSha1`, and only then prepare a separate reviewed PR for `supabase/migrations/`. Never apply these payloads to the live database as part of this recovery.
+
+
+## Same-name SQL differences
+
+The 61 same-name local candidates were compared directly with their ledger payloads after CRLF and outer-whitespace normalization: 5 are text-identical after normalization, 2 are strict local prefixes (truncated relative to the ledger), 1 has extra local SQL after the ledger payload, and 53 diverge internally. These files are preserved for review; none were overwritten. Of the 44 local files with no same-name ledger migration, 6 match another applied payload by content and 38 have neither a same-name nor an exact-body match.
