@@ -90,7 +90,7 @@ export function Explore() {
           const { data, error } = await (supabase as any).rpc("get_discoverable_profiles", { p_query: searchQuery.length >= 2 ? searchQuery : null, p_limit: 60 });
           if (!active || requestId !== requestRef.current) return;
           if (error) { console.error("Account discovery failed:", error.message); setPeople([]); }
-          else setPeople((data ?? []).filter((person: { handle: string | null }) => typeof person.handle === "string" && person.handle.trim().length > 0));
+          else setPeople((data ?? []).filter((person: { handle: string | null; private_profile?: boolean | null }) => person.private_profile !== true && typeof person.handle === "string" && person.handle.trim().length > 0));
         } catch (error) {
           if (!active || requestId !== requestRef.current) return;
           console.error("Account discovery failed:", error); setPeople([]);
