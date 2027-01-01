@@ -41,7 +41,8 @@ function PrivacyPolicyPage() {
         </section>
         <section className="space-y-2">
           <h2 className="text-lg font-semibold text-foreground">3. Identity verification information</h2>
-          <p>The codebase contains a manual identity-verification upload flow designed for government ID images, document type, legal name, date of birth, category and consent. New KYC submissions are currently disabled in the production configuration while privacy and retention safeguards are completed. If this feature is enabled, documents are intended to be stored in a restricted private Cloudflare R2 bucket and reviewed for verification and eligibility purposes.</p>
+          <p>NEXORA's manual identity-verification feature is currently paused for new submissions in production while privacy and retention safeguards are completed. When available, it may process government ID images, document type, legal name, date of birth, verification category and consent for manual identity and age review. Documents are intended to be stored in a restricted private Cloudflare R2 bucket; verification metadata and review records are held in the NEXORA database.</p>
+          <p>The separate <Link to="/privacy" className="text-primary underline">Identity Verification Privacy Notice</Link> describes the specific retention rule: document images are scheduled for deletion 90 days after the final verification decision, while a minimal audit record may be retained where necessary for security, disputes, fraud prevention or legal obligations. New submissions remain unavailable until the production feature is enabled.</p>
           <p>Do not email identity documents or send them in a chat. Use only an in-app verification flow when it is visibly enabled. The separate <Link to="/privacy" className="text-primary underline">identity-verification privacy notice</Link> describes the manual review flow.</p>
         </section>
         <section className="space-y-2">
