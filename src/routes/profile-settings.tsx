@@ -376,7 +376,7 @@ function ProfileSettings() {
 
       <Panel className="space-y-3">
         <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="h-5 w-5" /> Interests</h2>
-        <p className="text-xs text-muted-foreground">Choose topics that describe what you enjoy.</p>
+        <p className="text-xs text-muted-foreground">Choose topics that describe what you enjoy. These interests help personalize Explore recommendations and creator discovery; you can change them anytime.</p>
         <div className="flex flex-wrap gap-2">{interests.map(i=><Chip key={i} active={selectedInterests.includes(i)} onClick={()=>setSelectedInterests(current=>current.includes(i)?current.filter(x=>x!==i):[...current,i])}>{i}</Chip>)}</div>
       </Panel>
 
