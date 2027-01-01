@@ -43,13 +43,13 @@ export async function getCachedBlockedUserIdsForCurrentUser(): Promise<string[]>
   return userId ? getCachedBlockedUserIds(userId) : [];
 }
 
-function updateBlockedCache(userId: string, ids: string[]) {
+function updateBlockedCache(userId: string, ids: string[], action?: "block" | "unblock") {
   const uniqueIds = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))].sort();
   blockedUserCache.set(userId, { ids: uniqueIds, expiresAt: Date.now() + CACHE_TTL_MS });
   persistIds(userId, uniqueIds);
-  if (typeof window !== "undefined") {
+  if (action && typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("nexora:user-blocks-updated", {
-      detail: { blockedUserIds: uniqueIds },
+      detail: { blockedUserIds: uniqueIds, action },
     }));
   }
   return uniqueIds;
@@ -71,7 +71,7 @@ export async function getBlockedUserIds(forceRefresh = false): Promise<string[]>
     if (localIds.length) updateBlockedCache(userId, localIds);
     return localIds;
   }
-  return updateBlockedCache(userId, data.blockedUserIds);
+  return updateBlockedCache(userId, data.blockedUserIds, action);
 }
 
 async function updateBlock(action: "block" | "unblock", targetUserId: string): Promise<string[]> {
