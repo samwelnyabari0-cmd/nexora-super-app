@@ -172,6 +172,33 @@
     "migrationRepairRun": false,
     "recommendation": "Treat broad default ACLs as a separate security-hardening workstream. Inventory affected objects and their RLS/policy contracts before any targeted change.",
     "noApplicationRowsRead": true,
-    "note": "Additional read-only inspection confirmed the live get_public_profile anon EXECUTE grant and the direct_messages UPDATE policy pair. No database changes were made."
+    "note": "Additional read-only inspection confirmed the live get_public_profile anon EXECUTE grant and the direct_messages UPDATE policy pair. No database changes were made. Additional aggregate metadata scan: 199/199 public tables have RLS; 87 have anon write ACLs but 0 have anon write policies. Of 20 anon-executable SECURITY DEFINER functions, 8 are trigger-returning and 12 are ordinary functions requiring per-function review."
+  },
+  "defaultPrivilegeImpact": {
+    "observedAt": "2027-01-02",
+    "publicTables": 199,
+    "rlsEnabledTables": 199,
+    "rlsDisabledTables": 0,
+    "anonEffectivePrivileges": {
+      "selectTables": 96,
+      "insertTables": 87,
+      "updateTables": 87,
+      "deleteTables": 86,
+      "tablesWithAnyWritePrivilege": 87
+    },
+    "anonWritePolicyTables": 0,
+    "anonWritePrivilegeTablesWithoutRls": 0,
+    "interpretation": "Every inspected public table has RLS enabled. 87 tables confer one or more effective anon write privileges at the ACL layer, but none of those tables has an anon INSERT/UPDATE/DELETE/ALL policy. This makes the current grants unnecessarily broad at the privilege layer, but the inspected RLS state prevents anon row writes under ordinary role execution. This is a large-scope least-privilege issue, not evidence of currently working anonymous writes.",
+    "anonExecutableFunctions": {
+      "publicFunctionCount": 257,
+      "anonExecutableFunctions": 31,
+      "anonExecutableSecurityDefiner": 20,
+      "securityDefinerTriggerOnly": 8,
+      "securityDefinerNonTrigger": 12,
+      "nonTriggerWithAuthUidText": 9,
+      "nonTriggerWithoutAuthUidText": 3,
+      "note": "Text matching is only triage. Presence of auth.uid() does not prove a correct authorization guard; absence does not prove unsafe behavior. Trigger-returning functions are not ordinary PostgREST RPCs. Review each callable function body, role ACL, caller contract, and data exposure before changing grants."
+    },
+    "safety": "Read-only catalog and privilege metadata only. No table rows selected and no grants, policies, or defaults changed."
   }
 }
