@@ -28,8 +28,8 @@ function AccountDeletionPage() {
         </p>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">Account and data deletion</h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-          You can request permanent deletion of your NEXORA account and the personal data
-          associated with it without reinstalling or signing in to the app.
+          You can request permanent deletion of your NEXORA account and the personal data associated
+          with it without reinstalling or signing in to the app.
         </p>
       </header>
 
@@ -37,10 +37,10 @@ function AccountDeletionPage() {
         <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
           <h2 className="font-semibold">Before you submit</h2>
           <p className="mt-1 text-muted-foreground">
-            Account deletion is permanent. Your profile, posts and account-owned uploads are
-            intended to be deleted. Data that must be retained for a lawful reason, such as
-            security, fraud prevention, disputes or financial recordkeeping, may be retained only
-            as required and described in the applicable privacy notice.
+            Account deletion is permanent. Your profile, posts and account-owned uploads are intended
+            to be deleted. Data that must be retained for a lawful reason, such as security, fraud
+            prevention, disputes or financial recordkeeping, may be retained only as required and
+            described in the applicable privacy notice.
           </p>
         </div>
 

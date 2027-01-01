@@ -28,7 +28,7 @@ describe("mobile navigation keyboard behavior", () => {
   });
 
   it("gives full-screen creation and editing routes the entire mobile viewport", () => {
-    for (const path of ["/create", "/chrono", "/edits", "/editor", "/new-post"]) {
+    for (const path of ["/create", "/chrono", "/edits", "/editor", "/new-post", "/cutstudio"]) {
       expect(shouldRenderMobileDock(false, false, path), path).toBe(false);
     }
     expect(shouldRenderMobileDock(false, false, "/")).toBe(true);
