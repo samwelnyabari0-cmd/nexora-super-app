@@ -351,18 +351,22 @@ function Profile() {
   async function updateActivityStatus(value: ProfileActivityStatus) {
     const previous = activityStatus;
     setActivityStatus(value);
-    if (!user) return;
+    if (!user) { setActivityStatus(previous); toast.error("Sign in to update activity status."); return; }
     const { error: authError } = await supabase.auth.updateUser({ data: { activity_status: value } });
-    await saveHubSetting("activity_status", value);
-    if (authError) { setActivityStatus(previous); toast.error("Could not update activity status."); }
+    const saved = await saveHubSetting("activity_status", value);
+    if (authError || !saved) {
+      setActivityStatus(previous);
+      toast.error("Could not update activity status. Your previous setting was restored.");
+    }
   }
 
-  async function saveHubSetting(key: string, value: string) {
-    if (!user) return;
+  async function saveHubSetting(key: string, value: string): Promise<boolean> {
+    if (!user) { toast.error("Sign in to update profile settings."); return false; }
     const { data, error: loadError } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
-    if (loadError) { toast.error("Could not load profile settings."); return; }
+    if (loadError) { toast.error("Could not load profile settings."); return false; }
     const { error } = await (supabase as any).from("profiles").upsert({ id: user.id, settings: { ...(data?.settings ?? {}), [key]: value } });
-    if (error) toast.error("Could not save that setting.");
+    if (error) { toast.error("Could not save that setting."); return false; }
+    return true;
   }
 
   const identity = (
@@ -431,10 +435,10 @@ function Profile() {
       </label>
       <div className="flex items-center justify-between gap-3 border-t border-violet-200/[0.12] pt-3"><div><p className="text-xs font-semibold">Private profile</p><p className="text-[10px] text-slate-400">Only approved followers can see private posts.</p></div><Switch checked={privateProfile} disabled={savingPrivacy} onCheckedChange={(checked) => void updatePrivacy(checked)} /></div>
       <label className="block space-y-1.5 border-t border-white/[0.07] pt-3"><span className="text-xs font-semibold">Activity Status</span>
-        <select value={activityStatus} onChange={(event) => { setActivityStatus(event.target.value as ProfileActivityStatus); void saveHubSetting("activity_status", event.target.value); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs"><option>Online</option><option>Away</option><option>DND</option><option>Invisible</option></select>
+        <select value={activityStatus} onChange={(event) => { const next = event.target.value as ProfileActivityStatus; const previous = activityStatus; setActivityStatus(next); void saveHubSetting("activity_status", next).then((saved) => { if (!saved) setActivityStatus(previous); }); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs"><option>Online</option><option>Away</option><option>DND</option><option>Invisible</option></select>
       </label>
       <label className="block space-y-1.5 border-t border-white/[0.07] pt-3"><span className="text-xs font-semibold">Accent Theme</span>
-        <select value={accentTheme} onChange={(event) => { const value = event.target.value as "violet" | "cyan" | "emerald"; setAccentTheme(value); void saveHubSetting("accent_theme", value); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs"><option value="violet">Violet / Pink</option><option value="cyan">Cyan / Blue</option><option value="emerald">Emerald / Cyan</option></select>
+        <select value={accentTheme} onChange={(event) => { const value = event.target.value as "violet" | "cyan" | "emerald"; const previous = accentTheme; setAccentTheme(value); void saveHubSetting("accent_theme", value).then((saved) => { if (!saved) setAccentTheme(previous); }); }} className="h-10 w-full rounded-xl border border-white/10 bg-[#10111e] px-3 text-xs"><option value="violet">Violet / Pink</option><option value="cyan">Cyan / Blue</option><option value="emerald">Emerald / Cyan</option></select>
       </label>
       <div className="grid grid-cols-2 gap-2 border-t border-white/[0.07] pt-3">
         <Button type="button" variant="outline" className="h-10 border-white/15 bg-white/[0.04] text-xs text-white" onClick={() => void exportProfileJson()}><CloudUpload className="h-4 w-4" /> Export JSON</Button>
