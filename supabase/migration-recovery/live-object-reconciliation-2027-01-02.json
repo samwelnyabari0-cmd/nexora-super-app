@@ -416,5 +416,89 @@
       "interpretation": "The selected club, Arena, broadcast, Edits, DM, and merchant-order object names exist in the live catalog. Existence and policy counts do not establish exact SQL-body, grant, trigger, or row-level behavior parity."
     },
     "safety": "Read-only repository file and PostgreSQL catalog/privilege inspection. No application rows read. No production SQL, schema, RLS, grants, data, or migration history changed."
+  },
+  "targetFunctionReview": {
+    "observedAt": "2027-01-02",
+    "arenaGenerateBracket": {
+      "securityDefiner": true,
+      "searchPath": "empty",
+      "anonExecute": false,
+      "authenticatedExecute": true,
+      "verifiedGuards": [
+        "caller must pass private.is_arena_tournament_manager",
+        "tournament row locked",
+        "allowed registration state",
+        "valid entry count bounded by max_entries",
+        "fixtures cannot be generated twice",
+        "supported format/game combinations checked"
+      ],
+      "interpretation": "The current live bracket RPC has explicit organizer and state-transition checks. This is a positive live-object finding, but does not establish that every historical follow-up migration is correctly represented in the local active tree."
+    },
+    "arenaRegisterSolo": {
+      "signature": "arena_register_solo(uuid,text,text)",
+      "securityDefiner": true,
+      "searchPath": "empty",
+      "anonExecute": false,
+      "authenticatedExecute": true,
+      "verifiedGuards": [
+        "auth.uid() required",
+        "tournament must exist and be open",
+        "solo team_size required",
+        "registration deadline enforced",
+        "supported club selection validated for eFootball/FC Mobile",
+        "duplicate club/player registration blocked",
+        "max_entries enforced"
+      ],
+      "interpretation": "The live solo-registration function exists with stronger explicit validation than a table-only registration path. Compare the exact function against all applied Arena payloads before recovery."
+    },
+    "sponsoredPinRiskReview": {
+      "securityDefiner": true,
+      "searchPath": "empty",
+      "anonExecute": false,
+      "authenticatedExecute": false,
+      "verifiedGuards": [
+        "requires current role service_role",
+        "decision limited to cleared/disqualified",
+        "reviewer and reason validated",
+        "locks review row and rejects conflicting repeat decisions",
+        "both cleared and disqualified decisions insert campaign audit history"
+      ],
+      "interpretation": "The live function provides service-role-only review and records both outcomes in the campaign audit log. The historical/local divergence should be resolved against this final body, not by replaying either candidate blindly."
+    },
+    "dmRequestFunctions": {
+      "functions": [
+        "start_dm_conversation(uuid,text)",
+        "respond_to_dm_request(uuid,text)"
+      ],
+      "securityDefiner": true,
+      "searchPath": "public, pg_temp",
+      "anonExecute": false,
+      "authenticatedExecute": true,
+      "verifiedGuards": [
+        "both require auth.uid()",
+        "start validates recipient, self-message, intent, block pairs, recipient DM privacy, follow/mutual trust, and hourly request cap",
+        "respond requires conversation participation, recipient-only response, pending status, and allowed action"
+      ],
+      "note": "These SECURITY DEFINER functions use search_path=public,pg_temp rather than an empty search_path. The inspected SQL fully qualifies table references and auth.uid(); retain this as a hardening review item rather than declaring an exploit."
+    },
+    "privateSubgroupTrigger": {
+      "signature": "private.add_subgroup_creator_membership()",
+      "securityDefiner": true,
+      "searchPath": "empty",
+      "anonAclExecute": true,
+      "authenticatedAclExecute": true,
+      "returns": "trigger",
+      "bodyEffect": "Adds the new subgroup creator as a creator-role member using ON CONFLICT DO NOTHING.",
+      "interpretation": "This is a private-schema trigger function, not an ordinary PostgREST RPC. ACL EXECUTE for anon does not by itself make it API-callable; review private-schema exposure and default function ACLs in the separate hardening workstream."
+    },
+    "callPushSecret": {
+      "signature": "get_nexora_call_push_secret()",
+      "securityDefiner": true,
+      "searchPath": "empty",
+      "anonExecute": false,
+      "authenticatedExecute": false,
+      "interpretation": "The secret-returning function is not executable by anon or authenticated; keep it service-role-only."
+    },
+    "safety": "Read-only pg_proc/pg_get_functiondef and privilege metadata. No application rows or secrets were read; no database changes were made."
   }
 }
