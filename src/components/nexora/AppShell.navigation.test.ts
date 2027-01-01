@@ -11,10 +11,10 @@ describe("NEXORA primary navigation", () => {
 
 
 describe("mobile navigation keyboard behavior", () => {
-  it("hides the dock while the keyboard is open and restores it afterward", () => {
-    expect(shouldRenderMobileDock(false, true)).toBe(false);
+  it("keeps the dock visible while the keyboard is open on ordinary app routes", () => {
+    expect(shouldRenderMobileDock(false, true)).toBe(true);
     expect(shouldRenderMobileDock(false, false)).toBe(true);
-    expect(shouldRenderMobileDock(true, false)).toBe(false);
+    expect(shouldRenderMobileDock(true, true)).toBe(false);
   });
 
   it("gives full-screen creation and editing routes the entire mobile viewport", () => {
