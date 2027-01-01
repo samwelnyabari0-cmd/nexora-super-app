@@ -5,6 +5,7 @@ import {
   Images, MessageSquare, Pin, PlaySquare, Radio, UserRound, Users,
 } from "lucide-react";
 import { PlatformSafetyControls } from "@/components/nexora/PlatformSafetyControls";
+import { CreatorMonetizationSettings } from "@/components/nexora/CreatorMonetizationSettings";
 
 const tools = [
   ["Performance dashboard", "Views, watch time, engagement and audience growth", BarChart3],
@@ -71,7 +72,8 @@ export function CreatorStudio() {
 
       <div className="rounded-xl border p-3">
         <p className="font-semibold">Monetization & payouts</p>
-        <p className="mt-1 text-xs text-muted-foreground">Review creator earnings, memberships, gifts, payout methods and verification in the Nexora Wallet.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Set up fan memberships after approval, send gifts, and review creator earnings and payouts.</p>
+        <CreatorMonetizationSettings />
         <Link to="/wallet" className="mt-3 inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-2 text-xs font-semibold text-white">Open Wallet →</Link>
       </div>
     </section>

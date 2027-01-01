@@ -4,6 +4,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { calculateMerchantCheckoutFee } from "@/lib/merchant-checkout-fees";
+import { isCreatorMonetizationKycVerified, normalizeCreatorMembershipOffer } from "@/lib/creator-monetization-offer";
 
 const PAYSTACK_URL = "https://api.paystack.co";
 
@@ -529,17 +530,16 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
             .eq("creator_id", data.creatorId)
             .maybeSingle(),
           admin.from("kyc_verifications")
-            .select("id, age_assurance_status")
+            .select("id,status,age_assurance_status")
             .eq("user_id", data.creatorId)
-            .eq("status", "verified")
-            .eq("age_assurance_status", "verified_18_plus")
+            .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle(),
         ]);
 
       if (applicationError) throw new Error(applicationError.message);
       if (kycError) throw new Error(kycError.message);
-      if (application?.status !== "approved" || !verifiedKyc) {
+      if (application?.status !== "approved" || !isCreatorMonetizationKycVerified(verifiedKyc)) {
         return { error: "This creator is not yet eligible to receive payments." };
       }
 
@@ -558,16 +558,19 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
           .maybeSingle();
 
         if (settingsError) throw new Error(settingsError.message);
-        if (!settings?.is_enabled || Number(settings.monthly_price_usd) < 2) {
-          return { error: "This creator has not enabled a subscription." };
+        const normalizedOffer = settings
+          ? normalizeCreatorMembershipOffer(String(settings.tier_name), Number(settings.monthly_price_usd))
+          : null;
+        if (!settings?.is_enabled || !normalizedOffer) {
+          return { error: "This creator has not enabled an eligible monthly membership." };
         }
 
         const fx = await getAuditedUsdToKesRate();
-        amountUsd = Number(settings.monthly_price_usd);
+        amountUsd = normalizedOffer.monthlyPriceUsd;
         exchangeRate = fx.rate;
         fxSource = fx.source;
         fxTimestamp = fx.timestamp;
-        tierName = String(settings.tier_name);
+        tierName = normalizedOffer.tierName;
         amountKes = Math.round(amountUsd * exchangeRate * 100) / 100;
       } else {
         amountKes = Number(data.tipAmountKes);
@@ -845,5 +848,340 @@ export const verifyBoostPaystackPayment = createServerFn({ method: "POST" })
     } catch (error) {
       console.error("[Paystack] boost verification failed", error);
       return { paid: false, error: error instanceof Error ? error.message : "Could not verify boost payment." };
+    }
+  });
+
+
+export const getCreatorMonetizationSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({}).parse(input))
+  .handler(async ({ context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      const [profileResult, applicationResult, settingsResult, kycResult, membersResult] = await Promise.all([
+        admin.from("profiles").select("account_type").eq("id", context.userId).maybeSingle(),
+        admin.from("creator_monetization_applications")
+          .select("status,submitted_at,review_note")
+          .eq("creator_id", context.userId)
+          .maybeSingle(),
+        admin.from("creator_monetization_settings")
+          .select("tier_name,monthly_price_usd,is_enabled")
+          .eq("creator_id", context.userId)
+          .maybeSingle(),
+        admin.from("kyc_verifications")
+          .select("id,status,age_assurance_status")
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        admin.from("creator_subscriptions")
+          .select("id", { count: "exact", head: true })
+          .eq("creator_id", context.userId)
+          .eq("status", "active")
+          .gt("current_period_end", new Date().toISOString()),
+      ]);
+
+      const firstError = [
+        profileResult.error,
+        applicationResult.error,
+        settingsResult.error,
+        kycResult.error,
+        membersResult.error,
+      ].find(Boolean);
+      if (firstError) throw new Error(firstError.message);
+
+      const settings = settingsResult.data;
+      return {
+        success: true as const,
+        isCreator: profileResult.data?.account_type === "creator",
+        kycVerified: isCreatorMonetizationKycVerified(kycResult.data),
+        applicationStatus: applicationResult.data?.status ?? null,
+        submittedAt: applicationResult.data?.submitted_at ?? null,
+        reviewNote: applicationResult.data?.review_note ?? null,
+        settings: settings ? {
+          tierName: String(settings.tier_name),
+          monthlyPriceUsd: Number(settings.monthly_price_usd),
+          isEnabled: Boolean(settings.is_enabled),
+        } : null,
+        activeMembers: Number(membersResult.count ?? 0),
+      };
+    } catch (error) {
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : "Could not load creator monetization settings.",
+      };
+    }
+  });
+
+export const submitCreatorMonetizationApplication = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({}).parse(input))
+  .handler(async ({ context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      const [{ data: profile, error: profileError }, { data: verifiedKyc, error: kycError }] = await Promise.all([
+        admin.from("profiles").select("account_type").eq("id", context.userId).maybeSingle(),
+        admin.from("kyc_verifications")
+          .select("id,status,age_assurance_status")
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
+      if (profileError) throw new Error(profileError.message);
+      if (kycError) throw new Error(kycError.message);
+      if (profile?.account_type !== "creator") {
+        return { success: false as const, error: "Creator monetization is available to creator accounts." };
+      }
+      if (!isCreatorMonetizationKycVerified(verifiedKyc)) {
+        return { success: false as const, error: "Complete verified KYC and 18+ age assurance before applying." };
+      }
+
+      const { data: existing, error: existingError } = await admin
+        .from("creator_monetization_applications")
+        .select("id,status")
+        .eq("creator_id", context.userId)
+        .maybeSingle();
+      if (existingError) throw new Error(existingError.message);
+
+      if (existing?.status === "pending" || existing?.status === "approved" || existing?.status === "suspended") {
+        return { success: true as const, status: existing.status };
+      }
+
+      if (existing?.status === "rejected") {
+        const { error } = await admin.from("creator_monetization_applications")
+          .update({
+            status: "pending",
+            submitted_at: new Date().toISOString(),
+            reviewed_by: null,
+            reviewed_at: null,
+            review_note: null,
+            age_confirmed_18_plus: false,
+            age_confirmed_by: null,
+            age_confirmed_at: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", existing.id);
+        if (error) throw new Error(error.message);
+        return { success: true as const, status: "pending" };
+      }
+
+      const { error: insertError } = await admin.from("creator_monetization_applications").insert({
+        creator_id: context.userId,
+        status: "pending",
+      });
+      if (insertError) throw new Error(insertError.message);
+      return { success: true as const, status: "pending" };
+    } catch (error) {
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : "Could not submit the creator monetization application.",
+      };
+    }
+  });
+
+export const saveCreatorMonetizationSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    tierName: z.string().max(80),
+    monthlyPriceUsd: z.number(),
+    isEnabled: z.boolean(),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const offer = normalizeCreatorMembershipOffer(data.tierName, data.monthlyPriceUsd);
+    if (!offer) {
+      return {
+        success: false as const,
+        error: "Enter a membership name and a monthly price between $2.99 and $49.99.",
+      };
+    }
+
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      const [{ data: profile, error: profileError }, { data: application, error: applicationError }, { data: verifiedKyc, error: kycError }] =
+        await Promise.all([
+          admin.from("profiles").select("account_type").eq("id", context.userId).maybeSingle(),
+          admin.from("creator_monetization_applications").select("status").eq("creator_id", context.userId).maybeSingle(),
+          admin.from("kyc_verifications")
+            .select("id,status,age_assurance_status")
+            .eq("user_id", context.userId)
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+        ]);
+      if (profileError) throw new Error(profileError.message);
+      if (applicationError) throw new Error(applicationError.message);
+      if (kycError) throw new Error(kycError.message);
+      if (profile?.account_type !== "creator") {
+        return { success: false as const, error: "Creator monetization is available to creator accounts." };
+      }
+      if (application?.status !== "approved") {
+        return { success: false as const, error: "Your creator monetization application must be approved first." };
+      }
+      if (data.isEnabled && (!isCreatorMonetizationKycVerified(verifiedKyc))) {
+        return { success: false as const, error: "Verified KYC and 18+ age assurance are required to enable memberships." };
+      }
+
+      const { data: settings, error: saveError } = await admin
+        .from("creator_monetization_settings")
+        .upsert({
+          creator_id: context.userId,
+          tier_name: offer.tierName,
+          monthly_price_usd: offer.monthlyPriceUsd,
+          is_enabled: data.isEnabled,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "creator_id" })
+        .select("tier_name,monthly_price_usd,is_enabled")
+        .single();
+      if (saveError) throw new Error(saveError.message);
+
+      return {
+        success: true as const,
+        settings: {
+          tierName: String(settings.tier_name),
+          monthlyPriceUsd: Number(settings.monthly_price_usd),
+          isEnabled: Boolean(settings.is_enabled),
+        },
+      };
+    } catch (error) {
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : "Could not save creator monetization settings.",
+      };
+    }
+  });
+
+export const getCreatorMonetizationPublicOffer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({ creatorId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      const [profileResult, applicationResult, kycResult, settingsResult] = await Promise.all([
+        admin.from("profiles").select("account_type").eq("id", data.creatorId).maybeSingle(),
+        admin.from("creator_monetization_applications").select("status").eq("creator_id", data.creatorId).maybeSingle(),
+        admin.from("kyc_verifications")
+          .select("id,status,age_assurance_status")
+          .eq("user_id", data.creatorId)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        admin.from("creator_monetization_settings")
+          .select("tier_name,monthly_price_usd,is_enabled")
+          .eq("creator_id", data.creatorId)
+          .maybeSingle(),
+      ]);
+      const firstError = [
+        profileResult.error,
+        applicationResult.error,
+        kycResult.error,
+        settingsResult.error,
+      ].find(Boolean);
+      if (firstError) throw new Error(firstError.message);
+
+      const settings = settingsResult.data;
+      const enabled = profileResult.data?.account_type === "creator"
+        && applicationResult.data?.status === "approved"
+        && isCreatorMonetizationKycVerified(kycResult.data)
+        && Boolean(settings?.is_enabled)
+        && Number(settings?.monthly_price_usd) >= 2.99
+        && Number(settings?.monthly_price_usd) <= 49.99;
+      return {
+        success: true as const,
+        offer: enabled && settings ? {
+          tierName: String(settings.tier_name),
+          monthlyPriceUsd: Number(settings.monthly_price_usd),
+        } : null,
+      };
+    } catch {
+      return { success: false as const, offer: null };
+    }
+  });
+
+
+export const listCreatorMonetizationApplicationsForAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({}).parse(input))
+  .handler(async ({ context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data, error } = await (supabaseAdmin as any).rpc(
+        "admin_list_creator_monetization_applications",
+        { p_admin_user_id: context.userId },
+      );
+      if (error) throw new Error(error.message);
+      return { success: true as const, applications: data ?? [] };
+    } catch (error) {
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : "Administrator access required.",
+        applications: [],
+      };
+    }
+  });
+
+export const reviewCreatorMonetizationApplicationForAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    applicationId: z.string().uuid(),
+    decision: z.enum(["approved", "rejected", "suspended"]),
+    reviewNote: z.string().max(500).default(""),
+    confirmAge18Plus: z.boolean().default(false),
+  }).superRefine((value, ctx) => {
+    if (value.decision === "approved" && !value.confirmAge18Plus) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Confirm the creator is 18 or older before approval.",
+        path: ["confirmAge18Plus"],
+      });
+    }
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      const { data: application, error: applicationError } = await admin
+        .from("creator_monetization_applications")
+        .select("creator_id")
+        .eq("id", data.applicationId)
+        .maybeSingle();
+      if (applicationError) throw new Error(applicationError.message);
+      if (!application) return { success: false as const, error: "Creator application not found." };
+
+      if (data.decision === "approved") {
+        const { data: verifiedKyc, error: kycError } = await admin
+          .from("kyc_verifications")
+          .select("id,status,age_assurance_status")
+          .eq("user_id", application.creator_id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (kycError) throw new Error(kycError.message);
+        if (!isCreatorMonetizationKycVerified(verifiedKyc)) {
+          return {
+            success: false as const,
+            error: "Verified KYC and 18+ age assurance are required before approval.",
+          };
+        }
+      }
+
+      const { data: result, error } = await admin.rpc("admin_review_creator_monetization_application", {
+        p_admin_user_id: context.userId,
+        p_application_id: data.applicationId,
+        p_decision: data.decision,
+        p_review_note: data.reviewNote,
+        p_age_confirmed_18_plus: data.decision === "approved" && data.confirmAge18Plus,
+      });
+      if (error) throw new Error(error.message);
+      return { success: true as const, result };
+    } catch (error) {
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : "Could not review the creator application.",
+      };
     }
   });

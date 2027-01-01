@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   initCreatorMonetizationPayment,
   verifyCreatorMonetizationPayment,
+  getCreatorMonetizationPublicOffer,
 } from "@/lib/paystack.functions";
 import { useSession } from "@/lib/session";
 import { paymentReturnCleanupPath } from "@/lib/payment-return-url";
@@ -25,9 +26,29 @@ export function CreatorPaymentActions({ creatorId, showActions = true }: { creat
   const { user, ready } = useSession();
   const init = useServerFn(initCreatorMonetizationPayment);
   const verify = useServerFn(verifyCreatorMonetizationPayment);
+  const loadOffer = useServerFn(getCreatorMonetizationPublicOffer);
   const [busy, setBusy] = useState(false);
   const [selectedGift, setSelectedGift] = useState<string>("star");
   const [customAmount, setCustomAmount] = useState("");
+  const [offer, setOffer] = useState<{ tierName: string; monthlyPriceUsd: number } | null>(null);
+  const [offerLoading, setOfferLoading] = useState(true);
+
+
+  useEffect(() => {
+    let active = true;
+    if (!showActions || !user || user.id === creatorId) {
+      setOffer(null);
+      setOfferLoading(false);
+      return () => { active = false; };
+    }
+
+    setOfferLoading(true);
+    loadOffer({ data: { creatorId } })
+      .then((result) => { if (active) setOffer(result.success ? result.offer : null); })
+      .catch(() => { if (active) setOffer(null); })
+      .finally(() => { if (active) setOfferLoading(false); });
+    return () => { active = false; };
+  }, [creatorId, loadOffer, showActions, user?.id]);
 
   const selected = useMemo(
     () => creatorGifts.find((gift) => gift.id === selectedGift) ?? null,
@@ -58,6 +79,7 @@ export function CreatorPaymentActions({ creatorId, showActions = true }: { creat
 
   async function start(kind: "tip" | "subscription") {
     if (!user) return toast.error("Sign in to support this creator.");
+    if (kind === "subscription" && !offer) return toast.error("This creator has not enabled a monthly membership.");
 
     if (kind === "tip" && (!Number.isFinite(amount) || amount < 10 || amount > 1_000_000)) {
       return toast.error("Choose a gift or enter an amount between KES 10 and KES 1,000,000.");
@@ -165,14 +187,16 @@ export function CreatorPaymentActions({ creatorId, showActions = true }: { creat
           {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Gift className="mr-1 h-3.5 w-3.5" />}
           Send {selected ? selected.label : "gift"} · {formatKes(Number.isFinite(amount) ? amount : 0)}
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void start("subscription")}>
-          <Star className="mr-1 h-3.5 w-3.5" /> Subscribe monthly
-        </Button>
+        {offer && <Button type="button" size="sm" variant="outline" disabled={busy || offerLoading} onClick={() => void start("subscription")}>
+          <Star className="mr-1 h-3.5 w-3.5" /> Join for one month · {new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(offer.monthlyPriceUsd)}
+        </Button>}
       </div>
 
+      {offerLoading && <p className="text-[11px] text-muted-foreground">Checking membership availability…</p>}
+      {offer && <p className="text-[11px] text-muted-foreground">{offer.tierName} is billed in KES at checkout. Each payment grants one month; renewals are manual and no automatic charge is made.</p>}
+      {!offerLoading && !offer && <p className="text-[11px] text-muted-foreground">Monthly memberships are not enabled by this creator yet. Gifts are still available.</p>}
       <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-        <CreditCard className="h-3 w-3 shrink-0" />
-        Secure Paystack checkout. Creator subscriptions use the creator's configured monthly price.
+        <CreditCard className="h-3 w-3 shrink-0" /> Secure Paystack checkout.
       </p>
     </section>
   );
