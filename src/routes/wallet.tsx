@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowDownLeft, ArrowUpRight,
-  ChevronDown, CircleDollarSign, CreditCard, Gift, History,
+  ChevronDown, CircleDollarSign, CreditCard, History,
   Plus, Send, ShieldCheck, Smartphone, Sparkles,
   Wallet, X, Zap,
 } from "lucide-react";
