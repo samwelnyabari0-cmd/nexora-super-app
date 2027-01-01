@@ -3996,5 +3996,16 @@
     "sameNameButDifferentTimestamp": 144,
     "sameNameAndSameTimestamp": 51,
     "note": "Supabase CLI migration list compares timestamps, not SQL names or contents. A same-name SQL file with a different timestamp still appears as a version mismatch."
+  },
+  "localNameReconciliation": {
+    "localFilesWithoutSameNameLedgerRow": 44,
+    "localFilesWithoutSameNameOrExactBodyMatch": 38,
+    "localFilesWithSameNameButDifferentSql": 61,
+    "sameNameCandidateAnalysis": {
+      "local_truncated_prefix": 2,
+      "normalized_exact": 5,
+      "diverged": 53,
+      "local_extra_suffix": 1
+    }
   }
 }
