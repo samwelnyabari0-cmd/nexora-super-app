@@ -79,6 +79,7 @@ export function CutStudioArtwork({ variant, gradient, className = "" }: { varian
 function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const backgroundVideoRef = useRef<HTMLVideoElement>(null);
   const [segment, setSegment] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [muted, setMuted] = useState(true);
@@ -151,9 +152,15 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
-    if (playing && inView) void video.play().catch(() => setPlaying(false));
-    else video.pause();
+    const backgroundVideo = backgroundVideoRef.current;
+    if (!template.previewUrl) return;
+    if (playing && inView) {
+      if (backgroundVideo) void backgroundVideo.play().catch(() => {});
+      if (video) void video.play().catch(() => setPlaying(false));
+    } else {
+      video?.pause();
+      backgroundVideo?.pause();
+    }
   }, [playing, inView, template.previewUrl]);
 
   const toggleSound = () => {
@@ -165,7 +172,7 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
     <div className="relative mx-auto inline-block max-h-[32dvh] max-w-full overflow-hidden rounded-2xl border border-white/15 bg-[#050812] shadow-2xl"
       style={{ aspectRatio: ratio, maxHeight: "32dvh", maxWidth: "100%" }}>
       {template.previewUrl ? <>
-        <video src={template.previewUrl} autoPlay muted loop playsInline aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl" />
+        <video ref={backgroundVideoRef} src={template.previewUrl} muted loop playsInline preload="metadata" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl" />
         <video ref={videoRef} src={template.previewUrl} autoPlay muted={muted} loop playsInline
           onLoadedMetadata={event => { const v = event.currentTarget; if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth + " / " + v.videoHeight); }}
           onTimeUpdate={event => { const v = event.currentTarget; if (Number.isFinite(v.duration) && v.duration > 0) setSegment(Math.min(slots - 1, Math.floor((v.currentTime / v.duration) * slots))); }}
