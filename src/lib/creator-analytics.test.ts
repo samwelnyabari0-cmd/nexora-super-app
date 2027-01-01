@@ -51,7 +51,7 @@ describe("creator audience report export", () => {
       daily_followers: [{ date: "2027-01-01", follows: 4, unfollows: 1, net: 3 }],
     });
     const csv = buildCreatorAudienceReportCsv(attribution, "Last 30 days");
-    expect(csv).toContain('"Summary","New follows","","4","Last 30 days"');
+    expect(csv).toContain('"Summary","New follows","",4,"Last 30 days"');
     expect(csv).toContain('"Traffic source","Reels","reels",42,"Last 30 days"');
     expect(csv).toContain('"Daily growth","Net followers","2027-01-01",3,"Last 30 days"');
   });
