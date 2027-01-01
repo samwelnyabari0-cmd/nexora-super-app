@@ -46,3 +46,22 @@ Across the 9 duplicate timestamp groups, 20 local files are involved. Fifteen ha
 ## Original failure diagnostics
 
 The Supabase main branch still reports `MIGRATIONS_FAILED` (last updated 2026-11-11 13:32:39 UTC). The available Postgres log stream begins 2026-12-31 19:22 UTC. A read-only query for the failure hour (2026-11-11 13:00–14:00 UTC) returned no Postgres rows, so the exact failed SQL statement/error is not recoverable from retained logs. Supabase's troubleshooting guidance recommends inspecting Postgres logs for the failing statement and `supabase migration fetch --remote` to retrieve recorded migration files: https://supabase.com/kb/troubleshooting/branch-in-migrations-failed-status. The SQL payloads in this archive were recovered from the migration ledger itself. No `migration repair`, `db push`, or schema change was run.
+
+## Complete canonical applied-ledger snapshot (2027-01-02)
+
+A complete read-only snapshot of all 258 SQL payloads was retrieved directly from `supabase_migrations.schema_migrations` and stored separately from the active migration directory:
+
+- `canonical-applied-ledger-01.json` — 86 applied versions.
+- `canonical-applied-ledger-02.json` — 86 applied versions.
+- `canonical-applied-ledger-03.json` — 86 applied versions.
+- `canonical-applied-ledger-manifest.json` — source, counts, and verification summary.
+
+Verification performed before committing:
+
+- 258 ledger rows retrieved; 258 distinct version identifiers.
+- All 258 SQL byte lengths matched the existing recovery manifest.
+- All 258 Git blob SHA-1 values were independently recomputed from the live SQL and matched the existing manifest.
+- All 118 payloads already stored in `applied-payloads-*.json` matched the live ledger byte-for-byte.
+- No credential-like literal patterns from the limited scan were detected.
+
+The snapshot is a complete exact evidence copy, not a set of ready-to-run migration files. Its JSON wrapper and naming are intentionally outside `supabase/migrations/`. Do not execute it, copy it into the active migration directory, or use it to bypass the unresolved branch failure.
