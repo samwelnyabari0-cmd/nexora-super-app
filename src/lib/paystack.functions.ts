@@ -559,16 +559,19 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
           .maybeSingle();
 
         if (settingsError) throw new Error(settingsError.message);
-        if (!settings?.is_enabled || Number(settings.monthly_price_usd) < 2) {
-          return { error: "This creator has not enabled a subscription." };
+        const normalizedOffer = settings
+          ? normalizeCreatorMembershipOffer(String(settings.tier_name), Number(settings.monthly_price_usd))
+          : null;
+        if (!settings?.is_enabled || !normalizedOffer) {
+          return { error: "This creator has not enabled an eligible monthly membership." };
         }
 
         const fx = await getAuditedUsdToKesRate();
-        amountUsd = Number(settings.monthly_price_usd);
+        amountUsd = normalizedOffer.monthlyPriceUsd;
         exchangeRate = fx.rate;
         fxSource = fx.source;
         fxTimestamp = fx.timestamp;
-        tierName = String(settings.tier_name);
+        tierName = normalizedOffer.tierName;
         amountKes = Math.round(amountUsd * exchangeRate * 100) / 100;
       } else {
         amountKes = Number(data.tipAmountKes);
