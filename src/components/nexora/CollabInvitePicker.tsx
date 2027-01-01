@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Search, UserPlus, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -22,10 +22,12 @@ export function CollabInvitePicker({
   const [results, setResults] = useState<Candidate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const searchRequest = useRef(0);
 
   async function searchAccounts() {
     const term = query.trim().replace(/^@+/, "");
     if (!term) { setResults([]); return; }
+    const requestId = ++searchRequest.current;
     setLoading(true);
     setError("");
     if (term.length < 2) {
@@ -38,9 +40,15 @@ export function CollabInvitePicker({
     // by RLS to the signed-in user's own row, so it cannot power account search.
     const { data, error: searchError } = await (supabase as any)
       .rpc("search_directory", { q: term });
+    if (requestId !== searchRequest.current) return;
     setLoading(false);
-    if (searchError) { setError("Could not search accounts. Please try again."); return; }
-    setResults(((data ?? []) as Candidate[]).filter((candidate) => !excludeIds.includes(candidate.id)));
+    if (searchError) { setResults([]); setError("Could not search accounts. Please try again."); return; }
+    const excluded = new Set([userId, ...excludeIds]);
+    const unique = new Map<string, Candidate>();
+    for (const candidate of (data ?? []) as Candidate[]) {
+      if (candidate.id && !excluded.has(candidate.id)) unique.set(candidate.id, candidate);
+    }
+    setResults([...unique.values()]);
   }
 
   function toggle(id: string) {
