@@ -8,6 +8,7 @@ import {
   clearUnpinnedCommuteMedia,
   formatOfflineBytes,
   getCommutePackUsage,
+  requestPersistentStorage,
   listCommutePack,
   type CommutePackUsage,
   removeCommuteMedia,
@@ -171,7 +172,14 @@ export function OfflinePackManager() {
         type="button"
         variant="outline"
         className="h-auto w-full min-w-0 max-w-full justify-between gap-3 overflow-hidden rounded-2xl px-3 py-3 text-left"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          // Ask from this user gesture so browsers can protect the offline pack
+          // from automatic eviction when persistent storage is supported.
+          void requestPersistentStorage().then(() => {
+            window.dispatchEvent(new Event("nexora:offline-pack-updated"));
+          }).catch(() => undefined);
+        }}
         aria-label={"Open offline pack, " + items.length + " saved items"}
       >
         <span className="flex min-w-0 items-center gap-3">
@@ -201,7 +209,7 @@ export function OfflinePackManager() {
             <div className="max-h-[calc(88svh-76px)] min-w-0 space-y-3 overflow-x-hidden overflow-y-auto p-3 sm:p-4">
               <div className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground">
                 <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
-                NEXORA automatically saves a small number of unwatched videos while you watch on Wi-Fi. Pin important downloads to protect them from the one-tap cleanup. Clear all remains an explicit full removal.
+                NEXORA automatically saves a small number of unwatched videos while you watch on Wi-Fi. When you open this panel, we ask your browser to preserve offline files when supported. Pin important downloads to protect them from one-tap cleanup. Clear all remains an explicit full removal.
               </div>
               {usage?.deviceQuotaBytes ? (
                 <p className="rounded-lg border px-3 py-2 text-[11px] text-muted-foreground">
