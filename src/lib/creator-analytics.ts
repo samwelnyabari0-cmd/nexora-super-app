@@ -141,6 +141,17 @@ export function buildCreatorAudienceReportCsv(attribution: CreatorAttribution, p
     ["Summary", "Replay rate percent", "", attribution.replayRate, periodLabel],
   ];
   for (const source of attribution.trafficSources) rows.push(["Traffic source", formatCreatorTrafficSource(source.source), source.source, source.views, periodLabel]);
+  for (const item of attribution.content) {
+    rows.push(["Content", "Impressions", item.post_id, item.impressions, periodLabel]);
+    rows.push(["Content", "Unique reach", item.post_id, item.unique_reach, periodLabel]);
+    rows.push(["Content", "Attributed views", item.post_id, item.attributed_views, periodLabel]);
+    rows.push(["Content", "Average watch seconds", item.post_id, item.average_watch_seconds, periodLabel]);
+    rows.push(["Content", "Completion rate percent", item.post_id, item.completion_rate, periodLabel]);
+    rows.push(["Content", "Replay rate percent", item.post_id, item.replay_rate, periodLabel]);
+    for (const source of item.traffic_sources) {
+      rows.push(["Content traffic source", formatCreatorTrafficSource(source.source), item.post_id + ":" + source.source, source.views, periodLabel]);
+    }
+  }
   for (const day of attribution.dailyFollowers) {
     rows.push(["Daily growth", "Follows", day.date, day.follows, periodLabel]);
     rows.push(["Daily growth", "Unfollows", day.date, day.unfollows, periodLabel]);
