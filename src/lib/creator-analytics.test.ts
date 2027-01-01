@@ -48,12 +48,16 @@ describe("creator audience report export", () => {
       new_follows: 4, unfollows: 1, net_followers: 3, unique_reach: 80, impressions: 120,
       watch_seconds: 240, watch_viewer_days: 4, completed_viewer_days: 3, replay_viewer_days: 1,
       traffic_sources: [{ source: "reels", views: 42 }],
+      content: [{ post_id: "post-7", impressions: 90, unique_reach: 60, attributed_views: 40, average_watch_seconds: 12.5, completion_rate: 75, replay_rate: 20, traffic_sources: [{ source: "reels", views: 18 }] }],
       daily_followers: [{ date: "2027-01-01", follows: 4, unfollows: 1, net: 3 }],
     });
     const csv = buildCreatorAudienceReportCsv(attribution, "Last 30 days");
     expect(csv).toContain('"Summary","New follows","",4,"Last 30 days"');
     expect(csv).toContain('"Traffic source","Reels","reels",42,"Last 30 days"');
     expect(csv).toContain('"Daily growth","Net followers","2027-01-01",3,"Last 30 days"');
+    expect(csv).toContain('"Content","Unique reach","post-7",60,"Last 30 days"');
+    expect(csv).toContain('"Content","Completion rate percent","post-7",75,"Last 30 days"');
+    expect(csv).toContain('"Content traffic source","Reels","post-7:reels",18,"Last 30 days"');
   });
 
   it("neutralizes spreadsheet formulas in text cells and quotes delimiters", () => {
