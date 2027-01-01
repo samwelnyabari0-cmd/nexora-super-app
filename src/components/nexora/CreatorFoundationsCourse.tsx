@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { loadCreatorLearningProgress, mergeCompletedLessonIds, saveCreatorLearningProgress } from "@/lib/creator-learning-progress";
 import { Award, BookOpen, CheckCircle2, ChevronDown, CirclePlay, Compass, Lightbulb, LockKeyhole, Target } from "lucide-react";
 
 type Module = { id: string; title: string; time: string; objective: string; lesson: string[]; exercise: string; question: string; answers: string[]; correct: number; explanation: string };
@@ -14,6 +16,8 @@ const modules: Module[] = [
 ];
 
 const keyFor = (userId?: string | null) => "nexora_creator_foundations_v1:" + (userId || "guest");
+const PROFILE_PROGRESS_KEY = "creator_foundations_completed";
+const MODULE_IDS = modules.map((module) => module.id);
 
 export function CreatorFoundationsCourse({ userId }: { userId?: string | null }) {
   const [completed, setCompleted] = useState<string[]>([]);
@@ -24,17 +28,46 @@ export function CreatorFoundationsCourse({ userId }: { userId?: string | null })
   const storageKey = keyFor(userId);
 
   useEffect(() => {
+    let active = true;
+    setHydrated(false);
+    let localProgress: string[] = [];
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
-      setCompleted(Array.isArray(saved.completed) ? saved.completed.filter((id: unknown) => typeof id === "string" && modules.some((item) => item.id === id)) : []);
-    } catch { setCompleted([]); }
-    setHydrated(true);
-  }, [storageKey]);
+      localProgress = mergeCompletedLessonIds(saved.completed, [], MODULE_IDS);
+    } catch { localProgress = []; }
+    setCompleted(localProgress);
+    if (!userId) {
+      setHydrated(true);
+      return () => { active = false; };
+    }
+    void loadCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, MODULE_IDS).then((accountProgress) => {
+      if (!active) return;
+      const merged = mergeCompletedLessonIds(localProgress, accountProgress, MODULE_IDS);
+      setCompleted(merged);
+      try { localStorage.setItem(storageKey, JSON.stringify({ completed: merged, updatedAt: new Date().toISOString() })); } catch { /* Account progress remains available. */ }
+      setHydrated(true);
+      if (merged.length !== accountProgress.length) {
+        void saveCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, merged).catch((error) => {
+          console.error("Could not sync Creator Foundations progress:", error);
+          toast.error("Course progress is available here, but account sync failed.");
+        });
+      }
+    }).catch((error) => {
+      if (!active) return;
+      console.error("Could not load Creator Foundations account progress:", error);
+      setHydrated(true);
+    });
+    return () => { active = false; };
+  }, [storageKey, userId]);
 
   const progress = useMemo(() => Math.round(completed.length / modules.length * 100), [completed]);
   function persist(next: string[]) {
     setCompleted(next);
     try { localStorage.setItem(storageKey, JSON.stringify({ completed: next, updatedAt: new Date().toISOString() })); } catch { /* Progress remains available in this session. */ }
+    if (userId) void saveCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, next).catch((error) => {
+      console.error("Could not sync Creator Foundations progress:", error);
+      toast.error("Course progress is saved on this device, but account sync failed.");
+    });
   }
   function check(module: Module) {
     if (answers[module.id] === module.correct) setChecked((current) => current.includes(module.id) ? current : [...current, module.id]);
@@ -61,6 +94,6 @@ export function CreatorFoundationsCourse({ userId }: { userId?: string | null })
         </div>}
       </article>;
     })}</div>
-    <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] p-3 sm:p-4"><p className="text-[9px] leading-4 text-white/40">Progress is saved on this device for this account. This original course does not issue a verified Academy certificate.</p>{completed.length === modules.length && <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-200"><Award className="h-4 w-4" /> Course complete</span>}</div>
+    <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] p-3 sm:p-4"><p className="text-[9px] leading-4 text-white/40">Progress syncs to your account across devices and keeps a local copy. This original course does not issue a verified Academy certificate.</p>{completed.length === modules.length && <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-200"><Award className="h-4 w-4" /> Course complete</span>}</div>
   </section>;
 }
