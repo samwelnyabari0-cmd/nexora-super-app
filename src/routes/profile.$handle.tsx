@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate, type ErrorComponentProps } from "@t
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Ban,
   BadgeCheck,
   Link2,
   Heart,
@@ -33,6 +34,7 @@ import { useSocialGraph } from "@/features/social/useSocialGraph";
 import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-time";
 import { sortProfileGridPosts } from "@/lib/profile-grid-order";
 import { getMediaPlaybackRoute, profileContentTypesForTab } from "@/lib/media-classification";
+import { blockUser, getBlockedUserIds, unblockUser } from "@/lib/user-blocks";
 
 type ProfileRecord = {
   id: string;
@@ -153,6 +155,8 @@ function PublicProfile({
   const [profileTab, setProfileTab] = useState<"grid" | "reels" | "videos" | "collabs" | "store" | "communities">("grid");
   const [bioExpanded, setBioExpanded] = useState(false);
   const [dmAccess, setDmAccess] = useState<"message" | "request" | "sent" | "off">("request");
+  const [profileBlocked, setProfileBlocked] = useState(false);
+  const [blockActionBusy, setBlockActionBusy] = useState(false);
   const [presentation, setPresentation] = useState<Presentation>("media");
   const [socialTab, setSocialTab] = useState<SocialTab | null>(null);
   const [selectedPost, setSelectedPost] = useState<ProfilePost | null>(null);
@@ -196,6 +200,47 @@ function PublicProfile({
   const [connectionsReload, setConnectionsReload] = useState(0);
 
   const owner = Boolean(user && profile && user.id === profile.id);
+
+  useEffect(() => {
+    if (!user?.id || !profile?.id || owner) {
+      setProfileBlocked(false);
+      return;
+    }
+    let active = true;
+    void getBlockedUserIds().then((ids) => {
+      if (active) setProfileBlocked(ids.includes(profile.id));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [user?.id, profile?.id, owner]);
+
+  const toggleProfileBlock = async () => {
+    if (!user?.id || !profile?.id || owner) {
+      toast.error("Sign in to block another account.");
+      return;
+    }
+    const shouldBlock = !profileBlocked;
+    if (shouldBlock && !(await confirm({
+      title: "Block this account?",
+      description: "Their posts will be hidden from your Home, Reels and Videos feeds, and new direct messages will be blocked. Existing messages and downloaded copies may remain.",
+      confirmLabel: "Block account",
+    }))) return;
+    setBlockActionBusy(true);
+    try {
+      if (shouldBlock) {
+        await blockUser(profile.id);
+        toast.success("Account blocked.");
+        await navigate({ to: "/blocked-accounts" });
+      } else {
+        await unblockUser(profile.id);
+        setProfileBlocked(false);
+        toast.success("Account unblocked.");
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update blocked accounts.");
+    } finally {
+      setBlockActionBusy(false);
+    }
+  };
   const privateProfile = Boolean(
     profile?.settings?.privateProfile === true || profile?.settings?.private_profile === true,
   );
@@ -863,10 +908,15 @@ if (loading) {
             >
               Share profile
             </button>
-            <p className="px-3 py-2 text-[10px] text-slate-500">
-              Mute, block and report controls will appear here when account-safety actions are
-              connected.
-            </p>
+            {!owner && <button
+              type="button"
+              disabled={!user || blockActionBusy}
+              onClick={() => void toggleProfileBlock()}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs text-red-300 hover:bg-slate-800 disabled:opacity-50"
+            >
+              <Ban className="h-3.5 w-3.5" />
+              {blockActionBusy ? "Updating…" : profileBlocked ? "Unblock account" : user ? "Block account" : "Sign in to block"}
+            </button>}
           </div>
         </details>
         </div>
