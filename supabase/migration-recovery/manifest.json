@@ -120,7 +120,9 @@
       "sqlGitBlobSha1": "fc6656b25ea68f3d8e4dc3a7540b0edd15535674",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261108095124_nexora_club_realtime_data.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 0
     },
     {
       "version": "20261108113008",
@@ -129,7 +131,9 @@
       "sqlGitBlobSha1": "3e9cff3032a4c617d2b063b985a1f47310c8e34e",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261108113008_add_social_content_persistence.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 1
     },
     {
       "version": "20261108113055",
@@ -138,7 +142,9 @@
       "sqlGitBlobSha1": "cd35308692e0c7007a2219fc0ac95d910af24c75",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261108113055_add_message_threads.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 2
     },
     {
       "version": "20261108113852",
@@ -147,7 +153,9 @@
       "sqlGitBlobSha1": "314c9eb3cd246fc360c21782efe57e51ee511caf",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261108113852_add_post_media_storage.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 3
     },
     {
       "version": "20261108121542",
@@ -156,7 +164,9 @@
       "sqlGitBlobSha1": "4d3846eb1c45815bcbac39ec3b9def2b9b6e4190",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261108121542_add_reports_and_checkins.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 4
     },
     {
       "version": "20261108123553",
@@ -165,7 +175,9 @@
       "sqlGitBlobSha1": "69c2a32d509b901178defeccc0355504996f5653",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261108123553_add_profile_settings.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 5
     },
     {
       "version": "20261108133352",
@@ -174,7 +186,9 @@
       "sqlGitBlobSha1": "a979156c8a68ed074b90498d21b0dcbf25fc198d",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261108133352_add_social_graph_and_recommendations.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 6
     },
     {
       "version": "20261110151417",
@@ -183,7 +197,9 @@
       "sqlGitBlobSha1": "6d350f74727bd29a783c5c3fdd16be3a0379f809",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261110151417_create_kyc_verifications_and_private_storage.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 7
     },
     {
       "version": "20261117104243",
@@ -192,7 +208,9 @@
       "sqlGitBlobSha1": "8f9a6395e49a3c2274596734b59882ac5a576147",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117104243_extend_content_moderation.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 8
     },
     {
       "version": "20261117105354",
@@ -201,7 +219,9 @@
       "sqlGitBlobSha1": "579fae37937bbfbb13c8eb4e412c7e2833018551",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117105354_admin_remove_reported_content.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 9
     },
     {
       "version": "20261117113157",
@@ -210,7 +230,9 @@
       "sqlGitBlobSha1": "301a170cc040753ac1e49fd01f2bdf6da72675a1",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117113157_create_platform_admin_audit_logs.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 10
     },
     {
       "version": "20261117113228",
@@ -219,7 +241,9 @@
       "sqlGitBlobSha1": "7fe3bb37fd820bdf136c2c55b509e84fad63012c",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117113228_restrict_platform_admin_audit_log_privileges.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 11
     },
     {
       "version": "20261117114754",
@@ -228,7 +252,9 @@
       "sqlGitBlobSha1": "00cd14c4bea661745109ba75d2cd748921ece6d6",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117114754_create_support_centre_tables.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 12
     },
     {
       "version": "20261117140355",
@@ -237,7 +263,9 @@
       "sqlGitBlobSha1": "aea5e51150c16bc718cdc5f2abc7c254ce16f92c",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117140355_platform_admin_roles.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 13
     },
     {
       "version": "20261117140358",
@@ -246,7 +274,9 @@
       "sqlGitBlobSha1": "ba3ab350edbab39b2d29070a1ef2677acc80e1d4",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117140358_platform_settings_storage.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 14
     },
     {
       "version": "20261117140429",
@@ -255,7 +285,9 @@
       "sqlGitBlobSha1": "a061de1a2826c85d0213637fa51e1eb0f909250b",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117140429_platform_settings_creator_fee_reader_fix.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 15
     },
     {
       "version": "20261117194757",
@@ -264,7 +296,9 @@
       "sqlGitBlobSha1": "c4ad71c3d39f80ef6590c052e0615df0b82b595e",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117194757_add_start_review_audit_action.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 16
     },
     {
       "version": "20261117202647",
@@ -273,7 +307,9 @@
       "sqlGitBlobSha1": "27138acc4e5b8726ecd9f0fb436f8687a296dff8",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117202647_creator_payout_processing_foundation.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 17
     },
     {
       "version": "20261117202928",
@@ -282,7 +318,9 @@
       "sqlGitBlobSha1": "960cb841a09f829e0af18608c574ad0e1f20fd27",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117202928_support_paystack_and_mpesa_payout_providers.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 18
     },
     {
       "version": "20261117203107",
@@ -291,7 +329,9 @@
       "sqlGitBlobSha1": "0fb9c3b3b6a5156aa442e2892751fe2ae8f9a3b1",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261117203107_add_payment_provider_event_inbox.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 19
     },
     {
       "version": "20261118115123",
@@ -300,7 +340,9 @@
       "sqlGitBlobSha1": "c37d5a6f8593b5d4ff8d5100193b5cc4ecbc5dc3",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118115123_add_admin_wallet_finance_read.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 20
     },
     {
       "version": "20261118115143",
@@ -309,7 +351,9 @@
       "sqlGitBlobSha1": "553ad200d84ce4aa303e205e61f9df321aa5aabe",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118115143_add_my_platform_admin_check.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 21
     },
     {
       "version": "20261118133052",
@@ -318,7 +362,9 @@
       "sqlGitBlobSha1": "7dcd993d2843ab0e26bca60c7107afd626aa0be1",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118133052_creator_payout_requests_minimum_kes_1000.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 22
     },
     {
       "version": "20261118133225",
@@ -327,7 +373,9 @@
       "sqlGitBlobSha1": "4a867d90fe44655f08588676c41221b99532ee70",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118133225_creator_payout_request_cancellation.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 23
     },
     {
       "version": "20261118155103",
@@ -336,7 +384,9 @@
       "sqlGitBlobSha1": "aeb74bfd3c8b72ee2cdfef5b2bdfb428633228fb",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118155103_creator_payout_destination_review_queue.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 24
     },
     {
       "version": "20261118155141",
@@ -345,7 +395,9 @@
       "sqlGitBlobSha1": "00873ca004bcddb1e638b9dcd9333ea869339c6f",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118155141_secure_admin_review_creator_payout_destination.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 25
     },
     {
       "version": "20261118182905",
@@ -354,7 +406,9 @@
       "sqlGitBlobSha1": "0f042264d2af92e03250dc2dfb75cf12818e5adb",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118182905_admin_manual_creator_payout_processing.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 26
     },
     {
       "version": "20261118183455",
@@ -363,7 +417,9 @@
       "sqlGitBlobSha1": "1ad046bd56dc00c901ac6acf62769e2204d20e64",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118183455_require_verified_destination_for_manual_completion.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 27
     },
     {
       "version": "20261118191304",
@@ -372,7 +428,9 @@
       "sqlGitBlobSha1": "f337c7de99ab58f5413320849446c10710301dda",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118191304_secure_post_deletion_ownership.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 28
     },
     {
       "version": "20261118191723",
@@ -381,7 +439,9 @@
       "sqlGitBlobSha1": "17e6689b51587c9693357de7690c77eb79632181",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261118191723_cascade_delete_post_dependents.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 29
     },
     {
       "version": "20261119024251",
@@ -390,7 +450,9 @@
       "sqlGitBlobSha1": "d2749d0c2e0c635a58e4ee8ecd8ea1c486c4a6f5",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261119024251_add_admin_support_ticket_api.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 30
     },
     {
       "version": "20261119034852",
@@ -401,7 +463,9 @@
       "sameNameCandidates": [
         "20261119034852_academy_educator_discovery_directory.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261119034852_academy_educator_discovery_directory.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 31
     },
     {
       "version": "20261119034955",
@@ -412,7 +476,9 @@
       "sameNameCandidates": [
         "20261119034955_secure_academy_educator_search.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261119034955_secure_academy_educator_search.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 32
     },
     {
       "version": "20261119035828",
@@ -423,7 +489,9 @@
       "sameNameCandidates": [
         "20261119035828_academy_educator_showcase_data.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261119035828_academy_educator_showcase_data.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 33
     },
     {
       "version": "20261119040732",
@@ -434,7 +502,9 @@
       "sameNameCandidates": [
         "20261119040732_academy_saved_learning_items.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261119040732_academy_saved_learning_items.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 34
     },
     {
       "version": "20261119041641",
@@ -557,7 +627,9 @@
       "sameNameCandidates": [
         "20261119212938_academy_ratings_quick_notes.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261119212938_academy_ratings_quick_notes.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 35
     },
     {
       "version": "20261119213012",
@@ -568,7 +640,9 @@
       "sameNameCandidates": [
         "20261119213012_academy_course_rating_aggregate_projection.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261119213012_academy_course_rating_aggregate_projection.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 36
     },
     {
       "version": "20261119213526",
@@ -747,7 +821,9 @@
       "sameNameCandidates": [
         "20261122150000_clubs_shared_directory_memberships_rsvps.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122153012_clubs_shared_directory_memberships_rsvps.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 37
     },
     {
       "version": "20261122153656",
@@ -756,7 +832,9 @@
       "sqlGitBlobSha1": "b75eb5251299c2b5145f53c66d25dcf7873348db",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122153656_clubs_member_leave_and_rsvp_suspension_guard.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 38
     },
     {
       "version": "20261122153846",
@@ -765,7 +843,9 @@
       "sqlGitBlobSha1": "2ba8ed930afeb31cb7fba3ade968ad46ec3e93b7",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122153846_clubs_enable_realtime_publication.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 39
     },
     {
       "version": "20261122154037",
@@ -774,7 +854,9 @@
       "sqlGitBlobSha1": "4efb655b843a2b04a84da284449fabcbe42f435d",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122154037_clubs_channel_announcements_and_unread.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 40
     },
     {
       "version": "20261122154125",
@@ -783,7 +865,9 @@
       "sqlGitBlobSha1": "e642ed288d5533ad668b6d63b349e2ac4d4711a3",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122154125_clubs_restrict_suspension_policies_and_message_pin_rpc.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 41
     },
     {
       "version": "20261122154646",
@@ -792,7 +876,9 @@
       "sqlGitBlobSha1": "73a2ac603ac5399e1bb146507e00207a72471974",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122154646_clubs_enforce_directory_foreign_keys.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 42
     },
     {
       "version": "20261122194946",
@@ -803,7 +889,9 @@
       "sameNameCandidates": [
         "20261122194946_user_created_clubs_and_football_match_center.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122194946_user_created_clubs_and_football_match_center.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 43
     },
     {
       "version": "20261122211718",
@@ -812,7 +900,9 @@
       "sqlGitBlobSha1": "a88aafdbb37b31334f6438d1d9cd712068401d5b",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122211718_private_live_location_sharing.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 44
     },
     {
       "version": "20261122212025",
@@ -821,7 +911,9 @@
       "sqlGitBlobSha1": "463f6658eaf44a4c0f60c3249970c0b30b8ef4d6",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122212025_fix_live_location_request_policy.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 45
     },
     {
       "version": "20261122212102",
@@ -830,7 +922,9 @@
       "sqlGitBlobSha1": "9b58b7698ffebe9b30f3f8bd3dd56e05661915d3",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122212102_tighten_live_location_approval_policy.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 46
     },
     {
       "version": "20261122221622",
@@ -841,7 +935,9 @@
       "sameNameCandidates": [
         "20261123000100_daily_post_view_insights.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261122221622_daily_post_view_insights.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 47
     },
     {
       "version": "20261122222323",
@@ -878,7 +974,9 @@
       "sqlGitBlobSha1": "a60546009a9468be199d8c5d4fb447697dc00531",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123090516_instagram_style_media_views_privacy_and_saves.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 48
     },
     {
       "version": "20261123090702",
@@ -887,7 +985,9 @@
       "sqlGitBlobSha1": "4c7a49fc2bff724eb58190e68113fb8711e4e0cc",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123090702_enforce_private_profile_visibility_for_legacy_posts.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 49
     },
     {
       "version": "20261123090845",
@@ -898,7 +998,9 @@
       "sameNameCandidates": [
         "20261123000700_private_profile_follow_requests.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123090845_private_profile_follow_requests.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 50
     },
     {
       "version": "20261123091024",
@@ -907,7 +1009,9 @@
       "sqlGitBlobSha1": "455aad527a12ae7349f272c7f9b9d768855dc61a",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123091024_allow_requester_cancel_follow_request.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 51
     },
     {
       "version": "20261123091113",
@@ -916,7 +1020,9 @@
       "sqlGitBlobSha1": "74fe59e3a65b56d23f7be612f624ab939584d6ec",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123091113_allow_follow_request_notification_kind.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 52
     },
     {
       "version": "20261123091153",
@@ -925,7 +1031,9 @@
       "sqlGitBlobSha1": "e54026568bff3698712e37562ea339b9bf19ecd0",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123091153_restrict_media_comments_to_visible_content.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 53
     },
     {
       "version": "20261123124053",
@@ -936,7 +1044,9 @@
       "sameNameCandidates": [
         "20261123120000_offline_message_idempotency.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123124053_offline_message_idempotency.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 54
     },
     {
       "version": "20261123145833",
@@ -989,7 +1099,9 @@
       "sameNameCandidates": [
         "20261123170000_add_nexora_not_interested_feedback.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123153827_add_nexora_not_interested_feedback.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 55
     },
     {
       "version": "20261123154109",
@@ -1056,7 +1168,9 @@
       "sameNameCandidates": [
         "20261123193000_allow_direct_view_of_public_profiles_not_in_discovery.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261123195429_allow_direct_view_of_public_profiles_not_in_discovery.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 56
     },
     {
       "version": "20261123205822",
@@ -1081,7 +1195,9 @@
       "sameNameCandidates": [
         "20261124092815_add_public_profile_lookup_by_id.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261124092815_add_public_profile_lookup_by_id.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 57
     },
     {
       "version": "20261124180208",
@@ -1092,7 +1208,9 @@
       "sameNameCandidates": [
         "20261124190000_fix_direct_message_delete_body_constraint.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261124180208_fix_direct_message_delete_body_constraint.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
+      "archiveIndex": 58
     },
     {
       "version": "20261124182647",
@@ -1131,7 +1249,9 @@
       "sameNameCandidates": [
         "20261124213542_arena_football_standings_cache.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261124213542_arena_football_standings_cache.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 0
     },
     {
       "version": "20261125084035",
@@ -1170,7 +1290,9 @@
       "sameNameCandidates": [
         "20261125103553_nexora_arena_community_tournaments.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125103553_nexora_arena_community_tournaments.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 1
     },
     {
       "version": "20261125103618",
@@ -1181,7 +1303,9 @@
       "sameNameCandidates": [
         "20261125103618_fix_arena_bracket_advancement.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125103618_fix_arena_bracket_advancement.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 2
     },
     {
       "version": "20261125103643",
@@ -1192,7 +1316,9 @@
       "sameNameCandidates": [
         "20261125103643_arena_private_match_evidence_storage.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125103643_arena_private_match_evidence_storage.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 3
     },
     {
       "version": "20261125103907",
@@ -1203,7 +1329,9 @@
       "sameNameCandidates": [
         "20261125103907_secure_arena_solo_registration.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125103907_secure_arena_solo_registration.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 4
     },
     {
       "version": "20261125103933",
@@ -1214,7 +1342,9 @@
       "sameNameCandidates": [
         "20261125103933_arena_pubg_points_and_bracket_sessions.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125103933_arena_pubg_points_and_bracket_sessions.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 5
     },
     {
       "version": "20261125104106",
@@ -1225,7 +1355,9 @@
       "sameNameCandidates": [
         "20261125104106_harden_arena_tournament_permissions.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125104106_harden_arena_tournament_permissions.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 6
     },
     {
       "version": "20261125104547",
@@ -1334,7 +1466,9 @@
       "sameNameCandidates": [
         "20261125190000_add_news_thumbnail_url.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125174902_add_news_thumbnail_url.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 7
     },
     {
       "version": "20261125180734",
@@ -1345,7 +1479,9 @@
       "sameNameCandidates": [
         "20261125210000_cache_news_thumbnail_lookups.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261125180734_cache_news_thumbnail_lookups.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 8
     },
     {
       "version": "20261126092119",
@@ -1370,7 +1506,9 @@
       "sameNameCandidates": [
         "20261126130000_secure_peer_calls_contacts.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261127054036_secure_peer_calls_contacts.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 9
     },
     {
       "version": "20261127054142",
@@ -1379,7 +1517,9 @@
       "sqlGitBlobSha1": "267586edf47fbb7e8521fed4cb5c0e3950fe7007",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261127054142_remove_duplicate_profile_invite_index.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 10
     },
     {
       "version": "20261127075520",
@@ -1388,7 +1528,9 @@
       "sqlGitBlobSha1": "e59db4dd20126801d2b610f18e5fff6811794be6",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261127075520_nexora_call_push_delivery.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 11
     },
     {
       "version": "20261127075901",
@@ -1399,7 +1541,9 @@
       "sameNameCandidates": [
         "20261127101000_nexora_call_push_dispatch.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261127075901_nexora_call_push_dispatch.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 12
     },
     {
       "version": "20261127075955",
@@ -1410,7 +1554,9 @@
       "sameNameCandidates": [
         "20261127102000_nexora_call_push_secret_rpc.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261127075955_nexora_call_push_secret_rpc.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 13
     },
     {
       "version": "20261127080042",
@@ -1421,7 +1567,9 @@
       "sameNameCandidates": [
         "20261127103000_nexora_expire_stale_call_rings.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261127080042_nexora_expire_stale_call_rings.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 14
     },
     {
       "version": "20261127113833",
@@ -1432,7 +1580,9 @@
       "sameNameCandidates": [
         "20261127120000_nexora_reliable_call_lifecycle.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261127113833_nexora_reliable_call_lifecycle.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 15
     },
     {
       "version": "20261128165221",
@@ -1443,7 +1593,9 @@
       "sameNameCandidates": [
         "20261128000100_create_licensed_entertainment_catalog.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261128165221_create_licensed_entertainment_catalog.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 16
     },
     {
       "version": "20261128174922",
@@ -1468,7 +1620,9 @@
       "sameNameCandidates": [
         "20261128193234_create_hub_state_cloud_sync.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261128193234_create_hub_state_cloud_sync.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 17
     },
     {
       "version": "20261129011015",
@@ -1479,7 +1633,9 @@
       "sameNameCandidates": [
         "20261129011015_help_support_attachments_diagnostics.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261129011015_help_support_attachments_diagnostics.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 18
     },
     {
       "version": "20261129011050",
@@ -1490,7 +1646,9 @@
       "sameNameCandidates": [
         "20261129011050_help_support_admin_attachment_read.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261129011050_help_support_admin_attachment_read.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 19
     },
     {
       "version": "20261129032512",
@@ -1499,7 +1657,9 @@
       "sqlGitBlobSha1": "d1a9819dd89e4491142a725a300b6248b836bbe2",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261129032512_create_paid_boost_campaign_engine.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 20
     },
     {
       "version": "20261129032727",
@@ -1508,7 +1668,9 @@
       "sqlGitBlobSha1": "b9e8aa84dd44c53991324c0f680ff300597a90ce",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261129032727_add_sponsored_reel_delivery_and_paystack_escrow.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 21
     },
     {
       "version": "20261129033056",
@@ -1517,7 +1679,9 @@
       "sqlGitBlobSha1": "0e676710161739977885e45267e1e126603e385c",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261129033056_add_boost_campaign_action_and_stats.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 22
     },
     {
       "version": "20261129033233",
@@ -1526,7 +1690,9 @@
       "sqlGitBlobSha1": "0dcf36222fc227dde1aa7ecdf798b88385a8b185",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261129033233_harden_boost_escrow_and_campaign_expiry.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 23
     },
     {
       "version": "20261201175716",
@@ -1901,7 +2067,9 @@
       "sameNameCandidates": [
         "20261201193954_audit_cleared_sponsored_pin_reviews.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261201193954_audit_cleared_sponsored_pin_reviews.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 24
     },
     {
       "version": "20261202074458",
@@ -1912,7 +2080,9 @@
       "sameNameCandidates": [
         "20261202120000_account_health_verification.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261202074458_account_health_verification.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 25
     },
     {
       "version": "20261202084612",
@@ -1991,7 +2161,9 @@
       "sqlGitBlobSha1": "191ceefa1a81093341057cc94d4b398964367cde",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261202131316_re_evaluate_existing_accounts_good_standing_v2.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 26
     },
     {
       "version": "20261202140242",
@@ -2058,7 +2230,9 @@
       "sameNameCandidates": [
         "20261205200000_account_health_automatic_decision_precedence.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261205170829_account_health_automatic_decision_precedence.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 27
     },
     {
       "version": "20261205183748",
@@ -2111,7 +2285,9 @@
       "sameNameCandidates": [
         "20261206190704_creator_finance_owner_read_only_policies.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261206190704_creator_finance_owner_read_only_policies.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 28
     },
     {
       "version": "20261208050822",
@@ -2262,7 +2438,9 @@
       "sameNameCandidates": [
         "20261210125636_squad_member_profile_directory_rpc.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261210125636_squad_member_profile_directory_rpc.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 29
     },
     {
       "version": "20261210131323",
@@ -2287,7 +2465,9 @@
       "sameNameCandidates": [
         "20261210142000_squad_creator_delete_guard.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261210131433_squad_creator_delete_guard.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 30
     },
     {
       "version": "20261210144205",
@@ -2298,7 +2478,9 @@
       "sameNameCandidates": [
         "20261210155900_squad_cover_and_subgroups.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261210144205_squad_cover_and_subgroups.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 31
     },
     {
       "version": "20261210144249",
@@ -2307,7 +2489,9 @@
       "sqlGitBlobSha1": "0bdeb1658df0f07c8dcec260b8929efd52f862a5",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261210144249_squad_cover_directory_and_subgroup_creator.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 32
     },
     {
       "version": "20261210144658",
@@ -2346,7 +2530,9 @@
       "sameNameCandidates": [
         "20261210190000_enforce_daily_media_upload_limits.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261210161240_enforce_daily_media_upload_limits.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 33
     },
     {
       "version": "20261210161722",
@@ -2455,7 +2641,9 @@
       "sameNameCandidates": [
         "20261210200000_home_feed_creator_diversity.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261210195148_home_feed_creator_diversity.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 34
     },
     {
       "version": "20261210200816",
@@ -2494,7 +2682,9 @@
       "sameNameCandidates": [
         "20261211000200_dedupe_daily_post_views_and_toggle_reposts.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261211114743_dedupe_daily_post_views_and_toggle_reposts.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 35
     },
     {
       "version": "20261211125850",
@@ -2655,7 +2845,9 @@
       "sqlGitBlobSha1": "4d3954ef130e4c1743d7cc5d42b688c3df6b53be",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261216124101_20261216140000_complete_reserved_supabase_uploads.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 36
     },
     {
       "version": "20261216140550",
@@ -2726,7 +2918,9 @@
       "sameNameCandidates": [
         "20261216000100_allow_story_media_storage_reservations.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261216152304_allow_story_media_storage_reservations.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 37
     },
     {
       "version": "20261216173713",
@@ -2735,7 +2929,9 @@
       "sqlGitBlobSha1": "72165fb8fa74c274444d922b8f2cb475353ed0c3",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261216173713_enforce_single_channel_and_fix_channel_message_rls.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 38
     },
     {
       "version": "20261216175451",
@@ -2746,7 +2942,9 @@
       "sameNameCandidates": [
         "20261216150000_complete_broadcast_channel_features.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261216175451_complete_broadcast_channel_features.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 39
     },
     {
       "version": "20261218071841",
@@ -2757,7 +2955,9 @@
       "sameNameCandidates": [
         "20261218110000_broadcast_channel_visibility_and_realtime.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261218071841_broadcast_channel_visibility_and_realtime.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 40
     },
     {
       "version": "20261218074807",
@@ -2768,7 +2968,9 @@
       "sameNameCandidates": [
         "20261218140000_broadcast_member_notifications.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261218074807_broadcast_member_notifications.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 41
     },
     {
       "version": "20261218080118",
@@ -2779,7 +2981,9 @@
       "sameNameCandidates": [
         "20261219100000_broadcast_channel_browser_push.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261218080118_broadcast_channel_browser_push.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 42
     },
     {
       "version": "20261218085036",
@@ -2818,7 +3022,9 @@
       "sameNameCandidates": [
         "20261218104820_dm_requests_primary_inbox.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261218104820_dm_requests_primary_inbox.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 43
     },
     {
       "version": "20261218104919",
@@ -2843,7 +3049,9 @@
       "sameNameCandidates": [
         "20261218105219_dm_requests_restrict_rpc_grants.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261218105219_dm_requests_restrict_rpc_grants.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 44
     },
     {
       "version": "20261220120125",
@@ -2854,7 +3062,9 @@
       "sameNameCandidates": [
         "20261220140000_message_conversation_preferences.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261220120125_message_conversation_preferences.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 45
     },
     {
       "version": "20261220141818",
@@ -2893,7 +3103,9 @@
       "sameNameCandidates": [
         "20261221130000_reel_comment_timestamp_anchors.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261221081305_reel_comment_timestamp_anchors.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 46
     },
     {
       "version": "20261221081408",
@@ -2974,7 +3186,9 @@
       "sameNameCandidates": [
         "20261223140500_edits_private_cloud_projects.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261223110525_edits_private_cloud_projects.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 47
     },
     {
       "version": "20261226200143",
@@ -3011,7 +3225,9 @@
       "sqlGitBlobSha1": "7ea90c8539ba4d6163f217aac4d6c09f70a64e8e",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261228023449_create_ai_processing_jobs.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 48
     },
     {
       "version": "20261228023510",
@@ -3020,7 +3236,9 @@
       "sqlGitBlobSha1": "6252d8ade7096015739598d0863c13c28b14401c",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261228023510_expand_ai_processing_job_operations.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 49
     },
     {
       "version": "20261229062508",
@@ -3031,7 +3249,9 @@
       "sameNameCandidates": [
         "20261229062508_allow_reserved_video_poster_uploads.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261229062508_allow_reserved_video_poster_uploads.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 50
     },
     {
       "version": "20261229134611",
@@ -3056,7 +3276,9 @@
       "sameNameCandidates": [
         "20261229192759_allow_call_notification_kind.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261229192759_allow_call_notification_kind.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 51
     },
     {
       "version": "20261230082731",
@@ -3095,7 +3317,9 @@
       "sameNameCandidates": [
         "20261230150000_subscription_expiry_entitlement_enforcement.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261230091531_subscription_expiry_entitlement_enforcement.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 52
     },
     {
       "version": "20261230091545",
@@ -3106,7 +3330,9 @@
       "sameNameCandidates": [
         "20261230160000_subscription_tier_creator_commissions.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261230091545_subscription_tier_creator_commissions.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 53
     },
     {
       "version": "20261230094351",
@@ -3131,7 +3357,9 @@
       "sameNameCandidates": [
         "20261230200000_merchant_product_catalog.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261230110909_merchant_product_catalog.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 54
     },
     {
       "version": "20261230110950",
@@ -3156,7 +3384,9 @@
       "sameNameCandidates": [
         "20261230220000_secure_merchant_orders.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261230112738_secure_merchant_orders.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 55
     },
     {
       "version": "20261230112741",
@@ -3181,7 +3411,9 @@
       "sameNameCandidates": [
         "20261230240000_merchant_order_fulfillment.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261230113856_merchant_order_fulfillment.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 56
     },
     {
       "version": "20261230114948",
@@ -3206,7 +3438,9 @@
       "sameNameCandidates": [
         "20261230260000_store_order_issue_center.sql"
       ],
-      "recoveryPath": "supabase/migration-recovery/applied/20261230130209_store_order_issue_center.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 57
     },
     {
       "version": "20261230130838",
@@ -3243,7 +3477,21 @@
       "sqlGitBlobSha1": "0f9e49e6fd133d8a113c6119c30f1893c92cb013",
       "repositoryMatch": null,
       "sameNameCandidates": [],
-      "recoveryPath": "supabase/migration-recovery/applied/20261230142645_harden_payment_provider_event_inbox.sql"
+      "recoveryPath": null,
+      "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
+      "archiveIndex": 58
+    }
+  ],
+  "recoveryArchiveFiles": [
+    {
+      "path": "supabase/migration-recovery/applied-payloads-01.json",
+      "migrations": 59,
+      "sqlChars": 159556
+    },
+    {
+      "path": "supabase/migration-recovery/applied-payloads-02.json",
+      "migrations": 59,
+      "sqlChars": 254373
     }
   ]
 }
