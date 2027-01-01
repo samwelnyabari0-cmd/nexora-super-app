@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds, isCommuteMediaMimeCompatible, getEvictableCommuteItems, type CommuteMediaItem } from "./offline-storage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatOfflineBytes, getOfflineRetryDelay, MAX_COMMUTE_ITEM_BYTES, MAX_COMMUTE_PACK_BYTES, MAX_COMMUTE_ITEMS, resolveOfflineActionBlobIds, isCommuteMediaMimeCompatible, getEvictableCommuteItems, requestPersistentStorage, type CommuteMediaItem } from "./offline-storage";
 import { isLikelyNetworkFailure } from "./offline-messages";
 
 describe("NEXORA offline helpers", () => {
@@ -50,5 +50,27 @@ describe("NEXORA offline helpers", () => {
   it("recognizes dropped connections as retryable", () => {
     expect(isLikelyNetworkFailure(new Error("Failed to fetch"))).toBe(true);
     expect(isLikelyNetworkFailure(new Error("Permission denied"))).toBe(false);
+  });
+});
+
+
+describe("persistent browser storage", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("requests durable storage when the browser supports it", async () => {
+    const persist = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal("navigator", { storage: { persist } });
+    await expect(requestPersistentStorage()).resolves.toBe(true);
+    expect(persist).toHaveBeenCalledOnce();
+  });
+
+  it("continues safely when durable storage is unsupported", async () => {
+    vi.stubGlobal("navigator", {});
+    await expect(requestPersistentStorage()).resolves.toBe(false);
+  });
+
+  it("treats a browser denial as a non-fatal result", async () => {
+    vi.stubGlobal("navigator", { storage: { persist: vi.fn().mockRejectedValue(new Error("denied")) } });
+    await expect(requestPersistentStorage()).resolves.toBe(false);
   });
 });
