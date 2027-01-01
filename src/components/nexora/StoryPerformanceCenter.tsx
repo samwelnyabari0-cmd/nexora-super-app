@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, Eye, MessageCircle, RefreshCw, Sparkles, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,9 +16,11 @@ export function StoryPerformanceCenter() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const requestSequence = useRef(0);
 
   const load = useCallback(async (refresh = false) => {
-    if (!user?.id) { setStories([]); setLoading(false); return; }
+    const requestId = ++requestSequence.current;
+    if (!user?.id) { setStories([]); setLoading(false); setRefreshing(false); return; }
     if (refresh) setRefreshing(true); else setLoading(true);
     setError("");
     try {
@@ -26,6 +28,7 @@ export function StoryPerformanceCenter() {
       const { data: storyRows, error: storyError } = await (supabase as any).from("stories")
         .select("id,caption,media_type,created_at,expires_at").eq("user_id", user.id)
         .gte("created_at", since).order("created_at", { ascending: false }).limit(50);
+      if (requestId !== requestSequence.current) return;
       if (storyError) throw storyError;
       const own = (storyRows ?? []) as Story[];
       if (!own.length) { setStories([]); return; }
@@ -34,6 +37,7 @@ export function StoryPerformanceCenter() {
         (supabase as any).from("story_views").select("story_id").in("story_id", ids),
         (supabase as any).from("story_interactive_stickers").select("id,story_id,sticker_type,prompt,options").in("story_id", ids).eq("active", true),
       ]);
+      if (requestId !== requestSequence.current) return;
       if (viewError) throw viewError;
       if (stickerError) throw stickerError;
       const stickers = (stickerRows ?? []) as Sticker[];
@@ -41,6 +45,7 @@ export function StoryPerformanceCenter() {
       let responses: Array<{ sticker_id: string; selected_option_index: number | null }> = [];
       if (stickerIds.length) {
         const result = await (supabase as any).from("story_sticker_responses").select("sticker_id,selected_option_index").in("sticker_id", stickerIds);
+        if (requestId !== requestSequence.current) return;
         if (result.error) throw result.error;
         responses = result.data ?? [];
       }
@@ -54,14 +59,21 @@ export function StoryPerformanceCenter() {
         });
         return { ...story, views: viewCounts.get(story.id) ?? 0, stickers: storyStickers };
       });
-      setStories(insights);
+      if (requestId === requestSequence.current) setStories(insights);
     } catch (cause) {
-      console.error("Story analytics load failed:", cause);
-      setError("Story analytics are temporarily unavailable. Your Stories are unaffected.");
-    } finally { setLoading(false); setRefreshing(false); }
+      if (requestId === requestSequence.current) {
+        console.error("Story analytics load failed:", cause);
+        setError("Story analytics are temporarily unavailable. Your Stories are unaffected.");
+      }
+    } finally {
+      if (requestId === requestSequence.current) { setLoading(false); setRefreshing(false); }
+    }
   }, [user?.id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    return () => { requestSequence.current += 1; };
+  }, [load]);
   const totals = useMemo(() => ({
     views: stories.reduce((sum, item) => sum + item.views, 0),
     replies: stories.reduce((sum, item) => sum + item.stickers.reduce((n, sticker) => n + sticker.total, 0), 0),
