@@ -74,6 +74,7 @@ export function useStrictMediaItems(
   const [items, setItems] = useState<StrictMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [blockRefreshKey, setBlockRefreshKey] = useState(0);
 
   useEffect(() => {
     const updateBlockedUsers = (event: Event) => {
@@ -81,6 +82,9 @@ export function useStrictMediaItems(
       if (!Array.isArray(detail?.blockedUserIds)) return;
       const blocked = new Set(detail.blockedUserIds);
       setItems((current) => current.filter((item) => !item.user_id || !blocked.has(item.user_id)));
+      if (detail.action === "block" || detail.action === "unblock") {
+        setBlockRefreshKey((current) => current + 1);
+      }
     };
     window.addEventListener("nexora:user-blocks-updated", updateBlockedUsers);
     return () => window.removeEventListener("nexora:user-blocks-updated", updateBlockedUsers);
@@ -280,7 +284,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
       }
     });
     return () => { active = false; };
-  }, [contentType, userId, enabled]);
+  }, [contentType, userId, enabled, blockRefreshKey]);
 
   useEffect(() => {
     if (!enabled) return;

@@ -621,6 +621,8 @@ if (bookmarkError) {
       debounceTimer = setTimeout(() => void refreshFeed(), 350);
     };
 
+    window.addEventListener("nexora:user-blocks-updated", scheduleRefresh);
+
 
     const channel = supabase
       .channel(`home-feed-live-${user.id}`)
@@ -638,6 +640,7 @@ if (bookmarkError) {
     return () => {
       disposed = true;
       if (debounceTimer) clearTimeout(debounceTimer);
+      window.removeEventListener("nexora:user-blocks-updated", scheduleRefresh);
       clearInterval(catchUp);
       void supabase.removeChannel(channel);
     };
