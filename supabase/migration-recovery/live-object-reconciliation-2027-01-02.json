@@ -1,0 +1,132 @@
+{
+  "reportType": "read_only_live_object_reconciliation",
+  "observedAt": "2027-01-02",
+  "sourceProjectRef": "pmtoinszybenhdbggctk",
+  "methods": "Read-only catalog queries against pg_proc, pg_class, pg_trigger, pg_policies, pg_default_acl and privilege helper functions. No application rows were selected.",
+  "cases": [
+    {
+      "appliedVersion": "20261119034852",
+      "migrationName": "academy_educator_discovery_directory",
+      "ledgerPayloadDifference": "Local SQL is a truncated prefix of the applied payload and omits the search_academy_educators function definition.",
+      "liveState": {
+        "originalPublicViewExists": false,
+        "publicSearchFunctionExists": true,
+        "publicSearchFunctionSecurity": "SECURITY INVOKER",
+        "publicSearchFunctionDefinition": "Thin wrapper calling private.search_academy_educators_core(p_query,p_skill,p_limit,p_offset).",
+        "publicSearchFunctionExecute": {
+          "anon": false,
+          "authenticated": true
+        },
+        "privateCoreExists": true,
+        "privateCoreSecurity": "SECURITY DEFINER",
+        "privateCoreExecute": {
+          "anon": false,
+          "authenticated": true
+        },
+        "privateCoreAuthGuard": "Raises SQLSTATE 42501 when auth.uid() is null.",
+        "privateCoreFilters": "creator/business accounts only; profile_category='education'; discoverable=true; private_profile=false; bounded limit and offset."
+      },
+      "interpretation": "The applied ledger payload is historical evidence, not the current desired definition. Later security work replaced the public view/function body with a private authenticated core. Replaying the old migration payload could restore an obsolete public-view design or overwrite the newer wrapper.",
+      "nextAction": "Locate and reconcile the later migration(s) that introduced the private core and wrapper before creating any canonical candidate."
+    },
+    {
+      "appliedVersion": "20261128165221",
+      "migrationName": "create_licensed_entertainment_catalog",
+      "localCandidate": "supabase/migrations/20261128000100_create_licensed_entertainment_catalog.sql",
+      "localSuffixDifference": "Local file appends GRANT SELECT, INSERT, UPDATE, DELETE on entertainment_watch_progress to authenticated; the applied ledger payload ends after the owner-scoped DELETE policy.",
+      "liveState": {
+        "licensedEntertainment": {
+          "exists": true,
+          "rlsEnabled": true,
+          "anon": {
+            "select": true,
+            "insert": false,
+            "update": false,
+            "delete": false
+          },
+          "authenticated": {
+            "select": true,
+            "insert": false,
+            "update": false,
+            "delete": false
+          }
+        },
+        "entertainmentWatchProgress": {
+          "exists": true,
+          "rlsEnabled": true,
+          "anon": {
+            "select": true,
+            "insert": true,
+            "update": true,
+            "delete": true
+          },
+          "authenticated": {
+            "select": true,
+            "insert": true,
+            "update": true,
+            "delete": true
+          }
+        },
+        "watchProgressPolicies": [
+          "SELECT authenticated rows where auth.uid() = user_id",
+          "INSERT authenticated rows where auth.uid() = user_id",
+          "UPDATE authenticated rows where auth.uid() = user_id, both USING and WITH CHECK",
+          "DELETE authenticated rows where auth.uid() = user_id"
+        ]
+      },
+      "interpretation": "The extra authenticated grant is redundant under the currently observed default privileges. The effective anon table privileges are also broad, but RLS has no anon policy for this table, so row access is still denied by policy. This is a default-privilege hardening issue, not evidence that the suffix should be replayed.",
+      "nextAction": "Audit the global/schema default ACL scope and all affected public tables before proposing a narrowly scoped grant reduction. Do not revoke broadly as part of migration-history repair."
+    },
+    {
+      "appliedVersion": "20261128193234",
+      "migrationName": "create_hub_state_cloud_sync",
+      "liveState": {
+        "tableExists": true,
+        "triggerFunctionExists": true,
+        "triggerExists": true,
+        "authenticatedPrivileges": {
+          "select": true,
+          "insert": true,
+          "update": true
+        }
+      },
+      "interpretation": "The principal table, trigger function, trigger, and expected authenticated privileges are present in the live schema."
+    }
+  ],
+  "defaultPrivileges": {
+    "ownersObserved": [
+      "postgres",
+      "supabase_admin"
+    ],
+    "schema": "public",
+    "tableDefaultPrivilegesForAnonAndAuthenticated": [
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+      "TRUNCATE",
+      "REFERENCES",
+      "TRIGGER",
+      "MAINTAIN"
+    ],
+    "functionDefaultPrivilegeForAnonAndAuthenticated": [
+      "EXECUTE"
+    ],
+    "sequenceDefaultPrivilegesForAnonAndAuthenticated": [
+      "SELECT",
+      "UPDATE",
+      "USAGE"
+    ],
+    "caveat": "These are default ACLs for future objects created by the listed owner roles in public; actual object ACLs can be changed or revoked individually. This does not prove every existing object retains every listed privilege."
+  },
+  "safety": {
+    "databaseChangesMade": false,
+    "applicationRowsRead": false,
+    "rlsPoliciesChanged": false,
+    "grantsChanged": false,
+    "migrationHistoryChanged": false,
+    "dbPushRun": false,
+    "migrationRepairRun": false,
+    "recommendation": "Treat broad default ACLs as a separate security-hardening workstream. Inventory affected objects and their RLS/policy contracts before any targeted change."
+  }
+}
