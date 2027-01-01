@@ -4,7 +4,7 @@ import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { calculateMerchantCheckoutFee } from "@/lib/merchant-checkout-fees";
-import { normalizeCreatorMembershipOffer } from "@/lib/creator-monetization-offer";
+import { isCreatorMonetizationKycVerified, normalizeCreatorMembershipOffer } from "@/lib/creator-monetization-offer";
 
 const PAYSTACK_URL = "https://api.paystack.co";
 
@@ -539,7 +539,7 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
 
       if (applicationError) throw new Error(applicationError.message);
       if (kycError) throw new Error(kycError.message);
-      if (application?.status !== "approved" || verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus") {
+      if (application?.status !== "approved" || !isCreatorMonetizationKycVerified(verifiedKyc)) {
         return { error: "This creator is not yet eligible to receive payments." };
       }
 
@@ -895,7 +895,7 @@ export const getCreatorMonetizationSettings = createServerFn({ method: "POST" })
       return {
         success: true as const,
         isCreator: profileResult.data?.account_type === "creator",
-        kycVerified: kycResult.data?.status === "verified" && kycResult.data?.age_assurance_status === "verified_18_plus",
+        kycVerified: isCreatorMonetizationKycVerified(kycResult.data),
         applicationStatus: applicationResult.data?.status ?? null,
         submittedAt: applicationResult.data?.submitted_at ?? null,
         reviewNote: applicationResult.data?.review_note ?? null,
@@ -935,7 +935,7 @@ export const submitCreatorMonetizationApplication = createServerFn({ method: "PO
       if (profile?.account_type !== "creator") {
         return { success: false as const, error: "Creator monetization is available to creator accounts." };
       }
-      if (verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus") {
+      if (!isCreatorMonetizationKycVerified(verifiedKyc)) {
         return { success: false as const, error: "Complete verified KYC and 18+ age assurance before applying." };
       }
 
@@ -1021,7 +1021,7 @@ export const saveCreatorMonetizationSettings = createServerFn({ method: "POST" }
       if (application?.status !== "approved") {
         return { success: false as const, error: "Your creator monetization application must be approved first." };
       }
-      if (data.isEnabled && (verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus")) {
+      if (data.isEnabled && (!isCreatorMonetizationKycVerified(verifiedKyc))) {
         return { success: false as const, error: "Verified KYC and 18+ age assurance are required to enable memberships." };
       }
 
@@ -1086,7 +1086,7 @@ export const getCreatorMonetizationPublicOffer = createServerFn({ method: "POST"
       const settings = settingsResult.data;
       const enabled = profileResult.data?.account_type === "creator"
         && applicationResult.data?.status === "approved"
-        && kycResult.data?.status === "verified" && kycResult.data?.age_assurance_status === "verified_18_plus"
+        && isCreatorMonetizationKycVerified(kycResult.data)
         && Boolean(settings?.is_enabled)
         && Number(settings?.monthly_price_usd) >= 2.99
         && Number(settings?.monthly_price_usd) <= 49.99;
@@ -1161,7 +1161,7 @@ export const reviewCreatorMonetizationApplicationForAdmin = createServerFn({ met
           .limit(1)
           .maybeSingle();
         if (kycError) throw new Error(kycError.message);
-        if (verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus") {
+        if (!isCreatorMonetizationKycVerified(verifiedKyc)) {
           return {
             success: false as const,
             error: "Verified KYC and 18+ age assurance are required before approval.",
