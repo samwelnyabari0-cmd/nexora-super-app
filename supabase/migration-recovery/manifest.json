@@ -3995,7 +3995,11 @@
     "localVersionPrefixesMissingFromDatabaseLedger": 188,
     "sameNameButDifferentTimestamp": 144,
     "sameNameAndSameTimestamp": 51,
-    "note": "Supabase CLI migration list compares timestamps, not SQL names or contents. A same-name SQL file with a different timestamp still appears as a version mismatch."
+    "note": "Supabase CLI migration list compares timestamps, not SQL names or contents. A same-name SQL file with a different timestamp still appears as a version mismatch. All 44 local files without a same-name ledger row have timestamps at or before the latest applied database version; they are not safely classifiable as newly pending migrations.",
+    "maxDatabaseVersion": "20261230142645",
+    "maxLocalVersion": "20261230280000",
+    "localFilesWithoutSameNameLedgerRowOlderOrEqualToMaxDatabaseVersion": 44,
+    "localFilesWithoutSameNameLedgerRowNewerThanMaxDatabaseVersion": 0
   },
   "localNameReconciliation": {
     "localFilesWithoutSameNameLedgerRow": 44,
