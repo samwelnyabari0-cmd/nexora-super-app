@@ -4083,5 +4083,15 @@
     "localFiles": 239,
     "uniqueVersionPrefixes": 228,
     "duplicateVersionPrefixCount": 9
+  },
+  "remoteVersionStats": {
+    "rows": 258,
+    "distinctVersions": 258,
+    "duplicateVersionRows": 0,
+    "earliestVersion": "20261108095124",
+    "latestVersion": "20261230142645",
+    "statementsPerMigration": {
+      "oneStatement": 258
+    }
   }
 }
