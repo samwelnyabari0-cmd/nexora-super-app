@@ -39,14 +39,15 @@ export async function loadCreatorLearningProgress(
   userId: string,
   settingKey: string,
   validIds: readonly string[],
-): Promise<string[]> {
+): Promise<string[] | null> {
   const { data, error } = await (supabase as any)
     .from("profiles")
     .select("settings")
     .eq("id", userId)
     .maybeSingle();
   if (error) throw error;
-  return normalizeCompletedLessonIds(data?.settings?.[settingKey], validIds);
+  const stored = data?.settings?.[settingKey];
+  return stored === undefined ? null : normalizeCompletedLessonIds(stored, validIds);
 }
 
 export function saveCreatorLearningProgress(
