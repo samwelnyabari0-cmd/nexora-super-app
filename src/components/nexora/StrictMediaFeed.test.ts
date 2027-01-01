@@ -23,7 +23,7 @@ describe("ranked media feed candidate bounds", () => {
   });
 
   it("keeps the requested content type in ranked order and caps rendered items", () => {
-    const rows = Array.from({ length: 80 }, (_, index) => ({
+    const rows = Array.from({ length: 120 }, (_, index) => ({
       id: String(index),
       content_type: index % 2 === 0 ? "reel" as const : "video" as const,
     }));
