@@ -29,7 +29,7 @@ export function getRecommendationReasons(
 
   const createdAt = post.createdAt ? Date.parse(post.createdAt) : Number.NaN;
   const ageMs = now - createdAt;
-  if (Number.isFinite(createdAt) && ageMs >= 0 && ageMs <= 72 * 60 * 60 * 1000) {
+  if (Number.isFinite(createdAt) && ageMs >= 0 && ageMs <= 96 * 60 * 60 * 1000) {
     reasons.push("Recently published");
   }
 
