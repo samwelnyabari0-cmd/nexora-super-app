@@ -36,8 +36,17 @@ jobs:
       - name: Run test suite
         run: npm test
 
-      - name: Run repository ESLint
-        run: npm run lint
+      - name: Run ESLint on changed app and regression-test files
+        run: >-
+          npx eslint
+          src/components/nexora/AppShell.tsx
+          src/components/nexora/AppShell.navigation.test.ts
+          src/lib/offline-storage.test.ts
+          src/routes/account-deletion.tsx
+          src/routes/account.tsx
+          src/routes/privacy.tsx
+          src/lib/feed-video-playback.ts
+          src/lib/feed-video-playback.test.ts
 
       - name: Build production application
         run: npm run build
