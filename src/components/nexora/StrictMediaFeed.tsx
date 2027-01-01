@@ -53,6 +53,16 @@ export function isVideoAssetUrl(value: string | null | undefined): boolean {
   return Boolean(value && /\.(mp4|m4v|mov|webm|mkv)(?:$|[?#])/i.test(value));
 }
 
+export const STRICT_MEDIA_FEED_CANDIDATE_LIMIT = 120;
+export const STRICT_MEDIA_FEED_ITEM_LIMIT = 48;
+
+export function selectRankedMediaItems<T extends { content_type: StrictFeedType }>(
+  rows: T[] | null | undefined,
+  contentType: StrictFeedType,
+): T[] {
+  return (rows ?? []).filter((row) => row.content_type === contentType).slice(0, STRICT_MEDIA_FEED_ITEM_LIMIT);
+}
+
 async function resolveStorageUrl(
   value: string | null,
   postId: string,
@@ -160,9 +170,9 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
       // candidate ranking as Home and Explore. Profile grids stay chronological.
       if (!userId) {
         const { data: rankedRows, error: rankingError } = await (supabase as any)
-          .rpc("get_balanced_nexora_feed", { p_limit: 500, p_offset: 0 });
+          .rpc("get_balanced_nexora_feed", { p_limit: STRICT_MEDIA_FEED_CANDIDATE_LIMIT, p_offset: 0 });
         if (!rankingError && Array.isArray(rankedRows)) {
-          data = rankedRows.filter((row: StrictMediaItem) => row.content_type === contentType).slice(0, 48);
+          data = selectRankedMediaItems(rankedRows as StrictMediaItem[], contentType);
         } else {
           const query = (supabase as any)
             .from("user_media_posts")
