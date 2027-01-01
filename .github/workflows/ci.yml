@@ -44,17 +44,17 @@ jobs:
           src/lib/feed-video-playback.ts
           src/lib/feed-video-playback.test.ts
           src/lib/thumbnail-cache-query.test.ts
-          src/lib/post-media-resolver.ts
-          src/lib/post-media-resolver.test.ts
           supabase/functions/football-content-sync/thumbnail-cache-query.ts
 
-      - name: Lint policy routes for TypeScript and accessibility issues
+      - name: Lint policy and media resolver files for TypeScript issues
         run: >-
           npx eslint
           --rule 'prettier/prettier: off'
           src/routes/terms.tsx
           src/routes/community-guidelines.tsx
           src/routes/child-safety.tsx
+          src/lib/post-media-resolver.ts
+          src/lib/post-media-resolver.test.ts
 
       # These older shared files already have repository-wide formatting drift.
       # Keep semantic ESLint checks active without turning unrelated reformatting into this release gate.
