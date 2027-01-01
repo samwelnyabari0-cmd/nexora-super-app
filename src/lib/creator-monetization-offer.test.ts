@@ -9,6 +9,11 @@ describe("normalizeCreatorMembershipOffer", () => {
     });
   });
 
+  it("accepts both supported price boundaries", () => {
+    expect(normalizeCreatorMembershipOffer("Starter", 2.99)?.monthlyPriceUsd).toBe(2.99);
+    expect(normalizeCreatorMembershipOffer("VIP", 49.99)?.monthlyPriceUsd).toBe(49.99);
+  });
+
   it("rejects prices outside the supported membership range", () => {
     expect(normalizeCreatorMembershipOffer("Starter", 2.98)).toBeNull();
     expect(normalizeCreatorMembershipOffer("VIP", 50)).toBeNull();
