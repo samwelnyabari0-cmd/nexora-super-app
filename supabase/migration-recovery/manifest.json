@@ -1504,7 +1504,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 5
+      "archiveIndex": 5,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125103933_arena_pubg_points_and_bracket_sessions.sql",
+        "relation": "diverged",
+        "localChars": 328,
+        "ledgerChars": 4828,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261125104106",
@@ -1517,7 +1525,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 6
+      "archiveIndex": 6,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125104106_harden_arena_tournament_permissions.sql",
+        "relation": "diverged",
+        "localChars": 328,
+        "ledgerChars": 3087,
+        "commonPrefixChars": 3,
+        "firstDifferenceIndex": 3
+      }
     },
     {
       "version": "20261125104547",
@@ -1628,7 +1644,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 7
+      "archiveIndex": 7,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125190000_add_news_thumbnail_url.sql",
+        "relation": "diverged",
+        "localChars": 464,
+        "ledgerChars": 382,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261125180734",
@@ -1641,7 +1665,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 8
+      "archiveIndex": 8,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261125210000_cache_news_thumbnail_lookups.sql",
+        "relation": "diverged",
+        "localChars": 199,
+        "ledgerChars": 100,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261126092119",
@@ -1668,7 +1700,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 9
+      "archiveIndex": 9,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261126130000_secure_peer_calls_contacts.sql",
+        "relation": "diverged",
+        "localChars": 25393,
+        "ledgerChars": 25491,
+        "commonPrefixChars": 933,
+        "firstDifferenceIndex": 933
+      }
     },
     {
       "version": "20261127054142",
@@ -1703,7 +1743,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 12
+      "archiveIndex": 12,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261127101000_nexora_call_push_dispatch.sql",
+        "relation": "diverged",
+        "localChars": 1390,
+        "ledgerChars": 1309,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261127075955",
@@ -1716,7 +1764,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 13
+      "archiveIndex": 13,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261127102000_nexora_call_push_secret_rpc.sql",
+        "relation": "diverged",
+        "localChars": 633,
+        "ledgerChars": 568,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261127080042",
@@ -1729,7 +1785,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 14
+      "archiveIndex": 14,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261127103000_nexora_expire_stale_call_rings.sql",
+        "relation": "diverged",
+        "localChars": 1151,
+        "ledgerChars": 1013,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261127113833",
@@ -1742,7 +1806,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 15
+      "archiveIndex": 15,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261127120000_nexora_reliable_call_lifecycle.sql",
+        "relation": "diverged",
+        "localChars": 12320,
+        "ledgerChars": 12752,
+        "commonPrefixChars": 3,
+        "firstDifferenceIndex": 3
+      }
     },
     {
       "version": "20261128165221",
@@ -1755,7 +1827,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 16
+      "archiveIndex": 16,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261128000100_create_licensed_entertainment_catalog.sql",
+        "relation": "local_extra_suffix",
+        "localChars": 4742,
+        "ledgerChars": 4647,
+        "commonPrefixChars": 4647,
+        "firstDifferenceIndex": 4647
+      }
     },
     {
       "version": "20261128174922",
