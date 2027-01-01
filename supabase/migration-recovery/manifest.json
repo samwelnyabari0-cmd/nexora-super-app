@@ -3493,5 +3493,12 @@
       "migrations": 59,
       "sqlChars": 254373
     }
-  ]
+  ],
+  "archiveIntegrityVerifiedAt": "2027-01-01",
+  "archiveIntegrity": {
+    "recoveredPayloads": 118,
+    "exactSqlTextMatchesAgainstLiveLedger": 118,
+    "gitBlobSha1Matches": 118,
+    "note": "Both JSON archives were read back from GitHub and compared against the live migration ledger; every recovered SQL string matched exactly and its Git blob SHA-1 matched the manifest."
+  }
 }
