@@ -1,0 +1,30 @@
+name: User block Edge Function checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/manage-user-blocks/**"
+      - ".github/workflows/user-blocks-edge-checks.yml"
+  pull_request:
+    paths:
+      - "supabase/functions/manage-user-blocks/**"
+      - ".github/workflows/user-blocks-edge-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: user-blocks-edge-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  type-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+      - name: Type-check block management Edge Function
+        run: deno check supabase/functions/manage-user-blocks/index.ts

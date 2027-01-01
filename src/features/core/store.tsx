@@ -24,6 +24,7 @@ import { syncNexoraOfflineActions } from "@/lib/offline-social-sync";
 import { isRetryableOfflineSyncError } from "@/lib/offline-action-sync";
 import { subscribeToNetworkStatus } from "@/lib/network-status";
 import { useSession } from "@/lib/session";
+import { getBlockedUserIds, getCachedBlockedUserIds } from "@/lib/user-blocks";
 import {
   addCommentToPost,
   getMyRepostedPostIds,
@@ -122,6 +123,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const feedSessionRef = useRef<string | null>(null);
   const feedPositionRef = useRef(0);
   const feedLoadingRef = useRef(false);
+  const blockedUserIdsRef = useRef<Set<string>>(new Set());
   const [liked, setLiked] = useState<Set<string>>(new Set());
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [reposted, setReposted] = useState<Set<string>>(new Set());
@@ -131,6 +133,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [online, setOnlineState] = useState(true);
 
   useEffect(() => subscribeToNetworkStatus(window, setOnlineState), []);
+
+  useEffect(() => {
+    const updateBlockedUsers = (event: Event) => {
+      const detail = (event as CustomEvent<{ blockedUserIds?: string[] }>).detail;
+      if (!Array.isArray(detail?.blockedUserIds)) return;
+      const next = new Set(detail.blockedUserIds);
+      blockedUserIdsRef.current = next;
+      setPosts((current) => current.filter((post) => post.creatorId === "me" || !next.has(post.creatorId)));
+    };
+    window.addEventListener("nexora:user-blocks-updated", updateBlockedUsers);
+    return () => window.removeEventListener("nexora:user-blocks-updated", updateBlockedUsers);
+  }, []);
 
   useEffect(() => {
     const reconcile = (event: Event) => {
@@ -179,9 +193,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 });
 
   useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    void getBlockedUserIds(true).then((ids) => {
+      if (!active) return;
+      const next = new Set(ids);
+      blockedUserIdsRef.current = next;
+      setPosts((current) => current.filter((post) => post.creatorId === "me" || !next.has(post.creatorId)));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
     setConversations([]);
     setPosts([]);
-    if (!user) { setPosts([]); setPostsLoading(false); setHasMorePosts(false); feedSessionRef.current = null; feedPositionRef.current = 0; return; }
+    if (!user) { setPosts([]); setPostsLoading(false); setHasMorePosts(false); feedSessionRef.current = null; feedPositionRef.current = 0; blockedUserIdsRef.current = new Set(); return; }
+    blockedUserIdsRef.current = new Set(getCachedBlockedUserIds(user.id));
     feedSessionRef.current = null;
     feedPositionRef.current = 0;
     setHasMorePosts(true);
@@ -191,7 +218,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const cachedHomeFeed = await getOfflineSnapshot<Post[]>(`home-feed:${user.id}`).catch(() => null);
         if (cachedHomeFeed?.length) {
-          setPosts(cachedHomeFeed);
+          setPosts(cachedHomeFeed.filter((post) => post.creatorId === "me" || !blockedUserIdsRef.current.has(post.creatorId)));
           setPostsLoading(false);
           hasCachedHomeFeed = true;
         }
@@ -244,7 +271,8 @@ if (ownProfile) {
       // Publish lightweight post cards as soon as the feed query returns.
       // Profile, reaction and signed-media hydration must not make a real feed
       // appear empty while secondary requests are still completing.
-      const basicPosts = (savedPosts ?? []).map((row: any) => ({
+      const visibleSavedPosts = (savedPosts ?? []).filter((row: any) => !blockedUserIdsRef.current.has(row.user_id));
+      const basicPosts = visibleSavedPosts.map((row: any) => ({
         id: row.id,
         mediaPostId: row.id,
         mediaStorageProvider: row.media_storage_provider ?? "supabase",
@@ -297,7 +325,7 @@ if (ownProfile) {
         (supabase as any)
           .from("user_media_post_comments")
           .select("id, post_id, user_id, text, created_at")
-          .in("post_id", (savedPosts ?? []).map((post: any) => post.id))
+          .in("post_id", visibleSavedPosts.map((post: any) => post.id))
           .order("created_at", { ascending: true })
           .limit(1000),
       ]);
@@ -308,7 +336,7 @@ if (ownProfile) {
         ),
       );
             setReposted(new Set(myRepostedPostIds ?? []));
-      const postAuthorIds = [...new Set((savedPosts ?? []).map((post: any) => post.user_id).filter(Boolean))];
+      const postAuthorIds = [...new Set(visibleSavedPosts.map((post: any) => post.user_id).filter(Boolean))];
       const { data: postAuthorProfiles, error: postAuthorError } = await (supabase as any)
         .rpc("get_post_author_profiles", { target_user_ids: postAuthorIds });
       if (postAuthorError) console.error("Could not load post authors:", postAuthorError.message);
@@ -341,7 +369,7 @@ if (bookmarkError) {
   setSaved(new Set((myBookmarks ?? []).map((item: any) => item.post_id)));
 }
       const { mediaPaths: initialMediaPaths, thumbnailPaths: initialThumbnailPaths } =
-        collectFeedStorageSigningPaths(savedPosts ?? []);
+        collectFeedStorageSigningPaths(visibleSavedPosts);
       const [initialMediaSigned, initialThumbnailSigned] = await Promise.all([
         initialMediaPaths.length
           ? supabase.storage.from("post-media").createSignedUrls(initialMediaPaths, 3600)
@@ -493,7 +521,8 @@ if (bookmarkError) {
           p_limit: 40,
         });
         if (error) throw error;
-        const feedRows = rows ?? [];
+        const allFeedRows = rows ?? [];
+        const feedRows = allFeedRows.filter((row: any) => !blockedUserIdsRef.current.has(row.user_id));
         const authorIds = [...new Set(feedRows.map((row: any) => row.user_id).filter(Boolean))];
         const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(feedRows);
         const [profilesResult, mediaSigned, thumbnailSigned] = await Promise.all([
@@ -563,7 +592,7 @@ if (bookmarkError) {
           } as unknown as Post;
         }));
         if (!disposed && feedSessionRef.current === sessionId) {
-          const refreshedCursor = readFeedSessionCursor(feedRows, 0);
+          const refreshedCursor = readFeedSessionCursor(allFeedRows, 0);
           feedPositionRef.current = Math.max(feedPositionRef.current, refreshedCursor.position);
           setHasMorePosts(refreshedCursor.hasMore);
           setPosts((current) => {
@@ -572,7 +601,8 @@ if (bookmarkError) {
               ...post,
               comments: current.find((old) => old.id === post.id)?.comments ?? [],
             }));
-            return [...refreshed, ...current.filter((post) => !freshIds.has(post.id))];
+            const visibleRefreshed = refreshed.filter((post) => post.creatorId === "me" || !blockedUserIdsRef.current.has(post.creatorId));
+            return [...visibleRefreshed, ...current.filter((post) => !freshIds.has(post.id))].filter((post) => post.creatorId === "me" || !blockedUserIdsRef.current.has(post.creatorId));
           });
         }
       } catch (error) {
@@ -635,23 +665,29 @@ if (bookmarkError) {
         return;
       }
       const nextFeedCursor = readFeedSessionCursor(page, afterPosition);
-      const authorIds = [...new Set(page.map((row: any) => row.user_id).filter(Boolean))];
-      const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(page);
+      const visiblePage = page.filter((row: any) => !blockedUserIdsRef.current.has(row.user_id));
+      if (!visiblePage.length) {
+        feedPositionRef.current = nextFeedCursor.position;
+        setHasMorePosts(nextFeedCursor.hasMore);
+        return;
+      }
+      const authorIds = [...new Set(visiblePage.map((row: any) => row.user_id).filter(Boolean))];
+      const { mediaPaths, thumbnailPaths } = collectFeedStorageSigningPaths(visiblePage);
       const [{ data: profiles }, { data: likedRows }, { data: repostRows }, { data: bookmarks }, mediaSigned, thumbnailSigned] = await Promise.all([
         (supabase as any).rpc("get_post_author_profiles", { target_user_ids: authorIds }),
         (supabase as any).from("user_media_post_likes").select("post_id")
-          .eq("user_id", user.id).in("post_id", page.map((row: any) => row.id)),
+          .eq("user_id", user.id).in("post_id", visiblePage.map((row: any) => row.id)),
         (supabase as any).from("user_media_post_reposts").select("post_id")
-          .eq("user_id", user.id).in("post_id", page.map((row: any) => row.id)),
+          .eq("user_id", user.id).in("post_id", visiblePage.map((row: any) => row.id)),
         (supabase as any).from("user_media_post_bookmarks").select("post_id")
-          .eq("user_id", user.id).in("post_id", page.map((row: any) => row.id)),
+          .eq("user_id", user.id).in("post_id", visiblePage.map((row: any) => row.id)),
         mediaPaths.length ? supabase.storage.from("post-media").createSignedUrls(mediaPaths, 3600) : Promise.resolve({ data: [] }),
         thumbnailPaths.length ? supabase.storage.from("post-media").createSignedUrls(thumbnailPaths, 3600) : Promise.resolve({ data: [] }),
       ]);
       const profileById = new Map<string, ProfileLookup>((profiles ?? []).map((profile: any) => [profile.id, profile as ProfileLookup]));
       const mediaUrlByPath = createSignedStorageUrlMap(mediaSigned.data);
       const thumbnailUrlByPath = createSignedStorageUrlMap(thumbnailSigned.data);
-      const hydrated = await Promise.all(page.map(async (row: any) => {
+      const hydrated = await Promise.all(visiblePage.map(async (row: any) => {
         let image: string | undefined;
         let thumbnailUrl: string | undefined;
         const mediaValue = firstPostMediaValue(row.media_url);
@@ -703,11 +739,11 @@ if (bookmarkError) {
         } as unknown as Post;
       }));
       if (!isFeedSessionCurrent(sessionId, feedSessionRef.current)) return;
-      const pageIds = new Set(page.map((row: any) => row.id));
+      const pageIds = new Set(visiblePage.map((row: any) => row.id));
       setLiked((current) => new Set([...current, ...(likedRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
       setReposted((current) => new Set([...current, ...(repostRows ?? []).map((row: any) => row.post_id).filter((id: string) => pageIds.has(id))]));
       setSaved((current) => new Set([...current, ...(bookmarks ?? []).map((row: any) => row.post_id)]));
-      setPosts((current) => appendUniqueFeedPosts(current, hydrated));
+      setPosts((current) => appendUniqueFeedPosts(current, hydrated.filter((post) => post.creatorId === "me" || !blockedUserIdsRef.current.has(post.creatorId))));
       feedPositionRef.current = nextFeedCursor.position;
       setHasMorePosts(nextFeedCursor.hasMore);
     } catch (error) {

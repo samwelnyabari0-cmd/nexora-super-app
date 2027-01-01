@@ -33,6 +33,7 @@ function PrivacyPolicyPage() {
             <li><strong className="text-foreground">Content and communications:</strong> posts, photos, videos, stories, comments, captions, channel and group content, direct messages, attachments, support requests and related timestamps or delivery information.</li>
             <li><strong className="text-foreground">Device and service information:</strong> IP/network information received by service infrastructure, browser/device details, app diagnostics, security events, service logs and notification preferences.</li>
             <li><strong className="text-foreground">Push notification data:</strong> browser push endpoint and subscription keys when you explicitly enable browser notifications. You can disable push notifications in settings or browser permissions.</li>
+            <li><strong className="text-foreground">Safety preferences:</strong> account IDs you block and creator IDs you mute, so NEXORA can apply your safety choices across supported feeds and messaging.</li>
             <li><strong className="text-foreground">Payments and commerce:</strong> order and subscription records, transaction references, amounts, currencies, payment status, payment channel, fee records, merchant/creator identifiers and payout eligibility information. Payment providers handle checkout credentials through their own checkout systems.</li>
             <li><strong className="text-foreground">Location:</strong> precise device location is accessed only when you choose a location feature and grant browser permission. A one-time location can be sent in a chat; live sharing is designed for 15 minutes or 1 hour and can be stopped by you. Place searches may send the search text or selected search area to map providers.</li>
             <li><strong className="text-foreground">AI feature inputs:</strong> when you choose an AI feature, the text or audio needed for that request is sent to the AI provider. NEXORA records limited job metadata such as operation, input size and status. The server-side transcription job record is not intended to store the raw audio or transcript; you may choose to save generated captions or other output in your own project.</li>
@@ -54,6 +55,7 @@ function PrivacyPolicyPage() {
             <li>Process purchases, subscriptions, merchant orders, creator earnings, refunds, fraud checks and financial records.</li>
             <li>Provide optional AI features, captions, transcription, translation, summaries and editing assistance when you choose to use them.</li>
             <li>Send notifications you enable, respond to support requests, investigate reports and enforce safety policies.</li>
+            <li>Apply block and mute choices, hide blocked accounts from supported feeds and prevent new direct messages between blocked accounts.</li>
             <li>Detect abuse, protect platform integrity, troubleshoot errors, comply with legal obligations and resolve disputes.</li>
           </ul>
         </section>
@@ -99,6 +101,7 @@ function PrivacyPolicyPage() {
             <li>Choose the audience for content where the feature provides audience controls.</li>
             <li>Stop live location sharing and revoke location permission in your device settings.</li>
             <li>Disable browser push notifications in NEXORA settings or browser permissions.</li>
+            <li>Review or change blocked accounts in Settings. Blocking hides their posts from Home, Reels and Videos and prevents new direct messages; it does not remove old messages or copies already downloaded.</li>
             <li>Request access, correction or deletion of personal information by emailing <a className="text-primary underline" href="mailto:nexoratech@gmail.com">nexoratech@gmail.com</a>.</li>
           </ul>
           <p>We may need to verify your identity before responding to a privacy request. Your rights depend on the data-protection laws that apply to you.</p>

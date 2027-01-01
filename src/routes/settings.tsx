@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Bell, Bookmark, Check, ChevronRight, CircleHelp, CreditCard, Eye,
+  ArrowLeft, Ban, Bell, Bookmark, Check, ChevronRight, CircleHelp, CreditCard, Eye,
   FileText, Globe2, LockKeyhole, LogOut, MessageCircle, Search, Settings2,
   ShieldAlert, ShieldCheck, Sparkles, UserRound, Wallet, Wifi, Accessibility,
   Share2, VolumeX, Clock3, type LucideIcon,
@@ -285,6 +285,7 @@ function Settings() {
           const person = mutedProfiles.find((profile) => profile.id === id);
           return <div key={id} className="flex items-center gap-3 border-t border-white/[0.05] px-2 py-3"><Avatar name={person?.display_name ?? person?.handle ?? "NEXORA member"} src={person?.avatar_url} size={34} /><div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{person?.display_name ?? "NEXORA member"}</p><p className="truncate text-xs text-muted-foreground">@{person?.handle ?? "account"}</p></div><Button size="sm" variant="outline" onClick={() => toggleMute(id)}>Unmute</Button></div>;
         })}
+        <SettingLink to="/blocked-accounts" label="Blocked accounts" description="Hide their posts from main feeds and block new direct messages" icon={Ban} tint="bg-red-500/10 text-red-300" />
         {!user && <p className="px-2 py-3 text-xs text-muted-foreground">Sign in to manage privacy and interaction settings.</p>}
       </SettingGroup>}
 

@@ -1,5 +1,6 @@
 import {
   Bookmark,
+  Ban,
   BadgeCheck,
   Heart,
   MessageCircle,
@@ -29,6 +30,7 @@ import { compact, creatorById, type Post } from "@/features/core/data";
 import { useWorkspace } from "@/features/core/workspace";
 import { Button } from "@/components/ui/button";
 import { useNexoraConfirm } from "@/components/nexora/NexoraConfirmProvider";
+import { blockUser, getBlockedUserIds, unblockUser } from "@/lib/user-blocks";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,7 +77,44 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
   const { user } = useSession();
   const socialGraph = useSocialGraph(post.creatorId === "me" ? "" : post.creatorId, { includeCounts: false });
   const [safety, setSafety] = useState(false);
+  const [creatorBlocked, setCreatorBlocked] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
   const confirm = useNexoraConfirm();
+  useEffect(() => {
+    if (!safety || !user?.id || post.creatorId === "me") return;
+    let active = true;
+    void getBlockedUserIds().then((ids) => {
+      if (active) setCreatorBlocked(ids.includes(post.creatorId));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [safety, user?.id, post.creatorId]);
+
+  const toggleCreatorBlock = async () => {
+    if (!user) {
+      toast.error("Sign in to block an account.");
+      return;
+    }
+    const shouldBlock = !creatorBlocked;
+    if (shouldBlock) {
+      const accepted = await confirm({
+        title: "Block this account?",
+        description: "Their posts will be hidden from your Home, Reels and Videos feeds, and new direct messages will be blocked. Existing messages remain visible. You can unblock them in Settings.",
+        confirmLabel: "Block account",
+      });
+      if (!accepted) return;
+    }
+    setBlockBusy(true);
+    try {
+      const ids = shouldBlock ? await blockUser(post.creatorId) : await unblockUser(post.creatorId);
+      setCreatorBlocked(ids.includes(post.creatorId));
+      setSafety(false);
+      toast.success(shouldBlock ? "Account blocked. Their posts are hidden from your main feeds." : "Account unblocked.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update blocked accounts.");
+    } finally {
+      setBlockBusy(false);
+    }
+  };
   const [collabManagerOpen, setCollabManagerOpen] = useState(false);
   const [collabRefreshKey, setCollabRefreshKey] = useState(0);
   const [collabMembershipId, setCollabMembershipId] = useState<string | null>(null);
@@ -720,6 +759,11 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
           <Button variant="outline" onClick={() => { toggleMute(post.creatorId); setSafety(false); }}>
             {muted.includes(post.creatorId) ? "Unmute" : "Mute creator"}
           </Button>
+          <Button variant={creatorBlocked ? "outline" : "destructive"} disabled={blockBusy} onClick={() => void toggleCreatorBlock()}>
+            <Ban className="mr-2 h-4 w-4" />
+            {!user ? "Sign in to block" : creatorBlocked ? "Unblock account" : "Block account"}
+          </Button>
+          <p className="text-xs text-muted-foreground">Blocking hides this account from Home, Reels and Videos and prevents new direct messages. Existing messages and content already downloaded may remain.</p>
           <label className="text-sm">
             Report reason
             <select aria-label="Report reason" value={reason} onChange={(e) => setReason(e.target.value)} className="mt-2 w-full rounded-lg border bg-card p-2">

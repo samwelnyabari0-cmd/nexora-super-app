@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { NexoraMediaThumbnail, preloadNexoraMedia, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";
 import { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
+import { getBlockedUserIds, getCachedBlockedUserIdsForCurrentUser } from "@/lib/user-blocks";
 
 export type StrictFeedType = "post" | "reel" | "video" | "collab";
 export type StrictMediaItem = {
@@ -73,6 +74,17 @@ export function useStrictMediaItems(
   const [items, setItems] = useState<StrictMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const updateBlockedUsers = (event: Event) => {
+      const detail = (event as CustomEvent<{ blockedUserIds?: string[] }>).detail;
+      if (!Array.isArray(detail?.blockedUserIds)) return;
+      const blocked = new Set(detail.blockedUserIds);
+      setItems((current) => current.filter((item) => !item.user_id || !blocked.has(item.user_id)));
+    };
+    window.addEventListener("nexora:user-blocks-updated", updateBlockedUsers);
+    return () => window.removeEventListener("nexora:user-blocks-updated", updateBlockedUsers);
+  }, []);
   const attemptedRefresh = useRef(new Set<string>());
   const pendingMediaUrls = useRef(new Map<string, Promise<string | undefined>>());
 
@@ -117,13 +129,15 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
     const snapshotKey = userId ? `profile-feed:${userId}:${contentType}` : `public-feed:${contentType}`;
     let hasOfflineSnapshot = false;
     void (async () => {
+      const cachedBlockedIds = new Set(await getCachedBlockedUserIdsForCurrentUser().catch(() => []));
+      const blockedIdsPromise = getBlockedUserIds().catch(() => [...cachedBlockedIds]);
       // Hydrate the last successful feed immediately. Profile snapshots are
       // account-scoped so another signed-in user on this device cannot see them.
       try {
         const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
         if (active && cachedRows?.length) {
           hasOfflineSnapshot = true;
-          setItems(cachedRows.map((row) => ({
+          setItems(cachedRows.filter((row) => !row.user_id || !cachedBlockedIds.has(row.user_id)).map((row) => ({
             ...row,
             mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
             thumbnailSrc: row.thumbnailSrc || (!isVideoAssetUrl(row.thumbnail_url) && (row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
@@ -184,11 +198,13 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
         data = [...merged.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, 48);
       }
       if (!active) return;
+      const blockedIds = new Set(await blockedIdsPromise);
+      data = (data ?? []).filter((row: StrictMediaItem) => !row.user_id || !blockedIds.has(row.user_id));
       if (queryError && !hasOfflineSnapshot) {
         try {
           const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
           if (cachedRows?.length) {
-            data = cachedRows;
+            data = cachedRows.filter((row) => !row.user_id || !blockedIds.has(row.user_id));
             queryError = null;
           }
         } catch {
@@ -244,7 +260,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
         try {
           const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
           if (active && cachedRows?.length) {
-            setItems(cachedRows.map((row) => ({
+            setItems(cachedRows.filter((row) => !row.user_id || !cachedBlockedIds.has(row.user_id)).map((row) => ({
               ...row,
               mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
               thumbnailSrc: row.thumbnailSrc || (!isVideoAssetUrl(row.thumbnail_url) && (row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
