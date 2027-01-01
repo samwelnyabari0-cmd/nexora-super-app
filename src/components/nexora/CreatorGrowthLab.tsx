@@ -29,10 +29,10 @@ export function CreatorGrowthLab({ userId }: { userId?: string | null }) {
     setCompleted(localProgress);
     void loadCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, LESSON_IDS).then((accountProgress) => {
       if (!active) return;
-      const merged = mergeCompletedLessonIds(localProgress, accountProgress, LESSON_IDS);
+      const merged = accountProgress ?? mergeCompletedLessonIds(localProgress, [], LESSON_IDS);
       setCompleted(merged);
       try { localStorage.setItem(storageKey, JSON.stringify(merged)); } catch { /* Account progress remains available. */ }
-      if (merged.length !== accountProgress.length) {
+      if (accountProgress === null && merged.length > 0) {
         void saveCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, merged).catch((error) => {
           console.error("Could not sync Creator Growth Lab progress:", error);
         });
