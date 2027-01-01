@@ -1106,3 +1106,88 @@ export const getCreatorMonetizationPublicOffer = createServerFn({ method: "POST"
       return { success: false as const, offer: null };
     }
   });
+
+
+export const listCreatorMonetizationApplicationsForAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({}).parse(input))
+  .handler(async ({ context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data, error } = await (supabaseAdmin as any).rpc(
+        "admin_list_creator_monetization_applications",
+        { p_admin_user_id: context.userId },
+      );
+      if (error) throw new Error(error.message);
+      return { success: true as const, applications: data ?? [] };
+    } catch (error) {
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : "Administrator access required.",
+        applications: [],
+      };
+    }
+  });
+
+export const reviewCreatorMonetizationApplicationForAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input: unknown) => z.object({
+    applicationId: z.string().uuid(),
+    decision: z.enum(["approved", "rejected", "suspended"]),
+    reviewNote: z.string().max(500).default(""),
+    confirmAge18Plus: z.boolean().default(false),
+  }).superRefine((value, ctx) => {
+    if (value.decision === "approved" && !value.confirmAge18Plus) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Confirm the creator is 18 or older before approval.",
+        path: ["confirmAge18Plus"],
+      });
+    }
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const admin = supabaseAdmin as any;
+      const { data: application, error: applicationError } = await admin
+        .from("creator_monetization_applications")
+        .select("creator_id")
+        .eq("id", data.applicationId)
+        .maybeSingle();
+      if (applicationError) throw new Error(applicationError.message);
+      if (!application) return { success: false as const, error: "Creator application not found." };
+
+      if (data.decision === "approved") {
+        const { data: verifiedKyc, error: kycError } = await admin
+          .from("kyc_verifications")
+          .select("id")
+          .eq("user_id", application.creator_id)
+          .eq("status", "verified")
+          .eq("age_assurance_status", "verified_18_plus")
+          .limit(1)
+          .maybeSingle();
+        if (kycError) throw new Error(kycError.message);
+        if (!verifiedKyc) {
+          return {
+            success: false as const,
+            error: "Verified KYC and 18+ age assurance are required before approval.",
+          };
+        }
+      }
+
+      const { data: result, error } = await admin.rpc("admin_review_creator_monetization_application", {
+        p_admin_user_id: context.userId,
+        p_application_id: data.applicationId,
+        p_decision: data.decision,
+        p_review_note: data.reviewNote,
+        p_age_confirmed_18_plus: data.decision === "approved" && data.confirmAge18Plus,
+      });
+      if (error) throw new Error(error.message);
+      return { success: true as const, result };
+    } catch (error) {
+      return {
+        success: false as const,
+        error: error instanceof Error ? error.message : "Could not review the creator application.",
+      };
+    }
+  });
