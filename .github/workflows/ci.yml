@@ -41,7 +41,6 @@ jobs:
           npx eslint
           src/components/nexora/AppShell.navigation.test.ts
           src/lib/offline-storage.test.ts
-          src/routes/account-deletion.tsx
           src/lib/feed-video-playback.ts
           src/lib/feed-video-playback.test.ts
           src/lib/thumbnail-cache-query.test.ts
@@ -59,7 +58,7 @@ jobs:
       # Keep semantic ESLint checks active without turning unrelated reformatting into this release gate.
       - name: Lint legacy shared app-shell and privacy files
         run: |
-          npx eslint --rule 'prettier/prettier: off' src/routes/account.tsx src/routes/privacy.tsx
+          npx eslint --rule 'prettier/prettier: off' src/routes/account.tsx src/routes/privacy.tsx src/routes/account-deletion.tsx
           npx eslint --rule 'prettier/prettier: off' --rule '@typescript-eslint/no-explicit-any: off' src/components/nexora/AppShell.tsx
 
       - name: Build production application
