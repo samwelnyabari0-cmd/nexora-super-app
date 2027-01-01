@@ -200,5 +200,78 @@
       "note": "Text matching is only triage. Presence of auth.uid() does not prove a correct authorization guard; absence does not prove unsafe behavior. Trigger-returning functions are not ordinary PostgREST RPCs. Review each callable function body, role ACL, caller contract, and data exposure before changing grants."
     },
     "safety": "Read-only catalog and privilege metadata only. No table rows selected and no grants, policies, or defaults changed."
+  },
+  "priorityCandidateReview": [
+    {
+      "appliedVersion": "20261206190704",
+      "name": "creator_finance_owner_read_only_policies",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after removing comments and normalizing whitespace. Owner-scoped finance policies and column-level SELECT grants therefore have no substantive diff in this comparison."
+    },
+    {
+      "appliedVersion": "20261230091531",
+      "name": "subscription_expiry_entitlement_enforcement",
+      "classification": "normalized_sql_equal_and_live_function_body_verified",
+      "evidence": "Applied ledger payload and local candidate are equal after comment/whitespace normalization. The live private.daily_media_upload_limit(uuid) function body was separately compared with this applied migration's function body and matched exactly after normalization. It derives paid tiers from active, unexpired subscription rows and returns 3 personal, 7 creator, 15 Pro, and 30 VIP uploads/day."
+    },
+    {
+      "appliedVersion": "20261230091545",
+      "name": "subscription_tier_creator_commissions",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after comments and whitespace are normalized."
+    },
+    {
+      "appliedVersion": "20261230112738",
+      "name": "secure_merchant_orders",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after comments and whitespace are normalized."
+    },
+    {
+      "appliedVersion": "20261124180208",
+      "name": "fix_direct_message_delete_body_constraint",
+      "classification": "normalized_sql_equal",
+      "evidence": "Applied ledger payload and local candidate are equal after comments and whitespace are normalized."
+    },
+    {
+      "appliedVersion": "20261210161240",
+      "name": "enforce_daily_media_upload_limits",
+      "classification": "superseded_by_later_applied_migration",
+      "evidence": "The old applied payload and current local candidate differ, but later applied migration 20261230091531 replaces private.daily_media_upload_limit(uuid). Its function body matches the live function exactly after normalization and preserves the desired 3/7/15/30 caps with subscription-expiry enforcement. Do not restore the old 20/50/100/5 limits."
+    },
+    {
+      "appliedVersion": "20261127054036",
+      "name": "secure_peer_calls_contacts",
+      "classification": "live_equivalent_index_under_different_name",
+      "evidence": "The applied payload creates unique index profiles_invite_code_unique; local candidate omits that statement. Live schema has equivalent unique btree index profiles_invite_code_key on public.profiles(invite_code). The named index is absent, but the uniqueness guarantee is present."
+    },
+    {
+      "appliedVersion": "20261123090845",
+      "name": "private_profile_follow_requests",
+      "classification": "live_contains_local_only_requester_delete_policy",
+      "evidence": "Live follow_requests RLS has requester-only DELETE policy (requester_id = auth.uid()) and participant-only SELECT policy. This matches the local-only addition and is appropriately owner-scoped; its provenance is not in the applied payload."
+    },
+    {
+      "appliedVersion": "20261123195429",
+      "name": "allow_direct_view_of_public_profiles_not_in_discovery",
+      "classification": "live_acl_matches_local_not_applied_payload",
+      "evidence": "See cases entry: live anon EXECUTE matches local candidate but contradicts ledger grant to authenticated only. Requires privacy review."
+    },
+    {
+      "appliedVersion": "20261218105219",
+      "name": "dm_requests_restrict_rpc_grants",
+      "classification": "live_contains_local_only_redundant_permissive_policy",
+      "evidence": "See cases entry: live permissive UPDATE policy is paired with an equivalent restrictive UPDATE policy, so current effective row predicate remains constrained."
+    }
+  ],
+  "summary": {
+    "priorityCandidatesReviewed": 10,
+    "normalizedEqualCandidates": 5,
+    "supersededHistoricalQuotaMigration": "20261210161240 -> 20261230091531",
+    "liveDailyUploadCaps": {
+      "personal": 3,
+      "creator": 7,
+      "pro": 15,
+      "vip": 30
+    }
   }
 }
