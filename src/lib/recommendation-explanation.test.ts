@@ -31,6 +31,18 @@ describe("getRecommendationReasons", () => {
     }, [" music & audio "], false, Date.now())).toEqual(["Matches your interest: music & audio"]);
   });
 
+  it("does not match an interest inside an unrelated word", () => {
+    expect(getRecommendationReasons({
+      caption: "A party photo",
+      tags: [],
+      createdAt: "invalid",
+      likes: 0,
+      comments: [],
+      shares: 0,
+      reposts: 0,
+    }, ["art"], false, Date.now())).toEqual([]);
+  });
+
   it("does not invent a reason when no supported signal is available", () => {
     expect(getRecommendationReasons({
       caption: "A post",
