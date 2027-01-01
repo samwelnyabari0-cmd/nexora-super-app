@@ -112,7 +112,7 @@ function VelocityDemoPreview({ template }: { template: CutStudioTemplate }) {
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return;
-      const beat = 1400;
+      const beat = Math.max(0.5, template.clipSeconds) * 1000;
       const current = Math.floor(now / beat) % slots;
       const phase = (now % beat) / beat;
       if (current !== lastSegment) { lastSegment = current; setSegment(current); }
