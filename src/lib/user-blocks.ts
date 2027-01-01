@@ -32,6 +32,17 @@ function persistIds(userId: string, ids: string[]) {
   }
 }
 
+export function getCachedBlockedUserIds(userId: string): string[] {
+  const cached = blockedUserCache.get(userId);
+  if (cached && cached.expiresAt > Date.now()) return [...cached.ids];
+  return readPersistedIds(userId);
+}
+
+export async function getCachedBlockedUserIdsForCurrentUser(): Promise<string[]> {
+  const userId = await getCurrentUserId();
+  return userId ? getCachedBlockedUserIds(userId) : [];
+}
+
 function updateBlockedCache(userId: string, ids: string[]) {
   const uniqueIds = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))].sort();
   blockedUserCache.set(userId, { ids: uniqueIds, expiresAt: Date.now() + CACHE_TTL_MS });
