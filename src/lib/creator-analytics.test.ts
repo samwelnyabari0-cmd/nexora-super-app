@@ -68,4 +68,18 @@ describe("creator audience report export", () => {
     expect(csv).toContain("\"'=1+1\"");
     expect(csv).toContain('"Range, with comma"');
   });
+
+  it("neutralizes formulas preceded by whitespace and control characters", () => {
+    const attribution = normalizeCreatorAttribution({
+      traffic_sources: [
+        { source: " =1+1", views: 1 },
+        { source: "\t+2+2", views: 1 },
+        { source: "\r\n@SUM(1,2)", views: 1 },
+      ],
+    });
+    const csv = buildCreatorAudienceReportCsv(attribution, "Last 30 days");
+    expect(csv).toContain("\"' =1+1\"");
+    expect(csv).toContain("\"'\t+2+2\"");
+    expect(csv).toContain("\"'\r\n@SUM(1,2)\"");
+  });
 });
