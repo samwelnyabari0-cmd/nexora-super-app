@@ -361,7 +361,7 @@ const commentProfileById = new Map<string, ProfileLookup>(
   .from("user_media_post_bookmarks")
   .select("post_id")
   .eq("user_id", user.id)
-  .in("post_id", (savedPosts ?? []).map((post: any) => post.id));
+  .in("post_id", visibleSavedPosts.map((post: any) => post.id));
 
 if (bookmarkError) {
   console.error("Could not load bookmarks:", bookmarkError.message);
@@ -380,9 +380,9 @@ if (bookmarkError) {
       ]);
       const initialMediaUrlByPath = createSignedStorageUrlMap(initialMediaSigned.data);
       const initialThumbnailUrlByPath = createSignedStorageUrlMap(initialThumbnailSigned.data);
-      if (savedPosts?.length) {
+      if (visibleSavedPosts.length) {
         const hydratedPosts = await Promise.all(
-          savedPosts.map(async (row: any) => {
+          visibleSavedPosts.map(async (row: any) => {
             let image: string | undefined;
             let thumbnailUrl: string | undefined;
             const media = firstPostMediaValue(row.media_url);
