@@ -2,7 +2,7 @@ import { useWorkspace } from "@/features/core/workspace";
 import { Link } from "@tanstack/react-router";
 import {
   BarChart3, CalendarClock, Crown, GraduationCap, Gauge,
-  MessageSquare, Pin, PlaySquare, UserRound, Users,
+  Images, MessageSquare, Pin, PlaySquare, Radio, UserRound, Users,
 } from "lucide-react";
 import { PlatformSafetyControls } from "@/components/nexora/PlatformSafetyControls";
 
@@ -16,7 +16,9 @@ const tools = [
 const relationshipTools = [
   { title: "Audience inbox", description: "Reply to messages and keep conversations moving.", to: "/messages", Icon: MessageSquare },
   { title: "Find collaborators", description: "Discover creators for thoughtful, credited collaborations.", to: "/explore", Icon: Users },
+  { title: "Audience channel", description: "Create a public or private opt-in community and manage its members.", to: "/channels", Icon: Radio },
   { title: "Creator identity", description: "Refresh your public profile, bio and creator links.", to: "/profile-settings", Icon: UserRound },
+  { title: "Story Highlights", description: "Curate archived Stories into profile collections with audience controls.", to: "/highlights", Icon: Images },
   { title: "Creator Academy", description: "Build skills in storytelling, discovery and audience growth.", to: "/learn", Icon: GraduationCap },
 ] as const;
 
