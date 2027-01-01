@@ -12,6 +12,7 @@ import { useApp } from "@/features/core/store";
 import { normalizeEducationSkills } from "@/features/academy/educatorDirectory";
 import { goBackOrFallback } from "@/lib/navigation-history";
 import { NexoraAppearanceSettings } from "@/components/nexora/NexoraAppearanceSettings";
+import { CreatorProfileReadinessCard } from "@/components/nexora/CreatorProfileReadinessCard";
 
 export const Route = createFileRoute("/profile-settings")({
   head: () => ({ meta: [{ title: "Profile settings — NEXORA" }] }),
@@ -237,6 +238,19 @@ function ProfileSettings() {
         <label className="block space-y-1 text-sm font-medium">Handle<input value={handle} onChange={e=>setHandle(e.target.value.replace(/[^a-zA-Z0-9._@]/g,""))} maxLength={30} className="w-full rounded-xl border bg-background px-3 py-2 font-normal" /></label>
         <label className="block space-y-1 text-sm font-medium">Bio<textarea value={bio} onChange={e=>setBio(e.target.value)} maxLength={160} rows={3} className="w-full rounded-xl border bg-background px-3 py-2 font-normal" /></label>
       </Panel>
+
+      {accountType === "creator" && (
+        <CreatorProfileReadinessCard
+          displayName={name}
+          handle={handle}
+          bio={bio}
+          avatarUrl={avatarUrl}
+          category={category}
+          bioLinks={bioLinks}
+          privateProfile={privateProfile}
+          discoverable={discoverable}
+        />
+      )}
 
       <NexoraAppearanceSettings />
 
