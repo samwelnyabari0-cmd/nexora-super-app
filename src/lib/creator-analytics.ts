@@ -159,7 +159,11 @@ export function buildCreatorAudienceReportCsv(attribution: CreatorAttribution, p
   }
   const safeCell = (value: string | number) => {
     if (typeof value === "number") return String(value);
-    const safe = value.length > 0 && ("=+-@".includes(value[0]) || value.charCodeAt(0) === 9 || value.charCodeAt(0) === 13) ? "'" + value : value;
+    // Excel and other spreadsheet tools may evaluate formulas after leading
+    // whitespace/control characters, not only when the first character is
+    // the formula marker. Neutralize those cells before CSV quoting.
+    const formulaLike = /^[\u0000-\u0020\uFEFF]*[=+\-@]/.test(value);
+    const safe = formulaLike ? "'" + value : value;
     return '"' + safe.replace(/"/g, '""') + '"';
   };
   return rows.map((row) => row.map(safeCell).join(",")).join(String.fromCharCode(13, 10));
