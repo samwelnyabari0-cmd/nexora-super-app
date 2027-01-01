@@ -315,7 +315,15 @@ function Settings() {
 
       {visibleGroups.support && <SettingGroup title="Support & session" subtitle="Get help, learn about Nexora and manage your session" icon={CircleHelp} tint="bg-amber-500/15 text-amber-300">
         {hasMatch("help", "support", "assistant", "faq") && <SettingLink to="/help" label="Help Center & Nexora Assistant" description="FAQs, feedback and support" icon={CircleHelp} tint="bg-amber-500/10 text-amber-300" />}
-        {hasMatch("about", "terms", "privacy policy", "version") && <div className="flex items-center gap-3 rounded-xl px-2 py-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-300"><FileText className="h-[18px] w-[18px]" /></span><span className="min-w-0 flex-1"><span className="block text-sm font-medium">About Nexora</span><span className="text-xs text-muted-foreground">Terms, privacy and app information</span></span><span className="text-xs text-muted-foreground">v1.0</span></div>}
+        {hasMatch("about", "terms", "privacy policy", "version", "community guidelines", "child safety", "deletion") && (
+          <div className="space-y-1 py-2">
+            <SettingLink to="/terms" label="Terms of Use" description="Rules for accounts, content, purchases and platform use" icon={FileText} tint="bg-amber-500/10 text-amber-300" />
+            <SettingLink to="/community-guidelines" label="Community Guidelines" description="Content standards, reporting and enforcement" icon={ShieldAlert} tint="bg-amber-500/10 text-amber-300" />
+            <SettingLink to="/child-safety" label="Child Safety Standards" description="Urgent reporting and child-protection rules" icon={ShieldCheck} tint="bg-amber-500/10 text-amber-300" />
+            <SettingLink to="/privacy" label="Identity verification privacy notice" description="How manual identity checks are handled" icon={LockKeyhole} tint="bg-amber-500/10 text-amber-300" />
+            <SettingLink to="/account-deletion" label="Account and data deletion" description="Request deletion without signing in" icon={UserRound} tint="bg-amber-500/10 text-amber-300" />
+          </div>
+        )}
         {user && hasMatch("logout", "sign out", "session") && <Button variant="outline" className="my-2 w-full border-red-500/20 text-red-300 hover:bg-red-500/10" onClick={() => void logOut()}><LogOut className="mr-2 h-4 w-4" /> Log out</Button>}
       </SettingGroup>}
 
