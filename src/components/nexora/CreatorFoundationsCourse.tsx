@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { loadCreatorLearningProgress, mergeCompletedLessonIds, saveCreatorLearningProgress } from "@/lib/creator-learning-progress";
 import { Award, BookOpen, CheckCircle2, ChevronDown, CirclePlay, Compass, Lightbulb, LockKeyhole, Target } from "lucide-react";
 
 type Module = { id: string; title: string; time: string; objective: string; lesson: string[]; exercise: string; question: string; answers: string[]; correct: number; explanation: string };
@@ -14,6 +16,8 @@ const modules: Module[] = [
 ];
 
 const keyFor = (userId?: string | null) => "nexora_creator_foundations_v1:" + (userId || "guest");
+const PROFILE_PROGRESS_KEY = "creator_foundations_completed";
+const MODULE_IDS = modules.map((module) => module.id);
 
 export function CreatorFoundationsCourse({ userId }: { userId?: string | null }) {
   const [completed, setCompleted] = useState<string[]>([]);
@@ -24,17 +28,46 @@ export function CreatorFoundationsCourse({ userId }: { userId?: string | null })
   const storageKey = keyFor(userId);
 
   useEffect(() => {
+    let active = true;
+    setHydrated(false);
+    let localProgress: string[] = [];
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
-      setCompleted(Array.isArray(saved.completed) ? saved.completed.filter((id: unknown) => typeof id === "string" && modules.some((item) => item.id === id)) : []);
-    } catch { setCompleted([]); }
-    setHydrated(true);
-  }, [storageKey]);
+      localProgress = mergeCompletedLessonIds(saved.completed, [], MODULE_IDS);
+    } catch { localProgress = []; }
+    setCompleted(localProgress);
+    if (!userId) {
+      setHydrated(true);
+      return () => { active = false; };
+    }
+    void loadCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, MODULE_IDS).then((accountProgress) => {
+      if (!active) return;
+      const merged = accountProgress ?? mergeCompletedLessonIds(localProgress, [], MODULE_IDS);
+      setCompleted(merged);
+      try { localStorage.setItem(storageKey, JSON.stringify({ completed: merged, updatedAt: new Date().toISOString() })); } catch { /* Account progress remains available. */ }
+      setHydrated(true);
+      if (accountProgress === null && merged.length > 0) {
+        void saveCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, merged).catch((error) => {
+          console.error("Could not sync Creator Foundations progress:", error);
+          toast.error("Course progress is available here, but account sync failed.");
+        });
+      }
+    }).catch((error) => {
+      if (!active) return;
+      console.error("Could not load Creator Foundations account progress:", error);
+      setHydrated(true);
+    });
+    return () => { active = false; };
+  }, [storageKey, userId]);
 
   const progress = useMemo(() => Math.round(completed.length / modules.length * 100), [completed]);
   function persist(next: string[]) {
     setCompleted(next);
     try { localStorage.setItem(storageKey, JSON.stringify({ completed: next, updatedAt: new Date().toISOString() })); } catch { /* Progress remains available in this session. */ }
+    if (userId) void saveCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, next).catch((error) => {
+      console.error("Could not sync Creator Foundations progress:", error);
+      toast.error("Course progress is saved on this device, but account sync failed.");
+    });
   }
   function check(module: Module) {
     if (answers[module.id] === module.correct) setChecked((current) => current.includes(module.id) ? current : [...current, module.id]);
@@ -56,11 +89,11 @@ export function CreatorFoundationsCourse({ userId }: { userId?: string | null })
           <div className="rounded-xl border border-cyan-300/15 bg-cyan-300/[0.045] p-3"><p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-200"><Lightbulb className="h-3.5 w-3.5" /> Practical assignment</p><p className="mt-1 text-xs leading-5 text-white/75">{module.exercise}</p></div>
           <div className="rounded-xl border border-white/[0.08] bg-black/15 p-3"><p className="text-xs font-semibold">{module.question}</p><div className="mt-2 space-y-2">{module.answers.map((answer, i) => <label key={i} className={"flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-xs " + (answers[module.id] === i ? "border-violet-300/40 bg-violet-400/10 text-white" : "border-white/[0.07] text-white/65")}><input type="radio" name={"creator-course-" + module.id} checked={answers[module.id] === i} onChange={() => { setAnswers((current) => ({ ...current, [module.id]: i })); setChecked((current) => current.filter((id) => id !== module.id)); }} className="mt-0.5 accent-violet-400" /><span>{answer}</span></label>)}</div>
             {checked.includes(module.id) && <p role="status" className="mt-2 text-xs leading-5 text-emerald-200">{module.explanation}</p>}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><button type="button" disabled={answers[module.id] === undefined} onClick={() => check(module)} className="rounded-lg border border-violet-300/25 bg-violet-400/10 px-3 py-2 text-[10px] font-semibold text-violet-100 disabled:opacity-40">Check answer</button>{done ? <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-200"><CheckCircle2 className="h-3.5 w-3.5" /> Module completed</span> : <button type="button" disabled={!passed} onClick={() => { persist([...completed, module.id]); const next = modules[index + 1]; if (next) setOpen(next.id); }} className="rounded-lg bg-emerald-500 px-3 py-2 text-[10px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-35">Complete module</button>}</div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2"><button type="button" disabled={answers[module.id] === undefined} onClick={() => check(module)} className="rounded-lg border border-violet-300/25 bg-violet-400/10 px-3 py-2 text-[10px] font-semibold text-violet-100 disabled:opacity-40">Check answer</button>{done ? <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-200"><CheckCircle2 className="h-3.5 w-3.5" /> Module completed</span> : <button type="button" disabled={!passed || !hydrated} onClick={() => { persist([...completed, module.id]); const next = modules[index + 1]; if (next) setOpen(next.id); }} className="rounded-lg bg-emerald-500 px-3 py-2 text-[10px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-35">Complete module</button>}</div>
           </div>
         </div>}
       </article>;
     })}</div>
-    <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] p-3 sm:p-4"><p className="text-[9px] leading-4 text-white/40">Progress is saved on this device for this account. This original course does not issue a verified Academy certificate.</p>{completed.length === modules.length && <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-200"><Award className="h-4 w-4" /> Course complete</span>}</div>
+    <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] p-3 sm:p-4"><p className="text-[9px] leading-4 text-white/40">Progress syncs to your account across devices and keeps a local copy. This original course does not issue a verified Academy certificate.</p>{completed.length === modules.length && <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-emerald-200"><Award className="h-4 w-4" /> Course complete</span>}</div>
   </section>;
 }
