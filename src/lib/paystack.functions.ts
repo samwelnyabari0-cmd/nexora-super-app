@@ -530,17 +530,16 @@ export const initCreatorMonetizationPayment = createServerFn({ method: "POST" })
             .eq("creator_id", data.creatorId)
             .maybeSingle(),
           admin.from("kyc_verifications")
-            .select("id, age_assurance_status")
+            .select("id,status,age_assurance_status")
             .eq("user_id", data.creatorId)
-            .eq("status", "verified")
-            .eq("age_assurance_status", "verified_18_plus")
+            .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle(),
         ]);
 
       if (applicationError) throw new Error(applicationError.message);
       if (kycError) throw new Error(kycError.message);
-      if (application?.status !== "approved" || !verifiedKyc) {
+      if (application?.status !== "approved" || verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus") {
         return { error: "This creator is not yet eligible to receive payments." };
       }
 
@@ -871,10 +870,9 @@ export const getCreatorMonetizationSettings = createServerFn({ method: "POST" })
           .eq("creator_id", context.userId)
           .maybeSingle(),
         admin.from("kyc_verifications")
-          .select("id")
+          .select("id,status,age_assurance_status")
           .eq("user_id", context.userId)
-          .eq("status", "verified")
-          .eq("age_assurance_status", "verified_18_plus")
+          .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
         admin.from("creator_subscriptions")
@@ -897,7 +895,7 @@ export const getCreatorMonetizationSettings = createServerFn({ method: "POST" })
       return {
         success: true as const,
         isCreator: profileResult.data?.account_type === "creator",
-        kycVerified: Boolean(kycResult.data),
+        kycVerified: kycResult.data?.status === "verified" && kycResult.data?.age_assurance_status === "verified_18_plus",
         applicationStatus: applicationResult.data?.status ?? null,
         submittedAt: applicationResult.data?.submitted_at ?? null,
         reviewNote: applicationResult.data?.review_note ?? null,
@@ -926,10 +924,9 @@ export const submitCreatorMonetizationApplication = createServerFn({ method: "PO
       const [{ data: profile, error: profileError }, { data: verifiedKyc, error: kycError }] = await Promise.all([
         admin.from("profiles").select("account_type").eq("id", context.userId).maybeSingle(),
         admin.from("kyc_verifications")
-          .select("id")
+          .select("id,status,age_assurance_status")
           .eq("user_id", context.userId)
-          .eq("status", "verified")
-          .eq("age_assurance_status", "verified_18_plus")
+          .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
       ]);
@@ -938,7 +935,7 @@ export const submitCreatorMonetizationApplication = createServerFn({ method: "PO
       if (profile?.account_type !== "creator") {
         return { success: false as const, error: "Creator monetization is available to creator accounts." };
       }
-      if (!verifiedKyc) {
+      if (verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus") {
         return { success: false as const, error: "Complete verified KYC and 18+ age assurance before applying." };
       }
 
@@ -1009,10 +1006,9 @@ export const saveCreatorMonetizationSettings = createServerFn({ method: "POST" }
           admin.from("profiles").select("account_type").eq("id", context.userId).maybeSingle(),
           admin.from("creator_monetization_applications").select("status").eq("creator_id", context.userId).maybeSingle(),
           admin.from("kyc_verifications")
-            .select("id")
+            .select("id,status,age_assurance_status")
             .eq("user_id", context.userId)
-            .eq("status", "verified")
-            .eq("age_assurance_status", "verified_18_plus")
+            .order("created_at", { ascending: false })
             .limit(1)
             .maybeSingle(),
         ]);
@@ -1025,7 +1021,7 @@ export const saveCreatorMonetizationSettings = createServerFn({ method: "POST" }
       if (application?.status !== "approved") {
         return { success: false as const, error: "Your creator monetization application must be approved first." };
       }
-      if (data.isEnabled && !verifiedKyc) {
+      if (data.isEnabled && (verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus")) {
         return { success: false as const, error: "Verified KYC and 18+ age assurance are required to enable memberships." };
       }
 
@@ -1069,10 +1065,9 @@ export const getCreatorMonetizationPublicOffer = createServerFn({ method: "POST"
         admin.from("profiles").select("account_type").eq("id", data.creatorId).maybeSingle(),
         admin.from("creator_monetization_applications").select("status").eq("creator_id", data.creatorId).maybeSingle(),
         admin.from("kyc_verifications")
-          .select("id")
+          .select("id,status,age_assurance_status")
           .eq("user_id", data.creatorId)
-          .eq("status", "verified")
-          .eq("age_assurance_status", "verified_18_plus")
+          .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
         admin.from("creator_monetization_settings")
@@ -1091,7 +1086,7 @@ export const getCreatorMonetizationPublicOffer = createServerFn({ method: "POST"
       const settings = settingsResult.data;
       const enabled = profileResult.data?.account_type === "creator"
         && applicationResult.data?.status === "approved"
-        && Boolean(kycResult.data)
+        && kycResult.data?.status === "verified" && kycResult.data?.age_assurance_status === "verified_18_plus"
         && Boolean(settings?.is_enabled)
         && Number(settings?.monthly_price_usd) >= 2.99
         && Number(settings?.monthly_price_usd) <= 49.99;
@@ -1167,7 +1162,7 @@ export const reviewCreatorMonetizationApplicationForAdmin = createServerFn({ met
           .limit(1)
           .maybeSingle();
         if (kycError) throw new Error(kycError.message);
-        if (!verifiedKyc) {
+        if (verifiedKyc?.status !== "verified" || verifiedKyc?.age_assurance_status !== "verified_18_plus") {
           return {
             success: false as const,
             error: "Verified KYC and 18+ age assurance are required before approval.",
