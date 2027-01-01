@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeCreatorMembershipOffer } from "./creator-monetization-offer";
+import { isCreatorMonetizationKycVerified, normalizeCreatorMembershipOffer } from "./creator-monetization-offer";
 
 describe("normalizeCreatorMembershipOffer", () => {
   it("trims the tier name and rounds the monthly price to cents", () => {
@@ -23,5 +23,14 @@ describe("normalizeCreatorMembershipOffer", () => {
     expect(normalizeCreatorMembershipOffer("   ", 9.99)).toBeNull();
     expect(normalizeCreatorMembershipOffer("x".repeat(61), 9.99)).toBeNull();
     expect(normalizeCreatorMembershipOffer("Starter", Number.POSITIVE_INFINITY)).toBeNull();
+  });
+});
+
+describe("isCreatorMonetizationKycVerified", () => {
+  it("requires both verified identity and verified 18+ age assurance", () => {
+    expect(isCreatorMonetizationKycVerified({ status: "verified", age_assurance_status: "verified_18_plus" })).toBe(true);
+    expect(isCreatorMonetizationKycVerified({ status: "pending", age_assurance_status: "verified_18_plus" })).toBe(false);
+    expect(isCreatorMonetizationKycVerified({ status: "verified", age_assurance_status: "pending" })).toBe(false);
+    expect(isCreatorMonetizationKycVerified(null)).toBe(false);
   });
 });
