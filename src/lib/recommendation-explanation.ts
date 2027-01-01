@@ -17,12 +17,13 @@ export function getRecommendationReasons(
   const reasons: string[] = [];
   if (creatorFollowed) reasons.push("You follow this creator");
 
-  const caption = (post.caption ?? "").toLocaleLowerCase();
+  const caption = " " + (post.caption ?? "").toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim() + " ";
   const tags = (post.tags ?? []).map((tag) => tag.trim().toLocaleLowerCase());
   const matchingInterest = interests.find((rawInterest) => {
     const interest = rawInterest.trim().toLocaleLowerCase();
     if (!interest) return false;
-    return tags.includes(interest) || caption.includes(interest);
+    const phrase = interest.replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+    return Boolean(phrase) && (tags.includes(interest) || caption.includes(" " + phrase + " "));
   });
   if (matchingInterest) reasons.push("Matches your interest: " + matchingInterest.trim());
 
