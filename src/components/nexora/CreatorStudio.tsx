@@ -1,7 +1,7 @@
 import { useWorkspace } from "@/features/core/workspace";
 import { Link } from "@tanstack/react-router";
 import {
-  BarChart3, CalendarClock, Compass, Crown, GraduationCap, Gauge,
+  BarChart3, CalendarClock, Crown, GraduationCap, Gauge,
   MessageSquare, Pin, PlaySquare, UserRound, Users,
 } from "lucide-react";
 import { PlatformSafetyControls } from "@/components/nexora/PlatformSafetyControls";
@@ -15,7 +15,7 @@ const tools = [
 
 const relationshipTools = [
   { title: "Audience inbox", description: "Reply to messages and keep conversations moving.", to: "/messages", Icon: MessageSquare },
-  { title: "Find collaborators", description: "Discover creators for thoughtful, credited collaborations.", to: "/explore", search: { category: "Collabs", post: "" }, Icon: Users },
+  { title: "Find collaborators", description: "Discover creators for thoughtful, credited collaborations.", to: "/explore", Icon: Users },
   { title: "Creator identity", description: "Refresh your public profile, bio and creator links.", to: "/profile-settings", Icon: UserRound },
   { title: "Creator Academy", description: "Build skills in storytelling, discovery and audience growth.", to: "/learn", Icon: GraduationCap },
 ] as const;
@@ -57,8 +57,8 @@ export function CreatorStudio() {
         <div className="flex items-center gap-2"><Pin className="h-4 w-4 text-purple-300" /><p className="font-semibold">Audience relationships</p></div>
         <p className="mt-1 text-xs text-muted-foreground">Move from one-way publishing to conversations, collaborations and a recognisable creator identity.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {relationshipTools.map(({ title, description, to, Icon, ...item }) => (
-            <Link key={title} to={to} search={"search" in item ? item.search : undefined} className="rounded-lg border bg-background/50 p-3 transition-colors hover:border-purple-400/40 hover:bg-background">
+          {relationshipTools.map(({ title, description, to, Icon }) => (
+            <Link key={title} to={to} className="rounded-lg border bg-background/50 p-3 transition-colors hover:border-purple-400/40 hover:bg-background">
               <Icon className="mb-2 h-4 w-4 text-purple-300" />
               <p className="text-xs font-semibold">{title}</p>
               <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">{description}</p>
