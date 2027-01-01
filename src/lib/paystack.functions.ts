@@ -1155,10 +1155,9 @@ export const reviewCreatorMonetizationApplicationForAdmin = createServerFn({ met
       if (data.decision === "approved") {
         const { data: verifiedKyc, error: kycError } = await admin
           .from("kyc_verifications")
-          .select("id")
+          .select("id,status,age_assurance_status")
           .eq("user_id", application.creator_id)
-          .eq("status", "verified")
-          .eq("age_assurance_status", "verified_18_plus")
+          .order("created_at", { ascending: false })
           .limit(1)
           .maybeSingle();
         if (kycError) throw new Error(kycError.message);
