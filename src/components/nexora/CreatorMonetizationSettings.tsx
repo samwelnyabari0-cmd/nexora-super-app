@@ -52,7 +52,7 @@ export function CreatorMonetizationSettings() {
         setSnapshot(result);
         setTierName(result.settings?.tierName ?? "Supporter");
         setMonthlyPrice(String(result.settings?.monthlyPriceUsd ?? 4.99));
-        setEnabled(Boolean(result.settings?.isEnabled));
+        setEnabled(Boolean(result.settings?.isEnabled) && result.kycVerified);
         setLoadError("");
       })
       .catch((error) => {
@@ -172,11 +172,12 @@ export function CreatorMonetizationSettings() {
           <input type="number" inputMode="decimal" min="2.99" max="49.99" step="0.01" value={monthlyPrice} onChange={(event) => setMonthlyPrice(event.target.value)} className="rounded-lg border border-white/10 bg-background/70 px-3 py-2 text-sm text-foreground outline-none focus:border-violet-400/60" />
         </label>
       </div>
+      {!snapshot.kycVerified && <p className="mt-2 text-[11px] text-amber-200">Your verified KYC or 18+ age assurance is not current. The public offer is hidden until verification is restored; you can still save this plan as paused.</p>}
       <label className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
         <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} className="h-4 w-4 accent-violet-500" />
         Make this membership available on my profile
       </label>
-      <Button type="button" size="sm" className="mt-3" disabled={busy || !snapshot.kycVerified || !tierName.trim() || Number(monthlyPrice) < 2.99 || Number(monthlyPrice) > 49.99 || !Number.isFinite(Number(monthlyPrice))} onClick={() => void savePlan()}>
+      <Button type="button" size="sm" className="mt-3" disabled={busy || (enabled && !snapshot.kycVerified) || !tierName.trim() || Number(monthlyPrice) < 2.99 || Number(monthlyPrice) > 49.99 || !Number.isFinite(Number(monthlyPrice))} onClick={() => void savePlan()}>
         {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1 h-3.5 w-3.5" />}
         Save membership plan
       </Button>
