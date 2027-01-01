@@ -351,18 +351,22 @@ function Profile() {
   async function updateActivityStatus(value: ProfileActivityStatus) {
     const previous = activityStatus;
     setActivityStatus(value);
-    if (!user) return;
+    if (!user) { setActivityStatus(previous); toast.error("Sign in to update activity status."); return; }
     const { error: authError } = await supabase.auth.updateUser({ data: { activity_status: value } });
-    await saveHubSetting("activity_status", value);
-    if (authError) { setActivityStatus(previous); toast.error("Could not update activity status."); }
+    const saved = await saveHubSetting("activity_status", value);
+    if (authError || !saved) {
+      setActivityStatus(previous);
+      toast.error("Could not update activity status. Your previous setting was restored.");
+    }
   }
 
-  async function saveHubSetting(key: string, value: string) {
-    if (!user) return;
+  async function saveHubSetting(key: string, value: string): Promise<boolean> {
+    if (!user) { toast.error("Sign in to update profile settings."); return false; }
     const { data, error: loadError } = await (supabase as any).from("profiles").select("settings").eq("id", user.id).maybeSingle();
-    if (loadError) { toast.error("Could not load profile settings."); return; }
+    if (loadError) { toast.error("Could not load profile settings."); return false; }
     const { error } = await (supabase as any).from("profiles").upsert({ id: user.id, settings: { ...(data?.settings ?? {}), [key]: value } });
-    if (error) toast.error("Could not save that setting.");
+    if (error) { toast.error("Could not save that setting."); return false; }
+    return true;
   }
 
   const identity = (
