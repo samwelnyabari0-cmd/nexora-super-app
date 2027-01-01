@@ -49,7 +49,7 @@ import { useSession } from "@/lib/session";
 import { OfflinePackManager } from "./OfflinePackManager";
 import { OfflineActivityPanel } from "./OfflineActivityPanel";
 import { flushOfflineMessages } from "@/lib/offline-messages";
-import { getQueuedMessages, pauseOfflineCommuteDownloads, resumeInterruptedCommuteDownloads } from "@/lib/offline-storage";
+import { getQueuedMessages, pauseOfflineCommuteDownloads, requestPersistentStorage, resumeInterruptedCommuteDownloads } from "@/lib/offline-storage";
 import { applyNexoraAppearance, readNexoraAppearance } from "@/lib/nexora-appearance";
 import { isCallsHubActiveNavItem } from "@/lib/calls-navigation";
 
@@ -120,6 +120,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { online, relay, syncRelay, passport, conversations } = useApp();
   const { notices } = useWorkspace();
   const { user } = useSession();
+
+  useEffect(() => {
+    // Ask the browser to protect the offline database from routine eviction.
+    // The API is best-effort; the app continues normally when unsupported or denied.
+    void requestPersistentStorage();
+  }, []);
 
   useEffect(() => {
     applyNexoraAppearance(readNexoraAppearance());
