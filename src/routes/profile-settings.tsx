@@ -44,6 +44,7 @@ function ProfileSettings() {
   const [accountType, setAccountType] = useState<"personal" | "creator" | "business">("personal");
   const [category, setCategory] = useState("");
   const [privateProfile, setPrivateProfile] = useState(false);
+  const [discoverable, setDiscoverable] = useState(true);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [educationSkills, setEducationSkills] = useState<string[]>([]);
   const [newEducationSkill, setNewEducationSkill] = useState("");
@@ -74,6 +75,7 @@ function ProfileSettings() {
         setAccountType(data?.account_type ?? metadata.account_type ?? "personal");
         setCategory(data?.profile_category ?? metadata.profile_category ?? "");
         setPrivateProfile(Boolean(data?.private_profile ?? metadata.private_profile));
+        setDiscoverable(Boolean(data?.discoverable ?? metadata.discoverable ?? true));
         setEducationSkills(normalizeEducationSkills(data?.education_skills));
         setSelectedInterests(Array.isArray(data?.interests) ? data.interests : passport.interests ?? []);
         setBioLinks(Array.isArray(data?.bio_links) ? data.bio_links.filter((item: any) => item && typeof item.title === "string" && typeof item.url === "string").slice(0, 5) : []);
@@ -143,13 +145,13 @@ function ProfileSettings() {
     const { error } = await (supabase as any).from("profiles").upsert({
       id: user.id, display_name: name.trim(), handle: cleanHandle, bio: bio.trim(),
       account_type: accountType, profile_category: category || null,
-      private_profile: privateProfile, discoverable: true, education_skills: cleanEducationSkills, interests: selectedInterests, bio_links: cleanBioLinks,
+      private_profile: privateProfile, discoverable, education_skills: cleanEducationSkills, interests: selectedInterests, bio_links: cleanBioLinks,
     });
     if (!error) {
       const { error: authError } = await supabase.auth.updateUser({ data: {
         display_name: name.trim(), handle: cleanHandle, bio: bio.trim(),
         account_type: accountType, profile_category: category || null, private_profile: privateProfile,
-        discoverable: true, education_skills: cleanEducationSkills,
+        discoverable, education_skills: cleanEducationSkills,
       } });
       if (authError) console.error("Auth metadata sync warning:", authError);
       updatePassport({ name: name.trim(), handle: cleanHandle, bio: bio.trim(), interests: selectedInterests, share });
@@ -283,7 +285,7 @@ function ProfileSettings() {
           {([{value:"personal",label:"Personal",desc:"Social and discovery features."},{value:"creator",label:"Creator",desc:"Creator Studio and monetization."},{value:"business",label:"Business",desc:"Business tools and storefront."}] as const).map(t=><button key={t.value} type="button" onClick={()=>setAccountType(t.value)} className={`rounded-xl border p-3 text-left ${accountType===t.value?"border-primary bg-primary/10":"hover:bg-muted"}`}><p className="font-semibold">{t.label}</p><p className="mt-1 text-xs text-muted-foreground">{t.desc}</p></button>)}
         </div>
         {(accountType==="creator" || accountType==="business") && <div className="space-y-2"><p className="text-sm font-medium">Profile category</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{categories.map(([value,label])=><button key={value} type="button" onClick={()=>{setCategory(value);}} className={`rounded-lg border p-2 text-xs ${category===value?"border-primary bg-primary/10":"hover:bg-muted"}`}>{label}</button>)}</div></div>}
-        <ProfileBadges accountType={accountType} industryTag={categories.find(([v])=>v===category)?.[1] ?? "Tech & Gaming"} isVerified />
+        <ProfileBadges accountType={accountType} industryTag={categories.find(([v])=>v===category)?.[1] ?? ""} />
       </Panel>
 
       {category === "education" && (
@@ -346,7 +348,8 @@ function ProfileSettings() {
 
       <Panel className="space-y-3">
         <h2 className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5" /> Privacy</h2>
-        <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium">Public profile</p><p className="text-xs text-muted-foreground">{privateProfile?"Only approved followers can see your profile and posts.":"Anyone can discover your profile and public posts."}</p></div><Switch checked={!privateProfile} onCheckedChange={v=>setPrivateProfile(!v)} /></div>
+        <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium">Public profile</p><p className="text-xs text-muted-foreground">{privateProfile?"Only approved followers can see your profile and posts.":"Anyone can view your public profile and posts."}</p></div><Switch checked={!privateProfile} onCheckedChange={v=>setPrivateProfile(!v)} /></div>
+        <div className="flex items-center justify-between gap-3 border-t pt-3"><div><p className="text-sm font-medium">Appear in creator discovery</p><p className="text-xs text-muted-foreground">Control whether your account is suggested in Explore and creator discovery. This does not override private-profile access rules.</p></div><Switch checked={discoverable} onCheckedChange={setDiscoverable} /></div>
       </Panel>
 
       {privateProfile && (
