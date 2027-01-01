@@ -4208,5 +4208,19 @@
     "filesInGroups": 20,
     "filesWithSameNameLedgerVersionElsewhere": 15,
     "filesWithoutSameNameLedgerRow": 5
+  },
+  "failureDiagnostics": {
+    "supabaseBranchStatus": "MIGRATIONS_FAILED",
+    "statusLastUpdatedAt": "2026-11-11T13:32:39.158452Z",
+    "postgresLogWindowAvailable": {
+      "start": "2026-12-31T19:22:00.014Z",
+      "end": "2027-01-01T19:20:00.154Z"
+    },
+    "failureWindowQueried": {
+      "start": "2026-11-11T13:00:00Z",
+      "end": "2026-11-11T14:00:00Z",
+      "postgresLogRows": 0
+    },
+    "note": "The branch failure window predates the available Postgres log window. The exact failing SQL statement/error could not be recovered from retained logs; no repair or migration execution was attempted."
   }
 }
