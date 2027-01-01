@@ -4015,67 +4015,176 @@
   "duplicateLocalVersionPrefixes": [
     {
       "version": "20261123000400",
+      "remoteVersionApplied": false,
       "files": [
-        "20261123000400_academy_community_engagement_breakdown.sql",
-        "20261123000400_fix_media_comment_notification_foreign_key.sql"
+        {
+          "file": "20261123000400_academy_community_engagement_breakdown.sql",
+          "name": "academy_community_engagement_breakdown",
+          "matchingLedgerVersion": null,
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261123000400_fix_media_comment_notification_foreign_key.sql",
+          "name": "fix_media_comment_notification_foreign_key",
+          "matchingLedgerVersion": "20261123084645",
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261125190000",
+      "remoteVersionApplied": false,
       "files": [
-        "20261125190000_add_news_thumbnail_url.sql",
-        "20261125190000_arena_match_poll_result_privacy.sql"
+        {
+          "file": "20261125190000_add_news_thumbnail_url.sql",
+          "name": "add_news_thumbnail_url",
+          "matchingLedgerVersion": "20261125174902",
+          "ledgerContentArchived": "supabase/migration-recovery/applied-payloads-02.json"
+        },
+        {
+          "file": "20261125190000_arena_match_poll_result_privacy.sql",
+          "name": "arena_match_poll_result_privacy",
+          "matchingLedgerVersion": "20261125135435",
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261202170000",
+      "remoteVersionApplied": false,
       "files": [
-        "20261202170000_admin_account_search_audit.sql",
-        "20261202170000_seed_commercially_cleared_open_films.sql"
+        {
+          "file": "20261202170000_admin_account_search_audit.sql",
+          "name": "admin_account_search_audit",
+          "matchingLedgerVersion": "20261202084708",
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261202170000_seed_commercially_cleared_open_films.sql",
+          "name": "seed_commercially_cleared_open_films",
+          "matchingLedgerVersion": "20261202161233",
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261202180000",
+      "remoteVersionApplied": false,
       "files": [
-        "20261202180000_account_health_existing_user_backfill.sql",
-        "20261202180000_expand_open_film_catalog.sql",
-        "20261202180000_nexora_private_webrtc_signalling.sql"
+        {
+          "file": "20261202180000_account_health_existing_user_backfill.sql",
+          "name": "account_health_existing_user_backfill",
+          "matchingLedgerVersion": "20261202085357",
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261202180000_expand_open_film_catalog.sql",
+          "name": "expand_open_film_catalog",
+          "matchingLedgerVersion": "20261202161713",
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261202180000_nexora_private_webrtc_signalling.sql",
+          "name": "nexora_private_webrtc_signalling",
+          "matchingLedgerVersion": "20261202154637",
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261210190000",
+      "remoteVersionApplied": false,
       "files": [
-        "20261210190000_creator_exposure_fairness.sql",
-        "20261210190000_enforce_daily_media_upload_limits.sql",
-        "20261210190000_nexora_stable_feed_sessions.sql"
+        {
+          "file": "20261210190000_creator_exposure_fairness.sql",
+          "name": "creator_exposure_fairness",
+          "matchingLedgerVersion": "20261210193417",
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261210190000_enforce_daily_media_upload_limits.sql",
+          "name": "enforce_daily_media_upload_limits",
+          "matchingLedgerVersion": "20261210161240",
+          "ledgerContentArchived": "supabase/migration-recovery/applied-payloads-02.json"
+        },
+        {
+          "file": "20261210190000_nexora_stable_feed_sessions.sql",
+          "name": "nexora_stable_feed_sessions",
+          "matchingLedgerVersion": null,
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261210193000",
+      "remoteVersionApplied": false,
       "files": [
-        "20261210193000_align_daily_upload_tiers_and_exclude_posters.sql",
-        "20261210193000_expire_storage_reservations.sql"
+        {
+          "file": "20261210193000_align_daily_upload_tiers_and_exclude_posters.sql",
+          "name": "align_daily_upload_tiers_and_exclude_posters",
+          "matchingLedgerVersion": "20261210161722",
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261210193000_expire_storage_reservations.sql",
+          "name": "expire_storage_reservations",
+          "matchingLedgerVersion": "20261210162747",
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261210210000",
+      "remoteVersionApplied": false,
       "files": [
-        "20261210210000_creator_role_storage_allowance.sql",
-        "20261210210000_home_feed_new_creator_discovery.sql"
+        {
+          "file": "20261210210000_creator_role_storage_allowance.sql",
+          "name": "creator_role_storage_allowance",
+          "matchingLedgerVersion": null,
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261210210000_home_feed_new_creator_discovery.sql",
+          "name": "home_feed_new_creator_discovery",
+          "matchingLedgerVersion": "20261210200816",
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261211000200",
+      "remoteVersionApplied": false,
       "files": [
-        "20261211000200_dedupe_daily_post_views_and_toggle_reposts.sql",
-        "20261211000200_profile_post_owner_controls.sql"
+        {
+          "file": "20261211000200_dedupe_daily_post_views_and_toggle_reposts.sql",
+          "name": "dedupe_daily_post_views_and_toggle_reposts",
+          "matchingLedgerVersion": "20261211114743",
+          "ledgerContentArchived": "supabase/migration-recovery/applied-payloads-02.json"
+        },
+        {
+          "file": "20261211000200_profile_post_owner_controls.sql",
+          "name": "profile_post_owner_controls",
+          "matchingLedgerVersion": "20261211131647",
+          "ledgerContentArchived": null
+        }
       ]
     },
     {
       "version": "20261216120000",
+      "remoteVersionApplied": false,
       "files": [
-        "20261216120000_allow_story_daily_upload_reservations.sql",
-        "20261216120000_enforce_single_broadcast_channel_and_fix_rls.sql"
+        {
+          "file": "20261216120000_allow_story_daily_upload_reservations.sql",
+          "name": "allow_story_daily_upload_reservations",
+          "matchingLedgerVersion": null,
+          "ledgerContentArchived": null
+        },
+        {
+          "file": "20261216120000_enforce_single_broadcast_channel_and_fix_rls.sql",
+          "name": "enforce_single_broadcast_channel_and_fix_rls",
+          "matchingLedgerVersion": null,
+          "ledgerContentArchived": null
+        }
       ]
     }
   ],
