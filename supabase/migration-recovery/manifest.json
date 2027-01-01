@@ -2852,7 +2852,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 33
+      "archiveIndex": 33,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261210190000_enforce_daily_media_upload_limits.sql",
+        "relation": "diverged",
+        "localChars": 6703,
+        "ledgerChars": 6655,
+        "commonPrefixChars": 1330,
+        "firstDifferenceIndex": 1330
+      }
     },
     {
       "version": "20261210161722",
@@ -2963,7 +2971,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 34
+      "archiveIndex": 34,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261210200000_home_feed_creator_diversity.sql",
+        "relation": "diverged",
+        "localChars": 2693,
+        "ledgerChars": 2320,
+        "commonPrefixChars": 697,
+        "firstDifferenceIndex": 697
+      }
     },
     {
       "version": "20261210200816",
@@ -3004,7 +3020,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 35
+      "archiveIndex": 35,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261211000200_dedupe_daily_post_views_and_toggle_reposts.sql",
+        "relation": "diverged",
+        "localChars": 3131,
+        "ledgerChars": 2938,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261211125850",
@@ -3240,7 +3264,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 37
+      "archiveIndex": 37,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261216000100_allow_story_media_storage_reservations.sql",
+        "relation": "diverged",
+        "localChars": 1714,
+        "ledgerChars": 6054,
+        "commonPrefixChars": 3,
+        "firstDifferenceIndex": 3
+      }
     },
     {
       "version": "20261216173713",
@@ -3264,7 +3296,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 39
+      "archiveIndex": 39,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261216150000_complete_broadcast_channel_features.sql",
+        "relation": "diverged",
+        "localChars": 6413,
+        "ledgerChars": 5807,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261218071841",
@@ -3277,7 +3317,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 40
+      "archiveIndex": 40,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261218110000_broadcast_channel_visibility_and_realtime.sql",
+        "relation": "diverged",
+        "localChars": 1974,
+        "ledgerChars": 1666,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261218074807",
@@ -3290,7 +3338,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 41
+      "archiveIndex": 41,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261218140000_broadcast_member_notifications.sql",
+        "relation": "diverged",
+        "localChars": 3126,
+        "ledgerChars": 3035,
+        "commonPrefixChars": 0,
+        "firstDifferenceIndex": 0
+      }
     },
     {
       "version": "20261218080118",
@@ -3303,7 +3359,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 42
+      "archiveIndex": 42,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261219100000_broadcast_channel_browser_push.sql",
+        "relation": "diverged",
+        "localChars": 1301,
+        "ledgerChars": 1120,
+        "commonPrefixChars": 328,
+        "firstDifferenceIndex": 328
+      }
     },
     {
       "version": "20261218085036",
@@ -3344,7 +3408,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 43
+      "archiveIndex": 43,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261218104820_dm_requests_primary_inbox.sql",
+        "relation": "diverged",
+        "localChars": 29656,
+        "ledgerChars": 27710,
+        "commonPrefixChars": 2032,
+        "firstDifferenceIndex": 2032
+      }
     },
     {
       "version": "20261218104919",
@@ -3371,7 +3443,15 @@
       ],
       "recoveryPath": null,
       "archiveFile": "supabase/migration-recovery/applied-payloads-02.json",
-      "archiveIndex": 44
+      "archiveIndex": 44,
+      "localCandidateAnalysis": {
+        "path": "supabase/migrations/20261218105219_dm_requests_restrict_rpc_grants.sql",
+        "relation": "diverged",
+        "localChars": 2917,
+        "ledgerChars": 1594,
+        "commonPrefixChars": 3,
+        "firstDifferenceIndex": 3
+      }
     },
     {
       "version": "20261220120125",
