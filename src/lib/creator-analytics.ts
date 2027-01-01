@@ -125,3 +125,31 @@ export function normalizeCreatorAttribution(value: unknown): CreatorAttribution 
     content,
   };
 }
+
+/** Portable aggregate-only report; viewer identities and contact details are never exported. */
+export function buildCreatorAudienceReportCsv(attribution: CreatorAttribution, periodLabel: string) {
+  const rows: Array<Array<string | number>> = [
+    ["Section", "Metric", "Date or source", "Value", "Period"],
+    ["Summary", "New follows", "", attribution.newFollows, periodLabel],
+    ["Summary", "Unfollows", "", attribution.unfollows, periodLabel],
+    ["Summary", "Net followers", "", attribution.netFollowers, periodLabel],
+    ["Summary", "Unique reach", "", attribution.uniqueReach, periodLabel],
+    ["Summary", "Impressions", "", attribution.impressions, periodLabel],
+    ["Summary", "Watch seconds", "", attribution.watchSeconds, periodLabel],
+    ["Summary", "Average watch seconds per viewer-day", "", attribution.averageWatchSeconds, periodLabel],
+    ["Summary", "Completion rate percent", "", attribution.completionRate, periodLabel],
+    ["Summary", "Replay rate percent", "", attribution.replayRate, periodLabel],
+  ];
+  for (const source of attribution.trafficSources) rows.push(["Traffic source", formatCreatorTrafficSource(source.source), source.source, source.views, periodLabel]);
+  for (const day of attribution.dailyFollowers) {
+    rows.push(["Daily growth", "Follows", day.date, day.follows, periodLabel]);
+    rows.push(["Daily growth", "Unfollows", day.date, day.unfollows, periodLabel]);
+    rows.push(["Daily growth", "Net followers", day.date, day.net, periodLabel]);
+  }
+  const safeCell = (value: string | number) => {
+    if (typeof value === "number") return String(value);
+    const safe = /^[=+@\\-\\t\\r]/.test(value) ? "'" + value : value;
+    return '"' + safe.replace(/"/g, '""') + '"';
+  };
+  return rows.map((row) => row.map(safeCell).join(",")).join("\\r\\n");
+}

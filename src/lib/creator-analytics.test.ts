@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCreatorTrafficSource, getCreatorRetentionMetrics, normalizeCreatorAttribution } from "./creator-analytics";
+import { buildCreatorAudienceReportCsv, formatCreatorTrafficSource, getCreatorRetentionMetrics, normalizeCreatorAttribution } from "./creator-analytics";
 
 describe("creator analytics metrics", () => {
   it("calculates average watch duration and viewer-day completion and replay rates", () => {
@@ -39,5 +39,29 @@ describe("creator analytics metrics", () => {
     });
     expect(result.netFollowers).toBe(-3);
     expect(result.content[0]).toMatchObject({ post_id: "post-1", impressions: 8, unique_reach: 4, traffic_sources: [{ source: "reels", views: 4 }] });
+  });
+});
+
+describe("creator audience report export", () => {
+  it("exports aggregate metrics, traffic sources and daily follower trends", () => {
+    const attribution = normalizeCreatorAttribution({
+      new_follows: 4, unfollows: 1, net_followers: 3, unique_reach: 80, impressions: 120,
+      watch_seconds: 240, watch_viewer_days: 4, completed_viewer_days: 3, replay_viewer_days: 1,
+      traffic_sources: [{ source: "reels", views: 42 }],
+      daily_followers: [{ date: "2027-01-01", follows: 4, unfollows: 1, net: 3 }],
+    });
+    const csv = buildCreatorAudienceReportCsv(attribution, "Last 30 days");
+    expect(csv).toContain('"Summary","New follows","","4","Last 30 days"');
+    expect(csv).toContain('"Traffic source","Reels","reels",42,"Last 30 days"');
+    expect(csv).toContain('"Daily growth","Net followers","2027-01-01",3,"Last 30 days"');
+  });
+
+  it("neutralizes spreadsheet formulas in text cells and quotes delimiters", () => {
+    const attribution = normalizeCreatorAttribution({
+      traffic_sources: [{ source: "=1+1", views: 1 }],
+    });
+    const csv = buildCreatorAudienceReportCsv(attribution, "Range, with comma");
+    expect(csv).toContain('"'=1+1"');
+    expect(csv).toContain('"Range, with comma"');
   });
 });
