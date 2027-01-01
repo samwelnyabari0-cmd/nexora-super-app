@@ -71,7 +71,7 @@ export async function getBlockedUserIds(forceRefresh = false): Promise<string[]>
     if (localIds.length) updateBlockedCache(userId, localIds);
     return localIds;
   }
-  return updateBlockedCache(userId, data.blockedUserIds, action);
+  return updateBlockedCache(userId, data.blockedUserIds);
 }
 
 async function updateBlock(action: "block" | "unblock", targetUserId: string): Promise<string[]> {
@@ -88,7 +88,7 @@ async function updateBlock(action: "block" | "unblock", targetUserId: string): P
   if (!Array.isArray(data?.blockedUserIds)) {
     return getBlockedUserIds(true);
   }
-  return updateBlockedCache(userId, data.blockedUserIds);
+  return updateBlockedCache(userId, data.blockedUserIds, action);
 }
 
 export function blockUser(targetUserId: string): Promise<string[]> {
