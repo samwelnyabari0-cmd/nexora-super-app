@@ -42,3 +42,7 @@ The active migration directory contains 239 SQL files but only 228 unique timest
 The remote ledger itself is internally unique: 258 rows, 258 distinct version identifiers, and no duplicate remote versions. Every row retains exactly one SQL statement payload. The duplicate-version problem is in the local migration directory, not the remote ledger.
 
 Across the 9 duplicate timestamp groups, 20 local files are involved. Fifteen have a same-name applied ledger migration under a different timestamp; five have no same-name ledger row. The manifest records each mapping. These are version collisions, not proof that the local SQL is safe to rename or apply.
+
+## Original failure diagnostics
+
+The Supabase main branch still reports `MIGRATIONS_FAILED` (last updated 2026-11-11 13:32:39 UTC). The available Postgres log stream begins 2026-12-31 19:22 UTC. A read-only query for the failure hour (2026-11-11 13:00–14:00 UTC) returned no Postgres rows, so the exact failed SQL statement/error is not recoverable from retained logs. Supabase's troubleshooting guidance recommends inspecting Postgres logs for the failing statement and `supabase migration fetch --remote` to retrieve recorded migration files: https://supabase.com/kb/troubleshooting/branch-in-migrations-failed-status. The SQL payloads in this archive were recovered from the migration ledger itself. No `migration repair`, `db push`, or schema change was run.
