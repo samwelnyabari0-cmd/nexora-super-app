@@ -57,6 +57,16 @@ export function Explore() {
   const deferredQ = useDeferredValue(q);
   const requestRef = useRef(0);
   const [tab, setTab] = useState<string>(requestedCategory ?? "All");
+  const [feedbackHiddenIds, setFeedbackHiddenIds] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    const handleFeedback = (event: Event) => {
+      const detail = (event as CustomEvent<{ postIds?: string[] }>).detail;
+      if (!Array.isArray(detail?.postIds)) return;
+      setFeedbackHiddenIds((current) => new Set([...current, ...detail.postIds!]));
+    };
+    window.addEventListener("nexora:discovery-feedback", handleFeedback);
+    return () => window.removeEventListener("nexora:discovery-feedback", handleFeedback);
+  }, []);
   useEffect(() => { setTab(requestedCategory ?? "All"); }, [requestedCategory]);
   const changeCategory = (category: string) => {
     setTab(category);
@@ -101,8 +111,9 @@ export function Explore() {
   }, [searchQuery]);
 
   const discoverablePosts = useMemo(() => posts.filter((p) =>
-    !["collab", "nx-type-collab"].some((tag) => (p.tags ?? []).map((value) => value.toLowerCase()).includes(tag)) && canDiscover(p, muted)
-  ), [posts, muted]);
+    !feedbackHiddenIds.has(p.id) && !feedbackHiddenIds.has(p.mediaPostId || "")
+    && !["collab", "nx-type-collab"].some((tag) => (p.tags ?? []).map((value) => value.toLowerCase()).includes(tag)) && canDiscover(p, muted)
+  ), [posts, muted, feedbackHiddenIds]);
   const interestTerms = useMemo(() => (passport?.interests ?? []).map((value: string) => value.toLowerCase()), [passport?.interests]);
   const scorePost = (post: (typeof posts)[number]) => {
     const text = (post.caption ?? "") + " " + (post.tags ?? []).join(" ");
@@ -111,7 +122,7 @@ export function Explore() {
     const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt || Date.now()).getTime()) / 3600000);
     return interestScore + engagementScore + 2.5 * Math.exp(-ageHours / 96);
   };
-  const matchedPosts = useMemo(() => rankWithCreatorDiversity(discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, query)), scorePost), [discoverablePosts, requestedPostId, query, interestTerms]);
+  const matchedPosts = useMemo(() => rankWithCreatorDiversity(discoverablePosts.filter((p) => (requestedPostId ? p.id === requestedPostId : p.kind === "post") && matchesPost(p, query)), scorePost, 1), [discoverablePosts, requestedPostId, query, interestTerms]);
   const trendingTopics = useMemo(() => {
     const totals = new Map<string, number>();
     for (const post of discoverablePosts) for (const raw of post.tags ?? []) {
@@ -132,7 +143,7 @@ export function Explore() {
     }
     return {
       trendingCreators: [...stats.entries()].map(([id, value]) => ({ id, ...value })).sort((a, b) => b.engagement + b.count * 2 - (a.engagement + a.count * 2)).slice(0, 6),
-      recommendedPosts: rankWithCreatorDiversity(discoverablePosts.filter((post) => post.kind !== "post"), scorePost).slice(0, 6),
+      recommendedPosts: rankWithCreatorDiversity(discoverablePosts.filter((post) => post.kind !== "post"), scorePost, 1).slice(0, 6),
     };
   }, [discoverablePosts, interestTerms]);
   const locations = useMemo(() => places.filter((p) => (p.name + " " + p.category).toLowerCase().includes(query)), [query]);

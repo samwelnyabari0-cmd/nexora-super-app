@@ -27,6 +27,18 @@ describe("rankWithCreatorDiversity", () => {
   it("rejects invalid creator caps", () => {
     expect(() => rankWithCreatorDiversity([], () => 0, 0)).toThrow(RangeError);
   });
+
+  it("surfaces more distinct creators when the discovery surface uses a one-per-creator pass", () => {
+    const items = [
+      { id: "a1", creatorId: "a", score: 100 },
+      { id: "a2", creatorId: "a", score: 99 },
+      { id: "b1", creatorId: "b", score: 90 },
+      { id: "c1", creatorId: "c", score: 80 },
+      { id: "d1", creatorId: "d", score: 70 },
+    ];
+    expect(rankWithCreatorDiversity(items, (item) => item.score, 1).map((item) => item.id))
+      .toEqual(["a1", "b1", "c1", "d1"]);
+  });
 });
 
 
