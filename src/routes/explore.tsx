@@ -20,7 +20,7 @@ import { ComedyVideoStream } from "@/components/nexora/ComedyVideoStream";
 import { SponsoredBoostFeed } from "@/components/nexora/SponsoredBoostFeed";
 import { EntertainmentDiscovery } from "@/components/nexora/EntertainmentDiscovery";
 import { MerchantStorefront } from "@/components/nexora/MerchantStorefront";
-import { rankWithCreatorDiversity } from "@/lib/discovery-ranking";
+import { rankWithCreatorDiversity, scoreMeaningfulEngagement } from "@/lib/discovery-ranking";
 
 export const Route = createFileRoute("/explore")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -107,7 +107,7 @@ export function Explore() {
   const scorePost = (post: (typeof posts)[number]) => {
     const text = (post.caption ?? "") + " " + (post.tags ?? []).join(" ");
     const interestScore = interestTerms.reduce((total: number, term: string) => total + (term && text.toLowerCase().includes(term) ? 5 : 0), 0);
-    const engagementScore = Math.log1p((post.likes ?? 0) * 3 + (post.comments?.length ?? 0) * 4 + (post.shares ?? 0) * 4 + (post.reposts ?? 0) * 4 + (post.views ?? 0) * 0.08);
+    const engagementScore = scoreMeaningfulEngagement({ likes: post.likes, comments: post.comments?.length, shares: post.shares, reposts: post.reposts });
     const ageHours = Math.max(0, (Date.now() - new Date(post.createdAt || Date.now()).getTime()) / 3600000);
     return interestScore + engagementScore + 2.5 * Math.exp(-ageHours / 96);
   };
