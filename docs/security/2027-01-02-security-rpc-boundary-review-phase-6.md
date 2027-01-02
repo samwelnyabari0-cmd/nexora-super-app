@@ -36,13 +36,13 @@ Live definitions confirm authentication or membership/administrator checks. Pres
 
 ### Eight trigger-only functions with unnecessary API-role EXECUTE
 
-Live catalog inspection verified these trigger bindings:
+Live catalog inspection verified all eight trigger bindings, including both auth-schema triggers:
 
 | Function | Trigger | Table / event |
 |---|---|---|
 | `dispatch_nexora_call_push()` | `call_invites_push_notify` | `call_invites` AFTER INSERT, ringing |
 | `dispatch_nexora_message_push()` | `direct_messages_push_notify` | `direct_messages` AFTER INSERT |
-| `evaluate_account_health_after_auth_change()` | account-health auth trigger | `auth.users` INSERT / confirmation updates; verify trigger in auth schema during migration test |
+| `evaluate_account_health_after_auth_change()` | `account_health_evaluate_after_signup`; `account_health_evaluate_after_contact_confirmation` | `auth.users` AFTER INSERT; AFTER UPDATE OF email/phone confirmation timestamps |
 | `evaluate_account_health_after_report_change()` | `account_health_evaluate_after_report` | `reports` INSERT / status update |
 | `evaluate_account_health_after_strike()` | `account_health_evaluate_after_strike` | `account_strikes` AFTER INSERT |
 | `guard_creator_payout_eligibility()` | two payout eligibility triggers | `creator_payouts` INSERT; `creator_payout_jobs` INSERT / status update |
@@ -50,8 +50,6 @@ Live catalog inspection verified these trigger bindings:
 | `open_finished_football_match_poll()` | `football_match_finished_opens_poll` | `football_matches` INSERT / status update |
 
 Trigger invocation does not require API clients to have direct EXECUTE on the trigger function. The forward migration should revoke direct execution from `PUBLIC`, `anon`, and `authenticated` for these eight exact signatures while preserving trigger bindings. Validate trigger execution under the owning role and ensure the function owner remains unchanged.
-
-Important: the auth-user trigger must be verified in `auth` schema rather than inferred from the public-schema trigger query; confirm its exact binding in the disposable database before including it in the final migration.
 
 ## Proposed ACL migration shape
 
@@ -77,7 +75,7 @@ REVOKE EXECUTE ON FUNCTION public.notify_channel_members_of_update() FROM PUBLIC
 REVOKE EXECUTE ON FUNCTION public.open_finished_football_match_poll() FROM PUBLIC, anon, authenticated;
 ```
 
-Do not apply the block until the auth-schema trigger binding is verified and the disposable-database tests below pass. If any legitimate backend caller relies on direct API-role EXECUTE, replace that call path first.
+Do not apply the block until disposable-database tests pass. If any legitimate backend caller relies on direct API-role EXECUTE, replace that call path first.
 
 ## Watch completion: confirmed live vulnerability boundary
 
@@ -100,7 +98,7 @@ Live definitions confirm:
 7. Add replay, concurrency, rate-limit, and duplicate-request protection.
 8. Preserve existing view/retention behavior while clients transition to the new endpoint.
 
-Do not simply revoke the two existing RPCs until the replacement endpoint is deployed and all supported clients have a compatible path. Otherwise watch analytics or feed behavior may silently stop working. Also, server-side validation raises the cost of manipulation but cannot prove human attention against a sophisticated real-time bot.
+Do not simply revoke the two existing RPCs until the replacement endpoint is deployed and all supported clients have a compatible path. Otherwise watch analytics or feed behavior may silently stop working. Server-side validation raises the cost of manipulation but cannot prove human attention against a sophisticated real-time bot.
 
 ## Disposable-database acceptance tests
 
@@ -123,7 +121,7 @@ Do not simply revoke the two existing RPCs until the replacement endpoint is dep
 ## Phase 6 disposition
 
 - Read-only live RPC/ACL review: completed for the listed functions.
-- Trigger binding verification: completed for seven public-schema trigger functions; auth.users binding still requires exact auth-schema verification.
+- Trigger binding verification: completed for all eight trigger-only functions, including the two auth.users triggers.
 - Proposed narrow ACL change: documented, not applied.
 - Watch-completion server-authoritative design: documented, not implemented.
 - Production database mutation: none.
