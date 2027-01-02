@@ -100,3 +100,10 @@ The nine candidates remain in the statement-level queue. This phase recovered th
 - No active migration file changed.
 - No migration repair, replay, `db push`, or merge.
 - No claim that the nine-candidate queue or production security issues are resolved.
+
+
+### Additional Git-history evidence for the staged club payload
+
+The commit that introduced the applied-version filename (`5986d024d0212bc57da6015774079b217b6b6a3a`) added the 18,397-character file as a new path. Its parent commit already contained the same SQL under the earlier filename `20261122200000_user_created_clubs_and_football_match_center.sql`; both paths resolve to the same Git blob SHA `e7c1dd611a1d14a23f0d8751d58f0ea9ccaf89a5`.
+
+This establishes that the local SQL candidate predates the filename-alignment commit and was not newly authored as a post-incident reconstruction. It makes the file a stronger candidate for the staged payload, but it still does not prove that its exact bytes were the payload placed in `private._nexora_migration_stage` at execution time. The staging table was dropped by the wrapper, and no retained payload/hash reference has been found. Keep the disposition unresolved until an execution artifact or equivalent cryptographic evidence links that blob to the staged payload.
