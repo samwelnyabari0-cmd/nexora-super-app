@@ -54,6 +54,28 @@ The remaining fourteen functions are candidates for revoking anonymous execution
 
 Trigger bindings for the eight trigger-only functions were previously inspected and recorded in phase 5. Before any permission migration is applied, verify every function's exact identity signature and all trigger bindings against the current catalog. Do not infer safety from a function name alone.
 
+### ACL provenance and trigger confirmation
+
+A follow-up read-only `proacl` inspection distinguishes two cases that must not be treated identically:
+
+- Three non-public RPCs have explicit `anon` grants but no `PUBLIC` grant: `admin_get_wallet_finance(integer,integer)`, `enroll_in_free_edu_course(uuid)`, and `mark_channel_read(uuid)`. Their targeted remediation is an explicit anonymous-role revoke, after call-site validation.
+- The other eleven candidates carry a `PUBLIC EXECUTE` grant (and explicit role grants in the current ACL). Revoking only from `anon` would not remove the inherited PUBLIC permission. Their remediation must address PUBLIC and the explicit API-role grants, while preserving any required service-role execution and existing trigger bindings.
+
+The live catalog confirmed these enabled trigger bindings:
+
+| Function | Trigger table | Trigger |
+|---|---|---|
+| `dispatch_nexora_call_push()` | `public.call_invites` | `call_invites_push_notify` |
+| `dispatch_nexora_message_push()` | `public.direct_messages` | `direct_messages_push_notify` |
+| `evaluate_account_health_after_auth_change()` | `auth.users` | `account_health_evaluate_after_signup`; `account_health_evaluate_after_contact_confirmation` |
+| `evaluate_account_health_after_report_change()` | `public.reports` | `account_health_evaluate_after_report` |
+| `evaluate_account_health_after_strike()` | `public.account_strikes` | `account_health_evaluate_after_strike` |
+| `guard_creator_payout_eligibility()` | `public.creator_payout_jobs`; `public.creator_payouts` | `creator_payout_jobs_require_eligibility`; `creator_payouts_require_eligibility` |
+| `notify_channel_members_of_update()` | `public.channel_messages` | `channel_message_notify_members` |
+| `open_finished_football_match_poll()` | `public.football_matches` | `football_match_finished_opens_poll` |
+
+The catalog query returned the exact identity arguments listed above and confirmed the trigger rows are enabled. This narrows the grant plan, but the proposed revoke must still be exercised in a disposable database to prove trigger-driven operations continue to work under production-equivalent role and ownership conditions.
+
 ## Watch-completion RPCs remain a separate integrity issue
 
 The authenticated RPCs below remain callable and accept client-supplied completion information:
