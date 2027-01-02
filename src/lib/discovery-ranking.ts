@@ -37,6 +37,8 @@ export function scoreMeaningfulEngagement(signals: {
   shares?: number | null;
   reposts?: number | null;
   saves?: number | null;
+  /** Accepted for comparison only; intentionally ignored. */
+  views?: number | null;
 }): number {
   const count = (value: number | null | undefined) => Number.isFinite(value) ? Math.max(0, value ?? 0) : 0;
   return Math.log1p(
