@@ -85,3 +85,19 @@ The advisor also reported 144 authenticated-executable SECURITY DEFINER function
 ## Safety
 
 No grants, functions, triggers, Auth settings, or extension schemas were changed while preparing this proposal. The production database remains unchanged.
+
+
+## Verified trigger bindings
+
+The live catalog confirms that the eight trigger-only functions are actually bound to these production events:
+
+- Call push: `call_invites` AFTER INSERT when the new call status is `ringing`.
+- Message push: `direct_messages` AFTER INSERT for non-self sender/recipient messages.
+- Account health after auth changes: `auth.users` AFTER INSERT and AFTER UPDATE of email/phone confirmation timestamps.
+- Account health after reports: `reports` AFTER INSERT or UPDATE of status.
+- Account health after strikes: `account_strikes` AFTER INSERT.
+- Payout eligibility: `creator_payouts` BEFORE INSERT and `creator_payout_jobs` BEFORE INSERT or UPDATE of status.
+- Broadcast notifications: `channel_messages` AFTER INSERT.
+- Football poll creation: `football_matches` AFTER INSERT or UPDATE of status.
+
+The disposable test suite must exercise each listed event after the proposed ACL revocation, not just check the function ACL catalog.
