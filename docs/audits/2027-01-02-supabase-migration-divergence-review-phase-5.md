@@ -148,3 +148,6 @@ Fourteen are non-public or defense-in-depth hardening candidates, not automatica
 The 144 authenticated-executable SECURITY DEFINER functions require a separate function-by-function authorization review; this aggregate lint count does not mean all 144 are defective. SECURITY DEFINER functions are often deliberate RPC boundaries, but each must verify caller identity and resource authority and use a safe search path.
 
 Disposition: record a forward-only ACL-hardening migration proposal for the fourteen candidates after checking trigger dependencies and existing grants. Do not blindly revoke all anonymous EXECUTE privileges: the six public-facing contracts above are intentional. The password-protection setting and extension schema also need separate change planning because they are project-wide configuration/dependency changes. No grants, Auth settings, or extension schemas were changed in this phase.
+
+
+A further storage catalog check confirmed the live arena-match-evidence bucket exists and is private, with a 10 MiB per-object limit and an allowlist of JPEG, PNG, and WebP. This verifies the bucket's current configuration in addition to the two authenticated participant/organizer storage policies; it does not by itself establish the historical replay order.
