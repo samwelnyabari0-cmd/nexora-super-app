@@ -5,6 +5,7 @@ import { resolvePostMediaAsset } from "@/lib/post-media-resolver";
 import { NexoraMediaThumbnail, preloadNexoraMedia, shouldSkipBackgroundMediaPrefetch } from "@/components/nexora/NexoraMediaThumbnail";
 import { getOfflineSnapshot, saveOfflineSnapshot } from "@/lib/offline-storage";
 import { getBlockedUserIds, getCachedBlockedUserIdsForCurrentUser } from "@/lib/user-blocks";
+import { useWorkspace } from "@/features/core/workspace";
 
 export type StrictFeedType = "post" | "reel" | "video" | "collab";
 export type StrictMediaItem = {
@@ -79,12 +80,25 @@ export function useStrictMediaItems(
   enabled = true,
   options: { prefetchVideos?: boolean; preloadImages?: boolean } = {},
 ) {
+  const { muted } = useWorkspace();
+  const mutedCreatorIds = useMemo(() => new Set(muted), [muted]);
   const prefetchVideos = options.prefetchVideos !== false;
   const preloadImages = options.preloadImages !== false;
   const [items, setItems] = useState<StrictMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [blockRefreshKey, setBlockRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const updateDiscoveryFeedback = (event: Event) => {
+      const detail = (event as CustomEvent<{ postIds?: string[] }>).detail;
+      if (!Array.isArray(detail?.postIds)) return;
+      const excluded = new Set(detail.postIds);
+      setItems((current) => current.filter((item) => !excluded.has(item.id)));
+    };
+    window.addEventListener("nexora:discovery-feedback", updateDiscoveryFeedback);
+    return () => window.removeEventListener("nexora:discovery-feedback", updateDiscoveryFeedback);
+  }, []);
 
   useEffect(() => {
     const updateBlockedUsers = (event: Event) => {
@@ -151,7 +165,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
         const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
         if (active && cachedRows?.length) {
           hasOfflineSnapshot = true;
-          setItems(cachedRows.filter((row) => !row.user_id || !cachedBlockedIds.has(row.user_id)).map((row) => ({
+          setItems(cachedRows.filter((row) => (!row.user_id || (!cachedBlockedIds.has(row.user_id) && !mutedCreatorIds.has(row.user_id)))).map((row) => ({
             ...row,
             mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
             thumbnailSrc: row.thumbnailSrc || (!isVideoAssetUrl(row.thumbnail_url) && (row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
@@ -213,12 +227,12 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
       }
       if (!active) return;
       const blockedIds = new Set(await blockedIdsPromise);
-      data = (data ?? []).filter((row: StrictMediaItem) => !row.user_id || !blockedIds.has(row.user_id));
+      data = (data ?? []).filter((row: StrictMediaItem) => !row.user_id || (!blockedIds.has(row.user_id) && !mutedCreatorIds.has(row.user_id)));
       if (queryError && !hasOfflineSnapshot) {
         try {
           const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
           if (cachedRows?.length) {
-            data = cachedRows.filter((row) => !row.user_id || !blockedIds.has(row.user_id));
+            data = cachedRows.filter((row) => !row.user_id || (!blockedIds.has(row.user_id) && !mutedCreatorIds.has(row.user_id)));
             queryError = null;
           }
         } catch {
@@ -274,7 +288,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
         try {
           const cachedRows = await getOfflineSnapshot<StrictMediaItem[]>(snapshotKey);
           if (active && cachedRows?.length) {
-            setItems(cachedRows.filter((row) => !row.user_id || !cachedBlockedIds.has(row.user_id)).map((row) => ({
+            setItems(cachedRows.filter((row) => !row.user_id || (!cachedBlockedIds.has(row.user_id) && !mutedCreatorIds.has(row.user_id))).map((row) => ({
               ...row,
               mediaSrc: row.mediaSrc || ((row.media_url ?? "").startsWith("http") ? row.media_url ?? undefined : undefined),
               thumbnailSrc: row.thumbnailSrc || (!isVideoAssetUrl(row.thumbnail_url) && (row.thumbnail_url ?? "").startsWith("http") ? row.thumbnail_url ?? undefined : undefined),
@@ -294,7 +308,7 @@ if (!freshUrl && asset === "thumbnail" && !item.media_type?.startsWith("video/")
       }
     });
     return () => { active = false; };
-  }, [contentType, userId, enabled, blockRefreshKey]);
+  }, [contentType, userId, enabled, blockRefreshKey, mutedCreatorIds]);
 
   useEffect(() => {
     if (!enabled) return;
