@@ -18,7 +18,7 @@ describe("creator public portfolio links", () => {
     expect(getPublicPortfolioLinks([
       { title: "Unsafe", url: "javascript:alert(1)" },
       { title: "Broken", url: "not a URL" },
-      { title: "Valid", url: "https://example.com/work" },
+      { title: "Valid", url: "https://example.com/work/" },
     ])).toEqual([{ title: "Valid", url: "https://example.com/work" }]);
   });
 
