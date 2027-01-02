@@ -1109,7 +1109,11 @@
       "archiveFile": "supabase/migration-recovery/applied-payloads-01.json",
       "archiveIndex": 57,
       "sqlBytes": 1190,
-      "sqlGitBlobSha1": "ccbf0278f4b20819686ab8b0925e66a1e9f42ac9"
+      "sqlGitBlobSha1": "ccbf0278f4b20819686ab8b0925e66a1e9f42ac9",
+      "statementReview": {
+        "classification": "semantic_effect_equivalent_after_acl_review",
+        "evidence": "The function definition is identical after whitespace/comment normalization. The applied payload revokes EXECUTE from PUBLIC and anon, then grants anon and authenticated. The local candidate revokes from PUBLIC, then grants anon and authenticated. Because the PUBLIC grant is revoked before the explicit anon grant, both sequences produce the same effective ACL. Live pg_proc ACL is {postgres, authenticated, service_role, anon}; anon and authenticated EXECUTE are true, with no PUBLIC grantee. No function-body or effective privilege difference remains."
+      }
     },
     {
       "version": "20261124180208",
