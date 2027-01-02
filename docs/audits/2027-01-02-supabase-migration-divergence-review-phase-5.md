@@ -118,3 +118,6 @@ The completion/watch table ACLs were inspected separately from the RPC grants:
 - `record_nexora_post_watch` and `record_nexora_post_completion` remain executable by authenticated users and are SECURITY DEFINER functions.
 
 This narrows the practical completion-integrity gap: direct table writes are not the bypass; the authenticated SECURITY DEFINER RPCs are. The remediation must revoke or harden those RPC entry points, not merely tighten table grants.
+
+
+The repository chronology is now clearer: commit `963a448c5fdf181d1c25f1b420d196357476a4b3` first added the 18,397-character SQL under the `20261122200000` filename at 20:00 UTC; commit `5986d024d0212bc57da6015774079b217b6b6a3a` added the applied-version filename at 20:02 UTC using the same blob; commit `423a09c296ca35160ffa0d3a5c6050344b78c7bc` then removed the duplicate old filename. The private staging table is absent from the live catalog. This timeline is consistent with the local SQL being the payload staged for execution, but it is still not a cryptographic record of the bytes that were loaded into the temporary table.
