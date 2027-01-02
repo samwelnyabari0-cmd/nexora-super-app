@@ -107,3 +107,14 @@ The nine candidates remain in the statement-level queue. This phase recovered th
 The commit that introduced the applied-version filename (`5986d024d0212bc57da6015774079b217b6b6a3a`) added the 18,397-character file as a new path. Its parent commit already contained the same SQL under the earlier filename `20261122200000_user_created_clubs_and_football_match_center.sql`; both paths resolve to the same Git blob SHA `e7c1dd611a1d14a23f0d8751d58f0ea9ccaf89a5`.
 
 This establishes that the local SQL candidate predates the filename-alignment commit and was not newly authored as a post-incident reconstruction. It makes the file a stronger candidate for the staged payload, but it still does not prove that its exact bytes were the payload placed in `private._nexora_migration_stage` at execution time. The staging table was dropped by the wrapper, and no retained payload/hash reference has been found. Keep the disposition unresolved until an execution artifact or equivalent cryptographic evidence links that blob to the staged payload.
+
+
+### Additional execution-path ACL check
+
+The completion/watch table ACLs were inspected separately from the RPC grants:
+
+- `user_media_post_watch_signals` has RLS enabled; authenticated clients have SELECT only and no direct INSERT, UPDATE, or DELETE privilege.
+- `user_media_post_completions` has RLS enabled and an authenticated own-row SELECT policy. Although the role ACL includes table write bits, there is no INSERT/UPDATE/DELETE policy, so direct client row writes are blocked by RLS under the inspected state.
+- `record_nexora_post_watch` and `record_nexora_post_completion` remain executable by authenticated users and are SECURITY DEFINER functions.
+
+This narrows the practical completion-integrity gap: direct table writes are not the bypass; the authenticated SECURITY DEFINER RPCs are. The remediation must revoke or harden those RPC entry points, not merely tighten table grants.
