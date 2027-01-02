@@ -584,13 +584,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
                 } else if (watchDelta > 15) {
                   lastWatchPingSecond.current = currentSecond;
                 }
-                if (!completionRecorded.current && user?.id && trackable && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
-                  completionRecorded.current = true;
-                  void (supabase as any).rpc("record_nexora_post_watch", {
-                    p_post_id: trackedPostId, p_watch_seconds: 0, p_replay_count: 0, p_completed: true,
-                  });
-                  void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: trackedPostId });
-                }
+                // Do not submit client-derived completion claims. Completion metrics stay
+                // disabled here until the server validates elapsed watch time authoritatively.
                 lastPlaybackSecond.current = video.currentTime;
               }}
               onPlaybackError={refreshMediaUrl}
