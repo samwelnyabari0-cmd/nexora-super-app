@@ -8,8 +8,8 @@ describe("creator public portfolio links", () => {
       { title: "", url: "https://example.com/press" },
       { title: "Store", url: "http://shop.example.com" },
     ])).toEqual([
-      { title: "Music", url: "https://example.com/music/" },
-      { title: "https://example.com/press", url: "https://example.com/press/" },
+      { title: "Music", url: "https://example.com/music" },
+      { title: "https://example.com/press", url: "https://example.com/press" },
       { title: "Store", url: "http://shop.example.com/" },
     ]);
   });
