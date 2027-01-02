@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankWithCreatorDiversity } from "./discovery-ranking";
+import { rankWithCreatorDiversity, scoreMeaningfulEngagement } from "./discovery-ranking";
 
 describe("rankWithCreatorDiversity", () => {
   it("keeps recommendations relevant while limiting creator concentration", () => {
@@ -26,5 +26,15 @@ describe("rankWithCreatorDiversity", () => {
 
   it("rejects invalid creator caps", () => {
     expect(() => rankWithCreatorDiversity([], () => 0, 0)).toThrow(RangeError);
+  });
+});
+
+
+describe("scoreMeaningfulEngagement", () => {
+  it("uses meaningful actions and never raw view totals as a ranking signal", () => {
+    const baseline = scoreMeaningfulEngagement({ likes: 2, comments: 1, shares: 1, reposts: 0, saves: 1 });
+    expect(scoreMeaningfulEngagement({ likes: 2, comments: 1, shares: 1, reposts: 0, saves: 1, views: 1 })).toBe(baseline);
+    expect(scoreMeaningfulEngagement({ likes: 2, comments: 1, shares: 1, reposts: 0, saves: 1, views: 1_000_000 })).toBe(baseline);
+    expect(scoreMeaningfulEngagement({ likes: 3, comments: 1, shares: 1, reposts: 0, saves: 1 })).toBeGreaterThan(baseline);
   });
 });
