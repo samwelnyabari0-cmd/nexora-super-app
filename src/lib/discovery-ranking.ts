@@ -28,3 +28,22 @@ export function rankWithCreatorDiversity<T extends CreatorRankable>(
   }
   return selected;
 }
+
+
+/** Score deliberate audience actions; raw impressions and view totals are intentionally excluded. */
+export function scoreMeaningfulEngagement(signals: {
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  reposts?: number | null;
+  saves?: number | null;
+}): number {
+  const count = (value: number | null | undefined) => Number.isFinite(value) ? Math.max(0, value ?? 0) : 0;
+  return Math.log1p(
+    count(signals.likes) * 3
+    + count(signals.comments) * 4
+    + count(signals.shares) * 4
+    + count(signals.reposts) * 4
+    + count(signals.saves) * 5,
+  );
+}
