@@ -93,6 +93,12 @@ The current client changes reduce ordinary UI exposure but do not prevent a modi
 
 These are separate changes: Auth configuration requires an explicit project setting change; moving `pg_net` requires extension dependency and function-reference analysis. Neither should be bundled into a blind ACL migration.
 
+### `pg_net` schema warning — catalog nuance
+
+A read-only follow-up found that `pg_extension.extnamespace` records `public` for `pg_net` 0.20.4, which explains the advisor warning. However, the inspected extension-owned relation objects are in the `net` schema (three relation objects), and the exposed HTTP functions (`net.http_get`, `net.http_post`, `net.http_delete`, and `net.http_collect_response`) are also in `net`. Application function definitions reference `net.http_*` from `public.dispatch_nexora_call_push()` and `public.dispatch_nexora_message_push()`; `extensions.grant_pg_net_access()` also references the net functions.
+
+This is not enough evidence to run `ALTER EXTENSION ... SET SCHEMA` or change any schema placement. The extension metadata namespace and actual member-object placement need to be reconciled against the installed extension's relocation behavior and Supabase's supported configuration. Keep the linter warning open and preserve the current call paths until that is established.
+
 ## Required validation before remediation
 
 1. Resolve the migration-ledger recovery blocker and establish the canonical forward-only migration sequence.
