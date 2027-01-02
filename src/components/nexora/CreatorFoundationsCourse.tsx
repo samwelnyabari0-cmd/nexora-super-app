@@ -42,7 +42,7 @@ export function CreatorFoundationsCourse({ userId }: { userId?: string | null })
     }
     void loadCreatorLearningProgress(userId, PROFILE_PROGRESS_KEY, MODULE_IDS).then((accountProgress) => {
       if (!active) return;
-      const merged = accountProgress ?? mergeCompletedLessonIds(localProgress, [], MODULE_IDS);
+      const merged = mergeCompletedLessonIds(localProgress, accountProgress ?? [], MODULE_IDS);
       setCompleted(merged);
       try { localStorage.setItem(storageKey, JSON.stringify({ completed: merged, updatedAt: new Date().toISOString() })); } catch { /* Account progress remains available. */ }
       setHydrated(true);
