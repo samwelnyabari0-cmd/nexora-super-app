@@ -27,7 +27,7 @@ function SearchPage() {
     if (deferredQuery.length < 2) { setCreators([]); setCreatorsLoading(false); return; }
     setCreatorsLoading(true);
     const timer = window.setTimeout(() => {
-      void (supabase as any).rpc("get_discoverable_profiles", { p_query: deferredQuery, p_limit: 12 })
+      void supabase.rpc("search_directory", { q: deferredQuery })
         .then(({ data, error }: { data: Creator[] | null; error: unknown }) => {
           if (!active) return;
           setCreators(error ? [] : (data ?? []).filter((person) => person.handle));
