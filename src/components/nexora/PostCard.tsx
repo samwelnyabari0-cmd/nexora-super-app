@@ -404,7 +404,8 @@ export function PostCard({ post, analyticsSource = "unknown" }: { post: Post; an
       return;
     }
     setNotInterested(true);
-    toast.success("We'll show you less content like this.");
+    window.dispatchEvent(new CustomEvent("nexora:discovery-feedback", { detail: { postIds: [targetPostId, post.id] } }));
+    toast.success("We'll show you less content like this across Explore, Reels and Videos.");
   };
 
   const collabPostId = post.mediaPostId || post.id;
