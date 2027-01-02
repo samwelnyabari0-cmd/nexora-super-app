@@ -81,6 +81,16 @@ The active local and archived applied payloads have identical SQL token streams 
 
 Disposition: formatting-only textual difference; no database action.
 
+## Critical Arena authorization finding
+
+A separate live-policy review confirmed a cross-tournament visibility defect in the unresolved Arena migration sequence. The live `Arena matches visible to participants` SELECT policy uses the unqualified predicate `e.tournament_id = tournament_id`; PostgreSQL resolves both references to the inner entry row, making it effectively `e.tournament_id = e.tournament_id`. An authenticated participant in any tournament can therefore satisfy the participant branch when reading match rows from other tournaments.
+
+The live `Arena tournament teams visible to participants` policy similarly uses `e.team_id = id`, which resolves `id` to the inner entry row instead of the outer team row. This breaks the intended participant visibility path for team records.
+
+Both the archived applied payload and active local migration contain these unqualified comparisons. RLS is enabled and the policies are authenticated-only, so the issue is cross-account/cross-tournament exposure among authenticated users, not anonymous access. The proposed forward-only correction and disposable-database test plan are recorded in `docs/security/arena-tournament-rls-correlation-fix.md`.
+
+This is a production authorization issue. It is not changed in this phase because the Supabase migration branch remains `MIGRATIONS_FAILED`; the correction must be applied only after migration recovery is approved and through a reviewed forward-only migration.
+
 ## Remaining statement-level candidates
 
 Nine candidates remain unresolved after this phase:
