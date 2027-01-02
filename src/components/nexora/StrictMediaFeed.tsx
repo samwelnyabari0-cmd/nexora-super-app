@@ -90,6 +90,10 @@ export function useStrictMediaItems(
   const [blockRefreshKey, setBlockRefreshKey] = useState(0);
 
   useEffect(() => {
+    setItems((current) => current.filter((item) => !item.user_id || !mutedCreatorIds.has(item.user_id)));
+  }, [mutedCreatorIds]);
+
+  useEffect(() => {
     const updateDiscoveryFeedback = (event: Event) => {
       const detail = (event as CustomEvent<{ postIds?: string[] }>).detail;
       if (!Array.isArray(detail?.postIds)) return;
