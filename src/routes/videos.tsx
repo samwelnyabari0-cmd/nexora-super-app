@@ -319,13 +319,8 @@ function Videos() {
     } else if (watchDelta > 15) {
       state.lastPingSecond = currentSecond;
     }
-    if (!state.completionRecorded && video.duration > 0 && video.currentTime >= video.duration * 0.9) {
-      state.completionRecorded = true;
-      void (supabase as any).rpc("record_nexora_post_watch", {
-        p_post_id: postId, p_watch_seconds: 0, p_replay_count: 0, p_completed: true,
-      });
-      void (supabase as any).rpc("record_nexora_post_completion", { p_post_id: postId });
-    }
+    // Do not submit client-derived completion claims. Completion metrics stay
+    // disabled here until the server validates elapsed watch time authoritatively.
     state.lastPlaybackSecond = video.currentTime;
     watchProgressRef.current.set(postId, state);
   }
