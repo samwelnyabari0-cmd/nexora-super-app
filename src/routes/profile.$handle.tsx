@@ -35,6 +35,7 @@ import { formatRelativeTime, formatExactDateTime } from "@/lib/format-relative-t
 import { sortProfileGridPosts } from "@/lib/profile-grid-order";
 import { getMediaPlaybackRoute, profileContentTypesForTab } from "@/lib/media-classification";
 import { blockUser, getBlockedUserIds, unblockUser } from "@/lib/user-blocks";
+import { getPublicPortfolioLinks } from "@/lib/creator-portfolio-links";
 
 type ProfileRecord = {
   id: string;
@@ -957,21 +958,27 @@ if (loading) {
             </div>
           ) : null}
         />
-          {Array.isArray(profile.bio_links) &&
-            profile.bio_links[0]?.url &&
-            /^https?:\/\//i.test(profile.bio_links[0].url) && (
-              <a
-                href={profile.bio_links[0].url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex max-w-full items-center gap-1 rounded-full bg-slate-800 px-2.5 py-1 text-xs text-sky-300"
-              >
-                <Link2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">
-                  {profile.bio_links[0].title || profile.bio_links[0].url}
-                </span>
-              </a>
-            )}
+          {getPublicPortfolioLinks(profile.bio_links).length > 0 && (
+            <section aria-label="Creator portfolio and links" className="space-y-2">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Portfolio & links
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {getPublicPortfolioLinks(profile.bio_links).map((link) => (
+                  <a
+                    key={link.url}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-sky-300/15 bg-slate-800/80 px-3 py-1.5 text-xs text-sky-200 transition-colors hover:border-sky-300/40 hover:bg-slate-700"
+                  >
+                    <Link2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="max-w-[14rem] truncate">{link.title}</span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
         {!owner && (
           <div className={`grid ${dmAccess === "off" ? "grid-cols-[1fr_40px]" : "grid-cols-[1fr_1fr_40px]"} gap-2`}>
             <Button
