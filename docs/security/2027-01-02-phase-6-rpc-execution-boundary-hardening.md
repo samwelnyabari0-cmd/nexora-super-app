@@ -21,7 +21,20 @@ Supabase's current security issue report still reports 20 SECURITY DEFINER funct
 - `verify_edu_course_certificate(text)`
 - `my_is_platform_admin()`
 
-The remaining fourteen functions have no anonymous use case. Six are signed-in operations and eight are trigger entry points. Their current function definitions are SECURITY DEFINER; the signed-in functions include identity/authority checks in their bodies. Trigger invocation is performed by PostgreSQL and does not require API roles to have direct EXECUTE grants.
+The remaining fourteen functions have no anonymous use case. Six are signed-in operations and eight are trigger entry points. Their current function definitions are SECURITY DEFINER; the signed-in functions include identity/authority checks in their bodies. A fresh `pg_trigger` catalog query confirmed all eight trigger functions are bound to ten live triggers:
+
+| Trigger function | Live trigger binding(s) |
+|---|---|
+| `dispatch_nexora_call_push()` | `call_invites_push_notify` on `call_invites` (after insert, ringing only) |
+| `dispatch_nexora_message_push()` | `direct_messages_push_notify` on `direct_messages` (after insert, non-self message) |
+| `evaluate_account_health_after_auth_change()` | Signup insert and contact-confirmation update triggers on `auth.users` |
+| `evaluate_account_health_after_report_change()` | `account_health_evaluate_after_report` on `reports` (after insert or status update) |
+| `evaluate_account_health_after_strike()` | `account_health_evaluate_after_strike` on `account_strikes` (after insert) |
+| `guard_creator_payout_eligibility()` | Eligibility triggers on `creator_payouts` (before insert) and `creator_payout_jobs` (before insert or status update) |
+| `notify_channel_members_of_update()` | `channel_message_notify_members` on `channel_messages` (after insert) |
+| `open_finished_football_match_poll()` | `football_match_finished_opens_poll` on `football_matches` (after insert or status update) |
+
+Trigger invocation is performed by PostgreSQL and does not require API roles to have direct EXECUTE grants. The actual event side effects must still be exercised after ACL changes in a disposable database.
 
 The current watch RPC inspection also reconfirmed that:
 - `record_nexora_post_watch(uuid,integer,integer,boolean)` accepts client-supplied seconds, replay count, and completion boolean.
@@ -30,7 +43,7 @@ The current watch RPC inspection also reconfirmed that:
 
 ## Candidate targeted ACL migration — NOT APPLIED
 
-The following is a candidate for disposable-database validation. It removes the implicit PUBLIC/anonymous execution path only for the fourteen non-public functions. It then restores explicit authenticated access to the six signed-in RPCs. The eight trigger functions retain their trigger bindings; test this against every trigger before any production application.
+The following is a candidate for disposable-database validation. It removes the implicit PUBLIC/anonymous execution path only for the fourteen non-public functions. It then restores explicit authenticated access to the six signed-in RPCs. The eight trigger functions retain their ten trigger bindings; test this against every trigger before any production application.
 
 ```sql
 begin;
@@ -64,7 +77,7 @@ revoke execute on function public.open_finished_football_match_poll() from publi
 commit;
 ```
 
-Do not run this candidate until tests confirm all eight trigger functions still fire under normal inserts/updates and no application code calls them directly. Verify the six authenticated functions remain callable by valid signed-in users and reject anonymous callers. Also verify that the six public contracts remain callable by anon.
+Do not run this candidate until tests confirm all ten trigger bindings still fire under normal inserts/updates and no application code calls the trigger functions directly. Verify the six authenticated functions remain callable by valid signed-in users and reject anonymous callers. Also verify that the six public contracts remain callable by anon.
 
 ## Required disposable-database tests
 
