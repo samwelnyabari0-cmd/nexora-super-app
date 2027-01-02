@@ -134,6 +134,30 @@
       },
       "interpretation": "The live database contains the local-only permissive policy. Because an equivalent restrictive UPDATE policy is also present, the permissive policy does not widen the effective UPDATE predicate under current policy composition. The provenance still differs from the applied migration ledger and should be traced to later/manual SQL.",
       "nextAction": "Trace policy creation/drop history and test sender/recipient update behavior before deciding whether the redundant permissive policy should be represented in a future migration."
+    },
+    {
+      "appliedVersion": "20261124092815",
+      "migrationName": "add_public_profile_lookup_by_id",
+      "ledgerVsLocalDifference": "The applied payload includes REVOKE EXECUTE from anon in addition to PUBLIC; the local candidate revokes PUBLIC only. Both explicitly grant anon and authenticated afterward.",
+      "liveState": {
+        "publicFunctionExists": true,
+        "securityDefiner": true,
+        "searchPath": "empty",
+        "anonExecute": true,
+        "authenticatedExecute": true,
+        "effectiveAcl": [
+          "postgres:EXECUTE",
+          "service_role:EXECUTE",
+          "authenticated:EXECUTE",
+          "anon:EXECUTE"
+        ],
+        "publicExecute": false,
+        "functionBody": "Matches the applied payload after comment/whitespace normalization.",
+        "settingsProjection": "Returns another user's settings as an empty JSON object; returns settings only to the profile owner.",
+        "visibilityPredicate": "p.discoverable IS TRUE OR private_profile IS FALSE OR p.id = auth.uid()"
+      },
+      "interpretation": "This is a raw SQL difference but not an effective privilege difference. Both sequences revoke the default PUBLIC execute grant before explicitly granting anon and authenticated. Live ACL confirms no PUBLIC grantee. The function body also matches the applied payload. Classify as semantically equivalent; do not change the ACL to remove intended guest access as part of migration repair.",
+      "nextAction": "Remove this item from the outstanding statement-level review queue; retain the raw SQL difference in the reconciliation index."
     }
   ],
   "defaultPrivileges": {
@@ -284,7 +308,8 @@
     "result": {
       "reviewed": 43,
       "normalizedEqual": 22,
-      "requiresStatementLevelReview": 21
+      "requiresStatementLevelReview": 20,
+      "statementReviewedEquivalent": 1
     },
     "normalizedEqualNames": [
       "clubs_shared_directory_memberships_rsvps",
@@ -322,10 +347,6 @@
       {
         "name": "user_created_clubs_and_football_match_center",
         "reason": "Local file is 18,397 characters versus 2,456 in the applied ledger and contains six additional functions, eight additional tables, eleven policies, and associated grants/indexes. This is a major scope mismatch; do not replay the local candidate."
-      },
-      {
-        "name": "add_public_profile_lookup_by_id",
-        "reason": "Local candidate omits explicit REVOKE from anon before granting EXECUTE to anon and authenticated. Effective post-grant privileges may converge, but verify exact ACL state and function definition."
       },
       {
         "name": "nexora_arena_community_tournaments",
@@ -415,7 +436,15 @@
       "policiesAcrossTargetTables": 29,
       "interpretation": "The selected club, Arena, broadcast, Edits, DM, and merchant-order object names exist in the live catalog. Existence and policy counts do not establish exact SQL-body, grant, trigger, or row-level behavior parity."
     },
-    "safety": "Read-only repository file and PostgreSQL catalog/privilege inspection. No application rows read. No production SQL, schema, RLS, grants, data, or migration history changed."
+    "safety": "Read-only repository file and PostgreSQL catalog/privilege inspection. No application rows read. No production SQL, schema, RLS, grants, data, or migration history changed.",
+    "statementReviewResolutions": [
+      {
+        "name": "add_public_profile_lookup_by_id",
+        "appliedVersion": "20261124092815",
+        "classification": "semantic_effect_equivalent_after_acl_review",
+        "evidence": "Local and applied function bodies match after normalization. The only SQL difference is an explicit REVOKE from anon in the applied payload; both payloads revoke PUBLIC before explicitly granting anon and authenticated, so effective ACL is the same. Live pg_proc ACL confirms anon/authenticated EXECUTE and no PUBLIC grant."
+      }
+    ]
   },
   "targetFunctionReview": {
     "observedAt": "2027-01-02",
