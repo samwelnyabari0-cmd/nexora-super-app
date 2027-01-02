@@ -121,3 +121,30 @@ This narrows the practical completion-integrity gap: direct table writes are not
 
 
 The repository chronology is now clearer: commit `963a448c5fdf181d1c25f1b420d196357476a4b3` first added the 18,397-character SQL under the `20261122200000` filename at 20:00 UTC; commit `5986d024d0212bc57da6015774079b217b6b6a3a` added the applied-version filename at 20:02 UTC using the same blob; commit `423a09c296ca35160ffa0d3a5c6050344b78c7bc` then removed the duplicate old filename. The private staging table is absent from the live catalog. This timeline is consistent with the local SQL being the payload staged for execution, but it is still not a cryptographic record of the bytes that were loaded into the temporary table.
+
+
+## Additional Supabase security-advisor review
+
+A fresh security check completed with no findings at the `critical` threshold. At the `warning` threshold it reported:
+
+- 20 public-schema SECURITY DEFINER functions executable by `anon`.
+- 144 public-schema SECURITY DEFINER functions executable by `authenticated`.
+- Leaked-password protection disabled in Supabase Auth.
+- The `pg_net` extension installed in the `public` schema.
+
+The 20 anonymous-executable functions were inspected individually. Six have an intentional public-facing contract and explicit data scoping in their bodies:
+
+- `get_club_directory()` — returns public clubs or clubs the caller is an active member of.
+- `get_open_sponsored_pin_campaigns(...)` — returns confirmed, active public sponsored-pin campaigns.
+- `get_public_profile(text)` and `get_public_profile_by_id(uuid)` — enforce discoverability/public-profile predicates and return private settings only to the profile owner.
+- `verify_edu_course_certificate(text)` — validates a 32-character hexadecimal verification code and returns certificate verification fields.
+- `my_is_platform_admin()` — returns false when `auth.uid()` is null.
+
+Fourteen are non-public or defense-in-depth hardening candidates, not automatically confirmed data-exposure vulnerabilities:
+
+- Admin or authenticated-only operations: `admin_get_wallet_finance`, `enroll_in_free_edu_course`, `get_club_unread_counts`, `mark_channel_read`, `mark_club_channel_read`, and `set_club_message_pin`. Their inspected bodies include an authenticated-user or membership/admin check, but anon EXECUTE is unnecessary.
+- Trigger-only functions with default PUBLIC EXECUTE ACLs: `dispatch_nexora_call_push`, `dispatch_nexora_message_push`, the three `evaluate_account_health_after_*` functions, `guard_creator_payout_eligibility`, `notify_channel_members_of_update`, and `open_finished_football_match_poll`. These should not be directly executable by API roles; their trigger bindings can be retained while direct EXECUTE is revoked.
+
+The 144 authenticated-executable SECURITY DEFINER functions require a separate function-by-function authorization review; this aggregate lint count does not mean all 144 are defective. SECURITY DEFINER functions are often deliberate RPC boundaries, but each must verify caller identity and resource authority and use a safe search path.
+
+Disposition: record a forward-only ACL-hardening migration proposal for the fourteen candidates after checking trigger dependencies and existing grants. Do not blindly revoke all anonymous EXECUTE privileges: the six public-facing contracts above are intentional. The password-protection setting and extension schema also need separate change planning because they are project-wide configuration/dependency changes. No grants, Auth settings, or extension schemas were changed in this phase.
